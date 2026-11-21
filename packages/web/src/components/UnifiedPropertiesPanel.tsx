@@ -5,7 +5,7 @@ import {
     getElementSourceFiles, sourceChangeAffects,
 } from '../store/model-store';
 import type { MemoElement } from '@memoarchitect/tools/browser';
-import { LAYER_COLORS, DIAGRAM_TYPE_META } from '../constants';
+import { DIAGRAM_TYPE_META } from '../constants';
 import { FONT } from '../styles/tokens';
 import { ElementRelationships } from './element-profile/ElementRelationships';
 import { confirmElementDelete } from './confirm-destructive';
@@ -17,6 +17,7 @@ import type { Density } from './element-profile/density';
 import { relationshipsOfType } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { enumChoices } from '../lib/enum-attribute';
+import * as elementColors from '../lib/element-colors';
 
 /** This panel is the compact rendering of the same profile as ElementDetailView. */
 const PANEL_DENSITY: Density = 'panel';
@@ -286,7 +287,7 @@ function ElementProperties() {
 
     const outgoing = relationships.filter(r => r.sourceId === selectedElementId);
     const incoming = relationships.filter(r => r.targetId === selectedElementId);
-    const layerColor = LAYER_COLORS[element.layer] || '#666';
+    const layerColor = elementColors.elementColor(element);
 
     const violations = validation?.violations.filter(v => v.elementId === selectedElementId) || [];
     

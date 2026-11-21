@@ -6,13 +6,14 @@ import { guideWorkspaceName } from '../lib/workspace-scope';
 import { requestGuide } from '../store/ws-client';
 import { nextStep, stepsForRole } from '../lib/guide-view';
 import { useScopedModel, useScopedValidation } from '../store/scoped-model';
-import { LAYER_COLORS, LAYER_LABELS } from '../constants';
+import { LAYER_LABELS } from '../constants';
 import type { MemoModelDTO, DashboardScope } from '@memoarchitect/tools/browser';
 import { DashboardPage } from './DashboardPage';
 import { HOME_DASHBOARD_ID, viewpointDashboardId } from '../dashboard/dashboards';
 import { computeExplorerGroupTree, explorerRowCounts } from '../components/ExplorerPanel';
 import { useOpenDomain } from '../lib/open-domain';
 import { FavoritesWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
+import * as elementColors from '../lib/element-colors';
 
 // ─── Dashboard — Home View (#36 + #131) ────────────────────────────────────
 //
@@ -317,25 +318,25 @@ function CoverageWidget() {
                 <CoverageTile
                     layer="requirements" label="Requirements"
                     count={stats.requirementsCount}
-                    color={LAYER_COLORS['requirements'] || '#4A90D9'}
+                    color={elementColors.kindColor('MemoRequirementElement')}
                     onClick={() => openDomain('assurance')}
                 />
                 <CoverageTile
                     layer="risk" label="Risk"
                     count={stats.riskCount}
-                    color={LAYER_COLORS['risk'] || '#E74C3C'}
+                    color={elementColors.kindColor('RiskItem')}
                     onClick={() => openDomain('assurance')}
                 />
                 <CoverageTile
                     layer="logical" label="Architecture"
                     count={stats.architectureCount}
-                    color={LAYER_COLORS['logical'] || '#7B68EE'}
+                    color={elementColors.kindColor('LogicalComponent')}
                     onClick={() => { setExplorerTab('views'); navigate('/viewpoints'); }}
                 />
                 <CoverageTile
                     layer="verification" label="Verification"
                     count={stats.verificationCount}
-                    color={LAYER_COLORS['verification'] || '#2DD4A8'}
+                    color={elementColors.kindColor('MemoVerificationCase')}
                     onClick={() => setActiveView({ type: 'traceability' })}
                 />
             </div>

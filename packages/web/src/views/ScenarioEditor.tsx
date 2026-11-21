@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useModelStore, getRelationshipsForElement } from '../store/model-store';
 import { operationalLevelLabel } from '../lib/pathways';
 import { sendElementUpdate } from '../store/ws-client';
-import { DIAGRAM_TYPE_META, LAYER_COLORS, resolveActionFlowDiagramType } from '../constants';
+import { DIAGRAM_TYPE_META, resolveActionFlowDiagramType } from '../constants';
 import { COLOR, FONT } from '../styles/tokens';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { ExplorerCountBadge } from '../components/ExplorerCountBadge';
@@ -13,6 +13,7 @@ import { MemoBrandMark } from '../components/MemoBrandMark';
 import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
 import { relationshipsOfType } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 const SCENARIO_VIEW_GROUPS = [
     { label: 'Activity diagram', types: new Set(['act']) },
@@ -311,7 +312,7 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                     onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = '#F0F0ED'; }}
                     onMouseLeave={e => { e.currentTarget.style.background = isSelected ? `${COLOR.accent}18` : 'transparent'; }}
                 >
-                    <ItemIcon color={LAYER_COLORS[element.layer] || COLOR.muted} />
+                    <ItemIcon color={elementColors.elementColor(element)} />
                     <ExplorerElementIdentity element={element} selected={isSelected} />
                 </button>
             );
@@ -329,9 +330,9 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                     <button type="button" aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${workflow.name}`} onClick={event => { event.stopPropagation(); toggleWorkflow(); }}>
                         <ChevronIcon expanded={isExpanded} color={COLOR.muted} />
                     </button>
-                    <FolderIcon open={isExpanded} color={LAYER_COLORS.operational || '#4A90D9'} />
+                    <FolderIcon open={isExpanded} color={elementColors.layerColor('operational')} />
                     <ExplorerElementIdentity element={workflow} fontSize={FONT.explorer.kind} fontWeight={600} />
-                    <ExplorerCountBadge count={scenarios.length} color={LAYER_COLORS.operational || '#4A90D9'} title={`${scenarios.length} scenarios`} />
+                    <ExplorerCountBadge count={scenarios.length} color={elementColors.layerColor('operational')} title={`${scenarios.length} scenarios`} />
                 </div>
                 {isExpanded && scenarios.map(({ scenario, views }) => {
                     return (
@@ -435,11 +436,11 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                                     onClick={() => openElementProfile(useCase.id)}
                                 >
                                     <button type="button" aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${useCase.name}`} onClick={event => { event.stopPropagation(); toggleGroup(useCaseKey); }}>
-                                        <ChevronIcon expanded={isExpanded} color={LAYER_COLORS.functional || '#E67E22'} />
+                                        <ChevronIcon expanded={isExpanded} color={elementColors.layerColor('functional')} />
                                     </button>
-                                    <FolderIcon open={isExpanded} color={LAYER_COLORS.functional || '#E67E22'} />
+                                    <FolderIcon open={isExpanded} color={elementColors.layerColor('functional')} />
                                     <ExplorerElementIdentity element={useCase} fontSize={FONT.explorer.group} fontWeight={600} />
-                                    <ExplorerCountBadge count={useCaseCount} color={LAYER_COLORS.functional || '#E67E22'} title={`${useCaseCount} scenarios`} />
+                                    <ExplorerCountBadge count={useCaseCount} color={elementColors.layerColor('functional')} title={`${useCaseCount} scenarios`} />
                                 </div>
                                 {isExpanded && (
                                     <div style={{ marginLeft: 16 + depth * 16 }}>
@@ -628,7 +629,7 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                                                 setLinkingStepIndex(null);
                                             }}
                                         >
-                                            <span className="w-2 h-2 rounded-full" style={{ background: LAYER_COLORS[el.layer] || '#95A5A6' }} />
+                                            <span className="w-2 h-2 rounded-full" style={{ background: elementColors.elementColor(el) }} />
                                             <span style={{ color: '#374151' }}>{el.name}</span>
                                             <span style={{ color: '#9CA3AF' }}>{ontologyLabel(useModelStore.getState().model?.registries, el.kind)}</span>
                                         </div>
@@ -655,7 +656,7 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                                             <span style={{ color: '#374151' }}>{other?.name || otherId}</span>
                                             {other && (
                                                 <span className="ml-auto px-1.5 py-0.5 rounded text-xs"
-                                                    style={{ background: (LAYER_COLORS[other.layer] || '#95A5A6') + '18', color: LAYER_COLORS[other.layer] || '#95A5A6' }}>
+                                                    style={{ background: elementColors.elementColor(other) + '18', color: elementColors.elementColor(other) }}>
                                                     {other.kind}
                                                 </span>
                                             )}

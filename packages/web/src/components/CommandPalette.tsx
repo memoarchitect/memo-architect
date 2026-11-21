@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useModelStore, type ActiveView } from '../store/model-store';
-import { LAYER_COLORS, DIAGRAM_TYPE_META } from '../constants';
+import { DIAGRAM_TYPE_META } from '../constants';
 import { FONT } from '../styles/tokens';
 import type { MemoElement, DiagramDTO } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 interface PaletteItem {
     id: string;
@@ -100,7 +101,7 @@ export function CommandPalette() {
                 label: el.name,
                 sublabel: `${ontologyLabel(useModelStore.getState().model?.registries, el.kind)} \u00b7 ${el.layer}`,
                 kind: 'element',
-                color: LAYER_COLORS[el.layer],
+                color: elementColors.elementColor(el),
                 action: () => {
                     selectElement(el.id);
                     setExplorerTab('model');

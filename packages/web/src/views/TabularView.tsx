@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
-import { LAYER_COLORS, LAYER_LABELS } from '../constants';
+import { LAYER_LABELS } from '../constants';
 import { FONT } from '../styles/tokens';
 import type { MemoElement } from '@memoarchitect/tools/browser';
+import * as elementColors from '../lib/element-colors';
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -268,7 +269,7 @@ export function TabularView() {
                         )}
                         {rows.map((el) => {
                             const isSelected = el.id === selectedElementId;
-                            const layerColor = LAYER_COLORS[el.layer] ?? '#9CA3AF';
+                            const layerColor = elementColors.elementColor(el);
                             const shortDescription = el.attributes.shortDescription?.trim() ?? '';
 
                             return (

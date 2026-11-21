@@ -11,6 +11,7 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import type { MemoModelDTO } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
+import { ElementChip } from '../components/ElementChip';
 import { layerOpenItems, layerTree, placementTarget, type OpenRule } from '../lib/layer-read-view';
 import type { GuideLayer } from '../lib/pathways';
 
@@ -63,7 +64,9 @@ export function LayerReadView({ model, layer, kinds, workspace, systemName, canW
             </summary>
             <p className="layer-read-rationale">{rule.description}</p>
             <ul className="layer-read-items">{rule.items.map(({ violation, unplaced }) => <li key={violation.elementId}>
-                <button type="button" className="layer-read-element" onClick={() => inspectElement(violation.elementId)}>{model.elements[violation.elementId]?.name ?? violation.elementName}</button>
+                {model.elements[violation.elementId]
+                    ? <ElementChip model={model} element={model.elements[violation.elementId]} onClick={() => inspectElement(violation.elementId)} />
+                    : <span>{violation.elementName}</span>}
                 {unplaced && canWrite && tree && <label className="layer-read-place">Place under{' '}
                     <select aria-label={`Place ${violation.elementName} under`} value="" disabled={placing === violation.elementId}
                         onChange={event => { if (event.target.value) void place(violation.elementId, event.target.value); }}>

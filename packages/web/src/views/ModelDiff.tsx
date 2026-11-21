@@ -1,10 +1,11 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useModelStore } from '../store/model-store';
-import { LAYER_COLORS } from '../constants';
+
 import { CONTRACT_LIMITS, computeModelDiff, contractChanges, type ModelDiff, type MemoModelDTO, type MemoElement, type MemoRelationship } from '@memoarchitect/tools/browser';
 
 import { ContractChanges } from '../components/ContractChanges';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 // ─── Diff ────────────────────────────────────────────────────────────────────
 // The comparison itself is MEMO Tools' (`computeModelDiff`): the Releases page asks the server for the
@@ -210,7 +211,7 @@ export function ModelDiff() {
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-xs font-medium truncate" style={{ color: '#374151' }}>{element.name}</span>
                                                     <span className="text-xs px-1.5 py-0.5 rounded"
-                                                        style={{ background: (LAYER_COLORS[element.layer] || '#95A5A6') + '18', color: LAYER_COLORS[element.layer] || '#95A5A6' }}>
+                                                        style={{ background: elementColors.elementColor(element) + '18', color: elementColors.elementColor(element) }}>
                                                         {element.kind}
                                                     </span>
                                                 </div>
@@ -289,7 +290,7 @@ function DiffRow({ element, type, onClick }: { element: MemoElement; type: 'adde
             <span style={{ color: colors.dot }}>{'\u25CF'}</span>
             <span className="font-medium truncate" style={{ color: '#374151' }}>{element.name}</span>
             <span className="ml-auto px-1.5 py-0.5 rounded"
-                style={{ background: (LAYER_COLORS[element.layer] || '#95A5A6') + '18', color: LAYER_COLORS[element.layer] || '#95A5A6' }}>
+                style={{ background: elementColors.elementColor(element) + '18', color: elementColors.elementColor(element) }}>
                 {element.kind}
             </span>
         </div>

@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel, useScopedValidation } from '../store/scoped-model';
-import { LAYER_COLORS, LAYER_LABELS, LAYER_ORDER } from '../constants';
+import { LAYER_LABELS, LAYER_ORDER } from '../constants';
 import type { MemoModelDTO, MemoElement } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 // ─── Statistics Computation ─────────────────────────────────────────────────
 
@@ -53,7 +54,7 @@ function computeStats(model: MemoModelDTO): ModelStats {
         .map(l => ({
             layer: l,
             label: LAYER_LABELS[l] || l,
-            color: LAYER_COLORS[l] || '#95A5A6',
+            color: elementColors.layerColor(l),
             count: layerMap.get(l)!.count,
             kinds: layerMap.get(l)!.kinds,
         }));
@@ -64,7 +65,7 @@ function computeStats(model: MemoModelDTO): ModelStats {
             layers.push({
                 layer: l,
                 label: LAYER_LABELS[l] || l,
-                color: LAYER_COLORS[l] || '#95A5A6',
+                color: elementColors.layerColor(l),
                 count: entry.count,
                 kinds: entry.kinds,
             });
@@ -223,14 +224,14 @@ export function StatisticsDashboard() {
                                         key={l}
                                         className="p-2 rounded-lg text-center"
                                         style={{
-                                            background: `${LAYER_COLORS[l] || '#95A5A6'}${Math.round(opacity * 255).toString(16).padStart(2, '0')}`,
-                                            border: `1px solid ${LAYER_COLORS[l] || '#95A5A6'}30`,
+                                            background: `${elementColors.layerColor(l)}${Math.round(opacity * 255).toString(16).padStart(2, '0')}`,
+                                            border: `1px solid ${elementColors.layerColor(l)}30`,
                                         }}
                                     >
                                         <div className="text-xs font-medium truncate" style={{ color: '#374151' }}>
                                             {LAYER_LABELS[l] || l}
                                         </div>
-                                        <div className="text-lg font-bold" style={{ color: LAYER_COLORS[l] || '#95A5A6' }}>
+                                        <div className="text-lg font-bold" style={{ color: elementColors.layerColor(l) }}>
                                             {pct}%
                                         </div>
                                     </div>
@@ -247,7 +248,7 @@ export function StatisticsDashboard() {
                         <div className="space-y-1">
                             {stats.topKinds.map((k, idx) => (
                                 <div key={`${k.kind}-${idx}`} className="flex items-center gap-2 text-xs">
-                                    <span className="w-2 h-2 rounded-full" style={{ background: LAYER_COLORS[k.layer] || '#95A5A6' }} />
+                                    <span className="w-2 h-2 rounded-full" style={{ background: elementColors.kindColor(k.kind) }} />
                                     <span className="flex-1 truncate" style={{ color: '#374151' }}>{ontologyLabel(useModelStore.getState().model?.registries, k.kind)}</span>
                                     <span className="font-medium" style={{ color: '#6B7280' }}>{k.count}</span>
                                 </div>
@@ -284,7 +285,7 @@ export function StatisticsDashboard() {
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                             {completeness.layers?.map((layer: any, idx: number) => (
                                 <div key={`${layer.layer}-${idx}`} className="flex items-center gap-2 text-xs">
-                                    <span className="w-2 h-2 rounded-full" style={{ background: LAYER_COLORS[layer.layer] || '#95A5A6' }} />
+                                    <span className="w-2 h-2 rounded-full" style={{ background: elementColors.layerColor(layer.layer) }} />
                                     <span className="flex-1 truncate" style={{ color: '#374151' }}>{layer.layer}</span>
                                     <span className="font-medium" style={{ color: layer.completeness >= 80 ? '#2ECC71' : layer.completeness >= 50 ? '#F39C12' : '#E74C3C' }}>
                                         {Math.round(layer.completeness)}%

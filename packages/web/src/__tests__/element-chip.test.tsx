@@ -3,20 +3,21 @@ import { describe, expect, it, vi } from 'vitest';
 import { act } from 'react-dom/test-utils';
 import { createRoot } from 'react-dom/client';
 import type { MemoModelDTO } from '@memoarchitect/tools/browser';
-import { ElementChip, stereotypeOf } from '../components/ElementChip';
+import { ElementChip } from '../components/ElementChip';
+import { stereotypeOf } from '../lib/element-presentation';
 
-const model = { elements: {}, relationships: [], registries: { kinds: [{ name: 'SystemFunction', label: 'System function' }], relationships: [] } } as unknown as MemoModelDTO;
+const model = { elements: {}, relationships: [], registries: { kinds: [{ name: 'SystemFunction', label: 'System function', color: '#EA580C' }], relationships: [] } } as unknown as MemoModelDTO;
 const fn = { id: 'p::acquire', kind: 'SystemFunction', name: 'Acquire signal', layer: 'functional', attributes: {} } as unknown as MemoModelDTO['elements'][string];
 
 describe('element chip', () => {
-    it('shows the stereotype from the ontology label above the name, in its layer colour, and can be opened or removed', () => {
+    it('shows the stereotype from the ontology label above the name, in its kind colour, and can be opened or removed', () => {
         const container = document.createElement('div'); document.body.append(container); const root = createRoot(container);
         const open = vi.fn(); const remove = vi.fn();
         act(() => root.render(<ElementChip model={model} element={fn} onClick={open} onRemove={remove} />));
         const chip = container.querySelector<HTMLElement>('.memo-element-chip')!;
         expect(chip.querySelector('.memo-element-chip-stereotype')!.textContent).toBe('«System function»');
         expect(chip.querySelector('.memo-element-chip-name')!.textContent).toBe('Acquire signal');
-        expect(chip.style.getPropertyValue('--chip-color')).toBe('#E67E22');
+        expect(chip.style.getPropertyValue('--chip-color')).toBe('#EA580C');
         act(() => chip.querySelector<HTMLButtonElement>('.memo-element-chip-body')!.click());
         act(() => chip.querySelector<HTMLButtonElement>('[aria-label="Remove Acquire signal"]')!.click());
         expect(open).toHaveBeenCalledOnce(); expect(remove).toHaveBeenCalledOnce();

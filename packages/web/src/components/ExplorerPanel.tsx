@@ -18,7 +18,7 @@ import {
     sameFavorite,
 } from '../store/model-store';
 import { FavoriteToggle, favoriteActionLabel, useIsFavorite } from './FavoriteToggle';
-import { LAYER_COLORS, LAYER_LABELS, LAYER_ORDER, normalizeLayerId, DIAGRAM_TYPE_META, VIEW_KIND_META, viewNaming, resolveActionFlowDiagramType } from '../constants';
+import { LAYER_LABELS, LAYER_ORDER, normalizeLayerId, DIAGRAM_TYPE_META, VIEW_KIND_META, viewNaming, resolveActionFlowDiagramType } from '../constants';
 import { FONT, COLOR, ICON } from '../styles/tokens';
 import { WorkingSetsPanel as WorkingSetsContent } from './WorkingSetsPanel';
 import { confirmViewpointDelete, confirmBulkElementDelete, confirmDocumentDelete, confirmElementDelete, confirmPackageContentsDelete, confirmViewDelete } from './confirm-destructive';
@@ -45,6 +45,7 @@ import { viewToPath } from '../view-routes';
 import { useWorkspaceModel, useScopedValidation } from '../store/scoped-model';
 import { useOpenDomain } from '../lib/open-domain';
 import { operationalLevelLabel } from '../lib/pathways';
+import * as elementColors from '../lib/element-colors';
 
 const ScenarioExplorer = lazy(() => import('../views/ScenarioEditor').then(module => ({ default: module.ScenarioEditor })));
 
@@ -847,7 +848,7 @@ export function RecursiveTree({
                     const isSelected = selectedElementId === el.id;
                     const isChecked = selectedElementIds.has(el.id);
                     const vCount = violationCounts.get(el.id) || 0;
-                    const layerClr = node.isUsage ? USAGE_TINT : (LAYER_COLORS[el.layer] || baseColor);
+                    const layerClr = node.isUsage ? USAGE_TINT : elementColors.elementColor(el);
                     // An element row now carries children of its own — the parts
                     // it composes, and its Usages folder — so it needs the same
                     // disclosure control a package folder has.
@@ -1711,7 +1712,7 @@ export function computeExplorerGroupTree(
                 id,
                 label: id ? (taxonomy.label(id) ?? LAYER_LABELS[id] ?? subGroupLabel(id)) : '',
                 color: id
-                    ? (taxonomy.color(id) ?? (LAYER_COLORS as Record<string, string>)[id] ?? groupColor)
+                    ? (taxonomy.color(id) ?? elementColors.layerColor(id))
                     : groupColor,
                 kinds,
                 tree: layerTree(byLayer.get(id)!),
@@ -1756,7 +1757,7 @@ export function computeExplorerGroupTree(
 
     for (const [domain, domainRoots] of [...byDomain.entries()]
         .sort(([a], [b]) => taxonomy.domainRank(a) - taxonomy.domainRank(b) || a.localeCompare(b))) {
-        const color = taxonomy.color(domain) ?? (LAYER_COLORS as Record<string, string>)[domain] ?? '#6B7280';
+        const color = taxonomy.color(domain) ?? elementColors.layerColor(domain);
         groups.push({
             group: {
                 id: `domain:${domain}`,
@@ -2265,7 +2266,7 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                                     }
                                 };
                                 const kindLayer = findLayer(nodes);
-                                const layerColor = isUndefinedGroup ? '#F59E0B' : (kindLayer ? (LAYER_COLORS[kindLayer] || group.color) : group.color);
+                                const layerColor = isUndefinedGroup ? '#F59E0B' : elementColors.kindColor(kind);
                                 const hasOntologyKind = registryKinds.some(definition => definition.name === kind);
 
                                 // Flat list of all element IDs in this kind (for select-all)
@@ -3121,7 +3122,7 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
     const renderViewpoint = (vp: ViewpointDTO, depth: number): React.ReactNode => {
                 const children = viewpointChildren.get(vp.id) ?? [];
                 const isExpanded = expandedVps.has(vp.id);
-                const vpColor = vp.visibleLayers?.[0] ? (LAYER_COLORS[vp.visibleLayers[0]] || COLOR.muted) : COLOR.muted;
+                const vpColor = vp.visibleLayers?.[0] ? elementColors.layerColor(vp.visibleLayers[0]) : COLOR.muted;
                 const allDiagrams = globalDiagramsFor(vp.id);
                 const displayedDiags = filterDiagrams(allDiagrams);
                 const familyCount = (function total(node: ViewpointDTO): number {
@@ -3290,8 +3291,8 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
                             : uncategorizedByLayer.map(([layer, diagrams]) => (
                                 <div key={layer} style={{ margin: '5px 4px 2px' }}>
                                     <div className="px-2 py-1 font-semibold" style={{
-                                        color: LAYER_COLORS[layer] ?? COLOR.muted, fontSize: FONT.xs,
-                                        borderLeft: `3px solid ${LAYER_COLORS[layer] ?? COLOR.border}`,
+                                        color: elementColors.layerColor(layer), fontSize: FONT.xs,
+                                        borderLeft: `3px solid ${elementColors.layerColor(layer)}`,
                                     }}>
                                         {LAYER_LABELS[layer] ?? `${layer.charAt(0).toUpperCase()}${layer.slice(1)}`}
                                     </div>

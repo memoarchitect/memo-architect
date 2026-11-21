@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { OntologyLayerInfo } from '../../types/ontology';
+import * as elementColors from '../../lib/element-colors';
 
 // Human-readable labels for SysML v2 construct keywords
 const CONSTRUCT_LABELS: Record<string, { label: string; description: string; shorthand: string }> = {
@@ -24,31 +25,6 @@ const CONSTRUCT_LABELS: Record<string, { label: string; description: string; sho
     'metadata def':   { label: 'Metadata Definition', shorthand: 'md', description: 'Defines a metadata annotation type' },
 };
 
-// Draw.io domain colors (same palette as LayerGrid) — mapped by layer id
-const LAYER_DOMAIN_COLORS: Record<string, string> = {
-    'purpose':           '#cce5ff',
-    'business':          '#cce5ff',
-    'operational':       '#cce5ff',
-    'requirements':      '#dae8fc',
-    'functional':        '#d5e8d4',
-    'behavior':          '#d5e8d4',
-    'logical':           '#d5e8d4',
-    'physical':          '#ffe6cc',
-    'software':          '#d5e8d4',
-    'interfaces':        '#d5e8d4',
-    'ui':                '#d5e8d4',
-    'risk':              '#f8cecc',
-    'safety':            '#f8cecc',
-    'cybersecurity':     '#f8cecc',
-    'verification':      '#e1d5e7',
-    'analysis':          '#e1d5e7',
-    'design-control':    '#fff2cc',
-    'qms':               '#fff2cc',
-    'software-lifecycle':'#fff2cc',
-    'operations':        '#fff2cc',
-    'clinical':          '#fff2cc',
-    'privacy':           '#fff2cc',
-};
 
 interface KindRow {
     kindName: string;
@@ -84,7 +60,7 @@ export function SysMLMappingTable({ layers }: SysMLMappingTableProps) {
                 kindName: kind.name,
                 layer: layer.id,
                 layerLabel: layer.label,
-                layerColor: LAYER_DOMAIN_COLORS[layer.id] ?? '#f3f4f6',
+                layerColor: `${elementColors.layerColor(layer.id)}22`,
                 derivesFrom: kind.derivesFrom,
                 description: kind.description,
             });

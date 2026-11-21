@@ -9,12 +9,13 @@
 import { useMemo, useState, useCallback } from 'react';
 import type { DiagramDTO, MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
-import { LAYER_COLORS, VIEW_KIND_META } from '../constants';
+import { VIEW_KIND_META } from '../constants';
 import { FONT } from '../styles/tokens';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import {
     buildBrowserTree, filterBrowserTree, kindInitials, type BrowserNode,
 } from './templates/browser-view';
+import * as elementColors from '../lib/element-colors';
 
 interface BrowserViewProps {
     diagram: DiagramDTO;
@@ -39,7 +40,7 @@ function TreeRow({ node, depth, expanded, visible, forceExpanded, onToggle }: {
     const isOpen = expanded.has(node.id) || !!forceExpanded?.has(node.id);
     const hasChildren = node.children.length > 0;
     const isGroup = !node.element;
-    const color = LAYER_COLORS[node.layer ?? ''] || '#95A5A6';
+    const color = node.element ? elementColors.elementColor(node.element) : elementColors.layerColor(node.layer);
     const isSelected = node.element && node.id === selectedElementId;
 
     return (

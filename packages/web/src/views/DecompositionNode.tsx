@@ -10,9 +10,9 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { MemoElement } from '@memoarchitect/tools/browser';
 import { FONT } from '../styles/tokens';
 import { isPersonKind, PersonGlyph } from './PersonGlyph';
-import { typeLabel } from '../lib/ontology-labels';
 import { useModelStore } from '../store/model-store';
 import { boxTitleOverrides, type BoxTextStyle } from './label-style';
+import { kindStereotype } from '../lib/element-presentation';
 
 export interface DecompositionNodeData extends BoxTextStyle {
     element: MemoElement;
@@ -156,7 +156,7 @@ function DecompositionNodeInner({ data }: NodeProps) {
                     paddingLeft: hasChildren ? '26px' : '14px',
                 }}>
                     <span style={{ fontSize: FONT.badge, color: '#9CA3AF' }}>
-                        {typeLabel(useModelStore.getState().model, element.kind)}
+                        {kindStereotype(element.kind)}
                     </span>
                     {hasChildren && !isExpanded && (
                         // Just the count, in a circle. "3 parts (collapsed)"

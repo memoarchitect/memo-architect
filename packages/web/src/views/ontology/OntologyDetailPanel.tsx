@@ -2,9 +2,10 @@ import { lazy, Suspense, useMemo, useRef, useState, useCallback, useEffect } fro
 import { useModelStore } from '../../store/model-store';
 import { OntologyHome } from './OntologyHome';
 import type { OntologyPackageInfo, OntologyLayerInfo } from '../../types/ontology';
-import { LAYER_COLORS } from '../../constants';
+
 import { KindPropertiesPanel } from './KindPropertiesPanel';
 import { SysMLMappingTable } from './SysMLMappingTable';
+import * as elementColors from '../../lib/element-colors';
 
 const LayerGrid = lazy(() => import('./LayerGrid').then(m => ({ default: m.LayerGrid })));
 const LayerTable = lazy(() => import('./LayerTable').then(m => ({ default: m.LayerTable })));
@@ -445,7 +446,7 @@ function LayerFallback({ layers }: { layers: OntologyPackageInfo['layers'] }) {
     return (
         <div className="grid gap-3 mb-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
             {layers.map(layer => {
-                const color = (LAYER_COLORS as Record<string, string>)[layer.id] ?? layer.color ?? '#6B7280';
+                const color = elementColors.layerColor(layer.id);
                 return (
                     <div
                         key={layer.id}

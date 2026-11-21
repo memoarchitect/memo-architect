@@ -5,20 +5,7 @@
 
 import type { ViewKind } from '@memoarchitect/tools/browser';
 
-export const LAYER_COLORS: Record<string, string> = {
-    operational: '#0F766E',
-    business: '#8E44AD',
-    requirements: '#4A90D9',
-    risk: '#E74C3C',
-    functional: '#E67E22',
-    behavior: '#FF6B6B',
-    logical: '#7B68EE',
-    physical: '#95A5A6',
-    software: '#F39C12',
-    interfaces: '#1ABC9C',
-    verification: '#2ECC71',
-    ui: '#3498DB',
-};
+// Colours are not kept here: an element's is its kind's and a layer's is the ontology's (lib/element-colors.ts).
 
 export const LAYER_LABELS: Record<string, string> = {
     operational: 'Operational Analysis',

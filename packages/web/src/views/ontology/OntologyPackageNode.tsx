@@ -6,7 +6,8 @@
 
 import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { LAYER_COLORS } from '../../constants';
+import * as elementColors from '../../lib/element-colors';
+
 
 export interface OntologyPackageNodeData {
     name: string;
@@ -89,7 +90,7 @@ function OntologyPackageNodeInner({ data }: NodeProps) {
             {/* Miniature layer bars */}
             <div style={{ display: 'flex', gap: '2px', marginBottom: '8px', height: '6px', borderRadius: '3px', overflow: 'hidden' }}>
                 {d.layers.slice(0, 12).map(layer => {
-                    const color = (LAYER_COLORS as Record<string, string>)[layer.id] ?? layer.color ?? '#6B7280';
+                    const color = elementColors.layerColor(layer.id);
                     return (
                         <div
                             key={layer.id}

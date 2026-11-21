@@ -29,7 +29,7 @@ import {
     NESTED_PITCH, NESTED_PIN_INSET, NESTED_HOUSING_DEPTH, portAnchorOffset, INTERCONNECTION_HEADER_HEIGHT,
 } from './templates/interconnection-view';
 import { useInterconnectionRenderer } from '../diagram/renderers/interconnection-renderer';
-import { typeLabel } from '../lib/ontology-labels';
+import { ElementHeading } from '../components/ElementHeading';
 
 export interface InterconnectionNodeData extends Record<string, unknown> {
     onIbdResize?: IbdResizeHandler;
@@ -454,35 +454,6 @@ function ImplicitPort({ side, direction }: { side: 'left' | 'right'; direction: 
     );
 }
 
-/** Compact, non-wrapping SysML part-property identity. */
-function TypedLabel({ name, kind, nameColor, typeColor, frame = false, singleLine = false, style }: {
-    name: string; kind: string; nameColor: string; typeColor: string; frame?: boolean;
-    /** One name line, so the header keeps the height the layout reserved for it. */
-    singleLine?: boolean;
-    style?: Pick<InterconnectionNodeData, 'textColor' | 'fontSize' | 'fontWeight' | 'textAlign' | 'textOrientation'>;
-}) {
-    const textAlign = style?.textAlign ?? 'left';
-    return (
-        <span title={`${name} : ${typeLabel(useModelStore.getState().model, kind)}`} style={{ display: 'flex', flexDirection: frame ? 'row' : 'column', alignItems: textAlign === 'right' ? 'flex-end' : textAlign === 'center' ? 'center' : frame ? 'baseline' : 'flex-start', gap: frame ? 6 : 1, minWidth: 0, overflow: 'hidden', flex: 1, textAlign, ...(style?.textOrientation === 'vertical' ? { ...VERTICAL_TEXT, maxHeight: '100%', flex: '0 0 auto' } : {}) }}>
-            <span style={{
-                // In the frame bar the name and type share one row: the name takes only its own width, and when the
-                // row is short the type gives way first, so neither is squeezed to an ellipsis while there is room.
-                display: frame || singleLine ? 'block' : '-webkit-box', width: frame ? 'auto' : '100%', minWidth: 0,
-                flex: frame ? '0 1 auto' : undefined,
-                fontSize: style?.fontSize ?? (frame ? FONT.md : FONT.sm), lineHeight: 1.2, fontWeight: style?.fontWeight ?? 700,
-                color: style?.textColor ?? nameColor, whiteSpace: frame || singleLine ? 'nowrap' : 'normal', overflow: 'hidden',
-                textOverflow: 'ellipsis', WebkitBoxOrient: 'vertical', WebkitLineClamp: frame || singleLine ? undefined : 2,
-                overflowWrap: 'anywhere',
-            }}>
-                {name}
-            </span>
-            <span style={{ display: 'block', maxWidth: '100%', minWidth: frame ? 0 : undefined, flex: frame ? '0 100 auto' : undefined, fontSize: '9px', lineHeight: 1.15, fontWeight: 650, letterSpacing: '0.055em', color: style?.textColor ?? typeColor, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {frame ? `: ${typeLabel(useModelStore.getState().model, kind)}` : `«${typeLabel(useModelStore.getState().model, kind)}»`}
-            </span>
-        </span>
-    );
-}
-
 /**
  * Descend into a part's own internals, making it the diagram frame.
  *
@@ -594,6 +565,10 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
     } = d;
     const [hovered, setHovered] = useState(false);
     const showsParts = isContainer && !!hasChildren && !isCollapsed;
+    const headingStyle = {
+        textColor, fontSize, fontWeight, textAlign,
+        container: textOrientation === 'vertical' ? { ...VERTICAL_TEXT, maxHeight: '100%', flex: '0 0 auto' } : undefined,
+    };
 
     // The context frame is large — a hover/rest shadow on it reads as noise, so
     // only parts and nested containers lift on hover (Miro-like affordance).
@@ -738,7 +713,7 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                     borderRadius: '9px 9px 0 0',
                 }}>
                     <span style={{ padding: '2px 6px', borderRadius: 4, background: renderer.frameBadgeBackground(color), color: '#FFFFFF', fontSize: 9, fontWeight: 800, letterSpacing: '0.08em' }}>IBD</span>
-                    <TypedLabel name={label} kind={kind} nameColor="#0F172A" typeColor="#64748B" frame style={{ textColor, fontSize, fontWeight, textAlign, textOrientation }} />
+                    <ElementHeading name={label} kind={kind} color={color} frame style={headingStyle} />
                     {/* The frame is already the diagram's root, so it offers no
                         drill-in — descending into it would change nothing. */}
                     {hasChildren && onToggleCollapse && (
@@ -758,12 +733,7 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                     overflow: 'hidden',
                 }}>
                     {isPersonKind(kind) && <PersonGlyph size={24} color={color} />}
-                    <TypedLabel
-                        name={label} kind={kind} singleLine={showsParts}
-                        nameColor="#0F172A"
-                        typeColor={isContainer ? color : '#64748B'}
-                        style={{ textColor, fontSize, fontWeight, textAlign, textOrientation }}
-                    />
+                    <ElementHeading name={label} kind={kind} color={color} singleLine={showsParts} style={headingStyle} />
                     {/* The drill button is the template's decision: it sets onDrillIn only for a part that opens a level. Both controls sit on a part that owns parts, folded or
                         not: a collapsed part is still worth descending into. */}
                     {onDrillIn && (

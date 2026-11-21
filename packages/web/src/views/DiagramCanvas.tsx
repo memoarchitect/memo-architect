@@ -69,7 +69,7 @@ import { useModelStore, getDiagram, getRegistries, type SelectionStylePatch } fr
 import { DiagramLabelStyleContext, labelStylesOf } from './label-style';
 import { requestRelationshipUpdate, saveViewDisplay, sendElementCreate, sendDiagramLayoutUpdate as sendDiagramLayoutUpdateToServer, sendElementUpdate } from '../store/ws-client';
 import { useDiagramEmbed } from '../diagram/diagram-embed-context';
-import { LAYER_COLORS, REL_COLORS, DIAGRAM_TYPE_META } from '../constants';
+import { REL_COLORS, DIAGRAM_TYPE_META } from '../constants';
 import { sysmlIdentifier } from '../authoring';
 import { SelectionToolbar } from './SelectionToolbar';
 import {
@@ -144,6 +144,7 @@ import { selectedLayoutProviderId } from '../diagram/layout-selection';
 import { projectLayoutToNotationScene, type NotationLayoutNode, type NotationLayoutEdge } from '../diagram/notation-scene';
 import { confirmAnnotationDelete } from '../components/confirm-destructive';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -3729,7 +3730,7 @@ function DiagramCanvasInner() {
         const kind = quickCreate.kind ?? 'Part';
         const layer = quickCreate.layer ?? 'logical';
         const construct = quickCreate.construct ?? 'part';
-        const layerColor = LAYER_COLORS[layer] ?? '#6B7280';
+        const layerColor = elementColors.layerColor(layer);
 
         // The id is the SysML usage name the element is written under, so it has
         // to be a legal identifier and must not collide with one already in the

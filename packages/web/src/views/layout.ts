@@ -19,15 +19,14 @@ import { arrangeSiblings, balancedGridColumns, SIBLING_GUTTER } from './template
 // Re-exported: it moved to `templates/layout-rules` with the other pure
 // geometry, and callers here have imported it from this module for a while.
 export { balancedGridColumns };
-import {
-    LAYER_COLORS, REL_COLORS, CONTAINMENT_DEPTH_COLORS, CONTAINMENT_LEAF_COLOR,
-} from '../constants';
+import { REL_COLORS, CONTAINMENT_DEPTH_COLORS, CONTAINMENT_LEAF_COLOR } from '../constants';
 import { SHADOW, RADIUS, EDGE, FONT, COLOR } from '../styles/tokens';
 import type { DecompositionNodeData } from './DecompositionNode';
 import {
     pickCompartmentEntries, portCompartmentEntries, displayNameOf, definitionIndex,
 } from './templates/composition-tree';
 import type { ResolvedLegend } from './templates/legend';
+import * as elementColors from '../lib/element-colors';
 
 export const elk = {
     /** Compatibility facade while call sites migrate from the ELK-shaped graph contract. */
@@ -926,7 +925,7 @@ export async function computeLayout(
     // Convert to ReactFlow nodes — use 'diagramNode' type for interactive features
     const nodes: Node[] = (layouted.children || []).map(child => {
         const el = model.elements[child.id];
-        const color = LAYER_COLORS[el?.layer] || '#666';
+        const color = elementColors.elementColor(el);
         const compartments = compartmentsByEl?.get(child.id);
         return {
             id: child.id,
@@ -1177,7 +1176,7 @@ export async function computeDecompositionLayout(
             // A legend, when the view names one, is what the colour means here;
             // the layer is the default only because it is what colour meant
             // before anything said otherwise.
-            element: el, layerColor: options.legend?.colorFor(el, { depth }) ?? LAYER_COLORS[el.layer] ?? '#666',
+            element: el, layerColor: options.legend?.colorFor(el, { depth }) ?? elementColors.elementColor(el),
             isExpanded, hasChildren: kids.length > 0, childCount: kids.length,
             direction: direction(id),
             onToggleExpand: () => options.callbacks.onToggleExpand(id),
@@ -1295,7 +1294,7 @@ export function computeContainmentLayout(
         const el = tree.elements.get(nodeId);
         if (!el) return { width: 0, height: 0 };
 
-        const color = options.legend?.colorFor(el, { depth }) ?? LAYER_COLORS[el.layer] ?? '#666';
+        const color = options.legend?.colorFor(el, { depth }) ?? elementColors.elementColor(el);
         const children = tree.childrenMap.get(nodeId) || [];
         const hasChildren = children.length > 0;
         const isExpanded = options.expandedNodes.has(nodeId);

@@ -40,11 +40,11 @@
 <g data-subject-id="s13">
 <polyline points="#" fill="none" stroke="#4B5563" stroke-width="#"/>
 </g>
-<g data-subject-id="receiveOrder" aria-label="accept receiveOrder (actionFlowNode)" fill="white" stroke="#0F766E" stroke-width="#">
+<g data-subject-id="receiveOrder" aria-label="accept receiveOrder (actionFlowNode)" fill="white" stroke="#9CA3AF" stroke-width="#">
 <rect x="#" y="#" width="#" height="#" rx="#"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">receiveOrder</text>
 </g>
-<g data-subject-id="validateOrder" aria-label="usage validateOrder (actionFlowNode)" fill="white" stroke="#0F766E" stroke-width="#">
+<g data-subject-id="validateOrder" aria-label="usage validateOrder (actionFlowNode)" fill="white" stroke="#9CA3AF" stroke-width="#">
 <rect x="#" y="#" width="#" height="#" rx="#"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">validateOrder</text>
 </g>
@@ -52,11 +52,11 @@
 <polygon points="#"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">routeOrder</text>
 </g>
-<g data-subject-id="processOrder" aria-label="usage processOrder (actionFlowNode)" fill="white" stroke="#0F766E" stroke-width="#">
+<g data-subject-id="processOrder" aria-label="usage processOrder (actionFlowNode)" fill="white" stroke="#9CA3AF" stroke-width="#">
 <rect x="#" y="#" width="#" height="#" rx="#"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">processOrder</text>
 </g>
-<g data-subject-id="rejectOrder" aria-label="usage rejectOrder (actionFlowNode)" fill="white" stroke="#0F766E" stroke-width="#">
+<g data-subject-id="rejectOrder" aria-label="usage rejectOrder (actionFlowNode)" fill="white" stroke="#9CA3AF" stroke-width="#">
 <rect x="#" y="#" width="#" height="#" rx="#"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">rejectOrder</text>
 </g>
@@ -68,11 +68,11 @@
 <rect x="#" y="#" width="#" height="#" rx="#" fill="#111"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">parallelWork</text>
 </g>
-<g data-subject-id="prepareShipment" aria-label="usage prepareShipment (actionFlowNode)" fill="white" stroke="#0F766E" stroke-width="#">
+<g data-subject-id="prepareShipment" aria-label="usage prepareShipment (actionFlowNode)" fill="white" stroke="#9CA3AF" stroke-width="#">
 <rect x="#" y="#" width="#" height="#" rx="#"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">prepareShipment</text>
 </g>
-<g data-subject-id="createInvoice" aria-label="usage createInvoice (actionFlowNode)" fill="white" stroke="#0F766E" stroke-width="#">
+<g data-subject-id="createInvoice" aria-label="usage createInvoice (actionFlowNode)" fill="white" stroke="#9CA3AF" stroke-width="#">
 <rect x="#" y="#" width="#" height="#" rx="#"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">createInvoice</text>
 </g>
@@ -80,11 +80,11 @@
 <rect x="#" y="#" width="#" height="#" rx="#" fill="#111"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">readyToNotify</text>
 </g>
-<g data-subject-id="notifyCustomer" aria-label="usage notifyCustomer (actionFlowNode)" fill="white" stroke="#0F766E" stroke-width="#">
+<g data-subject-id="notifyCustomer" aria-label="usage notifyCustomer (actionFlowNode)" fill="white" stroke="#9CA3AF" stroke-width="#">
 <rect x="#" y="#" width="#" height="#" rx="#"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">notifyCustomer</text>
 </g>
-<g data-subject-id="sendReceipt" aria-label="send sendReceipt (actionFlowNode)" fill="white" stroke="#0F766E" stroke-width="#">
+<g data-subject-id="sendReceipt" aria-label="send sendReceipt (actionFlowNode)" fill="white" stroke="#9CA3AF" stroke-width="#">
 <rect x="#" y="#" width="#" height="#" rx="#"/>
 <text x="#" y="#" text-anchor="middle" fill="#111" stroke="none" font-size="#">sendReceipt</text>
 </g>

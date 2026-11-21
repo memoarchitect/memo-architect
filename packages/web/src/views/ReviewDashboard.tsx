@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
-import { LAYER_COLORS } from '../constants';
+
 import type { MemoModelDTO } from '@memoarchitect/tools/browser';
 import { relationshipsOfType } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 // ─── First-Review Dashboard (#132) ─────────────────────────────────────────
 //
@@ -56,14 +57,14 @@ function ArchitectureSection({ model }: { model: MemoModelDTO }) {
                             <div key={layer} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <div style={{
                                     width: '8px', height: '8px', borderRadius: '50%',
-                                    background: LAYER_COLORS[layer] || '#95A5A6', flexShrink: 0,
+                                    background: elementColors.layerColor(layer), flexShrink: 0,
                                 }} />
                                 <span style={{ fontSize: '12px', color: '#374151', flex: 1, textTransform: 'capitalize' }}>{layer}</span>
                                 <span style={{ fontSize: '12px', fontWeight: 600, color: '#6B7280' }}>{count}</span>
                                 <div style={{ width: '60px', height: '4px', background: '#F3F4F6', borderRadius: '2px' }}>
                                     <div style={{
                                         height: '100%', borderRadius: '2px',
-                                        background: LAYER_COLORS[layer] || '#95A5A6',
+                                        background: elementColors.layerColor(layer),
                                         width: `${Math.round((count / totalElements) * 100)}%`,
                                     }} />
                                 </div>

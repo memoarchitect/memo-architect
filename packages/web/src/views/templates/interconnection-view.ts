@@ -25,7 +25,7 @@
 
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
 import type { DiagramLayout, MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
-import { LAYER_COLORS } from '../../constants';
+
 import { EDGE, FONT } from '../../styles/tokens';
 import {
     CONNECTOR_LABEL_HEIGHT, connectorLabelWidth, placeConnectorLabels,
@@ -36,6 +36,7 @@ import { answerOfAsync } from '../../diagram/layout-answers';
 import { planOffThread } from '../../diagram/route-off-thread';
 import { buildCompositionTree, COMPOSITION_REL_TYPES } from './composition-tree';
 import { edgeAttachment, toModelType } from '@memoarchitect/tools/browser';
+import * as elementColors from '../../lib/element-colors';
 
 /**
  * Inner-handle id suffix. A boundary port renders two coincident handle pairs:
@@ -1530,7 +1531,7 @@ export async function computeInterconnectionLayout(
         // (`color + 'B0'`), and a 3-digit fallback would silently produce an
         // invalid colour that CSSOM drops — border-less, fill-less boxes.
         const color = options?.legendColorOf?.(el)
-            || LAYER_COLORS[el.layer] || '#64748B';
+            || elementColors.elementColor(el, model);
         const pos = relPos ?? rootPos.get(partId)!;
         const abs = parentId
             ? { x: parentAbs.x + pos.x, y: parentAbs.y + pos.y }

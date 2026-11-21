@@ -19,10 +19,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LayerSummary } from '../analysis/dsm-hierarchy';
 import { flattenKindTree, kindTree, type KindParents } from '../analysis/kind-hierarchy';
-import { LAYER_COLORS } from '../constants';
+
 import { COLOR, FONT, SHADOW } from '../styles/tokens';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { useModelStore } from '../store/model-store';
+import * as elementColors from '../lib/element-colors';
 
 /** What an axis lists: a whole layer, or one kind within it. */
 export interface AxisScope {
@@ -139,7 +140,7 @@ export function AxisScopeSelect({
                     {value.layer && (
                         <span style={{
                             width: '3px', height: '12px', borderRadius: '2px', flexShrink: 0,
-                            background: LAYER_COLORS[value.layer] || '#9CA3AF',
+                            background: elementColors.layerColor(value.layer),
                         }} />
                     )}
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -188,7 +189,7 @@ export function AxisScopeSelect({
                                 >
                                     <span style={{
                                         width: '3px', height: '12px', borderRadius: '2px', flexShrink: 0,
-                                        background: LAYER_COLORS[entry.layer] || '#9CA3AF',
+                                        background: elementColors.layerColor(entry.layer),
                                     }} />
                                     <span style={{ flex: 1 }}>{layerLabel(entry.layer)}</span>
                                     <span style={{ color: COLOR.faint, fontSize: '11px' }}>{entry.elementCount}</span>

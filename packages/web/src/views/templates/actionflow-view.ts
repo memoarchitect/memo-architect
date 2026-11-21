@@ -10,7 +10,7 @@
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
 import type { ActivityNodeType, DiagramLayout, MemoElement, MemoModelDTO, MemoRelationship, OntologyRegistriesDTO } from '@memoarchitect/tools/browser';
 import { activityNodeType, carriedItem, isControlNode } from '@memoarchitect/tools/browser';
-import { LAYER_COLORS } from '../../constants';
+
 import { EDGE, FONT } from '../../styles/tokens';
 import { elk, type LayoutResult } from '../layout';
 import { savedBoxes } from './layout-rules';
@@ -18,6 +18,7 @@ import type { ActionFlowNodeData } from '../ActionFlowNode';
 import { CONTROL_IN, CONTROL_OUT } from '../ActionFlowNode';
 import { COMPOSITION_REL_TYPES, definitionIndex, resolveDefinition } from './composition-tree';
 import { relationshipsOfType, variantOverlay } from '@memoarchitect/tools/browser';
+import * as elementColors from '../../lib/element-colors';
 
 /**
  * Which activity symbol an element draws as.
@@ -1244,7 +1245,7 @@ export async function computeActionFlowViewLayout(
                 label: composite.name,
                 nodeType: 'action',
                 laneColor: '#9CA3AF',
-                layerColor: LAYER_COLORS[composite.layer] || '#FF6B6B',
+                layerColor: elementColors.elementColor(composite, model),
                 inPorts: [], outPorts: [],
                 hasChildren: true,
                 isExpanded: true,
@@ -1377,7 +1378,7 @@ export async function computeActionFlowViewLayout(
             parameters: el.parameters,
             allocatedTo: allocatedName,
             laneColor: laneColor.get(laneId) ?? '#9CA3AF',
-            layerColor: LAYER_COLORS[el.layer] || '#FF6B6B',
+            layerColor: elementColors.elementColor(el, model),
             inPorts: ports.inPorts,
             outPorts: ports.outPorts,
             hasChildren: Object.values(model.elements).some(child => child.parentAction === el.id),

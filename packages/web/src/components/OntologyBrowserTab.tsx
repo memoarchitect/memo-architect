@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState, useMemo } from 'react';
 import { useModelStore } from '../store/model-store';
 import { sendOntologySelection, sendKindRemap } from '../store/ws-client';
-import { LAYER_COLORS } from '../constants';
+
 import { COLOR, FONT } from '../styles/tokens';
 import { OntologyContextMenu } from './OntologyContextMenu';
 import type { ContextMenuTarget } from './OntologyContextMenu';
@@ -19,6 +19,7 @@ import { OrphanWarningDialog } from '../views/ontology/OrphanWarningDialog';
 import type { OrphanedElement, OntologyKindInfo } from '../types/ontology';
 import { MethodologySourceEditor } from './MethodologySourceEditor';
 import { RulePolicyEditor } from './RulePolicyEditor';
+import * as elementColors from '../lib/element-colors';
 
 const TYPE_ICONS: Record<string, string> = {
     ontology: '\u{1F4E6}',  // 📦
@@ -448,7 +449,7 @@ export function OntologyBrowserTab() {
 
                             {/* Layer folders */}
                             {isPkgExpanded && pkg.layers.map(layer => {
-                                const color = (LAYER_COLORS as Record<string, string>)[layer.id] ?? layer.color ?? COLOR.muted;
+                                const color = elementColors.layerColor(layer.id);
                                 const layerKey = `${pkg.name}:${layer.id}`;
                                 const isLayerExpanded = expandedLayers.has(layerKey);
                                 const sortedKinds = sortKindsParentFirst(layer.kinds);

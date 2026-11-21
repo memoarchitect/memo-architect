@@ -1,7 +1,8 @@
 import type { OntologyKindInfo, OntologyLayerInfo, OntologyPackageInfo } from '../../types/ontology';
-import { LAYER_COLORS } from '../../constants';
+
 import { ontologyLabel } from '../../lib/ontology-labels';
 import { useModelStore } from '../../store/model-store';
+import * as elementColors from '../../lib/element-colors';
 
 interface KindPropertiesPanelProps {
     kind: OntologyKindInfo;
@@ -15,7 +16,7 @@ interface KindPropertiesPanelProps {
 }
 
 export function KindPropertiesPanel({ kind, layers, onKindClick, onClose, allOntologies, onNavigate }: KindPropertiesPanelProps) {
-    const layerColor = (LAYER_COLORS as Record<string, string>)[kind.layer] ?? '#6B7280';
+    const layerColor = elementColors.kindColor(kind.name);
 
     const allKinds = layers.flatMap(l => l.kinds);
     const parentKind = kind.derivesFrom ? allKinds.find(k => k.name === kind.derivesFrom) : null;
@@ -171,7 +172,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function KindLink({ name, layer, crossOntology, onClick }: { name: string; layer?: string; crossOntology?: boolean; onClick: () => void }) {
-    const color = layer ? (LAYER_COLORS as Record<string, string>)[layer] ?? '#6B7280' : '#6B7280';
+    const color = elementColors.layerColor(layer);
     return (
         <button
             onClick={onClick}

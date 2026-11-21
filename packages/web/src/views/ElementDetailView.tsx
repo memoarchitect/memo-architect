@@ -19,7 +19,7 @@ import { useMemo, useState } from 'react';
 import { escapeHtml, renderMarkdownBody } from '../dhf/document-renderer';
 import { useModelStore, getRelationshipsForElement } from '../store/model-store';
 import { QuantityHint } from '../components/element-profile/QuantityHint';
-import { LAYER_COLORS } from '../constants';
+
 import { FONT, COLOR } from '../styles/tokens';
 import { elementRef } from '../lib/trace-labels';
 import {
@@ -31,6 +31,7 @@ import { ElementUsage } from '../components/element-profile/ElementUsage';
 import { fieldEditability } from '../components/element-profile/editability';
 import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 const DENSITY = 'page' as const;
 
@@ -250,7 +251,7 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
         );
     }
 
-    const layerColor = LAYER_COLORS[element.layer] || COLOR.muted;
+    const layerColor = elementColors.elementColor(element);
     const declaration = element.provenance?.declaration;
     const writable = declaration?.writable !== false;
     const kindDefinition = model?.registries?.kinds.find(kind => kind.name === element.kind);

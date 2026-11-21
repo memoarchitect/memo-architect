@@ -7,7 +7,8 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import type { OntologyLayerInfo, OntologyKindInfo } from '../../types/ontology';
-import { LAYER_COLORS } from '../../constants';
+import * as elementColors from '../../lib/element-colors';
+
 
 type SortKey = 'name' | 'layer' | 'construct' | 'instanceCount' | 'derivesFrom' | 'derivedByCount';
 type SortDir = 'asc' | 'desc';
@@ -30,7 +31,7 @@ export function LayerTable({ layers, selectedKind, onKindClick }: LayerTableProp
 
     // Flatten all kinds from all layers
     const allKinds = useMemo(() =>
-        layers.flatMap(l => l.kinds.map(k => ({ ...k, layerLabel: l.label, layerColor: (LAYER_COLORS as Record<string, string>)[l.id] ?? l.color ?? '#6B7280' }))),
+        layers.flatMap(l => l.kinds.map(k => ({ ...k, layerLabel: l.label, layerColor: elementColors.layerColor(l.id) }))),
         [layers]
     );
 
@@ -274,7 +275,7 @@ export function LayerTable({ layers, selectedKind, onKindClick }: LayerTableProp
                 ) : (
                     groupedByLayer && [...groupedByLayer.entries()].map(([layerId, kinds]) => {
                         const layer = layers.find(l => l.id === layerId);
-                        const color = (LAYER_COLORS as Record<string, string>)[layerId] ?? '#6B7280';
+                        const color = elementColors.layerColor(layerId);
                         return (
                             <div key={layerId}>
                                 {/* Layer group header */}

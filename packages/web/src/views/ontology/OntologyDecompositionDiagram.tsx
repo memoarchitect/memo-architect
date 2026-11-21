@@ -31,6 +31,7 @@ import { sendOpenFile } from '../../store/ws-client';
 import { OntologyPackageNode, type OntologyPackageNodeData } from './OntologyPackageNode';
 import { OntologyLibraryPanel } from './OntologyLibraryPanel';
 import type { OntologyPackageInfo } from '../../types/ontology';
+import * as elementColors from '../../lib/element-colors';
 
 const nodeTypes: NodeTypes = {
     ontologyPackage: OntologyPackageNode,
@@ -97,7 +98,7 @@ async function layoutWithElk(packages: OntologyPackageInfo[]): Promise<{
             description: pkg.description,
             kindCount: pkg.kindCount,
             layerCount: pkg.layers.length,
-            layers: pkg.layers.map(l => ({ id: l.id, label: l.label, color: l.color, kindCount: l.kindCount })),
+            layers: pkg.layers.map(l => ({ id: l.id, label: l.label, color: elementColors.layerColor(l.id), kindCount: l.kindCount })),
             selected: pkg.selected,
             onClick: () => {},
         } satisfies OntologyPackageNodeData,

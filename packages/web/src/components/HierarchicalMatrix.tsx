@@ -18,8 +18,9 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { DsmAggregateCell, DsmAxisEntry, HierarchicalDsmResult } from '../analysis/dsm-hierarchy';
-import { LAYER_COLORS } from '../constants';
+
 import { COLOR, FONT } from '../styles/tokens';
+import * as elementColors from '../lib/element-colors';
 
 /** What one cell should look like. Returned by the owning view. */
 export interface MatrixCellStyle {
@@ -394,7 +395,7 @@ function RowLabel({ entry, height, fontSize, hovered, selected, critical = false
             </button>
             <span style={{
                 width: '3px', height: '13px', borderRadius: '2px', flexShrink: 0,
-                background: entry.node.isElement ? (LAYER_COLORS[entry.node.layer] || '#9CA3AF') : '#CBD5E1',
+                background: entry.node.isElement ? elementColors.elementIdColor(entry.node.id) : '#CBD5E1',
             }} />
             <span
                 onClick={onSelect}

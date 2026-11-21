@@ -10,10 +10,11 @@ import { createContext, useContext, useMemo, useState } from 'react';
 import { indexKinds, kindConformsTo, type MemoElement } from '@memoarchitect/tools/browser';
 import { getRegistries, useModelStore } from '../store/model-store';
 import { usageConstruct } from '../authoring';
-import { LAYER_COLORS } from '../constants';
+
 import { FONT } from '../styles/tokens';
 import { Icon } from './DiagramToolbarControls';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 /** Drag payload the canvas' onDrop handler expects. */
 export const MEMO_KIND_MIME = 'application/memo-kind';
@@ -142,7 +143,7 @@ export function DiagramPalette({
                                     Drag onto the canvas to create
                                 </div>
                                 {shapes.map(shape => {
-                                    const color = LAYER_COLORS[shape.layer] ?? '#6B7280';
+                                    const color = elementColors.kindColor(shape.name);
                                     return (
                                         <div
                                             key={shape.name}
@@ -177,7 +178,7 @@ export function DiagramPalette({
                 )}
                 {groups.map(group => {
                     const isCollapsed = collapsedKinds.has(group.kind);
-                    const color = LAYER_COLORS[group.elements[0]?.layer] ?? '#6B7280';
+                    const color = elementColors.elementColor(group.elements[0]);
                     return (
                         <div key={group.kind}>
                             <button onClick={() => toggleKind(group.kind)} className="w-full flex items-center gap-1.5 px-2 py-1"

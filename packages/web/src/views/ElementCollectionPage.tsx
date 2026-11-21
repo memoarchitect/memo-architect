@@ -8,12 +8,13 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
-import { LAYER_COLORS } from '../constants';
+
 import { FONT, COLOR } from '../styles/tokens';
 import { elementUrl } from '../router';
 import { buildPackageTree, countIn, type PackageNode } from '../lib/package-tree';
 import type { MemoElement } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 interface Props {
     family: string;
@@ -72,7 +73,7 @@ export function ElementCollectionPage({ family }: Props) {
             {/* Kind summary chips */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px' }}>
                 {Object.entries(byKind).map(([kind, count]) => {
-                    const color = LAYER_COLORS[kind] ?? '#9CA3AF';
+                    const color = elementColors.kindColor(kind);
                     return (
                         <span
                             key={kind}
@@ -181,7 +182,7 @@ function PackageFolders({ nodes, open, navigate, depth = 0 }: {
 }
 
 function ElementRow({ element, zebra, onClick }: { element: MemoElement; zebra: boolean; onClick: () => void }) {
-    const layerColor = LAYER_COLORS[element.layer] ?? '#9CA3AF';
+    const layerColor = elementColors.elementColor(element);
 
     return (
         <div

@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
-import { LAYER_COLORS } from '../constants';
+
 import { COLOR, FONT } from '../styles/tokens';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 // ─── DashboardSidebar (Phase D1) ─────────────────────────────────────────────
 //
@@ -55,7 +56,7 @@ export function DashboardSidebar() {
                         Nothing visited yet. Use Model Explorer or Viewpoints to begin.
                     </div>
                 ) : items.map(el => {
-                    const layerColor = LAYER_COLORS[el.layer] || COLOR.muted;
+                    const layerColor = elementColors.elementColor(el);
                     return (
                         <button
                             key={el.id}

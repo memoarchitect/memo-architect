@@ -10,13 +10,14 @@
 import { useMemo, useState } from 'react';
 import type { DiagramDTO, MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
-import { LAYER_COLORS, REL_COLORS, VIEW_KIND_META } from '../constants';
+import { REL_COLORS, VIEW_KIND_META } from '../constants';
 import { FONT } from '../styles/tokens';
 import {
     buildGridTable, buildGridMatrix, sortSection, GRID_CELL_MAX,
     type GridSection,
 } from './templates/grid-view';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 interface GridViewProps {
     diagram: DiagramDTO;
@@ -71,7 +72,7 @@ function TableSection({ section, search }: { section: GridSection; search: strin
     }, [section, sortCol, sortDir, search]);
 
     if (rows.length === 0) return null;
-    const color = LAYER_COLORS[section.rows[0]?.element.layer] || '#6B7280';
+    const color = elementColors.elementColor(section.rows[0]?.element);
 
     const toggleSort = (col: number) => {
         if (sortCol === col) setSortDir(d => (d === 'asc' ? 'desc' : 'asc'));

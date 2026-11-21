@@ -8,11 +8,12 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
-import { LAYER_COLORS, LAYER_LABELS, LAYER_ORDER } from '../constants';
+import { LAYER_LABELS, LAYER_ORDER } from '../constants';
 import { FONT, COLOR } from '../styles/tokens';
 import { familyUrl } from '../router';
 import { MemoBrandMark } from '../components/MemoBrandMark';
 import { ontologyLabel } from '../lib/ontology-labels';
+import * as elementColors from '../lib/element-colors';
 
 type FamilyInfo = { count: number; kinds: Set<string>; layer: string };
 
@@ -79,7 +80,7 @@ export function CatalogHomePage() {
             </div>
 
             {familiesByLayer.map(([layer, entries]) => {
-                const layerColor = LAYER_COLORS[layer] ?? '#9CA3AF';
+                const layerColor = elementColors.layerColor(layer);
                 return (
                     <div key={layer || '__none'} style={{ marginBottom: '28px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>

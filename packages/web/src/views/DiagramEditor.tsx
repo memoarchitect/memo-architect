@@ -28,11 +28,12 @@ import {
 } from '../store/model-store';
 import { loadDiagramSource, saveDiagramSource, sendDiagramParse, sendOpenFile } from '../store/ws-client';
 import type { DiagramDTO, MemoElement } from '@memoarchitect/tools/browser';
-import { LAYER_COLORS, LAYER_LABELS, LAYER_ORDER } from '../constants';
+import { LAYER_LABELS, LAYER_ORDER } from '../constants';
 import { COLOR, FONT } from '../styles/tokens';
 import { DiagramSurface } from './DiagramSurface';
 import { DiagnosticsBadge } from '../components/DiagnosticsBadge';
 import { Icon } from './DiagramToolbarControls';
+import * as elementColors from '../lib/element-colors';
 
 const SysmlCodeEditor = lazy(() => import('../components/SysmlCodeEditor').then(module => ({ default: module.SysmlCodeEditor })));
 
@@ -98,7 +99,7 @@ function ElementMembershipPanel({ diagram }: { diagram: DiagramDTO }) {
                     const els = (byLayer.get(layer) ?? [])
                         .filter(e => !search || e.name.toLowerCase().includes(search.toLowerCase()) || e.id.toLowerCase().includes(search.toLowerCase()));
                     if (els.length === 0) return null;
-                    const layerColor = LAYER_COLORS[layer] ?? COLOR.muted;
+                    const layerColor = elementColors.layerColor(layer);
                     return (
                         <div key={layer}>
                             <div className="px-2 py-1 font-semibold" style={{ color: layerColor, fontSize: FONT.badge }}>

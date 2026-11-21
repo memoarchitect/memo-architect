@@ -21,6 +21,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OntologyKindInfo, OntologyLayerInfo } from '../../types/ontology';
 import { LAYER_ORDER } from '../../constants';
+import * as elementColors from '../../lib/element-colors';
 
 // ─── Draw.io domain color palette ────────────────────────────────────────────
 
@@ -387,7 +388,7 @@ export function LayerGrid({ layers, selectedKind, onKindClick, activeLayerId, fl
                                     if (subLayers.length === 0) return null;
                                     const allKinds = subLayers.flatMap(l => l.kinds);
                                     if (allKinds.length === 0) return null;
-                                    const layerColor = subLayers[0].color ?? palette.text;
+                                    const layerColor = elementColors.layerColor(subLayers[0].id);
                                     return (
                                         <div key={sub.label}>
                                             {/* Sub-group header */}
@@ -413,7 +414,7 @@ export function LayerGrid({ layers, selectedKind, onKindClick, activeLayerId, fl
                                 })
                                 : (() => {
                                     const allKinds = sortedGroupLayers.flatMap(l => l.kinds);
-                                    const layerColor = sortedGroupLayers[0]?.color ?? palette.text;
+                                    const layerColor = sortedGroupLayers[0] ? elementColors.layerColor(sortedGroupLayers[0].id) : palette.text;
                                     return (
                                         <div className="flex flex-wrap gap-2">
                                             {renderCards(allKinds, layerColor, palette.bg)}
