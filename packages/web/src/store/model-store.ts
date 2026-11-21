@@ -493,6 +493,8 @@ export interface ModelState {
     updateElementAttribute: (elementId: string, key: string, value: string) => void;
     /** Move an element's declaration into a package; no package = the file's top level. */
     moveElementToPackage: (elementId: string, targetPackage: string) => Promise<PackageMutationResult>;
+    /** Place a part under the part it belongs to: its declaration moves into that part's body. */
+    moveElementIntoPart: (elementId: string, targetPart: string) => Promise<PackageMutationResult>;
     /** Declare a new package, nested in `parent` when one is given. */
     createPackage: (name: string, parent?: string) => Promise<PackageMutationResult>;
     /** Rename a package declaration in place. */
@@ -1470,6 +1472,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // the thing that must not be guessed at.
     moveElementToPackage: (elementId, targetPackage) =>
         sendPackageMutation('element:move-package', { elementId, targetPackage }),
+    moveElementIntoPart: (elementId, targetPart) =>
+        sendPackageMutation('element:move-package', { elementId, targetPart }),
     createPackage: (name, parent) =>
         sendPackageMutation('package:create', { name, ...(parent ? { parent } : {}) }),
     renamePackage: (qualifiedName, name) =>

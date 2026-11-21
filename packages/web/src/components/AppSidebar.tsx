@@ -16,7 +16,7 @@ import { useModelStore } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { NAV_ENTRIES, NAV_SECTIONS, sectionOf, type NavEntry, type NavSectionId } from '../navigation/nav-sections';
 import { useNavigation } from '../navigation/use-navigation';
-import { axesOf, layerOfAddress, layerPages, taskPageId, type GuideLayer } from '../lib/pathways';
+import { axesOf, layerOfAddress, layerPages, type GuideLayer } from '../lib/pathways';
 import { words } from '../lib/guide-view';
 import { WorkspaceManager } from './WorkspaceManager';
 import { SidebarIcon } from './sidebar-icons';
@@ -132,8 +132,8 @@ export function AppSidebar() {
     const layerButton = (layer: GuideLayer, isHidden: boolean) => {
         const current = openRow?.name === layer.name;
         const pages = current ? layerPages(layer) : [];
-        const defaultPage = layer.tasks?.find(task => task.kind === 'decomposition');
-        const activePage = openPage ?? (defaultPage ? taskPageId(defaultPage) : undefined);
+        const defaultPage = layerPages(layer).find(page => page.default)?.id;
+        const activePage = openPage ?? defaultPage;
         // A layer with pages is the open group of them; one without is the page itself.
         const isPage = current && pages.length === 0;
         return <div key={layer.id} className="sb-layer">
@@ -150,7 +150,7 @@ export function AppSidebar() {
             {pages.length > 0 && <nav aria-label={`${layer.label} pages`} className="sb-pages">{pages.map(page => {
                 const active = page.id === activePage;
                 return <button key={page.id} type="button" className="sb-row" aria-current={active ? 'page' : undefined}
-                    onClick={() => { openLayer(layer.name, page.id === (defaultPage && taskPageId(defaultPage)) ? undefined : page.id); done(); }}>
+                    onClick={() => { openLayer(layer.name, page.id === defaultPage ? undefined : page.id); done(); }}>
                     <span className="sb-label">{page.label}</span>
                 </button>;
             })}</nav>}

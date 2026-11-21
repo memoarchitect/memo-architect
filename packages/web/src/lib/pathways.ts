@@ -236,7 +236,12 @@ export function approvalsOf(model: MemoModelDTO, workspace: string | null): Appr
 }
 
 /** A page of a layer's workbench, as the address and the sidebar name it. */
-export interface LayerPage { id: string; label: string }
+export interface LayerPage {
+    id: string;
+    label: string;
+    /** The page the layer opens on; the address names no page for it. */
+    default?: boolean;
+}
 
 /** How the address names a work task: its declared name, without the package. */
 export const taskPageId = (task: { id: string }): string => task.id.split('::').pop() ?? task.id;
@@ -247,12 +252,14 @@ export const taskPageId = (task: { id: string }): string => task.id.split('::').
  * to, and coverage. Other layers are one page.
  */
 export function layerPages(layer: GuideLayer): LayerPage[] {
+    // A layer with a read view opens on it; changing the architecture is a page of its own.
+    if (layer.workbench === 'logical') return [{ id: 'read', label: 'Architecture', default: true }, { id: 'edit', label: 'Edit' }];
     if (layer.workbench !== 'functional') return [];
     const tasks = layer.tasks ?? [];
     const tree = tasks.find(task => task.kind === 'decomposition');
     return [
         { id: 'overview', label: 'Overview' },
-        ...tasks.filter(task => task.primary).map(task => ({ id: taskPageId(task), label: task.label })),
+        ...tasks.filter(task => task.primary).map(task => ({ id: taskPageId(task), label: task.label, ...(task === tree ? { default: true } : {}) })),
         ...(tree?.allocationKinds?.length ? [{ id: 'allocation', label: 'Allocation' }] : []),
         { id: 'coverage', label: 'Coverage' },
     ];

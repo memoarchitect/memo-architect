@@ -884,6 +884,11 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                     showText={showPortText}
                 />
             ))}
+            {/* A connector that names the part rather than one of its ports (ports hidden, or none declared)
+                lands on the box's own face: the layout draws it from the right face to the left one. */}
+            {(['left', 'right'] as const).flatMap(face => (['source', 'target'] as const).map(type =>
+                <BaseHandle key={`face-${face}-${type}`} type={type} id={face} position={SIDE_TO_POSITION[face]} isConnectable={false}
+                    style={{ opacity: 0, width: 1, height: 1, border: 'none', background: 'transparent', pointerEvents: 'none' }} />))}
             {renderer.renderImplicitPorts() && implicitIn && <ImplicitPort side="left" direction="in" />}
             {renderer.renderImplicitPorts() && implicitOut && <ImplicitPort side="right" direction="out" />}
         </div>

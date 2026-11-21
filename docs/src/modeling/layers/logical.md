@@ -70,6 +70,17 @@ part gpcaPump : System {
 
 ## In Architect
 
+- **Sidebar › Logical** opens on the layer's **read view** for the chosen system:
+  its logical parts nested as the model owns them, with no ports. Boxes start
+  folded; open one in place to see its parts, and the links move to the parts
+  that send and receive. A link between parts inside folded boxes is drawn
+  between the boxes you can see. Above the drawing are the layer's **open
+  items**, by rule, each with its status (met, partly met, not met). A logical
+  component that belongs to no system is listed there with **Place under**,
+  which moves its declaration into the part you choose. Nothing else on the
+  read view changes the model.
+- **Sidebar › Logical › Edit** is where responsibilities and authored views are
+  worked on.
 - A **block definition diagram** (`bdd`) of the logical decomposition is a
   [general view](../views/general.md).
 - A **logical IBD** (`ibd`) shows ports, interfaces and exchanges. See

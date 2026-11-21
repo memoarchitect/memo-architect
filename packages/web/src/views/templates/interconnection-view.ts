@@ -523,6 +523,30 @@ export function projectPortForDisplay(
     return cur;
 }
 
+/**
+ * The box a part is drawn as: itself, or the outermost folded box around it.
+ *
+ * A part inside a folded box is not drawn, so a connector to it lands on that box and a link between two
+ * hidden parts reads as a link between the boxes the reader can see. A frame is never folded away.
+ */
+export function shownBoxOf(
+    childrenMap: ReadonlyMap<string, readonly string[]>,
+    collapsed: ReadonlySet<string> | undefined,
+    frames: ReadonlySet<string>,
+): (partId: string) => string {
+    const parentOf = new Map<string, string>();
+    for (const [parent, children] of childrenMap) for (const child of children) parentOf.set(child, parent);
+    return partId => {
+        let shown = partId;
+        const seen = new Set([partId]);
+        for (let current = parentOf.get(partId); current && !seen.has(current); current = parentOf.get(current)) {
+            seen.add(current);
+            if (collapsed?.has(current) && !frames.has(current)) shown = current;
+        }
+        return shown;
+    };
+}
+
 /** Parts visible when drilling into one part's own IBD: it and its descendants. */
 export function focusSubtree(
     childrenMap: ReadonlyMap<string, string[]>,
@@ -817,6 +841,9 @@ export async function computeInterconnectionLayout(
     const childrenOf = (id: string) => (options?.collapsedNodes?.has(id) && !frameIds.has(id))
         ? []
         : (tree.childrenMap.get(id) ?? []).filter(partVisible);
+    // A part inside a folded box is not drawn. A connector to it lands on the outermost folded box around
+    // it, so a link between two hidden parts reads as a link between the boxes the reader can see.
+    const shownBox = shownBoxOf(tree.childrenMap, options?.collapsedNodes, frameIds);
 
     // ── Port ownership: builder-set owner wins, else a composition edge; a
     // port owned by another port is a SysML nested port anchored to the same
@@ -873,9 +900,12 @@ export async function computeInterconnectionLayout(
      * see is distinct — a board whose four outputs each run to their own wall
      * connector would otherwise render as a single "4 connections" stub.
      */
-    const summaryEndpoint = (id: string): string =>
-        (portEls.has(id) ? projectPortForDisplay(id, portDisplay, parentPort) : undefined)
-        ?? liftToPart(id);
+    const summaryEndpoint = (id: string): string => {
+        const part = liftToPart(id);
+        const shown = shownBox(part);
+        if (shown !== part) return shown;
+        return (portEls.has(id) ? projectPortForDisplay(id, portDisplay, parentPort) : undefined) ?? part;
+    };
     const connectionDisplay = options?.connectionDisplay ?? 'summary';
     const focusedBoundaryPorts = new Set(
         [...portOwner].filter(([, owner]) => owner === options?.focusId).map(([portId]) => portId),
@@ -1637,8 +1667,12 @@ export async function computeInterconnectionLayout(
         return undefined;
     };
     const edgeDrafts: EdgeDraft[] = connectors.flatMap((rel, i) => {
-        const source = portEls.has(rel.sourceId) ? portOwner.get(rel.sourceId)! : rel.sourceId;
-        const target = portEls.has(rel.targetId) ? portOwner.get(rel.targetId)! : rel.targetId;
+        const ownSource = portEls.has(rel.sourceId) ? portOwner.get(rel.sourceId)! : rel.sourceId;
+        const ownTarget = portEls.has(rel.targetId) ? portOwner.get(rel.targetId)! : rel.targetId;
+        const source = shownBox(ownSource);
+        const target = shownBox(ownTarget);
+        // Both ends folded into one box: the link is inside it, and shows when the box is opened.
+        if ((source !== ownSource || target !== ownTarget) && source === target) return [];
         if (!layouts.has(source) || !layouts.has(target)) return [];
         // A flow written to `connector.pin` names its pin in the end; the relationship's id stays the connector's, so
         // the connector would otherwise land on the connector's body instead of on the pin it was drawn to.

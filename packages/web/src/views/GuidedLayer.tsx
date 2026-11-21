@@ -8,6 +8,7 @@ import { DisciplineGuides } from './DisciplineGuides';
 import type { DisciplineMode } from '../lib/discipline-guides';
 import { DeploymentLinks, DeploymentWorkbench } from './DeploymentWorkbench';
 import { LayerElementBrowser } from './LayerElementBrowser';
+import { LayerReadView } from './LayerReadView';
 import { functionalDisplayIds, functionalScope, functionalStructure, functionalScopes, operationalConforms, operationalWorkLevel, functionalCatalog, functionalFlowsInScope } from '@memoarchitect/tools/browser';
 import { createNativeFunction } from '../lib/functional-authoring';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -70,7 +71,9 @@ export function GuidedLayer({ layer }: { layer: string }) {
     }, [row, layer, navigate]);
     const contextWorkbench = row?.name === 'layerContext';
     const operationalLayer = guide?.layers.find(candidate => candidate.workbench === 'operational');
-    const taskWorkbench = row?.workbench === 'functional' || row?.workbench === 'operational';
+    // A layer with a read view opens on it; its Edit page is the layer's authoring page.
+    const readView = row?.workbench === 'logical' && (activeView.type !== 'pathway' || activeView.layer !== layer || activeView.page !== 'edit');
+    const taskWorkbench = row?.workbench === 'functional' || row?.workbench === 'operational' || readView;
     const steps = useMemo(() => guide && row ? stepsOfLayer(guide, row) : [], [guide, row]);
     const step = currentStep(steps, lastStep);
     const options = useMemo(() => workspaceOptions(model?.workspaceMembership), [model?.workspaceMembership]);
@@ -117,7 +120,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
         : operationalEntry?.work ?? row?.tasks?.[0]?.level;
     const operationalWorkbench = row?.workbench === 'operational';
     // Functions belong to a system or a system of systems; the Functional pages have no whole-model view.
-    const requiresSystem = contextWorkbench || row?.workbench === 'functional' || (operationalWorkbench && operationalMode === 'operational');
+    const requiresSystem = contextWorkbench || row?.workbench === 'functional' || readView || (operationalWorkbench && operationalMode === 'operational');
     const showScope = !operationalWorkbench || requiresSystem;
     const defaultSystemScope = requiresSystem && !chosen ? options[0] : undefined;
     useEffect(() => {
@@ -314,7 +317,10 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 setActiveView(view);
                 navigate(`${viewToPath(view)}?workspace=${encodeURIComponent(savedRef(model, systemId))}`);
             } : undefined} /> : row.workbench === 'functional' ? <FunctionalWorkbench key={operationalKey} model={model} row={row} workspace={workspace} canWrite={canWrite}
-            page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); } : undefined} /> : <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
+            page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); } : undefined} /> : readView ? (chosen
+            ? <LayerReadView key={chosen.root} model={model} layer={row} kinds={kindsOfLayer(guide, row)} workspace={chosen.root} systemName={chosen.name}
+                canWrite={canWrite} onEdit={() => onPage('edit')} />
+            : <p style={{ padding: 20 }}>Choose a system to read its {row.label.toLowerCase()} architecture.</p>) : <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
             {steps.length > 0 && railOpen && <aside aria-label="Layer guidance" data-testid="guide-rail" style={{ ...panel, width: 270, borderRight: `1px solid ${COLOR.border}` }}>
                 <h1 style={{ fontSize: 20, margin: '0 0 8px' }}>{row.label}</h1><p style={{ fontSize: FONT.sm, color: COLOR.muted }}>{row.purpose}</p>
                 {starting && <section aria-label="Start here" style={{ padding: 12, background: '#eef8f5', borderRadius: 8, marginBottom: 16 }}>
