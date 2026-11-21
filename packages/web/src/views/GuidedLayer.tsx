@@ -72,7 +72,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const contextWorkbench = row?.name === 'layerContext';
     const operationalLayer = guide?.layers.find(candidate => candidate.workbench === 'operational');
     // A layer with a read view opens on it; its Edit page is the layer's authoring page.
-    const readView = row?.workbench === 'logical' && (activeView.type !== 'pathway' || activeView.layer !== layer || activeView.page !== 'edit');
+    const readView = row?.workbench === 'architecture' && (activeView.type !== 'pathway' || activeView.layer !== layer || activeView.page !== 'edit');
     const taskWorkbench = row?.workbench === 'functional' || row?.workbench === 'operational' || readView;
     const steps = useMemo(() => guide && row ? stepsOfLayer(guide, row) : [], [guide, row]);
     const step = currentStep(steps, lastStep);

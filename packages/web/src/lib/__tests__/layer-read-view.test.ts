@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
-import { layerOpenItems, layerTree, placementTarget } from '../layer-read-view';
+import { layerOpenItems, layerTree, layerTrees, placementTarget } from '../layer-read-view';
 import { shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
     { name: 'MemoPart', label: 'Part', layer: 'core', construct: 'part def' },
     { name: 'LogicalComponent', label: 'Logical component', layer: 'logical', construct: 'part def', superType: 'MemoPart' },
     { name: 'System', label: 'System', layer: 'logical', construct: 'part def', superType: 'LogicalComponent' },
-    { name: 'HardwareComponent', label: 'Hardware component', layer: 'implementation', construct: 'part def', superType: 'MemoPart' },
+    { name: 'PhysicalElement', label: 'Physical element', layer: 'implementation', construct: 'part def', superType: 'MemoPart' },
+    { name: 'HardwareComponent', label: 'Hardware component', layer: 'implementation', construct: 'part def', superType: 'PhysicalElement' },
+    { name: 'SoftwareElement', label: 'Software element', layer: 'implementation', construct: 'part def', superType: 'MemoPart' },
 ];
 const element = (id: string, kind: string, extra: Partial<MemoElement> = {}): MemoElement =>
     ({ id, name: id.split('::').pop()!, kind, construct: 'part', layer: 'logical', file: 'm.sysml', package: 'p', attributes: {}, ...extra });
@@ -87,5 +89,31 @@ describe('links between folded boxes', () => {
         const bundled = summarizeConnectors([link('1', 'a1', 'b1'), link('2', 'a2', 'b1')], shown);
         expect(bundled).toHaveLength(1);
         expect(bundled[0].attributes?.bundleCount).toBe('2');
+    });
+});
+
+describe('a layer nested per family', () => {
+    it('reads each family as its own tree, from the parts of that family that realize the system', () => {
+        const base = model();
+        const add = (...items: MemoElement[]) => { for (const item of items) base.elements[item.id] = item; };
+        add(element('p::device', 'HardwareComponent'), element('p::device::motor', 'HardwareComponent', { owner: 'p::device' }),
+            element('p::device::firmware', 'SoftwareElement', { owner: 'p::device' }), element('p::spare', 'HardwareComponent'));
+        const realizedBy = (target: string) => ({ id: `r:${target}`, type: 'realizedBy', sourceId: 'p::pump', targetId: target });
+        base.relationships.push(...[composes('p::device', 'p::device::motor'), composes('p::device', 'p::device::firmware'),
+            realizedBy('p::device'), realizedBy('p::PumpSystem::safety')] as unknown as MemoModelDTO['relationships']);
+        const layer = { label: 'Implementation', treeKinds: ['PhysicalElement', 'SoftwareElement'] };
+        // A system's workspace is rooted at its definition; the realization is drawn from its usage.
+        const [hardware, software] = layerTrees(base, layer, 'p::PumpSystem', ['PhysicalElement', 'SoftwareElement']);
+        expect(hardware).toMatchObject({ kind: 'PhysicalElement', label: 'Physical element', roots: ['p::device'], kinds: ['PhysicalElement'] });
+        // Walked within its family only: the firmware it owns is software's, and a part realizing nothing is no root.
+        expect(hardware.tree!.parts.map(part => part.name)).toEqual(['device', 'motor']);
+        expect(software).toMatchObject({ roots: [], tree: undefined });
+    });
+
+    it('is one tree, the system tree, when the layer nests no family apart', () => {
+        const [only] = layerTrees(model(), { label: 'Logical' }, 'p::pump', ['LogicalComponent']);
+        expect(only.kind).toBeUndefined();
+        expect(only).toMatchObject({ label: 'Logical', roots: ['p::pump'] });
+        expect(only.tree!.frameId).toBe('p::PumpSystem');
     });
 });

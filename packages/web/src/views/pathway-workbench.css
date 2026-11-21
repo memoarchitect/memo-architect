@@ -1301,7 +1301,8 @@
     font-size: 13px;
     cursor: pointer;
 }
-.pathway-operational-tabs button[aria-pressed="true"] {
+.pathway-operational-tabs button[aria-pressed="true"],
+.pathway-operational-tabs button[aria-selected="true"] {
     border-bottom-color: #6046ab;
     color: #503688;
     background: #f4effd;
@@ -1620,6 +1621,7 @@ button.fx-box { cursor: pointer; }
 /* A layer's read view (LayerReadView.tsx): the open items over the nested canvas. */
 .layer-read { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .layer-read-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 20px 8px; }
+.layer-read-tabs { margin: 0 20px; }
 .layer-read-head h1 { font-size: 20px; margin: 0 0 4px; }
 .layer-read-head p { margin: 0; font-size: 13px; color: #5b6b78; }
 .layer-read-open { margin: 0 20px 12px; padding: 10px 14px; border: 1px solid #e3e8ec; border-radius: 8px; background: #fff; }

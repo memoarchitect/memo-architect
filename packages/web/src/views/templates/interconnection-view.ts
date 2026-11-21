@@ -1675,6 +1675,9 @@ export async function computeInterconnectionLayout(
         // Both ends folded into one box: the link is inside it, and shows when the box is opened.
         if ((source !== ownSource || target !== ownTarget) && source === target) return [];
         if (!layouts.has(source) || !layouts.has(target)) return [];
+        // With no ports drawn, a link between a box and one of its own parts is the boundary handing a port
+        // inward: there is no port to show it arriving at, only a loop round the box.
+        if (!showPorts && (routeAncestors(source).includes(target) || routeAncestors(target).includes(source))) return [];
         // A flow written to `connector.pin` names its pin in the end; the relationship's id stays the connector's, so
         // the connector would otherwise land on the connector's body instead of on the pin it was drawn to.
         const sourcePort = renderedPort(pinNamed(rel.sourceId, rel.sourceEnd) ?? rel.sourceId) ?? visiblePortForPart(source, target, 'source');

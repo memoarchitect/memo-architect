@@ -14,10 +14,11 @@ import {
     type MemoElement, type MemoModelDTO, type RuleResult, type RuleStatus, type ValidationResult, type Violation,
 } from '@memoarchitect/tools/browser';
 import { definitionIndex, resolveDefinition } from '../views/templates/composition-tree';
+import { typeLabel } from './ontology-labels';
 
 export interface LayerTree {
-    /** The element the view is drawn inside: the system's definition when it has one, else the system. */
-    frameId: string;
+    /** The element the view is drawn inside: the system's definition when it has one, else the system. None for several roots. */
+    frameId?: string;
     /** Every part of the tree, the frame first, with the ports they own. */
     elementIds: string[];
     /** The parts of the tree, by parent, frame first: where a loose element can be placed. */
@@ -66,6 +67,50 @@ export function layerTree(model: MemoModelDTO, rootId: string, kinds: readonly s
     const partIds = new Set(parts.map(part => part.id));
     const ports = Object.values(model.elements).filter(element => element.construct === 'port' && element.owner && partIds.has(element.owner));
     return { frameId: frame.id, elementIds: [...partIds, ...ports.map(port => port.id)], parts };
+}
+
+/** The parts that realize the system (`realizedBy`, from it, its definition or a usage of it) and are of this family. */
+export function treeRoots(model: MemoModelDTO, systemId: string, kind: string): string[] {
+    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
+    const definition = definitionOf[systemId] ?? systemId;
+    const sources = new Set([systemId, definition, ...Object.keys(definitionOf).filter(id => definitionOf[id] === definition)]);
+    const member = layerMember(model, [kind]);
+    return [...new Set(relationshipsOfType(model, 'realizedBy').filter(relationship => sources.has(relationship.sourceId)).map(relationship => relationship.targetId))]
+        .filter(id => model.elements[id]?.construct === 'part' && member(model.elements[id]));
+}
+
+/** Several roots' trees drawn together: one tree's parts after another's, with no frame round them. */
+export function layerForest(model: MemoModelDTO, rootIds: readonly string[], kinds: readonly string[]): LayerTree | undefined {
+    const trees = rootIds.map(id => layerTree(model, id, kinds)).filter((tree): tree is LayerTree => !!tree);
+    if (trees.length === 0) return undefined;
+    if (trees.length === 1) return trees[0];
+    const parts = [...new Map(trees.flatMap(tree => tree.parts).map(part => [part.id, part])).values()];
+    return { elementIds: [...new Set(trees.flatMap(tree => tree.elementIds))], parts };
+}
+
+/** One tree of a layer's read view: the whole layer, or one family the layer nests apart. */
+export interface LayerTreeTab {
+    /** The family this tree holds; none when the layer is one tree. */
+    kind?: string;
+    label: string;
+    /** The kinds its parts and open items are of. */
+    kinds: readonly string[];
+    /** The parts it starts from: the system, or what realizes it. */
+    roots: string[];
+    tree?: LayerTree;
+}
+
+/**
+ * The trees a layer is read as. A layer that nests no family apart (`treeKinds`) is one tree, the system's
+ * own; otherwise each family is a tree of its own, rooted at the parts of that family that realize the
+ * system, as Implementation's hardware and software are.
+ */
+export function layerTrees(model: MemoModelDTO, layer: { label: string; treeKinds?: readonly string[] }, systemId: string, kinds: readonly string[]): LayerTreeTab[] {
+    if (!layer.treeKinds?.length) return [{ label: layer.label, kinds, roots: [systemId], tree: layerTree(model, systemId, kinds) }];
+    return layer.treeKinds.map(kind => {
+        const roots = treeRoots(model, systemId, kind);
+        return { kind, label: typeLabel(model, kind), kinds: [kind], roots, tree: layerForest(model, roots, [kind]) };
+    });
 }
 
 export interface OpenItem {

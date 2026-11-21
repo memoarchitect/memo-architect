@@ -253,7 +253,7 @@ export const taskPageId = (task: { id: string }): string => task.id.split('::').
  */
 export function layerPages(layer: GuideLayer): LayerPage[] {
     // A layer with a read view opens on it; changing the architecture is a page of its own.
-    if (layer.workbench === 'logical') return [{ id: 'read', label: 'Architecture', default: true }, { id: 'edit', label: 'Edit' }];
+    if (layer.workbench === 'architecture') return [{ id: 'read', label: 'Architecture', default: true }, { id: 'edit', label: 'Edit' }];
     if (layer.workbench !== 'functional') return [];
     const tasks = layer.tasks ?? [];
     const tree = tasks.find(task => task.kind === 'decomposition');
