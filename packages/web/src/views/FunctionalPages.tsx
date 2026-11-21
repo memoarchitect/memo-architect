@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { functionTrees, functionalFlowSteps, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { functionTrees, functionalFlowSteps, indexKinds, kindConformsTo, type MemoModelDTO } from '@memoarchitect/tools/browser';
 import { readableId, type AllocationSummary } from '../lib/functional-allocation';
 import type { FunctionRow } from './FunctionalAllocation';
 import './pathway-workbench.css';
@@ -10,14 +10,14 @@ type Element = MemoModelDTO['elements'][string];
  * A system with no function tree yet. Its functions are the tree it is given: one already in the model that no
  * system has (written as the system's FunctionalRoot, nothing copied or moved), or a new one.
  */
-export function FunctionTreeChooser({ model, workspace, candidates, home, disabled, onAdopt, onStart }: {
-    model: MemoModelDTO; workspace: string; candidates: number; home?: string; disabled: boolean;
+export function FunctionTreeChooser({ model, workspace, usage, home, disabled, onAdopt, onStart }: {
+    model: MemoModelDTO; workspace: string; usage?: string; home?: string; disabled: boolean;
     onAdopt: (rootFunctionId: string) => void; onStart: () => void;
 }) {
     const name = model.elements[workspace]?.name ?? workspace;
     const trees = useMemo(() => functionTrees(model).sort((a, b) => a.root.name.localeCompare(b.root.name)), [model]);
     // Trees already allocated to this system come first: they are its functions, only not yet named its tree.
-    const free = [...trees.filter(tree => tree.systems.includes(workspace)), ...trees.filter(tree => !tree.systems.length)];
+    const free = trees.filter(tree => !tree.systems.length);
     const taken = trees.filter(tree => tree.systems.length && !tree.systems.includes(workspace));
     const [query, setQuery] = useState('');
     const [chosen, setChosen] = useState(free[0]?.root.id ?? '');
@@ -30,18 +30,19 @@ export function FunctionTreeChooser({ model, workspace, candidates, home, disabl
         <div className="fx-grid2 fx-grid2--wide">
             <section className="fx-card" aria-label="Use a function tree that already exists">
                 <h3>Use a function tree that already exists</h3>
-                <p className="fx-muted fx-small">Trees already allocated to {name}, then trees no system has. The tree stays where it is declared; {name} is linked to its top function.</p>
+                <p className="fx-muted fx-small">Trees in the model that no system has. Allocating the top function gives the whole tree to {name}; nothing is copied or moved.</p>
                 {free.length ? <>
                     <input aria-label="Find a tree" className="fx-input" placeholder="Find a tree by name or id" value={query} onChange={event => setQuery(event.target.value)} />
                     <ul className="fx-list" role="radiogroup" aria-label="Function trees">{shown.map(tree => <li key={tree.root.id}>
                         <label className={`fx-option${picked?.root.id === tree.root.id ? ' fx-option--on' : ''}`}>
                             <input type="radio" name="function-tree" checked={picked?.root.id === tree.root.id} onChange={() => setChosen(tree.root.id)} />
                             <span><strong>{tree.root.name}</strong> <span className="fx-id">{readableId(tree.root)}</span>
-                                <span className="fx-muted fx-small fx-block">{tree.size} {tree.size === 1 ? 'function' : 'functions'} · {tree.depth} {tree.depth === 1 ? 'level' : 'levels'}{tree.systems.includes(workspace) ? ` · allocated to ${name}` : ''}</span></span>
+                                <span className="fx-muted fx-small fx-block">{tree.size} {tree.size === 1 ? 'function' : 'functions'} · {tree.depth} {tree.depth === 1 ? 'level' : 'levels'}</span></span>
                         </label></li>)}</ul>
                     {picked && <div className="fx-preview" aria-label="Tree preview"><h4 className="fx-group">Preview · {picked.root.name}</h4>
                         <ul className="fx-list">{children(picked.root.id).slice(0, 8).map(child => <li key={child.id} className="fx-small">{child.name} <span className="fx-id">{readableId(child)}</span></li>)}</ul></div>}
-                    <p><button type="button" className="pathway-button pathway-button--primary" disabled={disabled || !picked} onClick={() => picked && onAdopt(picked.root.id)}>Use this tree for {name}</button></p>
+                    <p className="fx-inline-form"><button type="button" className="pathway-button pathway-button--primary" disabled={disabled || !picked} onClick={() => picked && onAdopt(picked.root.id)}>Allocate this tree to {name}</button>
+                        {picked && <span className="fx-muted fx-small">Writes one {usage ? 'allocation' : 'functional root'}: {readableId(picked.root) || picked.root.name} → {model.elements[usage ?? workspace]?.name ?? name}</span>}</p>
                 </> : <p>Every function tree in the model already belongs to a system.</p>}
                 {!!taken.length && <details className="fx-small"><summary>Trees other systems already have ({taken.length})</summary>
                     <ul className="fx-list">{taken.map(tree => <li key={tree.root.id}>{tree.root.name} <span className="fx-id">{readableId(tree.root)}</span> · {tree.systems.map(id => model.elements[id]?.name ?? id).join(', ')}</li>)}</ul></details>}
@@ -49,7 +50,6 @@ export function FunctionTreeChooser({ model, workspace, candidates, home, disabl
             <section className="fx-card" aria-label="Start a new tree">
                 <h3>Start a new tree</h3>
                 <p className="fx-muted fx-small">Creates the top function that sums up what {name} is for. Rename it and break it down on the next page.</p>
-                {!!candidates && <p className="fx-small">{candidates === 1 ? 'The function already allocated to this system is' : `The ${candidates} functions already allocated to this system are`} placed under it as references. Each stays declared where it is now.</p>}
                 <p><button type="button" className="pathway-button" disabled={disabled} onClick={onStart}>Start the function tree</button></p>
                 {home && <details className="fx-small fx-muted"><summary>Where this is saved</summary><code>{home}</code></details>}
             </section>
@@ -122,4 +122,32 @@ function isUnder(id: string, ancestor: string, rows: FunctionRow[]): boolean {
     if (start < 0) return false;
     for (let index = start + 1; index < rows.length && rows[index].depth > rows[start].depth; index++) if (rows[index].element.id === id) return true;
     return false;
+}
+
+/** How complete each function is against what the method asks of it, and the totals. */
+export function FunctionalCoverage({ model, rows, flows, allocations, realizationKind, onOpen }: {
+    model: MemoModelDTO; rows: FunctionRow[]; flows: Element[]; allocations: Map<string, string[]>; realizationKind?: string; onOpen: (id: string) => void;
+}) {
+    const inFlows = new Set(flows.flatMap(flow => functionalFlowSteps(model, flow.id).steps.map(step => step.functionId).filter(Boolean) as string[]));
+    const satisfied = new Set(model.relationships.filter(edge => edge.type === 'satisfiedBy').map(edge => edge.targetId));
+    const registry = indexKinds(model.registries?.kinds ?? []);
+    const realized = new Set(model.relationships.filter(edge => edge.type === 'realizes' && (!realizationKind || kindConformsTo(model.elements[edge.sourceId]?.kind ?? '', realizationKind, registry))).map(edge => edge.targetId));
+    const columns = [
+        { key: 'allocated', label: 'Allocated', has: (id: string) => !!(allocations.get(id) ?? []).length },
+        { key: 'purpose', label: 'Purpose written', has: (id: string) => !!model.elements[id]?.doc?.trim() },
+        { key: 'flow', label: 'In a flow', has: (id: string) => inFlows.has(id) },
+        { key: 'requirement', label: 'Satisfies a requirement', has: (id: string) => satisfied.has(id) },
+        { key: 'realized', label: 'Realized', has: (id: string) => realized.has(id) },
+    ];
+    const total = rows.length || 1;
+    return <section aria-label="Coverage" className="fx-stack">
+        <div className="fx-grid4 fx-grid5">{columns.map(column => { const count = rows.filter(row => column.has(row.element.id)).length; const percent = Math.round(100 * count / total);
+            return <div key={column.key} className="fx-card fx-stat"><span className="fx-muted fx-small">{column.label}</span><strong>{percent}%</strong><span className="fx-meter"><span style={{ width: `${percent}%` }} /></span><span className="fx-muted fx-small">{count} of {rows.length}</span></div>; })}</div>
+        <section className="fx-card" aria-label="Coverage by function"><div className="fx-scroll"><table className="fx-table fx-matrix">
+            <thead><tr><th scope="col">Function</th>{columns.map(column => <th key={column.key} scope="col">{column.label}</th>)}</tr></thead>
+            <tbody>{rows.map(row => <tr key={row.element.id}>
+                <th scope="row" style={{ paddingLeft: 12 + row.depth * 16 }}><button type="button" className="fx-link" onClick={() => onOpen(row.element.id)}>{row.element.name}</button> <span className="fx-id">{readableId(row.element)}</span></th>
+                {columns.map(column => <td key={column.key}>{column.has(row.element.id) ? <span className="fx-tick" aria-label="yes">✓</span> : <span className="fx-muted" aria-label="no">—</span>}</td>)}
+            </tr>)}</tbody></table></div></section>
+    </section>;
 }

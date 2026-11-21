@@ -80,7 +80,7 @@ satisfy reqCs25 by gpcaSoftware.infusionMgr;
   package declares them.
 - A **requirements diagram** (`req`) is a [general view](../views/general.md)
   of requirements and their derivation.
-- **☰ › Model › Traceability Matrix** builds requirement-to-design and
+- **Sidebar › Model › Traceability Matrix** builds requirement-to-design and
   requirement-to-verification matrices. See [Grid views](../views/grid.md).
 - `memo-architect new requirement` writes a requirement stub from an EARS pattern.
 

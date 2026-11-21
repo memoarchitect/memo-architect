@@ -9,7 +9,7 @@ answers it.
 
 | Area | Where | Use it for |
 |---|---|---|
-| **Navigation** | **☰**, top left | Move between pages: Home, Views, Model, Advanced, Settings |
+| **Sidebar** | Left edge; **☰** shows or hides it | Home and the method map; the method's layers grouped as Architecture and Assurance, with the open layer's pages under it; the extensions the model uses; then Views, Model, Advanced and Settings. Click a group heading to fold it; right-click a layer to hide it. Both are kept for you only, in `memo.user.yaml` |
 | **Explorer** | Left side of Model, Viewpoints, Use Cases and Documents pages | Find elements by kind, package or name; pick a view |
 | **Main view** | Centre | Read the selected diagram, table, matrix or document |
 | **Properties** | Right side, when something is selected | Attributes, relationships, the views an element appears in |
@@ -23,14 +23,14 @@ See the [Feature Tour](features.md) for every page in the navigation.
 Use the bundled GPCA model (`memo-architect --example gpca`) and follow one
 patient-bolus concern.
 
-1. Open **☰ › Model › Assurance**, filter to `Need`, and select
+1. Open **Sidebar › Assurance › All assurance elements**, filter to `Need`, and select
    `needSafeTherapy`.
 2. Read its relationships in the Properties panel: what derives from it, and
    what it is validated by.
-3. Open **☰ › Views › Viewpoints** and choose a requirements or functional
+3. Open **Sidebar › Views › Viewpoints** and choose a requirements or functional
    view to see the design response.
 4. Switch to the risk viewpoint to find the related hazard and its controls.
-5. Open **☰ › Model › Traceability Matrix**, choose the quick trace
+5. Open **Sidebar › Model › Traceability Matrix**, choose the quick trace
    *Requirement → Test case*, and filter to **Missing** to see what has no
    verification yet.
 
@@ -57,7 +57,7 @@ How the explorer's kind folders relate to modeling layers is explained in
 
 ## Find dependencies and gaps
 
-**☰ › Advanced › Design Structure Matrix** highlights dependency patterns. Use
+**Sidebar › Advanced › Design Structure Matrix** highlights dependency patterns. Use
 it to prepare a technical discussion, then go to the connected elements to
 understand the engineering reason for each dependency.
 
@@ -72,7 +72,7 @@ boundary.
 
 ## Explore the vocabulary
 
-**☰ › Settings › Ontology Explorer** (experimental) shows the element kinds and
+**Sidebar › Settings › Ontology Explorer** (experimental) shows the element kinds and
 relationships the project's ontology provides. It is a reference, not a second
 place to author project meaning. For a guided description of the same
 vocabulary, read the [Modeling](../modeling/index.md) section.
@@ -81,7 +81,7 @@ vocabulary, read the [Modeling](../modeling/index.md) section.
 
 ## Settings
 
-**☰ › Settings** groups settings by what they act on:
+**Sidebar › Settings** groups settings by what they act on:
 
 - **Model** — show packages as folders; open **Rules** (which rules apply, by
   layer) and **Methodology** (the layers and extensions the model uses).
@@ -94,7 +94,7 @@ separately your own default ("just for me").
 
 ## Optional assistance
 
-Where a provider is configured, **☰ › Model ›
+Where a provider is configured, **Sidebar › Model ›
 AI Tools** can answer questions about the model and draft SysML. The assistant
 cannot write to the model on its own: suggested edits are staged as proposals
 and written only when you approve them. Review generated text as carefully as

@@ -120,7 +120,7 @@ describe('AI tools go through their flag', () => {
     it('marks the nav entry with the flag that gates it', async () => {
         const { NAV_ENTRIES } = await import('../navigation/nav-sections');
         expect(NAV_ENTRIES.find(entry => entry.id === 'ai')?.feature).toBe('ai-tools');
-        const nav = readFileSync(resolve(webSrc, 'components/ModeSwitcher.tsx'), 'utf8');
+        const nav = readFileSync(resolve(webSrc, 'components/AppSidebar.tsx'), 'utf8');
         expect(nav).toContain('isFeatureEnabled(entry.feature)');
     });
 });

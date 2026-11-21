@@ -8,6 +8,7 @@ import type { MemoModelDTO } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { useDiagramDisplayModel } from '../diagram/display-scope';
 import { GuidedLayer } from '../views/GuidedLayer';
+import { AppSidebar } from '../components/AppSidebar';
 import { sendElementCreate } from '../store/ws-client';
 import type { GuideResult, GuideStepStatus } from '../lib/guide-view';
 
@@ -32,7 +33,7 @@ const model = (): MemoModelDTO => ({ elements: { host: element('host', 'System',
 let container: HTMLElement;
 let root: Root;
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
-function Page() { const view = useModelStore(s => s.activeView); const location = useLocation(); return <><span data-testid="location">{location.pathname}{location.search}</span><GuidedLayer layer={view.type === 'pathway' ? view.layer : 'layerWork'} /></>; }
+function Page() { const view = useModelStore(s => s.activeView); const location = useLocation(); return <><span data-testid="location">{location.pathname}{location.search}</span><AppSidebar /><GuidedLayer layer={view.type === 'pathway' ? view.layer : 'layerWork'} /></>; }
 const render = async () => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); act(() => root.render(<MemoryRouter initialEntries={['/method/layerWork']}><Page /></MemoryRouter>)); await settle(); };
 const buttons = (text: string) => [...container.querySelectorAll('button')].filter(button => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === text);
 const click = async (text: string) => { act(() => buttons(text)[0].click()); await settle(); };
@@ -91,13 +92,13 @@ describe('the guided layer workspace', () => {
         expect((useModelStore.getState().activeView as { artifactId?: string }).artifactId).toBeUndefined();
     });
 
-    it('offers an existing tree or a new one, and says a new one places existing functions under it as references', async () => {
+    it('offers an existing tree or a new one, and never pulls functions under a new tree on its own', async () => {
         prepareFunctionalWorkbench();
         const next = useModelStore.getState().model!;
         useModelStore.setState({ model: { ...next, relationships: next.relationships.filter(edge => edge.type !== 'functionalRoot') } });
         await render();
         const start = container.querySelector('[aria-label="Start a new tree"]');
-        expect(start?.textContent).toMatch(/placed under it as references/);
+        expect(start?.textContent).not.toMatch(/references/);
         expect(container.querySelector('[aria-label="Use a function tree that already exists"]')).not.toBeNull();
     });
 
@@ -206,7 +207,7 @@ describe('the guided layer workspace', () => {
         await act(async () => { finish({ success: true, elementId: 'fn' } as never); }); await settle();
         expect(container.querySelector('[aria-label="Current functional task"]')!.textContent).not.toContain('Compute signal');
         expect(container.querySelector('[role="status"]')).toBeNull();
-        expect(buttons('Function flows')[0].getAttribute('aria-pressed')).toBe('true');
+        expect(container.querySelector('[aria-label="Functional tasks"] [aria-pressed="true"]')?.textContent).toBe('Function flows');
     });
 
     it('waits for the saved realization to arrive before enabling another write', async () => {
@@ -273,13 +274,35 @@ describe('the guided layer workspace', () => {
         next.elements.looseChild = { ...element('looseChild', 'SystemFunction', 'Charge'), parentAction: 'loose' };
         useModelStore.setState({ model: { ...next, relationships: next.relationships.filter(edge => edge.type !== 'functionalRoot') } });
         await render();
+        const createRelationship = vi.fn(async () => ({ success: true }));
+        useModelStore.setState({ createRelationship } as never);
         const trees = container.querySelector('[aria-label="Function trees"]')!;
         expect(trees.textContent).toContain('Dock the pump');
-        expect(trees.textContent).toContain('allocated to Host');
         const radio = [...trees.querySelectorAll('label')].find(label => label.textContent?.includes('Dock the pump'))!.querySelector('input')!;
         act(() => radio.click()); await settle();
-        await click('Use this tree for Host');
-        expect(sendElementCreate).toHaveBeenCalledWith(expect.objectContaining({ functionContext: expect.objectContaining({ workspace: 'host', operation: 'root', rootFunctionId: 'loose' }) }));
+        await click('Allocate this tree to Host');
+        expect(createRelationship).toHaveBeenCalledWith(expect.objectContaining({ type: 'allocatedTo', sourceId: 'loose', targetId: 'hostUnit', direction: 'outgoing' }));
+    });
+
+    it('shows a function in tabs and lists every link to it under Traceability', async () => {
+        prepareFunctionalWorkbench(); await render(); await click('Compute signal');
+        expect(container.querySelector('[aria-label="Function details"]')!.textContent).toContain('Realization (1)');
+        await click('Traceability');
+        expect(container.querySelector('[aria-label="Traceability"]')!.textContent).toContain('Calculate signal');
+    });
+
+    it('shows coverage of every function against what the method asks', async () => {
+        prepareFunctionalWorkbench(); await render(); await click('Coverage');
+        const coverage = container.querySelector('[aria-label="Coverage by function"]')!;
+        expect(coverage.textContent).toContain('Compute signal');
+        expect(coverage.textContent).toContain('Realized');
+    });
+
+    it('opens a layer named plainly in the address', async () => {
+        prepareFunctionalWorkbench();
+        container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+        act(() => root.render(<MemoryRouter initialEntries={['/method/work']}><GuidedLayer layer="work" /></MemoryRouter>)); await settle();
+        expect(container.querySelector('[data-testid="functional-workbench"]')).not.toBeNull();
     });
 
     it('offers native allocated function creation on component right-click', async () => {
@@ -332,8 +355,8 @@ describe('the guided layer workspace', () => {
         expect(buttons('Next step ›')[0].disabled).toBe(true);
         expect(answer.steps[0].state).toBe('open');
     });
-    it('switches layers and offers import and existing input elements on an empty row', async () => {
-        await render(); await choose('Layer', 'layerRisk');
+    it('switches layers from the sidebar and offers import and existing input elements on an empty row', async () => {
+        await render(); await click('Safety and risk');
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerRisk' });
         expect(container.textContent).toContain('Start here'); expect(container.textContent).toContain('Measure a sample');
         await click('Import…'); expect(useModelStore.getState().activeView.type).toBe('import');

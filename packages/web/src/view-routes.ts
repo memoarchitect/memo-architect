@@ -109,6 +109,7 @@ export function viewToPath(view: ActiveView): string | null {
             if (view.diagramId) params.set('view', view.diagramId);
             if (view.work) params.set('work', view.work);
             if (view.artifactId) params.set('artifact', view.artifactId);
+            if (view.page) params.set('page', view.page);
             if (view.createCase) params.set('createCase', 'true');
             const query = params.toString();
             return `/method/${encodeURIComponent(view.layer)}${query ? `?${query}` : ''}`;
@@ -183,7 +184,9 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
         const diagramId = params.get('view');
         const work = params.get('work');
         const artifactId = params.get('artifact');
+        const page = params.get('page');
         return { type: 'pathway', layer: decodeURIComponent(segments[1]),
+            ...(page ? { page } : {}),
             ...(diagramId ? { diagramId } : {}),
             // `work=system` is the operational level's earlier name; a saved address still opens it.
             ...(work === 'clinical' || work === 'operational' ? { work } : work === 'system' ? { work: 'operational' as const } : {}),

@@ -96,12 +96,20 @@ choose its component in one operation, or link an existing one. The model then h
 a native refinement from the component function to the system function and an
 allocation from the component function to the component.
 
-**A system with no function tree.** A system's functions are the tree it is given.
-When it has none, the page offers the trees already allocated to it and the trees no
-system has: choosing one writes a `FunctionalRoot` from the system to the tree's top
-function, and nothing is copied or moved. Or start a new tree, which creates the top
-function and places the functions already allocated to the system under it as
-references.
+**Which functions a system has.** A system's functions are the trees given to it, and
+everything below their top functions. A tree is given to a system when its top function is
+allocated to the system (through the system's usage) or the system names it as its
+`FunctionalRoot`. Allocating a function further down never makes the whole tree that
+system's, and Architect never allocates on its own: every allocation is one a person made.
+
+**A system with no function tree** offers the trees no system has. Choosing one allocates
+its top function to the system's usage (or writes the system's `FunctionalRoot` when the
+model has no usage of it); nothing is copied or moved. Or start a new tree, which creates an
+empty top function for the system.
+
+The **System** picker lists systems and systems of systems; the Functional pages have no
+whole-model view. A layer can be opened by its plain name in the address
+(`/method/functional`).
 
 - A **function flow diagram** (`ffd`) and an **activity diagram** (`act`, `afd`)
   are [action flow views](../views/action-flow.md).

@@ -62,7 +62,7 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
 
 - An operational flow ([action flow view](../views/action-flow.md)) with a
   swimlane per role shows the procedure.
-- **☰ › Views › Use Cases** groups procedures under the use cases they realize,
+- **Sidebar › Views › Use Cases** groups procedures under the use cases they realize,
   with variants as switchable rows.
 
 The `gastric-bypass-variants` example in the ontology package models a Roux-en-Y

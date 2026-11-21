@@ -14,7 +14,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { useGuideEvaluation } from '../lib/use-guide';
-import { axesOf, currentStep, diagramTypeFor, elementsOfKinds, kindsOfLayer, layerViews, scopePath, scopeTree, stepsOfLayer, type GuideLayer } from '../lib/pathways';
+import { currentStep, layerOfAddress, diagramTypeFor, elementsOfKinds, kindsOfLayer, layerViews, scopePath, scopeTree, stepsOfLayer, type GuideLayer } from '../lib/pathways';
 import { words, type GuideStepStatus } from '../lib/guide-view';
 import { idsInWorkspace, workspaceOptions } from '../lib/workspace-scope';
 import { isFeatureEnabled } from '../config/feature-flags';
@@ -59,7 +59,15 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const [creating, setCreating] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [linkFrom, setLinkFrom] = useState<string | null>(null);
-    const row = guide?.layers.find(candidate => candidate.name === layer);
+    // The address may name a layer by its declared name (layerFunctional) or plainly (functional).
+    const row = guide ? layerOfAddress(guide.layers, layer) : undefined;
+    // A plain name in the address is replaced by the declared one, so every comparison below sees one spelling.
+    useEffect(() => {
+        if (!row || row.name === layer) return;
+        const current = useModelStore.getState().activeView;
+        useModelStore.getState().setActiveView({ ...(current.type === 'pathway' ? current : {}), type: 'pathway', layer: row.name });
+        navigate(`/method/${row.name}${window.location.search}`, { replace: true });
+    }, [row, layer, navigate]);
     const contextWorkbench = row?.name === 'layerContext';
     const operationalLayer = guide?.layers.find(candidate => candidate.workbench === 'operational');
     const taskWorkbench = row?.workbench === 'functional' || row?.workbench === 'operational';
@@ -88,11 +96,19 @@ export function GuidedLayer({ layer }: { layer: string }) {
         const current = useModelStore.getState().activeView;
         if (current.type !== 'pathway' || current.layer !== layer) return;
         if (current.artifactId === artifactId && (!work || current.work === work) && !current.createCase) return;
-        const next = { type: 'pathway' as const, layer, ...(current.diagramId ? { diagramId: current.diagramId } : {}), ...(work ?? current.work ? { work: work ?? current.work } : {}), ...(artifactId ? { artifactId } : {}) };
+        const next = { type: 'pathway' as const, layer, ...(current.diagramId ? { diagramId: current.diagramId } : {}), ...(work ?? current.work ? { work: work ?? current.work } : {}), ...(artifactId ? { artifactId } : {}), ...(current.page ? { page: current.page } : {}) };
         followed.current = { key: renderedKey.current, entry: JSON.stringify([row?.id, next.work, next.artifactId, undefined]) };
         opened.current = undefined;
         setActiveView(next);
     }, [layer, row?.id, setActiveView]);
+    // A page chosen inside the workbench is written to the address without remounting it, as a selection is.
+    const onPage = useCallback((page: string | undefined) => {
+        const current = useModelStore.getState().activeView;
+        if (current.type !== 'pathway' || current.layer !== layer || current.page === page) return;
+        const { page: _previous, ...rest } = current;
+        setActiveView(page ? { ...rest, page } : rest);
+    }, [layer, setActiveView]);
+    const requestedPage = activeView.type === 'pathway' && activeView.layer === layer ? activeView.page : undefined;
     const [levelSelection, setLevelSelection] = useState<{ key: string; level: 'clinical' | 'operational' }>();
     const onOperationalLevel = useCallback((level: 'clinical' | 'operational') => {
         setLevelSelection(previous => previous?.key === operationalKey && previous.level === level ? previous : { key: operationalKey, level });
@@ -100,7 +116,8 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const operationalMode = levelSelection?.key === operationalKey ? levelSelection.level
         : operationalEntry?.work ?? row?.tasks?.[0]?.level;
     const operationalWorkbench = row?.workbench === 'operational';
-    const requiresSystem = contextWorkbench || (operationalWorkbench && operationalMode === 'operational');
+    // Functions belong to a system or a system of systems; the Functional pages have no whole-model view.
+    const requiresSystem = contextWorkbench || row?.workbench === 'functional' || (operationalWorkbench && operationalMode === 'operational');
     const showScope = !operationalWorkbench || requiresSystem;
     const defaultSystemScope = requiresSystem && !chosen ? options[0] : undefined;
     useEffect(() => {
@@ -259,11 +276,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const inputs = model && steps[0] ? elementsOfKinds(model, steps[0].inputKinds, workspace) : [];
     const linksFor = (item: GuideStepStatus) => <StepLinks key={item.id} step={item} steps={guide?.steps ?? []} elementName={id => model?.elements[id]?.name ?? id} onElement={openElement} onLink={canWrite ? setLinkFrom : undefined} />;
     return <main data-testid="guided-layer" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: 'var(--color-bg)', color: COLOR.primary }}>
-        <header style={{ padding: '12px 18px', borderBottom: `1px solid ${COLOR.border}`, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, background: '#fff' }}>
-            <button type="button" style={link} onClick={() => { setActiveView({ type: 'guide' }); navigate('/method'); }}>‹ Guided Pathways</button>
-            <label style={{ fontSize: FONT.sm }}>Layer{' '}<select aria-label="Layer" style={button} value={layer} onChange={event => goToRow(event.target.value)}>
-                {axesOf(guide).map(axis => <optgroup key={axis} label={words(axis)}>{guide?.layers.filter(candidate => candidate.axis === axis).map(candidate => <option key={candidate.id} value={candidate.name}>{candidate.label}</option>)}</optgroup>)}
-            </select></label>
+        {(showScope || (!contextWorkbench && !taskWorkbench)) && <header style={{ padding: '12px 18px', borderBottom: `1px solid ${COLOR.border}`, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, background: '#fff' }}>
             {showScope && <><label style={{ fontSize: FONT.sm }}>Working on{' '}<select aria-label="Working scope" disabled={!model?.workspaceMembership} style={{ ...button, maxWidth: 300 }} value={workspace ?? ''} onChange={event => setWorkspace(event.target.value || null)}>
                 {requiresSystem ? <>
                     {!chosen && <option value={workspace ?? ''}>{defaultSystemScope ? 'Selecting system…' : 'Choose a system boundary'}</option>}
@@ -280,9 +293,9 @@ export function GuidedLayer({ layer }: { layer: string }) {
             <span data-testid="layer-scope" style={{ fontSize: FONT.xs, color: COLOR.muted }}>{scope}</span></>}<span style={{ flex: 1 }} />
             {!contextWorkbench && !taskWorkbench && steps.length > 0 && <button type="button" style={button} aria-expanded={railOpen} onClick={() => setRailOpen(value => !value)}>{railOpen ? 'Hide guidance' : 'Show guidance'}</button>}
             {!contextWorkbench && !taskWorkbench && <button type="button" style={button} aria-expanded={viewpointsOpen} onClick={() => setViewpointsOpen(value => !value)}>{viewpointsOpen ? 'Hide layer browser' : 'Show layer browser'}</button>}
-        </header>
+        </header>}
         {problem && <p role="alert" style={{ margin: 12, color: '#B42318' }}>{problem}</p>}{notice && <p role="status" style={{ margin: 12 }}>{notice}</p>}
-        {!guide || !model || pending ? <p style={{ padding: 20 }}>Reading the method…</p> : !row ? <p style={{ padding: 20 }}>This layer is not part of the selected method. Choose another layer above.</p> : contextWorkbench ? <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
+        {!guide || !model || pending ? <p style={{ padding: 20 }}>Reading the method…</p> : !row ? <p style={{ padding: 20 }}>This layer is not part of the selected method. Choose another layer in the sidebar.</p> : contextWorkbench ? <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
             <ContextWorkbench key={workspace ?? ''} model={model} workspace={workspace} canWrite={canWrite} guided
                 boundaryId={boundaryId} onBoundary={setBoundaryChoice}
                 diagram={contextDiagram} diagramSubject={contextView?.distance ? contextView.subject : undefined}
@@ -301,7 +314,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 setActiveView(view);
                 navigate(`${viewToPath(view)}?workspace=${encodeURIComponent(savedRef(model, systemId))}`);
             } : undefined} /> : row.workbench === 'functional' ? <FunctionalWorkbench key={operationalKey} model={model} row={row} workspace={workspace} canWrite={canWrite}
-            artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); } : undefined} /> : <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
+            page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); } : undefined} /> : <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
             {steps.length > 0 && railOpen && <aside aria-label="Layer guidance" data-testid="guide-rail" style={{ ...panel, width: 270, borderRight: `1px solid ${COLOR.border}` }}>
                 <h1 style={{ fontSize: 20, margin: '0 0 8px' }}>{row.label}</h1><p style={{ fontSize: FONT.sm, color: COLOR.muted }}>{row.purpose}</p>
                 {starting && <section aria-label="Start here" style={{ padding: 12, background: '#eef8f5', borderRadius: 8, marginBottom: 16 }}>
@@ -317,7 +330,6 @@ export function GuidedLayer({ layer }: { layer: string }) {
                     </>}
                 </li>)}</ol>
             </aside>}
-            {(!railOpen || steps.length === 0) && <nav aria-label="Method layers" style={{ ...panel, width: 190, borderRight: `1px solid ${COLOR.border}` }}>{axesOf(guide).map(axis => <section key={axis}><h2 style={{ fontSize: FONT.sm }}>{words(axis)}</h2>{guide.layers.filter(candidate => candidate.axis === axis).map(candidate => <button type="button" key={candidate.id} aria-current={candidate.name === layer ? 'page' : undefined} style={{ ...link, display: 'block', fontWeight: candidate.name === layer ? 700 : 400 }} onClick={() => goToRow(candidate.name)}>{candidate.label}</button>)}</section>)}</nav>}
             <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
                 {(!railOpen || steps.length === 0) && <section aria-label="Your work" style={{ padding: 18 }}><h1 style={{ fontSize: 20, marginTop: 0 }}>{row.label}</h1><p>{row.purpose}</p><h2 style={{ fontSize: 18 }}>Your work</h2>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>{steps.map(item => <article key={item.id} style={{ background: '#fff', border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: 14 }}>

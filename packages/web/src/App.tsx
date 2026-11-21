@@ -7,7 +7,7 @@ import { elementUrl } from './router';
 import { isFeatureEnabled } from './config/feature-flags';
 import { connectWebSocket, loadEmbeddedData } from './store/ws-client';
 import { WorkbenchToolbar } from './components/WorkbenchToolbar';
-import { ModeSwitcher } from './components/ModeSwitcher';
+import { AppSidebar } from './components/AppSidebar';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { UnifiedPropertiesPanel } from './components/UnifiedPropertiesPanel';
 import { BulkEditPanel } from './components/BulkEditPanel';
@@ -474,14 +474,13 @@ export function App() {
             {/* Toolbar */}
             <WorkbenchToolbar />
 
-            {/* Primary nav bar */}
-            <ModeSwitcher />
-
             {/* Breadcrumb */}
             <Breadcrumb />
 
             {/* Main 3-panel layout */}
             <div className="flex flex-1 overflow-hidden">
+                {/* Far left: the navigation, every page and the method's layers */}
+                <AppSidebar />
                 {/* Left: Explorer — hidden for modes with their own internal explorer */}
                 {showExplorer && (
                     <ErrorBoundary label="The Explorer" resetKey={resetKey}>
@@ -890,7 +889,7 @@ function UrlNavigationSync() {
         if (url && url.split('?')[0] === location.pathname) {
             const written = new URLSearchParams(url.split('?')[1] ?? '');
             const owned = new Set(['element', 'definition', 'viewpoint', 'diagram', 'scope']);
-            if (activeView.type === 'pathway') for (const name of ['view', 'work', 'artifact', 'createCase']) owned.add(name);
+            if (activeView.type === 'pathway') for (const name of ['view', 'work', 'artifact', 'createCase', 'page']) owned.add(name);
             for (const [name, value] of new URLSearchParams(location.search)) {
                 if (!owned.has(name) && !written.has(name)) written.set(name, value);
             }

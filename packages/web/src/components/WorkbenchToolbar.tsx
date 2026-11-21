@@ -11,6 +11,17 @@ export function WorkbenchToolbar() {
     const { pathname } = useLocation();
     const explorerDomain = useModelStore(s => s.explorerDomain);
     const setExplorerDomain = useModelStore(s => s.setExplorerDomain);
+    const explorerKinds = useModelStore(s => s.explorerKinds);
+    const setExplorerKinds = useModelStore(s => s.setExplorerKinds);
+    // The extension the listed kinds are, when they are exactly one extension's (as the sidebar opens them).
+    const kindsExtension = (() => {
+        if (!explorerKinds.length) return undefined;
+        const kinds = model?.registries?.kinds ?? [];
+        const extension = kinds.find(kind => kind.name === explorerKinds[0])?.extension;
+        if (!extension) return undefined;
+        const own = kinds.filter(kind => kind.extension?.name === extension.name).map(kind => kind.name);
+        return own.length === explorerKinds.length && own.every(kind => explorerKinds.includes(kind)) ? extension.label : undefined;
+    })();
     const metadata = model?.metadata;
 
     function openMethodMap() {
@@ -34,7 +45,7 @@ export function WorkbenchToolbar() {
             {/* Main navigation drawer */}
             <button
                 onClick={() => window.dispatchEvent(new Event('memo:toggle-navigation'))}
-                title="Open navigation"
+                title="Show or hide the sidebar" aria-label="Show or hide the sidebar"
                 style={{
                     width: '40px', height: '40px', borderRadius: '8px',
                     background: 'none', border: 'none', cursor: 'pointer', color: '#2DD4A8',
@@ -100,6 +111,14 @@ export function WorkbenchToolbar() {
             <div role="status" className="flex items-center gap-2 px-4 py-1" style={{ background: '#E6F7F2', borderBottom: '1px solid #BFE9DD', fontSize: 12, color: '#0B3B2E' }}>
                 <span>Showing the {explorerDomain} domain only.</span>
                 <button type="button" onClick={() => setExplorerDomain(null)}
+                    style={{ background: 'none', border: 0, cursor: 'pointer', fontWeight: 600, color: '#0E7490', fontSize: 12 }}>Show all</button>
+            </div>
+        )}
+        {/* The explorer lists only some kinds (an extension's, or types ticked in its filter) wherever it is reached from. */}
+        {explorerKinds.length > 0 && (
+            <div role="status" className="flex items-center gap-2 px-4 py-1" style={{ background: '#E6F7F2', borderBottom: '1px solid #BFE9DD', fontSize: 12, color: '#0B3B2E' }}>
+                <span>{kindsExtension ? `Showing ${kindsExtension} elements only.` : `Showing ${explorerKinds.length} element ${explorerKinds.length === 1 ? 'type' : 'types'} only.`}</span>
+                <button type="button" onClick={() => setExplorerKinds([])}
                     style={{ background: 'none', border: 0, cursor: 'pointer', fontWeight: 600, color: '#0E7490', fontSize: 12 }}>Show all</button>
             </div>
         )}

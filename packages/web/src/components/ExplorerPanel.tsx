@@ -1854,7 +1854,12 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
     const initializedTypeBranches = useRef(false);
     const [ctxMenu, setCtxMenu] = useState<CtxMenuState | null>(null);
     const [dragging, setDragging] = useState<{ id: string; kind: string } | null>(null);
-    const [kindFilter, setKindFilter] = useState<Set<string>>(new Set());
+    // The kinds listed are the store's, so the sidebar can open the explorer on an extension's kinds.
+    const explorerKinds = useModelStore(s => s.explorerKinds);
+    const setExplorerKinds = useModelStore(s => s.setExplorerKinds);
+    const kindFilter = useMemo(() => new Set(explorerKinds), [explorerKinds]);
+    const setKindFilter = (next: Set<string> | ((current: Set<string>) => Set<string>)) =>
+        setExplorerKinds([...(typeof next === 'function' ? next(new Set(useModelStore.getState().explorerKinds)) : next)]);
 
     const toggleExpand = useCallback((key: string, e?: React.MouseEvent) => {
         e?.stopPropagation();

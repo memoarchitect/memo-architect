@@ -44,4 +44,4 @@ bent around each other; spokes keep the bends you give them.
 
 - [Context layer](../layers/context.md) — users, use contexts and intended use.
 - [Operational layer](../layers/operational.md) — use cases, workflows and scenarios.
-- **☰ › Views › Use Cases** — every use case with its workflows and scenarios.
+- **Sidebar › Views › Use Cases** — every use case with its workflows and scenarios.

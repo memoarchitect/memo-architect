@@ -234,3 +234,32 @@ export function approvalsOf(model: MemoModelDTO, workspace: string | null): Appr
     const untied = all.filter(device => device.covers.length === 0 && roots(device.id).length === 0);
     return { own, untied };
 }
+
+/** A page of a layer's workbench, as the address and the sidebar name it. */
+export interface LayerPage { id: string; label: string }
+
+/** How the address names a work task: its declared name, without the package. */
+export const taskPageId = (task: { id: string }): string => task.id.split('::').pop() ?? task.id;
+
+/**
+ * The pages a layer's workbench has, in order, from the method's tasks: the Functional workbench has an overview,
+ * a page for each primary task, an allocation page where the decomposition task names what functions are allocated
+ * to, and coverage. Other layers are one page.
+ */
+export function layerPages(layer: GuideLayer): LayerPage[] {
+    if (layer.workbench !== 'functional') return [];
+    const tasks = layer.tasks ?? [];
+    const tree = tasks.find(task => task.kind === 'decomposition');
+    return [
+        { id: 'overview', label: 'Overview' },
+        ...tasks.filter(task => task.primary).map(task => ({ id: taskPageId(task), label: task.label })),
+        ...(tree?.allocationKinds?.length ? [{ id: 'allocation', label: 'Allocation' }] : []),
+        { id: 'coverage', label: 'Coverage' },
+    ];
+}
+
+/** The method layer an address names, by its declared name (`layerFunctional`) or plainly (`functional`, `Functional`). */
+export function layerOfAddress(layers: readonly GuideLayer[], name: string): GuideLayer | undefined {
+    return layers.find(layer => layer.name === name)
+        ?? layers.find(layer => [layer.name.replace(/^layer/, ''), layer.label].some(candidate => candidate.toLowerCase() === name.toLowerCase()));
+}

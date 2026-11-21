@@ -61,7 +61,7 @@ dashboards with live embeds.
 
 **Purpose:** review one concern without putting the whole model on one canvas.
 
-**☰ › Views › Viewpoints** lists the ontology's viewpoints and their views. The
+**Sidebar › Views › Viewpoints** lists the ontology's viewpoints and their views. The
 renderer follows the view's kind: general (BDD, requirements, risk chain),
 interconnection (IBD), action flow, state transition, sequence, grid and
 browser. The **Role** control narrows the list to the viewpoints written for
@@ -78,7 +78,7 @@ edit views.
 
 **Purpose:** review operational intent from goals through scenarios.
 
-**☰ › Views › Use Cases** lists use cases grouped by declared level, each with
+**Sidebar › Views › Use Cases** lists use cases grouped by declared level, each with
 the workflows that realize it and their scenarios. Select a scenario to review
 it as an operational flow; variants appear as rows you can switch between.
 
@@ -112,7 +112,7 @@ same list is available from a terminal: `memo-architect interfaces <a> <b>`.
 
 **Purpose:** browse the model as typed engineering content instead of raw files.
 
-**☰ › Model › Architecture** and **Assurance** open the explorer on one domain,
+**Sidebar › Model › Architecture** and **Assurance** open the explorer on one domain,
 with a system filter. The explorer groups elements by kind (requirements by
 requirement type, use cases by declared level) and, if you switch it on, by
 package. Search by name or id, select an element, and follow its relationships
@@ -136,7 +136,7 @@ See [Analysis Tools](analysis-tools.md#1b-traceability).
 
 **Purpose:** produce reviewable engineering documents from model content.
 
-**☰ › Model › Documents** lists the DHF documents and their readiness.
+**Sidebar › Model › Documents** lists the DHF documents and their readiness.
 Documents pull requirements, risks, architecture and verification evidence
 into controlled review artifacts, with the document's diagrams drawn in.
 Download as HTML, PDF or Word.

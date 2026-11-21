@@ -106,7 +106,7 @@ export function FunctionalAllocation({ model, workspace, rows, kinds, realizatio
                     {!targets.length && <p className="fx-muted fx-small">Nothing in the model can take an allocation yet.</p>}
                 </section>
             </div>
-            <div className="fx-grid2">
+            <div className="fx-grid3">
                 <form className="fx-card" aria-label="Allocate a function" onSubmit={event => { event.preventDefault(); void allocate(picked, target); }}>
                     <h3>Allocate a function</h3>
                     <label className="fx-field">Function<select aria-label="Function to allocate" value={picked} onChange={event => setPicked(event.target.value)}>
@@ -115,6 +115,15 @@ export function FunctionalAllocation({ model, workspace, rows, kinds, realizatio
                         <option value="">Choose a target…</option>{targets.map(item => <option key={item.element.id} value={item.element.id}>{label(item.element.id)}</option>)}</select></label>
                     <p><button type="submit" className="pathway-button pathway-button--primary" disabled={!canWrite || busy || !picked || !target}>Allocate</button></p>
                 </form>
+                <section className="fx-card" aria-label="This allocation">
+                    <h3>This allocation</h3>
+                    {picked && target ? <div className="fx-preview-link">
+                        <div className="fx-box fx-box--static"><span className="fx-id">{readableId(model.elements[picked])}</span><strong>{name(picked)}</strong></div>
+                        <div className="fx-preview-arrow"><span className="fx-chip fx-chip--ok">Allocated to</span><span aria-hidden="true">→</span></div>
+                        <div className="fx-box fx-box--static"><span className="fx-id">{readableId(model.elements[target])}</span><strong>{name(target)}</strong>{definitionName(target) && <span className="fx-muted fx-small">{definitionName(target)}</span>}</div>
+                    </div> : <p className="fx-muted fx-small">Choose a function and a target to see the one relationship this writes.</p>}
+                    {picked && target && <p className="fx-muted fx-small">Saved as one allocation beside the function.</p>}
+                </section>
                 <section className="fx-card" aria-label="Allocations in this system">
                     <h3>Allocations in {name(workspace)}</h3>
                     <div className="fx-scroll"><table className="fx-table"><thead><tr><th>ID</th><th>Function</th><th>Allocated to</th><th>Realized by</th></tr></thead>

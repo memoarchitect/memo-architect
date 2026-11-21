@@ -42,7 +42,7 @@ from an empty folder to a design review with complete traceability.
 5. **Close the gaps.** `memo validate .` (and the Problems bar) report what the
    closure rules still expect.
 6. **Publish a review snapshot.** `memo-architect build` writes a static viewer;
-   **☰ › Model › Documents** produces the DHF documents.
+   **Sidebar › Model › Documents** produces the DHF documents.
 
 !!! tip "Already have requirements in Excel?"
     Jump to [Import Existing Data](importing-data.md): generate a CSV template

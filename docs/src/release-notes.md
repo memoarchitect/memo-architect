@@ -2,6 +2,21 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## Unreleased
+
+### Changed
+
+- **One sidebar replaces the ☰ drawer, the Layer dropdown and the Method layers rail.** It lists Home and the method map, then the method's layers grouped as the method groups them (Architecture, Assurance), with the open layer's pages under it, then the extensions the model uses (each opens the Model Explorer on that extension's kinds), then Views, Model, Advanced and Settings. A group folds when its heading is clicked; right-click a layer to hide it, and the group shows how many are hidden. Folded groups and hidden layers are kept per person in `memo.user.yaml` (`foldedGroups`, `hiddenLayers`). The **☰** button shows or hides the sidebar; on a narrow window it opens over the page.
+- On a method page the breadcrumb reads Method map › axis › layer › page, and the Functional page is in the address (`?page=allocation`), so a bookmark or Back returns to it.
+- **Functional pages match the approved design.** A function shows in tabs: Definition, Flows, Allocation, Requirements, Realization and Traceability. Allocation previews the one relationship it writes. Flows list the functions in no flow and show the selected step's details. A **Coverage** tab shows, per function, whether it is allocated, has a purpose, is in a flow, satisfies a requirement and is realized.
+- **A system's functions are the trees given to it**, by allocating the top function to the system or naming it the system's functional root; Architect never allocates on its own. Giving a system a tree is one allocation a person makes.
+- The Functional **System** picker lists systems and systems of systems only.
+
+### Fixed
+
+- The welcome tour no longer returns on every load when it was left open.
+- `/method/functional` opens the Functional layer; a layer can be named plainly in the address.
+
 ## 0.24.0
 
 ### Changed

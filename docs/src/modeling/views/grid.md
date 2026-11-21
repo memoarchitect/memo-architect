@@ -6,8 +6,8 @@ dependency questions that a diagram cannot: "is every requirement verified?",
 
 | Grid | Where | Typical question |
 |---|---|---|
-| Traceability matrix | **☰ › Model › Traceability Matrix** | Is every requirement satisfied and verified? |
-| Design structure matrix (DSM) | **☰ › Advanced › Design Structure Matrix** | Which components are tightly coupled? |
+| Traceability matrix | **Sidebar › Model › Traceability Matrix** | Is every requirement satisfied and verified? |
+| Design structure matrix (DSM) | **Sidebar › Advanced › Design Structure Matrix** | Which components are tightly coupled? |
 | FMEA (`diagramType = "fmea"`) | A view in the risk viewpoint | What does each failure mode cause, and how is it detected? |
 | Allocation (`diagramType = "alloc"`) | A view in the functional or software viewpoint | Which element owns each function? What deploys where? |
 | Tables | Any element collection | Attributes of many elements at once |

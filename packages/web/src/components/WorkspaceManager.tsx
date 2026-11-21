@@ -1,6 +1,6 @@
 // ─── Workspace Manager ─────────────────────────────────────────────────────────
 //
-// Dropdown in ModeSwitcher for saving/restoring named working sets.
+// Dropdown in the sidebar's Advanced group for saving/restoring named working sets.
 // Quick slots 1-3 via Ctrl+1/2/3. "Last Session" auto-saved on unload.
 // ─────────────────────────────────────────────────────────────────────────────
 

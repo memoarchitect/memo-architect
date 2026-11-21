@@ -130,5 +130,5 @@ run `pnpm example:vehicle`. More editing details are in
 - [Logical layer](../layers/logical.md) — the kinds a logical IBD shows.
 - [ROS 2 extension](../extensions/ros.md) — nodes, publisher and subscriber
   ports, and topics in an IBD.
-- **☰ › Views › Interfaces** — every interface between two chosen parts, as a
+- **Sidebar › Views › Interfaces** — every interface between two chosen parts, as a
   list you can save as a page.

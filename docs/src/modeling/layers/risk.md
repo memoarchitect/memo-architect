@@ -76,9 +76,9 @@ connection : Mitigates connect control ::> lockoutControl to mitigatedElement ::
 - A **risk chain** diagram (`risk`) is a [general view](../views/general.md)
   laid out along the chain.
 - An **FMEA** view (`fmea`) is a [grid view](../views/grid.md).
-- **☰ › Model › Traceability Matrix** relates risk items to requirements and
+- **Sidebar › Model › Traceability Matrix** relates risk items to requirements and
   verification.
-- **☰ › Model › Documents** generates the risk management file from this layer.
+- **Sidebar › Model › Documents** generates the risk management file from this layer.
 
 ## Review checklist
 

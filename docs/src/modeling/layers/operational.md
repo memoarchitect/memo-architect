@@ -112,7 +112,7 @@ branching and guarded behavior use that editor. **Details** exposes the element'
 other properties when needed.
 
 
-- **☰ › Views › Use Cases** lists use cases grouped by declared level, with each
+- **Sidebar › Views › Use Cases** lists use cases grouped by declared level, with each
   use case's workflows and scenarios. Select a scenario to see it as an
   operational flow (`ofd`). Variants of a flow show as rows you can switch between.
 - A **use case diagram** (`ucd`) shows actors and goals. See

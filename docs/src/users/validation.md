@@ -47,7 +47,7 @@ affected element. Combine it with requirement, risk and verification views, or
 a [traceability matrix](../modeling/views/grid.md) filtered to missing links,
 to understand the gap in context.
 
-**☰ › Settings › Model › Rules** lists the rules by layer, each with its
+**Sidebar › Settings › Model › Rules** lists the rules by layer, each with its
 obligation (required, recommended or best practice), and lets a methodology
 owner switch groups or individual rules on and off. `memo-architect new rule`
 writes a rule of the project's own, previewed against the model first.

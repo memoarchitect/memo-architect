@@ -74,8 +74,11 @@ export function OnboardingTour() {
         try {
             const completed = localStorage.getItem(TOUR_STORAGE_KEY);
             if (!completed) {
-                // Show tour after a brief delay
-                const timer = setTimeout(() => setVisible(true), 800);
+                // Shown once: leaving the page without Skip must not bring it back on every load.
+                const timer = setTimeout(() => {
+                    setVisible(true);
+                    try { localStorage.setItem(TOUR_STORAGE_KEY, 'true'); } catch { /* storage unavailable */ }
+                }, 800);
                 return () => clearTimeout(timer);
             }
         } catch {

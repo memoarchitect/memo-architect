@@ -49,6 +49,7 @@ export function restoreActiveView(): ActiveView {
             return { type: 'pathway', layer: value.layer, ...(typeof value.diagramId === 'string' ? { diagramId: value.diagramId } : {}),
                 ...(value.work === 'clinical' || value.work === 'operational' ? { work: value.work } : {}),
                 ...(typeof value.artifactId === 'string' ? { artifactId: value.artifactId } : {}),
+                ...(typeof value.page === 'string' ? { page: value.page } : {}),
                 ...(value.createCase === true ? { createCase: true } : {}) };
         }
     } catch { /* unavailable storage or stale value */ }
@@ -142,7 +143,7 @@ export interface SourceChange {
     seq: number;
 }
 
-/** Primary navigation modes — mirrors the top-nav in ModeSwitcher. */
+/** Primary navigation modes, which the sidebar opens. */
 export type AppMode = 'dashboard' | 'catalog' | 'diagram' | 'ui-screens' | 'scenario' | 'ontology' | 'dsm' | 'dhf' | 'import' | 'ai' | 'analysis' | 'rules';
 
 /** Active view in the unified canvas */
@@ -172,7 +173,7 @@ export type ActiveView =
     | { type: 'dashboards' }          // custom dashboards: list
     | { type: 'custom-dashboard'; dashboardId: string; scope?: DashboardScope } // one markdown dashboard
     | { type: 'review-dashboard' }    // N1: first-review "money shot" view (#132)
-    | { type: 'pathway'; layer: string; diagramId?: string; work?: 'clinical' | 'operational'; artifactId?: string; createCase?: boolean }
+    | { type: 'pathway'; layer: string; diagramId?: string; work?: 'clinical' | 'operational'; artifactId?: string; createCase?: boolean; /** A page of the layer's workbench (`layerPages`). */ page?: string }
     | { type: 'guide' }               // the method map (Pathways): the method's rows, and where to start
     | { type: 'import' }
     | { type: 'analysis' }
@@ -588,6 +589,12 @@ export interface ModelState {
     /** The method step this person last opened, by its qualified name, or null: where they continue. */
     lastStep: string | null;
     setLastStep: (step: string | null) => void;
+    /** The method layers this person hid from the sidebar, by declared name (memo.user.yaml). */
+    hiddenMethodLayers: string[];
+    setLayerHidden: (layer: string, hidden: boolean) => void;
+    /** The sidebar groups this person folded (memo.user.yaml). */
+    foldedGroups: string[];
+    setGroupFolded: (group: string, folded: boolean) => void;
     /** The experimental features this person switched on in Settings. */
     /** Package folders in the Model Explorer: on by default; off lists elements by kind alone. */
     packageFolders: boolean;
@@ -598,6 +605,9 @@ export interface ModelState {
     /** The systems the Model Explorer is filtered to (workspace roots, or 'unassigned'); none means no filter. */
     explorerSystems: string[];
     setExplorerSystems: (systems: string[]) => void;
+    /** The element kinds the Model Explorer lists; none lists every kind. The sidebar sets it to open an extension. */
+    explorerKinds: string[];
+    setExplorerKinds: (kinds: string[]) => void;
     /** Architecture explorer: every element, only those allocated to a system, or only those allocated to none. */
     explorerAllocation: AllocationFilter;
     setExplorerAllocation: (filter: AllocationFilter) => void;
@@ -682,9 +692,12 @@ const RECENT_LIMIT = 10;
 export function preferencesOf(state: {
     role: string | null; workspace: string | null; explorerSplit: string; features: string[]; featuresOff?: string[]; packageFolders: boolean;
     lastStep: string | null; favorites: FavoriteDTO[]; recentViews: string[]; recentlyVisited: string[];
+    hiddenMethodLayers?: string[]; foldedGroups?: string[];
     model?: MemoModelDTO | null;
 }): UserPreferencesDTO {
     return {
+        ...(state.hiddenMethodLayers?.length ? { hiddenLayers: state.hiddenMethodLayers } : {}),
+        ...(state.foldedGroups?.length ? { foldedGroups: state.foldedGroups } : {}),
         ...(state.packageFolders ? {} : { packageFolders: false }),
         ...(state.lastStep ? { lastStep: savedRef(state.model, state.lastStep) } : {}),
         ...(state.features.length > 0 ? { features: state.features } : {}),
@@ -838,6 +851,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
     explorerDomain: null,
     setExplorerDomain: (explorerDomain) => set({ explorerDomain }),
     explorerSystems: [],
+    explorerKinds: [],
+    setExplorerKinds: (explorerKinds) => set({ explorerKinds }),
     setExplorerSystems: (explorerSystems) => set({ explorerSystems }),
     explorerAllocation: 'all',
     setExplorerAllocation: (explorerAllocation) => set({ explorerAllocation }),
@@ -850,6 +865,20 @@ export const useModelStore = create<ModelState>((set, get) => ({
     setLastStep: (lastStep) => {
         if (get().lastStep === lastStep) return;
         set({ lastStep });
+        saveChoices(get());
+    },
+    hiddenMethodLayers: [],
+    setLayerHidden: (layer, hidden) => {
+        const current = get().hiddenMethodLayers;
+        if (current.includes(layer) === hidden) return;
+        set({ hiddenMethodLayers: hidden ? [...current, layer] : current.filter(entry => entry !== layer) });
+        saveChoices(get());
+    },
+    foldedGroups: [],
+    setGroupFolded: (group, folded) => {
+        const current = get().foldedGroups;
+        if (current.includes(group) === folded) return;
+        set({ foldedGroups: folded ? [...current, group] : current.filter(entry => entry !== group) });
         saveChoices(get());
     },
     features: [],
@@ -874,6 +903,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
             featuresOff: preferences.featuresOff ?? [],
             packageFolders: preferences.packageFolders !== false,
             recentViews: preferences.recentViews ?? [],
+            hiddenMethodLayers: preferences.hiddenLayers ?? [],
+            foldedGroups: preferences.foldedGroups ?? [],
             preferencesLoaded: true,
             ...savedElements(get().model, {
                 workspace: preferences.workspace ?? null, lastStep: preferences.lastStep ?? null,

@@ -55,7 +55,7 @@ The ontology ships a viewpoint for each layer, with ready-made views:
 
 ## Open and author views
 
-- **☰ › Views › Viewpoints** lists every viewpoint and its views. The **Role**
+- **Sidebar › Views › Viewpoints** lists every viewpoint and its views. The **Role**
   control in the top bar narrows the list to the viewpoints written for your
   role.
 - Each view lives in SysML source, so it is reviewed and versioned with the

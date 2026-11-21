@@ -69,7 +69,7 @@ connection : ProducesEvidence
 
 - A **verification coverage** view shows which requirements and controls have
   cases and evidence. See [Grid views](../views/grid.md).
-- **☰ › Model › Traceability Matrix** relates requirements, controls and cases;
+- **Sidebar › Model › Traceability Matrix** relates requirements, controls and cases;
   the gap filter lists what has no verification.
 - The **Problems** bar reports closure rules such as "every safety requirement
   has a verification case". See [Validation and Closure](../../users/validation.md).

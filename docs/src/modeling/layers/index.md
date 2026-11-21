@@ -45,8 +45,8 @@ requirement while exercising the control.
 
 In Architect:
 
-1. Find the element in the **Model Explorer** (☰ › Model › Architecture or
-   Assurance).
+1. Find the element in the **Model Explorer** (Sidebar › Architecture › All
+   architecture elements, or the same under Assurance).
 2. Read its incoming and outgoing relationships in the Properties panel.
 3. Open a view that shows the neighborhood you care about—a risk chain, a
    requirements trace, an interconnection diagram.

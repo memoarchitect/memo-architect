@@ -42,7 +42,7 @@ you write goes under `model/catalog`.
 
 The `analysis/Samples` notebooks are model-independent: charts, an SVG
 ownership graph and an HTML/CSV inventory. Open them from
-**☰ › Advanced › Analysis Notebooks**; Architect starts JupyterLab for you.
+**Sidebar › Advanced › Analysis Notebooks**; Architect starts JupyterLab for you.
 
 ## 2. Establish scope
 

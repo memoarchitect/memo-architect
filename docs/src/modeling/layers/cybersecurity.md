@@ -74,7 +74,7 @@ connection : DerivesCyberRequirement
 - A **threat model** view (`threat-model`) is a [general view](../views/general.md)
   of assets, threats and mitigations.
 - The cybersecurity viewpoint also carries document views for the threat model
-  and the cybersecurity assessment; **☰ › Model › Documents** generates them.
+  and the cybersecurity assessment; **Sidebar › Model › Documents** generates them.
 
 ## Review checklist
 

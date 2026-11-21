@@ -24,7 +24,7 @@ example runs from a disposable copy, so you can edit freely.
 
 ## 2. Orient yourself
 
-Open **☰ › Model › Architecture** or **Assurance** and use the explorer's
+Open **Sidebar › Model › Architecture** or **Assurance** and use the explorer's
 search to find `actorPatient`, `needSafeTherapy` and `fcPatientBolus`. Select
 each one and look at the Properties panel:
 
@@ -56,7 +56,7 @@ what claim each relationship makes.
 
 ## 4. Change the viewpoint
 
-Open **☰ › Views › Viewpoints** and compare:
+Open **Sidebar › Views › Viewpoints** and compare:
 
 - the **context** view, for what lies outside the pump;
 - a **functional flow** view, for behavior;

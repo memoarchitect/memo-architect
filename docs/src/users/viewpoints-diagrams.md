@@ -13,7 +13,7 @@ This page is about working with views in Architect.
 
 ## What appears in Architect
 
-Open **☰ › Views › Viewpoints**. The left explorer shows one
+Open **Sidebar › Views › Viewpoints**. The left explorer shows one
 authoritative hierarchy:
 
 ```text

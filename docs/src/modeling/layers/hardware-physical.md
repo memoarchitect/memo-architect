@@ -81,7 +81,7 @@ interface pumpMotorDrive : PhysicalInterface
   one: parts, ports, connectors and the flows over them.
 - A **bill-of-materials** view (`VIEW-PHY-001`) and a **network topology** view
   (`VIEW-PHY-002`) come with the physical viewpoint.
-- **☰ › Views › Interfaces** lists every interface between two parts.
+- **Sidebar › Views › Interfaces** lists every interface between two parts.
 
 ## Review checklist
 
