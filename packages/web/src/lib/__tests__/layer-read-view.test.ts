@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
-import { layerOpenItems, layerTree, layerTrees, placementTarget } from '../layer-read-view';
+import { layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
 import { shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
@@ -115,5 +115,56 @@ describe('a layer nested per family', () => {
         expect(only.kind).toBeUndefined();
         expect(only).toMatchObject({ label: 'Logical', roots: ['p::pump'] });
         expect(only.tree!.frameId).toBe('p::PumpSystem');
+    });
+});
+
+describe('a layer placed by allocation', () => {
+    const placing = ['hostedBy', 'deploysTo', 'buildsInto'];
+    const deployment = () => {
+        const base = model();
+        const extra = [
+            element('p::PumpSystem::swModule', 'SoftwareModule', { owner: 'p::PumpSystem' }),
+            element('p::otherModule', 'SoftwareModule'),
+            element('p::image', 'SoftwareDeploymentUnit'),
+            element('p::strayImage', 'SoftwareDeploymentUnit'),
+            element('p::mcu', 'ProcessingNode'),
+            element('p::controllerBoard', 'HardwareComponent'),
+        ];
+        const link = (type: string, sourceId: string, targetId: string) => ({ id: `${type}:${sourceId}`, type, sourceId, targetId });
+        return {
+            ...base,
+            elements: { ...base.elements, ...Object.fromEntries(extra.map(item => [item.id, item])) },
+            relationships: [...base.relationships,
+                link('buildsInto', 'p::PumpSystem::swModule', 'p::image'), link('buildsInto', 'p::otherModule', 'p::image'),
+                link('deploysTo', 'p::image', 'p::mcu'), link('hostedBy', 'p::mcu', 'p::controllerBoard')],
+            registries: {
+                kinds: [...kinds,
+                    { name: 'SoftwareModule', label: 'Software module', layer: 'implementation', construct: 'part def', superType: 'SoftwareElement' },
+                    { name: 'SoftwareDeploymentUnit', label: 'Software deployment unit', layer: 'realization', construct: 'part def', superType: 'MemoPart' },
+                    { name: 'ProcessingNode', label: 'Processing node', layer: 'realization', construct: 'part def', superType: 'PhysicalElement' }],
+                relationships: [{ name: 'composes' },
+                    { name: 'buildsInto', label: 'Builds into', sourceEnd: { type: 'SoftwareModule' }, targetEnd: { type: 'SoftwareDeploymentUnit' } },
+                    { name: 'deploysTo', label: 'Deploys to', sourceEnd: { type: 'SoftwareDeploymentUnit' }, targetEnd: { type: 'ProcessingNode' } },
+                    { name: 'hostedBy', label: 'Hosted by', sourceEnd: { type: 'MemoPart' }, targetEnd: { type: 'MemoPart' } }],
+            },
+        } as unknown as MemoModelDTO;
+    };
+    const outline = (node: PlacementNode): unknown => node.children.length
+        ? { [`${node.relationship ?? 'root'} ${node.element.name}`]: node.children.map(outline) } : `${node.relationship} ${node.element.name}`;
+
+    it('holds each target\'s sources, reached from the system\'s own parts, with the loose board as the root', () => {
+        const forest = placementForest(deployment(), new Set(['p::pump', 'p::PumpSystem::swModule']), placing, ['SoftwareDeploymentUnit', 'ProcessingNode']);
+        // What else is built into the image is in it, so it is shown; an image no part of the system reaches is not.
+        expect(forest.map(outline)).toEqual([{ 'root controllerBoard': [{ 'hostedBy mcu': [{ 'deploysTo image': ['buildsInto otherModule', 'buildsInto swModule'] }] }] }]);
+    });
+
+    it('reaches nothing from a system none of whose parts is deployed or built', () => {
+        expect(placementForest(deployment(), new Set(['p::pump']), placing, ['SoftwareDeploymentUnit', 'ProcessingNode'])).toEqual([]);
+    });
+
+    it('reports open items about what it places, but not about a base of its own kinds', () => {
+        expect(openItemKinds(deployment(), ['SoftwareDeploymentUnit', 'ProcessingNode'], placing))
+            .toEqual(['SoftwareDeploymentUnit', 'ProcessingNode', 'SoftwareModule']);
+        expect(openItemKinds(deployment(), ['LogicalComponent'])).toEqual(['LogicalComponent']);
     });
 });

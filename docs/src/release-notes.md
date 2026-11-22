@@ -6,6 +6,7 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ### Changed
 
+- **The Realization layer opens on a read view.** It shows what the chosen system is deployed and built as: each board holds the processing nodes it hosts, each node the units deployed to it, each unit the modules built into it, from the system's own parts outward. Its open items include a unit deployed nowhere, a module built into nothing and a node no board hosts. The deployment page is Realization's **Edit** page.
 - **One colour per element type, everywhere.** Diagrams, the explorer, lists, dashboards, the ontology browser and the read views draw an element in its kind's colour from the ontology, and a layer in the ontology's layer colour. Architect no longer keeps palettes of its own. A view's legend still decides colour on that view.
 - **One way to draw an element.** Diagram boxes, chips and lists show an element's name and its «stereotype» (the ontology kind it is) in the kind's colour, from one shared heading.
 - **The Implementation layer opens on a read view too, one tree at a time.** A tab each for hardware and software shows what realizes the chosen system in that family, nested as the model owns it, with that tree's open items. **Place under** now moves a part that other relationships name: each of them is updated to the part's new place in the same change. A link between a box and one of its own parts is no longer drawn when ports are hidden. The Implementation **Edit** page is the former Implementation page.

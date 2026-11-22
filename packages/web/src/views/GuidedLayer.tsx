@@ -75,6 +75,9 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const readView = row?.workbench === 'architecture' && (activeView.type !== 'pathway' || activeView.layer !== layer || activeView.page !== 'edit');
     const taskWorkbench = row?.workbench === 'functional' || row?.workbench === 'operational' || readView;
     const steps = useMemo(() => guide && row ? stepsOfLayer(guide, row) : [], [guide, row]);
+    // What a layer placing by allocation starts from: the layers read as nesting, each with its kinds.
+    const nestingLayers = useMemo(() => guide ? guide.layers.filter(candidate => candidate.workbench === 'architecture' && !candidate.placedBy?.length)
+        .map(candidate => ({ label: candidate.label, treeKinds: candidate.treeKinds, kinds: kindsOfLayer(guide, candidate) })) : [], [guide]);
     const step = currentStep(steps, lastStep);
     const options = useMemo(() => workspaceOptions(model?.workspaceMembership), [model?.workspaceMembership]);
     const chosen = options.find(candidate => candidate.root === workspace);
@@ -318,7 +321,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 navigate(`${viewToPath(view)}?workspace=${encodeURIComponent(savedRef(model, systemId))}`);
             } : undefined} /> : row.workbench === 'functional' ? <FunctionalWorkbench key={operationalKey} model={model} row={row} workspace={workspace} canWrite={canWrite}
             page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); } : undefined} /> : readView ? (chosen
-            ? <LayerReadView key={chosen.root} model={model} layer={row} kinds={kindsOfLayer(guide, row)} workspace={chosen.root} systemName={chosen.name}
+            ? <LayerReadView key={chosen.root} model={model} layer={row} kinds={kindsOfLayer(guide, row)} nestingLayers={nestingLayers} workspace={chosen.root} systemName={chosen.name}
                 canWrite={canWrite} onEdit={() => onPage('edit')} />
             : <p style={{ padding: 20 }}>Choose a system to read its {row.label.toLowerCase()} architecture.</p>) : <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
             {steps.length > 0 && railOpen && <aside aria-label="Layer guidance" data-testid="guide-rail" style={{ ...panel, width: 270, borderRight: `1px solid ${COLOR.border}` }}>

@@ -113,6 +113,67 @@ export function layerTrees(model: MemoModelDTO, layer: { label: string; treeKind
     });
 }
 
+/** An element a layer places by allocation, with what it holds: a node holds the units deployed to it. */
+export interface PlacementNode {
+    element: MemoElement;
+    /** The relationship that places it under its parent (`deploysTo`); none for a root. */
+    relationship?: string;
+    children: PlacementNode[];
+}
+
+/**
+ * The parts of a system across the layers that nest (`treeKinds` or one tree): what a layer that places by
+ * allocation starts from, since its own elements are owned by nothing.
+ */
+export interface NestingLayer { label: string; treeKinds?: readonly string[]; kinds: readonly string[] }
+
+export function systemParts(model: MemoModelDTO, layers: readonly NestingLayer[], systemId: string): Set<string> {
+    return new Set([systemId, ...layers.flatMap(layer => layerTrees(model, layer, systemId, layer.kinds).flatMap(tab => tab.tree?.parts.map(part => part.id) ?? []))]);
+}
+
+/**
+ * What a layer that places by allocation (`placedBy`) reads as: each target holding its sources, from the
+ * system's own parts outward. An allocation is followed when one end is the layer's and the other is the
+ * system's or already reached, so a unit is reached from a module of the system, its node from the unit and
+ * the node's board from the node. The roots are what places nothing further.
+ */
+export function placementForest(model: MemoModelDTO, seeds: ReadonlySet<string>, relationships: readonly string[], kinds: readonly string[]): PlacementNode[] {
+    const member = layerMember(model, kinds);
+    const edges = relationships.flatMap(type => relationshipsOfType(model, type))
+        .filter(edge => model.elements[edge.sourceId] && model.elements[edge.targetId] && edge.sourceId !== edge.targetId);
+    const reached = new Set<string>();
+    const known = (id: string) => seeds.has(id) || reached.has(id);
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const edge of edges) {
+            const source = model.elements[edge.sourceId], target = model.elements[edge.targetId];
+            if (!(member(source) || member(target)) || !(known(edge.sourceId) || known(edge.targetId))) continue;
+            for (const id of [edge.sourceId, edge.targetId]) if (!reached.has(id)) { reached.add(id); grew = true; }
+        }
+    }
+    const inForest = edges.filter(edge => reached.has(edge.sourceId) && reached.has(edge.targetId));
+    const byName = (a: PlacementNode, b: PlacementNode) => a.element.name.localeCompare(b.element.name);
+    const grow = (id: string, relationship: string | undefined, path: ReadonlySet<string>): PlacementNode => ({
+        element: model.elements[id], relationship,
+        children: inForest.filter(edge => edge.targetId === id && !path.has(edge.sourceId))
+            .map(edge => grow(edge.sourceId, edge.type, new Set([...path, edge.sourceId]))).sort(byName),
+    });
+    const placesFurther = new Set(inForest.map(edge => edge.sourceId));
+    return [...reached].filter(id => !placesFurther.has(id)).map(id => grow(id, undefined, new Set([id]))).sort(byName);
+}
+
+/**
+ * The kinds a layer's open items are about: its own, and what its placing relationships place that is not
+ * one of its own or a base of them (a module is built into a unit; a node's `MemoPart` end adds nothing).
+ */
+export function openItemKinds(model: MemoModelDTO, kinds: readonly string[], relationships: readonly string[] = []): string[] {
+    const registry = indexKinds(model.registries?.kinds ?? []);
+    const placed = (model.registries?.relationships ?? []).filter(relationship => relationships.includes(relationship.name))
+        .map(relationship => relationship.sourceEnd?.type).filter((type): type is string => !!type)
+        .filter(type => !kinds.some(kind => kindConformsTo(kind, type, registry)));
+    return [...new Set([...kinds, ...placed])];
+}
+
 export interface OpenItem {
     violation: Violation;
     /** True when nothing owns the element: it is placed by choosing a parent. */

@@ -4,17 +4,20 @@
 // this one layer, drawn nested with no ports, the links between boxes rolled up
 // to the boxes shown, and the layer's open items with each rule's status. A
 // layer that nests families apart (Implementation: hardware, software) is read
-// one tree at a time, each from the parts that realize the system.
+// one tree at a time, each from the parts that realize the system. A layer that
+// places by allocation (Realization: deploys to, builds into, hosted by) is read
+// as each target holding what is placed on it, from the system's own parts.
 // Nothing here writes, except placing a part that sits outside the tree, which
 // is the fix its open item offers. Changing the architecture is the Edit page.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import type { MemoModelDTO } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { ElementChip } from '../components/ElementChip';
-import { layerOpenItems, layerTrees, placementTarget, type OpenRule } from '../lib/layer-read-view';
+import { layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, systemParts, type NestingLayer, type OpenRule, type PlacementNode } from '../lib/layer-read-view';
+import { ontologyLabel } from '../lib/ontology-labels';
 import type { GuideLayer } from '../lib/pathways';
 
 const DiagramCanvas = lazy(() => import('./DiagramCanvas').then(module => ({ default: module.DiagramCanvas })));
@@ -24,10 +27,12 @@ const STATUS_TEXT = { satisfied: 'Met', partly: 'Partly met', not: 'Not met', un
 /** The rule's reason, to its first sentence: the strip names the rule, the detail is one click away. */
 const firstSentence = (text: string) => text.match(/^.*?[.!?](\s|$)/)?.[0].trim() ?? text;
 
-export function LayerReadView({ model, layer, kinds, workspace, systemName, canWrite, onEdit }: {
+export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, systemName, canWrite, onEdit }: {
     model: MemoModelDTO;
     layer: GuideLayer;
     kinds: readonly string[];
+    /** The layers that nest, with their kinds: a layer placing by allocation starts from the system's parts in them. */
+    nestingLayers?: readonly NestingLayer[];
     workspace: string;
     systemName: string;
     canWrite: boolean;
@@ -40,7 +45,11 @@ export function LayerReadView({ model, layer, kinds, workspace, systemName, canW
     const [tabIndex, setTabIndex] = useState(0);
     const tab = tabs[Math.min(tabIndex, tabs.length - 1)];
     const tree = tab.tree;
-    const rules = useMemo(() => layerOpenItems(model, validation, workspace, tab.kinds), [model, validation, workspace, tab.kinds]);
+    const placedBy = layer.placedBy?.length ? layer.placedBy : undefined;
+    const placement = useMemo(() => placedBy && placementForest(model, systemParts(model, nestingLayers ?? [], workspace), placedBy, kinds),
+        [model, placedBy, nestingLayers, workspace, kinds]);
+    const itemKinds = useMemo(() => placedBy ? openItemKinds(model, kinds, placedBy) : tab.kinds, [model, placedBy, kinds, tab.kinds]);
+    const rules = useMemo(() => layerOpenItems(model, validation, workspace, itemKinds), [model, validation, workspace, itemKinds]);
     const family = tab.kind ? tab.label.toLowerCase() : undefined;
     const viewId = `layer-read:${layer.name}:${tab.kind ?? ''}:${workspace}`;
     const [message, setMessage] = useState<{ text: string; error?: boolean }>();
@@ -74,7 +83,7 @@ export function LayerReadView({ model, layer, kinds, workspace, systemName, canW
                 {model.elements[violation.elementId]
                     ? <ElementChip model={model} element={model.elements[violation.elementId]} onClick={() => inspectElement(violation.elementId)} />
                     : <span>{violation.elementName}</span>}
-                {unplaced && canWrite && tree && <label className="layer-read-place">Place under{' '}
+                {unplaced && canWrite && tree && !placement && <label className="layer-read-place">Place under{' '}
                     <select aria-label={`Place ${violation.elementName} under`} value="" disabled={placing === violation.elementId}
                         onChange={event => { if (event.target.value) void place(violation.elementId, event.target.value); }}>
                         <option value="">Choose a part…</option>
@@ -85,11 +94,21 @@ export function LayerReadView({ model, layer, kinds, workspace, systemName, canW
         </details>
     </li>;
 
+    const placementItem = (node: PlacementNode): ReactNode => <li key={`${node.relationship ?? ''}:${node.element.id}`}>
+        <span className="layer-place-row">
+            <ElementChip model={model} element={node.element} onClick={() => inspectElement(node.element.id)} />
+            {node.relationship && <span className="layer-place-relationship">{ontologyLabel(model.registries, node.relationship).toLowerCase()}</span>}
+        </span>
+        {node.children.length > 0 && <ul className="layer-place-tree">{node.children.map(placementItem)}</ul>}
+    </li>;
+
     return <section aria-label={`${layer.label} read view`} className="layer-read">
         <header className="layer-read-head">
             <div>
                 <h1>{layer.label} architecture</h1>
-                <p>{family
+                <p>{placement
+                    ? `What ${systemName} is deployed and built as: each item holds what is placed on it.`
+                    : family
                     ? `What realizes ${systemName} as ${family}s, nested as the model owns them. Open a box to see inside it.`
                     : `${systemName}: its parts in this layer, nested as the model owns them. Open a box to see inside it.`}</p>
             </div>
@@ -104,7 +123,10 @@ export function LayerReadView({ model, layer, kinds, workspace, systemName, canW
             {message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'layer-read-error' : 'layer-read-notice'}>{message.text}</p>}
             {rules.length > 0 && <ul className="layer-read-rules">{rules.map(ruleRow)}</ul>}
         </section>
-        {tree && (tree.parts.length > 1 || tab.kind) ? <div className="layer-read-canvas">
+        {placement ? placement.length > 0
+            ? <ul aria-label={`${layer.label} placement`} className="layer-place-tree layer-place-root">{placement.map(placementItem)}</ul>
+            : <p className="layer-read-empty">Nothing of {systemName} is deployed or built yet. Add it on the Edit page.</p>
+        : tree && (tree.parts.length > 1 || tab.kind) ? <div className="layer-read-canvas">
             <Suspense fallback={<p role="status">Opening the {layer.label.toLowerCase()} view…</p>}>
                 <DiagramEmbedContext.Provider value={{
                     diagramId: viewId, readOnly: true,
