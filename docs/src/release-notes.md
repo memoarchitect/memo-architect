@@ -6,6 +6,9 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ### Changed
 
+- **The read views say more and export.** Each box carries what another layer allocates to it, by kind (`System function 2`), and what it allocates to (`Realized by 1`); hover a badge for the names. **Open to** Level 1, 2 … All folds the drawing to a depth. Clicking a line lists the connections it stands for, each opening in the inspector.
+- **A diagram shown read-only can be downloaded.** Read views, dashboards and documents have a download button beside the zoom controls that saves the drawing, as shown, as SVG.
+- **Connector labels read as words on every diagram.** A connector with no name of its own reads as its relationship or item type's label ("Logical connector", "Logical exchange item"), and a line drawn for several connections names what they carry with the count ("Interface item · 2"), instead of "2 connections".
 - **The Realization layer opens on a read view.** It shows what the chosen system is deployed and built as: each board holds the processing nodes it hosts, each node the units deployed to it, each unit the modules built into it, from the system's own parts outward. Its open items include a unit deployed nowhere, a module built into nothing and a node no board hosts. The deployment page is Realization's **Edit** page.
 - **One colour per element type, everywhere.** Diagrams, the explorer, lists, dashboards, the ontology browser and the read views draw an element in its kind's colour from the ontology, and a layer in the ontology's layer colour. Architect no longer keeps palettes of its own. A view's legend still decides colour on that view.
 - **One way to draw an element.** Diagram boxes, chips and lists show an element's name and its «stereotype» (the ontology kind it is) in the kind's colour, from one shared heading.

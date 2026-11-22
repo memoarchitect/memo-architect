@@ -37,6 +37,7 @@ import { planOffThread } from '../../diagram/route-off-thread';
 import { buildCompositionTree, COMPOSITION_REL_TYPES } from './composition-tree';
 import { edgeAttachment, toModelType } from '@memoarchitect/tools/browser';
 import * as elementColors from '../../lib/element-colors';
+import { typeLabel } from '../../lib/ontology-labels';
 
 /**
  * Inner-handle id suffix. A boundary port renders two coincident handle pairs:
@@ -124,9 +125,41 @@ export function ibdEdgeLabel(flowItem?: string, relType = '', connectorType?: st
  * What a connector is labelled: the label its `@MemoIdentity` gives it (a cable reads "Control Cable", not
  * "connect"), else its declared name, else what {@link ibdEdgeLabel} gives.
  */
-export function connectorLabelText(rel: Pick<MemoRelationship, 'attributes' | 'flowItem' | 'type' | 'kind'>): string | undefined {
-    return (rel.attributes?.label as string | undefined) || (rel.attributes?.name as string | undefined)
-        || ibdEdgeLabel(rel.flowItem, rel.type, rel.kind);
+export function connectorLabelText(rel: Pick<MemoRelationship, 'attributes' | 'flowItem' | 'type' | 'kind'>, model?: MemoModelDTO): string | undefined {
+    const members = bundleMembers(rel);
+    if (members.length > 1) {
+        const labels = [...new Set(members.map(id => relationshipById(model, id)).filter((member): member is MemoRelationship => !!member)
+            .map(member => singleConnectorLabel(member, model)).filter((label): label is string => !!label))];
+        if (labels.length === 0) return `${members.length} connections`;
+        const shown = labels.length > BUNDLE_LABELS_SHOWN ? [...labels.slice(0, BUNDLE_LABELS_SHOWN), '…'] : labels;
+        return `${shown.join(', ')} · ${members.length}`;
+    }
+    return singleConnectorLabel(rel, model);
+}
+
+/** How many distinct labels a bundled line names before it says "…". */
+const BUNDLE_LABELS_SHOWN = 3;
+
+/** A type reference read as the ontology or the project labels it ("Logical connector", not `logicalConnector`). */
+function singleConnectorLabel(rel: Pick<MemoRelationship, 'attributes' | 'flowItem' | 'type' | 'kind'>, model?: MemoModelDTO): string | undefined {
+    const own = (rel.attributes?.label as string | undefined) || (rel.attributes?.name as string | undefined);
+    if (own) return own;
+    const fallback = ibdEdgeLabel(rel.flowItem, rel.type, rel.kind);
+    return fallback && typeLabel(model, fallback);
+}
+
+/** The connectors a drawn line stands for: its bundle's members, or itself. */
+export function bundleMembers(rel: Pick<MemoRelationship, 'attributes'> & { id?: string }): string[] {
+    const ids = rel.attributes?.bundleIds as string | undefined;
+    return ids ? ids.split('\n') : rel.id ? [rel.id] : [];
+}
+
+const relationshipIndex = new WeakMap<object, Map<string, MemoRelationship>>();
+function relationshipById(model: MemoModelDTO | undefined, id: string): MemoRelationship | undefined {
+    if (!model) return undefined;
+    let index = relationshipIndex.get(model.relationships);
+    if (!index) relationshipIndex.set(model.relationships, index = new Map(model.relationships.map(relationship => [relationship.id, relationship])));
+    return index.get(id);
 }
 
 export function classifyIbdFlow(flowItem?: string, relType?: string): IbdFlowKind {
@@ -548,6 +581,28 @@ export function shownBoxOf(
     };
 }
 
+/**
+ * The boxes folded when a drawing is open to a depth: every box with parts at that many levels below a root, or
+ * deeper. Depth 0 folds everything under the roots; a depth past the deepest box folds nothing.
+ */
+export function foldedAtDepth(
+    childrenMap: ReadonlyMap<string, readonly string[]>,
+    roots: readonly string[],
+    depth: number,
+): Set<string> {
+    const folded = new Set<string>();
+    const seen = new Set<string>();
+    const visit = (id: string, level: number) => {
+        if (seen.has(id)) return;
+        seen.add(id);
+        const children = childrenMap.get(id) ?? [];
+        if (level >= depth && level > 0 && children.length > 0) folded.add(id);
+        for (const child of children) visit(child, level + 1);
+    };
+    for (const root of roots) visit(root, 0);
+    return folded;
+}
+
 /** Parts visible when drilling into one part's own IBD: it and its descendants. */
 export function focusSubtree(
     childrenMap: ReadonlyMap<string, string[]>,
@@ -767,6 +822,8 @@ export interface InterconnectionOptions {
     /** Deliberate density control: bundle repeated rendered endpoint pairs,
      * show every connector, or suppress wiring while inspecting structure. */
     connectionDisplay?: 'summary' | 'all' | 'none';
+    /** Counts a page puts in a box's header, by element id: the header is widened to hold them beside the name. */
+    badges?: ReadonlyMap<string, readonly DiagramBadge[]>;
     /**
      * Whether a part opens a level the view does not itself draw (the parts of the definition it is typed by).
      * Without it a part is drillable only when its own children are in the view.
@@ -778,6 +835,9 @@ export interface InterconnectionOptions {
     childViewIds?: ReadonlyMap<string, string>;
 }
 
+/** A count a page puts on a box (a read view's cross-layer allocations), with the names it counts. */
+export interface DiagramBadge { text: string; title?: string }
+
 /** Bundle repeated connectors after endpoint projection. The representative
  * keeps one real connector's ports and carries a count for honest labelling. */
 export function summarizeConnectors(
@@ -787,14 +847,14 @@ export function summarizeConnectors(
     return [...connectors.reduce((groups, rel) => {
         const key = `${liftEndpoint(rel.sourceId)}\u0000${liftEndpoint(rel.targetId)}`;
         const current = groups.get(key);
-        if (!current) groups.set(key, { rel, count: 1 });
-        else current.count++;
+        if (!current) groups.set(key, { rel, ids: [rel.id] });
+        else current.ids.push(rel.id);
         return groups;
-    }, new Map<string, { rel: MemoRelationship; count: number }>()).values()]
-        .map(({ rel, count }) => count === 1 ? rel : ({
+    }, new Map<string, { rel: MemoRelationship; ids: string[] }>()).values()]
+        .map(({ rel, ids }) => ids.length === 1 ? rel : ({
             ...rel,
             id: `bundle-${rel.id}`,
-            attributes: { ...rel.attributes, bundleCount: String(count) },
+            attributes: { ...rel.attributes, bundleCount: String(ids.length), bundleIds: ids.join('\n') },
         }));
 }
 
@@ -1044,7 +1104,12 @@ export async function computeInterconnectionLayout(
     // Names never dictate diagram geometry. Long engineering identifiers are
     // shown in a tooltip and ellipsized in the card; otherwise a single label
     // can turn an otherwise useful IBD into a several-thousand-pixel strip.
-    const labelWidth = (el: MemoElement) => ibdLabelWidth(el.name, el.kind);
+    /** The widest badge a page puts in the box's header (they stack), with the gap before it. */
+    const badgeWidth = (id: string) => {
+        const badges = options?.badges?.get(id);
+        return badges?.length ? Math.max(...badges.map(badge => textWidth(badge.text, 5.6))) : 0;
+    };
+    const labelWidth = (el: MemoElement) => ibdLabelWidth(el.name, el.kind) + badgeWidth(el.id);
 
     // ── Leaf sizing: a box tall/wide enough for its header, ports and labels ──
     const leafLayout = (el: MemoElement, ports: string[]): PartLayout => {
@@ -1146,7 +1211,7 @@ export async function computeInterconnectionLayout(
             const s = liftHere(rel.sourceId);
             const t = liftHere(rel.targetId);
             if (s && t && s !== t && kidSet.has(s) && kidSet.has(t)) {
-                const text = connectorLabelText(rel);
+                const text = connectorLabelText(rel, model);
                 if (text) widestLabel = Math.max(widestLabel, connectorLabelWidth(text));
             }
             if (s && t && s !== t) {
@@ -1330,7 +1395,7 @@ export async function computeInterconnectionLayout(
         // The frame bar sets name and type on one row after the IBD badge, so it needs both widths side by side.
         const headerW = parentOf.has(partId)
             ? Math.min(labelWidth(el) + 32, IBD_CARD_MAX_W) + IBD_HEADER_CONTROLS_W
-            : Math.min(FRAME_BADGE_W + textWidth(el.name, 8) + textWidth(`: ${el.kind}`, 6.6) + 24, FRAME_HEADER_MAX_W);
+            : Math.min(FRAME_BADGE_W + textWidth(el.name, 8) + textWidth(`: ${el.kind}`, 6.6) + 24, FRAME_HEADER_MAX_W) + badgeWidth(el.id);
         // A horizontal wall's ports have to fit ACROSS the frame between the
         // vertical caption gutters, and a bottom wall's captions need room
         // inside above the edge, so both walls can widen or deepen the frame.
@@ -1685,7 +1750,6 @@ export async function computeInterconnectionLayout(
         // Colour by transported item; the legend explains the categories.
         const flowKind = classifyIbdFlow(rel.flowItem, rel.type);
         const flowColor = IBD_FLOW_COLORS[flowKind];
-        const bundleCount = Number(rel.attributes?.bundleCount ?? 0);
         // `ibdEdgeLabel` falls back to the flow's TYPE REFERENCE, printed
         // verbatim and never resolved — for a ROS topic flow that is
         // `rosTopicCommandChannels`, the SysML declaration, which is the name
@@ -1693,7 +1757,7 @@ export async function computeInterconnectionLayout(
         // itself (`/command/channels`), and a declaration can never carry it
         // because it cannot contain "/". Prefer the authored name; every flow
         // without one keeps the previous label.
-        const label = bundleCount > 1 ? `${bundleCount} connections` : connectorLabelText(rel);
+        const label = connectorLabelText(rel, model);
         // Port endpoints anchor to the port's inner/outer face; a part endpoint
         // anchors to its right (source) / left (target) side so the connector
         // stays a clean horizontal run instead of looping over the box.
@@ -1764,6 +1828,8 @@ export async function computeInterconnectionLayout(
             }),
             data: {
                 flowCategory: flowKind,
+                /** The connectors this line stands for, so a click can list them. */
+                members: bundleMembers(rel),
                 sourceOffset: { x: sourcePoint.x - sourceAbs.x, y: sourcePoint.y - sourceAbs.y },
                 targetOffset: { x: targetPoint.x - targetAbs.x, y: targetPoint.y - targetAbs.y },
                 sourcePortId: sourcePort,

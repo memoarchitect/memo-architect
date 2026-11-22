@@ -16,8 +16,9 @@ import type { MemoModelDTO } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { ElementChip } from '../components/ElementChip';
-import { layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, systemParts, type NestingLayer, type OpenRule, type PlacementNode } from '../lib/layer-read-view';
+import { crossLayerBadges, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, systemParts, type NestingLayer, type OpenRule, type PlacementNode } from '../lib/layer-read-view';
 import { ontologyLabel } from '../lib/ontology-labels';
+import { connectorLabelText } from './templates/interconnection-view';
 import type { GuideLayer } from '../lib/pathways';
 
 const DiagramCanvas = lazy(() => import('./DiagramCanvas').then(module => ({ default: module.DiagramCanvas })));
@@ -40,6 +41,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
 }) {
     const validation = useModelStore(s => s.validation);
     const inspectElement = useModelStore(s => s.inspectElement);
+    const inspectRelationship = useModelStore(s => s.inspectRelationship);
     const moveElementIntoPart = useModelStore(s => s.moveElementIntoPart);
     const tabs = useMemo(() => layerTrees(model, layer, workspace, kinds), [model, layer, workspace, kinds]);
     const [tabIndex, setTabIndex] = useState(0);
@@ -55,6 +57,25 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const [message, setMessage] = useState<{ text: string; error?: boolean }>();
     const [placing, setPlacing] = useState<string>();
     const open = rules.reduce((sum, rule) => sum + rule.items.length, 0);
+    const badges = useMemo(() => tree && !placement ? crossLayerBadges(model, tree.parts.map(part => part.id), tab.kinds) : undefined,
+        [model, tree, placement, tab.kinds]);
+    // Open to the first level, as a reader first meets a system; the depth is view state, never written.
+    const [opened, setOpened] = useState<{ depth: number }>(() => ({ depth: 1 }));
+    const deepest = tree?.depth ?? 0;
+    // The connectors a clicked line stands for; one opens in the inspector, several are listed.
+    const [line, setLine] = useState<readonly string[]>();
+    const explore = (selection: { type: 'element' | 'relationship'; id: string; members?: readonly string[] }) => {
+        if (selection.type === 'element') { setLine(undefined); inspectElement(selection.id); return; }
+        const members = selection.members?.length ? selection.members : [selection.id];
+        if (members.length === 1) { setLine(undefined); inspectRelationship(members[0]); } else setLine(members);
+    };
+    /** A connector's end as a reader finds it on the drawing: a port with the part it is on. */
+    const endName = (id: string) => {
+        const end = model.elements[id];
+        const owner = end?.construct === 'port' && end.owner ? model.elements[end.owner] : undefined;
+        return end ? owner ? `${owner.name}.${end.name}` : end.name : id;
+    };
+    const relationshipsById = useMemo(() => new Map(model.relationships.map(relationship => [relationship.id, relationship])), [model]);
 
     const place = async (elementId: string, partId: string) => {
         const part = model.elements[partId];
@@ -116,7 +137,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         </header>
         {tabs.length > 1 && <div role="tablist" aria-label={`${layer.label} trees`} className="pathway-operational-tabs layer-read-tabs">
             {tabs.map((candidate, index) => <button type="button" role="tab" key={candidate.kind ?? index} aria-selected={candidate === tab}
-                onClick={() => { setTabIndex(index); setMessage(undefined); }}>{candidate.label}</button>)}
+                onClick={() => { setTabIndex(index); setMessage(undefined); setLine(undefined); }}>{candidate.label}</button>)}
         </div>}
         <section aria-label="Open items" className="layer-read-open">
             <h2>{open === 0 ? 'No open items' : `${open} open ${open === 1 ? 'item' : 'items'}`}</h2>
@@ -126,20 +147,36 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         {placement ? placement.length > 0
             ? <ul aria-label={`${layer.label} placement`} className="layer-place-tree layer-place-root">{placement.map(placementItem)}</ul>
             : <p className="layer-read-empty">Nothing of {systemName} is deployed or built yet. Add it on the Edit page.</p>
-        : tree && (tree.parts.length > 1 || tab.kind) ? <div className="layer-read-canvas">
+        : tree && (tree.parts.length > 1 || tab.kind) ? <>
+        {deepest > 1 && <div role="group" aria-label="Depth" className="layer-read-depth">
+            <span>Open to</span>
+            {Array.from({ length: deepest }, (_, index) => index + 1).map(level => <button type="button" key={level}
+                aria-pressed={Math.min(opened.depth, deepest) === level} onClick={() => setOpened({ depth: level })}>{level === deepest ? 'All' : `Level ${level}`}</button>)}
+        </div>}
+        {line && <section aria-label="Connections on this line" className="layer-read-line">
+            <header><h2>{line.length} connections</h2><button type="button" aria-label="Close" onClick={() => setLine(undefined)}>×</button></header>
+            <ul>{line.map(id => relationshipsById.get(id)).filter(relationship => !!relationship).map(relationship => <li key={relationship.id}>
+                <button type="button" onClick={() => inspectRelationship(relationship.id)}>
+                    {endName(relationship.sourceId)} → {endName(relationship.targetId)}
+                    <span className="layer-read-line-label">{connectorLabelText(relationship, model) ?? ontologyLabel(model.registries, relationship.type)}</span>
+                </button>
+            </li>)}</ul>
+        </section>}
+        <div className="layer-read-canvas">
             <Suspense fallback={<p role="status">Opening the {layer.label.toLowerCase()} view…</p>}>
                 <DiagramEmbedContext.Provider value={{
                     diagramId: viewId, readOnly: true,
                     previewDiagram: {
                         id: viewId, name: `${systemName} · ${family ? tab.label : layer.label}`,
                         diagramType: 'ibd', viewKind: 'interconnection', viewpointId: '__model', auto: true,
-                        properties: { autoPopulate: 'false', portDisplay: 'none', connectionDisplay: 'summary', defaultCollapsed: 'true' },
+                        properties: { autoPopulate: 'false', portDisplay: 'none', connectionDisplay: 'summary' },
                         elementIds: tree.elementIds,
                     },
-                    onExplore: item => { if (item.type === 'element') inspectElement(item.id); },
+                    nodeBadges: badges, openToDepth: opened,
+                    onExplore: explore,
                 }}><DiagramCanvas key={viewId} /></DiagramEmbedContext.Provider>
             </Suspense>
-        </div> : <p className="layer-read-empty">{family
+        </div></> : <p className="layer-read-empty">{family
             ? tab.roots.length ? `What realizes ${systemName} has no ${family} parts yet. Add them on the Edit page.`
                 : `No ${family} realizes ${systemName} yet. On the Edit page, link the ${family} that realizes it.`
             : `${systemName} has no parts in this layer yet. Add them on the Edit page.`}</p>}

@@ -1,6 +1,11 @@
 import { ControlButton } from '@xyflow/react';
 
-export function DiagramViewControls({ onFit }: { onFit: () => void }) {
+export function DiagramViewControls({ onFit, onExport, exportError }: {
+    onFit: () => void;
+    /** Download the drawing as it is shown; offered where the editor's toolbar, which has the full export menu, is not. */
+    onExport?: () => void;
+    exportError?: string | null;
+}) {
     return (
         <>
             <ControlButton
@@ -25,6 +30,15 @@ export function DiagramViewControls({ onFit }: { onFit: () => void }) {
             >
                 ⛶
             </ControlButton>
+            {onExport && <ControlButton
+                title={exportError ? `Export failed: ${exportError}` : 'Download this diagram as an SVG image'}
+                aria-label="Download as SVG"
+                onClick={onExport}
+            >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={exportError ? '#DC2626' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />
+                </svg>
+            </ControlButton>}
         </>
     );
 }

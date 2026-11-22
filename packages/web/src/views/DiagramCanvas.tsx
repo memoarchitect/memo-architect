@@ -85,13 +85,13 @@ import {
     GENERAL_VIEW_MODES, type GeneralViewMode,
 } from './templates/general-view';
 import {
-    validateSingleTree, mixedKindsIssue, decompositionLayout, COMPOSITION_REL_TYPES,
+    validateSingleTree, mixedKindsIssue, decompositionLayout, COMPOSITION_REL_TYPES, buildCompositionTree,
 } from './templates/composition-tree';
 
 import {
     PORT_DIR_COLORS, IBD_FLOW_COLORS, portIdFromHandle, parsePortSide, portAnchorOffset,
     INTERCONNECTION_PORT_SIZE, PORT_LABEL_OFFSET, NESTED_PITCH, NESTED_PIN_INSET, NESTED_HOUSING_DEPTH,
-    savedEdgeStillAttached, type PortDisplay, type PortSide, type PortInfo,
+    savedEdgeStillAttached, foldedAtDepth, isPortElement, type PortDisplay, type PortSide, type PortInfo,
 } from './templates/interconnection-view';
 import { assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, parameterOfHandle, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting } from './templates/actionflow-view';
 import { isStateElement } from './templates/statetransition-view';
@@ -1048,8 +1048,12 @@ function DiagramCanvasInner() {
 
     const [nodes, setNodes] = useNodesState<FlowNode>([]);
     // An embedding page's selection, drawn as selected without touching the canvas's own selection.
-    const highlightedNodes = useMemo(() => !highlightIds?.length ? nodes : nodes.map(node => highlightIds.includes(node.id)
-        ? { ...node, selected: true, className: [node.className, 'memo-node-highlight'].filter(Boolean).join(' ') } : node), [nodes, highlightIds]);
+    // An embedding page's counts, put on the boxes they belong to.
+    const nodeBadges = embed?.nodeBadges;
+    const badgedNodes = useMemo(() => !nodeBadges?.size ? nodes : nodes.map(node => nodeBadges.has(node.id)
+        ? { ...node, data: { ...node.data, badges: nodeBadges.get(node.id) } } : node), [nodes, nodeBadges]);
+    const highlightedNodes = useMemo(() => !highlightIds?.length ? badgedNodes : badgedNodes.map(node => highlightIds.includes(node.id)
+        ? { ...node, selected: true, className: [node.className, 'memo-node-highlight'].filter(Boolean).join(' ') } : node), [badgedNodes, highlightIds]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>([]);
     const nodesRef = useRef<FlowNode[]>([]);
     const edgesRef = useRef<FlowEdge[]>([]);
@@ -2195,6 +2199,17 @@ function DiagramCanvasInner() {
         }
         seededCollapseRef.current = key;
     }, [model, selectedDiagramId, viewKind, compositeStateIds, nestedInterconnectionContainerIds, selectedDiagram?.properties]);
+
+    // A page that opens the drawing to a depth (a layer's read view) folds every box at that depth and below.
+    // It runs after the seeding above, and again only when the depth changes, so a box opened by hand stays open.
+    const openToDepth = embed?.openToDepth;
+    useEffect(() => {
+        if (!model || viewKind !== 'interconnection' || !openToDepth) return;
+        const parts = Object.values(model.elements).filter(element => (viewpointFilter?.(element) ?? true) && !isPortElement(element));
+        const tree = buildCompositionTree(parts, model.relationships);
+        setCollapsedInterconnectionNodes(foldedAtDepth(tree.childrenMap, tree.roots, openToDepth.depth));
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- the depth and the view decide; a model update keeps the reader's folding
+    }, [openToDepth, selectedDiagramId, viewKind]);
 
     // BDD integrity: a block definition diagram must be one connected hierarchy,
     // not a forest of disconnected/floating elements (validateSingleTree).
@@ -3364,6 +3379,7 @@ function DiagramCanvasInner() {
                     viewpointFilter,
                     relationshipTypes: selectedDiagram?.relationshipTypes,
                     collapsedNodes: collapsedInterconnectionNodes,
+                    badges: nodeBadges,
                     onDrillIn: drillIntoInterconnection,
                     onToggleCollapse: toggleInterconnectionCollapse,
                     focusId: focusedInterconnectionId ?? undefined,
@@ -3468,7 +3484,7 @@ function DiagramCanvasInner() {
         viewKind, isGeneralTemplate, generalMode, diagramProfile, swimlanesOn, relayoutNonce,
         selectedDiagram?.relationshipTypes, selectedDiagram?.diagramType, selectedDiagram?.name, useCaseDisplayLevel, useCaseEdgeStyle, hiddenUseCaseActorIds,
         layoutProviderId,
-        expandedNodes, collapsedInterconnectionNodes, focusedInterconnectionId, interconnectionPortDisplay, interconnectionConnectionDisplay, showIbdPortText, showIbdConnectionText, showActionFlowItems, activeRenderer, portWalls, activeLegend, expandedActionNodes, focusedActionId, useCaseSubject, visibleActionFlowKinds, actionFlowDirection, actionFlowLaneGrouping, actionFlowLaneStyle, actionFlowDisplayLevel, actionFlowNesting, nodeDirections,
+        expandedNodes, collapsedInterconnectionNodes, nodeBadges, focusedInterconnectionId, interconnectionPortDisplay, interconnectionConnectionDisplay, showIbdPortText, showIbdConnectionText, showActionFlowItems, activeRenderer, portWalls, activeLegend, expandedActionNodes, focusedActionId, useCaseSubject, visibleActionFlowKinds, actionFlowDirection, actionFlowLaneGrouping, actionFlowLaneStyle, actionFlowDisplayLevel, actionFlowNesting, nodeDirections,
         collapsedStateNodes, focusedStateId, toggleStateCollapse, drillIntoState, drillIntoAction,
         toggleExpand, toggleInterconnectionCollapse, toggleActionExpand, toggleDirection, selectedDiagramId,
         drillIntoInterconnection,
@@ -5275,7 +5291,7 @@ function DiagramCanvasInner() {
                     onNodeClick={embed?.onExplore ? (_, node) => embed.onExplore?.({ type: 'element', id: node.id })
                         : readOnly ? undefined : onNodeClick}
                     onNodeDoubleClick={readOnly ? undefined : onNodeDoubleClick}
-                    onEdgeClick={embed?.onExplore ? (_, edge) => embed.onExplore?.({ type: 'relationship', id: edge.id })
+                    onEdgeClick={embed?.onExplore ? (_, edge) => embed.onExplore?.({ type: 'relationship', id: edge.id, members: edge.data?.members as string[] | undefined })
                         : readOnly ? undefined : onEdgeClick}
                     onEdgeDoubleClick={readOnly ? undefined : onEdgeDoubleClick}
                     onPaneClick={readOnly ? undefined : onPaneClick}
@@ -5368,7 +5384,7 @@ function DiagramCanvasInner() {
                         </div>;
                     })()}
                     {readOnly && <Controls position="bottom-right" showFitView={false} showInteractive={false} style={{ zIndex: 6 }}>
-                        {viewControls}
+                        <DiagramViewControls onFit={() => fitDiagramFrame(250)} onExport={() => void downloadDiagram('svg')} exportError={exportError} />
                     </Controls>}
                     {!embed && <CanvasSearch nodes={nodes} model={model} onPick={goToNode} />}
                     {!embed && viewKind === 'actionflow' && (

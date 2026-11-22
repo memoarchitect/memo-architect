@@ -22,7 +22,7 @@ import { setConnectorHover, useConnectorHoverActive, useEndpointHighlighted } fr
 import { BaseHandle } from '../components/base-handle';
 import { useModelStore } from '../store/model-store';
 import { labelTextOverrides, usePortLabelStyle, VERTICAL_TEXT } from './label-style';
-import type { PortInfo, PortSide } from './templates/interconnection-view';
+import type { DiagramBadge, PortInfo, PortSide } from './templates/interconnection-view';
 import {
     INTERCONNECTION_PORT_SIZE, INNER_HANDLE_SUFFIX, PORT_DIR_COLORS,
     PORT_LABEL_MAX, PORT_LABEL_OFFSET, PORT_LABEL_STACKED_WIDTH,
@@ -75,6 +75,18 @@ export interface InterconnectionNodeData extends Record<string, unknown> {
     textAlign?: 'left' | 'center' | 'right';
     verticalAlign?: 'top' | 'middle' | 'bottom';
     textOrientation?: 'horizontal' | 'vertical';
+    /** Small counts beside the name, such as what another layer allocates here; a read view's, never the model's. */
+    badges?: readonly DiagramBadge[];
+}
+
+/** The counts a read view puts on a box, stacked at the header's end so the name keeps its width. */
+function NodeBadges({ badges, color }: { badges: readonly DiagramBadge[]; color: string }) {
+    return <span data-ibd-badges style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, flex: '0 0 auto' }}>
+        {badges.map(badge => <span key={badge.text} title={badge.title} style={{
+            fontSize: 9, lineHeight: '12px', fontWeight: 650, padding: '0 5px', borderRadius: 6, whiteSpace: 'nowrap',
+            color, background: '#F1F5F9', border: '1px solid #E2E8F0',
+        }}>{badge.text}</span>)}
+    </span>;
 }
 
 const SIDE_TO_POSITION: Record<PortSide, Position> = {
@@ -561,7 +573,7 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
     const {
         label, kind, color, isContainer, isFrame, ports, implicitIn, implicitOut,
         onPortMove, onPortCommit, onPortCancel, onPortResize, onPortSelect, showPortText, hasChildren, isCollapsed, onToggleCollapse, onDrillIn, onNavigateToView,
-        bgColor, fillOpacity, borderColor, textColor, fontSize, fontWeight, textAlign, verticalAlign, textOrientation,
+        bgColor, fillOpacity, borderColor, textColor, fontSize, fontWeight, textAlign, verticalAlign, textOrientation, badges,
     } = d;
     const [hovered, setHovered] = useState(false);
     const showsParts = isContainer && !!hasChildren && !isCollapsed;
@@ -714,6 +726,7 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                 }}>
                     <span style={{ padding: '2px 6px', borderRadius: 4, background: renderer.frameBadgeBackground(color), color: '#FFFFFF', fontSize: 9, fontWeight: 800, letterSpacing: '0.08em' }}>IBD</span>
                     <ElementHeading name={label} kind={kind} color={color} frame style={headingStyle} />
+                    {badges?.length ? <NodeBadges badges={badges} color={color} /> : null}
                     {/* The frame is already the diagram's root, so it offers no
                         drill-in — descending into it would change nothing. */}
                     {hasChildren && onToggleCollapse && (
@@ -734,6 +747,7 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                 }}>
                     {isPersonKind(kind) && <PersonGlyph size={24} color={color} />}
                     <ElementHeading name={label} kind={kind} color={color} singleLine={showsParts} style={headingStyle} />
+                    {badges?.length ? <NodeBadges badges={badges} color={color} /> : null}
                     {/* The drill button is the template's decision: it sets onDrillIn only for a part that opens a level. Both controls sit on a part that owns parts, folded or
                         not: a collapsed part is still worth descending into. */}
                     {onDrillIn && (

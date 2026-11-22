@@ -12,15 +12,25 @@
 
 import type { DiagramDTO } from '@memoarchitect/tools/browser';
 import { createContext, useContext } from 'react';
+import type { DiagramBadge } from '../views/templates/interconnection-view';
 
 export interface DiagramEmbed {
     diagramId: string;
     readOnly: true;
     /** A model-derived view for an embedded task that has no saved layout. */
     previewDiagram?: DiagramDTO;
-    onExplore?: (selection: { type: 'element' | 'relationship'; id: string }) => void;
+    /** A box or a line clicked; a line drawn for several connectors names them all in `members`. */
+    onExplore?: (selection: { type: 'element' | 'relationship'; id: string; members?: readonly string[] }) => void;
     /** Elements drawn as selected, such as the step a page has selected. */
     highlightIds?: readonly string[];
+    /** Counts a page puts on boxes, by element id (a read view's cross-layer allocations). */
+    nodeBadges?: ReadonlyMap<string, readonly DiagramBadge[]>;
+    /**
+     * How deep the drawing is open: boxes this many levels below the frame and deeper are folded. Undefined leaves
+     * the view's own folding. Applied whenever a new object is passed, so choosing the same depth again refolds
+     * what was opened by hand; a model update that passes the same object leaves the reader's folding alone.
+     */
+    openToDepth?: { readonly depth: number };
     /** The step a walkthrough has reached, or undefined when it ends; a page can follow it. */
     onWalkStep?: (id: string | undefined) => void;
 }

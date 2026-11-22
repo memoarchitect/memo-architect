@@ -10,11 +10,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
-    indexKinds, kindConformsTo, relationshipsOfType, ruleStatus,
+    indexKinds, kindConformsTo, relationshipsOfType, ruleStatus, toModelType,
     type MemoElement, type MemoModelDTO, type RuleResult, type RuleStatus, type ValidationResult, type Violation,
 } from '@memoarchitect/tools/browser';
 import { definitionIndex, resolveDefinition } from '../views/templates/composition-tree';
-import { typeLabel } from './ontology-labels';
+import { ontologyLabel, typeLabel } from './ontology-labels';
+import type { DiagramBadge } from '../views/templates/interconnection-view';
 
 export interface LayerTree {
     /** The element the view is drawn inside: the system's definition when it has one, else the system. None for several roots. */
@@ -23,6 +24,8 @@ export interface LayerTree {
     elementIds: string[];
     /** The parts of the tree, by parent, frame first: where a loose element can be placed. */
     parts: MemoElement[];
+    /** How many levels of parts lie below the frame (or below the roots, for several). */
+    depth: number;
 }
 
 /** Whether an element is one of the layer's kinds, or a specialization of one. */
@@ -52,21 +55,23 @@ export function layerTree(model: MemoModelDTO, rootId: string, kinds: readonly s
     const frame = definitionOf(root) ?? root;
     const parts: MemoElement[] = [];
     const seen = new Set<string>();
-    const walk = (element: MemoElement) => {
+    let depth = 0;
+    const walk = (element: MemoElement, level = 0) => {
         if (seen.has(element.id)) return;
         seen.add(element.id);
         parts.push(element);
+        depth = Math.max(depth, level);
         const definition = definitionOf(element);
         const owners = definition && definition.id !== element.id ? [element.id, definition.id] : [element.id];
         for (const owner of owners) for (const childId of childrenOf.get(owner) ?? []) {
             const child = model.elements[childId];
-            if (child?.construct === 'part' && member(child)) walk(child);
+            if (child?.construct === 'part' && member(child)) walk(child, level + 1);
         }
     };
     walk(frame);
     const partIds = new Set(parts.map(part => part.id));
     const ports = Object.values(model.elements).filter(element => element.construct === 'port' && element.owner && partIds.has(element.owner));
-    return { frameId: frame.id, elementIds: [...partIds, ...ports.map(port => port.id)], parts };
+    return { frameId: frame.id, elementIds: [...partIds, ...ports.map(port => port.id)], parts, depth };
 }
 
 /** The parts that realize the system (`realizedBy`, from it, its definition or a usage of it) and are of this family. */
@@ -85,7 +90,7 @@ export function layerForest(model: MemoModelDTO, rootIds: readonly string[], kin
     if (trees.length === 0) return undefined;
     if (trees.length === 1) return trees[0];
     const parts = [...new Map(trees.flatMap(tree => tree.parts).map(part => [part.id, part])).values()];
-    return { elementIds: [...new Set(trees.flatMap(tree => tree.elementIds))], parts };
+    return { elementIds: [...new Set(trees.flatMap(tree => tree.elementIds))], parts, depth: Math.max(...trees.map(tree => tree.depth)) };
 }
 
 /** One tree of a layer's read view: the whole layer, or one family the layer nests apart. */
@@ -245,4 +250,38 @@ export function placementTarget(model: MemoModelDTO, part: MemoElement): string 
     const definitionId = model.workspaceMembership?.definitionOf?.[part.id];
     const ownsParts = relationshipsOfType(model, 'composes').some(relationship => relationship.sourceId === part.id);
     return definitionId && !ownsParts && model.elements[definitionId] ? definitionId : part.id;
+}
+
+
+/**
+ * What joins each part to another layer: the allocations, read from the relationship registry (written `allocate`,
+ * or declared an `allocation def`), whose other end is not of this layer's kinds. Grouped by what is on the other
+ * side: the counterpart's kind where the part is allocated to (`System function 5`), the relationship's label where
+ * the part allocates (`Realized by 2`). A definition counts what is allocated to its usages, since the drawing's
+ * frame is the system's definition and the model allocates to the usage.
+ */
+export function crossLayerBadges(model: MemoModelDTO, partIds: Iterable<string>, kinds: readonly string[]): Map<string, DiagramBadge[]> {
+    const parts = new Set(partIds);
+    const member = layerMember(model, kinds);
+    const allocations = new Set((model.registries?.relationships ?? [])
+        .filter(definition => definition.nativeKeyword === 'allocate' || definition.sysmlConstruct === 'allocation def')
+        .map(definition => toModelType(definition.name)));
+    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
+    const shownAs = (id: string) => parts.has(id) ? id : parts.has(definitionOf[id] ?? '') ? definitionOf[id] : undefined;
+    const groups = new Map<string, Map<string, Set<string>>>();
+    const count = (partId: string, label: string, counterpart: string) => {
+        const byLabel = groups.get(partId) ?? groups.set(partId, new Map()).get(partId)!;
+        (byLabel.get(label) ?? byLabel.set(label, new Set()).get(label)!).add(counterpart);
+    };
+    for (const relationship of model.relationships) {
+        if (!allocations.has(toModelType(relationship.type))) continue;
+        const source = model.elements[relationship.sourceId], target = model.elements[relationship.targetId];
+        if (!source || !target) continue;
+        const sourcePart = shownAs(source.id), targetPart = shownAs(target.id);
+        const through = ontologyLabel(model.registries, relationship.type);
+        if (targetPart && !member(source)) count(targetPart, typeLabel(model, source.kind), `${source.name} (${through})`);
+        if (sourcePart && !member(target)) count(sourcePart, through, target.name);
+    }
+    return new Map([...groups].map(([partId, byLabel]) => [partId, [...byLabel].sort(([a], [b]) => a.localeCompare(b))
+        .map(([label, names]) => ({ text: `${label} ${names.size}`, title: [...names].sort().join(', ') }))]));
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
-import { layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
-import { shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
+import { crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
+import { bundleMembers, connectorLabelText, foldedAtDepth, shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
     { name: 'MemoPart', label: 'Part', layer: 'core', construct: 'part def' },
@@ -89,6 +89,67 @@ describe('links between folded boxes', () => {
         const bundled = summarizeConnectors([link('1', 'a1', 'b1'), link('2', 'a2', 'b1')], shown);
         expect(bundled).toHaveLength(1);
         expect(bundled[0].attributes?.bundleCount).toBe('2');
+        expect(bundleMembers(bundled[0])).toEqual(['1', '2']);
+    });
+    it('read as what they are, by the ontology\'s labels, with a bundle naming each distinct label once and its count', () => {
+        const registries = { kinds: [{ name: 'LogicalExchangeItem', label: 'Logical exchange item' }], relationships: [{ name: 'logicalConnector', label: 'Logical connector' }] };
+        const link = (id: string, extra: object) => ({ id, sourceId: 'a1', targetId: 'b1', attributes: {}, ...extra }) as never;
+        const relationships = [link('1', { type: 'logicalConnector' }), link('2', { type: 'logicalConnector' }), link('3', { type: 'flow', flowItem: 'LogicalExchangeItem' })];
+        const linked = { elements: {}, relationships, registries } as unknown as MemoModelDTO;
+        expect(connectorLabelText(relationships[0], linked)).toBe('Logical connector');
+        expect(connectorLabelText(relationships[2], linked)).toBe('Logical exchange item');
+        const [bundle] = summarizeConnectors(relationships, () => 'same');
+        expect(connectorLabelText(bundle, linked)).toBe('Logical connector, Logical exchange item · 3');
+        // Without the model the labels are as written, and a declared label always wins.
+        expect(connectorLabelText(relationships[0])).toBe('logicalConnector');
+        expect(connectorLabelText(link('4', { type: 'logicalConnector', attributes: { label: 'Therapy link' } }), linked)).toBe('Therapy link');
+    });
+});
+
+describe('a drawing opened to a depth', () => {
+    const children = new Map([['frame', ['a', 'b']], ['a', ['a1']], ['a1', ['a1x']], ['b', []]]);
+    it('folds every box with parts at that depth and below, never a root', () => {
+        expect([...foldedAtDepth(children, ['frame'], 1)].sort()).toEqual(['a', 'a1']);
+        expect([...foldedAtDepth(children, ['frame'], 2)]).toEqual(['a1']);
+        expect(foldedAtDepth(children, ['frame'], 3).size).toBe(0);
+        expect(foldedAtDepth(children, ['frame'], 0).has('frame')).toBe(false);
+    });
+    it('knows how deep the layer tree goes', () => {
+        expect(layerTree(model(), 'p::pump', ['LogicalComponent'])!.depth).toBe(2);
+    });
+});
+
+describe('cross-layer badges', () => {
+    it('count what another layer allocates to a part, by its kind, and what the part allocates to, by the relationship', () => {
+        const base = model();
+        const fn = element('p::fnSafe', 'SystemFunction', { construct: 'action' });
+        const sw = element('p::swSafety', 'SoftwareElement');
+        const linked = {
+            ...base,
+            elements: { ...base.elements, [fn.id]: fn, [sw.id]: sw },
+            relationships: [...base.relationships,
+                { id: 'a1', type: 'allocatedTo', sourceId: fn.id, targetId: 'p::PumpSystem::safety' },
+                { id: 'r1', type: 'realizedBy', sourceId: 'p::PumpSystem::safety', targetId: sw.id },
+                { id: 'r2', type: 'realizedBy', sourceId: 'p::pump', targetId: sw.id },
+                // Within the layer: not a cross-layer count.
+                { id: 'a2', type: 'allocatedTo', sourceId: 'p::PumpSystem::delivery', targetId: 'p::PumpSystem::safety' },
+                // Not an allocation: never a badge.
+                { id: 's1', type: 'satisfies', sourceId: 'p::PumpSystem::safety', targetId: sw.id },
+            ],
+            registries: { ...base.registries, kinds: [...base.registries!.kinds, { name: 'SystemFunction', label: 'System function' }],
+                relationships: [{ name: 'composes' }, { name: 'satisfies', label: 'Satisfies' },
+                    { name: 'allocatedTo', label: 'Allocated to', nativeKeyword: 'allocate' },
+                    { name: 'realizedBy', label: 'Realized by', sysmlConstruct: 'allocation def' }] },
+        } as unknown as MemoModelDTO;
+        const tree = layerTree(linked, 'p::pump', ['LogicalComponent'])!;
+        const badges = crossLayerBadges(linked, tree.parts.map(part => part.id), ['LogicalComponent']);
+        expect(badges.get('p::PumpSystem::safety')).toEqual([
+            { text: 'Realized by 1', title: 'swSafety' },
+            { text: 'System function 1', title: 'fnSafe (Allocated to)' },
+        ]);
+        // The frame is the definition; the model allocates from the usage.
+        expect(badges.get('p::PumpSystem')).toEqual([{ text: 'Realized by 1', title: 'swSafety' }]);
+        expect(badges.has('p::PumpSystem::delivery')).toBe(false);
     });
 });
 
