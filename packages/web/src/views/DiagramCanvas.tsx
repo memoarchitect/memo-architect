@@ -30,10 +30,10 @@ import { IbdRoutingControls } from '../diagram/toolbars/IbdRoutingControls';
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { alertDialog, confirmDialog, promptDialog } from '../components/AppDialogs';
-import { awaitSavedElement } from '../store/await-element';
 import { ConnectPortsDialog, type ConnectPortsRequest, type PortChoice } from './ConnectPortsDialog';
 import { connectorEnds } from '../diagram/connector-ends';
-import { childKindOptions, declaredNameFor } from './templates/table-authoring';
+import { declareInPart as declareMember } from './templates/declare-in-part';
+import { childKinds } from './templates/table-authoring';
 import { actionDrillSource, childrenOf, definitionSubtree, drillPath, drillTarget, enterLevel } from '../lib/system-navigator';
 import {
     useEffect, useMemo, useState, useCallback, useRef, useContext,
@@ -323,22 +323,6 @@ function captureEdgeLayout(edge: FlowEdge, previous?: DiagramLayout['edges'][str
             sourceT: edge.data.sourceT as number, targetT: edge.data.targetT as number,
         } : {}),
     };
-}
-
-/**
- * The kind a new part or port of `parent` is declared as: what its other parts or ports already are, else the first
- * the ontology allows. It is changed afterwards in the properties panel like any other attribute.
- */
-function likeliestChildKind(model: MemoModelDTO, parent: MemoElement, what: 'part' | 'port') {
-    const registries = model.registries;
-    if (!registries) return undefined;
-    const siblings = Object.values(model.elements).filter(element => element.construct === what && (element.owner === parent.id
-        || element.id.startsWith(`${parent.id}::`) && !element.id.slice(parent.id.length + 2).includes('::')));
-    if (what === 'part') return childKindOptions(parent, siblings, registries, 'hierarchy')[0];
-    const ports = registries.kinds.filter(candidate => !candidate.isAbstract
-        && candidate.construct.replace(/\s*def$/, '').trim() === 'port');
-    return ports.find(candidate => siblings.some(port => port.kind === candidate.name))
-        ?? [...ports].sort((a, b) => a.label.localeCompare(b.label))[0];
 }
 
 /** What a drawn connector's route consists of, carried over when the diagram is redrawn after a model refresh. */
@@ -4273,30 +4257,15 @@ function DiagramCanvasInner() {
      * rebuilt model holds it. Undefined when it could not be declared, which is reported.
      */
     const declareInPart = useCallback(async (parentId: string, what: 'part' | 'port', label: string): Promise<string | undefined> => {
-        const current = useModelStore.getState().model;
-        const parent = current?.elements[parentId];
-        if (readOnly || !current || !parent) return undefined;
-        const kind = likeliestChildKind(current, parent, what);
-        if (!kind) { void alertDialog(`The ontology offers no ${what} kind that ${parent.name} can hold.`, `No ${what} added`); return undefined; }
-        const shortName = declaredNameFor(label, name => Boolean(current.elements[`${parentId}::${name}`]));
-        if (!shortName) { void alertDialog(`"${label}" has no letters or digits to name the ${what} from.`, `No ${what} added`); return undefined; }
-        const id = useModelStore.getState().createModelElement({
-            id: `${parentId}::${shortName}`, shortName, name: label, kind: kind.name, construct: what, layer: kind.layer,
-            doc: '', attributes: {}, file: parent.file ?? '', package: parentId,
-            ...(what === 'port' ? { owner: parentId } : {}),
-        } as Omit<MemoElement, 'id'> & { id: string; package?: string });
-        try {
-            const saved = await awaitSavedElement(id);
-            // A view listing its elements explicitly does not gain a new one by itself.
-            const diagram = useModelStore.getState().model?.diagrams?.find(candidate => candidate.id === selectedDiagramId);
-            if (selectedDiagramId && diagram?.elementIds && !diagram.elementIds.includes(saved)) {
-                useModelStore.getState().addElementToDiagram(selectedDiagramId, saved);
-            }
-            return saved;
-        } catch (error) {
-            void alertDialog(error instanceof Error ? error.message : String(error), `The ${what} was not added`);
-            return undefined;
+        if (readOnly) return undefined;
+        const outcome = await declareMember(parentId, what, label);
+        if ('error' in outcome) { void alertDialog(outcome.error, `No ${what} added`); return undefined; }
+        // A view listing its elements explicitly does not gain a new one by itself.
+        const diagram = useModelStore.getState().model?.diagrams?.find(candidate => candidate.id === selectedDiagramId);
+        if (selectedDiagramId && diagram?.elementIds && !diagram.elementIds.includes(outcome.id)) {
+            useModelStore.getState().addElementToDiagram(selectedDiagramId, outcome.id);
         }
+        return outcome.id;
     }, [readOnly, selectedDiagramId]);
 
     /**
@@ -4307,7 +4276,7 @@ function DiagramCanvasInner() {
         const current = useModelStore.getState().model;
         const parent = current?.elements[parentId];
         if (readOnly || !current || !parent) return;
-        const kind = likeliestChildKind(current, parent, what);
+        const kind = childKinds(current, parent, what)[0];
         if (!kind) { void alertDialog(`The ontology offers no ${what} kind that ${parent.name} can hold.`, `No ${what} added`); return; }
         const label = (await promptDialog({
             title: `Add ${what} to ${parent.name}`, label: 'Name', confirmLabel: 'Add',

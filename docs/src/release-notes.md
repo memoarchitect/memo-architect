@@ -6,6 +6,7 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ### Changed
 
+- **A read view adds parts where they belong and shows one part's connections.** Select a box: **+ <kind>** declares a new part inside it, of the kinds the ontology lets it hold within the layer, never loose at package level. **Show connections across levels** draws only that part, what it connects to and what holds each, until **Back to the whole layer**. The interconnection diagram's **Add part…** writes through the same path.
 - **The read views say more and export.** Each box carries what another layer allocates to it, by kind (`System function 2`), and what it allocates to (`Realized by 1`); hover a badge for the names. **Open to** Level 1, 2 … All folds the drawing to a depth. Clicking a line lists the connections it stands for, each opening in the inspector.
 - **A diagram shown read-only can be downloaded.** Read views, dashboards and documents have a download button beside the zoom controls that saves the drawing, as shown, as SVG.
 - **Connector labels read as words on every diagram.** A connector with no name of its own reads as its relationship or item type's label ("Logical connector", "Logical exchange item"), and a line drawn for several connections names what they carry with the count ("Interface item · 2"), instead of "2 connections".

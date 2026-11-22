@@ -196,3 +196,26 @@ export function placementWrites(
 export function defaultPlacement(siblings: readonly string[]): StepPlacement {
     return siblings.length > 0 ? { kind: 'after', afterId: siblings[siblings.length - 1] } : { kind: 'none' };
 }
+
+/** The parent's direct parts or ports: what it owns, or what is declared in its body. */
+function membersOf(model: MemoModelDTO, parent: MemoElement, what: 'part' | 'port'): MemoElement[] {
+    return Object.values(model.elements).filter(element => element.construct === what && (element.owner === parent.id
+        || element.id.startsWith(`${parent.id}::`) && !element.id.slice(parent.id.length + 2).includes('::')));
+}
+
+/**
+ * The kinds a new part or port of `parent` can be declared as, likeliest first: what its other members already are,
+ * then what the ontology allows. `admit` narrows them (a read view offers only its layer's kinds).
+ */
+export function childKinds(
+    model: MemoModelDTO, parent: MemoElement, what: 'part' | 'port', admit: (kind: KindDefinitionDTO) => boolean = () => true,
+): KindDefinitionDTO[] {
+    const registries = model.registries;
+    if (!registries) return [];
+    const siblings = membersOf(model, parent, what);
+    if (what === 'part') return childKindOptions(parent, siblings, registries, 'hierarchy').filter(admit);
+    const ports = registries.kinds.filter(candidate => !candidate.isAbstract
+        && candidate.construct.replace(/\s*def$/, '').trim() === 'port' && admit(candidate));
+    const used = ports.filter(candidate => siblings.some(port => port.kind === candidate.name));
+    return [...used, ...ports.filter(candidate => !used.includes(candidate)).sort((a, b) => a.label.localeCompare(b.label))];
+}

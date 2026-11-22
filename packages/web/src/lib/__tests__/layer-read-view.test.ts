@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
-import { crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
+import { addableKinds, connectionsAcrossLevels, crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
 import { bundleMembers, connectorLabelText, foldedAtDepth, shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
@@ -72,6 +72,44 @@ describe('a layer read view', () => {
         const source = model();
         expect(placementTarget(source, source.elements['p::pump'])).toBe('p::PumpSystem');
         expect(placementTarget(source, source.elements['p::PumpSystem::safety'])).toBe('p::PumpSystem::safety');
+    });
+});
+
+describe('a selected box', () => {
+    const connected = (): MemoModelDTO => {
+        const source = model();
+        source.relationships.push(...[
+            { id: 'r1', type: 'logicalConnector', sourceId: 'p::PumpSystem::safety::arbiter', targetId: 'p::PumpSystem::delivery' },
+            { id: 'r2', type: 'logicalConnector', sourceId: 'p::PumpSystem::delivery', targetId: 'p::PumpSystem::safety::port' },
+        ] as unknown as MemoModelDTO['relationships']);
+        return source;
+    };
+
+    it('shows what it connects to across levels, each inside what holds it, and nothing else', () => {
+        const source = connected();
+        const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
+        const arbiter = connectionsAcrossLevels(source, tree, 'p::PumpSystem::safety::arbiter');
+        expect(arbiter.neighbours).toEqual(['p::PumpSystem::delivery']);
+        expect(arbiter.elementIds).toEqual(['p::PumpSystem', 'p::PumpSystem::safety', 'p::PumpSystem::safety::arbiter',
+            'p::PumpSystem::delivery', 'p::PumpSystem::safety::port']);
+        // A connection at a box's port is the box's: delivery reaches safety through its port, and the arbiter inside it.
+        expect(connectionsAcrossLevels(source, tree, 'p::PumpSystem::delivery').neighbours.sort())
+            .toEqual(['p::PumpSystem::safety', 'p::PumpSystem::safety::arbiter']);
+    });
+
+    it('shows only itself and what holds it when nothing connects to it', () => {
+        const source = model();
+        const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
+        expect(connectionsAcrossLevels(source, tree, 'p::PumpSystem::delivery'))
+            .toEqual({ elementIds: ['p::PumpSystem', 'p::PumpSystem::delivery'], neighbours: [] });
+    });
+
+    it('is offered parts of the layer\'s kinds only, never another layer\'s', () => {
+        const source = model();
+        const offered = addableKinds(source, source.elements['p::PumpSystem::safety'], ['LogicalComponent']).map(kind => kind.name);
+        expect(offered).toContain('LogicalComponent');
+        expect(offered).not.toContain('HardwareComponent');
+        expect(offered).not.toContain('SoftwareElement');
     });
 });
 

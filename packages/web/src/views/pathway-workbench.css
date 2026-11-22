@@ -1661,3 +1661,6 @@ button.fx-box { cursor: pointer; }
 .layer-place-tree li { padding: 3px 0; }
 .layer-place-row { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .layer-place-relationship { color: #5b6b78; font-size: 12px; }
+.layer-read-selected { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 20px 8px; padding: 8px 12px; border: 1px solid #e3e8ec; border-radius: 8px; background: #fff; font-size: 13px; }
+.layer-read-selected-note { color: #5b6b78; }
+.layer-read-selected-close { margin-left: auto; border: 0; background: none; font-size: 16px; cursor: pointer; color: #5b6b78; }

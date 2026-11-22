@@ -11,11 +11,12 @@
 
 import {
     indexKinds, kindConformsTo, relationshipsOfType, ruleStatus, toModelType,
-    type MemoElement, type MemoModelDTO, type RuleResult, type RuleStatus, type ValidationResult, type Violation,
+    type KindDefinitionDTO, type MemoElement, type MemoModelDTO, type RuleResult, type RuleStatus, type ValidationResult, type Violation,
 } from '@memoarchitect/tools/browser';
 import { definitionIndex, resolveDefinition } from '../views/templates/composition-tree';
 import { ontologyLabel, typeLabel } from './ontology-labels';
 import type { DiagramBadge } from '../views/templates/interconnection-view';
+import { childKinds } from '../views/templates/table-authoring';
 
 export interface LayerTree {
     /** The element the view is drawn inside: the system's definition when it has one, else the system. None for several roots. */
@@ -26,6 +27,8 @@ export interface LayerTree {
     parts: MemoElement[];
     /** How many levels of parts lie below the frame (or below the roots, for several). */
     depth: number;
+    /** The part each part of the tree is drawn inside; none for the frame or a root. */
+    parentOf: ReadonlyMap<string, string>;
 }
 
 /** Whether an element is one of the layer's kinds, or a specialization of one. */
@@ -55,23 +58,25 @@ export function layerTree(model: MemoModelDTO, rootId: string, kinds: readonly s
     const frame = definitionOf(root) ?? root;
     const parts: MemoElement[] = [];
     const seen = new Set<string>();
+    const parentOf = new Map<string, string>();
     let depth = 0;
-    const walk = (element: MemoElement, level = 0) => {
+    const walk = (element: MemoElement, level = 0, parent?: string) => {
         if (seen.has(element.id)) return;
         seen.add(element.id);
+        if (parent) parentOf.set(element.id, parent);
         parts.push(element);
         depth = Math.max(depth, level);
         const definition = definitionOf(element);
         const owners = definition && definition.id !== element.id ? [element.id, definition.id] : [element.id];
         for (const owner of owners) for (const childId of childrenOf.get(owner) ?? []) {
             const child = model.elements[childId];
-            if (child?.construct === 'part' && member(child)) walk(child, level + 1);
+            if (child?.construct === 'part' && member(child)) walk(child, level + 1, element.id);
         }
     };
     walk(frame);
     const partIds = new Set(parts.map(part => part.id));
     const ports = Object.values(model.elements).filter(element => element.construct === 'port' && element.owner && partIds.has(element.owner));
-    return { frameId: frame.id, elementIds: [...partIds, ...ports.map(port => port.id)], parts, depth };
+    return { frameId: frame.id, elementIds: [...partIds, ...ports.map(port => port.id)], parts, depth, parentOf };
 }
 
 /** The parts that realize the system (`realizedBy`, from it, its definition or a usage of it) and are of this family. */
@@ -90,7 +95,8 @@ export function layerForest(model: MemoModelDTO, rootIds: readonly string[], kin
     if (trees.length === 0) return undefined;
     if (trees.length === 1) return trees[0];
     const parts = [...new Map(trees.flatMap(tree => tree.parts).map(part => [part.id, part])).values()];
-    return { elementIds: [...new Set(trees.flatMap(tree => tree.elementIds))], parts, depth: Math.max(...trees.map(tree => tree.depth)) };
+    const parentOf = new Map(trees.flatMap(tree => [...tree.parentOf]));
+    return { elementIds: [...new Set(trees.flatMap(tree => tree.elementIds))], parts, depth: Math.max(...trees.map(tree => tree.depth)), parentOf };
 }
 
 /** One tree of a layer's read view: the whole layer, or one family the layer nests apart. */
@@ -284,4 +290,43 @@ export function crossLayerBadges(model: MemoModelDTO, partIds: Iterable<string>,
     }
     return new Map([...groups].map(([partId, byLabel]) => [partId, [...byLabel].sort(([a], [b]) => a.localeCompare(b))
         .map(([label, names]) => ({ text: `${label} ${names.size}`, title: [...names].sort().join(', ') }))]));
+}
+
+/**
+ * One part's connections across levels: the part, every part of the tree a connection joins it to (at a port of
+ * either, or the part itself), and the parts that hold them up to the frame, with their ports. What the canvas draws
+ * when a reader asks what one part talks to across the whole system; nothing of it is written.
+ */
+export function connectionsAcrossLevels(model: MemoModelDTO, tree: LayerTree, partId: string): { elementIds: string[]; neighbours: string[] } {
+    const partIds = new Set(tree.parts.map(part => part.id));
+    const partOf = (id: string): string | undefined => {
+        const element = model.elements[id];
+        const at = element?.construct === 'port' && element.owner ? element.owner : id;
+        return partIds.has(at) ? at : undefined;
+    };
+    const neighbours = new Set<string>();
+    const nesting = new Set(relationshipsOfType(model, 'composes'));
+    for (const relationship of model.relationships) {
+        if (nesting.has(relationship)) continue;
+        const source = partOf(relationship.sourceId);
+        const target = partOf(relationship.targetId);
+        if (!source || !target || source === target) continue;
+        if (source === partId) neighbours.add(target);
+        else if (target === partId) neighbours.add(source);
+    }
+    const shown = new Set<string>();
+    for (const start of [partId, ...neighbours]) {
+        for (let at: string | undefined = start; at && !shown.has(at); at = tree.parentOf.get(at)) shown.add(at);
+    }
+    const ports = Object.values(model.elements).filter(element => element.construct === 'port' && element.owner && shown.has(element.owner));
+    return {
+        elementIds: [...tree.parts.map(part => part.id).filter(id => shown.has(id)), ...ports.map(port => port.id)],
+        neighbours: [...neighbours],
+    };
+}
+
+/** The kinds a box of a read view can be given a part of: what the ontology lets it hold, within the layer's kinds. */
+export function addableKinds(model: MemoModelDTO, parent: MemoElement, kinds: readonly string[]): KindDefinitionDTO[] {
+    const registry = indexKinds(model.registries?.kinds ?? []);
+    return childKinds(model, parent, 'part', kind => kinds.some(layerKind => kindConformsTo(kind.name, layerKind, registry)));
 }
