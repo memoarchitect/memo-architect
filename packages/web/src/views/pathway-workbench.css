@@ -1664,3 +1664,6 @@ button.fx-box { cursor: pointer; }
 .layer-read-selected { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 20px 8px; padding: 8px 12px; border: 1px solid #e3e8ec; border-radius: 8px; background: #fff; font-size: 13px; }
 .layer-read-selected-note { color: #5b6b78; }
 .layer-read-selected-close { margin-left: auto; border: 0; background: none; font-size: 16px; cursor: pointer; color: #5b6b78; }
+.layer-read-proposals ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.layer-read-proposals li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; }
+.layer-read-proposal-parts { font-weight: 600; color: #23313d; }

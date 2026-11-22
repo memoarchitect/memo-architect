@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
-    indexKinds, kindConformsTo, relationshipsOfType, ruleStatus, toModelType,
+    indexKinds, isAuthorableRelationship, kindConformsTo, legalRelationshipTypes, notationFor, type RelationshipDefinitionDTO, relationshipsOfType, ruleStatus, toModelType,
     type KindDefinitionDTO, type MemoElement, type MemoModelDTO, type RuleResult, type RuleStatus, type ValidationResult, type Violation,
 } from '@memoarchitect/tools/browser';
 import { definitionIndex, resolveDefinition } from '../views/templates/composition-tree';
@@ -269,9 +269,7 @@ export function placementTarget(model: MemoModelDTO, part: MemoElement): string 
 export function crossLayerBadges(model: MemoModelDTO, partIds: Iterable<string>, kinds: readonly string[]): Map<string, DiagramBadge[]> {
     const parts = new Set(partIds);
     const member = layerMember(model, kinds);
-    const allocations = new Set((model.registries?.relationships ?? [])
-        .filter(definition => definition.nativeKeyword === 'allocate' || definition.sysmlConstruct === 'allocation def')
-        .map(definition => toModelType(definition.name)));
+    const allocations = allocationTypes(model);
     const definitionOf = model.workspaceMembership?.definitionOf ?? {};
     const shownAs = (id: string) => parts.has(id) ? id : parts.has(definitionOf[id] ?? '') ? definitionOf[id] : undefined;
     const groups = new Map<string, Map<string, Set<string>>>();
@@ -329,4 +327,99 @@ export function connectionsAcrossLevels(model: MemoModelDTO, tree: LayerTree, pa
 export function addableKinds(model: MemoModelDTO, parent: MemoElement, kinds: readonly string[]): KindDefinitionDTO[] {
     const registry = indexKinds(model.registries?.kinds ?? []);
     return childKinds(model, parent, 'part', kind => kinds.some(layerKind => kindConformsTo(kind.name, layerKind, registry)));
+}
+
+/** The relationship types that allocate, from the registry: written `allocate`, or declared an `allocation def`. */
+function allocationTypes(model: MemoModelDTO): Set<string> {
+    return new Set((model.registries?.relationships ?? [])
+        .filter(definition => definition.nativeKeyword === 'allocate' || definition.sysmlConstruct === 'allocation def')
+        .map(definition => toModelType(definition.name)));
+}
+
+/** A connection the functional flows call for between two parts that nothing connects yet. */
+export interface ProposedConnection {
+    /** The two parts, siblings in the tree: the connection is written in their common owner. */
+    sourceId: string;
+    targetId: string;
+    /** The part that holds both. */
+    ownerId: string;
+    /** The functional flows behind it, each from a function allocated inside the source to one inside the target. */
+    flows: { id: string; from: string; to: string }[];
+}
+
+/**
+ * The connections the functional flows call for (L-A4). A flow from function A to function B, with A allocated to a
+ * part X of the tree and B to a part Y, needs X and Y connected. Connections are drawn between siblings only, so the
+ * pair is lifted to the two parts just below X's and Y's common owner; a pair one of which holds the other, or that
+ * any connection between their subtrees already joins, is not proposed. A step is the function it subsets, and an
+ * allocation to the system usage is to the frame.
+ */
+export function proposedConnections(model: MemoModelDTO, tree: LayerTree): ProposedConnection[] {
+    const partIds = new Set(tree.parts.map(part => part.id));
+    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
+    const inTree = (id: string) => partIds.has(id) ? id : partIds.has(definitionOf[id] ?? '') ? definitionOf[id] : undefined;
+    const partOf = (id: string) => {
+        const element = model.elements[id];
+        return inTree(element?.construct === 'port' && element.owner ? element.owner : id);
+    };
+    const allocations = allocationTypes(model);
+    const allocatedTo = new Map<string, Set<string>>();
+    for (const relationship of model.relationships) {
+        if (!allocations.has(toModelType(relationship.type)) || model.elements[relationship.sourceId]?.construct !== 'action') continue;
+        const part = inTree(relationship.targetId);
+        if (part) (allocatedTo.get(relationship.sourceId) ?? allocatedTo.set(relationship.sourceId, new Set()).get(relationship.sourceId)!).add(part);
+    }
+    const subsets = new Map<string, string[]>();
+    for (const relationship of relationshipsOfType(model, 'subsets')) {
+        (subsets.get(relationship.sourceId) ?? subsets.set(relationship.sourceId, []).get(relationship.sourceId)!).push(relationship.targetId);
+    }
+    /** Where a function or step runs: its own allocations and those of every function it subsets. */
+    const placesOf = (id: string, seen = new Set<string>()): Set<string> => {
+        if (seen.has(id)) return new Set();
+        seen.add(id);
+        return new Set([...(allocatedTo.get(id) ?? []), ...(subsets.get(id) ?? []).flatMap(parent => [...placesOf(parent, seen)])]);
+    };
+    const chain = (id: string) => { const path: string[] = []; for (let at: string | undefined = id; at; at = tree.parentOf.get(at)) path.unshift(at); return path; };
+    /** The two siblings below the common owner of two parts, or none when one holds the other. */
+    const siblings = (x: string, y: string): [string, string, string] | undefined => {
+        const a = chain(x), b = chain(y);
+        let i = 0;
+        while (i < a.length && i < b.length && a[i] === b[i]) i++;
+        return i > 0 && i < a.length && i < b.length ? [a[i], b[i], a[i - 1]] : undefined;
+    };
+    const key = (a: string, b: string) => [a, b].sort().join('|');
+    const joined = new Set<string>();
+    const nesting = new Set(relationshipsOfType(model, 'composes'));
+    for (const relationship of model.relationships) {
+        if (nesting.has(relationship) || allocations.has(toModelType(relationship.type))) continue;
+        const source = partOf(relationship.sourceId), target = partOf(relationship.targetId);
+        const pair = source && target ? siblings(source, target) : undefined;
+        if (pair) joined.add(key(pair[0], pair[1]));
+    }
+    const proposals = new Map<string, ProposedConnection>();
+    for (const flow of relationshipsOfType(model, 'flow')) {
+        if (model.elements[flow.sourceId]?.construct !== 'action' || model.elements[flow.targetId]?.construct !== 'action') continue;
+        for (const x of placesOf(flow.sourceId)) for (const y of placesOf(flow.targetId)) {
+            const pair = siblings(x, y);
+            if (!pair || joined.has(key(pair[0], pair[1]))) continue;
+            const id = `${pair[0]}|${pair[1]}`;
+            const proposal = proposals.get(id) ?? proposals.set(id, { sourceId: pair[0], targetId: pair[1], ownerId: pair[2], flows: [] }).get(id)!;
+            if (!proposal.flows.some(item => item.id === flow.id)) proposal.flows.push({ id: flow.id, from: flow.sourceId, to: flow.targetId });
+        }
+    }
+    return [...proposals.values()];
+}
+
+/**
+ * The connectors the ontology allows from one part to another, as the writer states them: declared a connector
+ * (`isConnector`), authorable, written as a connection (`connection : T connect a to b`), the first part at its
+ * source end. A relation that holds between two parts without connecting them (independence, governance) is not one.
+ */
+export function connectionKindsBetween(model: MemoModelDTO, sourceId: string, targetId: string): RelationshipDefinitionDTO[] {
+    const source = model.elements[sourceId], target = model.elements[targetId];
+    if (!source || !target || !model.registries) return [];
+    return legalRelationshipTypes(source, target, model.registries)
+        .filter(option => option.direction === 'outgoing' && option.definition.isConnector === true
+            && notationFor(option.definition) === 'connection' && isAuthorableRelationship(option.definition))
+        .map(option => option.definition);
 }

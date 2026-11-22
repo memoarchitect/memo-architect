@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
-import { addableKinds, connectionsAcrossLevels, crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
+import { addableKinds, connectionKindsBetween, connectionsAcrossLevels, proposedConnections, crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
 import { bundleMembers, connectorLabelText, foldedAtDepth, shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
@@ -110,6 +110,67 @@ describe('a selected box', () => {
         expect(offered).toContain('LogicalComponent');
         expect(offered).not.toContain('HardwareComponent');
         expect(offered).not.toContain('SoftwareElement');
+    });
+});
+
+describe('proposed connections', () => {
+    const action = (id: string) => element(id, 'SystemFunction', { construct: 'action', layer: 'functional' });
+    /** fnSense on the arbiter (inside safety) flows to fnDeliver on delivery; a step of fnSense is allocated nowhere. */
+    const flowing = (extra: object[] = []): MemoModelDTO => {
+        const source = model();
+        for (const fn of [action('p::fnSense'), action('p::fnDeliver'), action('p::chain::sense')]) source.elements[fn.id] = fn;
+        source.relationships.push(...[
+            { id: 'a1', type: 'allocatedTo', sourceId: 'p::fnSense', targetId: 'p::PumpSystem::safety::arbiter' },
+            { id: 'a2', type: 'allocatedTo', sourceId: 'p::fnDeliver', targetId: 'p::PumpSystem::delivery' },
+            { id: 'f1', type: 'flow', sourceId: 'p::fnSense', sourceEnd: 'out', targetId: 'p::fnDeliver', targetEnd: 'in' },
+            ...extra,
+        ] as unknown as MemoModelDTO['relationships']);
+        source.registries = { ...source.registries!, relationships: [
+            { name: 'composes' }, { name: 'allocatedTo', nativeKeyword: 'allocate' }, { name: 'flow' }, { name: 'subsets' }, { name: 'logicalConnector' },
+        ] } as unknown as MemoModelDTO['registries'];
+        return source;
+    };
+    const proposed = (source: MemoModelDTO) =>
+        proposedConnections(source, layerTree(source, 'p::pump', ['LogicalComponent'])!).map(p => [p.sourceId, p.targetId, p.ownerId, p.flows.map(f => f.id)]);
+
+    it('connect the siblings that hold the two functions, in their common owner', () => {
+        expect(proposed(flowing())).toEqual([['p::PumpSystem::safety', 'p::PumpSystem::delivery', 'p::PumpSystem', ['f1']]]);
+    });
+
+    it('are not proposed once any connection joins the two siblings, at any depth', () => {
+        expect(proposed(flowing([{ id: 'c1', type: 'logicalConnector', sourceId: 'p::PumpSystem::safety::arbiter', targetId: 'p::PumpSystem::delivery' }]))).toEqual([]);
+    });
+
+    it('read a step as the function it subsets', () => {
+        const source = flowing();
+        source.relationships = source.relationships.filter(r => r.id !== 'f1');
+        source.relationships.push(...[
+            { id: 's1', type: 'subsets', sourceId: 'p::chain::sense', targetId: 'p::fnSense' },
+            { id: 'f2', type: 'flow', sourceId: 'p::chain::sense', sourceEnd: 'out', targetId: 'p::fnDeliver', targetEnd: 'in' },
+        ] as unknown as MemoModelDTO['relationships']);
+        expect(proposed(source)).toEqual([['p::PumpSystem::safety', 'p::PumpSystem::delivery', 'p::PumpSystem', ['f2']]]);
+    });
+
+    it('propose nothing between a part and what holds it', () => {
+        const source = flowing();
+        source.relationships = source.relationships.map(r => r.id === 'a2' ? { ...r, targetId: 'p::pump' } : r);
+        expect(proposed(source)).toEqual([]);
+    });
+
+    it('are written as the connectors the ontology allows between the two parts, never a relation that is not one, an allocation or an interface', () => {
+        const source = model();
+        source.registries = { ...source.registries!, relationships: [
+            { name: 'logicalConnector', sysmlName: 'LogicalConnector', label: 'Logical connector', layer: 'logical', isConnector: true,
+                sourceEnd: { name: 'a', type: 'LogicalComponent' }, targetEnd: { name: 'b', type: 'LogicalComponent' } },
+            { name: 'independentOf', sysmlName: 'IndependentOf', label: 'Independent of', layer: 'logical',
+                sourceEnd: { name: 'a', type: 'LogicalComponent' }, targetEnd: { name: 'b', type: 'LogicalComponent' } },
+            { name: 'hardwareLink', sysmlName: 'HardwareLink', label: 'Hardware link', layer: 'implementation', isConnector: true,
+                sourceEnd: { name: 'a', type: 'HardwareComponent' }, targetEnd: { name: 'b', type: 'HardwareComponent' } },
+            { name: 'componentExchange', sysmlName: 'ComponentExchange', label: 'Component exchange', layer: 'logical', sysmlConstruct: 'interface def', isConnector: true,
+                sourceEnd: { name: 'a', type: 'LogicalComponent' }, targetEnd: { name: 'b', type: 'LogicalComponent' } },
+            { name: 'allocatedTo', sysmlName: 'Allocate', label: 'Allocated to', layer: 'core', nativeKeyword: 'allocate', sourceEnd: { name: 's' }, targetEnd: { name: 't' } },
+        ] } as unknown as MemoModelDTO['registries'];
+        expect(connectionKindsBetween(source, 'p::PumpSystem::safety', 'p::PumpSystem::delivery').map(kind => kind.name)).toEqual(['logicalConnector']);
     });
 });
 

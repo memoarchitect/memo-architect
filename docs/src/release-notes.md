@@ -6,6 +6,7 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ### Changed
 
+- **The Logical read view proposes the connections the functional flows call for.** Where a flow passes between functions allocated to two parts that nothing connects, the parts are listed under **Proposed connections** with the flows behind them; **Accept** writes a connector the ontology allows, in the part that holds both, naming them as that part does.
 - **A read view adds parts where they belong and shows one part's connections.** Select a box: **+ <kind>** declares a new part inside it, of the kinds the ontology lets it hold within the layer, never loose at package level. **Show connections across levels** draws only that part, what it connects to and what holds each, until **Back to the whole layer**. The interconnection diagram's **Add part…** writes through the same path.
 - **The read views say more and export.** Each box carries what another layer allocates to it, by kind (`System function 2`), and what it allocates to (`Realized by 1`); hover a badge for the names. **Open to** Level 1, 2 … All folds the drawing to a depth. Clicking a line lists the connections it stands for, each opening in the inspector.
 - **A diagram shown read-only can be downloaded.** Read views, dashboards and documents have a download button beside the zoom controls that saves the drawing, as shown, as SVG.

@@ -14,11 +14,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO, RelationshipDefinitionDTO } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { ElementChip } from '../components/ElementChip';
-import { addableKinds, connectionsAcrossLevels, crossLayerBadges, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, systemParts, type NestingLayer, type OpenRule, type PlacementNode } from '../lib/layer-read-view';
+import { addableKinds, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, proposedConnections, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, systemParts, type NestingLayer, type OpenRule, type PlacementNode } from '../lib/layer-read-view';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { connectorLabelText } from './templates/interconnection-view';
 import type { GuideLayer } from '../lib/pathways';
@@ -47,6 +47,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const inspectElement = useModelStore(s => s.inspectElement);
     const inspectRelationship = useModelStore(s => s.inspectRelationship);
     const moveElementIntoPart = useModelStore(s => s.moveElementIntoPart);
+    const createRelationship = useModelStore(s => s.createRelationship);
     const tabs = useMemo(() => layerTrees(model, layer, workspace, kinds), [model, layer, workspace, kinds]);
     const [tabIndex, setTabIndex] = useState(0);
     const tab = tabs[Math.min(tabIndex, tabs.length - 1)];
@@ -77,6 +78,12 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const addable = useMemo(() => selected && canWrite && !placement ? addableKinds(model, selected, tab.kinds) : [],
         [selected, canWrite, placement, model, tab.kinds]);
     const [adding, setAdding] = useState(false);
+    // What the functional flows call for between parts nothing connects yet, with the connections the ontology allows.
+    const proposals = useMemo(() => tree && !placement ? proposedConnections(model, tree).map(proposal => ({
+        ...proposal, kinds: connectionKindsBetween(model, proposal.sourceId, proposal.targetId),
+    })) : [], [model, tree, placement]);
+    const [accepting, setAccepting] = useState<string>();
+    const [chosenKind, setChosenKind] = useState<Record<string, string>>({});
     const explore = (selection: { type: 'element' | 'relationship'; id: string; members?: readonly string[] }) => {
         if (selection.type === 'element') { setLine(undefined); setSelectedId(selection.id); inspectElement(selection.id); return; }
         const members = selection.members?.length ? selection.members : [selection.id];
@@ -122,6 +129,39 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         } finally {
             setAdding(false);
         }
+    };
+
+    /** Write the proposed connection in the common owner, of the one kind the ontology allows or the one chosen. */
+    const accept = async (proposal: (typeof proposals)[number], kind: RelationshipDefinitionDTO) => {
+        const key = `${proposal.sourceId}|${proposal.targetId}`;
+        setAccepting(key); setMessage(undefined);
+        try {
+            const outcome = await createRelationship({ type: kind.name, sourceId: proposal.sourceId, targetId: proposal.targetId, direction: 'outgoing' });
+            const names = `${model.elements[proposal.sourceId]?.name} and ${model.elements[proposal.targetId]?.name}`;
+            setMessage(outcome.success ? { text: `Connected ${names} (${kind.label}).` } : { text: outcome.error ?? 'The connection could not be written.', error: true });
+        } finally {
+            setAccepting(undefined);
+        }
+    };
+    const nameOf = (id: string) => model.elements[id]?.name ?? id.split('::').pop() ?? id;
+    const proposalRow = (proposal: (typeof proposals)[number]) => {
+        const key = `${proposal.sourceId}|${proposal.targetId}`;
+        const kind = proposal.kinds.find(candidate => candidate.name === chosenKind[key]) ?? proposal.kinds[0];
+        return <li key={key}>
+            <span className="layer-read-proposal-parts">{nameOf(proposal.sourceId)} → {nameOf(proposal.targetId)}</span>
+            <span className="layer-read-line-label" title={proposal.flows.map(flow => `${nameOf(flow.from)} → ${nameOf(flow.to)}`).join('\n')}>
+                {proposal.flows.length === 1 ? `for the flow ${nameOf(proposal.flows[0].from)} → ${nameOf(proposal.flows[0].to)}` : `for ${proposal.flows.length} functional flows`}</span>
+            {canWrite && (proposal.kinds.length === 0
+                ? <span className="layer-read-line-label">The ontology declares no connector between these parts.</span>
+                : <>
+                    {proposal.kinds.length > 1 && <select aria-label={`Connection between ${nameOf(proposal.sourceId)} and ${nameOf(proposal.targetId)}`}
+                        value={kind.name} onChange={event => setChosenKind(current => ({ ...current, [key]: event.target.value }))}>
+                        {proposal.kinds.map(candidate => <option key={candidate.name} value={candidate.name}>{candidate.label}</option>)}
+                    </select>}
+                    <button type="button" className="pathway-button" disabled={accepting === key} onClick={() => void accept(proposal, kind)}>
+                        {accepting === key ? 'Connecting…' : proposal.kinds.length === 1 ? `Accept as ${kind.label.toLowerCase()}` : 'Accept'}</button>
+                </>)}
+        </li>;
     };
 
     const ruleRow = (rule: OpenRule) => <li key={rule.ruleId} className="layer-read-rule">
@@ -177,6 +217,11 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
             {message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'layer-read-error' : 'layer-read-notice'}>{message.text}</p>}
             {rules.length > 0 && <ul className="layer-read-rules">{rules.map(ruleRow)}</ul>}
         </section>
+        {proposals.length > 0 && <section aria-label="Proposed connections" className="layer-read-open layer-read-proposals">
+            <h2>{proposals.length} proposed {proposals.length === 1 ? 'connection' : 'connections'}</h2>
+            <p className="layer-read-rationale">A functional flow passes between functions allocated to these parts, and nothing connects them yet. Accepting writes the connection in the part that holds both.</p>
+            <ul>{proposals.map(proposalRow)}</ul>
+        </section>}
         {placement ? placement.length > 0
             ? <ul aria-label={`${layer.label} placement`} className="layer-place-tree layer-place-root">{placement.map(placementItem)}</ul>
             : <p className="layer-read-empty">Nothing of {systemName} is deployed or built yet. Add it on the Edit page.</p>
