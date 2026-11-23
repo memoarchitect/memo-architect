@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
-import { addableKinds, connectionKindsBetween, connectionsAcrossLevels, proposedConnections, crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
+import { addableKinds, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, proposedConnections, roughConnections, crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
 import { bundleMembers, connectorLabelText, foldedAtDepth, shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
@@ -171,6 +171,61 @@ describe('proposed connections', () => {
             { name: 'allocatedTo', sysmlName: 'Allocate', label: 'Allocated to', layer: 'core', nativeKeyword: 'allocate', sourceEnd: { name: 's' }, targetEnd: { name: 't' } },
         ] } as unknown as MemoModelDTO['registries'];
         expect(connectionKindsBetween(source, 'p::PumpSystem::safety', 'p::PumpSystem::delivery').map(kind => kind.name)).toEqual(['logicalConnector']);
+    });
+});
+
+describe('making a connection precise', () => {
+    const registries = (source: MemoModelDTO) => ({
+        kinds: [...source.registries!.kinds,
+            { name: 'MemoPort', label: 'Port', layer: 'core', construct: 'port def', isAbstract: true },
+            { name: 'LogicalPort', label: 'Logical port', layer: 'logical', construct: 'port def', superType: 'MemoPort' },
+            { name: 'DataPort', label: 'Data port', layer: 'logical', construct: 'port def', superType: 'MemoPort' },
+            { name: 'PhysicalPort', label: 'Physical port', layer: 'implementation', construct: 'port def', superType: 'MemoPort' },
+        ],
+        relationships: [
+            { name: 'composes', sysmlName: 'Composes', label: 'Composes', layer: 'core', nativeKeyword: 'nesting', sourceEnd: { name: 'parent' }, targetEnd: { name: 'child' } },
+            { name: 'logicalConnector', sysmlName: 'LogicalConnector', label: 'Logical connector', layer: 'logical', isConnector: true,
+                sourceEnd: { name: 'a', type: 'LogicalComponent' }, targetEnd: { name: 'b', type: 'LogicalComponent' } },
+            { name: 'componentExchange', sysmlName: 'ComponentExchange', label: 'Component exchange', layer: 'logical', sysmlConstruct: 'interface def',
+                sourceEnd: { name: 'source', construct: 'port' }, targetEnd: { name: 'target', construct: 'port' } },
+            { name: 'logicalInterface', sysmlName: 'LogicalInterface', label: 'Logical interface', layer: 'logical', sysmlConstruct: 'interface def',
+                sourceEnd: { name: 'providerPort', type: 'LogicalPort' }, targetEnd: { name: 'consumerPort', type: 'LogicalPort', conjugated: true } },
+            { name: 'bind', sysmlName: 'BindingConnector', label: 'Binding', layer: 'core', nativeKeyword: 'bind',
+                sourceEnd: { name: 'outer', construct: 'port' }, targetEnd: { name: 'inner', construct: 'port' } },
+        ],
+    }) as unknown as MemoModelDTO['registries'];
+    const connected = (extra: object[] = []): MemoModelDTO => {
+        const source = model();
+        source.registries = registries(source);
+        source.relationships.push(...[
+            { id: 'r1', type: 'logicalConnector', sourceId: 'p::PumpSystem::safety', targetId: 'p::PumpSystem::delivery' },
+            ...extra,
+        ] as unknown as MemoModelDTO['relationships']);
+        return source;
+    };
+    const tree = (source: MemoModelDTO) => layerTree(source, 'p::pump', ['LogicalComponent'])!;
+
+    it('applies to a connector between two parts that no interface joins yet', () => {
+        const source = connected();
+        expect(roughConnections(source, tree(source)).map(c => c.id)).toEqual(['r1']);
+    });
+
+    it('goes once an interface joins the two, at a port of a part inside either', () => {
+        const source = connected([{ id: 'i1', type: 'componentExchange', sourceId: 'p::PumpSystem::safety::port', targetId: 'p::PumpSystem::delivery' }]);
+        expect(roughConnections(source, tree(source))).toEqual([]);
+    });
+
+    it('offers the interfaces the ontology allows between a new port on each part, most specific first, the conjugated end conjugated', () => {
+        const source = connected();
+        const options = interfaceOptions(source, 'p::PumpSystem::safety', 'p::PumpSystem::delivery');
+        expect(options.map(o => [o.definition.name, o.sourcePort.kind.name, o.sourcePort.conjugated, o.targetPort.kind.name, o.targetPort.conjugated]))
+            .toEqual([['logicalInterface', 'LogicalPort', false, 'LogicalPort', true], ['componentExchange', 'LogicalPort', false, 'LogicalPort', false]]);
+    });
+
+    it('reaches inside a part only to a part it declares itself', () => {
+        const source = connected();
+        expect(innerParts(source, tree(source), 'p::PumpSystem::safety').map(part => part.id)).toEqual(['p::PumpSystem::safety::arbiter']);
+        expect(innerParts(source, tree(source), 'p::PumpSystem::delivery')).toEqual([]);
     });
 });
 

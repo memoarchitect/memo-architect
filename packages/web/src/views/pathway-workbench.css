@@ -1667,3 +1667,7 @@ button.fx-box { cursor: pointer; }
 .layer-read-proposals ul { list-style: none; margin: 6px 0 0; padding: 0; }
 .layer-read-proposals li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; }
 .layer-read-proposal-parts { font-weight: 600; color: #23313d; }
+.layer-read-precise ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.layer-read-precise li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; }
+.layer-read-precise-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex-basis: 100%; }
+.layer-read-precise-form .layer-read-rationale { flex-basis: 100%; margin: 0; }

@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
-    indexKinds, isAuthorableRelationship, kindConformsTo, legalRelationshipTypes, notationFor, type RelationshipDefinitionDTO, relationshipsOfType, ruleStatus, toModelType,
+    indexKinds, isAuthorableRelationship, kindConformsTo, legalRelationshipTypes, notationFor, type RelationshipDefinitionDTO, relationshipSpecificity, relationshipsOfType, ruleStatus, toModelType,
     type KindDefinitionDTO, type MemoElement, type MemoModelDTO, type RuleResult, type RuleStatus, type ValidationResult, type Violation,
 } from '@memoarchitect/tools/browser';
 import { definitionIndex, resolveDefinition } from '../views/templates/composition-tree';
@@ -379,14 +379,7 @@ export function proposedConnections(model: MemoModelDTO, tree: LayerTree): Propo
         seen.add(id);
         return new Set([...(allocatedTo.get(id) ?? []), ...(subsets.get(id) ?? []).flatMap(parent => [...placesOf(parent, seen)])]);
     };
-    const chain = (id: string) => { const path: string[] = []; for (let at: string | undefined = id; at; at = tree.parentOf.get(at)) path.unshift(at); return path; };
-    /** The two siblings below the common owner of two parts, or none when one holds the other. */
-    const siblings = (x: string, y: string): [string, string, string] | undefined => {
-        const a = chain(x), b = chain(y);
-        let i = 0;
-        while (i < a.length && i < b.length && a[i] === b[i]) i++;
-        return i > 0 && i < a.length && i < b.length ? [a[i], b[i], a[i - 1]] : undefined;
-    };
+    const siblings = (x: string, y: string) => siblingPair(tree, x, y);
     const key = (a: string, b: string) => [a, b].sort().join('|');
     const joined = new Set<string>();
     const nesting = new Set(relationshipsOfType(model, 'composes'));
@@ -408,6 +401,116 @@ export function proposedConnections(model: MemoModelDTO, tree: LayerTree): Propo
         }
     }
     return [...proposals.values()];
+}
+
+/** The two parts just below the common owner of two parts of the tree, and that owner; none when one holds the other. */
+function siblingPair(tree: LayerTree, x: string, y: string): [string, string, string] | undefined {
+    const chain = (id: string) => { const path: string[] = []; for (let at: string | undefined = id; at; at = tree.parentOf.get(at)) path.unshift(at); return path; };
+    const a = chain(x), b = chain(y);
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    return i > 0 && i < a.length && i < b.length ? [a[i], b[i], a[i - 1]] : undefined;
+}
+
+/** A connector written between two parts, at no port, that no interface between the two makes precise yet. */
+export interface RoughConnection {
+    id: string;
+    sourceId: string;
+    targetId: string;
+}
+
+/**
+ * The connections of a tree that "Make precise" applies to (L-A5): a connector (`isConnector`) between two parts of
+ * the tree, not at a port, whose pair no interface joins yet. An interface counts for the pair its ports' parts lift
+ * to, as a line's rollup does, so one between parts inside the two makes the pair precise too.
+ */
+export function roughConnections(model: MemoModelDTO, tree: LayerTree): RoughConnection[] {
+    const partIds = new Set(tree.parts.map(part => part.id));
+    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
+    const inTree = (id: string) => partIds.has(id) ? id : partIds.has(definitionOf[id] ?? '') ? definitionOf[id] : undefined;
+    const partOf = (id: string) => {
+        const element = model.elements[id];
+        return inTree(element?.construct === 'port' && element.owner ? element.owner : id);
+    };
+    const definitions = new Map((model.registries?.relationships ?? []).map(definition => [toModelType(definition.name), definition]));
+    const notationOf = (type: string) => { const definition = definitions.get(toModelType(type)); return definition && notationFor(definition); };
+    const key = (a: string, b: string) => [a, b].sort().join('|');
+    const precise = new Set<string>();
+    for (const relationship of model.relationships) {
+        if (notationOf(relationship.type) !== 'interface') continue;
+        const source = partOf(relationship.sourceId), target = partOf(relationship.targetId);
+        const pair = source && target ? siblingPair(tree, source, target) : undefined;
+        if (pair) precise.add(key(pair[0], pair[1]));
+    }
+    const isPart = (id: string) => model.elements[id]?.construct === 'part';
+    return model.relationships.filter(relationship => {
+        if (definitions.get(toModelType(relationship.type))?.isConnector !== true || notationOf(relationship.type) !== 'connection') return false;
+        if (!isPart(relationship.sourceId) || !isPart(relationship.targetId)) return false;
+        const source = inTree(relationship.sourceId), target = inTree(relationship.targetId);
+        const pair = source && target ? siblingPair(tree, source, target) : undefined;
+        return pair !== undefined && !precise.has(key(pair[0], pair[1]));
+    }).map(relationship => ({ id: relationship.id, sourceId: relationship.sourceId, targetId: relationship.targetId }));
+}
+
+/** The port a side of a precise interface is given: a kind the part may hold, conjugated where the interface's end is. */
+export interface PortChoice {
+    kind: KindDefinitionDTO;
+    conjugated: boolean;
+}
+
+/** An interface the ontology allows between a new port on each of two parts. */
+export interface InterfaceOption {
+    definition: RelationshipDefinitionDTO;
+    sourcePort: PortChoice;
+    targetPort: PortChoice;
+}
+
+/**
+ * The interfaces that can make a connection from one part to another precise, most specific first: a relationship
+ * written as an `interface`, authorable, that the ontology allows from a port of the first part to a port of the
+ * second. Each end's port kind is the one the interface types it by, among the kinds the part may hold, and an end
+ * typed by a conjugate is a conjugated port; an untyped end takes the kind the most specific interface chose there.
+ */
+export function interfaceOptions(model: MemoModelDTO, sourceId: string, targetId: string): InterfaceOption[] {
+    const source = model.elements[sourceId], target = model.elements[targetId];
+    const registries = model.registries;
+    if (!source || !target || !registries) return [];
+    const registry = indexKinds(registries.kinds);
+    const portKinds = (part: MemoElement) => {
+        const all = childKinds(model, part, 'port');
+        const own = all.filter(kind => kind.layer === part.layer);
+        return own.length ? own : all;
+    };
+    const sourceKinds = portKinds(source), targetKinds = portKinds(target);
+    const pick = (kinds: KindDefinitionDTO[], type: string | undefined) => type
+        ? kinds.find(kind => kind.name === type) ?? kinds.find(kind => kindConformsTo(kind.name, type, registry)) : undefined;
+    const definitions = registries.relationships
+        .filter(definition => !definition.isAbstract && notationFor(definition) === 'interface' && isAuthorableRelationship(definition))
+        .sort((a, b) => relationshipSpecificity(b) - relationshipSpecificity(a) || a.label.localeCompare(b.label));
+    let preferredSource: KindDefinitionDTO | undefined, preferredTarget: KindDefinitionDTO | undefined;
+    const options: InterfaceOption[] = [];
+    for (const definition of definitions) {
+        const sourceKind = definition.sourceEnd.type ? pick(sourceKinds, definition.sourceEnd.type) : preferredSource ?? sourceKinds[0];
+        const targetKind = definition.targetEnd.type ? pick(targetKinds, definition.targetEnd.type) : preferredTarget ?? targetKinds[0];
+        if (!sourceKind || !targetKind) continue;
+        const legal = legalRelationshipTypes(
+            { id: `${sourceId}::port`, kind: sourceKind.name, construct: 'port' } as MemoElement,
+            { id: `${targetId}::port`, kind: targetKind.name, construct: 'port' } as MemoElement, registries,
+        ).some(option => option.direction === 'outgoing' && option.definition.name === definition.name);
+        if (!legal) continue;
+        preferredSource ??= sourceKind; preferredTarget ??= targetKind;
+        options.push({
+            definition,
+            sourcePort: { kind: sourceKind, conjugated: definition.sourceEnd.conjugated === true },
+            targetPort: { kind: targetKind, conjugated: definition.targetEnd.conjugated === true },
+        });
+    }
+    return options;
+}
+
+/** The parts a part itself declares, in the tree: what a precise interface can reach inside it through a `bind`. */
+export function innerParts(model: MemoModelDTO, tree: LayerTree, partId: string): MemoElement[] {
+    return tree.parts.filter(part => tree.parentOf.get(part.id) === partId && part.owner === partId);
 }
 
 /**
