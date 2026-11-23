@@ -14,6 +14,7 @@
 //     name, the violations, and the source path all competed equally.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { confirmDefinitionChange } from '../lib/definition-change';
 import { FavoriteToggle } from '../components/FavoriteToggle';
 import { useMemo, useState } from 'react';
 import { escapeHtml, renderMarkdownBody } from '../dhf/document-renderer';
@@ -263,7 +264,9 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
         updateElementField(elementId, field, next);
         applyEdit(elementId);
     };
-    const saveAttribute = (key: string, next: string) => {
+    const saveAttribute = async (key: string, next: string) => {
+        // A definition's value is what its usages inherit: say what that reaches before saving it.
+        if (!await confirmDefinitionChange(model, elementId)) return;
         updateElementAttribute(elementId, key, next);
         applyEdit(elementId);
     };

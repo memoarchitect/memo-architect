@@ -79,12 +79,17 @@ export interface InterconnectionNodeData extends Record<string, unknown> {
     badges?: readonly DiagramBadge[];
 }
 
+/** The colour a change against a baseline is marked in, on boxes and on lines. */
+export const CHANGE_COLOR = '#B45309';
+
 /** The counts a read view puts on a box, stacked at the header's end so the name keeps its width. */
 function NodeBadges({ badges, color }: { badges: readonly DiagramBadge[]; color: string }) {
     return <span data-ibd-badges style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, flex: '0 0 auto' }}>
-        {badges.map(badge => <span key={badge.text} title={badge.title} style={{
+        {badges.map(badge => <span key={badge.text} title={badge.title} data-badge-tone={badge.tone} style={{
             fontSize: 9, lineHeight: '12px', fontWeight: 650, padding: '0 5px', borderRadius: 6, whiteSpace: 'nowrap',
-            color, background: '#F1F5F9', border: '1px solid #E2E8F0',
+            ...(badge.tone === 'change'
+                ? { color: CHANGE_COLOR, background: '#FFFBEB', border: `1px solid ${CHANGE_COLOR}` }
+                : { color, background: '#F1F5F9', border: '1px solid #E2E8F0' }),
         }}>{badge.text}</span>)}
     </span>;
 }

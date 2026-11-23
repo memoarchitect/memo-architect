@@ -106,7 +106,7 @@ import {
     hasContextChildCoordinates, rebaseForFrameChange, rebaseLegacyContextChildPosition, withContextChildCoordinates,
 } from '../diagram/layout-coordinate-migration';
 import { DecompositionNode } from './DecompositionNode';
-import { InterconnectionNode } from './InterconnectionNode';
+import { CHANGE_COLOR, InterconnectionNode } from './InterconnectionNode';
 import { InterconnectionEdge } from './InterconnectionEdge';
 import {
     InterconnectionRendererContext, resolveInterconnectionRenderer,
@@ -1039,6 +1039,13 @@ function DiagramCanvasInner() {
     const highlightedNodes = useMemo(() => !highlightIds?.length ? badgedNodes : badgedNodes.map(node => highlightIds.includes(node.id)
         ? { ...node, selected: true, className: [node.className, 'memo-node-highlight'].filter(Boolean).join(' ') } : node), [badgedNodes, highlightIds]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>([]);
+    const markedIds = embed?.markedRelationshipIds;
+    const markedEdges = useMemo(() => !markedIds?.size ? edges : edges.map(edge => {
+        const members = (edge.data?.members as readonly string[] | undefined) ?? [edge.id];
+        return members.some(id => markedIds.has(id)) || markedIds.has(edge.id)
+            ? { ...edge, style: { ...edge.style, stroke: CHANGE_COLOR, strokeWidth: 3 }, data: { ...edge.data, changed: true }, className: [edge.className, 'memo-edge-changed'].filter(Boolean).join(' ') }
+            : edge;
+    }), [edges, markedIds]);
     const nodesRef = useRef<FlowNode[]>([]);
     const edgesRef = useRef<FlowEdge[]>([]);
 
@@ -5266,7 +5273,7 @@ function DiagramCanvasInner() {
                     onMoveEnd={(event) => { setCanvasMoving(event, false); }}
 
                     nodes={highlightedNodes}
-                    edges={edges}
+                    edges={markedEdges}
                     nodeTypes={nodeTypes}
                     edgeTypes={edgeTypes}
                     onNodesChange={readOnly ? undefined : onNodesChangeWithResize}

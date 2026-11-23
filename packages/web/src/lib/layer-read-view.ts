@@ -582,3 +582,52 @@ export function shownOnly(model: MemoModelDTO, tree: LayerTree, partIds: readonl
     const ports = Object.values(model.elements).filter(element => element.construct === 'port' && element.owner && shown.has(element.owner));
     return [...tree.parts.map(part => part.id).filter(id => shown.has(id)), ...ports.map(port => port.id)];
 }
+
+/** The part of a change report the marks read: what changed, what it reaches, and the links added or changed. */
+export interface ChangeReport {
+    changed: { elements: readonly { id: string; name: string; via?: string }[] };
+    reached: Record<string, readonly { id: string }[]>;
+    changedLinks: readonly { id: string }[];
+}
+
+/** What a read view marks for a change (C-2): a tag per part, the lines to draw in the change colour, what was removed. */
+export interface ChangeMarks {
+    badges: Map<string, DiagramBadge[]>;
+    links: Set<string>;
+    removed: string[];
+}
+
+/**
+ * Marks for a change measured by the change impact: a part added or changed reads "Added" or "Changed" (a port's
+ * change marks the part it is on, and a link's the two parts it joins), a part the change reaches reads "Affected", and a part holding a marked part reads
+ * "Holds a change", so a folded box still shows it. The frame is the whole drawing and is not tagged.
+ */
+export function changeMarks(model: MemoModelDTO, tree: LayerTree, report: ChangeReport): ChangeMarks {
+    const partIds = new Set(tree.parts.map(part => part.id));
+    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
+    const partOf = (id: string) => {
+        const element = model.elements[id];
+        const at = element?.construct === 'port' && element.owner ? element.owner : id;
+        return partIds.has(at) ? at : partIds.has(definitionOf[at] ?? '') ? definitionOf[at] : undefined;
+    };
+    const tags = new Map<string, string>();
+    const tag = (id: string | undefined, text: string) => { if (id && id !== tree.frameId && !tags.has(id)) tags.set(id, text); };
+    for (const item of report.changed.elements) {
+        if (item.via === 'added') tag(partOf(item.id), model.elements[item.id]?.construct === 'port' ? 'Changed' : 'Added');
+        else if (item.via === 'changed') tag(partOf(item.id), 'Changed');
+    }
+    // The two parts a link added or changed joins have changed connections, so they read "Changed" too.
+    const changedLinks = new Set(report.changedLinks.map(link => link.id));
+    for (const relationship of model.relationships) {
+        if (changedLinks.has(relationship.id)) { tag(partOf(relationship.sourceId), 'Changed'); tag(partOf(relationship.targetId), 'Changed'); }
+    }
+    for (const items of Object.values(report.reached)) for (const item of items) tag(partOf(item.id), 'Affected');
+    for (const id of [...tags.keys()]) {
+        for (let at = tree.parentOf.get(id); at; at = tree.parentOf.get(at)) tag(at, 'Holds a change');
+    }
+    return {
+        badges: new Map([...tags].map(([id, text]) => [id, [{ text, tone: 'change' as const }]])),
+        links: new Set(report.changedLinks.map(link => link.id)),
+        removed: report.changed.elements.filter(item => item.via === 'removed').map(item => item.name),
+    };
+}

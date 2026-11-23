@@ -11,7 +11,8 @@
 // (where Place under writes), can be shown with only what it connects to,
 // across levels, and can have a rough connection made precise: ports, an
 // interface and the binds that reach inside. The drawing can be narrowed to the
-// parts of one kind, or holding one value, and what holds them. Placing a part that sits outside the tree is the fix its open
+// parts of one kind, or holding one value, and what holds them, and can mark
+// what changed since a git ref and what that change reaches. Placing a part that sits outside the tree is the fix its open
 // item offers. Anything else that changes the architecture is the Edit page.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -20,7 +21,9 @@ import type { MemoModelDTO, RelationshipDefinitionDTO } from '@memoarchitect/too
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { ElementChip } from '../components/ElementChip';
-import { addableKinds, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, partFilters, proposedConnections, shownOnly, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, roughConnections, systemParts, type NestingLayer, type OpenRule, type PlacementNode, type RoughConnection } from '../lib/layer-read-view';
+import { addableKinds, changeMarks, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, partFilters, proposedConnections, shownOnly, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, roughConnections, systemParts, type NestingLayer, type OpenRule, type PlacementNode, type ChangeReport, type RoughConnection } from '../lib/layer-read-view';
+import { requestImpact } from '../store/ws-client';
+import type { DiagramBadge } from './templates/interconnection-view';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { connectorLabelText } from './templates/interconnection-view';
 import type { GuideLayer } from '../lib/pathways';
@@ -82,6 +85,24 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const filters = useMemo(() => tree && !placement ? partFilters(model, tree) : [], [model, tree, placement]);
     const [onlyId, setOnlyId] = useState('');
     const only = acrossLevels ? undefined : filters.find(filter => filter.id === onlyId);
+    // Marks of what changed since a ref, measured by the change impact; view state, kept until cleared.
+    const [changeRef, setChangeRef] = useState('');
+    const [measuring, setMeasuring] = useState(false);
+    const [measured, setMeasured] = useState<{ report: ChangeReport; target: string; commit: string }>();
+    const marked = useMemo(() => measured && tree ? { ...measured, marks: changeMarks(model, tree, measured.report) } : undefined, [measured, tree, model]);
+    const markChanges = async () => {
+        if (!tree) return;
+        setMeasuring(true); setMessage(undefined);
+        try {
+            const result = await requestImpact(changeRef.trim() || undefined);
+            if (result.error || !result.report) { setMessage({ text: result.error ?? 'The change could not be measured.', error: true }); return; }
+            setMeasured({ report: result.report, target: result.report.target, commit: result.report.base.commit });
+        } catch (error) {
+            setMessage({ text: error instanceof Error ? error.message : String(error), error: true });
+        } finally {
+            setMeasuring(false);
+        }
+    };
     const onlyIds = useMemo(() => only && tree ? shownOnly(model, tree, only.partIds) : undefined, [only, tree, model]);
     const addable = useMemo(() => selected && canWrite && !placement ? addableKinds(model, selected, tab.kinds) : [],
         [selected, canWrite, placement, model, tab.kinds]);
@@ -111,11 +132,21 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     // Connections across levels draw on a canvas of their own, fully open, so the whole layer's folding is kept.
     const canvasId = acrossLevels && selected ? `${viewId}:across:${selected.id}` : only ? `${viewId}:only:${only.id}` : viewId;
     // What an exported file says beside its legend: what the tags count, and what the drawing is narrowed to.
+    const since = marked ? `${marked.target} (${marked.commit.slice(0, 7)})` : '';
     const exportNotes = useMemo(() => [
         ...(badges?.size ? ['A tag on a box counts what another layer allocates to it, or what it allocates to.'] : []),
+        ...(marked ? [`Marked: what changed since ${since}, and what that change reaches; changed lines are drawn in the change colour.`] : []),
+        ...(marked?.marks.removed.length ? [`Removed since ${since}: ${marked.marks.removed.join(', ')}.`] : []),
         ...(acrossLevels && selected ? [`Only ${selected.name}, what it connects to and what holds them.`] : []),
         ...(only ? [`Only the parts matching "${only.label}", and what holds them.`] : []),
-    ], [badges, acrossLevels, selected, only]);
+    ], [badges, acrossLevels, selected, only, marked, since]);
+    // The read view's own tags with the change marks after them.
+    const shownBadges = useMemo(() => {
+        if (!marked) return badges;
+        const merged = new Map<string, DiagramBadge[]>(badges ?? []);
+        for (const [id, tags] of marked.marks.badges) merged.set(id, [...tags, ...(merged.get(id) ?? [])]);
+        return merged;
+    }, [badges, marked]);
     const allOpen = useMemo(() => ({ depth: Math.max(deepest, 1) }), [deepest, selectedId]);
     const relationshipsById = useMemo(() => new Map(model.relationships.map(relationship => [relationship.id, relationship])), [model]);
 
@@ -302,19 +333,31 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
             ? <ul aria-label={`${layer.label} placement`} className="layer-place-tree layer-place-root">{placement.map(placementItem)}</ul>
             : <p className="layer-read-empty">Nothing of {systemName} is deployed or built yet. Add it on the Edit page.</p>
         : tree && (tree.parts.length > 1 || tab.kind) ? <>
-        {(deepest > 1 || filters.length > 0) && <div className="layer-read-depth">
+        <div className="layer-read-depth">
             {deepest > 1 && !only && <div role="group" aria-label="Depth" className="layer-read-depth">
                 <span>Open to</span>
                 {Array.from({ length: deepest }, (_, index) => index + 1).map(level => <button type="button" key={level}
                     aria-pressed={Math.min(opened.depth, deepest) === level} onClick={() => setOpened({ depth: level })}>{level === deepest ? 'All' : `Level ${level}`}</button>)}
             </div>}
+            <span className="layer-read-only">
+                <label>Mark changes since{' '}
+                    <input value={changeRef} placeholder="HEAD (uncommitted edits)" aria-label="Git ref to measure the change from"
+                        onChange={event => setChangeRef(event.target.value)} />
+                </label>
+                <button type="button" disabled={measuring} onClick={() => void markChanges()}>{measuring ? 'Measuring…' : 'Mark'}</button>
+                {marked && <button type="button" onClick={() => setMeasured(undefined)}>Clear marks</button>}
+            </span>
             {filters.length > 0 && <label className="layer-read-only">Show only{' '}
                 <select value={only?.id ?? ''} onChange={event => { setOnlyId(event.target.value); setAcross(false); setLine(undefined); }}>
                     <option value="">Everything</option>
                     {filters.map(filter => <option key={filter.id} value={filter.id}>{filter.label} ({filter.partIds.length})</option>)}
                 </select>
             </label>}
-        </div>}
+        </div>
+        {marked && <p role="status" className="layer-read-notice layer-read-marks">Marked since {since}:{' '}
+            {marked.marks.badges.size === 0 && marked.marks.links.size === 0 ? 'nothing drawn here changed or is affected.'
+                : `${marked.marks.badges.size} ${marked.marks.badges.size === 1 ? 'box' : 'boxes'}, ${marked.marks.links.size} ${marked.marks.links.size === 1 ? 'connector' : 'connectors'}.`}
+            {marked.marks.removed.length > 0 && ` Removed: ${marked.marks.removed.join(', ')}.`}</p>}
         {selected && <section aria-label="Selected part" className="layer-read-selected">
             <ElementChip model={model} element={selected} onClick={() => inspectElement(selected.id)} />
             {addable.map(kind => <button type="button" key={kind.name} className="pathway-button" disabled={adding}
@@ -356,7 +399,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                         properties: { autoPopulate: 'false', portDisplay: 'none', connectionDisplay: 'summary' },
                         elementIds: acrossLevels?.elementIds ?? onlyIds ?? tree.elementIds,
                     },
-                    nodeBadges: badges, openToDepth: acrossLevels || onlyIds ? allOpen : opened, exportNotes,
+                    nodeBadges: shownBadges, markedRelationshipIds: marked?.marks.links, openToDepth: acrossLevels || onlyIds ? allOpen : opened, exportNotes,
                     onExplore: explore,
                 }}><DiagramCanvas key={canvasId} /></DiagramEmbedContext.Provider>
             </Suspense>

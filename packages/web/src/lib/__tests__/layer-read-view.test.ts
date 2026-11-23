@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
-import { addableKinds, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, partFilters, proposedConnections, roughConnections, shownOnly, crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
+import { addableKinds, changeMarks, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, partFilters, proposedConnections, roughConnections, shownOnly, crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
 import { bundleMembers, connectorLabelText, foldedAtDepth, shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
@@ -255,6 +255,31 @@ describe('showing only what matches', () => {
         expect(shownOnly(base, tree, classC.partIds).filter(id => base.elements[id]?.construct === 'part').sort())
             .toEqual(['p::PumpSystem', 'p::PumpSystem::delivery']);
         expect(shownOnly(base, tree, ['p::PumpSystem::safety::arbiter'])).toContain('p::PumpSystem::safety');
+    });
+});
+
+describe('marks for a change', () => {
+    it('tag what changed, what a port change is on, what is reached and what holds them; never the frame', () => {
+        const source = model();
+        source.relationships.push({ id: 'r9', type: 'logicalConnector', sourceId: 'p::PumpSystem::delivery', targetId: 'p::loose' } as never);
+        const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
+        const marks = changeMarks(source, tree, {
+            changed: { elements: [
+                { id: 'p::PumpSystem::safety::arbiter', name: 'arbiter', via: 'changed' },
+                { id: 'p::PumpSystem::safety::port', name: 'port', via: 'added' },
+                { id: 'p::PumpSystem', name: 'PumpSystem', via: 'changed' },
+                { id: 'p::gone', name: 'gone', via: 'removed' },
+            ] },
+            reached: { logical: [{ id: 'p::PumpSystem::delivery' }], requirements: [{ id: 'p::req' }] },
+            changedLinks: [{ id: 'r9' }],
+        });
+        expect(Object.fromEntries([...marks.badges].map(([id, tags]) => [id, tags.map(tag => tag.text)]))).toEqual({
+            'p::PumpSystem::safety::arbiter': ['Changed'],
+            'p::PumpSystem::safety': ['Changed'],
+            'p::PumpSystem::delivery': ['Changed'],
+        });
+        expect([...marks.links]).toEqual(['r9']);
+        expect(marks.removed).toEqual(['gone']);
     });
 });
 

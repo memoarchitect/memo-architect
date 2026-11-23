@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { confirmDefinitionChange } from '../lib/definition-change';
 import { alertDialog } from './AppDialogs';
 import {
     useModelStore, getRelationshipsForElement, getDiagram, getRegistries,
@@ -305,7 +306,9 @@ function ElementProperties() {
     ];
     const appearanceAttrs = Object.entries(element.attributes).filter(([k]) => appearanceKeys.has(k));
 
-    const handleAttrSave = (key: string, newValue: string) => {
+    const handleAttrSave = async (key: string, newValue: string) => {
+        // A definition's value is what its usages inherit: say what that reaches before saving it.
+        if (!await confirmDefinitionChange(model, selectedElementId)) return;
         updateElementAttribute(selectedElementId, key, newValue);
         applyEdit(selectedElementId);
     };

@@ -31,6 +31,8 @@ export interface DiagramEmbed {
      * what was opened by hand; a model update that passes the same object leaves the reader's folding alone.
      */
     openToDepth?: { readonly depth: number };
+    /** Connectors drawn in the change colour; a line standing for several is marked when any of them is. */
+    markedRelationshipIds?: ReadonlySet<string>;
     /** Lines an exported file carries under its legend: what a page's tags count, what the drawing is narrowed to. */
     exportNotes?: readonly string[];
     /** The step a walkthrough has reached, or undefined when it ends; a page can follow it. */

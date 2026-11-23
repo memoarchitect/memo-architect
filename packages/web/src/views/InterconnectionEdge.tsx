@@ -1,4 +1,5 @@
 import { attachedRoute, cubicRoutePath, arcRoutePath, polylinePath, type IbdRoutingType } from '../diagram/ibd-routing';
+import { CHANGE_COLOR } from './InterconnectionNode';
 import { crossoverGaps } from '../diagram/ibd-crossovers';
 import { dragAxis, guideCoordinates, nudgeSegment, snapCoordinate, straightenRoute, type SnapAxis, type SnapGuide } from '../diagram/route-snapping';
 import { ibdEdgeHitClip } from '../diagram/ibd-hit-targets';
@@ -136,8 +137,10 @@ function InterconnectionEdgeInner(props: EdgeProps) {
     const minY = Math.min(...drawPoints.map(p => p.y)) - 128;
     const maskWidth = Math.max(...drawPoints.map(p => p.x)) - minX + 128;
     const maskHeight = Math.max(...drawPoints.map(p => p.y)) - minY + 128;
-    const stroke = renderer.edgeStroke(props.style?.stroke as string | undefined);
-    const baseWidth = Number(props.style?.strokeWidth ?? 2);
+    // A change mark wins over the renderer's colour: it says something about the model, not the notation.
+    const changed = props.data?.changed === true;
+    const stroke = changed ? CHANGE_COLOR : renderer.edgeStroke(props.style?.stroke as string | undefined);
+    const baseWidth = changed ? 3 : Number(props.style?.strokeWidth ?? 2);
     const edgeStyle = highlighted
         ? { ...props.style, stroke, strokeWidth: baseWidth + 1.4 }
         : { ...props.style, stroke };

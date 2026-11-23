@@ -836,7 +836,7 @@ export interface InterconnectionOptions {
 }
 
 /** A count a page puts on a box (a read view's cross-layer allocations), with the names it counts. */
-export interface DiagramBadge { text: string; title?: string }
+export interface DiagramBadge { text: string; title?: string; /** Drawn in the change colour: a mark against a baseline. */ tone?: 'change' }
 
 /** Bundle repeated connectors after endpoint projection. The representative
  * keeps one real connector's ports and carries a count for honest labelling. */
