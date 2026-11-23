@@ -139,11 +139,11 @@ const viewElementOf = (
     model: MemoModelDTO | null | undefined,
     diagram: { elementId?: string } | null | undefined,
 ) => (model && diagram?.elementId ? model.elements[diagram.elementId] : undefined);
-import { exportDiagram, type DiagramExportFormat } from '../diagram/export-diagram';
+import { exportDiagram, type DiagramExportFormat, type ExportLegend } from '../diagram/export-diagram';
 import { selectedLayoutProviderId } from '../diagram/layout-selection';
 import { projectLayoutToNotationScene, type NotationLayoutNode, type NotationLayoutEdge } from '../diagram/notation-scene';
 import { confirmAnnotationDelete } from '../components/confirm-destructive';
-import { ontologyLabel } from '../lib/ontology-labels';
+import { ontologyLabel, typeLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -2900,13 +2900,27 @@ function DiagramCanvasInner() {
         setExportError(null);
         setExportBusy(format);
         try {
-            await exportDiagram(container, format, selectedDiagram?.name);
+            // The key the file carries: the view's own legend when it names one, else the kinds drawn, in the
+            // colours they were drawn in; and what the page says about the drawing.
+            const drawn = new Map<string, string>();
+            for (const node of nodesRef.current) {
+                const data = node.data as { kind?: string; color?: string } | undefined;
+                if (data?.kind && data.color && !drawn.has(data.kind)) drawn.set(data.kind, data.color);
+            }
+            const legend: ExportLegend = activeLegend
+                ? { title: activeLegend.name, subtitle: activeLegend.attributeName ?? activeLegend.enumerationName,
+                    entries: activeLegend.swatches.map(entry => ({ label: entry.label, color: entry.color })), notes: embed?.exportNotes ?? [] }
+                : { title: drawn.size ? 'Element types' : undefined,
+                    entries: [...drawn].map(([kind, color]) => ({ label: model ? typeLabel(model, kind) : kind, color }))
+                        .sort((a, b) => a.label.localeCompare(b.label)),
+                    notes: embed?.exportNotes ?? [] };
+            await exportDiagram(container, format, selectedDiagram?.name, legend);
         } catch (error) {
             setExportError(error instanceof Error ? error.message : String(error));
         } finally {
             setExportBusy(null);
         }
-    }, [selectedDiagram?.name]);
+    }, [selectedDiagram?.name, activeLegend, embed?.exportNotes, model]);
 
     const tidyConnectors = useCallback(async () => {
         if (readOnly) return;

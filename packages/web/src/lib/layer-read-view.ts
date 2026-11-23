@@ -526,3 +526,59 @@ export function connectionKindsBetween(model: MemoModelDTO, sourceId: string, ta
             && notationFor(option.definition) === 'connection' && isAuthorableRelationship(option.definition))
         .map(option => option.definition);
 }
+
+/** One thing a reader can show only the parts of: a kind drawn, or a value of an enumeration a part holds. */
+export interface PartFilter {
+    id: string;
+    label: string;
+    /** The parts of the tree it matches. */
+    partIds: string[];
+}
+
+/** `safetyClass` as a reader says it: "Safety class". */
+const attributeWords = (key: string) => {
+    const words = key.replace(/([A-Z])/g, ' $1').trim().toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/**
+ * What a read view can be narrowed to, read off the tree's own parts (I-R3): each kind drawn, matching its
+ * specializations too (Software module includes SOUP), and each enumeration value a part holds (`safetyClass =
+ * SafetyClassKind::C` is "Safety class: C"), and each Boolean a part sets true ("Safety relevant"). The frame is not a part to filter. A choice matching every part, or
+ * none, narrows nothing and is not offered.
+ */
+export function partFilters(model: MemoModelDTO, tree: LayerTree): PartFilter[] {
+    const registry = indexKinds(model.registries?.kinds ?? []);
+    const parts = tree.parts.filter(part => part.id !== tree.frameId);
+    const offered = (filter: PartFilter) => filter.partIds.length > 0 && filter.partIds.length < parts.length;
+    const kinds = [...new Set(parts.map(part => part.kind))]
+        .map(kind => ({
+            id: `kind:${kind}`, label: typeLabel(model, kind),
+            partIds: parts.filter(part => kindConformsTo(part.kind, kind, registry)).map(part => part.id),
+        }))
+        .filter(offered)
+        .sort((a, b) => a.label.localeCompare(b.label));
+    const values = new Map<string, PartFilter>();
+    for (const part of parts) {
+        for (const [key, value] of Object.entries(part.attributes ?? {})) {
+            const member = /^\w+::(\w+)$/.exec(value ?? '')?.[1];
+            if (!member && value !== 'true') continue;
+            const id = `value:${key}=${value}`;
+            const label = member ? `${attributeWords(key)}: ${member}` : attributeWords(key);
+            const filter = values.get(id) ?? values.set(id, { id, label, partIds: [] }).get(id)!;
+            filter.partIds.push(part.id);
+        }
+    }
+    return [...kinds, ...[...values.values()].filter(offered).sort((a, b) => a.label.localeCompare(b.label))];
+}
+
+/** The parts a filter matches, with what holds each up to the frame and their ports: what "Show only" draws. */
+export function shownOnly(model: MemoModelDTO, tree: LayerTree, partIds: readonly string[]): string[] {
+    const shown = new Set<string>();
+    for (const start of partIds) {
+        for (let at: string | undefined = start; at && !shown.has(at); at = tree.parentOf.get(at)) shown.add(at);
+    }
+    if (tree.frameId) shown.add(tree.frameId);
+    const ports = Object.values(model.elements).filter(element => element.construct === 'port' && element.owner && shown.has(element.owner));
+    return [...tree.parts.map(part => part.id).filter(id => shown.has(id)), ...ports.map(port => port.id)];
+}

@@ -17,7 +17,7 @@
 // way ReactFlow lays one out.
 
 import { describe, it, expect } from 'vitest';
-import { exportFileName, __testing } from '../export-diagram';
+import { exportFileName, withLegend, __testing } from '../export-diagram';
 
 function viewportWith(nodes: { x: number; y: number; w: number; h: number }[]): HTMLElement {
     const viewport = document.createElement('div');
@@ -73,5 +73,30 @@ describe('exportFileName', () => {
     it('falls back when the name is missing or has nothing usable in it', () => {
         expect(exportFileName(undefined, 'svg')).toBe('diagram.svg');
         expect(exportFileName('···', 'png')).toBe('diagram.png');
+    });
+});
+
+describe('the legend under an exported drawing', () => {
+    const drawing = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><foreignObject/></svg>';
+
+    it('keeps the drawing as it was and draws the key and notes below it', () => {
+        const { svg, width, height } = withLegend(drawing, 200, 100, {
+            title: 'Element types', entries: [{ label: 'Logical component', color: '#2563EB' }, { label: 'Subsystem & <more>', color: '#16A34A' }],
+            notes: ['A tag on a box counts what another layer allocates to it.'],
+        });
+        const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+        expect(doc.getElementsByTagName('parsererror')).toHaveLength(0);
+        expect(svg).toContain(drawing);
+        expect(height).toBeGreaterThan(100);
+        expect(width).toBeGreaterThanOrEqual(200);
+        const texts = [...doc.getElementsByTagName('text')].map(text => text.textContent);
+        expect(texts).toEqual(['Element types', 'Logical component', 'Subsystem & <more>', 'A tag on a box counts what another layer allocates to it.']);
+        expect([...doc.getElementsByTagName('rect')].map(rect => rect.getAttribute('fill'))).toContain('#2563EB');
+        // Everything in the key sits below the drawing.
+        expect(Math.min(...[...doc.getElementsByTagName('text')].map(text => Number(text.getAttribute('y'))))).toBeGreaterThan(100);
+    });
+
+    it('adds nothing when there is nothing to say', () => {
+        expect(withLegend(drawing, 200, 100, { entries: [], notes: [] })).toEqual({ svg: drawing, width: 200, height: 100 });
     });
 });

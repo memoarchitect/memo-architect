@@ -13,6 +13,10 @@
 // rectangle: the viewport holds every node at full extent, so the file contains
 // the whole diagram regardless of the current pan and zoom. The transform is
 // neutralised for the capture and restored afterwards.
+//
+// A legend is drawn below the capture, in plain SVG, so a PNG or PDF made from
+// it carries the legend too: the on-canvas key sits outside the viewport and is
+// never captured.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { toSvg } from 'html-to-image';
@@ -122,6 +126,73 @@ export async function captureSvgDataUrl(
     return { dataUrl, width, height };
 }
 
+/** What a file says under the drawing: a key of colours and the lines a page adds. */
+export interface ExportLegend {
+    title?: string;
+    /** What the colour is of, under the title. */
+    subtitle?: string;
+    entries: readonly { label: string; color: string }[];
+    notes: readonly string[];
+}
+
+const LEGEND_FONT = 'Inter, Helvetica, Arial, sans-serif';
+/** Roughly how wide a character of 11px text is; the legend wraps by it, so it errs wide. */
+const CHAR_WIDTH = 6.4;
+
+const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The captured drawing with the legend below it, as one SVG document. */
+export function withLegend(svg: string, width: number, height: number, legend: ExportLegend): { svg: string; width: number; height: number } {
+    if (!legend.entries.length && !legend.notes.length) return { svg, width, height };
+    const lines: string[] = [];
+    const left = EXPORT_PADDING;
+    const textWidth = (text: string) => Math.ceil(text.length * CHAR_WIDTH);
+    const total = Math.max(width, ...legend.notes.map(note => left * 2 + textWidth(note)),
+        legend.title ? left * 2 + textWidth(legend.title) : 0);
+    let y = height + 4;
+    if (legend.title) {
+        y += 14;
+        lines.push(`<text x="${left}" y="${y}" font-size="12" font-weight="700" fill="#374151">${escapeXml(legend.title)}</text>`);
+    }
+    if (legend.subtitle) {
+        y += 14;
+        lines.push(`<text x="${left}" y="${y}" font-size="10" fill="#6B7280">${escapeXml(legend.subtitle)}</text>`);
+    }
+    if (legend.entries.length) {
+        let x = left;
+        y += 18;
+        for (const entry of legend.entries) {
+            const size = 12 + 6 + textWidth(entry.label) + 18;
+            if (x > left && x + size > total - left) { x = left; y += 18; }
+            lines.push(`<rect x="${x}" y="${y - 10}" width="12" height="12" rx="3" fill="${escapeXml(entry.color)}" stroke="rgba(0,0,0,0.15)"/>`,
+                `<text x="${x + 18}" y="${y}" font-size="11" fill="#374151">${escapeXml(entry.label)}</text>`);
+            x += size;
+        }
+    }
+    for (const note of legend.notes) {
+        y += 16;
+        lines.push(`<text x="${left}" y="${y}" font-size="11" fill="#4B5563">${escapeXml(note)}</text>`);
+    }
+    const totalHeight = Math.ceil(y + EXPORT_PADDING);
+    const inner = svg.replace(/^\s*<\?xml[^>]*\?>\s*/, '');
+    return {
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${total}" height="${totalHeight}" viewBox="0 0 ${total} ${totalHeight}">`
+            + `<rect width="${total}" height="${totalHeight}" fill="${EXPORT_BACKGROUND}"/>${inner}`
+            + `<g font-family="${LEGEND_FONT}">${lines.join('')}</g></svg>`,
+        width: total, height: totalHeight,
+    };
+}
+
+/** The capture with a legend below it, as a data URL again. */
+function legendDataUrl(dataUrl: string, width: number, height: number, legend: ExportLegend): { dataUrl: string; width: number; height: number } {
+    const comma = dataUrl.indexOf(',');
+    const head = dataUrl.slice(0, comma);
+    const body = dataUrl.slice(comma + 1);
+    const svg = head.endsWith(';base64') ? atob(body) : decodeURIComponent(body);
+    const composed = withLegend(svg, width, height, legend);
+    return { dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(composed.svg)}`, width: composed.width, height: composed.height };
+}
+
 /** Draw an SVG data URL onto a raster canvas at `scale`. */
 export async function rasterize(dataUrl: string, width: number, height: number, scale: number): Promise<HTMLCanvasElement> {
     const image = new Image();
@@ -167,9 +238,11 @@ export async function exportDiagram(
     container: HTMLElement,
     format: DiagramExportFormat,
     diagramName?: string,
+    legend?: ExportLegend,
 ): Promise<void> {
     const filename = exportFileName(diagramName, format);
-    const { dataUrl, width, height } = await captureSvgDataUrl(container);
+    const captured = await captureSvgDataUrl(container);
+    const { dataUrl, width, height } = legend ? legendDataUrl(captured.dataUrl, captured.width, captured.height, legend) : captured;
 
     if (format === 'svg') {
         triggerDownload(dataUrl, filename);

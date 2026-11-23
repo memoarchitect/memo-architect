@@ -10,7 +10,8 @@
 // A selected box can be given a part of the layer's kinds, declared in the box
 // (where Place under writes), can be shown with only what it connects to,
 // across levels, and can have a rough connection made precise: ports, an
-// interface and the binds that reach inside. Placing a part that sits outside the tree is the fix its open
+// interface and the binds that reach inside. The drawing can be narrowed to the
+// parts of one kind, or holding one value, and what holds them. Placing a part that sits outside the tree is the fix its open
 // item offers. Anything else that changes the architecture is the Edit page.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -19,7 +20,7 @@ import type { MemoModelDTO, RelationshipDefinitionDTO } from '@memoarchitect/too
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { ElementChip } from '../components/ElementChip';
-import { addableKinds, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, proposedConnections, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, roughConnections, systemParts, type NestingLayer, type OpenRule, type PlacementNode, type RoughConnection } from '../lib/layer-read-view';
+import { addableKinds, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, partFilters, proposedConnections, shownOnly, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, roughConnections, systemParts, type NestingLayer, type OpenRule, type PlacementNode, type RoughConnection } from '../lib/layer-read-view';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { connectorLabelText } from './templates/interconnection-view';
 import type { GuideLayer } from '../lib/pathways';
@@ -77,6 +78,11 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const selected = selectedId && tree?.parts.some(part => part.id === selectedId) ? model.elements[selectedId] : undefined;
     const acrossLevels = useMemo(() => across && tree && selected ? connectionsAcrossLevels(model, tree, selected.id) : undefined,
         [across, tree, selected, model]);
+    // What the drawing can be narrowed to, and the one chosen: view state, never written.
+    const filters = useMemo(() => tree && !placement ? partFilters(model, tree) : [], [model, tree, placement]);
+    const [onlyId, setOnlyId] = useState('');
+    const only = acrossLevels ? undefined : filters.find(filter => filter.id === onlyId);
+    const onlyIds = useMemo(() => only && tree ? shownOnly(model, tree, only.partIds) : undefined, [only, tree, model]);
     const addable = useMemo(() => selected && canWrite && !placement ? addableKinds(model, selected, tab.kinds) : [],
         [selected, canWrite, placement, model, tab.kinds]);
     const [adding, setAdding] = useState(false);
@@ -103,7 +109,13 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         return end ? owner ? `${owner.name}.${end.name}` : end.name : id;
     };
     // Connections across levels draw on a canvas of their own, fully open, so the whole layer's folding is kept.
-    const canvasId = acrossLevels && selected ? `${viewId}:across:${selected.id}` : viewId;
+    const canvasId = acrossLevels && selected ? `${viewId}:across:${selected.id}` : only ? `${viewId}:only:${only.id}` : viewId;
+    // What an exported file says beside its legend: what the tags count, and what the drawing is narrowed to.
+    const exportNotes = useMemo(() => [
+        ...(badges?.size ? ['A tag on a box counts what another layer allocates to it, or what it allocates to.'] : []),
+        ...(acrossLevels && selected ? [`Only ${selected.name}, what it connects to and what holds them.`] : []),
+        ...(only ? [`Only the parts matching "${only.label}", and what holds them.`] : []),
+    ], [badges, acrossLevels, selected, only]);
     const allOpen = useMemo(() => ({ depth: Math.max(deepest, 1) }), [deepest, selectedId]);
     const relationshipsById = useMemo(() => new Map(model.relationships.map(relationship => [relationship.id, relationship])), [model]);
 
@@ -274,7 +286,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         </header>
         {tabs.length > 1 && <div role="tablist" aria-label={`${layer.label} trees`} className="pathway-operational-tabs layer-read-tabs">
             {tabs.map((candidate, index) => <button type="button" role="tab" key={candidate.kind ?? index} aria-selected={candidate === tab}
-                onClick={() => { setTabIndex(index); setMessage(undefined); setLine(undefined); setSelectedId(undefined); setAcross(false); }}>{candidate.label}</button>)}
+                onClick={() => { setTabIndex(index); setMessage(undefined); setLine(undefined); setSelectedId(undefined); setAcross(false); setOnlyId(''); }}>{candidate.label}</button>)}
         </div>}
         <section aria-label="Open items" className="layer-read-open">
             <h2>{open === 0 ? 'No open items' : `${open} open ${open === 1 ? 'item' : 'items'}`}</h2>
@@ -290,16 +302,24 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
             ? <ul aria-label={`${layer.label} placement`} className="layer-place-tree layer-place-root">{placement.map(placementItem)}</ul>
             : <p className="layer-read-empty">Nothing of {systemName} is deployed or built yet. Add it on the Edit page.</p>
         : tree && (tree.parts.length > 1 || tab.kind) ? <>
-        {deepest > 1 && <div role="group" aria-label="Depth" className="layer-read-depth">
-            <span>Open to</span>
-            {Array.from({ length: deepest }, (_, index) => index + 1).map(level => <button type="button" key={level}
-                aria-pressed={Math.min(opened.depth, deepest) === level} onClick={() => setOpened({ depth: level })}>{level === deepest ? 'All' : `Level ${level}`}</button>)}
+        {(deepest > 1 || filters.length > 0) && <div className="layer-read-depth">
+            {deepest > 1 && !only && <div role="group" aria-label="Depth" className="layer-read-depth">
+                <span>Open to</span>
+                {Array.from({ length: deepest }, (_, index) => index + 1).map(level => <button type="button" key={level}
+                    aria-pressed={Math.min(opened.depth, deepest) === level} onClick={() => setOpened({ depth: level })}>{level === deepest ? 'All' : `Level ${level}`}</button>)}
+            </div>}
+            {filters.length > 0 && <label className="layer-read-only">Show only{' '}
+                <select value={only?.id ?? ''} onChange={event => { setOnlyId(event.target.value); setAcross(false); setLine(undefined); }}>
+                    <option value="">Everything</option>
+                    {filters.map(filter => <option key={filter.id} value={filter.id}>{filter.label} ({filter.partIds.length})</option>)}
+                </select>
+            </label>}
         </div>}
         {selected && <section aria-label="Selected part" className="layer-read-selected">
             <ElementChip model={model} element={selected} onClick={() => inspectElement(selected.id)} />
             {addable.map(kind => <button type="button" key={kind.name} className="pathway-button" disabled={adding}
                 onClick={() => void addInside(kind)}>+ {kind.label}</button>)}
-            <button type="button" className="pathway-button" aria-pressed={across} onClick={() => { setAcross(value => !value); setLine(undefined); }}>
+            <button type="button" className="pathway-button" aria-pressed={across} onClick={() => { setAcross(value => !value); setOnlyId(''); setLine(undefined); }}>
                 {across ? 'Back to the whole layer' : 'Show connections across levels'}</button>
             {acrossLevels && <span className="layer-read-selected-note">{acrossLevels.neighbours.length === 0
                 ? `Nothing in this layer connects to ${selected.name}.`
@@ -330,12 +350,13 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                 <DiagramEmbedContext.Provider value={{
                     diagramId: canvasId, readOnly: true,
                     previewDiagram: {
-                        id: canvasId, name: acrossLevels && selected ? `${selected.name} · connections across levels` : `${systemName} · ${family ? tab.label : layer.label}`,
+                        id: canvasId, name: acrossLevels && selected ? `${selected.name} · connections across levels`
+                            : `${systemName} · ${family ? tab.label : layer.label}${only ? ` · ${only.label}` : ''}`,
                         diagramType: 'ibd', viewKind: 'interconnection', viewpointId: '__model', auto: true,
                         properties: { autoPopulate: 'false', portDisplay: 'none', connectionDisplay: 'summary' },
-                        elementIds: acrossLevels?.elementIds ?? tree.elementIds,
+                        elementIds: acrossLevels?.elementIds ?? onlyIds ?? tree.elementIds,
                     },
-                    nodeBadges: badges, openToDepth: acrossLevels ? allOpen : opened,
+                    nodeBadges: badges, openToDepth: acrossLevels || onlyIds ? allOpen : opened, exportNotes,
                     onExplore: explore,
                 }}><DiagramCanvas key={canvasId} /></DiagramEmbedContext.Provider>
             </Suspense>

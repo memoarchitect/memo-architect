@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
-import { addableKinds, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, proposedConnections, roughConnections, crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
+import { addableKinds, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, partFilters, proposedConnections, roughConnections, shownOnly, crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
 import { bundleMembers, connectorLabelText, foldedAtDepth, shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
@@ -226,6 +226,35 @@ describe('making a connection precise', () => {
         const source = connected();
         expect(innerParts(source, tree(source), 'p::PumpSystem::safety').map(part => part.id)).toEqual(['p::PumpSystem::safety::arbiter']);
         expect(innerParts(source, tree(source), 'p::PumpSystem::delivery')).toEqual([]);
+    });
+});
+
+describe('showing only what matches', () => {
+    const source = () => {
+        const base = model();
+        base.registries!.kinds.push({ name: 'Subsystem', label: 'Subsystem', layer: 'logical', construct: 'part def', superType: 'LogicalComponent' } as never);
+        base.elements['p::PumpSystem::safety'] = { ...base.elements['p::PumpSystem::safety'], kind: 'Subsystem', attributes: { safetyClass: 'SafetyClassKind::C', safetyRelevant: 'true' } };
+        base.elements['p::PumpSystem::safety::arbiter'] = { ...base.elements['p::PumpSystem::safety::arbiter'], attributes: { safetyClass: 'SafetyClassKind::C', note: 'free text' } };
+        base.elements['p::PumpSystem::delivery'] = { ...base.elements['p::PumpSystem::delivery'], attributes: { safetyClass: 'SafetyClassKind::B' } };
+        return base;
+    };
+
+    it('offers each kind drawn and each value the parts hold, never one matching all or none', () => {
+        const base = source();
+        const tree = layerTree(base, 'p::pump', ['LogicalComponent'])!;
+        expect(partFilters(base, tree).map(filter => [filter.label, filter.partIds.length])).toEqual([
+            ['Subsystem', 1],
+            ['Safety class: B', 1], ['Safety class: C', 2], ['Safety relevant', 1],
+        ]);
+    });
+
+    it('draws the parts that match with what holds them, up to the frame', () => {
+        const base = source();
+        const tree = layerTree(base, 'p::pump', ['LogicalComponent'])!;
+        const classC = partFilters(base, tree).find(filter => filter.label === 'Safety class: B')!;
+        expect(shownOnly(base, tree, classC.partIds).filter(id => base.elements[id]?.construct === 'part').sort())
+            .toEqual(['p::PumpSystem', 'p::PumpSystem::delivery']);
+        expect(shownOnly(base, tree, ['p::PumpSystem::safety::arbiter'])).toContain('p::PumpSystem::safety');
     });
 });
 
