@@ -123,22 +123,8 @@ export function childKindOptions(
     return offered.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
 }
 
-/**
- * The name a new usage declares, in lowerCamelCase, from what the user typed. The label keeps what they typed;
- * this is only the identifier. Undefined when the text holds nothing a name can be made from.
- */
-export function declaredNameFor(label: string, isTaken: (name: string) => boolean): string | undefined {
-    const words = label.match(/[A-Za-z0-9]+/g);
-    if (!words) return undefined;
-    const joined = words.map((word, index) => (index === 0
-        ? word.charAt(0).toLowerCase() + word.slice(1)
-        : word.charAt(0).toUpperCase() + word.slice(1))).join('');
-    const base = /^[0-9]/.test(joined) ? `n${joined}` : joined;
-    if (!isTaken(base)) return base;
-    let suffix = 2;
-    while (isTaken(`${base}${suffix}`)) suffix += 1;
-    return `${base}${suffix}`;
-}
+/** The name a new usage declares from what the user typed: memo-tools' one label-to-name function. */
+export { usageNameFor as declaredNameFor } from '@memoarchitect/tools/browser';
 
 /** Where a new row goes when it is not added under a particular row. */
 export function viewInsertionPoint(tree: CompositionTree, model: MemoModelDTO): { parent?: MemoElement; packageName?: string; file?: string } {

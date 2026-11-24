@@ -6,6 +6,9 @@
 // the degraded model in this state, so the canvas behind this is the last one
 // that compiled — still readable, still navigable.
 //
+// It says in words what is wrong and that edits are held, and opens its list once when the source breaks:
+// otherwise the canvas reads as current while nothing the person does is saved.
+//
 // It is a BADGE, not a panel. Dumping the diagnostics inline put a wall of
 // monospace file:line:column over the diagram the user was trying to read, and
 // covered the thing they needed in order to fix it. The badge says one thing —
@@ -16,7 +19,7 @@
 // the user to stop. Fixing the file clears it.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useModelStore } from '../store/model-store';
 
 const MAX_LISTED = 20;
@@ -24,6 +27,9 @@ const MAX_LISTED = 20;
 export function StaleSceneNotice() {
     const sourceCoherence = useModelStore(s => s.sourceCoherence);
     const [expanded, setExpanded] = useState(false);
+    // Opened once when the source stops compiling, so the first sign of it says why; closed again by a click.
+    const broken = Boolean(sourceCoherence);
+    useEffect(() => { setExpanded(broken); }, [broken]);
     if (!sourceCoherence) return null;
 
     const { files, diagnostics, lastGoodRevision } = sourceCoherence;
@@ -31,7 +37,7 @@ export function StaleSceneNotice() {
     const overflow = diagnostics.length - shown.length;
     const count = diagnostics.length || files.length;
 
-    const label = `${count} source ${count === 1 ? 'error' : 'errors'} — showing the last model that compiled`;
+    const label = `${count} source ${count === 1 ? 'error' : 'errors'} — showing the last model that compiled; edits are held`;
 
     return (
         <div
@@ -105,7 +111,7 @@ export function StaleSceneNotice() {
                     <path d="M12 7v6" stroke="#FCA5A5" strokeWidth="2" strokeLinecap="round" />
                     <circle cx="12" cy="16.5" r="1.1" fill="#FCA5A5" />
                 </svg>
-                {count}
+                {label}
             </button>
         </div>
     );

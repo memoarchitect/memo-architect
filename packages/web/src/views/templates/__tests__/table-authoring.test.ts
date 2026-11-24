@@ -162,6 +162,8 @@ describe('declaredNameFor', () => {
     it('does not start a name with a digit, and refuses text with nothing to name from', () => {
         expect(declaredNameFor('2nd stage', () => false)).toBe('n2ndStage');
         expect(declaredNameFor('—', () => false)).toBeUndefined();
+        expect(declaredNameFor('RTOS', () => false)).toBe('rtos');
+        expect(declaredNameFor('Pick and place a workpiece', () => false)).toBe('pickAndPlaceAWorkpiece');
     });
 });
 
