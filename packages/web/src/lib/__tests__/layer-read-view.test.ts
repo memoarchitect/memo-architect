@@ -101,10 +101,11 @@ describe('a selected box', () => {
         const source = model();
         const inner = element('p::PumpSystem::safety::arbiter::in', 'DataPort', { construct: 'port', owner: 'p::PumpSystem::safety::arbiter' });
         source.elements[inner.id] = inner;
-        source.registries!.relationships.push({ name: 'Binding', nativeKeyword: 'bind' } as never);
+        // As the registry and the builder spell it: the language-native entry `bind`, and relationships of type `bind`.
+        source.registries!.relationships.push({ name: 'bind', nativeKeyword: 'bind', sysmlName: 'BindingConnector' } as never);
         source.relationships.push(...[
             { id: 'r2', type: 'logicalConnector', sourceId: 'p::PumpSystem::delivery', targetId: 'p::PumpSystem::safety::port' },
-            { id: 'b1', type: 'binding', sourceId: 'p::PumpSystem::safety::port', targetId: inner.id },
+            { id: 'b1', type: 'bind', sourceId: 'p::PumpSystem::safety::port', targetId: inner.id },
         ] as unknown as MemoModelDTO['relationships']);
         const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
         const delivery = connectionsAcrossLevels(source, tree, 'p::PumpSystem::delivery');

@@ -57,6 +57,13 @@ describe('the sidebar', () => {
         expect(buttons('Architecture')).toHaveLength(1);
     });
 
+    it('names every button: by its text, an aria-label or a title', async () => {
+        await render(); await click('Functional');
+        const unnamed = [...sidebar().querySelectorAll('button')].filter(button =>
+            !button.textContent?.replace(/[▾▸]/g, '').trim() && !button.getAttribute('aria-label')?.trim() && !button.getAttribute('title')?.trim());
+        expect(unnamed.map(button => button.outerHTML)).toEqual([]);
+    });
+
     it('opens a layer, lists its pages and opens one in the address', async () => {
         await render(); await click('Functional');
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerFunctional' });
