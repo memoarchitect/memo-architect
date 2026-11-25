@@ -1,3 +1,4 @@
+import { withArticle } from '../lib/ontology-labels';
 import { Link, useNavigate } from 'react-router-dom';
 import { diagramUrl } from '../router';
 import { actionMembers, useCaseMembers } from '../lib/operational-presentation';
@@ -123,7 +124,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
             if (entry?.createCase && level === 'operational' && !workspace) return;
             previousSelectionScope.current = { workspace, taskId };
             if (entry?.artifactId) choose(entry.artifactId);
-            if (entry?.createCase && canWrite) begin('use-case', `Add a ${level} use case`);
+            if (entry?.createCase && canWrite) begin('use-case', `Add ${withArticle(`${level} use case`)}`);
             return;
         }
         previousSelectionScope.current = { workspace, taskId };
@@ -174,7 +175,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         const context: Partial<OperationalWriteContext> = op === 'workflow' ? { useCaseId: selected!.id } : op === 'scenario' ? { workflowId: selected!.id }
             : op === 'step' ? selectedRole === 'scenario' ? { scenarioId: selected!.id } : { parentStepId: selected!.id }
             : op === 'use-case' && selectedRole === 'case' ? { useCaseId: selected!.id } : {};
-        begin(op, op === 'context' ? 'Add a clinical subject' : op === 'use-case' ? `Add a ${level} use case` : op === 'workflow' ? 'Add a workflow for this goal' : op === 'scenario' ? 'Add a scenario to this workflow' : selectedRole === 'step' ? 'Decompose this step' : 'Add a scenario step', context);
+        begin(op, op === 'context' ? 'Add a clinical subject' : op === 'use-case' ? `Add ${withArticle(`${level} use case`)}` : op === 'workflow' ? 'Add a workflow for this goal' : op === 'scenario' ? 'Add a scenario to this workflow' : selectedRole === 'step' ? 'Decompose this step' : 'Add a scenario step', context);
     };
     const selectedAncestors: string[] = []; let ancestor = selectedId; const ancestorSeen = new Set<string>();
     while (ancestor && !ancestorSeen.has(ancestor)) { ancestorSeen.add(ancestor); selectedAncestors.push(ancestor); const element: Element | undefined = model.elements[ancestor]; ancestor = element?.owner ?? element?.parentAction; }
@@ -205,7 +206,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         openingVisual.current = visualKey; openDiagram(visualSubject);
     }, [presentation, visualKey, busy, canWrite]);
     const changeCategory = (next: Category) => { setCategory(next); setSelectedId(undefined); setAction(undefined); setFilter(''); setNotice(''); };
-    const addTyped = () => { setSelectedId(undefined); begin(category === 'case' ? 'use-case' : category, `Add a ${level} ${category === 'case' ? 'use case' : category}`); };
+    const addTyped = () => { setSelectedId(undefined); begin(category === 'case' ? 'use-case' : category, `Add ${withArticle(`${level} ${category === 'case' ? 'use case' : category}`)}`); };
     const needsReview = (id: string) => {
         const elementRole = role(id); const children = hierarchy.children.get(id) ?? [];
         if (elementRole === 'case') return !children.some(child => role(child) === 'workflow');
@@ -624,7 +625,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                 </>}
             </section>);
     const visibleItems = typed.filter(element => (!filter || element.name.toLowerCase().includes(filter.toLowerCase())) && (presentation === 'overview' || !review || needsReview(element.id)));
-    const catalog = presentation === 'hierarchy' ? (<section aria-label="Operational hierarchy" style={card}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h2 style={heading}>Goals and paths</h2><button style={button} disabled={!newWrite} onClick={() => { setSelectedId(undefined); begin('use-case', `Add a ${level} use case`); }}>+ Use case</button></div>
+    const catalog = presentation === 'hierarchy' ? (<section aria-label="Operational hierarchy" style={card}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h2 style={heading}>Goals and paths</h2><button style={button} disabled={!newWrite} onClick={() => { setSelectedId(undefined); begin('use-case', `Add ${withArticle(`${level} use case`)}`); }}>+ Use case</button></div>
                 <input aria-label="Filter operational work" style={input} placeholder="Find a goal, workflow or step…" value={filter} onChange={event => setFilter(event.target.value)} /><label style={{ display: 'block', margin: '10px 0', fontSize: 14 }}><input type="checkbox" checked={review} onChange={event => setReview(event.target.checked)} /> Needs a next action</label>
                 <div style={{ maxHeight: '64vh', overflow: 'auto' }}><ul style={{ listStyle: 'none', padding: 0 }}>{hierarchy.roots.map(id => tree(id))}</ul>{!!hierarchy.unlinked.length && <><h3 style={{ marginTop: 16 }}>Unlinked workflows</h3><ul style={{ listStyle: 'none', padding: 0 }}>{hierarchy.unlinked.map(id => tree(id))}</ul></>}{!!hierarchy.unplaced.length && <><h3 style={{ marginTop: 16 }}>Scenarios needing a workflow</h3><p style={muted}>These existing scenarios have no owning workflow. Their clinical or system level may be unresolved.</p><ul style={{ listStyle: 'none', padding: 0 }}>{hierarchy.unplaced.map(id => tree(id))}</ul></>}</div>
                 {!hierarchy.roots.length && !hierarchy.unlinked.length && !hierarchy.unplaced.length && <p style={muted}>Start with a goal. Add its workflow, then nominal and alternate scenario paths.</p>}
@@ -633,7 +634,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         {!pageScenario && (!selected || presentation !== 'overview') && <header className="pathway-header">
             <div><h1>{levelLabel} {presentation === 'overview' ? 'use cases' : typeLabel}</h1><p>{level === 'clinical' ? 'Clinical baseline · independent of the selected product' : root ? root.name : 'Choose a system to add or connect work'}</p></div>
             <button type="button" className="pathway-button pathway-button--primary" disabled={!newWrite} onClick={presentation === 'overview' ? () => {
-                backToUseCases(); begin('use-case', `Add a ${level} use case`);
+                backToUseCases(); begin('use-case', `Add ${withArticle(`${level} use case`)}`);
             } : addTyped}>{ControlIcon.plus} Add {presentation === 'overview' || category === 'case' ? 'use case' : category}</button>
         </header>}
         {notice && !pageScenario && <p role="status" style={muted}>{notice}</p>}
@@ -872,7 +873,7 @@ function OperationalForm({ action, model, level, levelTask, workspace, disabled,
         {needsParent && <label>{action.operation === 'workflow' ? 'Use case' : 'Workflow'}<select aria-label="Parent work" required style={input} value={parentId} onChange={event => setParentId(event.target.value)}><option value="">Choose a {action.operation === 'workflow' ? 'use case' : 'workflow'}…</option>{parents.map(parent => <option key={parent.id} value={parent.id}>{parent.name}</option>)}</select>{!parents.length && <p style={muted}>Add a {action.operation === 'workflow' ? 'use case' : 'workflow'} first, then return here.</p>}</label>}
         {action.operation === 'scenario' && <label>Path<select aria-label="Scenario path" style={input} value={kind} onChange={event => setKind(event.target.value as 'nominal' | 'alternate')}><option value="nominal">Nominal</option><option value="alternate">Alternate / recovery</option></select></label>}
         {action.operation !== 'use-case' && keys.map(key => <label key={key}>{fieldLabel(key)}<textarea style={input} rows={2} value={fields[key] ?? ''} onChange={event => setFields({ ...fields, [key]: event.target.value })} /></label>)}
-        {!create && <><label>{action.operation === 'performer' ? 'Performer' : action.operation === 'realize-flow' ? 'Functional flow' : action.operation === 'perform-function' ? 'System function' : action.operation === 'refine' ? action.counterpartWorkspace ? 'Operational work' : 'Clinical work' : action.operation === 'link-workflow' || action.operation === 'include' ? 'Use case' : action.operation === 'actor' ? 'Actor' : 'Existing work'}<select aria-label="Connect existing work" required style={input} value={choice} onChange={event => setChoice(event.target.value)}><option value="">Choose existing work…</option>{action.options?.map(element => <option key={element.id} value={element.id}>{element.name}{model.elements[element.owner ?? element.parentAction ?? ''] ? ` · ${model.elements[element.owner ?? element.parentAction ?? ''].name}` : ''}</option>)}</select></label>{!action.options?.length && <p style={muted}>No matching work exists yet. Add it in its own task, then connect it here.</p>}</>}
+        {!create && <><label>{action.operation === 'performer' ? 'Performer' : action.operation === 'realize-flow' ? 'Functional flow' : action.operation === 'perform-function' ? 'System function' : action.operation === 'refine' ? action.counterpartWorkspace ? 'Operational work' : 'Clinical work' : action.operation === 'link-workflow' || action.operation === 'include' ? 'Use case' : action.operation === 'actor' ? 'Actor' : 'Existing work'}<select aria-label="Connect existing work" required style={input} value={choice} onChange={event => setChoice(event.target.value)}><option value="">{action.operation === 'actor' ? 'Choose an actor…' : action.operation === 'performer' ? 'Choose a performer…' : 'Choose existing work…'}</option>{action.options?.map(element => <option key={element.id} value={element.id}>{element.name}{model.elements[element.owner ?? element.parentAction ?? ''] ? ` · ${model.elements[element.owner ?? element.parentAction ?? ''].name}` : ''}</option>)}</select></label>{!action.options?.length && <p style={muted}>No matching work exists yet. Add it in its own task, then connect it here.</p>}</>}
         {action.operation === 'realize-flow' && <p style={muted}>The flow realizes the selected operational work. Its functions remain canonical system functions; existing activity-to-function links are retained.</p>}
         {home && (!action.counterpartWorkspace || choice) && <p style={muted}>Primary save location <code>{home.file}</code> · {home.package}{additionalSource && <> and <code>{additionalSource}</code></>}</p>}
         <div style={{ display: 'flex', gap: 8 }}><button style={button} disabled={disabled || !home || needsParent && !parentId || (create ? !name.trim() || action.operation === 'use-case' && !subject : !choice)}>{create ? 'Create' : 'Connect'}</button><button type="button" style={button} onClick={onCancel}>Cancel</button></div>

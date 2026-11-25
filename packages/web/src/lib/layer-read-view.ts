@@ -304,13 +304,44 @@ export function connectionsAcrossLevels(model: MemoModelDTO, tree: LayerTree, pa
     };
     const neighbours = new Set<string>();
     const nesting = new Set(relationshipsOfType(model, 'composes'));
+    // A boundary port bound to a port inside its part hands the connection on: the neighbour is the inner part.
+    const bindType = toModelType(model.registries?.relationships.find(definition => definition.nativeKeyword === 'bind')?.name ?? 'bind');
+    const bound = new Map<string, string[]>();
+    for (const relationship of model.relationships) {
+        if (toModelType(relationship.type) !== bindType) continue;
+        bound.set(relationship.sourceId, [...bound.get(relationship.sourceId) ?? [], relationship.targetId]);
+        bound.set(relationship.targetId, [...bound.get(relationship.targetId) ?? [], relationship.sourceId]);
+    }
+    const inside = (id: string, ancestor: string) => {
+        for (let at = tree.parentOf.get(id); at; at = tree.parentOf.get(at)) if (at === ancestor) return true;
+        return false;
+    };
+    /** The innermost parts a connection reaching `endId` goes on to through binds, or that end's own part. */
+    const reached = (endId: string, part: string): string[] => {
+        const found = new Set<string>();
+        const seen = new Set([endId]);
+        for (let frontier = [endId]; frontier.length > 0;) {
+            const next: string[] = [];
+            for (const port of frontier) for (const other of bound.get(port) ?? []) {
+                if (seen.has(other)) continue;
+                seen.add(other);
+                const owner = partOf(other);
+                if (!owner || !inside(owner, part)) continue;
+                found.add(owner);
+                next.push(other);
+            }
+            frontier = next;
+        }
+        const innermost = [...found].filter(owner => ![...found].some(other => other !== owner && inside(other, owner)));
+        return innermost.length > 0 ? innermost : [part];
+    };
     for (const relationship of model.relationships) {
         if (nesting.has(relationship)) continue;
         const source = partOf(relationship.sourceId);
         const target = partOf(relationship.targetId);
         if (!source || !target || source === target) continue;
-        if (source === partId) neighbours.add(target);
-        else if (target === partId) neighbours.add(source);
+        if (source === partId) for (const part of reached(relationship.targetId, target)) neighbours.add(part);
+        else if (target === partId) for (const part of reached(relationship.sourceId, source)) neighbours.add(part);
     }
     const shown = new Set<string>();
     for (const start of [partId, ...neighbours]) {
@@ -566,7 +597,9 @@ export function partFilters(model: MemoModelDTO, tree: LayerTree): PartFilter[] 
     const kinds = [...new Set(parts.map(part => part.kind))]
         .map(kind => ({
             id: `kind:${kind}`, label: typeLabel(model, kind),
-            partIds: parts.filter(part => kindConformsTo(part.kind, kind, registry)).map(part => part.id),
+            // The kind a box is drawn as, not every kind it conforms to: a supertype's filter would match its
+            // subtypes' boxes too, so on a layer whose parts all conform to one kind that kind was never offered.
+            partIds: parts.filter(part => part.kind === kind).map(part => part.id),
         }))
         .filter(offered)
         .sort((a, b) => a.label.localeCompare(b.label));

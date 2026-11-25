@@ -19,6 +19,7 @@ import { relationshipsOfType } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { enumChoices } from '../lib/enum-attribute';
 import * as elementColors from '../lib/element-colors';
+import { shownAttributes } from '../lib/shown-attributes';
 
 /** This panel is the compact rendering of the same profile as ElementDetailView. */
 const PANEL_DENSITY: Density = 'panel';
@@ -302,7 +303,7 @@ function ElementProperties() {
         ...( (element as any).uuid ? [['uuid', (element as any).uuid]] : []),
         ['kind', element.kind],
         ['layer', element.layer],
-        ...Object.entries(element.attributes).filter(([k]) => k !== 'name' && k !== 'id' && !appearanceKeys.has(k) && k !== 'description' && k !== 'shortDescription')
+        ...shownAttributes(element).filter(([k]) => k !== 'name' && k !== 'id' && !appearanceKeys.has(k) && k !== 'description' && k !== 'shortDescription')
     ];
     const appearanceAttrs = Object.entries(element.attributes).filter(([k]) => appearanceKeys.has(k));
 

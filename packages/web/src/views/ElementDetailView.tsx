@@ -33,6 +33,7 @@ import { fieldEditability } from '../components/element-profile/editability';
 import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
+import { shownAttributes } from '../lib/shown-attributes';
 
 const DENSITY = 'page' as const;
 
@@ -273,7 +274,7 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
 
     // Name and id already live in the profile header. Repeating them as giant
     // locked attribute fields wastes space and makes the section look broken.
-    const attributes = Object.entries(element.attributes)
+    const attributes = shownAttributes(element)
         .filter(([key]) => key !== 'id' && key !== 'name');
     const isScenario = SCENARIO_KINDS.has(element.kind);
 

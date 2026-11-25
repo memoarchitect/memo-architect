@@ -53,3 +53,16 @@ export function typeLabel(model: Model, type: string): string {
     }
     return map.get(name) ?? name;
 }
+
+/** A label inside a sentence: lower case, except the words written as acronyms ("SOUP software module"). */
+export function inSentence(label: string): string {
+    return label.split(' ').map(word => /^[A-Z0-9]{2,}$/.test(word) ? word : word.toLowerCase()).join(' ');
+}
+
+/** "a" or "an" before a phrase, by how its first word is said: an acronym by its letter names ("an FMEA", "a SOUP"). */
+export function withArticle(phrase: string): string {
+    const word = phrase.split(' ')[0] ?? '';
+    const vowelSound = /^[A-Z0-9]{2,}$/.test(word) ? /^[AEFHILMNORSX8]/.test(word) && !/^(SOUP|SAM|LED)/.test(word)
+        : /^[aeio]/i.test(word) || /^u(?!s|ni|ti|r)/i.test(word);
+    return `${vowelSound ? 'an' : 'a'} ${phrase}`;
+}

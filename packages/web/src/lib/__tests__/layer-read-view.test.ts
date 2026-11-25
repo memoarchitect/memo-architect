@@ -97,6 +97,22 @@ describe('a selected box', () => {
             .toEqual(['p::PumpSystem::safety', 'p::PumpSystem::safety::arbiter']);
     });
 
+    it('follows a boundary port\'s bind to the part inside that the connection reaches', () => {
+        const source = model();
+        const inner = element('p::PumpSystem::safety::arbiter::in', 'DataPort', { construct: 'port', owner: 'p::PumpSystem::safety::arbiter' });
+        source.elements[inner.id] = inner;
+        source.registries!.relationships.push({ name: 'Binding', nativeKeyword: 'bind' } as never);
+        source.relationships.push(...[
+            { id: 'r2', type: 'logicalConnector', sourceId: 'p::PumpSystem::delivery', targetId: 'p::PumpSystem::safety::port' },
+            { id: 'b1', type: 'binding', sourceId: 'p::PumpSystem::safety::port', targetId: inner.id },
+        ] as unknown as MemoModelDTO['relationships']);
+        const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
+        const delivery = connectionsAcrossLevels(source, tree, 'p::PumpSystem::delivery');
+        expect(delivery.neighbours).toEqual(['p::PumpSystem::safety::arbiter']);
+        // What holds the inner part is drawn around it.
+        expect(delivery.elementIds).toContain('p::PumpSystem::safety');
+    });
+
     it('shows only itself and what holds it when nothing connects to it', () => {
         const source = model();
         const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
@@ -242,8 +258,9 @@ describe('showing only what matches', () => {
     it('offers each kind drawn and each value the parts hold, never one matching all or none', () => {
         const base = source();
         const tree = layerTree(base, 'p::pump', ['LogicalComponent'])!;
+        // Logical component is offered beside Subsystem although a Subsystem is a logical component.
         expect(partFilters(base, tree).map(filter => [filter.label, filter.partIds.length])).toEqual([
-            ['Subsystem', 1],
+            ['Logical component', 2], ['Subsystem', 1],
             ['Safety class: B', 1], ['Safety class: C', 2], ['Safety relevant', 1],
         ]);
     });

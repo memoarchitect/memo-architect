@@ -24,7 +24,7 @@ import { ElementChip } from '../components/ElementChip';
 import { addableKinds, changeMarks, layerInterfaceOptions, projectDefinitions, siblingParts, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, partFilters, proposedConnections, shownOnly, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, roughConnections, systemParts, type NestingLayer, type OpenRule, type PlacementNode, type ChangeReport, type RoughConnection } from '../lib/layer-read-view';
 import { requestImpact } from '../store/ws-client';
 import type { DiagramBadge } from './templates/interconnection-view';
-import { ontologyLabel } from '../lib/ontology-labels';
+import { inSentence, ontologyLabel, withArticle } from '../lib/ontology-labels';
 import { connectorLabelText } from './templates/interconnection-view';
 import type { GuideLayer } from '../lib/pathways';
 import { promptDialog } from '../components/AppDialogs';
@@ -204,7 +204,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const addInside = async (kind: (typeof addable)[number]) => {
         if (!selected) return;
         const label = (await promptDialog({
-            title: `Add ${kind.label.toLowerCase()} to ${selected.name}`, label: 'Name', confirmLabel: 'Add',
+            title: `Add ${withArticle(inSentence(kind.label))} to ${selected.name}`, label: 'Name', confirmLabel: 'Add',
             message: `Declared as ${kind.label} inside ${selected.name}.`,
         }))?.trim();
         if (!label) return;

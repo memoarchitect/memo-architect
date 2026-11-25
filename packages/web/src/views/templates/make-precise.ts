@@ -10,7 +10,7 @@
 // here first, its ends narrowing the ontology interface's ends to the port def.
 // Each write waits for the rebuilt model, since the next one names what the last
 // declared. There is no transaction: a failure stops, and the answer says what
-// was written and what was not. Once the interface is written, the rough
+// was written and what was not; a retry takes up the unconnected ports it left. Once the interface is written, the rough
 // connection it replaces is deleted.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -20,7 +20,7 @@ import type { InterfaceOption, PortChoice } from '../../lib/layer-read-view';
 import { declareInPart } from './declare-in-part';
 import { declaredNameFor } from './table-authoring';
 import { awaitSavedElement } from '../../store/await-element';
-import { definitionNameFor, type MemoElement } from '@memoarchitect/tools/browser';
+import { definitionNameFor, relationshipsOfType, type MemoElement, type MemoModelDTO } from '@memoarchitect/tools/browser';
 
 /** A project definition to type by: one the model has, by id, or a new one named here. */
 export type DefinitionChoice = { id: string } | { newLabel: string };
@@ -50,6 +50,23 @@ export interface MakePreciseOutcome {
     error?: string;
 }
 
+/**
+ * The port a refused Make precise left on `partId` for this connection: declared with the name this one would get,
+ * of the same type and side, and connected to nothing. Undefined when there is none, so a new one is declared.
+ */
+export function reusablePort(model: MemoModelDTO, partId: string, label: string, direction: 'in' | 'out', choice: PortChoice): string | undefined {
+    const shortName = declaredNameFor(label, () => false);
+    const port = shortName ? model.elements[`${partId}::${shortName}`] : undefined;
+    if (!port || port.construct !== 'port') return undefined;
+    const typeName = (port.portSpec?.type ?? '').split('::').pop();
+    if (typeName !== choice.kind.name.split('::').pop()) return undefined;
+    if (Boolean(port.portSpec?.isConjugated) !== Boolean(choice.conjugated)) return undefined;
+    if (!choice.conjugated && port.portSpec?.direction && port.portSpec.direction !== direction) return undefined;
+    // Ownership is not a connection: a port is the target of its part's `composes`.
+    const owning = new Set(relationshipsOfType(model, 'composes'));
+    return model.relationships.some(rel => !owning.has(rel) && (rel.sourceId === port.id || rel.targetId === port.id)) ? undefined : port.id;
+}
+
 /** Write the ports, the interface and the binds that make one connection precise. */
 export async function makePrecise(request: MakePreciseRequest): Promise<MakePreciseOutcome> {
     const store = useModelStore.getState;
@@ -67,6 +84,12 @@ export async function makePrecise(request: MakePreciseRequest): Promise<MakePrec
     // A conjugated port says which side it is by the `~` alone, as the examples write it: MEMO reads `~` as turning a
     // stated direction round (AR-EXCH-002), so `in port p : ~Sig` would read as sending.
     const port = async (partId: string, direction: 'in' | 'out', choice: PortChoice): Promise<string> => {
+        // A refused attempt leaves its ports; the retry takes them up instead of declaring a second pair.
+        const left = reusablePort(store().model!, partId, `${request.label} ${direction}`, direction, choice);
+        if (left) {
+            written.push(`reused the ${choice.conjugated ? 'conjugated' : direction} port on ${nameOf(partId)}`);
+            return left;
+        }
         const outcome = await declareInPart(partId, 'port', `${request.label} ${direction}`, choice.kind,
             choice.conjugated ? { conjugated: true } : { direction });
         if ('error' in outcome) throw new Error(outcome.error);

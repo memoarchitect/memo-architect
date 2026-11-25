@@ -250,13 +250,13 @@ function Category({ kind, items, model, registries, onNavigate }: {
                             href="#"
                             onClick={event => { event.preventDefault(); onNavigate(link.otherId); }}
                             title={`${title} · ${link.direction === 'outgoing' ? `${label} →` : `← ${label}`}`}
-                            className={id ? 'font-mono' : undefined}
                             style={{
-                                fontSize: id ? 12 : FONT.sm, color: '#0F6FDE', textDecoration: 'none', maxWidth: '100%',
+                                fontSize: FONT.sm, color: '#0F6FDE', textDecoration: 'none', maxWidth: '100%',
                                 overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                             }}
                         >
-                            {link.direction === 'incoming' ? '← ' : ''}{id ?? title}
+                            {link.direction === 'incoming' ? '← ' : ''}
+                            {id && <span className="font-mono" style={{ fontSize: 12 }}>{id} </span>}{title}
                         </a>
                     );
                 })}

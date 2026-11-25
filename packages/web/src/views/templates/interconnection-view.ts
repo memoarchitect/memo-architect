@@ -440,6 +440,43 @@ export function inferPortRole(
 export const portSideFromRole = (role: 'in' | 'out'): 'left' | 'right' =>
     role === 'in' ? 'left' : 'right';
 
+/** Where an automatic view's previous pass put a box: relative to `parentId`, its frame (absent for a root). */
+export interface PreviousPlacement { x: number; y: number; parentId?: string }
+
+/**
+ * Places `kids` of `parentId` where the previous pass put them. Boxes placed before keep their spot; new ones go in
+ * a row below them, left to right. Undefined when none of them was placed in this frame before, or when two boxes
+ * would overlap at their current sizes (a box grew), so the caller arranges the frame afresh.
+ */
+export function placeFromPrevious(
+    kids: readonly string[],
+    parentId: string | undefined,
+    sizeOf: (id: string) => { width: number; height: number },
+    previous: ReadonlyMap<string, PreviousPlacement> | undefined,
+    origin: { left: number; top: number },
+    gap = ORPHAN_GAP,
+): Map<string, { x: number; y: number }> | undefined {
+    if (!previous) return undefined;
+    const placed = new Map<string, { x: number; y: number }>();
+    for (const id of kids) {
+        const entry = previous.get(id);
+        if (entry && entry.parentId === parentId && Number.isFinite(entry.x) && Number.isFinite(entry.y)) placed.set(id, { x: entry.x, y: entry.y });
+    }
+    if (placed.size === 0) return undefined;
+    let bottom = origin.top;
+    for (const [id, at] of placed) bottom = Math.max(bottom, at.y + sizeOf(id).height);
+    let x = origin.left;
+    for (const id of kids) {
+        if (placed.has(id)) continue;
+        placed.set(id, { x, y: bottom + gap });
+        x += sizeOf(id).width + gap;
+    }
+    const boxes = [...placed].map(([id, at]) => ({ ...at, ...sizeOf(id) }));
+    const overlaps = boxes.some((a, i) => boxes.slice(i + 1).some(b =>
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height));
+    return overlaps ? undefined : placed;
+}
+
 /**
  * Split a container's child parts into those that take part in the connector
  * layout and the "orphans" — leaf parts with no ports and no connector — which
@@ -794,6 +831,13 @@ export interface InterconnectionOptions {
      * says, so arranging and routing them first is work no one sees.
      */
     saved?: Pick<DiagramLayout, 'nodes' | 'edges'>;
+    /**
+     * Where the previous pass of an automatic view put each box, relative to its parent. A box that is still drawn
+     * in the same parent goes back there, and a new one is set below them, so a model update does not move boxes
+     * under the pointer. A frame is arranged afresh only when nothing in it was placed before, or a box grew into
+     * a neighbour.
+     */
+    previous?: ReadonlyMap<string, PreviousPlacement>;
     /**
      * `direct` when the caller routes the connectors itself once it has placed
      * its own geometry, as the canvas does. A connector the view saved no route
@@ -1234,7 +1278,7 @@ export async function computeInterconnectionLayout(
 
         // Orphans: leaf children with no ports and no connector — packed into a
         // grid rather than scattered across an inflated frame.
-        const { flowKids: elkKids, orphanKids } = partitionChildren(kids, {
+        const partitioned = partitionChildren(kids, {
             isConnected: k => connectedKids.has(k),
             hasChildParts: k => (tree.childrenMap.get(k) ?? []).some(partVisible),
             portCount: k => portsByOwner.get(k)?.length ?? 0,
@@ -1244,6 +1288,15 @@ export async function computeInterconnectionLayout(
         const childPos = new Map<string, { x: number; y: number }>();
         let contentW = 0;
         let contentBottom = 0;
+        // An automatic view puts back what its previous pass placed, so neither arranging nor the orphan grid runs.
+        const fromPrevious = placeFromPrevious(kids, partId, id => kidLayouts.get(id)!, options?.previous, { left: g.left, top: HEADER_BAND });
+        for (const [id, at] of fromPrevious ?? []) {
+            childPos.set(id, at);
+            contentW = Math.max(contentW, at.x - g.left + kidLayouts.get(id)!.width);
+            contentBottom = Math.max(contentBottom, at.y + kidLayouts.get(id)!.height);
+        }
+        const elkKids = fromPrevious ? [] : partitioned.flowKids;
+        const orphanKids = fromPrevious ? [] : partitioned.orphanKids;
 
         if (elkKids.length > 0) {
             // `rosHost` is the ROS extension's spelling; `host` is the generic
@@ -1316,7 +1369,8 @@ export async function computeInterconnectionLayout(
         // slot nearest what it is wired to — the classic Sugiyama port-ordering
         // step, run over the geometry that was actually chosen. Slots are
         // re-dealt, never invented, so no box has to grow.
-        if (elkKids.length > 0 && elkEdges.length > 0) {
+        const sweptKids = fromPrevious ? [...fromPrevious.keys()] : elkKids;
+        if (sweptKids.length > 0 && elkEdges.length > 0) {
             const contentCentre = (HEADER_BAND + Math.max(contentBottom, HEADER_BAND)) / 2;
             const ownY = new Map<string, number>(portElkY.get(partId) ?? []);
             const ownX = new Map<string, number>(portElkX.get(partId) ?? []);
@@ -1354,7 +1408,7 @@ export async function computeInterconnectionLayout(
                     record(edge.sourcePort ?? (ownPortSet.has(edge.source) ? edge.source : undefined), targetAt);
                     record(edge.targetPort ?? (ownPortSet.has(edge.target) ? edge.target : undefined), sourceAt);
                 }
-                for (const kid of elkKids) {
+                for (const kid of sweptKids) {
                     const kidLayout = kidLayouts.get(kid)!;
                     const placedY = new Map<string, number>();
                     const placedX = new Map<string, number>();
@@ -1483,7 +1537,8 @@ export async function computeInterconnectionLayout(
     // ── Position roots (context frame + external systems) with one ELK pass so
     // cross-boundary connectors run around the frame, not through it ──
     const rootPos = new Map<string, { x: number; y: number }>();
-    const savedRoots = roots.length > 1 ? savedPlacement(roots, undefined) : undefined;
+    const savedRoots = roots.length > 1 ? savedPlacement(roots, undefined)
+        ?? placeFromPrevious(roots, undefined, id => layouts.get(id)!, options?.previous, { left: 0, top: 0 }, 60) : undefined;
     if (roots.length === 1) {
         rootPos.set(roots[0], { x: 0, y: 0 });
     } else if (savedRoots) {

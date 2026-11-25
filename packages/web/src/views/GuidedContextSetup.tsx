@@ -51,6 +51,9 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
     const systemIds = new Set(['System', 'SystemOfSystems'].flatMap(kind => operationalCatalog(model, kind).map(element => element.id)));
     const forSetting = (id: string) => model.relationships.filter(edge => edge.sourceId === id
         && edge.type.toLowerCase() === 'situatedin' && model.elements[edge.targetId]);
+    // A system that holds this one, as a definition or a usage of it, is its whole, not something outside it.
+    const holds = (element: Element) => [element.id, definitionOf[element.id]].some(owner => owner
+        && targets.some(target => target.id.startsWith(`${owner}::`) || target.owner === owner));
     const choices = picker ? [
         ...new Map((picker.category === 'actor' ? ['User', 'MemoActor', 'OperationalEntity']
             : picker.category === 'system' ? ['System', 'SystemOfSystems']
@@ -59,7 +62,8 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
     ].filter(element => !scopeIds.has(element.id)
         && !(picker.category === 'setting' ? settings : interactions).some(edge => edge.sourceId === element.id)
         && (!picker.settingId || !forSetting(picker.settingId).some(edge => edge.targetId === element.id))
-        && (picker.category !== 'actor' || !systemIds.has(element.id)))
+        && (picker.category !== 'actor' || !systemIds.has(element.id))
+        && !holds(element))
         .sort((a, b) => nameOf(a).localeCompare(nameOf(b))) : [];
     const settingIds = [...new Set(settings.map(edge => edge.sourceId))];
     const openPicker = (category: Category, settingId?: string) => {

@@ -77,7 +77,7 @@ import {
     type ArrangeBox, type ArrangeResult, type AlignEdge, type SizeMatch, type DistributeAxis,
 } from './arrange';
 import { FONT, COLOR } from '../styles/tokens';
-import { routeOrthogonalEdges, routeDirectOrthogonalEdges, placeConnectorLabels } from './layout';
+import { routeOrthogonalEdges, routeDirectOrthogonalEdges, placeConnectorLabels, type LayoutResult } from './layout';
 import type { OrthogonalRouteRequest, RouteObstacle } from './orthogonal-router';
 import { ConnectorHoverStyles, connectorEndpoints, setConnectorHover } from './connector-hover';
 import {
@@ -91,7 +91,7 @@ import {
 import {
     PORT_DIR_COLORS, IBD_FLOW_COLORS, portIdFromHandle, parsePortSide, portAnchorOffset,
     INTERCONNECTION_PORT_SIZE, PORT_LABEL_OFFSET, NESTED_PITCH, NESTED_PIN_INSET, NESTED_HOUSING_DEPTH,
-    savedEdgeStillAttached, foldedAtDepth, isPortElement, type PortDisplay, type PortSide, type PortInfo,
+    savedEdgeStillAttached, foldedAtDepth, isPortElement, type PortDisplay, type PortSide, type PortInfo, type PreviousPlacement,
 } from './templates/interconnection-view';
 import { assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, parameterOfHandle, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting } from './templates/actionflow-view';
 import { isStateElement } from './templates/statetransition-view';
@@ -1859,6 +1859,8 @@ function DiagramCanvasInner() {
     const [nodeDirections, setNodeDirections] = useState<Map<string, 'vertical' | 'horizontal'>>(new Map());
     const pendingLayoutSaveRef = useRef<(() => void) | null>(null);
     const positionCacheRef = useRef<Map<string, { x: number; y: number }>>(new Map());
+    /** Where the interconnection template last placed each box of an automatic view, keyed by view and re-layout. */
+    const autoPlacementRef = useRef<Map<string, ReadonlyMap<string, PreviousPlacement>>>(new Map());
 
     // Drill-down breadcrumb: composition ancestry of the focused IBD part.
     const interconnectionPath = useMemo(
@@ -2049,9 +2051,10 @@ function DiagramCanvasInner() {
         const diagramElementIds = selectedDiagram?.elementIds?.length
             ? new Set(selectedDiagram.elementIds)
             : undefined;
-        // Drilling into a usage opens the definition it is typed by; its parts come with the level.
+        // Drilling into a usage opens the definition it is typed by; its parts come with the level, also when the view
+        // lists only the box itself (a new view starts with the system alone).
         for (const focus of [focusedInterconnectionId, focusedActionId]) {
-            if (diagramElementIds && model && focus && !diagramElementIds.has(focus)) {
+            if (diagramElementIds && model && focus) {
                 for (const id of definitionSubtree(model, focus)) diagramElementIds.add(id);
             }
         }
@@ -2094,8 +2097,12 @@ function DiagramCanvasInner() {
             const dotted = coloned.split('.').pop()!.trim();
             return model.elements[dotted] ?? byName.get(dotted) ?? byName.get(coloned);
         };
+        // A box's child view is one of the same kind as this one: a grid or a table about the same subject is not what
+        // ↗ on an interconnection box opens.
+        const ownType = selectedDiagram?.diagramType;
         for (const diag of model.diagrams) {
             if (diag.id === selectedDiagramId) continue;
+            if (ownType && diag.diagramType !== ownType) continue;
             const viewEl = diag.elementId ? model.elements[diag.elementId] : undefined;
             if (!viewEl) continue;
             let subject = declaredSubject(viewEl.attributes, model.elements);
@@ -2116,7 +2123,7 @@ function DiagramCanvasInner() {
             if (view && !index.has(usage)) index.set(usage, view);
         }
         return index;
-    }, [model, selectedDiagramId]);
+    }, [model, selectedDiagramId, selectedDiagram?.diagramType]);
 
     // Reverse of childViewIndex: if the current view is a child view that
     // drills into a composite element, find which diagram is its parent (the
@@ -3177,6 +3184,10 @@ function DiagramCanvasInner() {
             setIsLayouting(true);
             return nextPaint();
         };
+        // A drilled level is a browse below a box of the view, not the view: it neither reads nor writes the geometry
+        // the view saved for its own level.
+        const drilled = viewKind === 'interconnection' && Boolean(focusedInterconnectionId);
+        const geometryOwner = drilled ? undefined : selectedDiagramId;
         const apply = async (
             { nodes: n, edges: e }: { nodes: NotationLayoutNode[]; edges: NotationLayoutEdge[] },
             interactive = true,
@@ -3211,8 +3222,8 @@ function DiagramCanvasInner() {
             });
             const rendererNodes = sceneNodes as unknown as FlowNode[];
             const rendererEdges = sceneEdges as unknown as FlowEdge[];
-            const savedLayout = selectedDiagramId
-                ? useModelStore.getState().diagramLayouts[selectedDiagramId]
+            const savedLayout = geometryOwner
+                ? useModelStore.getState().diagramLayouts[geometryOwner]
                 : undefined;
             const positionedModel = savedLayout && Object.keys(savedLayout.nodes).length > 0
                 ? buildNodesFromSidecar(rendererNodes, savedLayout)
@@ -3352,7 +3363,7 @@ function DiagramCanvasInner() {
             setIsLayouting(false);
             // A view keeps the geometry it is drawn with. What this drawing shows that the view has not saved is
             // written by the same lazy save as an edit, so the next opening draws it and computes nothing.
-            if (!readOnly && selectedDiagramId && drawsUnsavedGeometry(toNodes, toEdges, savedLayout)) {
+            if (!readOnly && geometryOwner && drawsUnsavedGeometry(toNodes, toEdges, savedLayout)) {
                 setLayoutEditVersion(version => version + 1);
             }
             const moves = viewKind === 'actionflow' || viewKind === 'statetransition' || viewKind === 'interconnection';
@@ -3402,7 +3413,11 @@ function DiagramCanvasInner() {
             const provider = templateRegistry.select({ diagramProfile });
             const treeCallbacks = { onToggleExpand: toggleExpand, onToggleDirection: toggleDirection };
             // What the view saved is what `apply` draws, so a template need not lay out what the view places entirely.
-            const savedGeometry = selectedDiagramId ? useModelStore.getState().diagramLayouts[selectedDiagramId] : undefined;
+            const savedGeometry = geometryOwner ? useModelStore.getState().diagramLayouts[geometryOwner] : undefined;
+            // A view with no saved geometry is placed where its previous pass put it, so an update moves nothing.
+            const placementKey = `${selectedDiagramId ?? ''}|${focusedInterconnectionId ?? ''}|${relayoutNonce}`;
+            const previousPlacement = Object.keys(savedGeometry?.nodes ?? {}).length === 0
+                ? autoPlacementRef.current.get(placementKey) : undefined;
             const options: TemplateOptionSlices = {
                 useCase: {
                     // A UCD selection can be derived before relationship endpoints
@@ -3438,6 +3453,7 @@ function DiagramCanvasInner() {
                     portWalls,
                     // What the view saved is what `apply` draws, so the template need not arrange or route it again.
                     saved: savedGeometry,
+                    previous: previousPlacement,
                     beforeComputing: showProgress,
                     // `apply` routes every connector the view saved no route for, against the geometry it draws.
                     // In manual routing the template's routes are the ones kept, so there it still plans them.
@@ -3510,7 +3526,15 @@ function DiagramCanvasInner() {
                     layoutProviderId,
                 },
             };
-            const result = provider.compute(model, options);
+            const remember = (laid: LayoutResult): LayoutResult => {
+                if (provider.descriptor.id === 'memo.template.interconnection') {
+                    autoPlacementRef.current.clear();
+                    autoPlacementRef.current.set(placementKey, new Map(laid.nodes.map(node => [node.id, { ...node.position, parentId: node.parentId }])));
+                }
+                return laid;
+            };
+            const computed = provider.compute(model, options);
+            const result = computed instanceof Promise ? computed.then(remember) : remember(computed);
             // Sync templates apply immediately (no spinner flash); async ones
             // run bounded with the progress surface.
             if (result instanceof Promise) run(provider.descriptor.label, result, provider.descriptor.interactive);
