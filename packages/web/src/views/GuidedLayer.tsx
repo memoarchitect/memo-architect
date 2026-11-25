@@ -252,7 +252,9 @@ export function GuidedLayer({ layer }: { layer: string }) {
         navigate(scope ? `${path}${path.includes('?') ? '&' : '?'}workspace=${encodeURIComponent(savedRef(model, scope))}` : path);
     };
     const goToStructuralArtifact = (layerName: 'layerLogical' | 'layerImplementation' | 'layerRealization', artifactId: string) => {
-        const view = { type: 'pathway' as const, layer: layerName, artifactId };
+        // An item chosen on a layer's Edit page opens on that Edit page; a peer on another layer opens on its read view.
+        const page = layerName === layer && activeView.type === 'pathway' && activeView.layer === layer ? activeView.page : undefined;
+        const view = { type: 'pathway' as const, layer: layerName, artifactId, ...(page ? { page } : {}) };
         const path = viewToPath(view)!;
         useModelStore.getState().inspectElement(null);
         let scope = workspace;

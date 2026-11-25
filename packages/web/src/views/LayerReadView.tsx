@@ -16,12 +16,12 @@
 // item offers. Anything else that changes the architecture is the Edit page.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
-import type { MemoModelDTO, RelationshipDefinitionDTO } from '@memoarchitect/tools/browser';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { MemoElement, MemoModelDTO, RelationshipDefinitionDTO } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { ElementChip } from '../components/ElementChip';
-import { addableKinds, changeMarks, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, partFilters, proposedConnections, shownOnly, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, roughConnections, systemParts, type NestingLayer, type OpenRule, type PlacementNode, type ChangeReport, type RoughConnection } from '../lib/layer-read-view';
+import { addableKinds, changeMarks, layerInterfaceOptions, projectDefinitions, siblingParts, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, partFilters, proposedConnections, shownOnly, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, roughConnections, systemParts, type NestingLayer, type OpenRule, type PlacementNode, type ChangeReport, type RoughConnection } from '../lib/layer-read-view';
 import { requestImpact } from '../store/ws-client';
 import type { DiagramBadge } from './templates/interconnection-view';
 import { ontologyLabel } from '../lib/ontology-labels';
@@ -30,8 +30,15 @@ import type { GuideLayer } from '../lib/pathways';
 import { promptDialog } from '../components/AppDialogs';
 import { declareInPart } from './templates/declare-in-part';
 import { makePrecise } from './templates/make-precise';
+import { confirmDialog } from '../components/AppDialogs';
+import { LayerEditPanel } from './LayerEditPanel';
+import { rootKinds, startTree, systemDefinition } from './templates/start-tree';
+import type { DefinitionChoice } from './templates/make-precise';
 
 const DiagramCanvas = lazy(() => import('./DiagramCanvas').then(module => ({ default: module.DiagramCanvas })));
+
+/** A def picker's value for a definition named in the form, written first. */
+const NEW = '__new__';
 
 const STATUS_TEXT = { satisfied: 'Met', partly: 'Partly met', not: 'Not met', untested: 'Nothing to check' } as const;
 
@@ -54,6 +61,9 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const inspectRelationship = useModelStore(s => s.inspectRelationship);
     const moveElementIntoPart = useModelStore(s => s.moveElementIntoPart);
     const createRelationship = useModelStore(s => s.createRelationship);
+    const deleteRelationship = useModelStore(s => s.deleteRelationship);
+    // Edit mode: the panel beside the canvas changes the selected box; Read mode only reads it.
+    const [editing, setEditing] = useState(false);
     const tabs = useMemo(() => layerTrees(model, layer, workspace, kinds), [model, layer, workspace, kinds]);
     const [tabIndex, setTabIndex] = useState(0);
     const tab = tabs[Math.min(tabIndex, tabs.length - 1)];
@@ -78,6 +88,19 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     // The box a reader picked, and whether the drawing shows only what it connects to.
     const [selectedId, setSelectedId] = useState<string>();
     const [across, setAcross] = useState(false);
+    // The selection is the app's too: the address carries it (`?element=`), so a link or a reload opens on the box.
+    const storeSelection = useModelStore(s => s.selectedElementId);
+    const hadSelection = useRef(false);
+    useEffect(() => {
+        const state = useModelStore.getState();
+        if (selectedId && selectedId !== state.selectedElementId) useModelStore.setState({ selectedElementId: selectedId, selectedRelationshipId: null });
+        if (!selectedId && hadSelection.current && state.selectedElementId) useModelStore.setState({ selectedElementId: null });
+        hadSelection.current = Boolean(selectedId);
+    }, [selectedId]);
+    useEffect(() => {
+        if (storeSelection && storeSelection !== selectedId && tree?.parts.some(part => part.id === storeSelection)) setSelectedId(storeSelection);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [storeSelection, tree]);
     const selected = selectedId && tree?.parts.some(part => part.id === selectedId) ? model.elements[selectedId] : undefined;
     const acrossLevels = useMemo(() => across && tree && selected ? connectionsAcrossLevels(model, tree, selected.id) : undefined,
         [across, tree, selected, model]);
@@ -116,12 +139,21 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     // The selected part's connections that no interface makes precise yet, and the one being made precise.
     const rough = useMemo(() => tree && !placement && canWrite ? roughConnections(model, tree) : [], [model, tree, placement, canWrite]);
     const selectedRough = selected ? rough.filter(connection => connection.sourceId === selected.id || connection.targetId === selected.id) : [];
-    const [precise, setPrecise] = useState<{ id: string; label: string; kind?: string; innerSource: string; innerTarget: string }>();
+    // The connection being made precise: a rough one, or a pair of siblings (`pair:` ids) with none between them yet.
+    // A def field holds a definition's id, '' for the ontology's own, or NEW for one named in the form.
+    const [precise, setPrecise] = useState<{ id: string; label: string; kind?: string; innerSource: string; innerTarget: string;
+        portDef: string; newPortDef: string; interfaceDef: string; newInterfaceDef: string }>();
+    const startPrecise = (id: string) => setPrecise({ id, label: '', innerSource: '', innerTarget: '', portDef: '', newPortDef: '', interfaceDef: '', newInterfaceDef: '' });
     const [writingPrecise, setWritingPrecise] = useState(false);
+    // The kinds other nesting layers hold: an interface between their ports is offered here last.
+    const otherLayerKinds = useMemo(() => new Set((nestingLayers ?? []).filter(other => other.label !== layer.label).flatMap(other => other.kinds)), [nestingLayers, layer.label]);
     const explore = (selection: { type: 'element' | 'relationship'; id: string; members?: readonly string[] }) => {
-        if (selection.type === 'element') { setLine(undefined); setSelectedId(selection.id); inspectElement(selection.id); return; }
+        // In Edit mode the panel is the box's detail; the inspector opening as well would narrow the canvas.
+        if (selection.type === 'element') { setLine(undefined); setSelectedId(selection.id); if (!editing) inspectElement(selection.id); return; }
         const members = selection.members?.length ? selection.members : [selection.id];
-        if (members.length === 1) { setLine(undefined); inspectRelationship(members[0]); } else setLine(members);
+        if (members.length === 1 && !editing) { setLine(undefined); inspectRelationship(members[0]); return; }
+        // A line's connections take the panel's place: the box it was on is no longer what is being changed.
+        setSelectedId(undefined); setAcross(false); setLine(members);
     };
     /** A connector's end as a reader finds it on the drawing: a port with the part it is on. */
     const endName = (id: string) => {
@@ -155,8 +187,12 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         if (!part) return;
         setPlacing(elementId); setMessage(undefined);
         try {
-            const result = await moveElementIntoPart(elementId, placementTarget(model, part));
-            setMessage(result.success ? { text: `Placed ${model.elements[elementId]?.name ?? 'the part'} under ${part.name}.` } : { text: result.error ?? 'The part could not be placed.', error: true });
+            const target = placementTarget(model, part);
+            const result = await moveElementIntoPart(elementId, target);
+            const partName = part.id === tree?.frameId ? systemName : part.name;
+            setMessage(result.success ? { text: `Placed ${model.elements[elementId]?.name ?? 'the part'} under ${partName}.` } : { text: result.error ?? 'The part could not be placed.', error: true });
+            // A moved box stays the one selected, at its new address.
+            if (result.success && selectedId === elementId) setSelectedId(`${target}::${elementId.split('::').pop()}`);
         } catch (error) {
             setMessage({ text: error instanceof Error ? error.message : String(error), error: true });
         } finally {
@@ -175,7 +211,10 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         setAdding(true); setMessage(undefined);
         try {
             const outcome = await declareInPart(placementTarget(model, selected), 'part', label, kind);
-            setMessage('error' in outcome ? { text: outcome.error, error: true } : { text: `Added ${label} inside ${selected.name}.` });
+            if ('error' in outcome) { setMessage({ text: outcome.error, error: true }); return; }
+            // The new box is the one the reader works on next, where it was added.
+            setSelectedId(outcome.id);
+            setMessage({ text: `Added ${label} inside ${selected.name}.` });
         } finally {
             setAdding(false);
         }
@@ -194,33 +233,57 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         }
     };
     const nameOf = (id: string) => model.elements[id]?.name ?? id.split('::').pop() ?? id;
+    /** A part's name as the drawing shows it: the frame is the system, not its definition. */
+    const nameOrSystem = (id: string) => id === tree?.frameId && !tab.kind ? systemName : nameOf(id);
+    const [deletingLink, setDeletingLink] = useState<string>();
+    /** Delete one connection on a line, once the reader confirms; nothing else goes with it. */
+    const removeLink = async (relationshipId: string) => {
+        const relationship = relationshipsById.get(relationshipId);
+        if (!relationship) return;
+        const names = `${endName(relationship.sourceId)} → ${endName(relationship.targetId)}`;
+        const confirmed = await confirmDialog({ title: `Delete the connection ${names}?`, confirmLabel: 'Delete', danger: true,
+            message: 'Only this connection is removed. The result is compiled first, and nothing changes if it would not compile.' });
+        if (!confirmed) return;
+        setDeletingLink(relationshipId); setMessage(undefined);
+        try {
+            const outcome = await deleteRelationship(relationshipId);
+            setMessage(outcome.success ? { text: `Deleted the connection ${names}.` } : { text: outcome.error ?? 'The connection could not be deleted.', error: true });
+            if (outcome.success) setLine(current => { const left = current?.filter(id => id !== relationshipId); return left?.length ? left : undefined; });
+        } finally {
+            setDeletingLink(undefined);
+        }
+    };
 
-    /** Write the ports, the interface and the binds for the connection being made precise. */
+    /** Write the ports, the interface and the binds for the connection being made precise, and remove the rough one. */
     const writePrecise = async (connection: RoughConnection) => {
         if (!precise || !tree) return;
-        const option = interfaceOptions(model, connection.sourceId, connection.targetId).find(candidate => candidate.definition.name === precise.kind)
-            ?? interfaceOptions(model, connection.sourceId, connection.targetId)[0];
+        const option = layerInterfaceOptions(model, connection.sourceId, connection.targetId, otherLayerKinds).find(candidate => candidate.definition.name === precise.kind)
+            ?? layerInterfaceOptions(model, connection.sourceId, connection.targetId, otherLayerKinds)[0];
         if (!option) return;
+        const choice = (value: string, label: string): DefinitionChoice | undefined => value === NEW ? { newLabel: label.trim() } : value ? { id: value } : undefined;
+        const definition = model.elements[systemDefinition(model, workspace)];
         setWritingPrecise(true); setMessage(undefined);
         try {
             const outcome = await makePrecise({
                 sourceId: connection.sourceId, targetId: connection.targetId, option, label: precise.label.trim(),
                 innerSourceId: precise.innerSource || undefined, innerTargetId: precise.innerTarget || undefined,
+                portDefinition: choice(precise.portDef, precise.newPortDef), interfaceDefinition: choice(precise.interfaceDef, precise.newInterfaceDef),
+                definitionScope: definition ? { package: definition.package ?? definition.id.slice(0, Math.max(0, definition.id.lastIndexOf('::'))), file: definition.file } : undefined,
+                roughId: connection.id.startsWith('pair:') ? undefined : connection.id,
             });
             const done = outcome.written.length ? `Written: ${outcome.written.join(', ')}.` : 'Nothing was written.';
-            setMessage(outcome.error
-                ? { text: `${outcome.error} ${done}${outcome.written.length ? ' Finish the rest on the Edit page.' : ''}`, error: true }
-                : { text: done });
-            if (!outcome.error) setPrecise(undefined);
+            setMessage(outcome.error ? { text: `${outcome.error} ${done}`, error: true } : { text: done });
+            if (!outcome.error) { setPrecise(undefined); setLine(undefined); }
         } finally {
             setWritingPrecise(false);
         }
     };
     const preciseForm = (connection: RoughConnection) => {
         if (!precise || !tree) return null;
-        const options = interfaceOptions(model, connection.sourceId, connection.targetId);
+        const options = layerInterfaceOptions(model, connection.sourceId, connection.targetId, otherLayerKinds);
         if (options.length === 0) return <span className="layer-read-line-label">The ontology declares no interface between ports of these parts.</span>;
         const option = options.find(candidate => candidate.definition.name === precise.kind) ?? options[0];
+        const portDefs = projectDefinitions(model, 'port', option.sourcePort.kind.name);
         const inside = (partId: string, field: 'innerSource' | 'innerTarget') => {
             const parts = innerParts(model, tree, partId);
             return parts.length > 0 && <label>Reaches inside {nameOf(partId)}{' '}
@@ -230,24 +293,44 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                 </select>
             </label>;
         };
+        const picker = (label: string, field: 'portDef' | 'interfaceDef', named: 'newPortDef' | 'newInterfaceDef', base: string, defs: MemoElement[], noun: string) => <>
+            <label>{label}{' '}
+                <select value={precise[field]} onChange={event => setPrecise({ ...precise, [field]: event.target.value })}>
+                    <option value="">{base} (as the kind types it)</option>
+                    {defs.map(def => <option key={def.id} value={def.id}>{def.name}</option>)}
+                    <option value={NEW}>New {noun}…</option>
+                </select>
+            </label>
+            {precise[field] === NEW && <label>Name of the new {noun}{' '}
+                <input value={precise[named]} required placeholder={noun === 'port def' ? 'Servo drive port' : 'Servo drive link'}
+                    onChange={event => setPrecise({ ...precise, [named]: event.target.value })} />
+            </label>}
+        </>;
         const binds = [precise.innerSource && connection.sourceId, precise.innerTarget && connection.targetId].filter(Boolean).map(id => nameOf(id as string));
+        const portName = precise.portDef === NEW ? precise.newPortDef.trim() || 'the new port def' : portDefs.find(def => def.id === precise.portDef)?.name ?? option.sourcePort.kind.label;
+        const ready = precise.label.trim() && (precise.portDef !== NEW || precise.newPortDef.trim()) && (precise.interfaceDef !== NEW || precise.newInterfaceDef.trim());
         return <form className="layer-read-precise-form" aria-label={`Make ${nameOf(connection.sourceId)} → ${nameOf(connection.targetId)} precise`}
             onSubmit={event => { event.preventDefault(); void writePrecise(connection); }}>
             <label>Interface name{' '}
-                <input value={precise.label} required placeholder="Delivery status" onChange={event => setPrecise({ ...precise, label: event.target.value })} />
+                <input value={precise.label} required placeholder="Wrist drive link" onChange={event => setPrecise({ ...precise, label: event.target.value })} />
             </label>
             {options.length > 1 && <label>Kind{' '}
-                <select value={option.definition.name} onChange={event => setPrecise({ ...precise, kind: event.target.value })}>
+                <select value={option.definition.name} onChange={event => setPrecise({ ...precise, kind: event.target.value, portDef: '', interfaceDef: '' })}>
                     {options.map(candidate => <option key={candidate.definition.name} value={candidate.definition.name}>{candidate.definition.label}</option>)}
                 </select>
             </label>}
+            {picker(`Port def (both ends${option.targetPort.conjugated ? ", the target's conjugated" : ''})`, 'portDef', 'newPortDef', option.sourcePort.kind.label, portDefs, 'port def')}
+            {/* The project's interface defs are kinds above; here only a new one, specializing the kind chosen. */}
+            {picker('Interface def', 'interfaceDef', 'newInterfaceDef', option.definition.label, [], 'interface def')}
             {inside(connection.sourceId, 'innerSource')}
             {inside(connection.targetId, 'innerTarget')}
-            <p className="layer-read-rationale">Writes an out port ({option.sourcePort.kind.label}) on {nameOf(connection.sourceId)}, {option.targetPort.conjugated ? 'a conjugated' : 'an in'} port
-                ({option.targetPort.kind.label}) on {nameOf(connection.targetId)} and
-                the {option.definition.label.toLowerCase()} between them{binds.length ? `, and a bind in ${binds.join(' and ')}` : ''}. The connection stays.</p>
-            <button type="submit" className="pathway-button" disabled={writingPrecise || !precise.label.trim()}>{writingPrecise ? 'Writing…' : 'Write the interface'}</button>
-            <button type="button" className="pathway-button" disabled={writingPrecise} onClick={() => setPrecise(undefined)}>Cancel</button>
+            <p className="layer-read-rationale">Writes an out port ({portName}) on {nameOf(connection.sourceId)}, {option.targetPort.conjugated ? 'a conjugated' : 'an in'} port
+                ({portName}) on {nameOf(connection.targetId)} and the {option.definition.label.toLowerCase()} between them{binds.length ? `, and a bind in ${binds.join(' and ')}` : ''}.
+                {connection.id.startsWith('pair:') ? '' : ' The rough connection is removed once the interface is written.'}</p>
+            <span className="layer-edit-buttons">
+                <button type="submit" className="pathway-button" disabled={writingPrecise || !ready}>{writingPrecise ? 'Writing…' : 'Make precise'}</button>
+                <button type="button" className="pathway-button" disabled={writingPrecise} onClick={() => setPrecise(undefined)}>Cancel</button>
+            </span>
         </form>;
     };
 
@@ -313,7 +396,13 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                     ? `What realizes ${systemName} as ${family}s, nested as the model owns them. Open a box to see inside it.`
                     : `${systemName}: its parts in this layer, nested as the model owns them. Open a box to see inside it.`}</p>
             </div>
-            {onEdit && <button type="button" className="pathway-button" onClick={onEdit}>Edit</button>}
+            <div className="layer-read-modes">
+                {canWrite && !placement && <div role="group" aria-label="Mode" className="layer-read-mode">
+                    <button type="button" aria-pressed={!editing} onClick={() => { setEditing(false); setPrecise(undefined); }}>Read</button>
+                    <button type="button" aria-pressed={editing} onClick={() => setEditing(true)}>Edit</button>
+                </div>}
+                {onEdit && <button type="button" className="pathway-button" onClick={onEdit}>Edit page</button>}
+            </div>
         </header>
         {tabs.length > 1 && <div role="tablist" aria-label={`${layer.label} trees`} className="pathway-operational-tabs layer-read-tabs">
             {tabs.map((candidate, index) => <button type="button" role="tab" key={candidate.kind ?? index} aria-selected={candidate === tab}
@@ -321,8 +410,11 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         </div>}
         <section aria-label="Open items" className="layer-read-open">
             <h2>{open === 0 ? 'No open items' : `${open} open ${open === 1 ? 'item' : 'items'}`}</h2>
-            {message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'layer-read-error' : 'layer-read-notice'}>{message.text}</p>}
-            {rules.length > 0 && <ul className="layer-read-rules">{rules.map(ruleRow)}</ul>}
+            {(!editing || !tree) && message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'layer-read-error' : 'layer-read-notice'}>{message.text}</p>}
+            {editing
+                // Folded to one line in Edit mode, there even with none, so an item resolved or added never moves the canvas.
+                ? <details className="layer-read-folded"><summary>Show the open items</summary>{rules.length > 0 && <ul className="layer-read-rules">{rules.map(ruleRow)}</ul>}</details>
+                : rules.length > 0 && <ul className="layer-read-rules">{rules.map(ruleRow)}</ul>}
         </section>
         {proposals.length > 0 && <section aria-label="Proposed connections" className="layer-read-open layer-read-proposals">
             <h2>{proposals.length} proposed {proposals.length === 1 ? 'connection' : 'connections'}</h2>
@@ -358,54 +450,138 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
             {marked.marks.badges.size === 0 && marked.marks.links.size === 0 ? 'nothing drawn here changed or is affected.'
                 : `${marked.marks.badges.size} ${marked.marks.badges.size === 1 ? 'box' : 'boxes'}, ${marked.marks.links.size} ${marked.marks.links.size === 1 ? 'connector' : 'connectors'}.`}
             {marked.marks.removed.length > 0 && ` Removed: ${marked.marks.removed.join(', ')}.`}</p>}
-        {selected && <section aria-label="Selected part" className="layer-read-selected">
-            <ElementChip model={model} element={selected} onClick={() => inspectElement(selected.id)} />
-            {addable.map(kind => <button type="button" key={kind.name} className="pathway-button" disabled={adding}
-                onClick={() => void addInside(kind)}>+ {kind.label}</button>)}
-            <button type="button" className="pathway-button" aria-pressed={across} onClick={() => { setAcross(value => !value); setOnlyId(''); setLine(undefined); }}>
-                {across ? 'Back to the whole layer' : 'Show connections across levels'}</button>
-            {acrossLevels && <span className="layer-read-selected-note">{acrossLevels.neighbours.length === 0
-                ? `Nothing in this layer connects to ${selected.name}.`
-                : `${selected.name} connects to ${acrossLevels.neighbours.length} ${acrossLevels.neighbours.length === 1 ? 'part' : 'parts'}, each shown inside what holds it.`}</span>}
-            <button type="button" aria-label="Clear the selection" className="layer-read-selected-close"
-                onClick={() => { setSelectedId(undefined); setAcross(false); setPrecise(undefined); }}>×</button>
-        </section>}
-        {selected && selectedRough.length > 0 && <section aria-label="Connections to make precise" className="layer-read-open layer-read-precise">
-            <h2>{selectedRough.length === 1 ? 'A connection' : `${selectedRough.length} connections`} of {selected.name} without an interface</h2>
-            <ul>{selectedRough.map(connection => <li key={connection.id}>
-                <span className="layer-read-proposal-parts">{nameOf(connection.sourceId)} → {nameOf(connection.targetId)}</span>
-                {precise?.id === connection.id ? preciseForm(connection)
-                    : <button type="button" className="pathway-button" disabled={writingPrecise}
-                        onClick={() => setPrecise({ id: connection.id, label: '', innerSource: '', innerTarget: '' })}>Make precise</button>}
-            </li>)}</ul>
-        </section>}
-        {line && <section aria-label="Connections on this line" className="layer-read-line">
-            <header><h2>{line.length} connections</h2><button type="button" aria-label="Close" onClick={() => setLine(undefined)}>×</button></header>
-            <ul>{line.map(id => relationshipsById.get(id)).filter(relationship => !!relationship).map(relationship => <li key={relationship.id}>
-                <button type="button" onClick={() => inspectRelationship(relationship.id)}>
-                    {endName(relationship.sourceId)} → {endName(relationship.targetId)}
-                    <span className="layer-read-line-label">{connectorLabelText(relationship, model) ?? ontologyLabel(model.registries, relationship.type)}</span>
-                </button>
-            </li>)}</ul>
-        </section>}
-        <div className="layer-read-canvas">
-            <Suspense fallback={<p role="status">Opening the {layer.label.toLowerCase()} view…</p>}>
-                <DiagramEmbedContext.Provider value={{
-                    diagramId: canvasId, readOnly: true,
-                    previewDiagram: {
-                        id: canvasId, name: acrossLevels && selected ? `${selected.name} · connections across levels`
-                            : `${systemName} · ${family ? tab.label : layer.label}${only ? ` · ${only.label}` : ''}`,
-                        diagramType: 'ibd', viewKind: 'interconnection', viewpointId: '__model', auto: true,
-                        properties: { autoPopulate: 'false', portDisplay: 'none', connectionDisplay: 'summary' },
-                        elementIds: acrossLevels?.elementIds ?? onlyIds ?? tree.elementIds,
-                    },
-                    nodeBadges: shownBadges, markedRelationshipIds: marked?.marks.links, openToDepth: acrossLevels || onlyIds ? allOpen : opened, exportNotes,
-                    onExplore: explore,
-                }}><DiagramCanvas key={canvasId} /></DiagramEmbedContext.Provider>
-            </Suspense>
-        </div></> : <p className="layer-read-empty">{family
+        <div className="layer-read-body">
+            <div className="layer-read-canvas">
+                <Suspense fallback={<p role="status">Opening the {layer.label.toLowerCase()} view…</p>}>
+                    <DiagramEmbedContext.Provider value={{
+                        diagramId: canvasId, readOnly: true,
+                        previewDiagram: {
+                            id: canvasId, name: acrossLevels && selected ? `${selected.name} · connections across levels`
+                                : `${systemName} · ${family ? tab.label : layer.label}${only ? ` · ${only.label}` : ''}`,
+                            diagramType: 'ibd', viewKind: 'interconnection', viewpointId: '__model', auto: true,
+                            properties: { autoPopulate: 'false', portDisplay: 'none', connectionDisplay: 'summary' },
+                            elementIds: acrossLevels?.elementIds ?? onlyIds ?? tree.elementIds,
+                        },
+                        nodeBadges: shownBadges, markedRelationshipIds: marked?.marks.links, openToDepth: acrossLevels || onlyIds ? allOpen : opened, exportNotes,
+                        onExplore: explore, highlightIds: selected ? [selected.id] : undefined,
+                        onDropOnto: editing && canWrite ? (elementId, targetId) => { if (targetId !== elementId) void place(elementId, targetId); } : undefined,
+                    }}><DiagramCanvas key={canvasId} /></DiagramEmbedContext.Provider>
+                </Suspense>
+            </div>
+            <aside aria-label="Selected part" className="layer-read-panel">
+                {editing && message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'layer-read-error' : 'layer-read-notice'}>{message.text}</p>}
+                {!selected ? !line && <p className="layer-edit-hint">{editing
+                    ? 'Select a box to name, move or delete it; drop a box onto another to move it there. Select a line to see its connections.'
+                    : 'Select a box to see what it connects to.'}</p> : <>
+                    <div className="layer-read-panel-head">
+                        <ElementChip model={model} element={selected} onClick={() => inspectElement(selected.id)} />
+                        <button type="button" aria-label="Clear the selection" className="layer-read-selected-close"
+                            onClick={() => { setSelectedId(undefined); setAcross(false); setPrecise(undefined); }}>×</button>
+                    </div>
+                    {tree.parentOf.get(selected.id) && <span className="layer-edit-hint">«{ontologyLabel(model.registries, selected.kind)}» · in {nameOrSystem(tree.parentOf.get(selected.id)!)}</span>}
+                    {editing && canWrite && <LayerEditPanel key={selected.id} model={model} tree={tree} selected={selected} frameName={systemName} frameIsSystem={!tab.kind}
+                        onSelect={setSelectedId} onMove={place} say={setMessage} />}
+                    {editing && addable.length > 0 && <section aria-label="Add inside" className="layer-edit-section">
+                        <h3>Add inside</h3>
+                        <div className="layer-edit-buttons">{addable.map(kind => <button type="button" key={kind.name} className="pathway-button" disabled={adding}
+                            onClick={() => void addInside(kind)}>+ {kind.label}</button>)}</div>
+                    </section>}
+                    <button type="button" className="pathway-button" aria-pressed={across} onClick={() => { setAcross(value => !value); setOnlyId(''); setLine(undefined); }}>
+                        {across ? 'Back to the whole layer' : 'Show connections across levels'}</button>
+                    {acrossLevels && <span className="layer-read-selected-note">{acrossLevels.neighbours.length === 0
+                        ? `Nothing in this layer connects to ${selected.name}.`
+                        : `${selected.name} connects to ${acrossLevels.neighbours.length} ${acrossLevels.neighbours.length === 1 ? 'part' : 'parts'}, each shown inside what holds it.`}</span>}
+                    {editing && canWrite && siblingParts(tree, selected.id).length > 0 && <section aria-label="Interfaces" className="layer-edit-section">
+                        <h3>Interface with…</h3>
+                        {precise?.id.startsWith(`pair:${selected.id}|`) ? preciseForm({ id: precise.id, sourceId: selected.id, targetId: precise.id.split('|')[1] })
+                            : <select aria-label={`Make an interface from ${selected.name} to`} value="" disabled={writingPrecise} onChange={event => {
+                                const target = event.target.value;
+                                if (!target) return;
+                                // A rough connection between the two is the one the interface replaces.
+                                const existing = rough.find(connection => connection.sourceId === selected.id && connection.targetId === target);
+                                startPrecise(existing?.id ?? `pair:${selected.id}|${target}`);
+                            }}>
+                                <option value="">Choose a part beside it…</option>
+                                {siblingParts(tree, selected.id).map(part => <option key={part.id} value={part.id}>{part.name}</option>)}
+                            </select>}
+                    </section>}
+                    {editing && selectedRough.length > 0 && <section aria-label="Connections to make precise" className="layer-edit-section">
+                        <h3>{selectedRough.length === 1 ? 'A connection' : `${selectedRough.length} connections`} without an interface</h3>
+                        <ul>{selectedRough.map(connection => <li key={connection.id} className="layer-edit-stack">
+                            <span>{nameOf(connection.sourceId)} → {nameOf(connection.targetId)}</span>
+                            {precise?.id === connection.id ? preciseForm(connection)
+                                : <button type="button" className="layer-edit-link" disabled={writingPrecise}
+                                    onClick={() => startPrecise(connection.id)}>Make precise</button>}
+                        </li>)}</ul>
+                    </section>}
+                </>}
+                {line && <section aria-label="Connections on this line" className="layer-edit-section">
+                    <header className="layer-read-panel-head"><h3>{line.length === 1 ? '1 connection' : `${line.length} connections`}</h3>
+                        <button type="button" aria-label="Close" className="layer-read-selected-close" onClick={() => setLine(undefined)}>×</button></header>
+                    <ul>{line.map(id => relationshipsById.get(id)).filter(relationship => !!relationship).map(relationship => {
+                        const roughOne = rough.find(connection => connection.id === relationship.id);
+                        return <li key={relationship.id} className="layer-edit-stack">
+                            <button type="button" className="layer-edit-row" onClick={() => inspectRelationship(relationship.id)}>
+                                {endName(relationship.sourceId)} → {endName(relationship.targetId)}
+                                <span className="layer-read-line-label">{connectorLabelText(relationship, model) ?? ontologyLabel(model.registries, relationship.type)}</span>
+                            </button>
+                            {editing && canWrite && <span className="layer-edit-buttons">
+                                {roughOne && precise?.id !== roughOne.id && <button type="button" className="layer-edit-link" disabled={writingPrecise}
+                                    onClick={() => startPrecise(roughOne.id)}>Make precise</button>}
+                                <button type="button" className="layer-edit-link layer-edit-danger-link" disabled={deletingLink === relationship.id}
+                                    onClick={() => void removeLink(relationship.id)}>{deletingLink === relationship.id ? 'Deleting…' : 'Delete'}</button>
+                            </span>}
+                            {roughOne && precise?.id === roughOne.id && preciseForm(roughOne)}
+                        </li>;
+                    })}</ul>
+                </section>}
+            </aside>
+        </div></> : family && tab.kind && !tab.roots.length && canWrite
+            ? <StartTree key={tab.kind} model={model} systemId={workspace} systemName={systemName} family={family} kind={tab.kind}
+                onStarted={id => { setEditing(true); setSelectedId(id); }} />
+            : <p className="layer-read-empty">{family
             ? tab.roots.length ? `What realizes ${systemName} has no ${family} parts yet. Add them on the Edit page.`
-                : `No ${family} realizes ${systemName} yet. On the Edit page, link the ${family} that realizes it.`
+                : `No ${family} realizes ${systemName} yet.`
             : `${systemName} has no parts in this layer yet. Add them on the Edit page.`}</p>}
     </section>;
+}
+
+/** An empty family tree: its root is named here and written inside the system's definition, with what it realizes. */
+function StartTree({ model, systemId, systemName, family, kind, onStarted }: {
+    model: MemoModelDTO; systemId: string; systemName: string; family: string; kind: string; onStarted: (id: string) => void;
+}) {
+    const kinds = useMemo(() => rootKinds(model, kind), [model, kind]);
+    const [label, setLabel] = useState('');
+    const [kindName, setKindName] = useState('');
+    const [writing, setWriting] = useState(false);
+    const [error, setError] = useState<string>();
+    const chosen = kinds.find(candidate => candidate.name === kindName) ?? kinds[0];
+    const start = async () => {
+        if (!chosen || !label.trim()) return;
+        setWriting(true); setError(undefined);
+        try {
+            const outcome = await startTree(systemId, label.trim(), chosen);
+            if ('error' in outcome) setError(outcome.error); else onStarted(outcome.id);
+        } finally {
+            setWriting(false);
+        }
+    };
+    return <form className="layer-read-start" aria-label={`Start the ${family} tree`} onSubmit={event => { event.preventDefault(); void start(); }}>
+        <h2>Nothing realizes {systemName} in {family} yet</h2>
+        <p>Start the tree: one root part, named by you, that {systemName} is realized by. You then add its parts here, the same way as on the Logical view.</p>
+        {kinds.length === 0 ? <p className="layer-read-error">The ontology offers no {family} kind that {systemName} can hold.</p> : <>
+            <label>Name of the {family} root
+                <input value={label} required placeholder={`${systemName} ${family}`} onChange={event => setLabel(event.target.value)} />
+            </label>
+            {kinds.length > 1 && <label>Kind
+                <select value={chosen?.name} onChange={event => setKindName(event.target.value)}>
+                    {kinds.map(candidate => <option key={candidate.name} value={candidate.name}>{candidate.label}</option>)}
+                </select>
+            </label>}
+            <button type="submit" disabled={writing || !label.trim()}>
+                {writing ? 'Starting…' : `Start the ${family} tree`}</button>
+            <p className="layer-read-rationale">Writes the root as a {chosen?.label.toLowerCase()} beside {systemName}'s definition, and {systemName} realized by it inside the definition.</p>
+        </>}
+        {error && <p role="alert" className="layer-read-error">{error}</p>}
+    </form>;
 }

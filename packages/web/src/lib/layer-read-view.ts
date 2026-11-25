@@ -508,6 +508,18 @@ export function interfaceOptions(model: MemoModelDTO, sourceId: string, targetId
     return options;
 }
 
+/**
+ * Interface options for a layer's read view: those whose ports are, or specialize, a kind another nesting layer lists
+ * as its own (a logical interface between two hardware parts) after the rest, the specificity order kept within each.
+ */
+export function layerInterfaceOptions(model: MemoModelDTO, sourceId: string, targetId: string, otherLayerKinds: ReadonlySet<string>): InterfaceOption[] {
+    const registry = indexKinds(model.registries?.kinds ?? []);
+    const foreign = (kind: string) => [...otherLayerKinds].some(other => kindConformsTo(kind, other, registry));
+    const borrowed = (option: InterfaceOption) => foreign(option.sourcePort.kind.name) || foreign(option.targetPort.kind.name) ? 1 : 0;
+    return interfaceOptions(model, sourceId, targetId).map((option, index) => ({ option, index }))
+        .sort((a, b) => borrowed(a.option) - borrowed(b.option) || a.index - b.index).map(entry => entry.option);
+}
+
 /** The parts a part itself declares, in the tree: what a precise interface can reach inside it through a `bind`. */
 export function innerParts(model: MemoModelDTO, tree: LayerTree, partId: string): MemoElement[] {
     return tree.parts.filter(part => tree.parentOf.get(part.id) === partId && part.owner === partId);
@@ -630,4 +642,55 @@ export function changeMarks(model: MemoModelDTO, tree: LayerTree, report: Change
         links: new Set(report.changedLinks.map(link => link.id)),
         removed: report.changed.elements.filter(item => item.via === 'removed').map(item => item.name),
     };
+}
+
+/** What deleting an element takes with it: the parts and ports declared inside it, and the links that name any of them. */
+export interface DeletionScope {
+    parts: MemoElement[];
+    ports: MemoElement[];
+    links: MemoModelDTO['relationships'];
+}
+
+/**
+ * The parts and ports declared inside an element, and every relationship with an end on it or on one of them, as
+ * the writer removes them. Containment itself (`composes`) is the nesting, not a link, and goes with the text.
+ */
+export function deletionScope(model: MemoModelDTO, elementId: string): DeletionScope {
+    const within = (id: string) => id === elementId || id.startsWith(`${elementId}::`);
+    const inside = Object.values(model.elements).filter(element => element.id !== elementId && within(element.id) && !element.isDefinition);
+    return {
+        parts: inside.filter(element => element.construct === 'part'),
+        ports: inside.filter(element => element.construct === 'port'),
+        links: model.relationships.filter(relationship => toModelType(relationship.type) !== 'composes'
+            && (within(relationship.sourceId) || within(relationship.targetId))),
+    };
+}
+
+/** The ports a part owns, as the panel lists them. */
+export function ownedPorts(model: MemoModelDTO, partId: string): MemoElement[] {
+    return Object.values(model.elements).filter(element => element.construct === 'port' && element.owner === partId);
+}
+
+/** Where a part of the tree can be moved to: any other part of it, other than what it holds and where it already is. */
+export function moveTargets(tree: LayerTree, partId: string): MemoElement[] {
+    const holds = (id: string): boolean => { for (let cursor: string | undefined = id; cursor; cursor = tree.parentOf.get(cursor)) if (cursor === partId) return true; return false; };
+    return tree.parts.filter(part => !holds(part.id) && part.id !== tree.parentOf.get(partId));
+}
+
+/**
+ * The project's own port defs that specialize a port kind: what a port can be typed by. The ontology's are not
+ * offered; its kind is offered on its own. (A project interface def is a relationship of the model, a kind of interface.)
+ */
+export function projectDefinitions(model: MemoModelDTO, construct: 'port', base: string): MemoElement[] {
+    const registry = indexKinds(model.registries?.kinds ?? []);
+    return Object.values(model.elements).filter(element => element.isDefinition && element.construct === construct
+        && element.provenance?.declaration.writable !== false
+        && (element.kind === base || kindConformsTo(element.kind, base, registry)))
+        .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The parts drawn beside a part, inside the same box: what it can be given an interface with. */
+export function siblingParts(tree: LayerTree, partId: string): MemoElement[] {
+    const parent = tree.parentOf.get(partId);
+    return parent ? tree.parts.filter(part => part.id !== partId && tree.parentOf.get(part.id) === parent) : [];
 }

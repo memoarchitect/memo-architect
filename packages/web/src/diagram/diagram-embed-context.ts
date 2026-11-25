@@ -35,6 +35,8 @@ export interface DiagramEmbed {
     markedRelationshipIds?: ReadonlySet<string>;
     /** Lines an exported file carries under its legend: what a page's tags count, what the drawing is narrowed to. */
     exportNotes?: readonly string[];
+    /** A box dropped onto another box, by element id: set, it makes boxes draggable for that one gesture. */
+    onDropOnto?: (elementId: string, targetId: string) => void;
     /** The step a walkthrough has reached, or undefined when it ends; a page can follow it. */
     onWalkStep?: (id: string | undefined) => void;
 }

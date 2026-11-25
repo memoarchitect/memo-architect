@@ -11,6 +11,8 @@ export interface TracePreset {
     label: string;
     rows: AxisSelection;
     columns: AxisSelection;
+    /** The relations the trace reads and a cell writes; none, every relation between the two. */
+    linkTypes?: readonly string[];
 }
 
 export class TracePresetRegistry {
@@ -57,6 +59,8 @@ const HARDWARE_RISK = ['Risk', 'FailureMode'];
  * specializes LogicalComponent, so systems are listed too; a component function allocated to a whole system shows.
  */
 const COMPONENT = ['LogicalComponent', 'PhysicalComponent', 'SoftwareComponent'];
+/** What realizes a logical part: the one relation the Logical × Implementation traces read and write. */
+const REALIZES = ['realizedBy'];
 
 export const DEFAULT_TRACE_PRESETS = new TracePresetRegistry([
     { id: 'need-system', label: 'User need → System requirement', rows: typesOf('Need'), columns: requirementsOfType('system') },
@@ -70,4 +74,9 @@ export const DEFAULT_TRACE_PRESETS = new TracePresetRegistry([
     { id: 'system-function-system', label: 'System function → System', rows: typesOf('SystemFunction'), columns: typesOf('System') },
     { id: 'component-function-component', label: 'Component function → Component', rows: typesOf('ComponentFunction'), columns: typesOf(...COMPONENT) },
     { id: 'function-requirement', label: 'System and component function → Requirement', rows: typesOf('SystemFunction', 'ComponentFunction'), columns: typesOf('Requirement') },
+    // What realizes the logical architecture, one Implementation tree at a time, read from either side.
+    { id: 'logical-hardware', label: 'Logical component → Hardware that realizes it', rows: typesOf('LogicalComponent'), columns: typesOf('PhysicalElement'), linkTypes: REALIZES },
+    { id: 'logical-software', label: 'Logical component → Software that realizes it', rows: typesOf('LogicalComponent'), columns: typesOf('SoftwareElement'), linkTypes: REALIZES },
+    { id: 'hardware-logical', label: 'Hardware → Logical components it realizes', rows: typesOf('PhysicalElement'), columns: typesOf('LogicalComponent'), linkTypes: REALIZES },
+    { id: 'software-logical', label: 'Software → Logical components it realizes', rows: typesOf('SoftwareElement'), columns: typesOf('LogicalComponent'), linkTypes: REALIZES },
 ]);

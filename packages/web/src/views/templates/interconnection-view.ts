@@ -141,11 +141,18 @@ export function connectorLabelText(rel: Pick<MemoRelationship, 'attributes' | 'f
 const BUNDLE_LABELS_SHOWN = 3;
 
 /** A type reference read as the ontology or the project labels it ("Logical connector", not `logicalConnector`). */
-function singleConnectorLabel(rel: Pick<MemoRelationship, 'attributes' | 'flowItem' | 'type' | 'kind'>, model?: MemoModelDTO): string | undefined {
-    const own = (rel.attributes?.label as string | undefined) || (rel.attributes?.name as string | undefined);
+function singleConnectorLabel(rel: Pick<MemoRelationship, 'attributes' | 'flowItem' | 'type' | 'kind'> & { shortName?: string }, model?: MemoModelDTO): string | undefined {
+    // The definition it is typed by (`kind`), before the construct it is (`type`, `interface` for every interface).
+    const byName = (type?: string) => type ? model?.registries?.relationships.find(candidate => toModelType(candidate.name) === toModelType(type)) : undefined;
+    const definition = byName(rel.kind) ?? byName(rel.type);
+    // A usage with no label of its own carries its definition's: that is the type's name, not the usage's.
+    const stated = (rel.attributes?.label as string | undefined) || (rel.attributes?.name as string | undefined);
+    const own = stated && stated !== definition?.label ? stated : undefined;
     if (own) return own;
     const fallback = ibdEdgeLabel(rel.flowItem, rel.type, rel.kind);
-    return fallback && typeLabel(model, fallback);
+    const typed = stated ?? (fallback && typeLabel(model, fallback));
+    // An interface is a named usage, read by its name and its type (`wristDriveLink : Servo drive link`).
+    return rel.shortName && definition?.sysmlConstruct === 'interface def' ? `${rel.shortName}${typed ? ` : ${typed}` : ''}` : typed;
 }
 
 /** The connectors a drawn line stands for: its bundle's members, or itself. */

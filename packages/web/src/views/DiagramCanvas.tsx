@@ -1076,6 +1076,41 @@ function DiagramCanvasInner() {
     const routeCancelledRenderRef = useRef(false);
     const portGestureRef = useRef<{ ownerId: string; portId: string; diagramId: string; geometry: MovementGeometry; autoLayout: boolean; walls: Record<string, PortSide> | undefined; nextWalls?: Record<string, PortSide> } | null>(null);
     const suppressInspectUntilRef = useRef(0);
+    // A read view that lets a box be dropped onto another box: the drop is a move in the model, never a layout.
+    // The box goes back where it was drawn, and the model's next build draws it inside its new owner.
+    const onDropOnto = embed?.onDropOnto;
+    const embedDragRef = useRef<{ id: string; x: number; y: number } | null>(null);
+    const onEmbedNodesChange = useCallback((changes: NodeChange<FlowNode>[]) => {
+        const moves = changes.filter(change => change.type === 'position');
+        if (moves.length) setNodes(current => applyNodeChanges(moves, current));
+    }, [setNodes]);
+    const onEmbedDragStart = useCallback((_: RFAny, node: FlowNode) => { embedDragRef.current = { id: node.id, ...node.position }; }, []);
+    const onEmbedDragStop = useCallback((event: RFAny, node: FlowNode) => {
+        const start = embedDragRef.current;
+        embedDragRef.current = null;
+        if (!start || start.id !== node.id) return;
+        setNodes(current => current.map(candidate => candidate.id === node.id ? { ...candidate, position: { x: start.x, y: start.y } } : candidate));
+        if (Math.hypot(node.position.x - start.x, node.position.y - start.y) <= 2) return;
+        suppressInspectUntilRef.current = Date.now() + 250;
+        const point = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+        const byId = new Map(getNodes().map(candidate => [candidate.id, candidate as FlowNode]));
+        const absolute = (id: string): { x: number; y: number } => {
+            const candidate = byId.get(id)!;
+            const parent = candidate.parentId && byId.has(candidate.parentId) ? absolute(candidate.parentId) : { x: 0, y: 0 };
+            const position = candidate.id === node.id ? start : candidate.position;
+            return { x: parent.x + position.x, y: parent.y + position.y };
+        };
+        const within = (id: string) => { for (let cursor: string | undefined = id; cursor; cursor = byId.get(cursor)?.parentId) if (cursor === node.id) return true; return false; };
+        // The innermost box under the pointer, other than the box dragged and what it holds.
+        const target = [...byId.values()].filter(candidate => !within(candidate.id) && !/port/i.test(candidate.type ?? '')).map(candidate => {
+            const origin = absolute(candidate.id);
+            const width = Number(candidate.measured?.width ?? candidate.width ?? candidate.style?.width ?? 0);
+            const height = Number(candidate.measured?.height ?? candidate.height ?? candidate.style?.height ?? 0);
+            return { id: candidate.id, origin, width, height };
+        }).filter(box => point.x >= box.origin.x && point.x <= box.origin.x + box.width && point.y >= box.origin.y && point.y <= box.origin.y + box.height)
+            .sort((a, b) => a.width * a.height - b.width * b.height)[0];
+        if (target && target.id !== byId.get(node.id)?.parentId) onDropOnto?.(node.id, target.id);
+    }, [setNodes, screenToFlowPosition, getNodes, onDropOnto]);
     // While a geometry frame is pending, `nodesRef` holds changes that have been
     // applied but not yet rendered — a resize in progress, for instance. Syncing
     // it back from the rendered `nodes` at that moment throws those changes
@@ -1243,16 +1278,23 @@ function DiagramCanvasInner() {
         return () => document.removeEventListener('fullscreenchange', syncFullscreenState);
     }, []);
 
-    // An embed's frame changes size — full screen, a narrower window — and a camera fitted to the old size frames the diagram
-    // wrongly in the new one. Refit whenever the drawing surface resizes.
+    // An embed entering or leaving full screen gets a camera for its new size. Any other resize — the inspector opening
+    // beside the page on a selection, a section appearing above the canvas — keeps the camera, so the box the reader
+    // aimed at stays under the pointer.
     useEffect(() => {
         const surface = canvasRef.current;
         if (!readOnly || !surface || typeof ResizeObserver === 'undefined') return;
         let timer: ReturnType<typeof setTimeout> | undefined;
         let first = true;
+        const fullscreen = () => Boolean(document.fullscreenElement && surface.contains(document.fullscreenElement)
+            || document.fullscreenElement?.contains(surface));
+        let wasFullscreen = fullscreen();
         const observer = new ResizeObserver(() => {
             // The initial observation is the mount; the layout pass frames that.
             if (first) { first = false; return; }
+            const isFullscreen = fullscreen();
+            if (isFullscreen === wasFullscreen) return;
+            wasFullscreen = isFullscreen;
             clearTimeout(timer);
             timer = setTimeout(() => fitDiagramFrameRef.current(200), 120);
         });
@@ -5276,24 +5318,24 @@ function DiagramCanvasInner() {
                     edges={markedEdges}
                     nodeTypes={nodeTypes}
                     edgeTypes={edgeTypes}
-                    onNodesChange={readOnly ? undefined : onNodesChangeWithResize}
+                    onNodesChange={readOnly ? onDropOnto ? onEmbedNodesChange : undefined : onNodesChangeWithResize}
                     onEdgesChange={readOnly ? undefined : onEdgesChange}
-                    onNodeClick={embed?.onExplore ? (_, node) => embed.onExplore?.({ type: 'element', id: node.id })
+                    onNodeClick={embed?.onExplore ? (_, node) => { if (Date.now() >= suppressInspectUntilRef.current) embed.onExplore?.({ type: 'element', id: node.id }); }
                         : readOnly ? undefined : onNodeClick}
                     onNodeDoubleClick={readOnly ? undefined : onNodeDoubleClick}
                     onEdgeClick={embed?.onExplore ? (_, edge) => embed.onExplore?.({ type: 'relationship', id: edge.id, members: edge.data?.members as string[] | undefined })
                         : readOnly ? undefined : onEdgeClick}
                     onEdgeDoubleClick={readOnly ? undefined : onEdgeDoubleClick}
                     onPaneClick={readOnly ? undefined : onPaneClick}
-                    onNodeDragStart={readOnly ? undefined : onNodeDragStart}
-                    onNodeDragStop={readOnly ? undefined : onNodeDragStop}
+                    onNodeDragStart={readOnly ? onDropOnto ? onEmbedDragStart : undefined : onNodeDragStart}
+                    onNodeDragStop={readOnly ? onDropOnto ? onEmbedDragStop : undefined : onNodeDragStop}
                     onNodeContextMenu={readOnly ? undefined : handleNodeContextMenu}
                     onEdgeContextMenu={readOnly ? undefined : handleEdgeContextMenu}
                     onNodeMouseEnter={readOnly ? undefined : onNodeMouseEnter}
                     onNodeMouseLeave={readOnly ? undefined : clearConnectorHover}
                     onEdgeMouseEnter={readOnly ? undefined : onEdgeMouseEnter}
                     onEdgeMouseLeave={readOnly ? undefined : clearConnectorHover}
-                    nodesDraggable={!readOnly}
+                    nodesDraggable={!readOnly || !!onDropOnto}
                     elementsSelectable={!readOnly}
                     edgesReconnectable={!readOnly}
                     nodesConnectable={mayConnect}

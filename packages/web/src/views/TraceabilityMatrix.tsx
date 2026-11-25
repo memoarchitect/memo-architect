@@ -39,7 +39,7 @@ import { useTraceDraft } from '../lib/use-trace-draft';
 import { useTraceMatrix } from '../lib/use-trace-matrix';
 import { useSavedTraceMatrix } from '../lib/use-saved-trace-matrix';
 import { usePresetCounts } from '../lib/use-preset-counts';
-import { useTraceLinkEditing } from '../lib/use-trace-link-editing';
+import { tracesItself, useTraceLinkEditing } from '../lib/use-trace-link-editing';
 import { DEFAULT_TRACE_VIEW, axisToQuery, loadDisplay, noMatchMessage, saveDisplay, traceLimit, type LineFilter, type TraceView } from '../lib/trace-axis';
 import { relationshipColor } from '../constants';
 import { COLOR, FONT } from '../styles/tokens';
@@ -141,7 +141,7 @@ export function TraceabilityMatrix() {
 
     /** A quick trace: its rows and columns go in the draft and it is built as soon as they are counted. */
     const applyPreset = useCallback((preset: TracePreset) => {
-        draft.replace({ rowAxis: preset.rows, columnAxis: preset.columns, linkTypes: [] });
+        draft.replace({ rowAxis: preset.rows, columnAxis: preset.columns, linkTypes: [...(preset.linkTypes ?? [])] });
         setRowFilter('all');
         setColumnFilter('all');
         matrix.clear();
@@ -166,8 +166,7 @@ export function TraceabilityMatrix() {
             };
         }
         if (!editing) return {};
-        const linkable = row.node.isElement && column.node.isElement
-            && row.node.children.length === 0 && column.node.children.length === 0 && row.node.id !== column.node.id;
+        const linkable = tracesItself(row) && tracesItself(column) && row.node.id !== column.node.id;
         return linkable ? { actionable: true, title: `Click to trace ${row.node.name} → ${column.node.name}` } : {};
     }, [editing]);
 

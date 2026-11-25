@@ -10,6 +10,14 @@ import { getRegistries, useModelStore } from '../store/model-store';
 import type { DsmAggregateCell, DsmAxisEntry } from '../analysis/dsm-hierarchy';
 import { isRemovable } from './relationship-removable';
 
+/**
+ * Whether a matrix line stands for one element, so a trace can be added to it: a folded line with children stands for
+ * all it holds, while an opened one is the element alone (its children have lines of their own).
+ */
+export function tracesItself(entry: DsmAxisEntry): boolean {
+    return entry.node.isElement && (entry.node.children.length === 0 || entry.expanded);
+}
+
 export interface CellFocus {
     row: DsmAxisEntry;
     column: DsmAxisEntry;
@@ -44,8 +52,7 @@ export function useTraceLinkEditing({ model, activeTypes, editing }: TraceLinkEd
         // removing a link has to be visible in the panel that did it, and the matrix behind it has moved on.
         const rowId = focus.row.node.id;
         const columnId = focus.column.node.id;
-        const leafPair = focus.row.node.children.length === 0 && focus.column.node.children.length === 0;
-        if (leafPair) {
+        if (tracesItself(focus.row) && tracesItself(focus.column)) {
             const types = new Set(activeTypes);
             return model.relationships.filter(rel =>
                 (types.size === 0 || types.has(rel.type))
@@ -86,11 +93,7 @@ export function useTraceLinkEditing({ model, activeTypes, editing }: TraceLinkEd
             });
     }, [legalOptions, linkQuery, traceTypes]);
 
-    const editable = Boolean(
-        focus && focus.row.node.isElement && focus.column.node.isElement
-        && !focus.row.expanded && !focus.column.expanded
-        && focus.row.node.children.length === 0 && focus.column.node.children.length === 0,
-    );
+    const editable = Boolean(focus && tracesItself(focus.row) && tracesItself(focus.column));
 
     const addLink = useCallback(async (option: LegalRelationshipOption) => {
         setBusy(true);
@@ -118,9 +121,7 @@ export function useTraceLinkEditing({ model, activeTypes, editing }: TraceLinkEd
     /** Double-click: toggle the one relation the matrix counts, when it names exactly one. */
     const toggleTrace = useCallback(async (row: DsmAxisEntry, column: DsmAxisEntry) => {
         if (!editing || !connected || !model || !registries
-            || !row.node.isElement || !column.node.isElement
-            || row.node.children.length > 0 || column.node.children.length > 0
-            || row.node.id === column.node.id) return;
+            || !tracesItself(row) || !tracesItself(column) || row.node.id === column.node.id) return;
         // A direct toggle is safe only when the filter names one concrete relationship; otherwise the
         // inspector lets the person choose instead of inventing a type.
         if (activeTypes.length !== 1) return;

@@ -5,8 +5,6 @@ import { PathwayPartCreate } from './PathwayPartCreate';
 import { PathwayRelationship } from './PathwayRelationship';
 import './pathway-workbench.css';
 
-const PART_KINDS = ['SoftwareSystem', 'SoftwareModule', 'SoftwareComponent', 'HardwareAssembly', 'HardwareComponent', 'MechanicalPart', 'Enclosure', 'RosNode'];
-
 export function ImplementationLinks({ model, workspace, implementationKinds, logical, artifactId, canWrite, onSelect, onPeer, deploymentLinks, discipline = 'all' }: {
     model: MemoModelDTO; workspace: string | null; implementationKinds: readonly string[]; logical: boolean;
     artifactId?: string; canWrite: boolean; onSelect: (id: string) => void; onPeer?: (id: string) => void; deploymentLinks?: (selected: MemoElement) => ReactNode; discipline?: DisciplineMode;
@@ -30,6 +28,9 @@ export function ImplementationLinks({ model, workspace, implementationKinds, log
         return !mechanical && kindConformsTo(kind, 'PhysicalElement', registry);
     };
     const displayed = items.filter(item => item === selected || inDiscipline(item.kind));
+    // What can be added here: the registry's concrete part kinds of the implementation families, in the ontology's order.
+    const partKinds = (model.registries?.kinds ?? []).filter(kind => !kind.isAbstract && /^part\b/.test(kind.construct)
+        && implementationKinds.some(base => kindConformsTo(kind.name, base, registry))).map(kind => kind.name);
     return <section className="pathway-workspace" aria-label={logical ? 'Implementation links' : 'Implementation items'} style={{ padding: 20 }}>
         <h2>{logical ? 'Implementation links' : 'Software and hardware'}</h2>
         {!logical && <label>Implementation item{' '}
@@ -38,7 +39,7 @@ export function ImplementationLinks({ model, workspace, implementationKinds, log
                 {displayed.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
         </label>}
-        {!logical && canWrite && <PathwayPartCreate model={model} partKinds={PART_KINDS.filter(kind => inDiscipline(kind) && implementationKinds.some(base => kindConformsTo(kind, base, registry)))}
+        {!logical && canWrite && <PathwayPartCreate model={model} partKinds={partKinds.filter(inDiscipline)}
             addLabel={discipline === 'all' ? 'Add software or hardware' : `Add ${discipline} item`} saveLabel="Save implementation item" onCreated={onSelect} />}
         {selected && <>
             {!logical && <h3>{selected.name}</h3>}
