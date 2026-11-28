@@ -5,6 +5,7 @@ import { retainRendererModel } from '../diagram/renderer-model';
 // updates from the CLI dev server via WebSocket.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { elementWithPatch } from '../lib/write-preview';
 import { create } from 'zustand';
 import type {
     MemoModelDTO,
@@ -1711,10 +1712,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
 
         const el = model.elements[elementId];
         if (!el) return;
-        const updated = { ...el };
-        if (edit.name !== undefined) updated.name = edit.name;
-        if (edit.doc !== undefined) updated.doc = edit.doc;
-        if (edit.attributes) updated.attributes = { ...el.attributes, ...edit.attributes };
+        // One way to apply a change, the preview's: an attribute set to '' is removed, not stated empty.
+        const updated = elementWithPatch(el, edit);
 
         // 1. Optimistic local update
         const optimisticModel = { ...model, elements: { ...model.elements, [elementId]: updated } };

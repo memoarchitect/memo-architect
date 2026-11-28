@@ -1,4 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { kindAttributes } from '@memoarchitect/tools/browser';
+import { AttributeField } from './element-profile/AttributeField';
 import { confirmDefinitionChange } from '../lib/definition-change';
 import { alertDialog } from './AppDialogs';
 import {
@@ -306,6 +308,7 @@ function ElementProperties() {
         ...shownAttributes(element).filter(([k]) => k !== 'name' && k !== 'id' && !appearanceKeys.has(k) && k !== 'description' && k !== 'shortDescription')
     ];
     const appearanceAttrs = Object.entries(element.attributes).filter(([k]) => appearanceKeys.has(k));
+    const kindSchema = new Map(kindAttributes(model.registries?.kinds ?? [], element.kind).map(item => [item.attribute.name, item.attribute]));
 
     const handleAttrSave = async (key: string, newValue: string) => {
         // A definition's value is what its usages inherit: say what that reaches before saving it.
@@ -497,11 +500,17 @@ function ElementProperties() {
                             {attrs.map(([key, value]) => {
                                 const editability = attributeEditability(key);
                                 const choices = isEditable(editability) ? enumChoices(String(value ?? ''), model.enumerations) : null;
+                                // A value chosen from a list is entered as the element page enters it, from the kind's schema.
+                                const schema = kindSchema.get(key);
+                                const picked = isEditable(editability) && (schema?.valueKind === 'enum' || schema?.valueKind === 'boolean');
                                 return (
                                     <div key={key} className="flex text-xs items-start gap-1.5">
                                         <span className="min-w-[100px] pt-0.5" style={{ color: '#6B7280' }}>{key}</span>
                                         <div style={{ flex: 1, minWidth: 0 }}>
-                                            {choices ? (
+                                            {picked ? (
+                                                <AttributeField name={key} attribute={schema} value={String(value ?? '')} enumerations={model.enumerations}
+                                                    unitTable={model.registries?.unitTable} onChange={next => handleAttrSave(key, next)} />
+                                            ) : choices ? (
                                                 <select
                                                     aria-label={key} value={String(value)}
                                                     onChange={event => handleAttrSave(key, event.target.value)}

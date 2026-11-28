@@ -6,6 +6,7 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ### Changed
 
+- **An element's page has tabs: Attributes, Relations, Views and SysML.** Attributes lists every attribute the element's kind declares and inherits, from the ontology, required or optional, each entered the way its type says: a pick list for an enumeration, Yes / No for a Boolean, a number and a unit for a quantity. A rule finding that reads an attribute shows on its field. A change shows "Your change", the SysML it would write and the compiler's verdict, and Save is offered only when the compiler accepts it.
 - **A functional flow says what passes from one step to the next.** On the Functional flows page each arrow between two steps reads what it carries, or "order only". In the steps table, the row between two steps asks what passes: nothing, an item that exists, or a new item named there. Saving writes, beside the step order, a functional exchange (`flow planToDrive : FunctionalExchange from step1.commandOut to step2.commandIn`), the `out` and `in` parameters the two functions lack, and the new item as an `InterfaceItem`, every file in one checked change. Moving or removing a step clears what passed along the two arrows it touched.
 - **Proposed connections say what passes.** On a read view each proposal is labelled by the items its exchanges carry. Steps that only follow one another are proposed too, under **Order only**, folded.
 - **Start the function tree asks for the top function's name**, and the Functional page says when a system's functions are already allocated inside it but are not one tree yet, listing those first.
@@ -32,6 +33,7 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ### Fixed
 
+- Choosing an enumeration value whose literal is a SysML keyword wrote it unquoted, which does not compile.
 - A new scenario with no steps, and the diagram made for it, draw no "Unallocated" lane and report no floating action.
 - Saving a reordered functional flow keeps its indentation.
 - The welcome tour no longer returns on every load when it was left open.

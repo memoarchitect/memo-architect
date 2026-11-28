@@ -14,12 +14,10 @@
 //     name, the violations, and the source path all competed equally.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { confirmDefinitionChange } from '../lib/definition-change';
 import { FavoriteToggle } from '../components/FavoriteToggle';
 import { useMemo, useState } from 'react';
 import { escapeHtml, renderMarkdownBody } from '../dhf/document-renderer';
 import { useModelStore, getRelationshipsForElement } from '../store/model-store';
-import { QuantityHint } from '../components/element-profile/QuantityHint';
 
 import { FONT, COLOR } from '../styles/tokens';
 import { elementRef } from '../lib/trace-labels';
@@ -33,9 +31,16 @@ import { fieldEditability } from '../components/element-profile/editability';
 import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
-import { shownAttributes } from '../lib/shown-attributes';
+import { ElementAttributes } from './ElementAttributes';
+import { useSearchParams } from 'react-router-dom';
 
 const DENSITY = 'page' as const;
+
+/** The tabs of an element's page, the same for every kind. */
+const ELEMENT_TABS = [
+    { id: 'attributes', label: 'Attributes' }, { id: 'relations', label: 'Relations' }, { id: 'views', label: 'Views' }, { id: 'sysml', label: 'SysML' },
+] as const;
+type ElementTab = typeof ELEMENT_TABS[number]['id'];
 
 // ─── Scenario kinds ───────────────────────────────────────────────────────────
 // A use case states a goal in prose; its ordered steps belong to a workflow, so it is described, not drawn as a flow.
@@ -211,7 +216,6 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
     const model = useModelStore(s => s.model);
     const validation = useModelStore(s => s.validation);
     const updateElementField = useModelStore(s => s.updateElementField);
-    const updateElementAttribute = useModelStore(s => s.updateElementAttribute);
     const applyEdit = useModelStore(s => s.applyEdit);
 
     // Scenario and other focused workbenches can host this same canonical
@@ -232,6 +236,18 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
         if (!validation || !elementId) return [];
         return validation.violations.filter(v => v.elementId === elementId);
     }, [validation, elementId]);
+
+    // The tab rides in the address (`?tab=relations`), so a tab can be linked to and Back returns to it.
+    const [params, setParams] = useSearchParams();
+    const tab = (ELEMENT_TABS.find(entry => entry.id === params.get('tab'))?.id ?? 'attributes') as ElementTab;
+    const chooseTab = (id: ElementTab) => setParams(current => {
+        const next = new URLSearchParams(current);
+        if (id === 'attributes') next.delete('tab'); else next.set('tab', id);
+        return next;
+    }, { replace: true });
+    const diagrams = useMemo(() => model?.diagrams ?? [], [model?.diagrams]);
+    const openDiagram = useModelStore(s => s.selectDiagram);
+    const views = useMemo(() => elementId ? diagrams.filter(diagram => diagram.elementIds?.includes(elementId)) : [], [diagrams, elementId]);
 
     if (!element || !elementId) {
         return (
@@ -265,18 +281,8 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
         updateElementField(elementId, field, next);
         applyEdit(elementId);
     };
-    const saveAttribute = async (key: string, next: string) => {
-        // A definition's value is what its usages inherit: say what that reaches before saving it.
-        if (!await confirmDefinitionChange(model, elementId)) return;
-        updateElementAttribute(elementId, key, next);
-        applyEdit(elementId);
-    };
-
-    // Name and id already live in the profile header. Repeating them as giant
-    // locked attribute fields wastes space and makes the section look broken.
-    const attributes = shownAttributes(element)
-        .filter(([key]) => key !== 'id' && key !== 'name');
     const isScenario = SCENARIO_KINDS.has(element.kind);
+    const relationCount = relationships.incoming.length + relationships.outgoing.length;
 
     return (
         <div className="flex-1 overflow-y-auto" style={{ background: '#EEF4F7' }}>
@@ -352,95 +358,69 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                     </div>
                 )}
 
-                {/* ── Description / Flow ── */}
-                <ProfileSection
-                    title={isScenario ? 'Flow' : 'Description'}
-                    density={DENSITY}
-                    collapsible={false}
-                >
-                    {isScenario && writable ? (
-                        <ScenarioFlowchart
-                            element={element}
-                            layerColor={layerColor}
-                            onSave={next => saveField('doc', next)}
-                        />
-                    ) : (
-                        // Prose is native `doc`. `attributes.description` is the pre-migration spelling
-                        // and is read, never written back: the MEMO bases no longer declare the attribute,
-                        // so saving one would not compile.
-                        <MarkdownDescription
-                            value={element.doc || element.attributes.description || ''}
-                            writable={writable}
-                            onSave={next => saveField('doc', next)}
-                        />
-                    )}
-                </ProfileSection>
+                {/* ── Tabs: the same three for every kind, read from the ontology (mockup tab 3) ── */}
+                <nav role="tablist" aria-label="Element" style={{ display: 'flex', gap: 4, marginBottom: 12, borderBottom: `1px solid ${COLOR.border}` }}>
+                    {ELEMENT_TABS.map(entry => <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} onClick={() => chooseTab(entry.id)}
+                        style={{ padding: '7px 14px', border: 0, borderBottom: tab === entry.id ? `2px solid ${COLOR.primary}` : '2px solid transparent', background: 'none',
+                            color: tab === entry.id ? COLOR.primary : COLOR.muted, fontWeight: tab === entry.id ? 600 : 400, fontSize: FONT.sm, cursor: 'pointer' }}>
+                        {entry.label}{entry.id === 'relations' && relationCount ? ` ${relationCount}` : ''}{entry.id === 'views' && views.length ? ` ${views.length}` : ''}</button>)}
+                </nav>
 
-                {/* ── Attributes ── */}
-                <ProfileSection
-                    title="Attributes"
-                    count={attributes.length}
-                    density={DENSITY}
-                    collapsible={false}
-                >
-                    {attributes.length === 0 && (
-                        <p style={{ fontSize: FONT.sm, color: COLOR.faint, margin: 0 }}>
-                            This element defines no attributes.
-                        </p>
-                    )}
+                {tab === 'attributes' && <>
+                    {/* ── Description / Flow ── */}
+                    <ProfileSection
+                        title={isScenario ? 'Flow' : 'Description'}
+                        density={DENSITY}
+                        collapsible={false}
+                    >
+                        {isScenario && writable ? (
+                            <ScenarioFlowchart
+                                element={element}
+                                layerColor={layerColor}
+                                onSave={next => saveField('doc', next)}
+                            />
+                        ) : (
+                            // Prose is native `doc`. `attributes.description` is the pre-migration spelling
+                            // and is read, never written back: the MEMO bases no longer declare the attribute,
+                            // so saving one would not compile.
+                            <MarkdownDescription
+                                value={element.doc || element.attributes.description || ''}
+                                writable={writable}
+                                onSave={next => saveField('doc', next)}
+                            />
+                        )}
+                    </ProfileSection>
 
-                    {attributes.length > 0 && (
-                        <div style={{ borderTop: `1px solid ${COLOR.border}`, maxWidth: 900 }}>
-                            {attributes.map(([key, value]) => (
-                                <div
-                                    key={key}
-                                    style={{
-                                        display: 'grid', gridTemplateColumns: 'minmax(150px, 24%) minmax(0, 1fr)',
-                                        gap: 16, alignItems: 'center', padding: '7px 0',
-                                        borderBottom: `1px solid ${COLOR.borderLight}`,
-                                    }}
-                                >
-                                    <div style={{ minWidth: 0 }}>
-                                        <div style={{ color: COLOR.secondary, fontSize: FONT.sm, fontWeight: 600 }}>{key}</div>
-                                        <div style={{ color: COLOR.faint, fontSize: '10px' }}>Editable</div>
-                                    </div>
-                                    <div style={{ minWidth: 0 }}>
-                                    {writable ? <EditableValue
-                                        value={String(value ?? '')}
-                                        onSave={next => saveAttribute(key, next)}
-                                        density={DENSITY}
-                                        placeholder="Add value…"
-                                        compact
-                                    /> : <ReadOnlyValue
-                                        value={String(value ?? '')}
-                                        editability={{ kind: 'derived', reason: `This ${declaration?.origin ?? 'library'} declaration is read-only.` }}
-                                        density={DENSITY}
-                                    />}
-                                    <QuantityHint value={String(value ?? '')} fontSize={11} />
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </ProfileSection>
+                    <ProfileSection title="Attributes" density={DENSITY} collapsible={false}>
+                        <ElementAttributes element={element} model={model!} writable={writable} violations={violations} />
+                    </ProfileSection>
 
-                {/* ── Relationships (authorable, with the inline expanded board) ── */}
-                <ElementRelationships
-                    element={element}
-                    outgoing={relationships.outgoing}
-                    incoming={relationships.incoming}
-                    density={DENSITY}
-                />
+                    {/* Comments, rationales, and notes are model content, so the
+                        full element profile must offer the same authoring surface
+                        as the diagram-side Properties panel. */}
+                    <div style={{ background: COLOR.surface, borderRadius: 12, marginBottom: 16 }}>
+                        <AnnotationPanel subject={element} />
+                    </div>
+                </>}
 
-                <ElementUsage element={element} />
+                {tab === 'relations' && <>
+                    {/* ── Relationships (authorable, with the inline expanded board) ── */}
+                    <ElementRelationships
+                        element={element}
+                        outgoing={relationships.outgoing}
+                        incoming={relationships.incoming}
+                        density={DENSITY}
+                    />
+                    <ElementUsage element={element} />
+                </>}
 
-                {/* Comments, rationales, and notes are model content, so the
-                    full element profile must offer the same authoring surface
-                    as the diagram-side Properties panel. */}
-                <div style={{ background: COLOR.surface, borderRadius: 12, marginBottom: 16 }}>
-                    <AnnotationPanel subject={element} />
-                </div>
+                {tab === 'views' && <ProfileSection title="Views that show it" density={DENSITY} collapsible={false}>
+                    {views.length ? <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{views.map(view => <li key={view.id} style={{ padding: '5px 0' }}>
+                        <button type="button" onClick={() => openDiagram(view.id)} style={{ border: 0, background: 'none', padding: 0, color: '#0E7490', cursor: 'pointer', fontSize: FONT.sm }}>{view.name}</button>
+                    </li>)}</ul> : <p style={{ color: COLOR.faint, fontSize: FONT.sm, margin: 0 }}>No view shows it yet.</p>}
+                </ProfileSection>}
 
+                {tab === 'sysml' && <>
                 {/* ── Origin ── */}
                 <ProfileSection title="Origin" density={DENSITY} collapsible={false}>
                     <div style={{ maxWidth: 720 }}>
@@ -465,6 +445,7 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                         </>}
                     </div>
                 </ProfileSection>
+                </>}
             </div>
         </div>
     );
