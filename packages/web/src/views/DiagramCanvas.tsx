@@ -139,6 +139,35 @@ const viewElementOf = (
     model: MemoModelDTO | null | undefined,
     diagram: { elementId?: string } | null | undefined,
 ) => (model && diagram?.elementId ? model.elements[diagram.elementId] : undefined);
+
+/**
+ * The action an action-flow view is the flow of: the one a page shows it for, else an exposed action whose steps
+ * it draws (`process::**`), else the one action it exposes, which is that action's flow even before it has steps.
+ * That action holds the steps and is never one of them.
+ */
+function actionFlowSubject(
+    model: MemoModelDTO | null | undefined,
+    diagram: { elementId?: string; viewKind?: string; diagramType?: string } | null | undefined,
+    pageSubject: string | null,
+): string | null {
+    if (pageSubject && model?.elements[pageSubject]?.construct === 'action') return pageSubject;
+    if (!model || !diagram || !(diagram.viewKind === 'actionflow' || ['afd', 'ofd', 'ffd'].includes(diagram.diagramType ?? ''))) return null;
+    const viewEl = viewElementOf(model, diagram);
+    if (!viewEl) return null;
+    const byName = new Map<string, MemoElement>();
+    for (const el of Object.values(model.elements)) if (!byName.has(el.name)) byName.set(el.name, el);
+    const entries = (viewEl.attributes?.expose ?? '').split(',').map(entry => entry.trim()).filter(Boolean);
+    for (const ref of entries) {
+        const base = ref.replace(/::\*{1,2}$/, '');
+        if (!base || (base === ref && entries.length !== 1)) continue;
+        const dotted = base.split('.').pop()!.split('::').pop()!.trim();
+        const subject = model.elements[base] ?? model.elements[dotted] ?? byName.get(dotted);
+        if (!subject || subject.construct !== 'action') continue;
+        const hasChildren = Object.values(model.elements).some(el => el.parentAction === subject.id);
+        if (hasChildren || entries.length === 1) return subject.id;
+    }
+    return null;
+}
 import { exportDiagram, type DiagramExportFormat, type ExportLegend } from '../diagram/export-diagram';
 import { selectedLayoutProviderId } from '../diagram/layout-selection';
 import { projectLayoutToNotationScene, type NotationLayoutNode, type NotationLayoutEdge } from '../diagram/notation-scene';
@@ -1829,9 +1858,10 @@ function DiagramCanvasInner() {
     const floatingActions = useMemo(() => {
         if (!model || !selectedDiagram || viewKind !== 'actionflow') return [];
         // The action the view is of holds the steps; it is never one of them, so an empty one is not floating.
+        const subject = actionFlowSubject(model, selectedDiagram, actionSubject);
         const actions = (selectedDiagram.elementIds ?? [])
             .map(id => model.elements[id])
-            .filter((element): element is MemoElement => Boolean(element) && element.construct === 'action' && element.id !== actionSubject);
+            .filter((element): element is MemoElement => Boolean(element) && element.construct === 'action' && element.id !== subject);
         return findFloatingActions(actions, model);
     }, [model, selectedDiagram, viewKind, actionSubject]);
     // Decomposition state
@@ -1984,28 +2014,7 @@ function DiagramCanvasInner() {
         // (`process::**`). Auto-focus on that action so the template renders
         // its children directly — the same behaviour as drilling in from the
         // parent view.
-        let autoFocusAction: string | null = actionSubject && model?.elements[actionSubject]?.construct === 'action' ? actionSubject : null;
-        if (!autoFocusAction && model && selectedDiagram
-            && (selectedDiagram.viewKind === 'actionflow' || selectedDiagram.diagramType === 'afd'
-                || selectedDiagram.diagramType === 'ofd' || selectedDiagram.diagramType === 'ffd')) {
-            const viewEl = viewElementOf(model, selectedDiagram);
-            if (viewEl) {
-                const byName = new Map<string, MemoElement>();
-                for (const el of Object.values(model.elements)) if (!byName.has(el.name)) byName.set(el.name, el);
-                for (const entry of (viewEl.attributes?.expose ?? '').split(',')) {
-                    const ref = entry.trim();
-                    if (!ref) continue;
-                    const base = ref.replace(/::\*{1,2}$/, '');
-                    if (!base || base === ref) continue;
-                    const dotted = base.split('.').pop()!.split('::').pop()!.trim();
-                    const subject = model.elements[base] ?? model.elements[dotted] ?? byName.get(dotted);
-                    if (!subject) continue;
-                    const hasChildren = Object.values(model.elements).some(el => el.parentAction === subject.id);
-                    if (hasChildren) { autoFocusAction = subject.id; break; }
-                }
-            }
-        }
-        setFocusedActionId(autoFocusAction);
+        setFocusedActionId(actionFlowSubject(model, selectedDiagram, actionSubject));
         setActionFlowNesting('flat');
         setFocusedStateId(null);
         positionCacheRef.current.clear();

@@ -32,7 +32,7 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ### Fixed
 
-- A new scenario with no steps draws no "Unallocated" lane and reports no floating action.
+- A new scenario with no steps, and the diagram made for it, draw no "Unallocated" lane and report no floating action.
 - Saving a reordered functional flow keeps its indentation.
 - The welcome tour no longer returns on every load when it was left open.
 - `/method/functional` opens the Functional layer; a layer can be named plainly in the address.
