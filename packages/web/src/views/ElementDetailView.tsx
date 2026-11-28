@@ -24,7 +24,7 @@ import { elementRef } from '../lib/trace-labels';
 import {
     EditabilityLegend, EditableValue, ProfileField, ProfileSection, ReadOnlyValue,
 } from '../components/element-profile/ProfileValue';
-import { ElementRelationships } from '../components/element-profile/ElementRelationships';
+import { RelationGroups } from '../components/element-profile/RelationGroups';
 import { AnnotationPanel } from '../components/UnifiedPropertiesPanel';
 import { ElementUsage } from '../components/element-profile/ElementUsage';
 import { fieldEditability } from '../components/element-profile/editability';
@@ -404,13 +404,9 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                 </>}
 
                 {tab === 'relations' && <>
-                    {/* ── Relationships (authorable, with the inline expanded board) ── */}
-                    <ElementRelationships
-                        element={element}
-                        outgoing={relationships.outgoing}
-                        incoming={relationships.incoming}
-                        density={DENSITY}
-                    />
+                    <ProfileSection title="Relations" density={DENSITY} collapsible={false}>
+                        <RelationGroups element={element} model={model!} writable={writable} />
+                    </ProfileSection>
                     <ElementUsage element={element} />
                 </>}
 

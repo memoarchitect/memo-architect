@@ -6,8 +6,8 @@
 // accepted it, which the page shows as "Your change" beside Save.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, WritePreview } from '@memoarchitect/tools/browser';
-import { sendElementUpdate } from '../store/ws-client';
+import type { MemoElement, RelationshipCreateRequest, WritePreview } from '@memoarchitect/tools/browser';
+import { requestRelationshipCreate, sendElementUpdate } from '../store/ws-client';
 
 /** A change to an element as the page edits it: a new label, doc, or attribute values (`''` leaves one unstated). */
 export interface ElementPatch {
@@ -38,6 +38,16 @@ export interface PreviewAnswer {
 export async function previewElementUpdate(element: MemoElement, patch: ElementPatch): Promise<PreviewAnswer> {
     try {
         const answer = await sendElementUpdate({ ...elementWithPatch(element, patch), preview: true });
+        return { success: answer.success, error: answer.error, preview: answer.preview };
+    } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+}
+
+/** What adding the link would write, and the compiler's verdict on it. Writes nothing. */
+export async function previewRelationshipCreate(request: Omit<RelationshipCreateRequest, 'requestId'>): Promise<PreviewAnswer> {
+    try {
+        const answer = await requestRelationshipCreate({ ...request, preview: true });
         return { success: answer.success, error: answer.error, preview: answer.preview };
     } catch (error) {
         return { success: false, error: error instanceof Error ? error.message : String(error) };
