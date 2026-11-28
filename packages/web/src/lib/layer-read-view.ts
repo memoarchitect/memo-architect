@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
-    indexKinds, isAuthorableRelationship, kindConformsTo, legalRelationshipTypes, notationFor, type RelationshipDefinitionDTO, relationshipSpecificity, relationshipsOfType, ruleStatus, toModelType,
+    functionalLinks, indexKinds, isAuthorableRelationship, kindConformsTo, legalRelationshipTypes, notationFor, type RelationshipDefinitionDTO, relationshipSpecificity, relationshipsOfType, ruleStatus, toModelType,
     type KindDefinitionDTO, type MemoElement, type MemoModelDTO, type RuleResult, type RuleStatus, type ValidationResult, type Violation,
 } from '@memoarchitect/tools/browser';
 import { definitionIndex, resolveDefinition } from '../views/templates/composition-tree';
@@ -374,8 +374,15 @@ export interface ProposedConnection {
     targetId: string;
     /** The part that holds both. */
     ownerId: string;
-    /** The functional flows behind it, each from a function allocated inside the source to one inside the target. */
-    flows: { id: string; from: string; to: string }[];
+    /**
+     * The functional links behind it, each from a function allocated inside the source to one inside the target: an
+     * exchange, with the item it carries, or a succession between two steps (order only).
+     */
+    flows: { id: string; from: string; to: string; item?: string; orderOnly: boolean }[];
+    /** What passes, from the exchanges behind it; empty when every link behind it is order only. */
+    items: string[];
+    /** Whether nothing named passes: every link behind it is a succession. */
+    orderOnly: boolean;
 }
 
 /**
@@ -421,17 +428,21 @@ export function proposedConnections(model: MemoModelDTO, tree: LayerTree): Propo
         if (pair) joined.add(key(pair[0], pair[1]));
     }
     const proposals = new Map<string, ProposedConnection>();
-    for (const flow of relationshipsOfType(model, 'flow')) {
-        if (model.elements[flow.sourceId]?.construct !== 'action' || model.elements[flow.targetId]?.construct !== 'action') continue;
-        for (const x of placesOf(flow.sourceId)) for (const y of placesOf(flow.targetId)) {
+    for (const link of functionalLinks(model)) {
+        for (const x of placesOf(link.from)) for (const y of placesOf(link.to)) {
             const pair = siblings(x, y);
             if (!pair || joined.has(key(pair[0], pair[1]))) continue;
             const id = `${pair[0]}|${pair[1]}`;
-            const proposal = proposals.get(id) ?? proposals.set(id, { sourceId: pair[0], targetId: pair[1], ownerId: pair[2], flows: [] }).get(id)!;
-            if (!proposal.flows.some(item => item.id === flow.id)) proposal.flows.push({ id: flow.id, from: flow.sourceId, to: flow.targetId });
+            const proposal = proposals.get(id) ?? proposals.set(id, { sourceId: pair[0], targetId: pair[1], ownerId: pair[2], flows: [], items: [], orderOnly: true }).get(id)!;
+            if (proposal.flows.some(item => item.id === link.id)) continue;
+            proposal.flows.push({ id: link.id, from: link.from, to: link.to, item: link.item, orderOnly: link.orderOnly });
+            if (!link.orderOnly) proposal.orderOnly = false;
+            const item = link.item?.split('::').pop();
+            if (item && !proposal.items.includes(item)) proposal.items.push(item);
         }
     }
-    return [...proposals.values()];
+    // Pairs that something passes between first; the order-only ones after them.
+    return [...proposals.values()].sort((a, b) => Number(a.orderOnly) - Number(b.orderOnly));
 }
 
 /** The two parts just below the common owner of two parts of the tree, and that owner; none when one holds the other. */

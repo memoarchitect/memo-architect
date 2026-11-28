@@ -1828,11 +1828,12 @@ function DiagramCanvasInner() {
     }, [model, selectedDiagram]);
     const floatingActions = useMemo(() => {
         if (!model || !selectedDiagram || viewKind !== 'actionflow') return [];
+        // The action the view is of holds the steps; it is never one of them, so an empty one is not floating.
         const actions = (selectedDiagram.elementIds ?? [])
             .map(id => model.elements[id])
-            .filter((element): element is MemoElement => Boolean(element) && element.construct === 'action');
+            .filter((element): element is MemoElement => Boolean(element) && element.construct === 'action' && element.id !== actionSubject);
         return findFloatingActions(actions, model);
-    }, [model, selectedDiagram, viewKind]);
+    }, [model, selectedDiagram, viewKind, actionSubject]);
     // Decomposition state
     const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
     const [collapsedInterconnectionNodes, setCollapsedInterconnectionNodes] = useState<Set<string>>(new Set());

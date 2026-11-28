@@ -1,6 +1,6 @@
 import { actionMembers, functionMembers } from '../lib/operational-presentation';
 import { lazy, Suspense, useEffect, useMemo, useState, useRef, type CSSProperties, type FormEvent } from 'react';
-import { canonicalFunctionId, functionTrees, functionalCatalog, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalScopes, functionalStructure, realizingFunctions, operationalWorkLevel, indexKinds, kindConformsTo, type MemoModelDTO, type FunctionalStepInput } from '@memoarchitect/tools/browser';
+import { canonicalFunctionId, exchangeItemDefinitions, functionTrees, functionalCatalog, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalScopes, functionalStructure, realizingFunctions, operationalWorkLevel, indexKinds, kindConformsTo, type MemoModelDTO, type FunctionalStepInput } from '@memoarchitect/tools/browser';
 import type { GuideLayer } from '../lib/pathways';
 import { kindsOfLayer, diagramTypeFor, taskPageId } from '../lib/pathways';
 import { useModelStore } from '../store/model-store';
@@ -208,8 +208,13 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
     const canAdd = canWrite && !busy && !!workspace && !!root;
     const flowStrip = flowMode && selected && !adding && flows.some(flow => flow.id === selected.id) ? <div className="fx-strip fx-strip--flow" aria-label="Steps in order">
         <span className="fx-terminal" aria-hidden="true" /><span className="fx-muted fx-small">Start</span>
-        {functionalFlowSteps(model, selected.id).steps.map((item, index) => { const fn = item.functionId ? model.elements[item.functionId] : undefined;
-            return <span key={item.step.id} className="fx-strip-step"><span aria-hidden="true">→</span>
+        {functionalFlowSteps(model, selected.id).steps.map((item, index, all) => { const fn = item.functionId ? model.elements[item.functionId] : undefined;
+            const before = all[index - 1]?.passes;
+            const itemName = before && (before.itemId ? model.elements[before.itemId]?.name : undefined) || before?.item;
+            return <span key={item.step.id} className="fx-strip-step">{index > 0 && <button type="button" className={`fx-arrow${before ? ' fx-arrow--item' : ' fx-arrow--order'}`}
+                aria-label={`What passes from step ${index} to step ${index + 1}: ${before ? itemName ?? 'an exchange' : 'order only'}`}
+                onClick={() => { const field = document.getElementById(`passes-${index - 1}`); field?.scrollIntoView({ block: 'center' }); field?.focus(); }}>
+                <span className="fx-arrow-label">{before ? itemName ?? 'exchange' : 'order only'}</span><span className="fx-arrow-shaft" aria-hidden="true" /></button>}
                 <button type="button" className="fx-box" aria-label={`Step ${index + 1}: ${fn?.name ?? item.step.name}`} aria-pressed={stepId === item.step.id} onClick={() => setStepId(current => current === item.step.id ? undefined : item.step.id)}>
                     <span className="fx-id">Step {index + 1}{fn && readableId(fn) ? ` · ${readableId(fn)}` : ''}</span><strong>{fn?.name ?? item.step.name}</strong>{fn && allocationChip(fn.id)}</button></span>; })}
         <span aria-hidden="true">→</span><span className="fx-terminal fx-terminal--end" aria-hidden="true" /><span className="fx-muted fx-small">End</span>
@@ -322,7 +327,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
             {!workspace && flowMode && page === 'task' && <p>Choose where to save the flow. Its steps can use functions from any system.</p>}
             {workspace && !root && !(page === 'task' && flowMode) && <FunctionTreeChooser key={workspace} model={model} workspace={workspace} usage={systemUsage} home={structure?.home?.file} disabled={!canWrite || busy}
                 onAdopt={adoptTree}
-                onStart={() => void save(() => writeFunctionalWork({ workspace, operation: 'root' }))} />}
+                onStart={rootName => void save(() => writeFunctionalWork({ workspace, operation: 'root' }, rootName))} />}
             {workspace && root && page === 'overview' && <FunctionalOverview model={model} systemName={systemName} rows={rows} flows={flows} allocations={allocations} summary={summary}
                 treeLabel={treeTask?.label} flowLabel={flowTask?.label} canAllocate={!!allocationKinds.length}
                 onTree={() => treeTask && showTask(treeTask.id)} onFlows={() => flowTask && showTask(flowTask.id)} onAllocation={() => openPage('allocation')} onOpen={openFunction} />}
@@ -453,7 +458,9 @@ function FunctionDetail({ model, id, workspace, components, componentFunctions, 
 function FlowForm({ model, flowId, functions, disabled, onSave, onCancel, onDiagram, canOpenDiagram, onFunction, destination, systemsFor, canOpenFunction }: { model: MemoModelDTO; flowId?: string; functions: Element[]; disabled: boolean; onSave: (name: string, steps: FunctionalStepInput[]) => void; onCancel: () => void; onDiagram?: () => void; canOpenDiagram: boolean; onFunction: (id: string) => void; destination?: string; systemsFor: (id: string) => string[]; canOpenFunction: (id: string) => boolean }) {
     const current = flowId ? functionalFlowSteps(model, flowId) : undefined;
     const [name, setName] = useState(flowId ? model.elements[flowId].name : '');
-    const [steps, setSteps] = useState<FunctionalStepInput[]>(current?.steps.map(item => ({ stepId: item.step.id, functionId: item.functionId ?? '' })) ?? []);
+    const [steps, setSteps] = useState<FunctionalStepInput[]>(current?.steps.map(item => ({ stepId: item.step.id, functionId: item.functionId ?? '',
+        ...(item.passes?.itemId ? { passes: { itemId: item.passes.itemId } } : {}) })) ?? []);
+    const items = useMemo(() => exchangeItemDefinitions(model), [model]);
     const [next, setNext] = useState('');
     const bySystem = new Map<string, Element[]>();
     for (const fn of functions) {
@@ -471,21 +478,48 @@ function FlowForm({ model, flowId, functions, disabled, onSave, onCancel, onDiag
         }
     }
     const complex = current?.branching || current?.steps.some(step => !step.functionId);
-    const move = (index: number, delta: number) => { const updated = [...steps]; [updated[index], updated[index + delta]] = [updated[index + delta], updated[index]]; setSteps(updated); };
+    // An arrow joins two steps. When a move or a removal gives a step another next step, what passed no longer applies.
+    const reorder = (updated: FunctionalStepInput[]) => {
+        const nextOf = new Map(steps.map((step, index) => [step, steps[index + 1]]));
+        setSteps(updated.map((step, index) => step.passes && nextOf.get(step) !== updated[index + 1] ? { ...step, passes: undefined } : step));
+    };
+    const move = (index: number, delta: number) => { const updated = [...steps]; [updated[index], updated[index + delta]] = [updated[index + delta], updated[index]]; reorder(updated); };
+    const setPasses = (index: number, passes: FunctionalStepInput['passes']) => setSteps(steps.map((step, at) => at === index ? { ...step, passes } : step));
     return <form onSubmit={event => { event.preventDefault(); onSave(name, steps); }}><h2 style={{ marginTop: 0 }}>{flowId ? name : 'Create a functional flow'}</h2>
         {!flowId && <label>Flow name<input required style={input} value={name} onChange={event => setName(event.target.value)} /></label>}
         <p>Add steps by choosing existing system functions. A flow can use functions from several systems.</p>
-        <div style={{ overflow: 'auto', margin: '12px 0' }}><table aria-label="Functional flow steps" style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ padding: 8, textAlign: 'left' }}>Step</th><th style={{ padding: 8, textAlign: 'left' }}>System function</th><th style={{ padding: 8, textAlign: 'left' }}>Order</th></tr></thead><tbody>{steps.map((step, index) => <tr key={step.stepId ?? `new-${index}`}><td style={{ padding: 8, borderTop: `1px solid ${COLOR.border}` }}><strong>{model.elements[step.stepId ?? '']?.name ?? `Step ${index + 1}`}</strong>
+        <div style={{ overflow: 'auto', margin: '12px 0' }}><table aria-label="Functional flow steps" style={{ width: '100%', borderCollapse: 'collapse' }}><thead><tr><th style={{ padding: 8, textAlign: 'left' }}>Step</th><th style={{ padding: 8, textAlign: 'left' }}>System function</th><th style={{ padding: 8, textAlign: 'left' }}>Order</th></tr></thead><tbody>{steps.flatMap((step, index) => [<tr key={step.stepId ?? `new-${index}`}><td style={{ padding: 8, borderTop: `1px solid ${COLOR.border}` }}><strong>{model.elements[step.stepId ?? '']?.name ?? `Step ${index + 1}`}</strong>
             {!!allocations.get(step.stepId ?? '')?.length && <small style={{ display: 'block', color: COLOR.muted }}>Assigned in this flow to {allocations.get(step.stepId ?? '')!.map(id => model.elements[id].name).join(', ')}</small>}
         </td><td style={{ padding: 8, borderTop: `1px solid ${COLOR.border}` }}>{model.elements[step.functionId] && canOpenFunction(step.functionId)
             ? <button type="button" className="pathway-button" onClick={() => onFunction(step.functionId)}>{model.elements[step.functionId].name}</button>
             : model.elements[step.functionId]?.name ?? 'Unresolved function'}
-            {step.functionId && !!systemsFor(step.functionId).length && <small style={{ display: 'block', color: COLOR.muted }}>{systemsFor(step.functionId).join(', ')}</small>}</td><td style={{ padding: 8, borderTop: `1px solid ${COLOR.border}` }}>{!complex && <span style={{ display: 'inline-flex', gap: 4 }}><button type="button" style={button} aria-label={`Move step ${index + 1} up`} disabled={disabled || index === 0} onClick={() => move(index, -1)}>↑</button><button type="button" style={button} aria-label={`Move step ${index + 1} down`} disabled={disabled || index === steps.length - 1} onClick={() => move(index, 1)}>↓</button><button type="button" style={button} aria-label={`Remove step ${index + 1}`} disabled={disabled} onClick={() => setSteps(steps.filter((_, at) => at !== index))}>Remove</button></span>}</td></tr>)}</tbody></table></div>
+            {step.functionId && !!systemsFor(step.functionId).length && <small style={{ display: 'block', color: COLOR.muted }}>{systemsFor(step.functionId).join(', ')}</small>}</td><td style={{ padding: 8, borderTop: `1px solid ${COLOR.border}` }}>{!complex && <span style={{ display: 'inline-flex', gap: 4 }}><button type="button" style={button} aria-label={`Move step ${index + 1} up`} disabled={disabled || index === 0} onClick={() => move(index, -1)}>↑</button><button type="button" style={button} aria-label={`Move step ${index + 1} down`} disabled={disabled || index === steps.length - 1} onClick={() => move(index, 1)}>↓</button><button type="button" style={button} aria-label={`Remove step ${index + 1}`} disabled={disabled} onClick={() => reorder(steps.filter((_, at) => at !== index))}>Remove</button></span>}</td></tr>,
+            index < steps.length - 1 && <tr key={`passes-${step.stepId ?? index}`} className="fx-passes-row"><td colSpan={3}>
+                <PassesField id={`passes-${index}`} from={model.elements[step.functionId]?.name ?? `step ${index + 1}`} to={model.elements[steps[index + 1].functionId]?.name ?? `step ${index + 2}`}
+                    items={items} value={step.passes} disabled={disabled || !!complex} onChange={passes => setPasses(index, passes)} /></td></tr>])}</tbody></table></div>
         {complex ? <p>This flow contains richer behavior. Open its diagram to review and edit it.</p> : <><label>Add a step using<select aria-label="Add a step using" style={input} value={next} onChange={event => setNext(event.target.value)}><option value="">Choose a system function…</option>{[...bySystem].sort(([a], [b]) => a.localeCompare(b)).map(([label, group]) => <optgroup key={label} label={label}>{group.map(fn =>
             <option key={fn.id} value={fn.id}>{fn.name}</option>)}</optgroup>)}</select></label><button type="button" style={{ ...button, marginTop: 8 }} disabled={disabled || !next} onClick={() => { setSteps([...steps, { functionId: next }]); setNext(''); }}>Add step</button></>}
         {!complex && destination && <p>Save in <code>{destination}</code></p>}
-        <p>{!complex && <button style={button} disabled={disabled || !steps.length || !name.trim()}>{flowId ? 'Save sequence' : 'Create flow'}</button>} {flowId && onDiagram && <button type="button" style={button} disabled={!canOpenDiagram} onClick={onDiagram}>Open flow diagram</button>} <button type="button" style={button} onClick={onCancel}>Close</button></p>
+        <p>{!complex && <button style={button} disabled={disabled || !steps.length || !name.trim() || steps.some(step => step.passes?.newItem !== undefined && !step.passes.newItem.trim())}>{flowId ? 'Save sequence' : 'Create flow'}</button>} {flowId && onDiagram && <button type="button" style={button} disabled={!canOpenDiagram} onClick={onDiagram}>Open flow diagram</button>} <button type="button" style={button} onClick={onCancel}>Close</button></p>
     </form>;
+}
+
+/**
+ * What one step hands to the next: nothing (the next only follows it), an item definition that exists, or a new
+ * one, named here and defined when the flow is saved.
+ */
+function PassesField({ id, from, to, items, value, disabled, onChange }: { id: string; from: string; to: string; items: Element[]; value: FunctionalStepInput['passes']; disabled: boolean; onChange: (passes: FunctionalStepInput['passes']) => void }) {
+    const choice = value?.itemId ?? (value?.newItem !== undefined ? '__new' : '');
+    return <div className="fx-passes"><span className="fx-passes-glyph" aria-hidden="true">↓</span>
+        <label>passes <select id={id} aria-label={`What passes from ${from} to ${to}`} value={choice} disabled={disabled}
+            onChange={event => onChange(event.target.value === '' ? undefined : event.target.value === '__new' ? { newItem: '' } : { itemId: event.target.value })}>
+            <option value="">Nothing (order only)</option>
+            {!!items.length && <optgroup label="Items">{items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>}
+            <option value="__new">New item…</option>
+        </select></label>
+        {choice === '__new' && <input aria-label={`New item passed from ${from} to ${to}`} className="fx-input fx-passes-new" placeholder="Name of the item, e.g. Joint Angle" value={value?.newItem ?? ''} disabled={disabled} autoFocus
+            onChange={event => onChange({ newItem: event.target.value })} />}
+    </div>;
 }
 
 /** The page an address names: one of the fixed pages, or a task's. */

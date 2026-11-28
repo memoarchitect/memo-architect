@@ -12,12 +12,16 @@ type Element = MemoModelDTO['elements'][string];
  */
 export function FunctionTreeChooser({ model, workspace, usage, home, disabled, onAdopt, onStart }: {
     model: MemoModelDTO; workspace: string; usage?: string; home?: string; disabled: boolean;
-    onAdopt: (rootFunctionId: string) => void; onStart: () => void;
+    onAdopt: (rootFunctionId: string) => void; onStart: (rootName: string) => void;
 }) {
     const name = model.elements[workspace]?.name ?? workspace;
     const trees = useMemo(() => functionTrees(model).sort((a, b) => a.root.name.localeCompare(b.root.name)), [model]);
     // Trees already allocated to this system come first: they are its functions, only not yet named its tree.
-    const free = trees.filter(tree => !tree.systems.length);
+    // A tree with a function allocated somewhere inside this system is already its work, only not named its tree.
+    const usedInside = (tree: (typeof trees)[number]) => tree.allocatedInside.filter(use => use.system === workspace);
+    const free = trees.filter(tree => !tree.systems.length).sort((a, b) => Number(!usedInside(a).length) - Number(!usedInside(b).length));
+    const inside = free.filter(tree => usedInside(tree).length);
+    const [rootName, setRootName] = useState(`${name} functions`);
     const taken = trees.filter(tree => tree.systems.length && !tree.systems.includes(workspace));
     const [query, setQuery] = useState('');
     const [chosen, setChosen] = useState(free[0]?.root.id ?? '');
@@ -25,8 +29,10 @@ export function FunctionTreeChooser({ model, workspace, usage, home, disabled, o
     const picked = free.find(tree => tree.root.id === chosen) ?? free[0];
     const children = (id: string) => Object.values(model.elements).filter(element => (element.parentAction ?? element.owner) === id && element.construct === 'action');
     return <section aria-label="Give this system a function tree" className="fx-stack">
-        <div className="fx-card"><h2 className="fx-title">{name} has no function tree yet</h2>
-            <p className="fx-muted">A system's functions are the function tree it is given. Use a tree that already exists in the model, or start a new one.</p></div>
+        <div className="fx-card"><h2 className="fx-title">{inside.length ? `${name}'s functions are not one tree yet` : `${name} has no function tree yet`}</h2>
+            <p className="fx-muted">A system's functions are the function tree it is given. Use a tree that already exists in the model, or start a new one.</p>
+            {!!inside.length && <ul className="fx-list" aria-label="Functions already allocated inside this system">{inside.flatMap(tree => usedInside(tree)).map(use =>
+                <li key={`${use.functionId}|${use.partId}`} className="fx-small">{model.elements[use.functionId]?.name ?? use.functionId} is already allocated inside {name}, to {model.elements[use.partId]?.name ?? use.partId}.</li>)}</ul>}</div>
         <div className="fx-grid2 fx-grid2--wide">
             <section className="fx-card" aria-label="Use a function tree that already exists">
                 <h3>Use a function tree that already exists</h3>
@@ -49,8 +55,9 @@ export function FunctionTreeChooser({ model, workspace, usage, home, disabled, o
             </section>
             <section className="fx-card" aria-label="Start a new tree">
                 <h3>Start a new tree</h3>
-                <p className="fx-muted fx-small">Creates the top function that sums up what {name} is for. Rename it and break it down on the next page.</p>
-                <p><button type="button" className="pathway-button" disabled={disabled} onClick={onStart}>Start the function tree</button></p>
+                <p className="fx-muted fx-small">Creates the top function that sums up what {name} is for. Break it down on the next page.</p>
+                <label className="fx-field">Top function name<input className="fx-input" aria-label="Top function name" value={rootName} onChange={event => setRootName(event.target.value)} /></label>
+                <p><button type="button" className="pathway-button" disabled={disabled || !rootName.trim()} onClick={() => onStart(rootName.trim())}>Start the function tree</button></p>
                 {home && <details className="fx-small fx-muted"><summary>Where this is saved</summary><code>{home}</code></details>}
             </section>
         </div>

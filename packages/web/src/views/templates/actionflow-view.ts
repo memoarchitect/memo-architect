@@ -85,7 +85,8 @@ export function collectActionFlowActions(
     const visible = viewpointFilter ? all.filter(viewpointFilter) : all;
     const actions = visible.filter(el => activityNodeType(el, model.registries) !== undefined);
     const nested = actions.filter(el => el.parentAction);
-    if (nested.length === 0) return actions;
+    // A focused action is the flow being drawn: its steps are the actions, and one with no steps yet draws none.
+    if (nested.length === 0) return focusActionId ? [] : actions;
 
     const actionById = new Map(actions.map(action => [action.id, action]));
     const projected: MemoElement[] = [];

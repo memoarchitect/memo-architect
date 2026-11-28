@@ -6,6 +6,9 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ### Changed
 
+- **A functional flow says what passes from one step to the next.** On the Functional flows page each arrow between two steps reads what it carries, or "order only". In the steps table, the row between two steps asks what passes: nothing, an item that exists, or a new item named there. Saving writes, beside the step order, a functional exchange (`flow planToDrive : FunctionalExchange from step1.commandOut to step2.commandIn`), the `out` and `in` parameters the two functions lack, and the new item as an `InterfaceItem`, every file in one checked change. Moving or removing a step clears what passed along the two arrows it touched.
+- **Proposed connections say what passes.** On a read view each proposal is labelled by the items its exchanges carry. Steps that only follow one another are proposed too, under **Order only**, folded.
+- **Start the function tree asks for the top function's name**, and the Functional page says when a system's functions are already allocated inside it but are not one tree yet, listing those first.
 - **Mark what changed on a read view.** **Mark changes since** a git ref (HEAD by default, so uncommitted edits) tags each box that was added or changed, each box the change reaches ("Affected"), and each box holding one, and draws added or changed connectors in the change colour. What was removed is listed. The export carries the marks and says since what. The measurement is the Change page's.
 - **Saving an attribute of a used definition asks first.** It names what uses the definition (usages, ports, interfaces, flows) and in how many files; every one inherits the change. Cancel leaves it unsaved.
 - **Show only what matches, on a read view.** **Show only** narrows the drawing to the parts of one kind, or holding one value (Safety class: C, Complexity: high), with what holds them. The choices are read off the parts drawn; nothing is written.
@@ -29,6 +32,8 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ### Fixed
 
+- A new scenario with no steps draws no "Unallocated" lane and reports no floating action.
+- Saving a reordered functional flow keeps its indentation.
 - The welcome tour no longer returns on every load when it was left open.
 - `/method/functional` opens the Functional layer; a layer can be named plainly in the address.
 

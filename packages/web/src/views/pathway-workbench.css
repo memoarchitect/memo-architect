@@ -1556,6 +1556,21 @@
 .fx-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fx-strip--flow { flex-wrap: nowrap; overflow-x: auto; padding: 14px; margin-bottom: 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; }
 .fx-strip-step { display: inline-flex; align-items: center; gap: 6px; flex: none; color: #94a3b8; }
+/* An arrow between two steps: solid and labelled by the item when something passes (a functional exchange), dashed
+   and "order only" when the next step only follows (a succession), as Capella draws exchanges and sequence links. */
+.fx-arrow { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 96px; padding: 0 2px; background: none; border: 0; font: inherit; color: #0b1e2d; cursor: pointer; }
+.fx-arrow-label { font-size: 12px; white-space: nowrap; padding: 1px 6px; border-radius: 10px; text-align: center; }
+.fx-arrow-shaft { position: relative; height: 0; margin: 4px 6px 0 0; border-top: 2px solid #0b1e2d; }
+.fx-arrow-shaft::after { content: ''; position: absolute; right: -7px; top: -6px; border: 5px solid transparent; border-left: 7px solid #0b1e2d; }
+.fx-arrow--item .fx-arrow-label { background: #e0f2fe; color: #075985; font-weight: 600; }
+.fx-arrow--order .fx-arrow-label { color: #64748b; font-style: italic; }
+.fx-arrow--order .fx-arrow-shaft { border-top: 2px dashed #94a3b8; }
+.fx-arrow--order .fx-arrow-shaft::after { border-left-color: #94a3b8; }
+.fx-passes-row td { padding: 0 8px 6px 22px; }
+.fx-passes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #64748b; font-size: 13px; }
+.fx-passes-glyph { font-size: 16px; color: #0b1e2d; }
+.fx-passes select { margin-left: 6px; }
+.fx-passes-new { max-width: 260px; }
 .fx-box { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; padding: 10px 12px; background: #fff; border: 1px solid #99d5c9; border-radius: 10px; color: #0b1e2d; font: inherit; text-align: left; min-width: 140px; }
 button.fx-box { cursor: pointer; }
 .fx-terminal { width: 18px; height: 18px; border-radius: 50%; background: #0f766e; flex: none; }
@@ -1701,6 +1716,8 @@ button.fx-box { cursor: pointer; }
 .layer-read-line li button { display: flex; gap: 10px; width: 100%; padding: 3px 0; border: 0; background: none; text-align: left; cursor: pointer; color: #23313d; }
 .layer-read-line li button:hover { color: #1d4ed8; }
 .layer-read-line-label { color: #5b6b78; }
+.layer-read-passes { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 10px; background: #e0f2fe; color: #075985; white-space: nowrap; }
+.layer-read-passes--order { background: transparent; color: #64748b; font-weight: 400; font-style: italic; border: 1px dashed #94a3b8; }
 .layer-place-tree { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 1px solid #e3e8ec; }
 .layer-place-root { margin: 0 20px 20px; padding: 12px 14px; border: 1px solid #e3e8ec; border-radius: 8px; background: #fff; overflow: auto; }
 .layer-place-tree li { padding: 3px 0; }

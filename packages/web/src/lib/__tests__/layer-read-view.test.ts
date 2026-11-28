@@ -168,6 +168,31 @@ describe('proposed connections', () => {
         expect(proposed(source)).toEqual([['p::PumpSystem::safety', 'p::PumpSystem::delivery', 'p::PumpSystem', ['f2']]]);
     });
 
+    it('say what passes, from the item type of the parameters a functional exchange joins', () => {
+        const source = flowing();
+        source.elements['p::fnSense'].parameters = [{ name: 'out', direction: 'out', type: 'FlowRate' }] as never;
+        const [proposal] = proposedConnections(source, layerTree(source, 'p::pump', ['LogicalComponent'])!);
+        expect([proposal.items, proposal.orderOnly]).toEqual([['FlowRate'], false]);
+    });
+
+    it('propose two steps that only follow one another as order only, and an exchange between them once only', () => {
+        const source = flowing();
+        source.relationships = source.relationships.filter(r => r.id !== 'f1');
+        source.registries!.kinds.push({ name: 'FunctionalFlow', label: 'Functional flow', layer: 'functional', construct: 'action def' } as never);
+        source.elements['p::chain'] = element('p::chain', 'FunctionalFlow', { construct: 'action', layer: 'functional' });
+        source.elements['p::chain::deliver'] = { ...action('p::chain::deliver'), parentAction: 'p::chain', owner: 'p::chain' };
+        source.elements['p::chain::sense'] = { ...source.elements['p::chain::sense'], parentAction: 'p::chain', owner: 'p::chain' };
+        source.relationships.push(...[
+            { id: 's1', type: 'subsets', sourceId: 'p::chain::sense', targetId: 'p::fnSense' },
+            { id: 's2', type: 'subsets', sourceId: 'p::chain::deliver', targetId: 'p::fnDeliver' },
+            { id: 'q1', type: 'succession', sourceId: 'p::chain::sense', targetId: 'p::chain::deliver' },
+        ] as unknown as MemoModelDTO['relationships']);
+        const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
+        expect(proposedConnections(source, tree).map(p => [p.flows.map(f => f.id), p.orderOnly])).toEqual([[['q1'], true]]);
+        source.relationships.push({ id: 'x1', type: 'flow', sourceId: 'p::chain::sense', sourceEnd: 'out', targetId: 'p::chain::deliver', targetEnd: 'in' } as never);
+        expect(proposedConnections(source, tree).map(p => [p.flows.map(f => f.id), p.orderOnly])).toEqual([[['x1'], false]]);
+    });
+
     it('propose nothing between a part and what holds it', () => {
         const source = flowing();
         source.relationships = source.relationships.map(r => r.id === 'a2' ? { ...r, targetId: 'p::pump' } : r);

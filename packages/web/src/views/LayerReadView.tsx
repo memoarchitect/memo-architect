@@ -17,7 +17,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { MemoElement, MemoModelDTO, RelationshipDefinitionDTO } from '@memoarchitect/tools/browser';
+import { canonicalFunctionId, itemDefinitionId, type MemoElement, type MemoModelDTO, type RelationshipDefinitionDTO } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { ElementChip } from '../components/ElementChip';
@@ -334,13 +334,19 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         </form>;
     };
 
+    // An item as its label says it; a step as the function it performs, with the flow it is a step of.
+    const itemLabel = (item: string) => { const id = itemDefinitionId(model, item); return (id && model.elements[id]?.name) || item; };
+    const flowOwnerName = (id: string) => { const owner = model.elements[id]?.parentAction ?? model.elements[id]?.owner;
+        return owner && model.elements[owner]?.construct === 'action' && canonicalFunctionId(model, id) !== id ? `${model.elements[owner].name}: ` : ''; };
     const proposalRow = (proposal: (typeof proposals)[number]) => {
         const key = `${proposal.sourceId}|${proposal.targetId}`;
         const kind = proposal.kinds.find(candidate => candidate.name === chosenKind[key]) ?? proposal.kinds[0];
         return <li key={key}>
             <span className="layer-read-proposal-parts">{nameOf(proposal.sourceId)} → {nameOf(proposal.targetId)}</span>
+            {proposal.orderOnly ? <span className="layer-read-passes layer-read-passes--order">order only</span>
+                : proposal.items.map(item => <span key={item} className="layer-read-passes">{itemLabel(item)}</span>)}
             <span className="layer-read-line-label" title={proposal.flows.map(flow => `${nameOf(flow.from)} → ${nameOf(flow.to)}`).join('\n')}>
-                {proposal.flows.length === 1 ? `for the flow ${nameOf(proposal.flows[0].from)} → ${nameOf(proposal.flows[0].to)}` : `for ${proposal.flows.length} functional flows`}</span>
+                {proposal.flows.length === 1 ? `${flowOwnerName(proposal.flows[0].from)}${nameOf(proposal.flows[0].from)} → ${nameOf(proposal.flows[0].to)}` : `${proposal.flows.length} functional links`}</span>
             {canWrite && (proposal.kinds.length === 0
                 ? <span className="layer-read-line-label">The ontology declares no connector between these parts.</span>
                 : <>
@@ -419,7 +425,10 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         {proposals.length > 0 && <section aria-label="Proposed connections" className="layer-read-open layer-read-proposals">
             <h2>{proposals.length} proposed {proposals.length === 1 ? 'connection' : 'connections'}</h2>
             <p className="layer-read-rationale">A functional flow passes between functions allocated to these parts, and nothing connects them yet. Accepting writes the connection in the part that holds both.</p>
-            <ul>{proposals.map(proposalRow)}</ul>
+            <ul>{proposals.filter(proposal => !proposal.orderOnly).map(proposalRow)}</ul>
+            {proposals.some(proposal => proposal.orderOnly) && <details className="layer-read-folded">
+                <summary>Order only ({proposals.filter(proposal => proposal.orderOnly).length}): one step follows another, and nothing named passes</summary>
+                <ul>{proposals.filter(proposal => proposal.orderOnly).map(proposalRow)}</ul></details>}
         </section>}
         {placement ? placement.length > 0
             ? <ul aria-label={`${layer.label} placement`} className="layer-place-tree layer-place-root">{placement.map(placementItem)}</ul>

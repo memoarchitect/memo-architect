@@ -76,7 +76,10 @@ export async function writeFunctionalWork(context: FunctionalWriteContext, name 
         if (context.operation === 'root') return model.relationships.some(edge => edge.type === 'functionalRoot' && edge.sourceId === context.workspace && edge.targetId === result.elementId);
         if (context.operation === 'flow' || context.operation === 'update-flow') {
             const actual = functionalFlowSteps(model, result.elementId).steps;
-            return actual.length === context.steps?.length && actual.every((item, index) => item.functionId === context.steps![index].functionId && (!context.steps![index].stepId || item.step.id === context.steps![index].stepId));
+            // Each arrow has its exchange exactly when something was said to pass along it.
+            const passes = (index: number) => Boolean(context.steps![index].passes?.itemId || context.steps![index].passes?.newItem?.trim()) && index < actual.length - 1;
+            return actual.length === context.steps?.length && actual.every((item, index) => item.functionId === context.steps![index].functionId && (!context.steps![index].stepId || item.step.id === context.steps![index].stepId)
+                && Boolean(item.passes) === passes(index));
         }
         return (!context.systemFunctionId || model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === result.elementId && edge.targetId === context.systemFunctionId))
             && (!context.componentId || model.relationships.some(edge => edge.type === 'allocatedTo' && edge.sourceId === result.elementId && edge.targetId === context.componentId));

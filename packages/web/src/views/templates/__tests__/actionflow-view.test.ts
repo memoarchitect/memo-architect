@@ -80,6 +80,11 @@ describe('collectActionFlowActions', () => {
         expect(collectActionFlowActions(m, undefined, new Set(), 'process').map(a => a.id))
             .toEqual(['stepA', 'stepB']);
     });
+
+    it('draws nothing for a focused action with no steps yet, never the action itself (so no lane)', () => {
+        const m = model([el('newScenario')]);
+        expect(collectActionFlowActions(m, undefined, new Set(), 'newScenario')).toEqual([]);
+    });
 });
 
 describe('collectNestedActionFlowActions', () => {
