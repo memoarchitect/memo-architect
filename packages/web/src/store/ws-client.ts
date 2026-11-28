@@ -12,7 +12,7 @@ import { useModelStore } from './model-store';
 import type { DhfDoc, DhfSettings } from './model-store';
 import { isReadOnlyMessage } from '@memoarchitect/tools/browser';
 import type { DefinitionVersion } from '@memoarchitect/tools/browser';
-import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@memoarchitect/tools/browser';
+import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@memoarchitect/tools/browser';
 import type {
     RelationshipCreateRequest, RelationshipCreateResultMessage,
     RelationshipDeleteRequest, RelationshipDeleteResultMessage,
@@ -140,6 +140,7 @@ const deviceDhfRequests = new Map<string, PendingRequest<DeviceDhfResultMessage[
 type DefinitionHistoryResult = { requestId: string; error?: string; versions?: DefinitionVersion[] };
 const releaseDiffRequests = new Map<string, PendingRequest<ReleaseDiffResultMessage['payload'] & { requestId: string }>>();
 const definitionHistoryRequests = new Map<string, PendingRequest<DefinitionHistoryResult>>();
+const elementSourceRequests = new Map<string, PendingRequest<ElementSourceResultMessage['payload']>>();
 
 /**
  * Resolve an in-flight mutation with the server's answer.
@@ -177,7 +178,7 @@ const WRITE_REQUEST_TIMEOUT_MS = 120_000;
 
 /** Fail every in-flight mutation, so no pending row is left waiting forever. */
 function rejectRelationshipRequests(message: string): void {
-    for (const map of [definitionHistoryRequests, relationshipCreateRequests, relationshipDeleteRequests, relationshipUpdateRequests, elementDeleteRequests, screenCaptureUploadRequests, packageMutationRequests, sourceImportRequests, suspectReviewRequests, releaseCreateRequests, releaseDiffRequests, deviceDhfRequests, guideRequests, impactRequests, diagramRequests, queryRequests] as Map<string, PendingRequest<any>>[]) {
+    for (const map of [definitionHistoryRequests, elementSourceRequests, relationshipCreateRequests, relationshipDeleteRequests, relationshipUpdateRequests, elementDeleteRequests, screenCaptureUploadRequests, packageMutationRequests, sourceImportRequests, suspectReviewRequests, releaseCreateRequests, releaseDiffRequests, deviceDhfRequests, guideRequests, impactRequests, diagramRequests, queryRequests] as Map<string, PendingRequest<any>>[]) {
         for (const pending of map.values()) {
             clearTimeout(pending.timer);
             pending.reject(new Error(message));
@@ -211,7 +212,7 @@ function rejectRelationshipRequests(message: string): void {
 function sendRelationshipRequest<T extends { requestId: string }>(
     type: 'relationship:create' | 'relationship:delete' | 'relationship:update' | 'element:delete'
         | 'import:preview' | 'import:apply' | 'suspect:review' | 'release:create' | 'release:diff' | 'definition:history' | 'dhf:device:generate' | 'guide:evaluate' | 'impact:compute'
-        | 'diagram:create' | 'diagram:update' | 'query:run',
+        | 'diagram:create' | 'diagram:update' | 'query:run' | 'element:source:request' | 'element:source:save',
     request: Record<string, unknown>,
     pending: Map<string, PendingRequest<T>>,
 ): Promise<T> {
@@ -443,6 +444,9 @@ function handleMessage(msg: ExtendedServerMessage): void {
             break;
         case 'release:diff:result':
             settleRelationshipRequest(msg.payload as ReleaseDiffResultMessage['payload'] & { requestId: string }, releaseDiffRequests);
+            break;
+        case 'element:source:result':
+            settleRelationshipRequest(msg.payload, elementSourceRequests);
             break;
         case 'definition:history:result':
             settleRelationshipRequest(msg.payload as DefinitionHistoryResult, definitionHistoryRequests);
@@ -1442,4 +1446,14 @@ export function saveViewDisplay(diagramId: string, patch: {
         return Promise.resolve();
     }
     return Promise.reject(new Error('The development server is not connected.'));
+}
+
+/** An element's declaration as its file states it, with its lines (the element page's SysML tab). */
+export function requestElementSource(id: string): Promise<ElementSourceResultMessage['payload']> {
+    return sendRelationshipRequest('element:source:request', { id }, elementSourceRequests);
+}
+
+/** Replace an element's declaration, checked by the selected compiler; with `preview`, only say what it would write. */
+export function saveElementSource(request: { id: string; text: string; revision: string; preview?: boolean }): Promise<ElementSourceResultMessage['payload']> {
+    return sendRelationshipRequest('element:source:save', request, elementSourceRequests);
 }

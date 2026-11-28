@@ -32,6 +32,7 @@ import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 import { ElementAttributes } from './ElementAttributes';
+import { ElementSource } from './ElementSource';
 import { useSearchParams } from 'react-router-dom';
 
 const DENSITY = 'page' as const;
@@ -246,7 +247,11 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
         return next;
     }, { replace: true });
     const diagrams = useMemo(() => model?.diagrams ?? [], [model?.diagrams]);
-    const openDiagram = useModelStore(s => s.selectDiagram);
+    // A view opens in the editor; the app pushes its address, so Back returns here.
+    const openDiagram = (diagramId: string) => {
+        useModelStore.getState().selectDiagram(diagramId);
+        useModelStore.getState().setActiveView({ type: 'diagram', diagramId });
+    };
     const views = useMemo(() => elementId ? diagrams.filter(diagram => diagram.elementIds?.includes(elementId)) : [], [diagrams, elementId]);
 
     if (!element || !elementId) {
@@ -417,6 +422,9 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                 </ProfileSection>}
 
                 {tab === 'sysml' && <>
+                <ProfileSection title="SysML" density={DENSITY} collapsible={false}>
+                    <ElementSource element={element} revision={model?.sourceHashes?.[element.file]} />
+                </ProfileSection>
                 {/* ── Origin ── */}
                 <ProfileSection title="Origin" density={DENSITY} collapsible={false}>
                     <div style={{ maxWidth: 720 }}>
