@@ -8,6 +8,7 @@ import { DisciplineGuides } from './DisciplineGuides';
 import type { DisciplineMode } from '../lib/discipline-guides';
 import { DeploymentLinks, DeploymentWorkbench } from './DeploymentWorkbench';
 import { LayerElementBrowser } from './LayerElementBrowser';
+import { NewElementForm } from './NewElementForm';
 import { LayerReadView } from './LayerReadView';
 import { functionalDisplayIds, functionalScope, functionalStructure, functionalScopes, operationalConforms, operationalWorkLevel, functionalCatalog, functionalFlowsInScope } from '@memoarchitect/tools/browser';
 import { createNativeFunction } from '../lib/functional-authoring';
@@ -20,7 +21,6 @@ import { words, type GuideStepStatus } from '../lib/guide-view';
 import { idsInWorkspace, workspaceOptions } from '../lib/workspace-scope';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { AddRelationshipDialog } from '../components/AddRelationshipDialog';
-import { askText } from '../components/AppDialogs';
 import { COLOR, FONT } from '../styles/tokens';
 import { viewToPath } from '../view-routes';
 import { diagramUrl, elementUrl } from '../router';
@@ -274,10 +274,8 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const [discipline, setDiscipline] = useState<{ layer: string; mode: DisciplineMode }>();
     const disciplineMode = discipline?.layer === layer ? discipline.mode : 'all';
     const implementationLayer = guide?.layers.find(candidate => candidate.name === 'layerImplementation');
-    const addElement = async (kind: string) => {
-        const name = await askText(`Name the ${kindLabel(kind).toLowerCase()}:`);
-        if (name?.trim()) useModelStore.getState().addElement(kind, name.trim(), (workspace ? model?.elements[workspace]?.package : undefined) ?? '');
-    };
+    // "+ <kind>" opens the New element form for that kind, in the card it was asked from.
+    const [adding, setAdding] = useState<{ step: string; kind: string }>();
     const newViewButton = (viewpoint: Viewpoint) => viewpoint.viewKind ? <button type="button" style={button} disabled={!canWrite || creating} onClick={() => void newView(viewpoint)}>{creating ? 'Creating view…' : `New ${viewpoint.label.toLowerCase()} view`}</button> : null;
     const elementButton = (id: string) => <button key={id} type="button" style={link} onClick={() => openElement(id)}>{model?.elements[id]?.name ?? id}</button>;
     const starting = steps.length > 0 && !steps.some(candidate => candidate.state === 'done');
@@ -346,7 +344,11 @@ export function GuidedLayer({ layer }: { layer: string }) {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>{steps.map(item => <article key={item.id} style={{ background: '#fff', border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: 14 }}>
                         <h3 style={{ fontSize: FONT.md, marginTop: 0 }}>{item.label ?? words(item.name)}</h3><p style={{ fontSize: FONT.sm }}>{item.objective}</p>
                         <div style={{ display: 'grid', maxHeight: 150, overflow: 'auto' }}>{elementsOfKinds(model, item.outputKinds, workspace).map(element => elementButton(element.id))}</div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{item.outputKinds.map(kind => <button type="button" key={kind} style={button} disabled={!canWrite} onClick={() => void addElement(kind)}>+ {kindLabel(kind)}</button>)}</div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{item.outputKinds.map(kind => <button type="button" key={kind} style={button} disabled={!canWrite}
+                            aria-pressed={adding?.step === item.id && adding.kind === kind} onClick={() => setAdding({ step: item.id, kind })}>+ {kindLabel(kind)}</button>)}</div>
+                        {adding?.step === item.id && model && <NewElementForm key={adding.kind} model={model} kinds={[adding.kind]} inside={workspace ?? undefined} initiallyOpen
+                            addLabel={`New ${kindLabel(adding.kind).toLowerCase()}`} onCancel={() => setAdding(undefined)}
+                            onCreated={id => { setAdding(undefined); openElement(id); }} />}
                         {row.viewpoints.find(viewpoint => viewpoint.name === item.guideViewpoint) && <div style={{ marginTop: 8 }}>{newViewButton(row.viewpoints.find(viewpoint => viewpoint.name === item.guideViewpoint)!)}</div>}
                     </article>)}</div><h2 style={{ fontSize: 18 }}>Links with other teams</h2>{steps.some(item => item.links.length > 0) ? steps.filter(item => item.links.length > 0).map(linksFor) : <p style={{ fontSize: FONT.sm }}>This layer declares no cross-team link checks.</p>}
                 </section>}

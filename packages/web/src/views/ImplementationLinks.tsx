@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DisciplineMode } from '../lib/discipline-guides';
 import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO } from '@memoarchitect/tools/browser';
-import { PathwayPartCreate } from './PathwayPartCreate';
+import { NewElementForm } from './NewElementForm';
 import { PathwayRelationship } from './PathwayRelationship';
 import './pathway-workbench.css';
 
@@ -39,7 +39,8 @@ export function ImplementationLinks({ model, workspace, implementationKinds, log
                 {displayed.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
         </label>}
-        {!logical && canWrite && <PathwayPartCreate model={model} partKinds={partKinds.filter(inDiscipline)}
+        {/* An implementation tree is its own, beside the system: it goes in the system's package, not inside its definition. */}
+        {!logical && canWrite && <NewElementForm model={model} kinds={partKinds.filter(inDiscipline)} preferredFile={workspace ? model.elements[workspace]?.file : undefined}
             addLabel={discipline === 'all' ? 'Add software or hardware' : `Add ${discipline} item`} saveLabel="Save implementation item" onCreated={onSelect} />}
         {selected && <>
             {!logical && <h3>{selected.name}</h3>}

@@ -4,7 +4,7 @@ import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO, type R
 import type { DisciplineMode } from '../lib/discipline-guides';
 import { pathwayRelationship } from '../lib/pathway-relationship';
 import { PathwayRelationship } from './PathwayRelationship';
-import { PathwayPartCreate } from './PathwayPartCreate';
+import { NewElementForm } from './NewElementForm';
 
 const MODULE = 'SoftwareModule';
 const UNIT = 'SoftwareDeploymentUnit';
@@ -130,7 +130,7 @@ export function DeploymentWorkbench({ model, workspace, artifactId, canWrite, re
                             {choices.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
                         </select>
                     </label>
-                    {canWrite && <PathwayPartCreate model={model} partKinds={[kind]} addLabel={`Add ${label.toLowerCase()}`}
+                    {canWrite && <NewElementForm model={model} kinds={[kind]} addLabel={`Add ${label.toLowerCase()}`}
                         saveLabel={`Save ${label.toLowerCase()}`} onCreated={onSelect} />}
                 </section>;
             })}

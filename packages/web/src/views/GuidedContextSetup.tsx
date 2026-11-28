@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { PathwayPartCreate } from './PathwayPartCreate';
+import { NewElementForm } from './NewElementForm';
 import { ScopedContextDiagram } from './ScopedContextDiagram';
 import type { DiagramEmbed } from '../diagram/diagram-embed-context';
 import { operationalCatalog, type MemoModelDTO } from '@memoarchitect/tools/browser';
@@ -265,7 +265,7 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
                 <h2>Add {labels[picker.category]}</h2>
                 <p>{toolHint[picker.category]}</p>
                 {form}
-                <PathwayPartCreate key={picker.category} model={model} partKinds={creationKinds[picker.category]}
+                <NewElementForm key={picker.category} model={model} kinds={creationKinds[picker.category]}
                     initiallyOpen={!choices.length} disabled={busy || (!picker.settingId && !boundaryId)}
                     preferredFile={picker.settingId ? model.elements[picker.settingId]?.file : (model.elements[boundaryId]?.file ?? system.file)}
                     addLabel={`Create new ${labels[picker.category]}`} saveLabel="Create and link"
