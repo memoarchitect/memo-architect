@@ -28,7 +28,7 @@ import type {
     RelationshipDirection,
 } from '@memoarchitect/tools/browser';
 import { FEATURE_FLAGS, setUserFeatures } from '../config/feature-flags';
-import { affectingFiles, changeAffects, findRelationshipDefinition, type RelationshipEndScopes } from '@memoarchitect/tools/browser';
+import { affectingFiles, changeAffects, definitionNameFor, findRelationshipDefinition, usageNameFor, type RelationshipEndScopes } from '@memoarchitect/tools/browser';
 import {
     sendElementUpdate, sendElementCreate, sendDiagramCreate, sendDiagramUpdate, sendDiagramDelete,
     requestRelationshipCreate, requestRelationshipDelete, requestElementDelete, sendPackageMutation,
@@ -749,6 +749,23 @@ function savedElements(model: MemoModelDTO | null, saved: SavedElements, previou
 function saveChoices(state: ModelState): void {
     if (!state.preferencesLoaded) return;
     sendUserPreferencesSave(preferencesOf(state));
+}
+
+/**
+ * The declared name and id a new element takes when its caller names none: from its label, by the one label-to-name
+ * function (`usageNameFor`, `definitionNameFor` for a definition), unique in the container it is written into. The
+ * id is the qualified name the model will give it (`container::name`), so the element is the same one once rebuilt.
+ */
+export function newElementName(
+    model: MemoModelDTO,
+    element: { name: string; kind: string; isDefinition?: boolean; package?: string; file?: string },
+): { id: string; shortName: string } {
+    const container = element.package
+        ?? Object.values(model.elements).find(other => other.file === element.file && other.package && !other.owner)?.package;
+    const taken = (name: string) => Boolean(model.elements[container ? `${container}::${name}` : name]);
+    const nameFrom = element.isDefinition ? definitionNameFor : usageNameFor;
+    const shortName = nameFrom(element.name, taken) ?? nameFrom(element.kind, taken) ?? usageNameFor('element', taken)!;
+    return { id: container ? `${container}::${shortName}` : shortName, shortName };
 }
 
 export const useModelStore = create<ModelState>((set, get) => ({
@@ -1486,7 +1503,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     addElement: (kind, name, targetPackage) => {
         const s = get();
         if (!s.model) return;
-        const id = `${kind.toLowerCase().replace(/\s+/g, '_')}_${Math.random().toString(36).substr(2, 5)}`;
+        const { id, shortName } = newElementName(s.model, { name, kind, package: targetPackage });
         const ref = Object.values(s.model.elements).find(e => e.kind === kind);
         // Place the declaration in the package the user pointed at, using a
         // file that already declares it. Falling back to a sibling of the same
@@ -1495,7 +1512,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
             ? Object.values(s.model.elements).find(e => e.package === targetPackage)
             : undefined;
         const newElement: MemoElement = {
-            id, name, kind, construct: ref?.construct || 'part',
+            id, shortName, name, kind, construct: ref?.construct || 'part',
             layer: ref?.layer || 'Other', doc: '',
             attributes: {},
             ...(targetPackage ? { package: targetPackage } : {}),
@@ -1511,8 +1528,9 @@ export const useModelStore = create<ModelState>((set, get) => ({
         sendElementCreate(newElement);
     },
     createModelElement: (element) => {
-        const id = element.id ?? `${element.kind.toLowerCase().replace(/\W+/g, '_')}_${Math.random().toString(36).slice(2, 8)}`;
-        const created: MemoElement = { ...element, id };
+        const named = element.id === undefined && get().model ? newElementName(get().model!, element) : undefined;
+        const id = element.id ?? named?.id ?? element.name;
+        const created: MemoElement = { ...element, id, ...(named ? { shortName: named.shortName } : {}) };
         set((state) => ({
             model: state.model
                 ? { ...state.model, elements: { ...state.model.elements, [id]: created } }
