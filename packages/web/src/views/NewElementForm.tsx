@@ -14,7 +14,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { kindAttributes, usageNameFor, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { findRelationshipDefinition, kindAttributes, usageNameFor, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { buildOwnershipTest } from './templates/composition-tree';
 import { awaitSavedElement } from '../store/await-element';
 import { useModelStore } from '../store/model-store';
 import { sendElementCreate } from '../store/ws-client';
@@ -56,12 +57,24 @@ export function NewElementForm({ model, kinds: offeredKinds, addLabel, saveLabel
     const kinds = useMemo(() => model.registries?.kinds.filter(kind => offeredKinds.includes(kind.name) && !kind.isAbstract) ?? [], [model.registries, offeredKinds]);
     const kind = kinds.length === 1 ? kinds[0] : kinds.find(item => item.name === kindName);
 
+    const system = inside ? model.elements[inside] : undefined;
+    const systemDefinition = system && (system.isDefinition ? system : model.elements[model.workspaceMembership?.definitionOf?.[system.id] ?? '']);
+    // A kind the system may own (they share a family below the ontology's roots) goes inside it. Any other kind (a
+    // hazard, a risk, a requirement) is not part of the system: it goes in the system's package and is scoped to the
+    // system's usage by `ScopedTo`, the ontology's relation for exactly that, which workspace membership follows.
+    const ownedBySystem = Boolean(systemDefinition && kind && buildOwnershipTest(model.registries?.kinds)(systemDefinition, { kind: kind.name } as never));
+    const scopedTo = useMemo(() => {
+        if (!systemDefinition || ownedBySystem || !kind) return undefined;
+        const definition = findRelationshipDefinition('ScopedTo', model.registries ?? { relationships: [], kinds: [] });
+        const definitionOf = model.workspaceMembership?.definitionOf ?? {};
+        const usage = Object.keys(definitionOf).find(id => definitionOf[id] === systemDefinition.id && model.elements[id] && !model.elements[id].isDefinition);
+        return definition && usage ? { type: definition.name, usage } : undefined;
+    }, [systemDefinition, ownedBySystem, kind, model]);
+
     // Where it can go: the system's own definition (a part of the system), then each writable package of the project.
     const owners = useMemo<Owner[]>(() => {
         const found: Owner[] = [];
-        const system = inside ? model.elements[inside] : undefined;
-        const systemDefinition = system && (system.isDefinition ? system : model.elements[model.workspaceMembership?.definitionOf?.[system.id] ?? '']);
-        if (systemDefinition && systemDefinition.provenance?.declaration.writable !== false && model.sourceHashes?.[systemDefinition.file]) {
+        if (systemDefinition && ownedBySystem && systemDefinition.provenance?.declaration.writable !== false && model.sourceHashes?.[systemDefinition.file]) {
             found.push({ key: `def:${systemDefinition.id}`, id: systemDefinition.id, file: systemDefinition.file, label: `Inside ${systemDefinition.name}` });
         }
         const packages = new Map<string, Owner>();
@@ -71,8 +84,9 @@ export function NewElementForm({ model, kinds: offeredKinds, addLabel, saveLabel
             if (!packages.has(key)) packages.set(key, { key, id: element.package, file: element.file, label: `${element.package} · ${element.file}` });
         }
         return [...found, ...[...packages.values()].sort((a, b) => a.label.localeCompare(b.label))];
-    }, [model, inside]);
-    const preferred = owners.find(owner => owner.file === preferredFile && owner.key.startsWith('def:'))?.key ?? owners.find(owner => owner.file === preferredFile)?.key;
+    }, [model, systemDefinition, ownedBySystem]);
+    const homeFile = preferredFile ?? systemDefinition?.file;
+    const preferred = owners.find(owner => owner.file === homeFile && owner.key.startsWith('def:'))?.key ?? owners.find(owner => owner.file === homeFile)?.key;
     const owner = owners.find(item => item.key === (ownerKey || preferred || owners[0]?.key));
 
     const derived = usageNameFor(name.trim(), candidate => Boolean(owner && model.elements[`${owner.id}::${candidate}`])) ?? '';
@@ -111,6 +125,10 @@ export function NewElementForm({ model, kinds: offeredKinds, addLabel, saveLabel
             const result = await sendElementCreate(request);
             if (!result.success) throw new Error(result.error ?? 'The element could not be saved.');
             if (!useModelStore.getState().model?.elements[request.id]) await awaitSavedElement(request.id);
+            if (scopedTo) {
+                const linked = await useModelStore.getState().createRelationship({ type: scopedTo.type, sourceId: request.id, targetId: scopedTo.usage, direction: 'outgoing', selectedElementId: request.id });
+                if (!linked.success) throw new Error(`Created, but not scoped to ${systemDefinition?.name}: ${linked.error ?? 'the link was refused.'}`);
+            }
             setOpen(false);
             reset();
             const current = useModelStore.getState();
@@ -142,6 +160,7 @@ export function NewElementForm({ model, kinds: offeredKinds, addLabel, saveLabel
             <AttributeField name={item.attribute.name} attribute={item.attribute} value={attributes[item.attribute.name] ?? ''} enumerations={model.enumerations}
                 unitTable={model.registries?.unitTable} onChange={next => setAttributes(current => ({ ...current, [item.attribute.name]: next }))} />
         </label>)}
+        {scopedTo && <p style={{ margin: 0, fontSize: 12 }}>Scoped to {systemDefinition?.name}: a <code>ScopedTo</code> link to {model.elements[scopedTo.usage]?.name ?? scopedTo.usage} is written once it exists, so it shows in {systemDefinition?.name}&apos;s scope.</p>}
         {request && <WritePreviewBlock title="What will be written" answer={answer} checking={checking} />}
         <div style={{ display: 'flex', gap: 8 }}>
             <button className="pathway-button pathway-button--primary" disabled={disabled || busy || checking || !request || !(answer?.success && answer.preview?.accepted)}>{busy ? 'Creating…' : saveLabel}</button>

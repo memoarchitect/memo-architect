@@ -9,6 +9,7 @@ import type { DisciplineMode } from '../lib/discipline-guides';
 import { DeploymentLinks, DeploymentWorkbench } from './DeploymentWorkbench';
 import { LayerElementBrowser } from './LayerElementBrowser';
 import { NewElementForm } from './NewElementForm';
+import { LayerOpenItems } from './LayerOpenItems';
 import { LayerReadView } from './LayerReadView';
 import { functionalDisplayIds, functionalScope, functionalStructure, functionalScopes, operationalConforms, operationalWorkLevel, functionalCatalog, functionalFlowsInScope } from '@memoarchitect/tools/browser';
 import { createNativeFunction } from '../lib/functional-authoring';
@@ -276,6 +277,11 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const implementationLayer = guide?.layers.find(candidate => candidate.name === 'layerImplementation');
     // "+ <kind>" opens the New element form for that kind, in the card it was asked from.
     const [adding, setAdding] = useState<{ step: string; kind: string }>();
+    const [layerAdding, setLayerAdding] = useState<string>();
+    const validation = useModelStore(s => s.validation);
+    // The layer's own kinds that can be made: concrete ones, as the ontology declares them.
+    const creatableKinds = useMemo(() => (model?.registries?.kinds ?? []).filter(kind => paletteKinds.includes(kind.name) && !kind.isAbstract),
+        [model?.registries?.kinds, paletteKinds.join('|')]);
     const newViewButton = (viewpoint: Viewpoint) => viewpoint.viewKind ? <button type="button" style={button} disabled={!canWrite || creating} onClick={() => void newView(viewpoint)}>{creating ? 'Creating view…' : `New ${viewpoint.label.toLowerCase()} view`}</button> : null;
     const elementButton = (id: string) => <button key={id} type="button" style={link} onClick={() => openElement(id)}>{model?.elements[id]?.name ?? id}</button>;
     const starting = steps.length > 0 && !steps.some(candidate => candidate.state === 'done');
@@ -374,6 +380,13 @@ export function GuidedLayer({ layer }: { layer: string }) {
                         artifactId={requestedArtifact} canWrite={canWrite} discipline={disciplineMode} realizationKinds={paletteKinds} onSelect={goToDeployment}
                         onModule={implementationLayer ? goToImplementation : undefined} />}
                 {admitsSystemFunctions && chosen && <section aria-label="Parent function" style={{ padding: '8px 12px', background: '#eef8f5', fontSize: FONT.sm }}>Parent function: {functionRoot ? elementButton(functionRoot.id) : <button style={button} disabled={!canWrite} onClick={() => void createNativeFunction(chosen.root)}>Set up parent function</button>}</section>}
+                {model && <LayerOpenItems model={model} validation={validation} workspace={workspace} kinds={paletteKinds} canWrite={canWrite} onOpen={openElement} />}
+                {/* Every kind the layer lists, from the ontology, can be created here, through the one New element form. */}
+                {canWrite && model && creatableKinds.length > 0 && <section aria-label="Create in this layer" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 12px', borderBottom: `1px solid ${COLOR.border}`, background: '#fff' }}>
+                    {creatableKinds.map(kind => <button type="button" key={kind.name} style={button} aria-pressed={layerAdding === kind.name} onClick={() => setLayerAdding(current => current === kind.name ? undefined : kind.name)}>+ {kind.label}</button>)}
+                    {layerAdding && <div style={{ flexBasis: '100%' }}><NewElementForm key={layerAdding} model={model} kinds={[layerAdding]} inside={workspace ?? undefined} initiallyOpen
+                        addLabel={`New ${kindLabel(layerAdding).toLowerCase()}`} onCancel={() => setLayerAdding(undefined)} onCreated={id => { setLayerAdding(undefined); openElement(id); }} /></div>}
+                </section>}
                 <div role="tablist" aria-label="Views in this layer" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '8px 12px', borderBottom: `1px solid ${COLOR.border}`, background: '#fff' }}>{uniqueViews.map(({ diagram }) => <button type="button" key={diagram.id} role="tab" aria-selected={diagram.id === openView?.diagram.id} style={{ ...button, background: diagram.id === openView?.diagram.id ? '#e8f8f3' : '#fff' }} onClick={() => goToRow(layer, diagram.id)}>{diagram.name}</button>)}</div>
                 {openView ? <section aria-label={openView.diagram.name} style={{ display: 'flex', flex: 1, minHeight: 450, flexDirection: 'column' }}>{selectedDiagramId === openView.diagram.id && <Suspense fallback={<p style={{ padding: 18 }}>Opening view…</p>}><PaletteKindsContext.Provider value={paletteKinds}><DiagramDisplayScope.Provider value={workspace}><DiagramEditor key={`${openView.diagram.id}:${workspace ?? 'whole'}`} diagramId={openView.diagram.id} /></DiagramDisplayScope.Provider></PaletteKindsContext.Provider></Suspense>}</section> : <section style={{ padding: 24 }}>
                     <h2 style={{ fontSize: 20 }}>Work in {row.label.toLowerCase()}</h2><p style={{ fontSize: FONT.sm }}>{row.purpose}</p><p style={{ fontSize: FONT.sm }}>There are no authored views for this layer in {chosen?.name ?? 'the whole model'} yet.</p>

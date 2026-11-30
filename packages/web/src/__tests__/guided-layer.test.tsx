@@ -391,7 +391,9 @@ describe('the guided layer workspace', () => {
         await render(); await click('Hide guidance');
         expect(container.querySelector('[data-testid="guide-rail"]')).toBeNull();
         expect(container.textContent).toContain('Your work'); expect(container.textContent).toContain('Compute signal');
-        expect(buttons('+ System function')).toHaveLength(2);
+        // One "+" on each step card that makes it, and one in the layer's create bar, which offers every kind the layer lists.
+        expect(buttons('+ System function')).toHaveLength(3);
+        expect(container.querySelector('[aria-label="Create in this layer"]')?.textContent).toContain('+ System function');
         expect(container.querySelector('[data-testid="editor"]')).not.toBeNull();
     });
     it('minimizes guidance and viewpoints without changing the active editor', async () => {

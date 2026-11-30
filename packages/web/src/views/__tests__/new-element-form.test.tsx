@@ -24,12 +24,17 @@ const kinds = [
     { name: 'Need', label: 'Need', layer: 'requirements', construct: 'requirement def' },
 ];
 const system = { id: 'p::Pump', name: 'Pump', kind: 'System', construct: 'part', isDefinition: true, file: 'model/p.sysml', package: 'p', attributes: {} };
-const taken = { id: 'p::Pump::overdoseRisk', name: 'Overdose risk', kind: 'Risk', construct: 'part', file: 'model/p.sysml', package: 'p', attributes: {} };
+const taken = { id: 'p::overdoseRisk', name: 'Overdose risk', kind: 'Risk', construct: 'part', file: 'model/p.sysml', package: 'p', attributes: {} };
+const pumpUsage = { id: 'p::pump', name: 'pump', kind: 'System', construct: 'part', file: 'model/p.sysml', package: 'p', attributes: {} };
 const model = {
-    elements: { [system.id]: system, [taken.id]: taken }, relationships: [],
+    elements: { [system.id]: system, [taken.id]: taken, [pumpUsage.id]: pumpUsage }, relationships: [],
+    workspaceMembership: { definitionOf: { 'p::pump': 'p::Pump' }, membership: {}, workspaces: [] },
     sourceHashes: { 'model/p.sysml': 'h1' },
     enumerations: [{ name: 'SeverityKind', literals: ['minor', 'critical'] }],
-    registries: { kinds, relationships: [] },
+    registries: { kinds: [...kinds, { name: 'MemoPart', label: 'Part', layer: 'core', construct: 'part def', isAbstract: true },
+        { name: 'System', label: 'System', layer: 'logical', construct: 'part def', superType: 'MemoPart' },
+        { name: 'LogicalComponent', label: 'Logical component', layer: 'logical', construct: 'part def', superType: 'System' }],
+        relationships: [{ name: 'scopedTo', sysmlName: 'ScopedTo', label: 'Scoped to', layer: 'core', sourceEnd: { name: 'scopedItem' }, targetEnd: { name: 'scopeSystem', type: 'MemoPart' } }] },
 } as unknown as MemoModelDTO;
 
 let root: Root;
@@ -48,10 +53,12 @@ const type = (input: HTMLInputElement, value: string) => act(() => {
 const inputOf = (label: string) => [...container.querySelectorAll('label')].find(item => item.textContent?.startsWith(label))!.querySelector('input,select') as HTMLInputElement;
 
 describe('the New element form', () => {
-    it('derives a unique SysML name, places it inside the system, and previews before Create', async () => {
+    it('derives a unique SysML name, puts what is not part of the system beside it, scoped to it, and previews before Create', async () => {
         sendElementCreate.mockResolvedValue({ success: true, preview: { accepted: true, files: [{ file: 'model/p.sysml', diff: '+    part collisionRisk : Risk {' }] } });
         act(() => root.render(<NewElementForm model={model} kinds={['Risk']} inside="p::Pump" initiallyOpen addLabel="New risk" onCreated={() => {}} />));
-        expect(inputOf('Inside').value).toBe('def:p::Pump');
+        // A risk is not part of the system: it goes in the system's package, scoped to the system's usage.
+        expect(inputOf('Inside').value).toBe('pkg:p|model/p.sysml');
+        expect(container.textContent).toContain('Scoped to Pump');
         expect(container.textContent).toContain('severityEstimate');
         expect(container.textContent).not.toContain('note');
         // A derived name steps around one that is taken; a name typed by hand is checked.
@@ -66,10 +73,16 @@ describe('the New element form', () => {
         expect(create().disabled).toBe(true);
         await act(async () => { vi.advanceTimersByTime(600); await Promise.resolve(); });
         expect(sendElementCreate).toHaveBeenCalledWith(expect.objectContaining({
-            preview: true, id: 'p::Pump::collisionRisk', shortName: 'collisionRisk', kind: 'Risk', construct: 'part def', package: 'p::Pump', file: 'model/p.sysml', attributes: {},
+            preview: true, id: 'p::collisionRisk', shortName: 'collisionRisk', kind: 'Risk', construct: 'part def', package: 'p', file: 'model/p.sysml', attributes: {},
         }));
         expect(container.textContent).toContain('What will be written');
         expect(create().disabled).toBe(false);
+    });
+
+    it('places a kind the system may own inside the system', () => {
+        act(() => root.render(<NewElementForm model={model} kinds={['LogicalComponent']} inside="p::Pump" initiallyOpen addLabel="New component" onCreated={() => {}} />));
+        expect(inputOf('Inside').value).toBe('def:p::Pump');
+        expect(container.textContent).not.toContain('Scoped to');
     });
 
     it('takes its construct from the kind, so a requirement kind writes a requirement', async () => {

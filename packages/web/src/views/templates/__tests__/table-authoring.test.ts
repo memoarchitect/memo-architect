@@ -80,8 +80,8 @@ describe('what a row can take', () => {
         expect(rowLinkCategories({ kind: 'OperativeAction' }, registries, scopes).has('trace')).toBe(true);
         expect(rowLinkCategories({ kind: 'Requirement' }, registries, scopes).has('trace')).toBe(true);
     });
-    it('does not offer a trace the writer cannot place, though it is one', () => {
-        expect(rowMayHold(definition('VerifiedBy'), 'outgoing', { kind: 'SoftwareModule' }, scopes)).toBe(false);
+    it('offers `verifiedBy`, a trace the writer places (in the objective, or as the case\'s subject)', () => {
+        expect(rowMayHold(definition('VerifiedBy'), 'outgoing', { kind: 'SoftwareModule' }, scopes)).toBe(true);
     });
     it('applies the rules to the end each side holds', () => {
         const allocation = definition('AllocatedTo');
