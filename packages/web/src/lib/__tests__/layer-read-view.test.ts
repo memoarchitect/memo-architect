@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
-import { addableKinds, changeMarks, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, partFilters, proposedConnections, roughConnections, shownOnly, crossLayerBadges, layerOpenItems, layerTree, layerTrees, openItemKinds, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
+import { addableKinds, changeMarks, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, partFilters, proposedConnections, roughConnections, shownOnly, crossLayerBadges, layerOpenItems, layerTree, layerTrees, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
 import { bundleMembers, connectorLabelText, foldedAtDepth, shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
@@ -455,7 +455,7 @@ describe('a layer placed by allocation', () => {
                     { name: 'SoftwareDeploymentUnit', label: 'Software deployment unit', layer: 'realization', construct: 'part def', superType: 'MemoPart' },
                     { name: 'ProcessingNode', label: 'Processing node', layer: 'realization', construct: 'part def', superType: 'PhysicalElement' }],
                 relationships: [{ name: 'composes' },
-                    { name: 'buildsInto', label: 'Builds into', sourceEnd: { type: 'SoftwareModule' }, targetEnd: { type: 'SoftwareDeploymentUnit' } },
+                    { name: 'buildsInto', label: 'Builds into', sourceEnd: { type: 'SoftwareElement' }, targetEnd: { type: 'SoftwareDeploymentUnit' } },
                     { name: 'deploysTo', label: 'Deploys to', sourceEnd: { type: 'SoftwareDeploymentUnit' }, targetEnd: { type: 'ProcessingNode' } },
                     { name: 'hostedBy', label: 'Hosted by', sourceEnd: { type: 'MemoPart' }, targetEnd: { type: 'MemoPart' } }],
             },
@@ -474,9 +474,18 @@ describe('a layer placed by allocation', () => {
         expect(placementForest(deployment(), new Set(['p::pump']), placing, ['SoftwareDeploymentUnit', 'ProcessingNode'])).toEqual([]);
     });
 
-    it('reports open items about what it places, but not about a base of its own kinds', () => {
-        expect(openItemKinds(deployment(), ['SoftwareDeploymentUnit', 'ProcessingNode'], placing))
-            .toEqual(['SoftwareDeploymentUnit', 'ProcessingNode', 'SoftwareModule']);
-        expect(openItemKinds(deployment(), ['LogicalComponent'])).toEqual(['LogicalComponent']);
+    it('lists the rules its steps name, never those other layers\' steps name, and an edge whose ends are its kinds', () => {
+        const source = model();
+        source.relationships.push({ id: 'rel-9', type: 'connect', sourceId: 'p::PumpSystem::safety', targetId: 'p::PumpSystem::delivery' } as MemoModelDTO['relationships'][number]);
+        const violation = (ruleId: string, elementId: string) => ({ ruleId, description: 'D.', severity: 'warning' as const, elementId, elementKind: 'LogicalComponent', elementName: elementId, layer: 'logical' });
+        const validation = {
+            violations: [violation('R-OWN', 'p::PumpSystem::board'), violation('R-ELSEWHERE', 'p::PumpSystem::delivery'), violation('R-KIND', 'p::PumpSystem::safety'), violation('R-EDGE', 'rel-9')],
+            rulesEvaluated: 4, rulesPassed: 0, rulesVacuous: 0, timestamp: 0,
+        } as ValidationResult;
+        const placement = { own: new Set(['R-OWN']), elsewhere: new Set(['R-ELSEWHERE']) };
+        // R-OWN's subject is hardware, not a logical kind: its step's layer lists it all the same.
+        expect(layerOpenItems(source, validation, 'p::pump', ['LogicalComponent'], placement).map(rule => rule.ruleId)).toEqual(['R-EDGE', 'R-KIND', 'R-OWN']);
+        // The hardware layer lists neither the logical edge nor another layer's rule.
+        expect(layerOpenItems(source, validation, 'p::pump', ['HardwareComponent'], { own: new Set(), elsewhere: new Set(['R-OWN']) })).toEqual([]);
     });
 });

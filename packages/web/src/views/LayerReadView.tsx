@@ -12,16 +12,18 @@
 // across levels, and can have a rough connection made precise: ports, an
 // interface and the binds that reach inside. The drawing can be narrowed to the
 // parts of one kind, or holding one value, and what holds them, and can mark
-// what changed since a git ref and what that change reaches. Placing a part that sits outside the tree is the fix its open
-// item offers. Anything else that changes the architecture is the Edit page.
+// what changed since a git ref and what that change reaches. Each open item offers its rule's fix (`OpenItemFix`):
+// Place under and Make precise happen here; the others go to the page where they live. Anything else that
+// changes the architecture is the Edit page.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { canonicalFunctionId, itemDefinitionId, type MemoElement, type MemoModelDTO, type RelationshipDefinitionDTO } from '@memoarchitect/tools/browser';
+import { canonicalFunctionId, itemDefinitionId, type MemoElement, type MemoModelDTO, type RelationshipDefinitionDTO, type Violation } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { ElementChip } from '../components/ElementChip';
-import { addableKinds, changeMarks, layerInterfaceOptions, projectDefinitions, siblingParts, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, partFilters, proposedConnections, shownOnly, layerOpenItems, layerTrees, openItemKinds, placementForest, placementTarget, roughConnections, systemParts, type NestingLayer, type OpenRule, type PlacementNode, type ChangeReport, type RoughConnection } from '../lib/layer-read-view';
+import { OpenItemFix, type FixDestination } from './OpenItemFix';
+import { addableKinds, changeMarks, layerInterfaceOptions, projectDefinitions, siblingParts, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, partFilters, proposedConnections, shownOnly, layerOpenItems, layerTrees, placementForest, placementTarget, roughConnections, systemParts, type LayerRulePlacement, type NestingLayer, type OpenRule, type PlacementNode, type ChangeReport, type RoughConnection } from '../lib/layer-read-view';
 import { requestImpact } from '../store/ws-client';
 import type { DiagramBadge } from './templates/interconnection-view';
 import { inSentence, ontologyLabel, withArticle } from '../lib/ontology-labels';
@@ -45,7 +47,7 @@ const STATUS_TEXT = { satisfied: 'Met', partly: 'Partly met', not: 'Not met', un
 /** The rule's reason, to its first sentence: the strip names the rule, the detail is one click away. */
 const firstSentence = (text: string) => text.match(/^.*?[.!?](\s|$)/)?.[0].trim() ?? text;
 
-export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, systemName, canWrite, onEdit }: {
+export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, systemName, canWrite, onEdit, placement: rulePlacement, onGo }: {
     model: MemoModelDTO;
     layer: GuideLayer;
     kinds: readonly string[];
@@ -55,6 +57,10 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     systemName: string;
     canWrite: boolean;
     onEdit?: () => void;
+    /** Which rules this layer lists: those its steps name, and not those other layers' steps name (R11). */
+    placement?: LayerRulePlacement;
+    /** Takes the reader to the page where a fix lives (Allocate to…, Realize by…). */
+    onGo?: (fix: FixDestination, violation: Violation) => void;
 }) {
     const validation = useModelStore(s => s.validation);
     const inspectElement = useModelStore(s => s.inspectElement);
@@ -71,8 +77,8 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const placedBy = layer.placedBy?.length ? layer.placedBy : undefined;
     const placement = useMemo(() => placedBy && placementForest(model, systemParts(model, nestingLayers ?? [], workspace), placedBy, kinds),
         [model, placedBy, nestingLayers, workspace, kinds]);
-    const itemKinds = useMemo(() => placedBy ? openItemKinds(model, kinds, placedBy) : tab.kinds, [model, placedBy, kinds, tab.kinds]);
-    const rules = useMemo(() => layerOpenItems(model, validation, workspace, itemKinds), [model, validation, workspace, itemKinds]);
+    const itemKinds = placedBy ? kinds : tab.kinds;
+    const rules = useMemo(() => layerOpenItems(model, validation, workspace, itemKinds, rulePlacement), [model, validation, workspace, itemKinds, rulePlacement]);
     const family = tab.kind ? tab.label.toLowerCase() : undefined;
     const viewId = `layer-read:${layer.name}:${tab.kind ?? ''}:${workspace}`;
     const [message, setMessage] = useState<{ text: string; error?: boolean }>();
@@ -144,6 +150,12 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const [precise, setPrecise] = useState<{ id: string; label: string; kind?: string; innerSource: string; innerTarget: string;
         portDef: string; newPortDef: string; interfaceDef: string; newInterfaceDef: string }>();
     const startPrecise = (id: string) => setPrecise({ id, label: '', innerSource: '', innerTarget: '', portDef: '', newPortDef: '', interfaceDef: '', newInterfaceDef: '' });
+    // An open item's Make precise: the connection's source part selected, in Edit mode, with the form open.
+    const makePreciseFrom = (id: string) => {
+        const connection = rough.find(candidate => candidate.id === id);
+        if (!connection) return;
+        setLine(undefined); setAcross(false); setSelectedId(connection.sourceId); setEditing(true); startPrecise(id);
+    };
     const [writingPrecise, setWritingPrecise] = useState(false);
     // The kinds other nesting layers hold: an interface between their ports is offered here last.
     const otherLayerKinds = useMemo(() => new Set((nestingLayers ?? []).filter(other => other.label !== layer.label).flatMap(other => other.kinds)), [nestingLayers, layer.label]);
@@ -373,13 +385,16 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                 {model.elements[violation.elementId]
                     ? <ElementChip model={model} element={model.elements[violation.elementId]} onClick={() => inspectElement(violation.elementId)} />
                     : <span>{violation.elementName}</span>}
-                {unplaced && canWrite && tree && !placement && <label className="layer-read-place">Place under{' '}
-                    <select aria-label={`Place ${violation.elementName} under`} value="" disabled={placing === violation.elementId}
-                        onChange={event => { if (event.target.value) void place(violation.elementId, event.target.value); }}>
-                        <option value="">Choose a part…</option>
-                        {tree.parts.map(part => <option key={part.id} value={part.id}>{part.id === tree.frameId && !tab.kind ? systemName : part.name}</option>)}
-                    </select>
-                </label>}
+                <OpenItemFix model={model} violation={violation} canWrite={canWrite} workspace={workspace} onOpen={inspectElement} onGo={onGo}
+                    onNotice={notice => setMessage({ text: notice.message, error: notice.error })}
+                    placeUnder={unplaced && tree && !placement ? <label className="layer-read-place">Place under{' '}
+                        <select aria-label={`Place ${violation.elementName} under`} value="" disabled={placing === violation.elementId}
+                            onChange={event => { if (event.target.value) void place(violation.elementId, event.target.value); }}>
+                            <option value="">Choose a part…</option>
+                            {tree.parts.map(part => <option key={part.id} value={part.id}>{part.id === tree.frameId && !tab.kind ? systemName : part.name}</option>)}
+                        </select>
+                    </label> : undefined}
+                    onMakePrecise={rough.some(connection => connection.id === violation.elementId) ? () => makePreciseFrom(violation.elementId) : undefined} />
             </li>)}</ul>
         </details>
     </li>;
@@ -415,7 +430,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                 onClick={() => { setTabIndex(index); setMessage(undefined); setLine(undefined); setSelectedId(undefined); setAcross(false); setOnlyId(''); }}>{candidate.label}</button>)}
         </div>}
         <section aria-label="Open items" className="layer-read-open">
-            <h2>{open === 0 ? 'No open items' : `${open} open ${open === 1 ? 'item' : 'items'}`}</h2>
+            <h2>{open === 0 ? 'No open items' : `${open} open ${open === 1 ? 'item' : 'items'}${rules.length > 1 ? ` under ${rules.length} rules` : ''}`}</h2>
             {(!editing || !tree) && message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'layer-read-error' : 'layer-read-notice'}>{message.text}</p>}
             {editing
                 // Folded to one line in Edit mode, there even with none, so an item resolved or added never moves the canvas.

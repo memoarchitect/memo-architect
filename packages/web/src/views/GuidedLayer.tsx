@@ -11,13 +11,14 @@ import { LayerElementBrowser } from './LayerElementBrowser';
 import { NewElementForm } from './NewElementForm';
 import { LayerOpenItems } from './LayerOpenItems';
 import { LayerReadView } from './LayerReadView';
-import { functionalDisplayIds, functionalScope, functionalStructure, functionalScopes, operationalConforms, operationalWorkLevel, functionalCatalog, functionalFlowsInScope } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, type Violation, functionalDisplayIds, functionalScope, functionalStructure, functionalScopes, operationalConforms, operationalWorkLevel, functionalCatalog, functionalFlowsInScope } from '@memoarchitect/tools/browser';
 import { createNativeFunction } from '../lib/functional-authoring';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { useGuideEvaluation } from '../lib/use-guide';
-import { currentStep, layerOfAddress, diagramTypeFor, elementsOfKinds, kindsOfLayer, layerViews, scopePath, scopeTree, stepsOfLayer, type GuideLayer } from '../lib/pathways';
+import { currentStep, layerOfAddress, diagramTypeFor, elementsOfKinds, kindsOfLayer, layerRulePlacement, layerViews, scopePath, scopeTree, stepsOfLayer, type GuideLayer } from '../lib/pathways';
+import type { FixDestination } from './OpenItemFix';
 import { words, type GuideStepStatus } from '../lib/guide-view';
 import { idsInWorkspace, workspaceOptions } from '../lib/workspace-scope';
 import { isFeatureEnabled } from '../config/feature-flags';
@@ -252,9 +253,10 @@ export function GuidedLayer({ layer }: { layer: string }) {
         setActiveView(view);
         navigate(scope ? `${path}${path.includes('?') ? '&' : '?'}workspace=${encodeURIComponent(savedRef(model, scope))}` : path);
     };
-    const goToStructuralArtifact = (layerName: 'layerLogical' | 'layerImplementation' | 'layerRealization', artifactId: string) => {
-        // An item chosen on a layer's Edit page opens on that Edit page; a peer on another layer opens on its read view.
-        const page = layerName === layer && activeView.type === 'pathway' && activeView.layer === layer ? activeView.page : undefined;
+    const goToStructuralArtifact = (layerName: 'layerLogical' | 'layerImplementation' | 'layerRealization', artifactId: string, requested?: 'edit') => {
+        // An item chosen on a layer's Edit page opens on that Edit page; a peer on another layer opens on its read view,
+        // unless the caller asks for the page where its links are made.
+        const page = requested ?? (layerName === layer && activeView.type === 'pathway' && activeView.layer === layer ? activeView.page : undefined);
         const view = { type: 'pathway' as const, layer: layerName, artifactId, ...(page ? { page } : {}) };
         const path = viewToPath(view)!;
         useModelStore.getState().inspectElement(null);
@@ -270,6 +272,35 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const goToLogical = (id: string) => goToStructuralArtifact('layerLogical', id);
     const goToImplementation = (id: string) => goToStructuralArtifact('layerImplementation', id);
     const goToDeployment = (id: string) => goToStructuralArtifact('layerRealization', id);
+    // Which rules this layer lists (R11), from the method's steps.
+    const rulePlacement = useMemo(() => guide && row ? layerRulePlacement(guide, row) : undefined, [guide, row]);
+    // Where an open item's fix lives. Allocate to… and Realize by… happen where the relation the rule reads is made:
+    // a layer that places by it (deploys to, builds into), else the subject's own layer. Place under and Make
+    // precise happen on the subject's layer's read view.
+    const goToFix = (fix: FixDestination, violation: Violation) => {
+        if (!guide || !model) return;
+        const relation = (fix === 'allocateTo' || fix === 'realizeBy') ? violation.relations?.map(name => name.toLowerCase()) ?? [] : [];
+        const subject = model.elements[violation.elementId];
+        const registry = indexKinds(model.registries?.kinds ?? []);
+        const ofSubject = (candidate: GuideLayer) => !!subject && kindsOfLayer(guide, candidate).some(kind => kindConformsTo(subject.kind, kind, registry));
+        const target = guide.layers.find(candidate => candidate.placedBy?.some(name => relation.includes(name.toLowerCase())))
+            ?? (ofSubject(row!) ? row! : guide.layers.find(ofSubject));
+        if (!target) { openElement(violation.elementId); return; }
+        if (target.workbench === 'functional') { goToFunctional(violation.elementId); return; }
+        if (fix === 'placeUnder' || fix === 'makePrecise') {
+            // The read view of the subject's layer, with the subject (an edge: its source part) selected.
+            const id = subject ? subject.id : model.relationships.find(relationship => relationship.id === violation.elementId)?.sourceId;
+            if (id) selectElement(id);
+            if (target.name === layer) { onPage(undefined); return; }
+        }
+        if (target.name === 'layerLogical' || target.name === 'layerImplementation' || target.name === 'layerRealization') {
+            // Allocations and realizations are made on the Edit page, beside the selected item; placing and
+            // making precise on the read view.
+            goToStructuralArtifact(target.name, subject?.id ?? violation.elementId, fix === 'allocateTo' || fix === 'realizeBy' ? 'edit' : undefined);
+            return;
+        }
+        openElement(violation.elementId);
+    };
     const realizationLayer = guide?.layers.find(candidate => candidate.name === 'layerRealization');
     const engineeringLayer = layer === 'layerImplementation' || layer === 'layerRealization' ? layer : undefined;
     const [discipline, setDiscipline] = useState<{ layer: string; mode: DisciplineMode }>();
@@ -328,7 +359,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
             } : undefined} /> : row.workbench === 'functional' ? <FunctionalWorkbench key={operationalKey} model={model} row={row} workspace={workspace} canWrite={canWrite}
             page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); } : undefined} /> : readView ? (chosen
             ? <LayerReadView key={chosen.root} model={model} layer={row} kinds={kindsOfLayer(guide, row)} nestingLayers={nestingLayers} workspace={chosen.root} systemName={chosen.name}
-                canWrite={canWrite} onEdit={() => onPage('edit')} />
+                canWrite={canWrite} onEdit={() => onPage('edit')} placement={rulePlacement} onGo={goToFix} />
             : <p style={{ padding: 20 }}>Choose a system to read its {row.label.toLowerCase()} architecture.</p>) : <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
             {steps.length > 0 && railOpen && <aside aria-label="Layer guidance" data-testid="guide-rail" style={{ ...panel, width: 270, borderRight: `1px solid ${COLOR.border}` }}>
                 <h1 style={{ fontSize: 20, margin: '0 0 8px' }}>{row.label}</h1><p style={{ fontSize: FONT.sm, color: COLOR.muted }}>{row.purpose}</p>
@@ -380,7 +411,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
                         artifactId={requestedArtifact} canWrite={canWrite} discipline={disciplineMode} realizationKinds={paletteKinds} onSelect={goToDeployment}
                         onModule={implementationLayer ? goToImplementation : undefined} />}
                 {admitsSystemFunctions && chosen && <section aria-label="Parent function" style={{ padding: '8px 12px', background: '#eef8f5', fontSize: FONT.sm }}>Parent function: {functionRoot ? elementButton(functionRoot.id) : <button style={button} disabled={!canWrite} onClick={() => void createNativeFunction(chosen.root)}>Set up parent function</button>}</section>}
-                {model && <LayerOpenItems model={model} validation={validation} workspace={workspace} kinds={paletteKinds} canWrite={canWrite} onOpen={openElement} />}
+                {model && <LayerOpenItems model={model} validation={validation} workspace={workspace} kinds={paletteKinds} placement={rulePlacement} canWrite={canWrite} onOpen={openElement} onGo={goToFix} />}
                 {/* Every kind the layer lists, from the ontology, can be created here, through the one New element form. */}
                 {canWrite && model && creatableKinds.length > 0 && <section aria-label="Create in this layer" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 12px', borderBottom: `1px solid ${COLOR.border}`, background: '#fff' }}>
                     {creatableKinds.map(kind => <button type="button" key={kind.name} style={button} aria-pressed={layerAdding === kind.name} onClick={() => setLayerAdding(current => current === kind.name ? undefined : kind.name)}>+ {kind.label}</button>)}

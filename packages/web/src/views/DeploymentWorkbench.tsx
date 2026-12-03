@@ -6,7 +6,6 @@ import { pathwayRelationship } from '../lib/pathway-relationship';
 import { PathwayRelationship } from './PathwayRelationship';
 import { NewElementForm } from './NewElementForm';
 
-const MODULE = 'SoftwareModule';
 const UNIT = 'SoftwareDeploymentUnit';
 const NODE = 'ProcessingNode';
 const ENVIRONMENT = 'RuntimeEnvironment';
@@ -17,21 +16,41 @@ const categories = [
     { kind: ENVIRONMENT, label: 'Runtime environment' },
 ];
 
+// What builds into a unit is the ontology's to say (`BuildsInto`'s source end); the recipe's kind is the fallback
+// for a registry that states no end type.
 const buildsInto = {
-    type: 'buildsInto', sourceKind: MODULE, targetKind: UNIT,
+    type: 'buildsInto', sourceKind: 'SoftwareElement', targetKind: UNIT,
     outgoing: { heading: 'Builds into', peerLabel: 'Deployment unit', linkLabel: 'Link deployment unit' },
-    incoming: { heading: 'Software modules', peerLabel: 'Software module', linkLabel: 'Link software module' },
+    incoming: { heading: 'Software items', peerLabel: 'Software item', linkLabel: 'Link software item' },
 } as const;
 const deploysTo = {
     type: 'deploysTo', sourceKind: UNIT, targetKind: NODE,
     outgoing: { heading: 'Deploys to', peerLabel: 'Processing node', linkLabel: 'Link processing node' },
     incoming: { heading: 'Deployed units', peerLabel: 'Deployment unit', linkLabel: 'Link deployment unit' },
 } as const;
+const hostedBy = {
+    type: 'hostedBy', sourceKind: NODE, targetKind: 'PhysicalElement',
+    outgoing: { heading: 'Hosted by', peerLabel: 'Board or assembly', linkLabel: 'Link host' },
+    incoming: { heading: 'Hosts', peerLabel: 'Processing node', linkLabel: 'Link processing node' },
+} as const;
 const providesEnvironment = {
     type: 'providesEnvironment', sourceKind: NODE, targetKind: ENVIRONMENT,
     outgoing: { heading: 'Provides runtime environments', peerLabel: 'Runtime environment', linkLabel: 'Link runtime environment' },
     incoming: { heading: 'Provided by processing nodes', peerLabel: 'Processing node', linkLabel: 'Link processing node' },
 } as const;
+
+/**
+ * The kind a recipe's relation admits at one end, as the ontology declares it. A recipe may narrow an end the
+ * ontology leaves open (`HostedBy` takes any part at both ends; a node is hosted by a physical element), never
+ * widen one.
+ */
+function endKind(model: MemoModelDTO, recipe: DeploymentRecipe, side: 'source' | 'target'): string {
+    const definition = model.registries?.relationships?.find(relationship => relationship.name === recipe.type);
+    const declared = side === 'source' ? definition?.sourceEnd.type : definition?.targetEnd.type;
+    const own = side === 'source' ? recipe.sourceKind : recipe.targetKind;
+    if (!declared) return own;
+    return kindConformsTo(own, declared, indexKinds(model.registries?.kinds ?? [])) ? own : declared;
+}
 
 function isDeploymentPart(element: MemoElement, kind: string, registry: ReturnType<typeof indexKinds>) {
     return element.construct === 'part' && !element.isDefinition && kindConformsTo(element.kind, kind, registry);
@@ -51,7 +70,7 @@ export function DeploymentLinks(props: LinkProps) {
     return <DeploymentRelationship {...props} recipe={buildsInto} />;
 }
 
-type DeploymentRecipe = typeof buildsInto | typeof deploysTo | typeof providesEnvironment;
+type DeploymentRecipe = typeof buildsInto | typeof deploysTo | typeof hostedBy | typeof providesEnvironment;
 
 function deploymentPeerRules(model: MemoModelDTO, workspace: string | null, selected: MemoElement, peerKind: string,
     registry: ReturnType<typeof indexKinds>, admittedKinds?: readonly string[]) {
@@ -71,15 +90,15 @@ function DeploymentRelationship({ model, workspace, selected, canWrite, directio
 }) {
     const registry = indexKinds(model.registries?.kinds ?? []);
     const outgoing = direction === 'outgoing';
-    if (!isDeploymentPart(selected, outgoing ? recipe.sourceKind : recipe.targetKind, registry)) return null;
-    const { isPeer, allowed } = deploymentPeerRules(model, workspace, selected, outgoing ? recipe.targetKind : recipe.sourceKind, registry, admittedKinds);
+    if (!isDeploymentPart(selected, endKind(model, recipe, outgoing ? 'source' : 'target'), registry)) return null;
+    const { isPeer, allowed } = deploymentPeerRules(model, workspace, selected, endKind(model, recipe, outgoing ? 'target' : 'source'), registry, admittedKinds);
     return <PathwayRelationship model={model} selected={selected} canWrite={canWrite} type={recipe.type} direction={direction}
         {...recipe[direction]} peerAllowed={allowed} onPeer={onPeer} canOpenPeer={isPeer}
         placementNoun={recipe.type === 'providesEnvironment' ? 'link' : 'allocation'} />;
 }
 
 const coverageChecks = [
-    { kind: UNIT, recipe: buildsInto, direction: 'incoming', label: 'Software modules' },
+    { kind: UNIT, recipe: buildsInto, direction: 'incoming', label: 'Software items' },
     { kind: UNIT, recipe: deploysTo, direction: 'outgoing', label: 'Processing node deployment' },
     { kind: NODE, recipe: providesEnvironment, direction: 'outgoing', label: 'Runtime environment' },
 ] as const;
@@ -92,7 +111,7 @@ function DeploymentCoverage({ model, workspace, items, realizationKinds, onSelec
     const rows: LinkCoverageRow[] = items.flatMap(item => coverageChecks
         .filter(check => realizationKinds.includes(check.kind) && isDeploymentPart(item, check.kind, registry))
         .map(check => {
-            const peerKind = check.direction === 'incoming' ? check.recipe.sourceKind : check.recipe.targetKind;
+            const peerKind = endKind(model, check.recipe, check.direction === 'incoming' ? 'source' : 'target');
             const kinds = check.recipe.type === 'buildsInto' ? undefined : realizationKinds;
             const { allowed } = deploymentPeerRules(model, workspace, item, peerKind, registry, kinds);
             return { key: `${item.id}:${check.recipe.type}`, item, relationship: check.label, coverage: pathwayRelationship(model, item, check.recipe.type, check.direction, allowed) };
@@ -142,6 +161,8 @@ export function DeploymentWorkbench({ model, workspace, artifactId, canWrite, re
             <DeploymentRelationship {...links} recipe={deploysTo} direction="incoming" onPeer={onSelect} admittedKinds={realizationKinds} />
             <DeploymentRelationship {...links} recipe={providesEnvironment} direction="outgoing" onPeer={onSelect} admittedKinds={realizationKinds} />
             <DeploymentRelationship {...links} recipe={providesEnvironment} direction="incoming" onPeer={onSelect} admittedKinds={realizationKinds} />
+            {/* The board a node is mounted on is Implementation's, so it is offered whatever the layer's own kinds. */}
+            <DeploymentRelationship {...links} recipe={hostedBy} direction="outgoing" />
             <details><summary>Source</summary><code>{links.selected.file}</code></details>
         </>}
     </section>;

@@ -1,10 +1,15 @@
-.pathway-workspace {
+/* The read view is drawn outside a pathway workspace but uses its buttons, so it carries the same palette. */
+.pathway-workspace,
+.layer-read {
     --pathway-surface: var(--color-surface, #fff);
     --pathway-line: var(--color-border, #e5e5e0);
     --pathway-muted: var(--color-text-secondary, #586465);
     --pathway-ink: var(--color-text, #182624);
     --pathway-action: #126451;
     --pathway-selection: #ecf7f2;
+}
+
+.pathway-workspace {
     background: var(--color-bg);
     color: var(--pathway-ink);
 }

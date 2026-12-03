@@ -44,6 +44,19 @@ export function stepsOfLayer(guide: GuideResult, layer: GuideLayer): GuideStepSt
     return guide.steps.filter(step => !!step.stage && stages.has(step.stage));
 }
 
+/**
+ * The rules a layer lists (plan §4.1 R11): those its own steps name, by `#DoneWhen` or `#LinkedWhen`, and the
+ * ones other layers' steps name, which it does not list. The guide resolves each named rule to its id.
+ */
+export function layerRulePlacement(guide: GuideResult, layer: GuideLayer): { own: Set<string>; elsewhere: Set<string> } {
+    const own = new Set(stepsOfLayer(guide, layer).map(step => step.id));
+    const placed = { own: new Set<string>(), elsewhere: new Set<string>() };
+    for (const step of guide.steps) {
+        for (const rule of [...step.rules, ...step.links]) if (rule.ruleId) (own.has(step.id) ? placed.own : placed.elsewhere).add(rule.ruleId);
+    }
+    return placed;
+}
+
 /** The row a step is in, if any. */
 export function layerOfStep(guide: GuideResult, stepId: string): GuideLayer | undefined {
     const step = guide.steps.find(candidate => candidate.id === stepId);

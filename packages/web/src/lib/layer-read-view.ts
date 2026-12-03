@@ -173,18 +173,6 @@ export function placementForest(model: MemoModelDTO, seeds: ReadonlySet<string>,
     return [...reached].filter(id => !placesFurther.has(id)).map(id => grow(id, undefined, new Set([id]))).sort(byName);
 }
 
-/**
- * The kinds a layer's open items are about: its own, and what its placing relationships place that is not
- * one of its own or a base of them (a module is built into a unit; a node's `MemoPart` end adds nothing).
- */
-export function openItemKinds(model: MemoModelDTO, kinds: readonly string[], relationships: readonly string[] = []): string[] {
-    const registry = indexKinds(model.registries?.kinds ?? []);
-    const placed = (model.registries?.relationships ?? []).filter(relationship => relationships.includes(relationship.name))
-        .map(relationship => relationship.sourceEnd?.type).filter((type): type is string => !!type)
-        .filter(type => !kinds.some(kind => kindConformsTo(kind, type, registry)));
-    return [...new Set([...kinds, ...placed])];
-}
-
 export interface OpenItem {
     violation: Violation;
     /** True when nothing owns the element: it is placed by choosing a parent. */
@@ -200,8 +188,21 @@ export interface OpenRule {
 }
 
 /**
- * The layer's open items: the violations of rules about the layer's kinds, grouped by rule, with each
- * rule's status over the system.
+ * Which rules a layer lists: those its own steps name (`#DoneWhen`, `#LinkedWhen`), and those no other layer's
+ * steps name. The method decides where a rule belongs; a rule it places nowhere is listed where its subject is.
+ */
+export interface LayerRulePlacement {
+    own: ReadonlySet<string>;
+    elsewhere: ReadonlySet<string>;
+}
+
+/**
+ * The layer's open items: the violations of the rules the layer lists, grouped by rule, with each rule's status
+ * over the system (plan §4.1 R11).
+ *
+ * A rule the layer's steps name is listed whatever its subject; a rule another layer's steps name is not; any
+ * other rule is listed when its subject is of the layer's kinds. A subject that is an edge (an untyped
+ * connection) is of the layer when both its ends are, a port counting as the part that owns it.
  *
  * A violation is the system's when its element is in the system; an element that belongs to no system
  * at all (nothing owns it) is every system's open item, because it is the defect the page exists to show.
@@ -211,6 +212,7 @@ export function layerOpenItems(
     validation: ValidationResult | null | undefined,
     rootId: string,
     kinds: readonly string[],
+    placement: LayerRulePlacement = { own: new Set(), elsewhere: new Set() },
 ): OpenRule[] {
     if (!validation) return [];
     const member = layerMember(model, kinds);
@@ -221,12 +223,24 @@ export function layerOpenItems(
     const roots = new Set(model.workspaceMembership?.workspaces?.map(workspace => workspace.root) ?? []);
     const unplaced = (element: MemoElement) => element.construct === 'part' && !element.isDefinition && !roots.has(element.id)
         && !element.owner && !owned.has(element.id);
-    const inNoSystem = (id: string) => !(membership?.[id]?.length);
+    const edges = new Map(model.relationships.map(relationship => [relationship.id, relationship]));
+    // What a subject stands for: an element, or an edge's two ends (a port as its owner).
+    const standing = (id: string): MemoElement[] => {
+        const element = model.elements[id];
+        if (element) return [element];
+        const edge = edges.get(id);
+        const end = (endId: string) => { const e = model.elements[endId]; return e?.construct === 'port' && e.owner ? model.elements[e.owner] ?? e : e; };
+        return edge ? [end(edge.sourceId), end(edge.targetId)].filter((e): e is MemoElement => !!e) : [];
+    };
+    const inNoSystem = (id: string) => model.elements[id] ? !(membership?.[id]?.length)
+        : standing(id).length > 0 && standing(id).every(end => !(membership?.[end.id]?.length));
     const items = new Map<string, OpenItem>();
     const add = (violation: Violation) => {
+        const ends = standing(violation.elementId);
+        if (!ends.length || placement.elsewhere.has(violation.ruleId) && !placement.own.has(violation.ruleId)) return;
+        if (!placement.own.has(violation.ruleId) && !ends.every(member)) return;
         const element = model.elements[violation.elementId];
-        if (!element || !member(element)) return;
-        items.set(`${violation.ruleId}\u0000${violation.elementId}`, { violation, unplaced: unplaced(element) });
+        items.set(`${violation.ruleId}\u0000${violation.elementId}`, { violation, unplaced: !!element && unplaced(element) });
     };
     for (const violation of scoped.violations) add(violation);
     if (scoped !== validation) for (const violation of validation.violations) if (inNoSystem(violation.elementId)) add(violation);
@@ -485,8 +499,10 @@ export function roughConnections(model: MemoModelDTO, tree: LayerTree): RoughCon
         if (pair) precise.add(key(pair[0], pair[1]));
     }
     const isPart = (id: string) => model.elements[id]?.construct === 'part';
+    // An untyped `connect` is the roughest connection of all: it states only that the two are connected.
+    const untyped = (relationship: MemoModelDTO['relationships'][number]) => relationship.type === 'connect' && !relationship.kind;
     return model.relationships.filter(relationship => {
-        if (definitions.get(toModelType(relationship.type))?.isConnector !== true || notationOf(relationship.type) !== 'connection') return false;
+        if (!untyped(relationship) && (definitions.get(toModelType(relationship.type))?.isConnector !== true || notationOf(relationship.type) !== 'connection')) return false;
         if (!isPart(relationship.sourceId) || !isPart(relationship.targetId)) return false;
         const source = inTree(relationship.sourceId), target = inTree(relationship.targetId);
         const pair = source && target ? siblingPair(tree, source, target) : undefined;
