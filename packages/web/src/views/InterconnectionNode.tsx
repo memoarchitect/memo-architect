@@ -22,7 +22,7 @@ import { setConnectorHover, useConnectorHoverActive, useEndpointHighlighted } fr
 import { BaseHandle } from '../components/base-handle';
 import { useModelStore } from '../store/model-store';
 import { labelTextOverrides, usePortLabelStyle, VERTICAL_TEXT } from './label-style';
-import type { DiagramBadge, PortInfo, PortSide } from './templates/interconnection-view';
+import { CHANGE_MARKS, type DiagramBadge, type PortInfo, type PortSide } from './templates/interconnection-view';
 import {
     INTERCONNECTION_PORT_SIZE, INNER_HANDLE_SUFFIX, PORT_DIR_COLORS,
     PORT_LABEL_MAX, PORT_LABEL_OFFSET, PORT_LABEL_STACKED_WIDTH,
@@ -79,16 +79,16 @@ export interface InterconnectionNodeData extends Record<string, unknown> {
     badges?: readonly DiagramBadge[];
 }
 
-/** The colour a change against a baseline is marked in, on boxes and on lines. */
-export const CHANGE_COLOR = '#B45309';
+/** The marks against a baseline are the template's; the edge and the canvas read them from here too. */
+export { CHANGE_COLOR, CHANGE_MARKS, changeMarkLegend } from './templates/interconnection-view';
 
 /** The counts a read view puts on a box, stacked at the header's end so the name keeps its width. */
 function NodeBadges({ badges, color }: { badges: readonly DiagramBadge[]; color: string }) {
     return <span data-ibd-badges style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, flex: '0 0 auto' }}>
         {badges.map(badge => <span key={badge.text} title={badge.title} data-badge-tone={badge.tone} style={{
             fontSize: 9, lineHeight: '12px', fontWeight: 650, padding: '0 5px', borderRadius: 6, whiteSpace: 'nowrap',
-            ...(badge.tone === 'change'
-                ? { color: CHANGE_COLOR, background: '#FFFBEB', border: `1px solid ${CHANGE_COLOR}` }
+            ...(badge.tone
+                ? { color: CHANGE_MARKS[badge.tone].color, background: CHANGE_MARKS[badge.tone].background, border: `1px solid ${CHANGE_MARKS[badge.tone].color}` }
                 : { color, background: '#F1F5F9', border: '1px solid #E2E8F0' }),
         }}>{badge.text}</span>)}
     </span>;

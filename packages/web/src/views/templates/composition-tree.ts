@@ -318,6 +318,22 @@ export function buildCompositionTree(
     return { roots, childrenMap, elements: elementMap };
 }
 
+/**
+ * The same hierarchy from a nesting a page states (child → the box it is drawn inside), for a view that nests by
+ * something other than containment: Realization draws what is deployed or built into a target inside it.
+ */
+export function nestedTree(elements: Iterable<MemoElement>, parentOf: ReadonlyMap<string, string>): CompositionTree {
+    const elementMap = new Map<string, MemoElement>();
+    for (const el of elements) elementMap.set(el.id, el);
+    const childrenMap = new Map<string, string[]>();
+    for (const [child, parent] of parentOf) {
+        if (!elementMap.has(child) || !elementMap.has(parent) || child === parent) continue;
+        childrenMap.set(parent, [...(childrenMap.get(parent) ?? []), child]);
+    }
+    const roots = [...elementMap.keys()].filter(id => !parentOf.has(id) || !elementMap.has(parentOf.get(id)!));
+    return { roots, childrenMap, elements: elementMap };
+}
+
 /** Collect every id reachable from the tree roots (roots included). */
 export function collectTreeIds(tree: CompositionTree): Set<string> {
     const ids = new Set<string>();

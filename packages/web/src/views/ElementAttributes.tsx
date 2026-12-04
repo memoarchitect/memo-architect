@@ -57,7 +57,7 @@ export function ElementAttributes({ element, model, writable, violations }: {
     }, [draft, label, changed, element, saving]);
 
     const save = async () => {
-        if (!(await confirmDefinitionChange(model, element.id))) return;
+        if (!(await confirmDefinitionChange(model, element.id, Object.keys(draft)))) return;
         setSaving(true);
         const store = useModelStore.getState();
         if (label !== undefined && label !== element.name) store.updateElementField(element.id, 'name', label);

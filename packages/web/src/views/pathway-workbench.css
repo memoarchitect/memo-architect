@@ -1711,6 +1711,8 @@ button.fx-box { cursor: pointer; }
 .layer-read-only + .layer-read-only { margin-left: 12px; }
 .layer-read-only input { padding: 3px 8px; border: 1px solid #d5dde3; border-radius: 6px; font-size: 12px; width: 190px; }
 .layer-read-marks { margin: 0 20px 8px; }
+.layer-read-mark-key { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; white-space: nowrap; }
+.layer-read-mark-key > span { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .layer-read-depth button { padding: 3px 10px; border: 1px solid #d5dde3; border-radius: 6px; background: #fff; color: #23313d; font-size: 12px; cursor: pointer; }
 .layer-read-depth button[aria-pressed="true"] { background: #23313d; border-color: #23313d; color: #fff; }
 .layer-read-line { margin: 0 20px 8px; padding: 8px 12px; border: 1px solid #e3e8ec; border-radius: 8px; background: #fff; font-size: 13px; }
@@ -1723,11 +1725,6 @@ button.fx-box { cursor: pointer; }
 .layer-read-line-label { color: #5b6b78; }
 .layer-read-passes { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 10px; background: #e0f2fe; color: #075985; white-space: nowrap; }
 .layer-read-passes--order { background: transparent; color: #64748b; font-weight: 400; font-style: italic; border: 1px dashed #94a3b8; }
-.layer-place-tree { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 1px solid #e3e8ec; }
-.layer-place-root { margin: 0 20px 20px; padding: 12px 14px; border: 1px solid #e3e8ec; border-radius: 8px; background: #fff; overflow: auto; }
-.layer-place-tree li { padding: 3px 0; }
-.layer-place-row { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
-.layer-place-relationship { color: #5b6b78; font-size: 12px; }
 .layer-read-selected { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 20px 8px; padding: 8px 12px; border: 1px solid #e3e8ec; border-radius: 8px; background: #fff; font-size: 13px; }
 .layer-read-selected-note { color: #5b6b78; }
 .layer-read-selected-close { margin-left: auto; border: 0; background: none; font-size: 16px; cursor: pointer; color: #5b6b78; }

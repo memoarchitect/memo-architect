@@ -85,7 +85,7 @@ import {
     GENERAL_VIEW_MODES, type GeneralViewMode,
 } from './templates/general-view';
 import {
-    validateSingleTree, mixedKindsIssue, decompositionLayout, COMPOSITION_REL_TYPES, buildCompositionTree,
+    validateSingleTree, mixedKindsIssue, decompositionLayout, COMPOSITION_REL_TYPES, buildCompositionTree, nestedTree,
 } from './templates/composition-tree';
 
 import {
@@ -106,7 +106,7 @@ import {
     hasContextChildCoordinates, rebaseForFrameChange, rebaseLegacyContextChildPosition, withContextChildCoordinates,
 } from '../diagram/layout-coordinate-migration';
 import { DecompositionNode } from './DecompositionNode';
-import { CHANGE_COLOR, InterconnectionNode } from './InterconnectionNode';
+import { CHANGE_COLOR, InterconnectionNode, changeMarkLegend } from './InterconnectionNode';
 import { InterconnectionEdge } from './InterconnectionEdge';
 import {
     InterconnectionRendererContext, resolveInterconnectionRenderer,
@@ -2256,7 +2256,7 @@ function DiagramCanvasInner() {
     useEffect(() => {
         if (!model || viewKind !== 'interconnection' || !openToDepth) return;
         const parts = Object.values(model.elements).filter(element => (viewpointFilter?.(element) ?? true) && !isPortElement(element));
-        const tree = buildCompositionTree(parts, model.relationships);
+        const tree = embed?.nesting ? nestedTree(parts, embed.nesting) : buildCompositionTree(parts, model.relationships);
         setCollapsedInterconnectionNodes(foldedAtDepth(tree.childrenMap, tree.roots, openToDepth.depth));
         // eslint-disable-next-line react-hooks/exhaustive-deps -- the depth and the view decide; a model update keeps the reader's folding
     }, [openToDepth, selectedDiagramId, viewKind]);
@@ -2973,12 +2973,14 @@ function DiagramCanvasInner() {
                 const data = node.data as { kind?: string; color?: string } | undefined;
                 if (data?.kind && data.color && !drawn.has(data.kind)) drawn.set(data.kind, data.color);
             }
+            // The marks a page put on the drawing are keyed after it, each in its own colour.
+            const marks = changeMarkLegend(embed?.nodeBadges, embed?.markedRelationshipIds);
             const legend: ExportLegend = activeLegend
                 ? { title: activeLegend.name, subtitle: activeLegend.attributeName ?? activeLegend.enumerationName,
-                    entries: activeLegend.swatches.map(entry => ({ label: entry.label, color: entry.color })), notes: embed?.exportNotes ?? [] }
+                    entries: [...activeLegend.swatches.map(entry => ({ label: entry.label, color: entry.color })), ...marks], notes: embed?.exportNotes ?? [] }
                 : { title: drawn.size ? 'Element types' : undefined,
-                    entries: [...drawn].map(([kind, color]) => ({ label: model ? typeLabel(model, kind) : kind, color }))
-                        .sort((a, b) => a.label.localeCompare(b.label)),
+                    entries: [...[...drawn].map(([kind, color]) => ({ label: model ? typeLabel(model, kind) : kind, color }))
+                        .sort((a, b) => a.label.localeCompare(b.label)), ...marks],
                     notes: embed?.exportNotes ?? [] };
             await exportDiagram(container, format, selectedDiagram?.name, legend);
         } catch (error) {
@@ -2986,7 +2988,7 @@ function DiagramCanvasInner() {
         } finally {
             setExportBusy(null);
         }
-    }, [selectedDiagram?.name, activeLegend, embed?.exportNotes, model]);
+    }, [selectedDiagram?.name, activeLegend, embed?.exportNotes, embed?.nodeBadges, embed?.markedRelationshipIds, model]);
 
     const tidyConnectors = useCallback(async () => {
         if (readOnly) return;
@@ -3450,6 +3452,7 @@ function DiagramCanvasInner() {
                 interconnection: {
                     viewpointFilter,
                     relationshipTypes: selectedDiagram?.relationshipTypes,
+                    nesting: embed?.nesting,
                     collapsedNodes: collapsedInterconnectionNodes,
                     badges: nodeBadges,
                     onDrillIn: drillIntoInterconnection,
@@ -3565,7 +3568,7 @@ function DiagramCanvasInner() {
         viewKind, isGeneralTemplate, generalMode, diagramProfile, swimlanesOn, relayoutNonce,
         selectedDiagram?.relationshipTypes, selectedDiagram?.diagramType, selectedDiagram?.name, useCaseDisplayLevel, useCaseEdgeStyle, hiddenUseCaseActorIds,
         layoutProviderId,
-        expandedNodes, collapsedInterconnectionNodes, nodeBadges, focusedInterconnectionId, interconnectionPortDisplay, interconnectionConnectionDisplay, showIbdPortText, showIbdConnectionText, showActionFlowItems, activeRenderer, portWalls, activeLegend, expandedActionNodes, focusedActionId, useCaseSubject, visibleActionFlowKinds, actionFlowDirection, actionFlowLaneGrouping, actionFlowLaneStyle, actionFlowDisplayLevel, actionFlowNesting, nodeDirections,
+        expandedNodes, collapsedInterconnectionNodes, nodeBadges, embed?.nesting, focusedInterconnectionId, interconnectionPortDisplay, interconnectionConnectionDisplay, showIbdPortText, showIbdConnectionText, showActionFlowItems, activeRenderer, portWalls, activeLegend, expandedActionNodes, focusedActionId, useCaseSubject, visibleActionFlowKinds, actionFlowDirection, actionFlowLaneGrouping, actionFlowLaneStyle, actionFlowDisplayLevel, actionFlowNesting, nodeDirections,
         collapsedStateNodes, focusedStateId, toggleStateCollapse, drillIntoState, drillIntoAction,
         toggleExpand, toggleInterconnectionCollapse, toggleActionExpand, toggleDirection, selectedDiagramId,
         drillIntoInterconnection,

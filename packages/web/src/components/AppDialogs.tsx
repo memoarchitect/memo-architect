@@ -15,8 +15,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { COLOR, FONT } from '../styles/tokens';
 
+/** A row a confirm lists under its message: what it reaches, with a link to its page (opened beside this one). */
+export interface DialogItem { label: string; note?: string; href?: string }
+
 type Request =
-    | { kind: 'confirm'; title: string; message?: string; confirmLabel: string; danger: boolean; resolve: (value: boolean) => void }
+    | { kind: 'confirm'; title: string; message?: string; items?: readonly DialogItem[]; confirmLabel: string; danger: boolean; resolve: (value: boolean) => void }
     | { kind: 'prompt'; title: string; message?: string; label?: string; initial: string; placeholder?: string; confirmLabel: string; resolve: (value: string | null) => void }
     | { kind: 'alert'; title: string; message?: string; resolve: () => void };
 
@@ -26,9 +29,9 @@ const publish = () => listeners.forEach(listener => listener());
 
 const enqueue = (request: Request) => { queue = [...queue, request]; publish(); };
 
-export function confirmDialog(options: { title: string; message?: string; confirmLabel?: string; danger?: boolean }): Promise<boolean> {
+export function confirmDialog(options: { title: string; message?: string; items?: readonly DialogItem[]; confirmLabel?: string; danger?: boolean }): Promise<boolean> {
     return new Promise(resolve => enqueue({
-        kind: 'confirm', title: options.title, message: options.message,
+        kind: 'confirm', title: options.title, message: options.message, items: options.items,
         confirmLabel: options.confirmLabel ?? (options.danger ? 'Delete' : 'OK'), danger: options.danger ?? false, resolve,
     }));
 }
@@ -92,6 +95,17 @@ function DialogView({ request, finish }: { request: Request; finish: (settle: ()
             >
                 <div style={{ fontWeight: 700, fontSize: FONT.lg }}>{request.title}</div>
                 {request.message && <div style={{ fontSize: FONT.sm, color: COLOR.muted, whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{request.message}</div>}
+                {request.kind === 'confirm' && request.items?.length ? (
+                    <ul aria-label="What this reaches" style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '4px', maxHeight: '220px', overflowY: 'auto', fontSize: FONT.sm }}>
+                        {request.items.map((item, index) => <li key={`${item.label}-${index}`}>
+                            {item.href
+                                // A new tab, so the change waiting on this answer is not lost by reading what it reaches.
+                                ? <a href={item.href} target="_blank" rel="noopener noreferrer" style={{ color: COLOR.primary, textDecoration: 'underline' }}>{item.label}</a>
+                                : <span>{item.label}</span>}
+                            {item.note && <span style={{ color: COLOR.muted }}> · {item.note}</span>}
+                        </li>)}
+                    </ul>
+                ) : null}
                 {request.kind === 'prompt' && (
                     <label style={{ display: 'grid', gap: '4px' }}>
                         {request.label && <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.secondary }}>{request.label}</span>}

@@ -15,6 +15,8 @@ const sendElementUpdate = vi.fn();
 vi.mock('../../store/ws-client', () => ({ sendElementUpdate: (...args: unknown[]) => sendElementUpdate(...args) }));
 
 import { ElementAttributes } from '../ElementAttributes';
+import { AppDialogHost } from '../../components/AppDialogs';
+import { useModelStore } from '../../store/model-store';
 
 const kinds = [
     { name: 'MemoPart', label: 'Part', layer: 'core', construct: 'part def', isAbstract: true,
@@ -87,5 +89,51 @@ describe('the Attributes tab', () => {
         expect(sendElementUpdate.mock.calls[0][0].attributes).toEqual({});
         expect(container.textContent).toContain('Not accepted: The updated source was not accepted (bad literal)');
         expect([...container.querySelectorAll('button')].find(button => button.textContent === 'Save')!.disabled).toBe(true);
+    });
+});
+
+// ─── A used definition: what its usages inherit is asked about first (C-1) ─────
+describe('saving a definition that something uses', () => {
+    const definition = { id: 'p::MotorRisk', name: 'Motor risk', shortName: 'MotorRisk', kind: 'Risk', construct: 'part', isDefinition: true,
+        layer: 'risk', file: 'model/p.sysml', attributes: {} } as unknown as MemoElement;
+    const user = { id: 'p::motorRisk', name: 'Motor risk usage', kind: 'Risk', construct: 'part', layer: 'risk', file: 'model/p.sysml',
+        attributes: { usageType: 'MotorRisk' }, idFamily: 'RSK', shortId: 'RSK-7' } as unknown as MemoElement;
+    const usedModel = { ...model, elements: { [definition.id]: definition, [user.id]: user } } as unknown as MemoModelDTO;
+    const accepted = { success: true, preview: { accepted: true, files: [] } };
+    const renderUsed = () => act(() => root.render(<><ElementAttributes element={definition} model={usedModel} writable violations={[]} /><AppDialogHost /></>));
+    const press = async (text: string) => {
+        const target = [...document.querySelectorAll('button')].find(button => button.textContent === text);
+        if (!target) throw new Error(`no button ${text}`);
+        await act(async () => { target.click(); await Promise.resolve(); });
+        await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    };
+    const writes = () => sendElementUpdate.mock.calls.filter(([request]) => !request.preview);
+    beforeEach(() => { useModelStore.setState({ model: usedModel, pendingEdits: new Map(), elementSave: null }); sendElementUpdate.mockResolvedValue(accepted); });
+
+    it('saves a new label at once: it is metadata, which no usage inherits', async () => {
+        renderUsed();
+        change(container.querySelector<HTMLInputElement>('#element-label')!, 'Motor hazard');
+        await act(async () => { vi.advanceTimersByTime(500); await Promise.resolve(); });
+        await press('Save');
+        expect(document.querySelector('[role="dialog"]')).toBeNull();
+        expect(writes()).toHaveLength(1);
+        expect(writes()[0][0]).toMatchObject({ id: definition.id, name: 'Motor hazard' });
+    });
+
+    it('asks before an inherited attribute, listing each user as a link; Cancel writes nothing, Save the change writes', async () => {
+        renderUsed();
+        change(select('acceptability'), 'RiskAcceptabilityKind::acceptable');
+        await act(async () => { vi.advanceTimersByTime(500); await Promise.resolve(); });
+        await press('Save');
+        const dialog = document.querySelector('[role="dialog"]')!;
+        expect(dialog.textContent).toContain('Motor risk is used by this one, in 1 file. Each one inherits the change.');
+        expect([...dialog.querySelectorAll('a')].map(link => [link.textContent, link.getAttribute('href')])).toEqual([['Motor risk usage', '/catalog/RSK/RSK-7']]);
+        await press('Cancel');
+        expect(document.querySelector('[role="dialog"]')).toBeNull();
+        expect(writes()).toHaveLength(0);
+        await press('Save');
+        await press('Save the change');
+        expect(writes()).toHaveLength(1);
+        expect(writes()[0][0].attributes).toMatchObject({ acceptability: 'RiskAcceptabilityKind::acceptable' });
     });
 });

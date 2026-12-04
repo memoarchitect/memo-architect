@@ -31,6 +31,8 @@ export interface DiagramEmbed {
      * what was opened by hand; a model update that passes the same object leaves the reader's folding alone.
      */
     openToDepth?: { readonly depth: number };
+    /** The box each element is drawn inside, in place of containment (child → parent): a page that nests by allocation. */
+    nesting?: ReadonlyMap<string, string>;
     /** Connectors drawn in the change colour; a line standing for several is marked when any of them is. */
     markedRelationshipIds?: ReadonlySet<string>;
     /** Lines an exported file carries under its legend: what a page's tags count, what the drawing is narrowed to. */

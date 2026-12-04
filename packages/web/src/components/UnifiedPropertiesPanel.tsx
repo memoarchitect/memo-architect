@@ -312,7 +312,7 @@ function ElementProperties() {
 
     const handleAttrSave = async (key: string, newValue: string) => {
         // A definition's value is what its usages inherit: say what that reaches before saving it.
-        if (!await confirmDefinitionChange(model, selectedElementId)) return;
+        if (!await confirmDefinitionChange(model, selectedElementId, [key])) return;
         updateElementAttribute(selectedElementId, key, newValue);
         applyEdit(selectedElementId);
     };

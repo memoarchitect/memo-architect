@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
-import { addableKinds, changeMarks, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, partFilters, proposedConnections, roughConnections, shownOnly, crossLayerBadges, layerOpenItems, layerTree, layerTrees, placementForest, placementTarget, type PlacementNode } from '../layer-read-view';
+import { addableKinds, changeMarks, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, partFilters, proposedConnections, roughConnections, shownOnly, crossLayerBadges, layerOpenItems, layerTree, layerTrees, placementForest, placementTarget, placementTree, type PlacementNode } from '../layer-read-view';
 import { bundleMembers, connectorLabelText, foldedAtDepth, shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
@@ -302,27 +302,76 @@ describe('showing only what matches', () => {
 });
 
 describe('marks for a change', () => {
-    it('tag what changed, what a port change is on, what is reached and what holds them; never the frame', () => {
+    const marked = (marks: ReturnType<typeof changeMarks>) => Object.fromEntries([...marks.badges].map(([id, tags]) => [id, tags.map(tag => tag.text)]));
+
+    it('tag what changed and what was added; what a port change is on; never the frame', () => {
         const source = model();
-        source.relationships.push({ id: 'r9', type: 'logicalConnector', sourceId: 'p::PumpSystem::delivery', targetId: 'p::loose' } as never);
         const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
         const marks = changeMarks(source, tree, {
             changed: { elements: [
-                { id: 'p::PumpSystem::safety::arbiter', name: 'arbiter', via: 'changed' },
+                { id: 'p::PumpSystem::safety::arbiter', name: 'arbiter', via: 'added' },
                 { id: 'p::PumpSystem::safety::port', name: 'port', via: 'added' },
                 { id: 'p::PumpSystem', name: 'PumpSystem', via: 'changed' },
-                { id: 'p::gone', name: 'gone', via: 'removed' },
             ] },
-            reached: { logical: [{ id: 'p::PumpSystem::delivery' }], requirements: [{ id: 'p::req' }] },
-            changedLinks: [{ id: 'r9' }],
+            reached: {}, changedLinks: [],
         });
-        expect(Object.fromEntries([...marks.badges].map(([id, tags]) => [id, tags.map(tag => tag.text)]))).toEqual({
-            'p::PumpSystem::safety::arbiter': ['Changed'],
-            'p::PumpSystem::safety': ['Changed'],
-            'p::PumpSystem::delivery': ['Changed'],
+        // safety has its own change (a port) and holds one (arbiter added): it says both.
+        expect(marked(marks)).toEqual({
+            'p::PumpSystem::safety::arbiter': ['Added'],
+            'p::PumpSystem::safety': ['Changed', 'Holds a change'],
         });
+    });
+
+    it('call a part at the end of a changed link, or one the change reaches, Affected, not Changed: its text did not change', () => {
+        const source = model();
+        source.relationships.push({ id: 'r9', type: 'logicalConnector', sourceId: 'p::PumpSystem::delivery', targetId: 'p::PumpSystem::safety::port' } as never);
+        const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
+        const marks = changeMarks(source, tree, {
+            changed: { elements: [] },
+            reached: { logical: [{ id: 'p::PumpSystem::safety::arbiter' }], requirements: [{ id: 'p::req' }] },
+            changedLinks: [{ id: 'r9' }, { id: 'elsewhere' }],
+        });
+        expect(marked(marks)).toEqual({
+            'p::PumpSystem::delivery': ['Affected'],
+            'p::PumpSystem::safety': ['Affected'],
+            'p::PumpSystem::safety::arbiter': ['Affected'],
+        });
+        // Only a link drawn here is counted and coloured; one elsewhere in the model is not.
         expect([...marks.links]).toEqual(['r9']);
-        expect(marks.removed).toEqual(['gone']);
+    });
+
+    it('call a part Affected when a definition it inherits from changes, and draw no line for containment', () => {
+        const source = model();
+        source.elements['p::DataPort'] = { id: 'p::DataPort', name: 'DataPort', shortName: 'DataPort', kind: 'DataPort', construct: 'port', isDefinition: true, layer: 'logical', attributes: {}, file: 'a.sysml' } as never;
+        source.elements['p::PumpSystem::safety::port'] = { ...source.elements['p::PumpSystem::safety::port'], portSpec: { type: 'DataPort', isConjugated: false } } as never;
+        source.relationships.push({ id: 'r-holds', type: 'composes', sourceId: 'p::PumpSystem::safety', targetId: 'p::PumpSystem::safety::arbiter' } as never);
+        const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
+        const marks = changeMarks(source, tree, { changed: { elements: [{ id: 'p::DataPort', name: 'DataPort', via: 'changed' }] }, reached: {}, changedLinks: [{ id: 'r-holds' }] });
+        expect(marked(marks)).toEqual({ 'p::PumpSystem::safety': ['Affected'] });
+        expect([...marks.links]).toEqual([]);
+    });
+
+    it('list what was removed from this drawing, a deleted link included, and not what another layer lost', () => {
+        const source = model();
+        source.registries!.relationships.push({ name: 'logicalConnector', label: 'Logical connector' } as never);
+        const tree = layerTree(source, 'p::pump', ['LogicalComponent'])!;
+        const marks = changeMarks(source, tree, {
+            changed: { elements: [
+                { id: 'p::PumpSystem::safety::oldPort', name: 'oldPort', via: 'removed' },
+                { id: 'p::PumpSystem::board::fuse', name: 'fuse', via: 'removed' },
+            ] },
+            reached: {}, changedLinks: [],
+            removedLinks: [
+                { id: 'gone1', type: 'logicalConnector', source: { id: 'p::PumpSystem::delivery', name: 'delivery' }, target: { id: 'p::PumpSystem::safety', name: 'safety' } },
+                { id: 'gone2', type: 'connect', source: { id: 'p::PumpSystem::board', name: 'board' }, target: { id: 'p::PumpSystem::board::fuse', name: 'fuse' } },
+            ],
+        });
+        expect(marks.removed).toEqual(['oldPort', 'delivery → safety (logical connector)']);
+        // A gone port's end is named with the part it was on.
+        const port = changeMarks(source, tree, { changed: { elements: [] }, reached: {}, changedLinks: [],
+            removedLinks: [{ id: 'gone3', type: 'logicalConnector', source: { id: 'p::PumpSystem::safety::oldPort', name: 'Old port' }, target: { id: 'p::PumpSystem::delivery', name: 'delivery' } }] });
+        expect(port.removed).toEqual(['safety › Old port → delivery (logical connector)']);
+        expect(marked(marks)).toEqual({ 'p::PumpSystem::safety': ['Changed'], 'p::PumpSystem::delivery': ['Affected'] });
     });
 });
 
@@ -468,6 +517,21 @@ describe('a layer placed by allocation', () => {
         const forest = placementForest(deployment(), new Set(['p::pump', 'p::PumpSystem::swModule']), placing, ['SoftwareDeploymentUnit', 'ProcessingNode']);
         // What else is built into the image is in it, so it is shown; an image no part of the system reaches is not.
         expect(forest.map(outline)).toEqual([{ 'root controllerBoard': [{ 'hostedBy mcu': [{ 'deploysTo image': ['buildsInto otherModule', 'buildsInto swModule'] }] }] }]);
+    });
+
+    it('is drawn as a tree like any other layer, so Show only and the change marks work on it unchanged', () => {
+        const source = deployment();
+        const tree = placementTree(placementForest(source, new Set(['p::pump', 'p::PumpSystem::swModule']), placing, ['SoftwareDeploymentUnit', 'ProcessingNode']));
+        expect(tree.parts.map(part => part.name)).toEqual(['controllerBoard', 'mcu', 'image', 'otherModule', 'swModule']);
+        expect(Object.fromEntries(tree.parentOf)).toEqual({ 'p::mcu': 'p::controllerBoard', 'p::image': 'p::mcu', 'p::otherModule': 'p::image', 'p::PumpSystem::swModule': 'p::image' });
+        expect(tree.placedBy.get('p::image')).toBe('deploysTo');
+        expect(tree.frameId).toBeUndefined();
+        expect(tree.depth).toBe(3);
+        expect(partFilters(source, tree).map(filter => [filter.label, filter.partIds.length])).toContainEqual(['Software module', 2]);
+        const marks = changeMarks(source, tree, { changed: { elements: [{ id: 'p::otherModule', name: 'otherModule', via: 'added' }] }, reached: {}, changedLinks: [] });
+        expect(Object.fromEntries([...marks.badges].map(([id, tags]) => [id, tags.map(tag => tag.text)]))).toEqual({
+            'p::otherModule': ['Added'], 'p::image': ['Holds a change'], 'p::mcu': ['Holds a change'], 'p::controllerBoard': ['Holds a change'],
+        });
     });
 
     it('reaches nothing from a system none of whose parts is deployed or built', () => {

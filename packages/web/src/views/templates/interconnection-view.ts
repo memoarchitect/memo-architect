@@ -34,7 +34,7 @@ import {
 } from '../layout';
 import { answerOfAsync } from '../../diagram/layout-answers';
 import { planOffThread } from '../../diagram/route-off-thread';
-import { buildCompositionTree, COMPOSITION_REL_TYPES } from './composition-tree';
+import { buildCompositionTree, COMPOSITION_REL_TYPES, nestedTree } from './composition-tree';
 import { edgeAttachment, toModelType } from '@memoarchitect/tools/browser';
 import * as elementColors from '../../lib/element-colors';
 import { typeLabel } from '../../lib/ontology-labels';
@@ -799,6 +799,11 @@ export interface InterconnectionOptions {
     viewpointFilter?: (el: MemoElement) => boolean;
     /** Relationship types declared by the view; when given, only these are drawn */
     relationshipTypes?: string[];
+    /**
+     * The box each part is drawn inside, in place of containment (child → parent), for a page that nests by
+     * allocation. A link between a part and the box it is nested in is the nesting, and is not drawn again.
+     */
+    nesting?: ReadonlyMap<string, string>;
     /** Parts whose descendants are hidden while the boundary remains visible. */
     collapsedNodes?: ReadonlySet<string>;
     onToggleCollapse?: (id: string) => void;
@@ -887,7 +892,31 @@ export interface InterconnectionOptions {
 }
 
 /** A count a page puts on a box (a read view's cross-layer allocations), with the names it counts. */
-export interface DiagramBadge { text: string; title?: string; /** Drawn in the change colour: a mark against a baseline. */ tone?: 'change' }
+/** What a box is marked with against a baseline: a status, not an element type, so it keeps its own colours. */
+export type ChangeMark = 'added' | 'changed' | 'affected' | 'holds';
+
+export interface DiagramBadge { text: string; title?: string; /** A mark against a baseline, drawn in that mark's colour (`CHANGE_MARKS`). */ tone?: ChangeMark }
+
+/** The colour a change against a baseline is marked in, on lines. */
+export const CHANGE_COLOR = '#B45309';
+
+/** Each mark's words and colours, as a box shows it and a legend keys it. */
+export const CHANGE_MARKS: Record<ChangeMark, { text: string; color: string; background: string }> = {
+    added: { text: 'Added', color: '#15803D', background: '#F0FDF4' },
+    changed: { text: 'Changed', color: CHANGE_COLOR, background: '#FFFBEB' },
+    affected: { text: 'Affected', color: '#7C3AED', background: '#F5F3FF' },
+    holds: { text: 'Holds a change', color: '#475569', background: '#F8FAFC' },
+};
+
+/** The key entries for the marks a drawing shows: one per mark used, in the order above, and the changed line. */
+export function changeMarkLegend(badges: ReadonlyMap<string, readonly DiagramBadge[]> | undefined, markedLinks: ReadonlySet<string> | undefined): { label: string; color: string }[] {
+    const used = new Set([...(badges?.values() ?? [])].flat().map(badge => badge.tone).filter((tone): tone is ChangeMark => Boolean(tone)));
+    return [
+        ...(Object.keys(CHANGE_MARKS) as ChangeMark[]).filter(mark => used.has(mark)).map(mark => ({ label: CHANGE_MARKS[mark].text, color: CHANGE_MARKS[mark].color })),
+        ...(markedLinks?.size ? [{ label: 'Line added or changed', color: CHANGE_COLOR }] : []),
+    ];
+}
+
 
 /** Bundle repeated connectors after endpoint projection. The representative
  * keeps one real connector's ports and carries a count for honest labelling. */
@@ -939,7 +968,8 @@ export async function computeInterconnectionLayout(
 
     const portDisplay: PortDisplay = options?.portDisplay ?? 'all';
     const showPorts = portDisplay !== 'none';
-    const tree = buildCompositionTree(partEls, model.relationships);
+    const nesting = options?.nesting;
+    const tree = nesting ? nestedTree(partEls, nesting) : buildCompositionTree(partEls, model.relationships);
 
     // ── Drill-down: restrict the visible parts to the focused subtree ──
     const focusId = options?.focusId && tree.elements.has(options.focusId)
@@ -996,6 +1026,7 @@ export async function computeInterconnectionLayout(
     const endpointVisible = (id: string) => portEls.has(id) || partVisible(id);
     const rawConnectors = model.relationships.filter(rel =>
         !COMPOSITION_REL_TYPES.has(rel.type)
+        && !(nesting && (nesting.get(rel.sourceId) === rel.targetId || nesting.get(rel.targetId) === rel.sourceId))
         && (!declaredRelTypes || declaredRelTypes.has(rel.type.toLowerCase()))
         && endpointVisible(rel.sourceId) && endpointVisible(rel.targetId)
         && rel.sourceId !== rel.targetId

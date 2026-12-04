@@ -18,6 +18,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { exportFileName, withLegend, __testing } from '../export-diagram';
+import { changeMarkLegend } from '../../views/templates/interconnection-view';
 
 function viewportWith(nodes: { x: number; y: number; w: number; h: number }[]): HTMLElement {
     const viewport = document.createElement('div');
@@ -73,6 +74,20 @@ describe('exportFileName', () => {
     it('falls back when the name is missing or has nothing usable in it', () => {
         expect(exportFileName(undefined, 'svg')).toBe('diagram.svg');
         expect(exportFileName('···', 'png')).toBe('diagram.png');
+    });
+});
+
+describe('the key of the change marks a drawing carries', () => {
+    it('has one swatch per mark drawn, each in its own colour, and one for a changed line', () => {
+        const badges = new Map([
+            ['a', [{ text: 'Added', tone: 'added' as const }]],
+            ['b', [{ text: 'Changed', tone: 'changed' as const }, { text: 'Holds a change', tone: 'holds' as const }]],
+            ['c', [{ text: '2 functions' }]],
+        ]);
+        const entries = changeMarkLegend(badges, new Set(['r1']));
+        expect(entries.map(entry => entry.label)).toEqual(['Added', 'Changed', 'Holds a change', 'Line added or changed']);
+        expect(new Set(entries.slice(0, 3).map(entry => entry.color)).size).toBe(3);
+        expect(changeMarkLegend(new Map([['c', [{ text: '2 functions' }]]]), new Set())).toEqual([]);
     });
 });
 

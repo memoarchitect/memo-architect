@@ -10,12 +10,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
-    functionalLinks, indexKinds, isAuthorableRelationship, kindConformsTo, legalRelationshipTypes, notationFor, type RelationshipDefinitionDTO, relationshipSpecificity, relationshipsOfType, ruleStatus, toModelType,
+    functionalLinks, indexKinds, isAuthorableRelationship, kindConformsTo, legalRelationshipTypes, notationFor, type RelationshipDefinitionDTO, relationshipSpecificity, relationshipsOfType, ruleStatus, toModelType, whereUsed,
     type KindDefinitionDTO, type MemoElement, type MemoModelDTO, type RuleResult, type RuleStatus, type ValidationResult, type Violation,
 } from '@memoarchitect/tools/browser';
 import { definitionIndex, resolveDefinition } from '../views/templates/composition-tree';
 import { ontologyLabel, typeLabel } from './ontology-labels';
-import type { DiagramBadge } from '../views/templates/interconnection-view';
+import { CHANGE_MARKS, type ChangeMark, type DiagramBadge } from '../views/templates/interconnection-view';
 import { childKinds } from '../views/templates/table-authoring';
 
 export interface LayerTree {
@@ -171,6 +171,27 @@ export function placementForest(model: MemoModelDTO, seeds: ReadonlySet<string>,
     });
     const placesFurther = new Set(inForest.map(edge => edge.sourceId));
     return [...reached].filter(id => !placesFurther.has(id)).map(id => grow(id, undefined, new Set([id]))).sort(byName);
+}
+
+/**
+ * A placement forest as a tree the read view draws, with no frame: each target holding what is placed on it, and
+ * for each part the relationship that places it. A part placed on two targets is drawn in the first, by name.
+ */
+export function placementTree(forest: readonly PlacementNode[]): LayerTree & { placedBy: ReadonlyMap<string, string> } {
+    const parts: MemoElement[] = [];
+    const parentOf = new Map<string, string>();
+    const placedBy = new Map<string, string>();
+    let depth = 0;
+    const visit = (node: PlacementNode, level: number, parent?: string) => {
+        if (parts.some(part => part.id === node.element.id)) return;
+        parts.push(node.element);
+        if (parent) parentOf.set(node.element.id, parent);
+        if (node.relationship) placedBy.set(node.element.id, node.relationship);
+        depth = Math.max(depth, level);
+        for (const child of node.children) visit(child, level + 1, node.element.id);
+    };
+    for (const root of forest) visit(root, 0);
+    return { elementIds: parts.map(part => part.id), parts, depth, parentOf, placedBy };
 }
 
 export interface OpenItem {
@@ -655,24 +676,35 @@ export function shownOnly(model: MemoModelDTO, tree: LayerTree, partIds: readonl
     return [...tree.parts.map(part => part.id).filter(id => shown.has(id)), ...ports.map(port => port.id)];
 }
 
-/** The part of a change report the marks read: what changed, what it reaches, and the links added or changed. */
+/** The part of a change report the marks read: what changed, what it reaches, and the links added, changed or removed. */
 export interface ChangeReport {
-    changed: { elements: readonly { id: string; name: string; via?: string }[] };
+    changed: { elements: readonly { id: string; name: string; kind?: string; via?: string }[] };
     reached: Record<string, readonly { id: string }[]>;
     changedLinks: readonly { id: string }[];
+    removedLinks?: readonly { id: string; type: string; source: { id: string; name: string }; target: { id: string; name: string } }[];
 }
 
-/** What a read view marks for a change (C-2): a tag per part, the lines to draw in the change colour, what was removed. */
+/** What a read view marks for a change (C-2): the marks per part, the lines to draw in the change colour, what was removed. */
 export interface ChangeMarks {
     badges: Map<string, DiagramBadge[]>;
     links: Set<string>;
+    /** What is gone from this drawing: an element by its name, a link by its two ends and its kind. */
     removed: string[];
 }
 
+type OwnMark = Exclude<ChangeMark, 'holds'>;
+const MARK_RANK: Record<OwnMark, number> = { added: 3, changed: 2, affected: 1 };
+
 /**
- * Marks for a change measured by the change impact: a part added or changed reads "Added" or "Changed" (a port's
- * change marks the part it is on, and a link's the two parts it joins), a part the change reaches reads "Affected", and a part holding a marked part reads
- * "Holds a change", so a folded box still shows it. The frame is the whole drawing and is not tagged.
+ * Marks for a change measured by the change impact, on the parts of one drawing:
+ * - a part added reads "Added"; a part whose own declaration changed, or that has a port added, changed or
+ *   removed, reads "Changed";
+ * - a part the change reaches, at an end of a link added, changed or removed, or typed by a definition that changed
+ *   (or with a port so typed), reads "Affected": its own text did not change;
+ * - a part holding a part added or changed reads "Holds a change" as well, so a folded box still shows it. The frame is the
+ *   whole drawing and is not marked.
+ * What was removed is listed when it was in this drawing: an element declared inside one of its parts, a link with
+ * an end there. Another layer's removals are that layer's.
  */
 export function changeMarks(model: MemoModelDTO, tree: LayerTree, report: ChangeReport): ChangeMarks {
     const partIds = new Set(tree.parts.map(part => part.id));
@@ -682,25 +714,73 @@ export function changeMarks(model: MemoModelDTO, tree: LayerTree, report: Change
         const at = element?.construct === 'port' && element.owner ? element.owner : id;
         return partIds.has(at) ? at : partIds.has(definitionOf[at] ?? '') ? definitionOf[at] : undefined;
     };
-    const tags = new Map<string, string>();
-    const tag = (id: string | undefined, text: string) => { if (id && id !== tree.frameId && !tags.has(id)) tags.set(id, text); };
+    // What is gone is in the base model only: it was declared inside the nearest element its qualified id still names.
+    const declaredIn = (id: string): string | undefined => {
+        for (let at = id; ;) {
+            const cut = Math.max(at.lastIndexOf('::'), at.lastIndexOf('.'));
+            if (cut <= 0) return undefined;
+            at = at.slice(0, cut);
+            if (model.elements[at]) return partOf(at);
+        }
+    };
+    const marks = new Map<string, OwnMark>();
+    const mark = (id: string | undefined, as: OwnMark) => {
+        if (!id || id === tree.frameId) return;
+        const current = marks.get(id);
+        if (!current || MARK_RANK[as] > MARK_RANK[current]) marks.set(id, as);
+    };
+    const removed: string[] = [];
     for (const item of report.changed.elements) {
-        if (item.via === 'added') tag(partOf(item.id), model.elements[item.id]?.construct === 'port' ? 'Changed' : 'Added');
-        else if (item.via === 'changed') tag(partOf(item.id), 'Changed');
+        if (item.via === 'removed') {
+            const part = declaredIn(item.id);
+            if (part) { removed.push(item.name); mark(part, 'changed'); }
+            continue;
+        }
+        const element = model.elements[item.id];
+        if (item.via === 'added') mark(partOf(item.id), element?.construct === 'port' ? 'changed' : 'added');
+        else if (item.via === 'changed') {
+            mark(partOf(item.id), 'changed');
+            // A definition's change is inherited by what it types: the parts it types, and the parts its ports are on.
+            if (element?.isDefinition) {
+                const used = whereUsed(model, item.id);
+                for (const user of [...used.usages, ...used.ports]) mark(partOf(user.id), 'affected');
+            }
+        }
     }
-    // The two parts a link added or changed joins have changed connections, so they read "Changed" too.
+    // A link added or changed is marked where it is drawn: between two parts of this drawing. Containment is the
+    // nesting itself, already marked on the part added, and is no line.
     const changedLinks = new Set(report.changedLinks.map(link => link.id));
+    const links = new Set<string>();
     for (const relationship of model.relationships) {
-        if (changedLinks.has(relationship.id)) { tag(partOf(relationship.sourceId), 'Changed'); tag(partOf(relationship.targetId), 'Changed'); }
+        if (!changedLinks.has(relationship.id) || toModelType(relationship.type) === 'composes') continue;
+        const source = partOf(relationship.sourceId), target = partOf(relationship.targetId);
+        mark(source, 'affected'); mark(target, 'affected');
+        if (source && target) links.add(relationship.id);
     }
-    for (const items of Object.values(report.reached)) for (const item of items) tag(partOf(item.id), 'Affected');
-    for (const id of [...tags.keys()]) {
-        for (let at = tree.parentOf.get(id); at; at = tree.parentOf.get(at)) tag(at, 'Holds a change');
+    // A removed link's end, as the drawing names it: a port with the part it is on.
+    const endName = (end: { id: string; name: string }, part: string | undefined) => {
+        const label = model.elements[end.id]?.name ?? end.name;
+        return part && part !== end.id ? `${model.elements[part]?.name ?? part} › ${label}` : label;
+    };
+    for (const link of report.removedLinks ?? []) {
+        const ends = [link.source, link.target].map(end => model.elements[end.id] ? partOf(end.id) : declaredIn(end.id));
+        if (!ends.some(end => end && end !== tree.frameId)) continue;
+        for (const end of ends) mark(end, 'affected');
+        removed.push(`${endName(link.source, ends[0])} → ${endName(link.target, ends[1])} (${ontologyLabel(model.registries, link.type).toLowerCase()})`);
     }
+    for (const items of Object.values(report.reached)) for (const item of items) mark(partOf(item.id), 'affected');
+    const holds = new Set<string>();
+    for (const [id, as] of marks) {
+        if (as === 'affected') continue;
+        for (let at = tree.parentOf.get(id); at && at !== tree.frameId; at = tree.parentOf.get(at)) holds.add(at);
+    }
+    const badge = (as: ChangeMark): DiagramBadge => ({ text: CHANGE_MARKS[as].text, tone: as });
     return {
-        badges: new Map([...tags].map(([id, text]) => [id, [{ text, tone: 'change' as const }]])),
-        links: new Set(report.changedLinks.map(link => link.id)),
-        removed: report.changed.elements.filter(item => item.via === 'removed').map(item => item.name),
+        badges: new Map([...new Set([...marks.keys(), ...holds])].map(id => [id, [
+            ...(marks.has(id) ? [badge(marks.get(id)!)] : []), ...(holds.has(id) ? [badge('holds')] : []),
+        ]])),
+        links,
+        removed,
     };
 }
 

@@ -17,15 +17,15 @@
 // changes the architecture is the Edit page.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { canonicalFunctionId, itemDefinitionId, type MemoElement, type MemoModelDTO, type RelationshipDefinitionDTO, type Violation } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { ElementChip } from '../components/ElementChip';
 import { OpenItemFix, type FixDestination } from './OpenItemFix';
-import { addableKinds, changeMarks, layerInterfaceOptions, projectDefinitions, siblingParts, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, partFilters, proposedConnections, shownOnly, layerOpenItems, layerTrees, placementForest, placementTarget, roughConnections, systemParts, type LayerRulePlacement, type NestingLayer, type OpenRule, type PlacementNode, type ChangeReport, type RoughConnection } from '../lib/layer-read-view';
+import { addableKinds, changeMarks, layerInterfaceOptions, projectDefinitions, siblingParts, connectionKindsBetween, connectionsAcrossLevels, crossLayerBadges, innerParts, interfaceOptions, partFilters, proposedConnections, shownOnly, layerOpenItems, layerTrees, placementForest, placementTarget, placementTree, roughConnections, systemParts, type LayerRulePlacement, type NestingLayer, type OpenRule, type ChangeReport, type RoughConnection } from '../lib/layer-read-view';
 import { requestImpact } from '../store/ws-client';
-import type { DiagramBadge } from './templates/interconnection-view';
+import { changeMarkLegend, type DiagramBadge } from './templates/interconnection-view';
 import { inSentence, ontologyLabel, withArticle } from '../lib/ontology-labels';
 import { connectorLabelText } from './templates/interconnection-view';
 import type { GuideLayer } from '../lib/pathways';
@@ -73,10 +73,13 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const tabs = useMemo(() => layerTrees(model, layer, workspace, kinds), [model, layer, workspace, kinds]);
     const [tabIndex, setTabIndex] = useState(0);
     const tab = tabs[Math.min(tabIndex, tabs.length - 1)];
-    const tree = tab.tree;
     const placedBy = layer.placedBy?.length ? layer.placedBy : undefined;
     const placement = useMemo(() => placedBy && placementForest(model, systemParts(model, nestingLayers ?? [], workspace), placedBy, kinds),
         [model, placedBy, nestingLayers, workspace, kinds]);
+    // A layer that places by allocation is drawn as a tree too, each target holding what is placed on it, so Show
+    // only, the change marks and the export are the same as on every other read view.
+    const placed = useMemo(() => placement ? placementTree(placement) : undefined, [placement]);
+    const tree = placed ?? tab.tree;
     const itemKinds = placedBy ? kinds : tab.kinds;
     const rules = useMemo(() => layerOpenItems(model, validation, workspace, itemKinds, rulePlacement), [model, validation, workspace, itemKinds, rulePlacement]);
     const family = tab.kind ? tab.label.toLowerCase() : undefined;
@@ -84,8 +87,11 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const [message, setMessage] = useState<{ text: string; error?: boolean }>();
     const [placing, setPlacing] = useState<string>();
     const open = rules.reduce((sum, rule) => sum + rule.items.length, 0);
-    const badges = useMemo(() => tree && !placement ? crossLayerBadges(model, tree.parts.map(part => part.id), tab.kinds) : undefined,
-        [model, tree, placement, tab.kinds]);
+    // A placed box says how it is placed in what holds it; any other box counts what other layers allocate to it.
+    const badges = useMemo(() => placed
+        ? new Map([...placed.placedBy].map(([id, type]) => [id, [{ text: ontologyLabel(model.registries, type).toLowerCase() }]]))
+        : tree ? crossLayerBadges(model, tree.parts.map(part => part.id), tab.kinds) : undefined,
+        [model, tree, placed, tab.kinds]);
     // Open to the first level, as a reader first meets a system; the depth is view state, never written.
     const [opened, setOpened] = useState<{ depth: number }>(() => ({ depth: 1 }));
     const deepest = tree?.depth ?? 0;
@@ -111,7 +117,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const acrossLevels = useMemo(() => across && tree && selected ? connectionsAcrossLevels(model, tree, selected.id) : undefined,
         [across, tree, selected, model]);
     // What the drawing can be narrowed to, and the one chosen: view state, never written.
-    const filters = useMemo(() => tree && !placement ? partFilters(model, tree) : [], [model, tree, placement]);
+    const filters = useMemo(() => tree ? partFilters(model, tree) : [], [model, tree]);
     const [onlyId, setOnlyId] = useState('');
     const only = acrossLevels ? undefined : filters.find(filter => filter.id === onlyId);
     // Marks of what changed since a ref, measured by the change impact; view state, kept until cleared.
@@ -178,12 +184,13 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     // What an exported file says beside its legend: what the tags count, and what the drawing is narrowed to.
     const since = marked ? `${marked.target} (${marked.commit.slice(0, 7)})` : '';
     const exportNotes = useMemo(() => [
-        ...(badges?.size ? ['A tag on a box counts what another layer allocates to it, or what it allocates to.'] : []),
+        ...(placed ? ['Each box holds what is deployed to it, built into it or hosted by it; its tag says which.']
+            : badges?.size ? ['A tag on a box counts what another layer allocates to it, or what it allocates to.'] : []),
         ...(marked ? [`Marked: what changed since ${since}, and what that change reaches; changed lines are drawn in the change colour.`] : []),
         ...(marked?.marks.removed.length ? [`Removed since ${since}: ${marked.marks.removed.join(', ')}.`] : []),
         ...(acrossLevels && selected ? [`Only ${selected.name}, what it connects to and what holds them.`] : []),
         ...(only ? [`Only the parts matching "${only.label}", and what holds them.`] : []),
-    ], [badges, acrossLevels, selected, only, marked, since]);
+    ], [badges, placed, acrossLevels, selected, only, marked, since]);
     // The read view's own tags with the change marks after them.
     const shownBadges = useMemo(() => {
         if (!marked) return badges;
@@ -399,14 +406,6 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         </details>
     </li>;
 
-    const placementItem = (node: PlacementNode): ReactNode => <li key={`${node.relationship ?? ''}:${node.element.id}`}>
-        <span className="layer-place-row">
-            <ElementChip model={model} element={node.element} onClick={() => inspectElement(node.element.id)} />
-            {node.relationship && <span className="layer-place-relationship">{ontologyLabel(model.registries, node.relationship).toLowerCase()}</span>}
-        </span>
-        {node.children.length > 0 && <ul className="layer-place-tree">{node.children.map(placementItem)}</ul>}
-    </li>;
-
     return <section aria-label={`${layer.label} read view`} className="layer-read">
         <header className="layer-read-head">
             <div>
@@ -445,10 +444,9 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                 <summary>Order only ({proposals.filter(proposal => proposal.orderOnly).length}): one step follows another, and nothing named passes</summary>
                 <ul>{proposals.filter(proposal => proposal.orderOnly).map(proposalRow)}</ul></details>}
         </section>}
-        {placement ? placement.length > 0
-            ? <ul aria-label={`${layer.label} placement`} className="layer-place-tree layer-place-root">{placement.map(placementItem)}</ul>
-            : <p className="layer-read-empty">Nothing of {systemName} is deployed or built yet. Add it on the Edit page.</p>
-        : tree && (tree.parts.length > 1 || tab.kind) ? <>
+        {placement && placement.length === 0
+            ? <p className="layer-read-empty">Nothing of {systemName} is deployed or built yet. Add it on the Edit page.</p>
+        : tree && (tree.parts.length > 1 || tab.kind || placed) ? <>
         <div className="layer-read-depth">
             {deepest > 1 && !only && <div role="group" aria-label="Depth" className="layer-read-depth">
                 <span>Open to</span>
@@ -473,7 +471,9 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         {marked && <p role="status" className="layer-read-notice layer-read-marks">Marked since {since}:{' '}
             {marked.marks.badges.size === 0 && marked.marks.links.size === 0 ? 'nothing drawn here changed or is affected.'
                 : `${marked.marks.badges.size} ${marked.marks.badges.size === 1 ? 'box' : 'boxes'}, ${marked.marks.links.size} ${marked.marks.links.size === 1 ? 'connector' : 'connectors'}.`}
-            {marked.marks.removed.length > 0 && ` Removed: ${marked.marks.removed.join(', ')}.`}</p>}
+            {marked.marks.removed.length > 0 && ` Removed: ${marked.marks.removed.join(', ')}.`}
+            {' '}{changeMarkLegend(marked.marks.badges, marked.marks.links).map(entry => <span key={entry.label} className="layer-read-mark-key">
+                <span aria-hidden style={{ background: entry.color }} />{entry.label}</span>)}</p>}
         <div className="layer-read-body">
             <div className="layer-read-canvas">
                 <Suspense fallback={<p role="status">Opening the {layer.label.toLowerCase()} view…</p>}>
@@ -486,7 +486,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                             properties: { autoPopulate: 'false', portDisplay: 'none', connectionDisplay: 'summary' },
                             elementIds: acrossLevels?.elementIds ?? onlyIds ?? tree.elementIds,
                         },
-                        nodeBadges: shownBadges, markedRelationshipIds: marked?.marks.links, openToDepth: acrossLevels || onlyIds ? allOpen : opened, exportNotes,
+                        nodeBadges: shownBadges, markedRelationshipIds: marked?.marks.links, nesting: placed?.parentOf, openToDepth: acrossLevels || onlyIds ? allOpen : opened, exportNotes,
                         onExplore: explore, highlightIds: selected ? [selected.id] : undefined,
                         onDropOnto: editing && canWrite ? (elementId, targetId) => { if (targetId !== elementId) void place(elementId, targetId); } : undefined,
                     }}><DiagramCanvas key={canvasId} /></DiagramEmbedContext.Provider>

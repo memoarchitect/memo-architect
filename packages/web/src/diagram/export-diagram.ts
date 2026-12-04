@@ -14,12 +14,16 @@
 // the whole diagram regardless of the current pan and zoom. The transform is
 // neutralised for the capture and restored afterwards.
 //
+// The capture is then cut to the styles it uses (`prune-styles.ts`): html-to-image copies every computed property
+// onto every element, which made a drawing of two boxes a 2 MB file.
+//
 // A legend is drawn below the capture, in plain SVG, so a PNG or PDF made from
 // it carries the legend too: the on-canvas key sits outside the viewport and is
 // never captured.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { toSvg } from 'html-to-image';
+import { pruneStylesInBlankFrame } from './prune-styles';
 
 export type DiagramExportFormat = 'svg' | 'png' | 'pdf';
 
@@ -123,7 +127,16 @@ export async function captureSvgDataUrl(
             transform: `translate(${EXPORT_PADDING - bounds.x}px, ${EXPORT_PADDING - bounds.y}px) scale(1)`,
         },
     });
-    return { dataUrl, width, height };
+    // Every element arrives with its whole computed style; keep only what changes how it draws.
+    const svg = pruneStylesInBlankFrame(svgOfDataUrl(dataUrl), width, height);
+    return { dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, width, height };
+}
+
+/** The SVG text inside a data URL, whichever way it was encoded. */
+function svgOfDataUrl(dataUrl: string): string {
+    const comma = dataUrl.indexOf(',');
+    const body = dataUrl.slice(comma + 1);
+    return dataUrl.slice(0, comma).endsWith(';base64') ? atob(body) : decodeURIComponent(body);
 }
 
 /** What a file says under the drawing: a key of colours and the lines a page adds. */
@@ -185,11 +198,7 @@ export function withLegend(svg: string, width: number, height: number, legend: E
 
 /** The capture with a legend below it, as a data URL again. */
 function legendDataUrl(dataUrl: string, width: number, height: number, legend: ExportLegend): { dataUrl: string; width: number; height: number } {
-    const comma = dataUrl.indexOf(',');
-    const head = dataUrl.slice(0, comma);
-    const body = dataUrl.slice(comma + 1);
-    const svg = head.endsWith(';base64') ? atob(body) : decodeURIComponent(body);
-    const composed = withLegend(svg, width, height, legend);
+    const composed = withLegend(svgOfDataUrl(dataUrl), width, height, legend);
     return { dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(composed.svg)}`, width: composed.width, height: composed.height };
 }
 
