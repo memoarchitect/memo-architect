@@ -3684,7 +3684,7 @@ export function ExplorerPanel() {
         : activeMode === 'scenario' ? 'scenario'
         : 'catalog';
     const explorerLabel = placeOf({ type: 'welcome' }, content)?.label ?? 'Model Explorer';
-    const [textMode, nextTextMode] = useExplorerTextMode();
+    const [textMode, setTextMode] = useExplorerTextMode();
     // `preferredWidth` is what the user asked for and what we persist; `sidebarWidth`
     // is what fits on screen today. Keeping them apart means shrinking the window
     // (or a transient zero-width one) narrows the panel without losing the preference.
@@ -3791,7 +3791,7 @@ export function ExplorerPanel() {
                 {/* The panel's title in a dashboard section's style (shelf.css `.ui-shelf-title`). */}
                 <span style={{ fontSize: 18, fontWeight: 650, letterSpacing: '-0.01em', color: COLOR.primary }}>{explorerLabel}</span>
                 <span className="flex items-center" style={{ gap: 2 }}>
-                <ExplorerTextModeButton mode={textMode} onNext={nextTextMode} />
+                <ExplorerTextModeButton mode={textMode} onChange={setTextMode} />
                 <ToolButton label={`Collapse ${explorerLabel}`} onClick={toggleSidebar}>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                         <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />

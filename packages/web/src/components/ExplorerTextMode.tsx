@@ -4,42 +4,45 @@
 // the drawing, over the rows' own `truncate` and ellipsis styles.
 
 import { useEffect, useState } from 'react';
-import { ToolButton } from './ui/Controls';
+import { MenuButton } from './ui/MenuButton';
 import './explorer-text.css';
 
 export type ExplorerTextMode = 'clip' | 'wrap' | 'fit';
 
 const KEY = 'memo:explorer-text';
-const MODES: readonly ExplorerTextMode[] = ['clip', 'wrap', 'fit'];
-const SAID: Record<ExplorerTextMode, string> = { clip: 'Long names are clipped', wrap: 'Long names wrap', fit: 'The panel widens to fit long names' };
-const NEXT: Record<ExplorerTextMode, string> = { clip: 'wrap them', wrap: 'widen the panel to fit them', fit: 'clip them' };
-
 function read(): ExplorerTextMode {
-    try { const saved = localStorage.getItem(KEY); return MODES.includes(saved as ExplorerTextMode) ? saved as ExplorerTextMode : 'clip'; } catch { return 'clip'; }
+    try { const saved = localStorage.getItem(KEY); return (['clip', 'wrap', 'fit'] as const).includes(saved as ExplorerTextMode) ? saved as ExplorerTextMode : 'clip'; } catch { return 'clip'; }
 }
 
-export function useExplorerTextMode(): [ExplorerTextMode, () => void] {
+export function useExplorerTextMode(): [ExplorerTextMode, (mode: ExplorerTextMode) => void] {
     const [mode, setMode] = useState<ExplorerTextMode>(read);
     useEffect(() => { try { localStorage.setItem(KEY, mode); } catch { /* unavailable storage */ } }, [mode]);
-    const next = () => setMode(current => MODES[(MODES.indexOf(current) + 1) % MODES.length]);
-    return [mode, next];
+    return [mode, setMode];
 }
 
 /** The class the panel takes for the mode. */
 export const explorerTextClass = (mode: ExplorerTextMode) => `ex-text--${mode}`;
 
-const ICONS: Record<ExplorerTextMode, string> = {
-    clip: 'M2 5h12M2 8.5h7M11 8.5h.01M12.8 8.5h.01M2 12h12',
-    wrap: 'M2 4h12M2 8h10a2 2 0 0 1 0 4H9m1.5-1.5L9 12l1.5 1.5M2 12h4',
-    fit: 'M2 8h12M4.5 5.5 2 8l2.5 2.5M11.5 5.5 14 8l-2.5 2.5',
-};
+const glyph = (path: string) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d={path} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+);
 
-export function ExplorerTextModeButton({ mode, onNext }: { mode: ExplorerTextMode; onNext: () => void }) {
-    return (
-        <ToolButton label={`${SAID[mode]}. Click to ${NEXT[mode]}.`} onClick={onNext} pressed={mode !== 'clip'} dataState={mode}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d={ICONS[mode]} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-        </ToolButton>
-    );
+const OPTIONS = [
+    { value: 'clip' as const, label: 'Cut off with …', icon: glyph('M2 8h7M11.5 8h.01M14 8h.01') },
+    { value: 'wrap' as const, label: 'Wrap onto more lines', icon: glyph('M2 4h12M2 8h10a2 2 0 0 1 0 4H9m1.5-1.5L9 12l1.5 1.5M2 12h4') },
+    { value: 'fit' as const, label: 'Widen the panel to fit', icon: glyph('M2 8h12M4.5 5.5 2 8l2.5 2.5M11.5 5.5 14 8l-2.5 2.5') },
+];
+
+/** "Aa" with a line under it: this button is about how text shows. */
+const TEXT_ICON = (
+    <svg width="18" height="16" viewBox="0 0 18 16" fill="none" aria-hidden="true">
+        <path d="M2 11 5 3l3 8M3.1 8.2h3.8M13.5 11V7.2M13.5 7.6a2 2 0 1 0 0 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M2 14h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+);
+
+export function ExplorerTextModeButton({ mode, onChange }: { mode: ExplorerTextMode; onChange: (mode: ExplorerTextMode) => void }) {
+    return <MenuButton label="Long names" icon={TEXT_ICON} options={OPTIONS} value={mode} onChange={onChange} />;
 }
