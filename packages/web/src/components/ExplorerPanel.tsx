@@ -43,6 +43,7 @@ import { matrixScreenOf } from '../lib/matrix-views';
 import { OntologyKindCatalog } from '../lib/ontology-kinds';
 import { viewToPath } from '../view-routes';
 import { useWorkspaceModel, useScopedValidation } from '../store/scoped-model';
+import { ExplorerTechnologyFilter } from './ExplorerTechnologyFilter';
 import { useOpenDomain } from '../lib/open-domain';
 import { operationalLevelLabel } from '../lib/pathways';
 import * as elementColors from '../lib/element-colors';
@@ -558,6 +559,8 @@ export interface TreeNode {
     element?: ExplorerElement;
     /** The synthetic "Usages (n)" folder holding one definition's usages. */
     isUsagesFolder?: boolean;
+    /** For a kind's folder: the extension the kind belongs to (`ROS 2`), shown beside its name. */
+    tag?: string;
     /** This node was folded under the definition it is a usage of. */
     isUsage?: boolean;
 }
@@ -819,6 +822,7 @@ export function RecursiveTree({
                                     }}
                                 >
                                     {node.name}
+                                    {node.tag ? <span style={{ color: COLOR.faint, fontWeight: 400, marginLeft: '6px' }} title={`A kind of the ${node.tag} extension`}>{node.tag}</span> : null}
                                 </span>
                                 <ExplorerCountBadge count={countExplorerRows(node.children)} color={COLOR.muted} />
                             </div>
@@ -1036,6 +1040,11 @@ function subGroupLabel(id: string): string {
         .split(/[_-]/)
         .map(w => w.charAt(0).toUpperCase() + w.slice(1))
         .join(' ');
+}
+
+/** The extension a kind belongs to (`ROS 2` for `RosNode` and the project's own ROS subtypes), if any. */
+export function kindExtensionTag(kind: string, kinds: readonly KindDefinitionDTO[]): string | undefined {
+    return kinds.find(definition => definition.name === kind)?.extension?.label;
 }
 
 export function kindFolderLabel(kind: string, kinds: readonly KindDefinitionDTO[]): string {
@@ -1638,7 +1647,11 @@ export function computeExplorerGroupTree(
                 kindOf: node => node.element?.kind ?? '',
                 kindRank: kind => kindOrder.get(kind) ?? Number.MAX_SAFE_INTEGER,
                 kindLabel: kind => kindFolderLabel(kind, registryKinds),
-                folder: (id, name, children) => ({ id, name, type: 'folder', children }),
+                // A kind's folder (`kf:<branch>|<kind>`) carries the extension the kind belongs to.
+                folder: (id, name, children) => ({
+                    id, name, type: 'folder', children,
+                    tag: id.startsWith('kf:') ? kindExtensionTag(id.slice(id.lastIndexOf('|') + 1), registryKinds) : undefined,
+                }),
                 // An imported item says the folder it came from; that hierarchy shows as folders inside its package.
                 folderPathOf: node => {
                     const raw = node.element?.attributes?.[SOURCE_FOLDER_ATTRIBUTE];
@@ -1664,7 +1677,7 @@ export function computeExplorerGroupTree(
                     .sort((a, b) => (kindOrder.get(a) ?? Number.MAX_SAFE_INTEGER) - (kindOrder.get(b) ?? Number.MAX_SAFE_INTEGER) || a.localeCompare(b));
                 return kinds.map(kind => {
                     const ofKind = members.filter(node => (node.element?.kind ?? '') === kind);
-                    return { id: `kt:${kind}`, name: kindFolderLabel(kind, registryKinds), type: 'folder' as const, children: forest(ofKind, kind) };
+                    return { id: `kt:${kind}`, name: kindFolderLabel(kind, registryKinds), tag: kindExtensionTag(kind, registryKinds), type: 'folder' as const, children: forest(ofKind, kind) };
                 });
             };
             // A use case or workflow is clinical or system by its type, and what sits in a workflow is at that
@@ -2108,6 +2121,7 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                 </div>
             )}
             {explorerDomain && SYSTEM_FILTER_DOMAINS.has(explorerDomain) && <ExplorerSystemFilter />}
+            <ExplorerTechnologyFilter />
             <details className="px-3 py-1.5 flex-shrink-0" style={{ borderBottom: `1px solid ${COLOR.border}`, fontSize: FONT.xs }}>
                 <summary style={{ cursor: 'pointer', color: COLOR.secondary }}>Filter element types{kindFilter.size ? ` (${kindFilter.size})` : ''}</summary>
                 <div className="mt-1">
@@ -2296,6 +2310,7 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                                                 style={{ color: isUndefinedGroup ? '#B45309' : COLOR.secondary, fontSize: FONT.explorer.kind }}
                                             >
                                                 {kindFolderLabel(kind, model?.registries?.kinds ?? [])}
+                                                {kindExtensionTag(kind, model?.registries?.kinds ?? []) ? <span style={{ color: COLOR.faint, fontWeight: 400, marginLeft: '6px' }} title={`A kind of the ${kindExtensionTag(kind, model?.registries?.kinds ?? [])} extension`}>{kindExtensionTag(kind, model?.registries?.kinds ?? [])}</span> : null}
                                                 {isUndefinedGroup && <span style={{ color: '#F59E0B', marginLeft: '4px' }}>·</span>}
                                             </span>
                                             {/* Context actions expand to the left on hover; the count stays aligned right. */}

@@ -11,7 +11,7 @@
 // from the toolbar's ☰ and closes when a page is chosen.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useModelStore } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { NAV_ENTRIES, NAV_SECTIONS, sectionOf, type NavEntry, type NavSectionId } from '../navigation/nav-sections';
@@ -23,6 +23,8 @@ import { SidebarIcon } from './sidebar-icons';
 import './app-sidebar.css';
 
 const DOCS_URL = '/help/';
+/** The fold key of the method layers nested under Guided Pathways. */
+const PATHWAYS_GROUP = 'guided-pathways';
 const OPEN_KEY = 'memo:navigation-open';
 /** Below this width the sidebar opens over the page instead of beside it. */
 const NARROW = '(max-width: 1100px)';
@@ -57,25 +59,7 @@ export function AppSidebar() {
     const setLayerHidden = useModelStore(s => s.setLayerHidden);
     const folded = useModelStore(s => s.foldedGroups);
     const setGroupFolded = useModelStore(s => s.setGroupFolded);
-    const { openEntry, openKinds, openLayer, isActiveEntry } = useNavigation();
-    const model = useModelStore(s => s.model);
-    const explorerKinds = useModelStore(s => s.explorerKinds);
-    // The extensions the model uses: those whose kinds its elements are, labelled as each extension declares itself.
-    const extensions = useMemo(() => {
-        const byKind = new Map((model?.registries?.kinds ?? []).flatMap(kind => kind.extension ? [[kind.name, kind.extension] as const] : []));
-        const used = new Map<string, { label: string; kinds: string[]; count: number }>();
-        for (const kind of model?.registries?.kinds ?? []) {
-            if (!kind.extension) continue;
-            const entry = used.get(kind.extension.name) ?? { label: kind.extension.label, kinds: [], count: 0 };
-            entry.kinds.push(kind.name);
-            used.set(kind.extension.name, entry);
-        }
-        for (const element of Object.values(model?.elements ?? {})) {
-            const extension = byKind.get(element.kind);
-            if (extension) used.get(extension.name)!.count++;
-        }
-        return [...used.entries()].filter(([, entry]) => entry.count > 0).map(([name, entry]) => ({ name, ...entry }));
-    }, [model?.registries?.kinds, model?.elements]);
+    const { openEntry, openLayer, isActiveEntry } = useNavigation();
     const narrow = useNarrow();
     const [open, setOpen] = useState(() => readOpen() ?? true);
     const [overlay, setOverlay] = useState(false);
@@ -111,9 +95,6 @@ export function AppSidebar() {
     const axes = guided ? axesOf(guide) : [];
     const openRow = guided && activeView.type === 'pathway' ? layerOfAddress(guide!.layers, activeView.layer) : undefined;
     const openPage = activeView.type === 'pathway' ? activeView.page : undefined;
-    // An axis's elements open the Model Explorer on the domain of the same name, where the explorer has one.
-    const domainOf = (axis: string) => NAV_ENTRIES.find(entry => 'mode' in entry.target && entry.target.domain === axis);
-    const listedDomains = new Set(axes.map(domainOf).filter((entry): entry is NavEntry => !!entry).map(entry => entry.id));
 
     const group = (key: string, label: string, body: ReactNode, current = false) => {
         // The group holding the current page stays open, so where you are is always in view.
@@ -161,16 +142,11 @@ export function AppSidebar() {
         const layers = guide!.layers.filter(layer => layer.axis === axis);
         const hiddenHere = layers.filter(layer => hidden.includes(layer.name) && layer.name !== openRow?.name);
         const peeking = peek.has(axis);
-        const domain = domainOf(axis);
         return group(axis, words(axis), <>
             {layers.filter(layer => !hiddenHere.includes(layer) || peeking).map(layer => layerButton(layer, hiddenHere.includes(layer)))}
             {hiddenHere.length > 0 && <button type="button" className="sb-row sb-note" aria-expanded={peeking}
                 onClick={() => setPeek(previous => { const next = new Set(previous); if (next.has(axis)) next.delete(axis); else next.add(axis); return next; })}>
                 {peeking ? 'Hide again' : `${hiddenHere.length} hidden · Show`}
-            </button>}
-            {domain && <button type="button" className="sb-row sb-link" aria-current={isActiveEntry(domain) ? 'page' : undefined}
-                title={`Every ${words(axis).toLowerCase()} element, in the Model Explorer`} onClick={() => pick(domain)}>
-                <span className="sb-label">All {words(axis).toLowerCase()} elements</span><SidebarIcon name="browse" />
             </button>}
         </>, !!openRow && openRow.axis === axis);
     };
@@ -182,24 +158,30 @@ export function AppSidebar() {
         </button>;
     };
 
+    // Guided Pathways holds the method's layers, by axis: a chevron says so, and folds them like any group.
+    // The open layer's page keeps them shown, so where you are is always in view.
+    const pathwaysOpen = activeView.type === 'pathway' || !folded.includes(PATHWAYS_GROUP);
+    // The chevron sits in the icon column, where every folding heading has its chevron.
+    const guidedPathways = (entry: NavEntry) => <div key={entry.id}>
+        <div className="sb-folding">
+            {entryButton(entry, false)}
+            <button type="button" className="sb-toggle" aria-expanded={pathwaysOpen} disabled={activeView.type === 'pathway'}
+                aria-label={pathwaysOpen ? 'Hide the method layers' : 'Show the method layers'}
+                onClick={event => { event.stopPropagation(); setGroupFolded(PATHWAYS_GROUP, pathwaysOpen); }}>
+                <SidebarIcon name="chevron" className="sb-chevron" />
+            </button>
+        </div>
+        {pathwaysOpen && <div className="sb-nested">{axes.map(axisGroup)}</div>}
+    </div>;
+
     const top = entries('guide');
     const settings = entries('settings');
     const sections = NAV_SECTIONS.filter(section => section.id !== 'guide' && section.id !== 'settings');
     const aside = <aside aria-label="Main navigation" data-testid="app-sidebar" className={`sb${narrow ? ' sb--overlay' : ''}`}>
         <nav aria-label="Model" className="sb-nav">
-            {top.map(entry => entryButton(entry))}
-            {axes.map(axisGroup)}
-            {extensions.length > 0 && group('extensions', 'Extensions', extensions.map(extension => {
-                const active = activeMode === 'catalog' && activeView.type === 'welcome' && explorerKinds.length === extension.kinds.length
-                    && extension.kinds.every(kind => explorerKinds.includes(kind));
-                return <button key={extension.name} type="button" className="sb-row" aria-current={active ? 'page' : undefined}
-                    title={`${extension.count} ${extension.count === 1 ? 'element' : 'elements'} of the ${extension.label} extension`}
-                    onClick={() => { openKinds(extension.kinds); done(); }}>
-                    <span className="sb-label">{extension.label}</span><span className="sb-count">{extension.count}</span>
-                </button>;
-            }))}
+            {top.map(entry => entry.id === 'guide' && axes.length > 0 ? guidedPathways(entry) : entryButton(entry))}
             {sections.map(section => {
-                const list = entries(section.id).filter(entry => !listedDomains.has(entry.id));
+                const list = entries(section.id);
                 if (list.length === 0) return null;
                 return group(section.id, section.label, <>
                     {list.map(entry => entryButton(entry))}

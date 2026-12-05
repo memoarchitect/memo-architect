@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import { useModelStore } from '../store/model-store';
 import { groupWorkspaces, workspaceOptions } from '../lib/workspace-scope';
-import { COLOR, FONT } from '../styles/tokens';
+import { FilterGroupLabel, FilterRow, FilterSection } from './ui/FilterSection';
 
 export const UNASSIGNED_SYSTEM = 'unassigned';
 
@@ -39,38 +39,25 @@ export function ExplorerSystemFilter() {
         setSelected(next.size === all.length ? [] : [...next]);
     };
     const row = (root: string, name: string) => (
-        <label key={root} className="flex items-center gap-1 py-0.5">
-            <input type="checkbox" checked={chosen.has(root)} onChange={() => toggle(root)} />
-            <span className="flex-1 truncate">{name}</span>
-            <span style={{ color: COLOR.faint }}>{counts.get(root) ?? 0}</span>
-        </label>
+        <FilterRow key={root} label={name} checked={chosen.has(root)} onToggle={() => toggle(root)} count={counts.get(root) ?? 0} />
     );
     const showUnassigned = !search.trim() || 'unassigned'.includes(search.trim().toLowerCase());
 
     return (
-        <details className="px-3 py-1.5 flex-shrink-0" style={{ borderBottom: `1px solid ${COLOR.border}`, fontSize: FONT.xs }}>
-            <summary style={{ cursor: 'pointer', color: COLOR.secondary }}>Filter systems{chosen.size ? ` (${chosen.size})` : ''}</summary>
-            <div className="mt-1">
-                <input
-                    type="text" value={search} onChange={event => setSearch(event.target.value)} aria-label="Find a system"
-                    placeholder="Find a system…" className="w-full px-2 py-1 rounded mb-1" style={{ border: `1px solid ${COLOR.border}`, fontSize: FONT.xs }}
-                />
-                <button onClick={() => setSelected([])} style={{ color: COLOR.accent, fontSize: FONT.xs }}>Show all</button>
-                <div className="max-h-40 overflow-y-auto">
-                    {groups.map(group => (
-                        <div key={group.label}>
-                            <div style={{ color: COLOR.muted, fontWeight: 600, margin: '4px 0 1px' }}>{group.label}</div>
-                            {group.options.map(option => row(option.root, option.name))}
-                        </div>
-                    ))}
-                    {showUnassigned && (
-                        <div>
-                            <div style={{ color: COLOR.muted, fontWeight: 600, margin: '4px 0 1px' }}>Held by no system</div>
-                            {row(UNASSIGNED_SYSTEM, 'Unassigned')}
-                        </div>
-                    )}
+        <FilterSection things="systems" chosen={chosen.size} onShowAll={() => setSelected([])} scroll
+            search={{ value: search, onChange: setSearch, placeholder: 'Find a system…', label: 'Find a system' }}>
+            {groups.map(group => (
+                <div key={group.label}>
+                    <FilterGroupLabel>{group.label}</FilterGroupLabel>
+                    {group.options.map(option => row(option.root, option.name))}
                 </div>
-            </div>
-        </details>
+            ))}
+            {showUnassigned && (
+                <div>
+                    <FilterGroupLabel>Held by no system</FilterGroupLabel>
+                    {row(UNASSIGNED_SYSTEM, 'Unassigned')}
+                </div>
+            )}
+        </FilterSection>
     );
 }

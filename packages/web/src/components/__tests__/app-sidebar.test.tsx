@@ -47,14 +47,16 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('the sidebar', () => {
-    it('groups the method layers by the axis the method gives them, before the rest of the app', async () => {
+    it('nests the method layers, by axis, under Guided Pathways, and lists the domains in the Model Explorer', async () => {
         await render();
-        expect(groups().slice(0, 2)).toEqual(['Architecture', 'Assurance']);
+        expect(groups().slice(0, 3)).toEqual(['Architecture', 'Assurance', 'Model Explorer']);
+        const nested = [...sidebar().querySelectorAll('.sb-nested > section')].map(section => section.getAttribute('aria-label'));
+        expect(nested).toEqual(['Architecture', 'Assurance']);
         expect(buttons('Functional')).toHaveLength(1);
         expect(buttons('Usability')).toHaveLength(1);
-        expect(sidebar().textContent).toContain('All architecture elements');
-        // The domains listed under their axis are not listed again in the Model section: only the heading is.
-        expect(buttons('Architecture')).toHaveLength(1);
+        expect(sidebar().textContent).not.toContain('All architecture elements');
+        const explorer = [...sidebar().querySelectorAll('section[aria-label="Model Explorer"] .sb-items button')].map(button => button.textContent);
+        expect(explorer.slice(0, 2)).toEqual(['Architecture', 'Assurance']);
     });
 
     it('names every button: by its text, an aria-label or a title', async () => {
@@ -116,47 +118,34 @@ describe('the sidebar', () => {
         const labels = [...sidebar().querySelectorAll('button')].map(button => button.textContent ?? '');
         const reachable = (label: string) => labels.some(text => text.includes(label));
         const missing = NAV_ENTRIES.filter(entry => !entry.feature || entry.feature === 'guide' || entry.feature === 'custom-dashboards' || entry.feature === 'ai-tools')
-            .filter(entry => !(entry.id === 'domain-architecture' ? reachable('All architecture elements') : entry.id === 'domain-assurance' ? reachable('All assurance elements') : reachable(entry.label)));
+            .filter(entry => !reachable(entry.label));
         expect(missing.map(entry => entry.id)).toEqual([]);
     });
 
-    it('lists the extensions the model uses, by the label each declares, and opens the explorer on their kinds', async () => {
-        const kinds = [
-            { name: 'RosNode', label: 'ROS node', layer: 'implementation', construct: 'part def', extension: { name: 'ros', label: 'ROS 2' } },
-            { name: 'RosTopic', label: 'ROS topic', layer: 'logical', construct: 'part def', extension: { name: 'ros', label: 'ROS 2' } },
-            { name: 'CloudService', label: 'Cloud service', layer: 'realization', construct: 'part def', extension: { name: 'cloud', label: 'Cloud' } },
-            { name: 'SoftwareComponent', label: 'Software component', layer: 'implementation', construct: 'part def' },
-        ];
-        const element = (id: string, kind: string) => ({ id, kind, name: id, construct: 'part', package: 'p', file: 'p.sysml', layer: 'implementation', attributes: {} });
-        act(() => useModelStore.setState({ model: { elements: { a: element('a', 'RosNode'), b: element('b', 'RosTopic'), c: element('c', 'SoftwareComponent') }, relationships: [], registries: { kinds, relationships: [] } } as never }));
+    it('folds the method layers from the chevron in Guided Pathways\' icon column, and keeps them shown on a layer page', async () => {
         await render();
-        const extensions = [...sidebar().querySelectorAll('section[aria-label="Extensions"] button')].map(button => button.textContent);
-        // Cloud is installed but nothing in the model is a cloud kind, so it is not listed.
-        expect(extensions).toEqual(['Extensions', 'ROS 22']);
-        await click('ROS 22');
-        expect(useModelStore.getState().explorerKinds).toEqual(['RosNode', 'RosTopic']);
-        expect(useModelStore.getState().explorerDomain).toBeNull();
-        expect(location()).toBe('/catalog');
-        // Wherever the explorer is reached from next, a strip says what it is narrowed to and undoes it.
-        const toolbar = document.createElement('div'); document.body.append(toolbar); const toolbarRoot = createRoot(toolbar);
-        act(() => toolbarRoot.render(<MemoryRouter initialEntries={['/catalog/HAZ']}><WorkbenchToolbar /></MemoryRouter>)); await settle();
-        const strip = toolbar.querySelector('[role="status"]')!;
-        expect(strip.textContent).toBe('Showing ROS 2 elements only.Show all');
-        act(() => strip.querySelector('button')!.click()); await settle();
-        expect(useModelStore.getState().explorerKinds).toEqual([]);
-        expect(toolbar.querySelector('[role="status"]')).toBeNull();
-        act(() => toolbarRoot.unmount()); toolbar.remove();
-        // Opening a domain afterwards lists every kind again.
-        await click('ROS 22');
-        await click('All architecture elements');
-        expect(useModelStore.getState().explorerKinds).toEqual([]);
-        act(() => useModelStore.setState({ model: null }));
+        const toggle = () => sidebar().querySelector('.sb-folding .sb-toggle') as HTMLButtonElement;
+        expect(toggle().getAttribute('aria-expanded')).toBe('true');
+        act(() => toggle().click()); await settle();
+        expect(sidebar().querySelector('.sb-nested')).toBeNull();
+        expect(useModelStore.getState().foldedGroups).toEqual(['guided-pathways']);
+        // The row itself still opens the Guided Pathways page; only the chevron folds.
+        expect(buttons('Guided Pathways')).toHaveLength(1);
+        act(() => useModelStore.setState({ activeView: { type: 'pathway', layer: 'layerFunctional' } })); await settle();
+        expect(sidebar().querySelector('.sb-nested')).not.toBeNull();
+        expect(toggle().disabled).toBe(true);
+    });
+
+    it('lists no Extensions group: technologies are a filter in the Model Explorer', async () => {
+        await render();
+        expect(groups()).not.toContain('Extensions');
     });
 
     it('falls back to the Model Explorer domains when Guided Pathways is off', async () => {
         setUserFeatures([], ['guide']);
         await render();
         expect(groups()).not.toContain('Architecture');
+        expect(sidebar().querySelector('.sb-nested')).toBeNull();
         expect(buttons('Architecture')).toHaveLength(1);
         expect(buttons('Assurance')).toHaveLength(1);
     });

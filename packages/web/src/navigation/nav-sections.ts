@@ -1,6 +1,6 @@
 // ─── The navigation: seven sections, every page in exactly one ───────────────
 //
-//   Home · Views · Model · Advanced · Settings
+//   Home · Model Explorer · Views · Advanced · Settings
 //
 // The product-family plan (A2) names these sections. Each page Architect has
 // belongs to exactly one, through `SECTION_OF_VIEW`, a Record over every
@@ -9,7 +9,7 @@
 // same feature flag that gates the page itself in App.tsx, so the drawer never
 // offers a page that would render the dashboard instead.
 //
-// Advanced holds the specialist pages: analysis tools, variability, change and release records, working sets.
+// Advanced holds the specialist pages: analysis tools, variability, change and release records, working sets, AI tools.
 // Rules and Methodology are opened from Settings > Model, so the drawer does not list them.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -22,8 +22,8 @@ export const NAV_SECTIONS: readonly { id: NavSectionId; label: string; icon: str
     // The section that holds the Dashboard. It was named for the Guide page, which is an experimental feature
     // (Settings > Features) and only appears in this section when switched on.
     { id: 'guide', label: 'Home', icon: '⌂' },
+    { id: 'model', label: 'Model Explorer', icon: '☰' },
     { id: 'views', label: 'Views', icon: '⊟' },
-    { id: 'model', label: 'Model', icon: '☰' },
     { id: 'advanced', label: 'Advanced', icon: '◫' },
     { id: 'settings', label: 'Settings', icon: '⚙' },
 ];
@@ -41,26 +41,26 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     feature: 'views',
     interfaces: 'views',
     'scenario-editor': 'views',
-    ai: 'model',
-    ask: 'model',
-    'sysml-generator': 'model',
-    'ai-pending': 'model',
+    ai: 'advanced',
+    ask: 'advanced',
+    'sysml-generator': 'advanced',
+    'ai-pending': 'advanced',
     diagram: 'views',
     tabular: 'views',
     'ui-screens': 'views',
     rules: 'settings',
     analysis: 'advanced',
     dsm: 'advanced',
-    traceability: 'model',
+    traceability: 'views',
     'suspect-links': 'advanced',
     statistics: 'advanced',
     'review-dashboard': 'advanced',
     change: 'advanced',
     'model-diff': 'model',
     releases: 'advanced',
-    'dhf-dashboard': 'model',
-    'dhf-document': 'model',
-    'dhf-dashboard-legacy': 'model',
+    'dhf-dashboard': 'views',
+    'dhf-document': 'views',
+    'dhf-dashboard-legacy': 'views',
     import: 'settings',
     ontology: 'settings',
     'ontology-detail': 'settings',
@@ -79,11 +79,11 @@ export const SECTION_OF_MODE: Record<NavModeId, NavSectionId> = {
     dashboard: 'guide',
     catalog: 'model',
     scenario: 'views',
-    ai: 'model',
+    ai: 'advanced',
     diagram: 'views',
     'ui-screens': 'views',
     rules: 'settings',
-    dhf: 'model',
+    dhf: 'views',
 };
 
 /**
@@ -115,19 +115,18 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'dashboards', label: 'Custom Dashboards', icon: '🧩', section: 'guide', target: { view: { type: 'dashboards' } }, feature: 'custom-dashboards' },
     { id: 'guide', label: 'Guided Pathways', icon: '🧭', section: 'guide', target: { view: { type: 'guide' } }, feature: 'guide' },
 
-    // The model is opened by its domains, the top-level groups of the Model Explorer: each entry opens the
-    // explorer on that one domain (and the explorer offers the whole tree again).
+    // The Model Explorer section: each domain entry opens the explorer on that one top-level group
+    // (and the explorer offers the whole tree again).
     { id: 'domain-architecture', label: 'Architecture', icon: '◈', section: 'model', target: { mode: 'catalog', domain: 'architecture' } },
     { id: 'domain-assurance', label: 'Assurance', icon: '⚖', section: 'model', target: { mode: 'catalog', domain: 'assurance' } },
-    { id: 'traceability', label: 'Traceability Matrix', icon: '☷', section: 'model', target: { view: { type: 'traceability' } }, feature: 'analysis' },
-    { id: 'dhf', label: 'Documents', icon: '⊞', section: 'model', target: { mode: 'dhf' } },
     { id: 'model-diff', label: 'Model Diff', icon: '⇄', section: 'model', target: { view: { type: 'model-diff' } }, feature: 'model-tools' },
-    { id: 'ai', label: 'AI Tools', icon: '✦', section: 'model', target: { mode: 'ai' }, feature: 'ai-tools' },
 
     { id: 'diagram', label: 'Viewpoints', icon: '⊟', section: 'views', target: { mode: 'diagram' } },
     { id: 'scenario', label: 'Use Cases', icon: '▶', section: 'views', target: { mode: 'scenario' } },
     { id: 'ui-screens', label: 'UI Screens', icon: '▣', section: 'views', target: { mode: 'ui-screens' } },
     { id: 'interfaces', label: 'Interfaces', icon: '⇌', section: 'views', target: { view: { type: 'interfaces' } } },
+    { id: 'traceability', label: 'Traceability Matrix', icon: '☷', section: 'views', target: { view: { type: 'traceability' } }, feature: 'analysis' },
+    { id: 'dhf', label: 'Documents', icon: '⊞', section: 'views', target: { mode: 'dhf' } },
 
     { id: 'variability', label: 'Variability', icon: '⑂', section: 'advanced', target: { view: { type: 'variability' } } },
     { id: 'change', label: 'Projects and Impact', icon: '↔', section: 'advanced', target: { view: { type: 'change' } } },
@@ -137,6 +136,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'analysis', label: 'Analysis Notebooks', icon: '⌁', section: 'advanced', target: { view: { type: 'analysis' } }, feature: 'analysis' },
     { id: 'review-dashboard', label: 'Design Review', icon: '📋', section: 'advanced', target: { view: { type: 'review-dashboard' } }, feature: 'model-tools' },
     { id: 'statistics', label: 'Statistics', icon: '⊠', section: 'advanced', target: { view: { type: 'statistics' } }, feature: 'model-tools' },
+    { id: 'ai', label: 'AI Tools', icon: '✦', section: 'advanced', target: { mode: 'ai' }, feature: 'ai-tools' },
 
     { id: 'settings', label: 'Settings', icon: '⚙', section: 'settings', target: { view: { type: 'settings' } } },
     { id: 'import', label: 'Import Model', icon: '↓', section: 'settings', target: { view: { type: 'import' } }, feature: 'import' },
