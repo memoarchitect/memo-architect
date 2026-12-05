@@ -74,7 +74,7 @@ export function CompilerSettings() {
                             onChange={e => { void save('compiler', e.target.value || undefined, 'project'); }}
                         >
                             <option value="">(none named)</option>
-                            {(compiler?.values ?? []).map(v => <option key={v} value={v}>{v}</option>)}
+                            {(compiler?.values ?? []).map(v => <option key={v} value={v}>{compiler?.valueLabels?.[v] ?? v}</option>)}
                         </select>
                         <div style={{ fontSize: 12, color: '#64748B', marginTop: 3 }}>
                             Written to the model's settings file, so everyone who opens the model uses it. Commit it.
@@ -90,7 +90,7 @@ export function CompilerSettings() {
                             onChange={e => { void save('compiler', e.target.value || undefined, 'user'); }}
                         >
                             <option value="">(the model's)</option>
-                            {(compiler?.values ?? []).map(v => <option key={v} value={v}>{v}</option>)}
+                            {(compiler?.values ?? []).map(v => <option key={v} value={v}>{compiler?.valueLabels?.[v] ?? v}</option>)}
                         </select>
                         <div style={{ fontSize: 12, color: '#64748B', marginTop: 3 }}>
                             Overrides the model's choice for you only. Saved in {status.file}, not in the model.

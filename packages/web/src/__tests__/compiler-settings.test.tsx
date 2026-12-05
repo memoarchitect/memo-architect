@@ -75,6 +75,21 @@ describe('CompilerSettings', () => {
         expect(view.textContent).toContain('applies when Architect is restarted');
     });
 
+    it('names each compiler by its label and saves its id', () => {
+        const withLabels = status('syside-free');
+        withLabels.settings[0] = {
+            ...withLabels.settings[0],
+            values: ['syside', 'syside-free', 'opensysml'],
+            valueLabels: { 'syside': 'SysIDE Pro', 'syside-free': 'SysIDE Free', 'opensysml': 'OpenSysML' },
+        } as typeof withLabels.settings[0];
+        useModelStore.setState({ toolchainSettings: withLabels });
+        const options = [...render().querySelectorAll('select')[0].querySelectorAll('option')];
+        expect(options.map(o => [o.value, o.textContent])).toEqual([
+            ['', '(none named)'],
+            ['syside', 'SysIDE Pro'], ['syside-free', 'SysIDE Free'], ['opensysml', 'OpenSysML'],
+        ]);
+    });
+
     it('asks only for the choice, not where a tool is', () => {
         useModelStore.setState({ toolchainSettings: status('syside') });
         const view = render();
