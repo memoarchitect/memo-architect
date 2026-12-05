@@ -82,37 +82,33 @@ export function listedViewpoints(model: MemoModelDTO | null) {
         .sort((a, b) => (a.explorerOrder ?? 999) - (b.explorerOrder ?? 999) || a.label.localeCompare(b.label));
 }
 
-/** A viewpoint and every viewpoint declared inside it, at any depth, the viewpoint first. */
-export function viewpointsUnder(model: MemoModelDTO | null, rootId: string) {
-    const all = listedViewpoints(model);
-    const ids = new Set([rootId]);
-    for (let grew = true; grew;) {
-        grew = false;
-        for (const vp of all) if (vp.parentId && ids.has(vp.parentId) && !ids.has(vp.id)) { ids.add(vp.id); grew = true; }
-    }
-    const root = all.find(vp => vp.id === rootId);
-    return [...(root ? [root] : []), ...all.filter(vp => vp.id !== rootId && ids.has(vp.id))];
+/** The viewpoints in one category (`category` on each viewpoint, from the ontology), in the explorer's order. */
+export function viewpointsInCategory(model: MemoModelDTO | null, categoryId: string) {
+    return listedViewpoints(model).filter(vp => vp.category?.id === categoryId);
+}
+
+/** The viewpoints in no category. */
+export function viewpointsWithoutCategory(model: MemoModelDTO | null) {
+    return listedViewpoints(model).filter(vp => !vp.category);
 }
 
 /**
- * The viewpoint groups the Home gives a section each: one per top-level viewpoint with viewpoints inside it (a
- * global and a feature viewpoint, say), and one for the rest. With fewer than two such groups, none: the Home keeps
- * one Viewpoints section.
+ * The viewpoint sections the Home shows: one per category the model's viewpoints belong to, titled and ordered as
+ * the category says, and "Other viewpoints" for any in none. With no categories, none: the Home keeps one Viewpoints
+ * section. Never read from a viewpoint's name or nesting.
  */
 export function viewpointGroups(model: MemoModelDTO | null): { title: string; option: string }[] {
-    const all = listedViewpoints(model);
-    const known = new Set(all.map(vp => vp.id));
-    const roots = all.filter(vp => (!vp.parentId || !known.has(vp.parentId)) && all.some(child => child.parentId === vp.id));
-    if (roots.length < 2) return [];
-    const grouped = new Set(roots.flatMap(root => viewpointsUnder(model, root.id).map(vp => vp.id)));
-    const plural = (label: string) => /viewpoint$/i.test(label) ? label.replace(/viewpoint$/i, 'viewpoints') : `${label} viewpoints`;
+    const categories = new Map<string, { id: string; label: string; order?: number }>();
+    for (const vp of listedViewpoints(model)) if (vp.category && !categories.has(vp.category.id)) categories.set(vp.category.id, vp.category);
+    if (categories.size === 0) return [];
+    const sorted = [...categories.values()].sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.label.localeCompare(b.label));
     return [
-        ...roots.map(root => ({ title: plural(root.label), option: `under=${root.id}` })),
-        ...(all.some(vp => !grouped.has(vp.id)) ? [{ title: 'Other viewpoints', option: 'loose=yes' }] : []),
+        ...sorted.map(category => ({ title: category.label, option: `category=${category.id}` })),
+        ...(viewpointsWithoutCategory(model).length > 0 ? [{ title: 'Other viewpoints', option: 'loose=yes' }] : []),
     ];
 }
 
-/** The Home's sections for this model: the viewpoints one section, or one per group (viewpointGroups). */
+/** The Home's sections for this model: the viewpoints one section, or one per category (viewpointGroups). */
 export function homeSections(model: MemoModelDTO | null): HomeSection[] {
     const groups = viewpointGroups(model);
     return HOME_SECTIONS.flatMap(section => section.key !== 'viewpoints' || groups.length === 0 ? [section]

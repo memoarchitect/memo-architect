@@ -10,7 +10,7 @@ import { useScopedModel, useScopedValidation } from '../store/scoped-model';
 import { LAYER_LABELS } from '../constants';
 import type { MemoModelDTO, DashboardScope } from '@memoarchitect/tools/browser';
 import { DashboardPage } from './DashboardPage';
-import { HOME_DASHBOARD_ID, SCOPE_HINT, dashboardChoices, dashboardFirstLine, listedViewpoints, viewpointGroups, viewpointsUnder, viewFor, viewpointDashboardId } from '../dashboard/dashboards';
+import { HOME_DASHBOARD_ID, SCOPE_HINT, dashboardChoices, dashboardFirstLine, listedViewpoints, viewpointsInCategory, viewpointsWithoutCategory, viewFor, viewpointDashboardId } from '../dashboard/dashboards';
 import { AddTile, PageTile, PageTileForm, PageTiles } from '../components/ui/PageTiles';
 import { Segmented } from '../components/ui/Controls';
 import { ArtCard, Bar, Bars, GLYPHS, NextCard, PreviewCard, WideCard, toneOf } from '../components/ui/Cards';
@@ -364,19 +364,17 @@ function NextStepsWidget() {
 }
 
 /**
- * A card per viewpoint, each opening its dashboard, generated or written. `under` lists one viewpoint and those
- * declared inside it; `loose` lists those in no group the Home gives a section (viewpointGroups).
+ * A card per viewpoint, each opening its dashboard, generated or written. `category` lists the viewpoints in one
+ * category (by its id); `loose` lists those in none.
  */
-function ViewpointDashboardsWidget({ under, loose }: { under?: string; loose?: boolean }) {
+function ViewpointDashboardsWidget({ category, loose }: { category?: string; loose?: boolean }) {
     const model = useModelStore(s => s.model);
     const dashboards = useModelStore(s => s.dashboards);
     const setActiveView = useModelStore(s => s.setActiveView);
-    const viewpoints = useMemo(() => {
-        if (under) return viewpointsUnder(model, under);
-        if (!loose) return listedViewpoints(model);
-        const grouped = new Set(viewpointGroups(model).flatMap(group => group.option.startsWith('under=') ? viewpointsUnder(model, group.option.slice(6)).map(vp => vp.id) : []));
-        return listedViewpoints(model).filter(vp => !grouped.has(vp.id));
-    }, [model, under, loose]);
+    const viewpoints = useMemo(
+        () => category ? viewpointsInCategory(model, category) : loose ? viewpointsWithoutCategory(model) : listedViewpoints(model),
+        [model, category, loose],
+    );
     useShelfNote(viewpoints.length ? `${viewpoints.length} viewpoint${viewpoints.length === 1 ? '' : 's'}` : null);
     if (viewpoints.length === 0) {
         return <p className="memo-widget" style={{ fontSize: 12, color: '#6B7280' }}><em>This model declares no viewpoints yet.</em></p>;
@@ -563,7 +561,7 @@ export const DASHBOARD_WIDGETS: Record<string, (options: Record<string, string>)
     coverage: () => <CoverageWidget />,
     'next-action': () => <NextActionWidget />,
     'next-steps': () => <NextStepsWidget />,
-    'viewpoint-dashboards': options => <ViewpointDashboardsWidget under={options.under} loose={options.loose === 'yes'} />,
+    'viewpoint-dashboards': options => <ViewpointDashboardsWidget category={options.category} loose={options.loose === 'yes'} />,
     dashboards: () => <CustomDashboardsWidget />,
     diagrams: () => <DiagramsWidget />,
 };

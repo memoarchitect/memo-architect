@@ -27,7 +27,7 @@ export interface SectionFolds {
     toggle: (key: string) => void;
 }
 
-/** A widget by name; `options` are the `key=value` words after its name (`{{widget:viewpoint-dashboards under=VP-1}}`). */
+/** A widget by name; `options` are the `key=value` words after its name (`{{widget:viewpoint-dashboards category=featureCategory}}`). */
 export type WidgetRegistry = Record<string, (options: Record<string, string>) => ReactNode>;
 
 export function MemoMarkdownView({ html, model, widgets = {}, className, sections }: {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { DashboardDTO, MemoModelDTO } from '@memoarchitect/tools/browser';
 import {
-    BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, HOME_SECTIONS, homeMarkdown, dashboardFirstLine, viewpointGroups, viewpointsUnder, builtinDashboards, dashboardChoices, dashboardIdFromTitle, viewpointDashboardId, resolveDashboard, uniqueDashboardId,
+    BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, HOME_SECTIONS, homeMarkdown, dashboardFirstLine, viewpointGroups, viewpointsInCategory, builtinDashboards, dashboardChoices, dashboardIdFromTitle, viewpointDashboardId, resolveDashboard, uniqueDashboardId,
 } from '../dashboards';
 
 const dto = (over: Partial<DashboardDTO>): DashboardDTO => ({
@@ -98,27 +98,30 @@ describe('a dashboard card shows the first line of the page', () => {
     });
 });
 
-describe('the Home gives each group of viewpoints a section', () => {
-    const vp = (id: string, label: string, parentId?: string, explorerOrder?: number) => ({ id, label, parentId, explorerOrder, visibleKinds: [], visibleRelationships: [], visibleLayers: [] });
+describe('the Home gives each viewpoint category a section', () => {
+    const global = { id: 'globalCategory', label: 'Global viewpoints', idPrefix: 'VPG', order: 1 };
+    const feature = { id: 'featureCategory', label: 'Feature viewpoints', idPrefix: 'VPF', order: 2 };
+    const vp = (id: string, label: string, category?: typeof global, parentId?: string) => ({ id, label, category, parentId, visibleKinds: [], visibleRelationships: [], visibleLayers: [] });
     const model = (viewpoints: ReturnType<typeof vp>[]) => ({ elements: {}, relationships: [], errors: [], viewpoints }) as unknown as MemoModelDTO;
     const split = model([
-        vp('G', 'Global Viewpoint', undefined, 1), vp('OP', 'Operational Viewpoint', 'G', 1), vp('SW', 'Software Viewpoint', 'G', 2), vp('ROS', 'ROS', 'SW'),
-        vp('F', 'Feature Viewpoint', undefined, 2), vp('PACE', 'Pacing', 'F'), vp('LONE', 'Loose one'), vp('__model', 'Model'),
+        vp('VPF-PACING', 'Pacing', feature), vp('VPG-OP', 'Operational', global), vp('VPG-SW', 'Software', global, 'VPG-OP'),
+        vp('LONE', 'Loose one'), vp('__model', 'Model'),
     ]);
 
-    it('names a section for each top-level viewpoint with viewpoints inside it, and one for the rest', () => {
+    it('titles and orders a section per category as the category says, and puts the rest under Other viewpoints', () => {
         expect(viewpointGroups(split)).toEqual([
-            { title: 'Global viewpoints', option: 'under=G' }, { title: 'Feature viewpoints', option: 'under=F' }, { title: 'Other viewpoints', option: 'loose=yes' },
+            { title: 'Global viewpoints', option: 'category=globalCategory' }, { title: 'Feature viewpoints', option: 'category=featureCategory' },
+            { title: 'Other viewpoints', option: 'loose=yes' },
         ]);
-        expect(viewpointsUnder(split, 'G').map(v => v.id)).toEqual(['G', 'OP', 'SW', 'ROS']);
+        expect(viewpointsInCategory(split, 'globalCategory').map(v => v.id)).toEqual(['VPG-OP', 'VPG-SW']);
         const markdown = homeMarkdown({}, split);
         expect(markdown).toContain('## Global viewpoints\n\nEach viewpoint');
-        expect(markdown).toContain('{{widget:viewpoint-dashboards under=F}}');
+        expect(markdown).toContain('{{widget:viewpoint-dashboards category=featureCategory}}');
         expect(markdown).not.toContain('## Viewpoints');
     });
 
-    it('keeps one Viewpoints section when the viewpoints are not grouped', () => {
-        expect(viewpointGroups(model([vp('G', 'Global Viewpoint'), vp('OP', 'Operational', 'G')]))).toEqual([]);
+    it('keeps one Viewpoints section when no viewpoint has a category, however they nest', () => {
+        expect(viewpointGroups(model([vp('G', 'Global Viewpoint'), vp('OP', 'Operational', undefined, 'G'), vp('F', 'Feature Viewpoint'), vp('P', 'Pacing', undefined, 'F')]))).toEqual([]);
         expect(homeMarkdown({}, null)).toContain('## Viewpoints');
     });
 });

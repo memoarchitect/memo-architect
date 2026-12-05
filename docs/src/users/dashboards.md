@@ -55,8 +55,8 @@ file you can edit — only-me by default, or shared for the whole team.
 
 The built-in page opens with the model's name and its four numbers, then these sections: **Project
 notes**, **Model health** (layer coverage and the method's next step), **Jump back in** (what you
-opened last, or starred), **Viewpoints** (one section per top-level viewpoint that has viewpoints inside
-it, such as global and feature viewpoints, when there are two or more), **Feature dashboards** (Architect's own pages built from the
+opened last, or starred), **Viewpoints** (one section per viewpoint category, such as global and feature
+viewpoints, in the category's `order`; viewpoints in no category go under **Other viewpoints**), **Feature dashboards** (Architect's own pages built from the
 model, such as the traceability matrix and design review) and **Custom dashboards**. **Arrange** hides sections and puts them in
 another order for you alone; once the Home is customized into a file, change its markdown instead.
 
@@ -75,12 +75,33 @@ Architect generates it from the model:
 - **Open questions** and **Decisions and rationale** sections to fill in.
 
 The generated page follows the model: a new view appears on it by itself.
-**Customize** writes it to `dashboards/viewpoint-<viewpoint id>.md` — shared by
+**Customize** writes it to `dashboards/viewpoint-<viewpoint id>.md` (the id in lower case) — shared by
 default, because commentary on a viewpoint is the team's — and from then on the
 file is what shows. **Reset to generated** deletes the file.
 
 The `sysml-diagram-samples` example ships a filled-in one for its Internal Block
 Diagram viewpoint.
+
+### Viewpoint categories and ids
+
+A viewpoint category is a `MemoViewpointCategory` part with an `idPrefix` and an optional `order`. A viewpoint
+names it with `ref :>> category` and gives its own code with `idCode`; its id is the prefix, a hyphen and the code:
+
+```sysml
+part featureViewpointCategory : MemoViewpointCategory {
+    @MemoIdentity { :>> label = "Feature viewpoints"; }
+    attribute :>> idPrefix = "VPF";
+    attribute :>> order = 2;
+}
+viewpoint featureViewpoint : MemoViewpoint {
+    ref :>> category = featureViewpointCategory;
+    attribute :>> idCode = "FEATURE";          // id VPF-FEATURE
+    viewpoint pacing : MemoViewpoint { attribute :>> idCode = "PACING"; }   // id VPF-PACING
+}
+```
+
+A nested viewpoint takes its parent's category. A code is letters, digits and hyphens; a code with no category,
+or two viewpoints with the same id, is a model error.
 
 ## Writing a dashboard
 
@@ -107,7 +128,7 @@ The home page's sections are widgets you can place anywhere:
 | `{{widget:coverage}}` | layer coverage tiles |
 | `{{widget:next-action}}` | suggested next step |
 | `{{widget:next-steps}}` | suggested next step beside quick-action buttons |
-| `{{widget:viewpoint-dashboards}}` | a link to every viewpoint's dashboard |
+| `{{widget:viewpoint-dashboards}}` | a link to every viewpoint's dashboard; `category=<name>` keeps one category's, `loose=yes` those in none |
 | `{{widget:dashboards}}` | every custom dashboard, and a tile to start one |
 | `{{widget:diagrams}}` | number of model views |
 | `{{widget:favorites}}` | your favorites: views, viewpoints, elements, folders and packages |
