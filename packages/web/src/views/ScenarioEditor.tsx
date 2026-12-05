@@ -1,5 +1,6 @@
 import { useScopedModel } from '../store/scoped-model';
 import { groupUseCases } from '../lib/use-case-groups';
+import { inWorkScope } from '../lib/workspace-scope';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useModelStore, getRelationshipsForElement } from '../store/model-store';
@@ -97,6 +98,7 @@ function serializeSteps(steps: ScenarioStep[]): string {
 
 export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolean }) {
     const model = useModelStore(s => s.model);
+    const full = model;
     const scoped = useScopedModel();
     const createRelationship = useModelStore(s => s.createRelationship);
     const inspectElement = useModelStore(s => s.inspectElement);
@@ -113,10 +115,13 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
     const [searchParams, setSearchParams] = useSearchParams();
 
     const scenarioTree = useMemo(() => {
-        // The listing reads the workspace the person chose; the editors below keep the whole model.
-        if (!scoped) return [];
-        const model = scoped;
-        const elements = Object.values(model.elements);
+        // The listing follows the system the person chose as Guided Pathways does (inWorkScope): clinical work
+        // always, the rest when the system holds it. Links are read in the whole model, so clinical work keeps its
+        // workflows; the editors below keep the whole model too.
+        if (!scoped || !full) return [];
+        const model = full;
+        const shown = (element: MemoElement) => inWorkScope(full, scoped, element.id);
+        const elements = Object.values(model.elements).filter(shown);
         const byId = model.elements;
         const byType = (...types: string[]) => relationshipsOfType(model, ...types);
         const rawUseCases = elements.filter(e => e.kind.endsWith('UseCase'));
@@ -127,7 +132,7 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
         const grouped = groupUseCases(
             [...useCaseIds],
             byType('includesStep'),
-            scoped?.workspaceMembership,
+            model.workspaceMembership,
             id => byId[id]?.name ?? id,
             id => model.operationalLevels?.[id],
             level => operationalLevelLabel(useModelStore.getState().guide, level),
@@ -160,7 +165,7 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                 const workflowElements = [...new Map(byType('RealizesUseCase')
                     .filter(r => r.targetId === useCase.id)
                     .map(r => byId[r.sourceId])
-                    .filter((el): el is MemoElement => Boolean(el))
+                    .filter((el): el is MemoElement => Boolean(el) && shown(el!))
                     .map(workflow => [workflow.id, workflow] as const)).values()];
                 // A workflow owns its scenarios by nesting them, so each scenario can
                 // own the operative actions on its path. A workflow is the analysis of
@@ -189,7 +194,7 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
             .filter(branch => matchesSearch(branch.useCase)
                 || branch.workflows.some(({ workflow, scenarios }) => matchesSearch(workflow)
                     || scenarios.some(({ scenario }) => matchesSearch(scenario))));
-    }, [scoped, searchTerm]);
+    }, [full, scoped, searchTerm]);
 
     const selectedElement = selectedElementId && model ? model.elements[selectedElementId] : null;
     const rels = useMemo(() => getRelationshipsForElement(model, selectedElementId || ''), [model, selectedElementId]);

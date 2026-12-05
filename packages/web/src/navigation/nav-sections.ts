@@ -160,3 +160,31 @@ export function sectionOfEntry(entry: NavEntry): NavSectionId {
     if ('view' in entry.target) return SECTION_OF_VIEW[entry.target.view.type];
     return 'settings';
 }
+
+/** Pages reached from inside another entry's page, and the entry they belong to. */
+const PAGE_OF_ENTRY: Partial<Record<ActiveView['type'], string>> = {
+    'ontology-detail': 'ontology',
+    'dhf-document': 'dhf',
+    'dhf-dashboard-legacy': 'dhf',
+};
+
+/**
+ * The place the open page is in, named and opened as the menu names and opens it: the side panel's title and the
+ * page's name bar both read this, so the menu, the panel and the bar say the same thing. A mode several entries share
+ * (the Model Explorer's domains) is named by their section and opens without a domain. An element's page, or the
+ * empty canvas, is in the place of the mode that is open. Undefined where no menu entry leads (a diagram).
+ */
+export function placeOf(view: ActiveView, activeMode: string): NavEntry | undefined {
+    const byId = PAGE_OF_ENTRY[view.type];
+    if (byId) return NAV_ENTRIES.find(entry => entry.id === byId);
+    const direct = NAV_ENTRIES.find(entry => 'view' in entry.target && entry.target.view.type === view.type);
+    if (direct) return direct;
+    const ofMode = NAV_ENTRIES.filter(entry => 'mode' in entry.target && entry.target.mode === activeMode);
+    if (ofMode.length === 0) return undefined;
+    const mode = activeMode as NavModeId;
+    const inMode = view.type === VIEW_OF_MODE[mode] || view.type === 'welcome' || view.type === 'element-detail';
+    if (!inMode) return undefined;
+    if (ofMode.length === 1) return ofMode[0];
+    const section = NAV_SECTIONS.find(candidate => candidate.id === ofMode[0].section);
+    return { ...ofMode[0], label: section?.label ?? ofMode[0].label, target: { mode } };
+}

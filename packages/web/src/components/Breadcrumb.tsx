@@ -3,6 +3,8 @@ import { useModelStore, getDiagram } from '../store/model-store';
 import type { ViewKind } from '@memoarchitect/tools/browser';
 import { viewNaming } from '../constants';
 import { useNavigate } from 'react-router-dom';
+import { placeOf } from '../navigation/nav-sections';
+import { useNavigation } from '../navigation/use-navigation';
 import { layerOfAddress, layerPages, taskPageId } from '../lib/pathways';
 import { words } from '../lib/guide-view';
 import { ChevronIcon } from './ui/ChevronIcon';
@@ -19,35 +21,17 @@ export function Breadcrumb() {
     const selectElement = useModelStore(s => s.selectElement);
     const setActiveView = useModelStore(s => s.setActiveView);
     const navigate = useNavigate();
+    const { openEntry } = useNavigation();
 
     const crumbs: { label: string; onClick?: () => void }[] = [];
 
     // The detail trail explains *where* the user is in a model, but not which
     // top-level workspace they selected. Render that choice as a visual badge
     // rather than another easily-overlooked breadcrumb segment.
-    const workspace = (() => {
-        switch (activeView.type) {
-            // The diagram's viewpoint is already represented by the left
-            // Viewpoints explorer (or its vertical collapsed rail). Repeating
-            // it here as a green workspace badge competes with that pattern.
-            case 'diagram': return undefined;
-            case 'element-detail': return { label: 'Model Explorer', onClick: () => { setActiveMode('catalog'); setActiveView({ type: 'welcome' }); navigate('/catalog'); } };
-            case 'dsm': return { label: 'DSM Analysis', onClick: () => { setActiveView({ type: 'dsm' }); navigate('/dsm'); } };
-            case 'traceability': return { label: 'Traceability Matrix', onClick: () => { setActiveView({ type: 'traceability' }); navigate('/traceability'); } };
-            case 'interfaces': return { label: 'Interfaces', onClick: () => { setActiveView({ type: 'interfaces' }); navigate('/interfaces'); } };
-            case 'ontology':
-            case 'ontology-detail': return { label: 'Ontology Explorer', onClick: () => { setActiveView({ type: 'ontology' }); navigate('/ontology'); } };
-            case 'scenario-editor': return { label: 'Use Cases', onClick: () => { setActiveMode('scenario'); setActiveView({ type: 'scenario-editor' }); navigate('/use-cases'); } };
-            case 'dhf-dashboard':
-            case 'dhf-dashboard-legacy':
-            case 'dhf-document': return { label: 'Documents', onClick: () => { setActiveMode('dhf'); setActiveView({ type: 'dhf-dashboard' }); navigate('/documents'); } };
-            case 'welcome':
-                if (activeMode === 'diagram') return { label: 'Viewpoints', onClick: () => navigate('/viewpoints') };
-                if (activeMode === 'catalog') return { label: 'Model Explorer', onClick: () => navigate('/catalog') };
-                return undefined;
-            default: return undefined;
-        }
-    })();
+    // The place the page is in, as the menu names it (navigation/nav-sections.ts, placeOf); a diagram has none here:
+    // its viewpoint is already shown by the Viewpoints explorer beside it.
+    const place = activeView.type === 'diagram' ? undefined : placeOf(activeView, activeMode);
+    const workspace = place ? { label: place.label, onClick: () => openEntry(place) } : undefined;
 
     // Build breadcrumb trail based on active view
     switch (activeView.type) {
@@ -71,14 +55,11 @@ export function Breadcrumb() {
             if (el) {
                 const shortId = elementRef(el) ?? el.id;
                 const family = el.idFamily ?? '';
-                crumbs.push({
-                    label: 'Catalog',
-                    onClick: () => navigate('/catalog'),
-                });
-                crumbs.push({
-                    label: family,
-                    onClick: () => navigate(`/catalog/${family}`),
-                });
+                // The catalog's trail belongs to the Model Explorer; from another place (Use Cases) the place says it.
+                if (!place || ('mode' in place.target && place.target.mode === 'catalog')) {
+                    crumbs.push({ label: 'Catalog', onClick: () => navigate('/catalog') });
+                    crumbs.push({ label: family, onClick: () => navigate(`/catalog/${family}`) });
+                }
                 crumbs.push({
                     label: `${shortId} ${el.name}`,
                 });

@@ -52,7 +52,7 @@ import { kindExtensionTag } from '../lib/extensions';
 import { useOpenDomain } from '../lib/open-domain';
 import { operationalLevelLabel } from '../lib/pathways';
 import * as elementColors from '../lib/element-colors';
-import { NAV_ENTRIES, VIEW_OF_MODE } from '../navigation/nav-sections';
+import { placeOf } from '../navigation/nav-sections';
 
 const ScenarioExplorer = lazy(() => import('../views/ScenarioEditor').then(module => ({ default: module.ScenarioEditor })));
 
@@ -3706,12 +3706,18 @@ export function ExplorerPanel() {
     // opened by its address, or from another section, has no mode set, and showed the model tree.
     const documentsOpen = activeMode === 'dhf' || activeView.type === 'dhf-dashboard' || activeView.type === 'dhf-document'
         || activeView.type === 'dhf-dashboard-legacy';
-    // The panel takes the name of the menu entry whose page is open (Use Cases, UI Screens…), so the menu, the page and
-    // the panel say the same thing; the model tree on any other page is the Model Explorer.
-    const pageEntry = NAV_ENTRIES.find(entry => 'mode' in entry.target && VIEW_OF_MODE[entry.target.mode] !== 'welcome'
-        && VIEW_OF_MODE[entry.target.mode] === activeView.type);
-    const explorerLabel = viewpointDiagram || activeMode === 'diagram' ? 'Viewpoints' : documentsOpen ? 'Documents'
-        : pageEntry?.label ?? 'Model Explorer';
+    // The panel is named as the menu names the mode that picks its content (navigation/nav-sections.ts, placeOf), so
+    // opening a use case from Use Cases keeps it "Use Cases"; the page's name bar reads the same.
+    // What the panel holds, chosen once: the tree below and the title both follow it. The title is the menu's name
+    // for that mode (navigation/nav-sections.ts, placeOf), so opening a use case from Use Cases keeps "Use Cases".
+    const content = activeView.type === 'diagram' && !viewpointDiagram ? 'catalog'
+        : activeMode === 'dashboard' ? 'dashboard'
+        : documentsOpen ? 'dhf'
+        : activeMode === 'diagram' || viewpointDiagram ? 'diagram'
+        : activeMode === 'ontology' ? 'ontology'
+        : activeMode === 'scenario' ? 'scenario'
+        : 'catalog';
+    const explorerLabel = placeOf({ type: 'welcome' }, content)?.label ?? 'Model Explorer';
     // `preferredWidth` is what the user asked for and what we persist; `sidebarWidth`
     // is what fits on screen today. Keeping them apart means shrinking the window
     // (or a transient zero-width one) narrows the panel without losing the preference.
@@ -3824,18 +3830,18 @@ export function ExplorerPanel() {
 
             {/* Diagrams that conform to a viewpoint keep their viewpoint tree
                 visible; standalone model diagrams retain the model tree. */}
-            {activeView.type === 'diagram' && !viewpointDiagram ? (
+            {content === 'catalog' && activeView.type === 'diagram' ? (
                 <>
                     <div className="px-3 py-2">
                         <ElementSearchRow searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
                     </div>
                     <ModelExplorerContent searchTerm={searchTerm} />
                 </>
-            ) : activeMode === 'dashboard' ? (
+            ) : content === 'dashboard' ? (
                 <DashboardSidebar />
-            ) : documentsOpen ? (
+            ) : content === 'dhf' ? (
                 <DhfExplorerContent />
-            ) : (activeMode === 'diagram' || viewpointDiagram) ? (
+            ) : content === 'diagram' ? (
                 <>
                     <div className="px-3 py-2">
                         <div className="flex items-center gap-1">
@@ -3845,9 +3851,9 @@ export function ExplorerPanel() {
                     </div>
                     <ViewExplorerContent searchTerm={searchTerm} />
                 </>
-            ) : activeMode === 'ontology' ? (
+            ) : content === 'ontology' ? (
                 <OntologyBrowserTab />
-            ) : activeMode === 'scenario' ? (
+            ) : content === 'scenario' ? (
                 <Suspense fallback={<div className="p-3" style={{ color: COLOR.faint, fontSize: FONT.explorer.item }}>Loading use cases…</div>}>
                     <ScenarioExplorer explorerOnly />
                 </Suspense>

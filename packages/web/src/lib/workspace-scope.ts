@@ -14,7 +14,7 @@
 // A relationship is kept when both of its ends are.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { functionalDisplayIds, type MemoModelDTO, type ValidationResult, type WorkspaceMembershipDTO } from '@memoarchitect/tools/browser';
+import { functionalDisplayIds, operationalWorkLevel, type MemoModelDTO, type ValidationResult, type WorkspaceMembershipDTO } from '@memoarchitect/tools/browser';
 
 /** What a workspace is rooted at: a system, a system of systems, or a virtual system (a boundary around systems). */
 export type WorkspaceScope = 'system' | 'sos' | 'virtual';
@@ -149,4 +149,13 @@ export function scopeModel(model: MemoModelDTO, workspace: string | null): MemoM
  */
 export function validationForWorkspace<T extends Pick<ValidationResult, 'byWorkspace'>>(validation: T | null, workspace: string | null): T | null {
     return ((workspace && validation?.byWorkspace?.[workspace]) as T | undefined) || validation;
+}
+
+/**
+ * Whether use-case work shows for the chosen system: clinical work belongs to no system and always shows; the rest
+ * shows when `scoped` (the model as the system and domain show it) holds it. Guided Pathways' use-case pages and the
+ * Use Cases explorer both list by this, so they list the same things.
+ */
+export function inWorkScope(full: MemoModelDTO, scoped: MemoModelDTO, id: string): boolean {
+    return id in scoped.elements || operationalWorkLevel(full, id) === 'clinical';
 }

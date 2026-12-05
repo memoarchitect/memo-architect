@@ -91,8 +91,12 @@ its look is `app-sidebar.css`.
   the Model Explorer and Views, each named on hover, ☰ for the whole menu, Settings and Help at the foot.
 - **The frame runs from the top bar down.** The menu strip and a side panel start right under the top
   bar; the page's name bar heads the page only, never the strip or the panel.
-- **One name for one place.** A side panel takes the name of the menu entry that opened it (Use Cases,
-  UI Screens, Viewpoints, Documents); only the model tree on other pages is the Model Explorer.
+- **One name for one place.** The side panel's title and the page's name bar both read `placeOf`
+  (navigation/nav-sections.ts), which names the place as the menu does: Use Cases stays Use Cases when
+  a use case opens from it. Never write a place's name in a component; add or rename the menu entry.
+- **One rule for one list.** Use-case work shows for the chosen system by `inWorkScope`
+  (lib/workspace-scope.ts): clinical work always, the rest when the system holds it. Every page that
+  lists use cases, workflows or scenarios uses it, so they agree.
 - **☰ belongs to the menu, not the top bar.** It tops the strip and opens the menu; in the same place
   it heads the open menu as a "Menu" row that puts it away. One button, one spot, opens and closes.
 - **The brand is on the left of the top bar:** the logo and name (both go home), then the version
