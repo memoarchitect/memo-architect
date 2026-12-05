@@ -190,3 +190,39 @@
     background: var(--sb-accent);
 }
 .sb-folding--holds-page > .sb-row { color: var(--sb-strong); }
+
+/* The menu put away: a slim strip of the same icons, the same dark ground (AppSidebar.tsx, SidebarRail). */
+.sb-rail {
+    width: 52px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 10px 0 12px;
+    background: #0b1e2d;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+.sb-rail-group { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding-top: 8px; margin-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.sb-rail-group > *, .sb-rail-foot > * { flex: none; }
+.sb-rail-foot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 8px; }
+.sb-rail-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #c5d1db;
+    cursor: pointer;
+}
+.sb-rail-btn .sb-icon { width: 18px; height: 18px; }
+.sb-rail-btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+.sb-rail-btn:focus-visible { outline: 2px solid #2dd4a8; outline-offset: -2px; }
+.sb-rail-btn[aria-current='page'] { background: rgba(45, 212, 168, 0.14); color: #fff; }
+.sb-rail-btn[aria-current='page']::before { content: ''; position: absolute; left: -8px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: #2dd4a8; }

@@ -64,6 +64,22 @@ describe('the sidebar', () => {
         localStorage.removeItem('memo:navigation-open');
         await render();
         expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();
+        expect(container.querySelector('[data-testid="app-sidebar-rail"]')).not.toBeNull();
+    });
+
+    it('leaves a strip of icons when put away: each opens its page, ☰ shows the whole menu', async () => {
+        localStorage.removeItem('memo:navigation-open');
+        await render();
+        const rail = () => container.querySelector('[data-testid="app-sidebar-rail"]')!;
+        const labels = [...rail().querySelectorAll('.sb-rail-btn')].map(button => button.getAttribute('aria-label'));
+        expect(labels).toEqual(expect.arrayContaining(['Show the menu', 'Dashboard', 'Architecture', 'Assurance', 'Viewpoints', 'Settings', 'Help']));
+        expect(labels).not.toContain('Variability');
+        expect(rail().querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe('Dashboard');
+        act(() => (rail().querySelector('[aria-label="Interfaces"]') as HTMLButtonElement).click()); await settle();
+        expect(location()).toContain('interfaces');
+        act(() => (rail().querySelector('[aria-label="Show the menu"]') as HTMLButtonElement).click()); await settle();
+        expect(container.querySelector('[data-testid="app-sidebar"]')).not.toBeNull();
+        expect(container.querySelector('[data-testid="app-sidebar-rail"]')).toBeNull();
     });
 
     it('opens nothing on its own: with nothing saved, every group is folded', async () => {

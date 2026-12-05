@@ -85,6 +85,8 @@ its look is `app-sidebar.css`.
 - **The sidebar never pushes a side panel along.** While a panel stands beside the page (the Model
   Explorer, the Viewpoints tree), the sidebar is put away and the toolbar's ☰ opens it over the page,
   as on a narrow window; choosing a page puts it away again. Without a panel it stands beside the page.
+- **A menu put away is never gone.** It leaves a slim strip of icons on the left: one per page of Home,
+  the Model Explorer and Views, each named on hover, ☰ for the whole menu, Settings and Help at the foot.
 - **A section lists pages, not filters.** A way of narrowing a page (a technology, a system, a kind)
   belongs on that page as a filter, not in the sidebar.
 

@@ -10,7 +10,8 @@
 // a convenience of this browser. On a narrow window, and while a side panel
 // (the Model Explorer, the Viewpoints tree) is open beside the page, it opens
 // over the page from the toolbar's ☰ and closes when a page is chosen: the
-// panel keeps the room, and the menu never pushes it along.
+// panel keeps the room, and the menu never pushes it along. Put away, the menu
+// leaves a slim strip of icons on the left (SidebarRail), so it is never gone.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -74,6 +75,13 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const shown = narrow ? overlay : open;
     // A panel opening (a page chosen in the menu, say) puts the menu away.
     useEffect(() => { if (overPanel) setOverlay(false); }, [overPanel]);
+    // Escape puts the menu away when it is open over the page.
+    useEffect(() => {
+        if (!(narrow && overlay)) return;
+        const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setOverlay(false); };
+        window.addEventListener('keydown', key);
+        return () => window.removeEventListener('keydown', key);
+    }, [narrow, overlay]);
 
     useEffect(() => {
         const toggle = () => {
@@ -92,10 +100,11 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
         return () => { window.removeEventListener('click', close); window.removeEventListener('keydown', key); };
     }, [menu]);
 
-    if (!shown) return null;
     const done = () => { if (narrow) setOverlay(false); };
     const pick = (entry: NavEntry) => { openEntry(entry); done(); };
     const entries = (section: NavSectionId) => NAV_ENTRIES.filter(entry => entry.section === section && (!entry.feature || isFeatureEnabled(entry.feature)));
+    if (!shown) return <SidebarRail entries={entries} isActive={isActiveEntry} onPick={entry => openEntry(entry)}
+        onMenu={() => window.dispatchEvent(new Event('memo:toggle-navigation'))} />;
     const currentSection = sectionOf(activeView, activeMode);
 
     // The method's layers, by axis, when Guided Pathways is on and the method is read.
@@ -220,4 +229,35 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
         <div className="sb-scrim" onClick={() => setOverlay(false)} />
         {aside}
     </>;
+}
+
+/** The sections whose pages the rail shows one icon each; the rest (Advanced) are a ☰ away. */
+const RAIL_SECTIONS: readonly NavSectionId[] = ['guide', 'model', 'views'];
+
+/**
+ * The menu put away: a slim strip of icons on the left, so it is never gone. One icon per page of Home, the Model
+ * Explorer and Views, a name on hover; ☰ at the top opens the whole menu; Settings and Help at the foot.
+ */
+function SidebarRail({ entries, isActive, onPick, onMenu }: {
+    entries: (section: NavSectionId) => NavEntry[]; isActive: (entry: NavEntry) => boolean; onPick: (entry: NavEntry) => void; onMenu: () => void;
+}) {
+    const icon = (entry: NavEntry) => (
+        <button key={entry.id} type="button" className="sb-rail-btn" title={entry.label} aria-label={entry.label}
+            aria-current={isActive(entry) ? 'page' : undefined} onClick={() => onPick(entry)}>
+            <SidebarIcon name={entry.id} />
+        </button>
+    );
+    return <nav aria-label="Main navigation" data-testid="app-sidebar-rail" className="sb-rail">
+        <button type="button" className="sb-rail-btn" title="Show the menu" aria-label="Show the menu" onClick={onMenu}>
+            <SidebarIcon name="menu" />
+        </button>
+        {RAIL_SECTIONS.map(section => {
+            const list = entries(section);
+            return list.length === 0 ? null : <div key={section} className="sb-rail-group">{list.map(icon)}</div>;
+        })}
+        <div className="sb-rail-foot">
+            {entries('settings').filter(entry => entry.id === 'settings').map(icon)}
+            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="sb-rail-btn" title="Help" aria-label="Help"><SidebarIcon name="help" /></a>
+        </div>
+    </nav>;
 }

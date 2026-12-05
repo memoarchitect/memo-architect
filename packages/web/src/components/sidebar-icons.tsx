@@ -34,6 +34,7 @@ const PATHS: Record<string, string> = {
     extension: 'M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3z',
     browse: 'M5 12h14M13 6l6 6-6 6',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
+    menu: 'M4 6h16M4 12h16M4 18h16',
     chevron: 'M6 9l6 6 6-6',
 };
 
