@@ -3,7 +3,7 @@
 //   ListColumn + ListRow  rows of three in a white card, an icon tile, a title, a small line and Open
 //   ArtCard               a tinted top with the icon raised on it, then a kicker, a title and a small line
 //   WideCard              a large icon tile beside a title, a small line and chips
-//   PreviewCard           a page's first line of text above its title, a badge and a small line
+//   PreviewCard           a page's title, a badge and a small line, its first line of text under them
 //   Bars + Bar            labelled bars with counts, in one card, two columns
 //   NextCard              the dark card that says what to do next
 //
@@ -95,13 +95,15 @@ export function PreviewCard({ title, excerpt, badge, badgeTone, caption, onOpen 
 }) {
     return (
         <button type="button" className="ui-preview-card" onClick={onOpen}>
-            <span className={excerpt ? 'ui-preview-excerpt' : 'ui-preview-excerpt ui-preview-excerpt--none'}>{excerpt || 'No text yet'}</span>
             <span className="ui-art-text">
                 <span className="ui-art-title">{title}</span>
                 <span className="ui-preview-meta">
                     {badge && <span className={`ui-badge ui-tone-${badgeTone ?? 1}`}>{badge}</span>}
                     {caption}
                 </span>
+            </span>
+            <span className="ui-preview-excerpt">
+                <span className={excerpt ? 'ui-preview-lines' : 'ui-preview-lines ui-preview-lines--none'}>{excerpt || 'No text yet'}</span>
             </span>
         </button>
     );

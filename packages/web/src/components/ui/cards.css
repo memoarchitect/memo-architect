@@ -41,14 +41,15 @@
 .ui-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .ui-chip { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #f1f4f7; color: #5c7188; }
 
-/* A page's first line of text above its name. */
+/* A page's name on top, its first line of text in the grey below. */
 .ui-preview-card { display: flex; flex-direction: column; padding: 0; border: 1px solid #ebeef2; border-radius: 18px; background: #fff; overflow: hidden; font: inherit; text-align: left; cursor: pointer; transition: transform 0.18s ease, box-shadow 0.18s ease; }
-.ui-preview-excerpt {
-    height: 104px; box-sizing: border-box; padding: 14px 16px; background: #f3f6f9;
+/* The text sits in the grey under the title; three lines at most, then "…". */
+.ui-preview-excerpt { flex: 1; min-height: 92px; box-sizing: border-box; padding: 12px 14px 14px; background: #f3f6f9; border-top: 1px solid #eef1f4; }
+.ui-preview-lines {
     font-size: 13px; line-height: 1.5; color: #4a6075;
-    display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis;
 }
-.ui-preview-excerpt--none { color: #9aabba; font-style: italic; }
+.ui-preview-lines--none { color: #9aabba; font-style: italic; }
 .ui-preview-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: #7f93a5; }
 .ui-badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
 
