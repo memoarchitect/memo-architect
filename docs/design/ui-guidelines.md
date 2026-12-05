@@ -89,8 +89,10 @@ its look is `app-sidebar.css`.
   (components/side-panel.ts) while the panel is shown; nothing else tells the sidebar it is there.
 - **A menu put away is never gone.** It leaves a slim strip of icons on the left: one per page of Home,
   the Model Explorer and Views, each named on hover, ☰ for the whole menu, Settings and Help at the foot.
-- **☰ belongs to the menu, not the top bar.** It is the first button of the strip and, in the same
-  place, of the open menu: one button, one spot, opens and puts away.
+- **☰ belongs to the menu, not the top bar.** It sits under the M tile at the top of the strip and,
+  in the same place, of the open menu: one button, one spot, opens and puts away.
+- **The brand is on the left of the top bar:** the logo and name (both go home), then the version
+  (linking to memoarchitect.com). The model and Git revision stay on the right.
 - **A section lists pages, not filters.** A way of narrowing a page (a technology, a system, a kind)
   belongs on that page as a filter, not in the sidebar.
 

@@ -44,16 +44,25 @@ export function WorkbenchToolbar() {
             className="flex items-center gap-3 px-4 py-2"
             style={{ background: '#0B1E2D', borderBottom: '1px solid rgba(255,255,255,0.06)', position: 'relative', zIndex: 10 }}
         >
+            {/* The brand on the left: the logo and name go home; the version links to memoarchitect.com. */}
             <button
                 onClick={goHome}
-                className="text-sm font-bold transition-opacity"
-                style={{ color: '#2DD4A8', letterSpacing: '0.04em', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                className="flex items-center transition-opacity"
+                style={{ gap: 10, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                 onMouseEnter={e => e.currentTarget.style.opacity = '0.75'}
                 onMouseLeave={e => e.currentTarget.style.opacity = '1'}
                 title="Go to home"
             >
-                MEMO Architect
+                <img src="/logo.png" alt="" aria-hidden="true" style={{ height: 40, opacity: 0.9 }} />
+                <span className="text-sm font-bold" style={{ color: '#2DD4A8', letterSpacing: '0.04em' }}>MEMO Architect</span>
             </button>
+            {ARCHITECT_VERSION && (
+                <a href="https://memoarchitect.com" target="_blank" rel="noopener noreferrer" data-testid="architect-version"
+                    title={`MEMO Architect ${ARCHITECT_VERSION} · memoarchitect.com`}
+                    style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', textDecoration: 'none' }}>
+                    v{ARCHITECT_VERSION}
+                </a>
+            )}
 
             <div className="flex-1" />
 
@@ -93,16 +102,6 @@ export function WorkbenchToolbar() {
                 </span>
             )}
 
-            <a href="https://memoarchitect.com" target="_blank" rel="noopener noreferrer"
-                title={ARCHITECT_VERSION ? `MEMO Architect ${ARCHITECT_VERSION} · memoarchitect.com` : 'memoarchitect.com'}
-                className="flex items-center" style={{ gap: 6, textDecoration: 'none' }}>
-                {ARCHITECT_VERSION && (
-                    <span data-testid="architect-version" style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
-                        v{ARCHITECT_VERSION}
-                    </span>
-                )}
-                <img src="/logo.png" alt="MEMO" style={{ height: 40, opacity: 0.9 }} />
-            </a>
         </div>
         {/* Every page lists the model as the explorer's domain shows it, so say so, and how to undo it. The catalog has the domain chips. */}
         {explorerDomain && !pathname.startsWith('/catalog') && (

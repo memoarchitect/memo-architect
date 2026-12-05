@@ -227,4 +227,13 @@
 .sb-rail-btn[aria-current='page'] { background: rgba(45, 212, 168, 0.14); color: #fff; }
 .sb-rail-btn[aria-current='page']::before { content: ''; position: absolute; left: -8px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: #2dd4a8; }
 /* ☰ at the top of the open menu, where the strip has it. */
-.sb-menu-toggle { flex: none; margin: 0 0 10px; }
+.sb-menu-toggle { flex: none; margin: 2px 0 10px; }
+/* The app's mark (MemoTile): a mint tile with the M, at the top of the strip and of the open menu. */
+.sb-mark { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 2px 0 12px; }
+.sb-mark-tile {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: linear-gradient(135deg, #3ee6b8, #14a889);
+    color: #0b1e2d; font-size: 15px; font-weight: 800; letter-spacing: -0.02em;
+    box-shadow: 0 2px 8px rgba(45, 212, 168, 0.25);
+}
