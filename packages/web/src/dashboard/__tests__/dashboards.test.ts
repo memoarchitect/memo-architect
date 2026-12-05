@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { DashboardDTO, MemoModelDTO } from '@memoarchitect/tools/browser';
 import {
-    BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, HOME_SECTIONS, homeMarkdown, builtinDashboards, dashboardChoices, dashboardIdFromTitle, viewpointDashboardId, resolveDashboard, uniqueDashboardId,
+    BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, HOME_SECTIONS, homeMarkdown, dashboardFirstLine, viewpointGroups, viewpointsUnder, builtinDashboards, dashboardChoices, dashboardIdFromTitle, viewpointDashboardId, resolveDashboard, uniqueDashboardId,
 } from '../dashboards';
 
 const dto = (over: Partial<DashboardDTO>): DashboardDTO => ({
@@ -83,5 +83,42 @@ describe('the built-in Home as a person arranged it', () => {
     it('is the page the Home resolves to', () => {
         const builtins = builtinDashboards(null, { hidden: ['home/model-health'] });
         expect(resolveDashboard([], HOME_DASHBOARD_ID, undefined, builtins)?.content).not.toContain('## Model health');
+    });
+});
+
+describe('a dashboard card shows the first line of the page', () => {
+    it('skips the front matter, embeds and a heading that repeats the title, and reads the markdown as words', () => {
+        expect(dashboardFirstLine('---\ntitle: Pump sync\n---\n# Pump sync\n\n{{diagram:pkg::v}}\n\nWhat the **pump** and [controller](/catalog) agree on.', 'Pump sync'))
+            .toBe('What the pump and controller agree on.');
+    });
+
+    it('takes a heading that says something else, and is null with no words at all', () => {
+        expect(dashboardFirstLine('## Open risks\n\nmore', 'Review')).toBe('Open risks');
+        expect(dashboardFirstLine('---\ntitle: x\n---\n{{widget:stats}}\n', 'x')).toBeNull();
+    });
+});
+
+describe('the Home gives each group of viewpoints a section', () => {
+    const vp = (id: string, label: string, parentId?: string, explorerOrder?: number) => ({ id, label, parentId, explorerOrder, visibleKinds: [], visibleRelationships: [], visibleLayers: [] });
+    const model = (viewpoints: ReturnType<typeof vp>[]) => ({ elements: {}, relationships: [], errors: [], viewpoints }) as unknown as MemoModelDTO;
+    const split = model([
+        vp('G', 'Global Viewpoint', undefined, 1), vp('OP', 'Operational Viewpoint', 'G', 1), vp('SW', 'Software Viewpoint', 'G', 2), vp('ROS', 'ROS', 'SW'),
+        vp('F', 'Feature Viewpoint', undefined, 2), vp('PACE', 'Pacing', 'F'), vp('LONE', 'Loose one'), vp('__model', 'Model'),
+    ]);
+
+    it('names a section for each top-level viewpoint with viewpoints inside it, and one for the rest', () => {
+        expect(viewpointGroups(split)).toEqual([
+            { title: 'Global viewpoints', option: 'under=G' }, { title: 'Feature viewpoints', option: 'under=F' }, { title: 'Other viewpoints', option: 'loose=yes' },
+        ]);
+        expect(viewpointsUnder(split, 'G').map(v => v.id)).toEqual(['G', 'OP', 'SW', 'ROS']);
+        const markdown = homeMarkdown({}, split);
+        expect(markdown).toContain('## Global viewpoints\n\nEach viewpoint');
+        expect(markdown).toContain('{{widget:viewpoint-dashboards under=F}}');
+        expect(markdown).not.toContain('## Viewpoints');
+    });
+
+    it('keeps one Viewpoints section when the viewpoints are not grouped', () => {
+        expect(viewpointGroups(model([vp('G', 'Global Viewpoint'), vp('OP', 'Operational', 'G')]))).toEqual([]);
+        expect(homeMarkdown({}, null)).toContain('## Viewpoints');
     });
 });

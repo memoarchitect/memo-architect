@@ -3,7 +3,7 @@
 //   ListColumn + ListRow  rows of three in a white card, an icon tile, a title, a small line and Open
 //   ArtCard               a tinted top with the icon raised on it, then a kicker, a title and a small line
 //   WideCard              a large icon tile beside a title, a small line and chips
-//   PreviewCard           a sketch of a page's layout above its title, a badge and a small line
+//   PreviewCard           a page's first line of text above its title, a badge and a small line
 //   Bars + Bar            labelled bars with counts, in one card, two columns
 //   NextCard              the dark card that says what to do next
 //
@@ -89,12 +89,13 @@ export function WideCard({ icon, tone, title, caption, chips = [], onOpen }: {
     );
 }
 
-export function PreviewCard({ title, badge, badgeTone, caption, onOpen }: {
-    title: string; badge?: string; badgeTone?: Tone; caption?: string; onOpen: () => void;
+/** `excerpt`: the page's first line of text; absent, the card says the page has none yet. */
+export function PreviewCard({ title, excerpt, badge, badgeTone, caption, onOpen }: {
+    title: string; excerpt?: string | null; badge?: string; badgeTone?: Tone; caption?: string; onOpen: () => void;
 }) {
     return (
         <button type="button" className="ui-preview-card" onClick={onOpen}>
-            <span className="ui-preview-sketch" aria-hidden="true"><span className="ui-sketch-wide" /><span /><span /><span className="ui-sketch-wide" /></span>
+            <span className={excerpt ? 'ui-preview-excerpt' : 'ui-preview-excerpt ui-preview-excerpt--none'}>{excerpt || 'No text yet'}</span>
             <span className="ui-art-text">
                 <span className="ui-art-title">{title}</span>
                 <span className="ui-preview-meta">

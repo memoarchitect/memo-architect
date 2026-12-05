@@ -16,10 +16,13 @@
 
 import type { DashboardDTO, DashboardScope, MemoModelDTO } from '@memoarchitect/tools/browser';
 import { viewpointDashboardId, viewpointDashboardMarkdown } from './viewpoint-dashboard';
+import { sectionKey } from '../components/memo-markdown/sections';
 
 export { viewpointDashboardId } from './viewpoint-dashboard';
 
 export const HOME_DASHBOARD_ID = 'home';
+
+const VIEWPOINTS_NOTE = 'Each viewpoint has its own page: its stakeholders and concerns, its views drawn live, and room for commentary.';
 
 /** One section of the built-in Home: its `##` heading and what is under it. */
 export interface HomeSection {
@@ -45,7 +48,7 @@ export const HOME_SECTIONS: readonly HomeSection[] = [
     { key: 'jump-back-in', title: 'Jump back in', body: '{{widget:jump-back-in}}' },
     {
         key: 'viewpoints', title: 'Viewpoints',
-        body: 'Each viewpoint has its own page: its stakeholders and concerns, its views drawn live, and room for commentary.\n\n{{widget:viewpoint-dashboards}}',
+        body: `${VIEWPOINTS_NOTE}\n\n{{widget:viewpoint-dashboards}}`,
     },
     {
         key: 'feature-dashboards', title: 'Feature dashboards',
@@ -66,16 +69,63 @@ export function homeSectionRef(key: string): string {
 }
 
 /** The Home's sections in this person's order: the ones they placed first, in their order, then the rest as shipped. */
-export function arrangedHomeSections(layout: HomeLayout = {}): HomeSection[] {
-    const order = (layout.order ?? []).filter(ref => HOME_SECTIONS.some(section => homeSectionRef(section.key) === ref));
-    const placed = order.map(ref => HOME_SECTIONS.find(section => homeSectionRef(section.key) === ref)!);
-    return [...placed, ...HOME_SECTIONS.filter(section => !placed.includes(section))];
+export function arrangedHomeSections(layout: HomeLayout = {}, model: MemoModelDTO | null = null): HomeSection[] {
+    const all = homeSections(model);
+    const order = (layout.order ?? []).filter(ref => all.some(section => homeSectionRef(section.key) === ref));
+    const placed = order.map(ref => all.find(section => homeSectionRef(section.key) === ref)!);
+    return [...placed, ...all.filter(section => !placed.includes(section))];
+}
+
+/** The model's own viewpoints, in the explorer's order: not the ones Architect makes up (`__model`). */
+export function listedViewpoints(model: MemoModelDTO | null) {
+    return (model?.viewpoints ?? []).filter(vp => !vp.id.startsWith('__'))
+        .sort((a, b) => (a.explorerOrder ?? 999) - (b.explorerOrder ?? 999) || a.label.localeCompare(b.label));
+}
+
+/** A viewpoint and every viewpoint declared inside it, at any depth, the viewpoint first. */
+export function viewpointsUnder(model: MemoModelDTO | null, rootId: string) {
+    const all = listedViewpoints(model);
+    const ids = new Set([rootId]);
+    for (let grew = true; grew;) {
+        grew = false;
+        for (const vp of all) if (vp.parentId && ids.has(vp.parentId) && !ids.has(vp.id)) { ids.add(vp.id); grew = true; }
+    }
+    const root = all.find(vp => vp.id === rootId);
+    return [...(root ? [root] : []), ...all.filter(vp => vp.id !== rootId && ids.has(vp.id))];
+}
+
+/**
+ * The viewpoint groups the Home gives a section each: one per top-level viewpoint with viewpoints inside it (a
+ * global and a feature viewpoint, say), and one for the rest. With fewer than two such groups, none: the Home keeps
+ * one Viewpoints section.
+ */
+export function viewpointGroups(model: MemoModelDTO | null): { title: string; option: string }[] {
+    const all = listedViewpoints(model);
+    const known = new Set(all.map(vp => vp.id));
+    const roots = all.filter(vp => (!vp.parentId || !known.has(vp.parentId)) && all.some(child => child.parentId === vp.id));
+    if (roots.length < 2) return [];
+    const grouped = new Set(roots.flatMap(root => viewpointsUnder(model, root.id).map(vp => vp.id)));
+    const plural = (label: string) => /viewpoint$/i.test(label) ? label.replace(/viewpoint$/i, 'viewpoints') : `${label} viewpoints`;
+    return [
+        ...roots.map(root => ({ title: plural(root.label), option: `under=${root.id}` })),
+        ...(all.some(vp => !grouped.has(vp.id)) ? [{ title: 'Other viewpoints', option: 'loose=yes' }] : []),
+    ];
+}
+
+/** The Home's sections for this model: the viewpoints one section, or one per group (viewpointGroups). */
+export function homeSections(model: MemoModelDTO | null): HomeSection[] {
+    const groups = viewpointGroups(model);
+    return HOME_SECTIONS.flatMap(section => section.key !== 'viewpoints' || groups.length === 0 ? [section]
+        : groups.map((group, index) => ({
+            key: sectionKey(group.title), title: group.title,
+            body: `${index === 0 ? `${VIEWPOINTS_NOTE}\n\n` : ''}{{widget:viewpoint-dashboards ${group.option}}}`,
+        })));
 }
 
 /** The built-in Home as this person arranged it. Customizing copies it into a scope. */
-export function homeMarkdown(layout: HomeLayout = {}): string {
+export function homeMarkdown(layout: HomeLayout = {}, model: MemoModelDTO | null = null): string {
     const hidden = new Set(layout.hidden ?? []);
-    const sections = arrangedHomeSections(layout).filter(section => !hidden.has(homeSectionRef(section.key)));
+    const sections = arrangedHomeSections(layout, model).filter(section => !hidden.has(homeSectionRef(section.key)));
     return `---
 title: Home
 ---
@@ -100,7 +150,7 @@ export interface BuiltinDashboard {
 
 /** Every built-in page for this model: home, arranged as this person chose, and one per viewpoint. */
 export function builtinDashboards(model: MemoModelDTO | null, layout?: HomeLayout): BuiltinDashboard[] {
-    const home: BuiltinDashboard = { id: HOME_DASHBOARD_ID, title: 'Home', content: layout ? homeMarkdown(layout) : BUILTIN_HOME_MARKDOWN };
+    const home: BuiltinDashboard = { id: HOME_DASHBOARD_ID, title: 'Home', content: homeMarkdown(layout, model) };
     const viewpoints = (model?.viewpoints ?? []).filter(vp => !vp.id.startsWith('__'));
     return [home, ...viewpoints.map(vp => ({
         id: viewpointDashboardId(vp.id),
@@ -225,4 +275,24 @@ export function viewFor(dashboardId: string, scope?: DashboardScope) {
     return dashboardId === HOME_DASHBOARD_ID && !scope
         ? { type: 'dashboard' as const }
         : { type: 'custom-dashboard' as const, dashboardId, scope };
+}
+
+/**
+ * A dashboard's first line of prose, as plain words, for its card: past the front matter, embeds, tables, rules and
+ * a heading that only repeats the title. A heading that says something else counts. Null when there is no prose.
+ */
+export function dashboardFirstLine(content: string, title: string): string | null {
+    const body = content.replace(/^---\n[\s\S]*?\n---\n?/, '');
+    const same = (text: string) => text.trim().toLowerCase() === title.trim().toLowerCase();
+    for (const raw of body.split('\n')) {
+        const line = raw.trim();
+        if (!line || /^\{\{.*\}\}$/.test(line) || line.startsWith('|') || /^([-*_])\1{2,}$/.test(line) || line.startsWith('<')) continue;
+        const text = line
+            .replace(/^#{1,6}\s+/, '').replace(/^>\s*/, '').replace(/^([-*+]|\d+\.)\s+/, '')
+            .replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+            .replace(/\{\{[^}]*\}\}/g, '').replace(/[*_`~]+/g, '').replace(/\s+/g, ' ').trim();
+        if (!text || same(text)) continue;
+        return text;
+    }
+    return null;
 }

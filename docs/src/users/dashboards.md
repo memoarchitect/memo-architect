@@ -55,7 +55,8 @@ file you can edit — only-me by default, or shared for the whole team.
 
 The built-in page opens with the model's name and its four numbers, then these sections: **Project
 notes**, **Model health** (layer coverage and the method's next step), **Jump back in** (what you
-opened last, or starred), **Viewpoints**, **Feature dashboards** (Architect's own pages built from the
+opened last, or starred), **Viewpoints** (one section per top-level viewpoint that has viewpoints inside
+it, such as global and feature viewpoints, when there are two or more), **Feature dashboards** (Architect's own pages built from the
 model, such as the traceability matrix and design review) and **Custom dashboards**. **Arrange** hides sections and puts them in
 another order for you alone; once the Home is customized into a file, change its markdown instead.
 

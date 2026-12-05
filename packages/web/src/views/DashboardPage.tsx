@@ -226,7 +226,8 @@ function ArrangeHomeSheet({ onClose, onEdit }: { onClose: () => void; onEdit: ()
     const order = useModelStore(s => s.sectionOrder);
     const setHidden = useModelStore(s => s.setSectionHidden);
     const setOrder = useModelStore(s => s.setSectionOrder);
-    const sections = arrangedHomeSections({ order });
+    const model = useScopedModel();
+    const sections = arrangedHomeSections({ order }, model);
     const move = (index: number, by: -1 | 1) => {
         const refs = sections.map(section => homeSectionRef(section.key));
         const to = index + by;

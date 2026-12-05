@@ -10,7 +10,7 @@ import { useScopedModel, useScopedValidation } from '../store/scoped-model';
 import { LAYER_LABELS } from '../constants';
 import type { MemoModelDTO, DashboardScope } from '@memoarchitect/tools/browser';
 import { DashboardPage } from './DashboardPage';
-import { HOME_DASHBOARD_ID, SCOPE_HINT, dashboardChoices, viewFor, viewpointDashboardId } from '../dashboard/dashboards';
+import { HOME_DASHBOARD_ID, SCOPE_HINT, dashboardChoices, dashboardFirstLine, listedViewpoints, viewpointGroups, viewpointsUnder, viewFor, viewpointDashboardId } from '../dashboard/dashboards';
 import { AddTile, PageTile, PageTileForm, PageTiles } from '../components/ui/PageTiles';
 import { Segmented } from '../components/ui/Controls';
 import { ArtCard, Bar, Bars, GLYPHS, NextCard, PreviewCard, WideCard, toneOf } from '../components/ui/Cards';
@@ -363,16 +363,20 @@ function NextStepsWidget() {
     );
 }
 
-/** One row per viewpoint, each linking to its dashboard — generated or customized. */
-function ViewpointDashboardsWidget() {
+/**
+ * A card per viewpoint, each opening its dashboard, generated or written. `under` lists one viewpoint and those
+ * declared inside it; `loose` lists those in no group the Home gives a section (viewpointGroups).
+ */
+function ViewpointDashboardsWidget({ under, loose }: { under?: string; loose?: boolean }) {
     const model = useModelStore(s => s.model);
     const dashboards = useModelStore(s => s.dashboards);
     const setActiveView = useModelStore(s => s.setActiveView);
-    const viewpoints = useMemo(
-        () => (model?.viewpoints ?? []).filter(vp => !vp.id.startsWith('__'))
-            .sort((a, b) => (a.explorerOrder ?? 999) - (b.explorerOrder ?? 999) || a.label.localeCompare(b.label)),
-        [model?.viewpoints],
-    );
+    const viewpoints = useMemo(() => {
+        if (under) return viewpointsUnder(model, under);
+        if (!loose) return listedViewpoints(model);
+        const grouped = new Set(viewpointGroups(model).flatMap(group => group.option.startsWith('under=') ? viewpointsUnder(model, group.option.slice(6)).map(vp => vp.id) : []));
+        return listedViewpoints(model).filter(vp => !grouped.has(vp.id));
+    }, [model, under, loose]);
     useShelfNote(viewpoints.length ? `${viewpoints.length} viewpoint${viewpoints.length === 1 ? '' : 's'}` : null);
     if (viewpoints.length === 0) {
         return <p className="memo-widget" style={{ fontSize: 12, color: '#6B7280' }}><em>This model declares no viewpoints yet.</em></p>;
@@ -405,7 +409,7 @@ function CustomDashboardsWidget() {
             {others.map(d => {
                 // A shared file hidden by the person's own copy opens pinned, so both stay reachable.
                 const hidden = d.scope === 'shared' && mine.has(d.id);
-                return <PreviewCard key={`${d.scope}:${d.id}`} title={d.title}
+                return <PreviewCard key={`${d.scope}:${d.id}`} title={d.title} excerpt={dashboardFirstLine(d.content, d.title)}
                     badge={d.scope === 'user' ? 'Only me' : 'Shared'} badgeTone={d.scope === 'user' ? 2 : 1}
                     caption={hidden ? 'your copy hides it' : undefined}
                     onOpen={() => setActiveView(viewFor(d.id, hidden ? 'shared' : undefined))} />;
@@ -550,7 +554,7 @@ function DiagramsWidget() {
 }
 
 /** Every `{{widget:name}}` a dashboard or document can use. */
-export const DASHBOARD_WIDGETS: Record<string, () => ReactNode> = {
+export const DASHBOARD_WIDGETS: Record<string, (options: Record<string, string>) => ReactNode> = {
     title: () => <TitleWidget />,
     header: () => <HeaderWidget />,
     health: () => <HealthWidget />,
@@ -559,7 +563,7 @@ export const DASHBOARD_WIDGETS: Record<string, () => ReactNode> = {
     coverage: () => <CoverageWidget />,
     'next-action': () => <NextActionWidget />,
     'next-steps': () => <NextStepsWidget />,
-    'viewpoint-dashboards': () => <ViewpointDashboardsWidget />,
+    'viewpoint-dashboards': options => <ViewpointDashboardsWidget under={options.under} loose={options.loose === 'yes'} />,
     dashboards: () => <CustomDashboardsWidget />,
     diagrams: () => <DiagramsWidget />,
 };

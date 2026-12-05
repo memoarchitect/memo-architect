@@ -27,7 +27,8 @@ export interface SectionFolds {
     toggle: (key: string) => void;
 }
 
-export type WidgetRegistry = Record<string, () => ReactNode>;
+/** A widget by name; `options` are the `key=value` words after its name (`{{widget:viewpoint-dashboards under=VP-1}}`). */
+export type WidgetRegistry = Record<string, (options: Record<string, string>) => ReactNode>;
 
 export function MemoMarkdownView({ html, model, widgets = {}, className, sections }: {
     html: string;
@@ -67,7 +68,7 @@ export function MemoMarkdownView({ html, model, widgets = {}, className, section
         if (spec?.kind === 'widget') {
             const render = widgets[spec.ref];
             return render
-                ? <Fragment key={key}>{render()}</Fragment>
+                ? <Fragment key={key}>{render(spec.options ?? {})}</Fragment>
                 : <span key={key} className="directive-placeholder">[Unknown widget: {spec.ref}{Object.keys(widgets).length ? ` — available: ${Object.keys(widgets).join(', ')}` : ''}]</span>;
         }
         return <Fragment key={key} />;
