@@ -3,7 +3,7 @@ import { act } from 'react-dom/test-utils';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useModelStore } from '../../store/model-store';
-import { modelExtensions } from '../../store/model-extensions';
+import { modelExtensions } from '../../lib/extensions';
 import { ExplorerTechnologyFilter } from '../ExplorerTechnologyFilter';
 
 const ros = { name: 'ros', label: 'ROS 2' };

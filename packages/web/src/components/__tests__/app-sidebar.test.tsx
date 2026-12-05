@@ -80,7 +80,7 @@ describe('the sidebar', () => {
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerFunctional' });
     });
 
-    it('folds a group and saves the fold for this person, but keeps the group of the open page open', async () => {
+    it('folds a group and saves the fold for this person, and leaves it folded when its page opens, marking the heading', async () => {
         await render(); await click('Assurance');
         expect(buttons('Usability')).toHaveLength(0);
         expect(useModelStore.getState().foldedGroups).toEqual(['assurance']);
@@ -88,7 +88,11 @@ describe('the sidebar', () => {
         await click('Assurance');
         expect(buttons('Usability')).toHaveLength(1);
         act(() => useModelStore.setState({ foldedGroups: ['architecture'], activeView: { type: 'pathway', layer: 'layerFunctional' } })); await settle();
-        expect(buttons('Functional')).toHaveLength(1);
+        // Nothing expands on its own: the group stays folded, and its heading says the open page is in it.
+        expect(buttons('Functional')).toHaveLength(0);
+        const heading = buttons('Architecture')[0];
+        expect(heading.className).toContain('sb-heading--holds-page');
+        expect(heading.disabled).toBe(false);
     });
 
     it('hides a layer from its context menu, counts it, shows it on request and saves the choice', async () => {
@@ -122,7 +126,7 @@ describe('the sidebar', () => {
         expect(missing.map(entry => entry.id)).toEqual([]);
     });
 
-    it('folds the method layers from the chevron in Guided Pathways\' icon column, and keeps them shown on a layer page', async () => {
+    it('folds the method layers from the chevron in Guided Pathways\' icon column, and leaves them folded on a layer page', async () => {
         await render();
         const toggle = () => sidebar().querySelector('.sb-folding .sb-toggle') as HTMLButtonElement;
         expect(toggle().getAttribute('aria-expanded')).toBe('true');
@@ -132,8 +136,12 @@ describe('the sidebar', () => {
         // The row itself still opens the Guided Pathways page; only the chevron folds.
         expect(buttons('Guided Pathways')).toHaveLength(1);
         act(() => useModelStore.setState({ activeView: { type: 'pathway', layer: 'layerFunctional' } })); await settle();
+        expect(sidebar().querySelector('.sb-nested')).toBeNull();
+        expect(sidebar().querySelector('.sb-folding--holds-page')).not.toBeNull();
+        expect(toggle().disabled).toBe(false);
+        act(() => toggle().click()); await settle();
         expect(sidebar().querySelector('.sb-nested')).not.toBeNull();
-        expect(toggle().disabled).toBe(true);
+        expect(sidebar().querySelector('.sb-folding--holds-page')).toBeNull();
     });
 
     it('lists no Extensions group: technologies are a filter in the Model Explorer', async () => {

@@ -97,10 +97,13 @@ export function AppSidebar() {
     const openPage = activeView.type === 'pathway' ? activeView.page : undefined;
 
     const group = (key: string, label: string, body: ReactNode, current = false) => {
-        // The group holding the current page stays open, so where you are is always in view.
-        const isOpen = current || !folded.includes(key);
+        // A group is open or folded as the person left it; nothing opens it for them. A folded group that
+        // holds the current page says so on its heading instead (docs/design/ui-guidelines.md).
+        const isOpen = !folded.includes(key);
+        const holdsPage = current && !isOpen;
         return <section key={key} aria-label={label} className="sb-group">
-            <button type="button" className="sb-heading" aria-expanded={isOpen} disabled={current}
+            <button type="button" className={`sb-heading${holdsPage ? ' sb-heading--holds-page' : ''}`} aria-expanded={isOpen}
+                title={holdsPage ? `The open page is in ${label}` : undefined}
                 onClick={() => setGroupFolded(key, isOpen)}>
                 <SidebarIcon name="chevron" className="sb-chevron" />{label}
             </button>
@@ -159,13 +162,14 @@ export function AppSidebar() {
     };
 
     // Guided Pathways holds the method's layers, by axis: a chevron says so, and folds them like any group.
-    // The open layer's page keeps them shown, so where you are is always in view.
-    const pathwaysOpen = activeView.type === 'pathway' || !folded.includes(PATHWAYS_GROUP);
+    // It stays as the person left it; folded on a layer's page, the row is marked instead.
+    const pathwaysOpen = !folded.includes(PATHWAYS_GROUP);
+    const pathwaysHoldPage = !pathwaysOpen && activeView.type === 'pathway';
     // The chevron sits in the icon column, where every folding heading has its chevron.
     const guidedPathways = (entry: NavEntry) => <div key={entry.id}>
-        <div className="sb-folding">
+        <div className={`sb-folding${pathwaysHoldPage ? ' sb-folding--holds-page' : ''}`}>
             {entryButton(entry, false)}
-            <button type="button" className="sb-toggle" aria-expanded={pathwaysOpen} disabled={activeView.type === 'pathway'}
+            <button type="button" className="sb-toggle" aria-expanded={pathwaysOpen}
                 aria-label={pathwaysOpen ? 'Hide the method layers' : 'Show the method layers'}
                 onClick={event => { event.stopPropagation(); setGroupFolded(PATHWAYS_GROUP, pathwaysOpen); }}>
                 <SidebarIcon name="chevron" className="sb-chevron" />

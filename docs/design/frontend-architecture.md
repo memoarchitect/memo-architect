@@ -32,7 +32,7 @@ memo-tools ──WebSocket──▶ store/ (Model) ──▶ lib/ + store hooks 
 The controller turns SysML into what a view needs, and turns a person's action into a store change.
 
 - **Interpretation is a pure function in `lib/`**: kind → colour (`element-colors.ts`), element →
-  name and stereotype (`element-presentation.ts`), registry → extensions (`store/model-extensions.ts`),
+  name and stereotype (`element-presentation.ts`), registry → extensions (`lib/extensions.ts`),
   model → explorer tree (`computeExplorerGroupTree`). Pure means: arguments in, value out, no store, no
   React, no DOM. It is unit-tested on its own.
 - **A hook wraps it for components**: `useModelExtensions()` = `modelExtensions(useWorkspaceModel())`.
@@ -90,7 +90,7 @@ In the web app prefer pure functions plus typed interfaces; never class componen
 | A visual building block used by more than one feature | `components/ui/<Name>.tsx` | `FilterSection`, `FilterRow` |
 | A feature (a page or panel and everything only it uses) | `features/<feature>/`: `components/`, `hooks/`, pure `*.ts`, `__tests__/`, one `index.ts` that exports its public API | `features/explorer/`, `features/sidebar/` (new work; existing code moves when touched) |
 | A rule about what SysML means, used by several features | `lib/<topic>.ts`, pure, with a test | `element-colors.ts`, `element-presentation.ts` |
-| A hook that combines store state with interpretation | the feature's `hooks/`, or `store/<topic>.ts` if several features use it | `model-extensions.ts` |
+| A hook that combines store state with interpretation | the feature's `hooks/`, or `store/<topic>.ts` if several features use it | `store/model-extensions.ts` (`useTechnologyFilter`) |
 | State | a small store per concern under `store/` (see "Patterns") | workspace, explorer filters, preferences |
 | A navigation entry or section | `navigation/nav-sections.ts` (data), not the sidebar component | Views, Advanced |
 | A colour, size or spacing | `styles/tokens.ts` or the component's CSS file | `COLOR.faint` |
@@ -177,19 +177,24 @@ command palette and the breadcrumb.
 
 The request: let people see one technology (an extension such as ROS 2) across the layers it spans.
 
-1. **Controller.** `store/model-extensions.ts`: `modelExtensions(model)` (pure: which extensions the
-   model uses, their kinds, their counts) and `useModelExtensions()` (the same, for the chosen
-   workspace). memo-tools makes a project's own subtypes carry their supertype's extension
-   (`KindRegistry.extensionOf`), so the controller does not walk the specialization chain itself.
-2. **View primitive.** `components/ui/FilterSection.tsx`: the filter look, shared with the system filter.
-3. **Widget.** `components/ExplorerTechnologyFilter.tsx`: calls `useModelExtensions()`, reads and sets
-   the kinds filter, renders `FilterSection` + `FilterRow`. No SysML in it.
-4. **Tests.** The pure function and the widget's behaviour (choose and clear) are tested, not the
+1. **Interpretation (controller, pure).** `lib/extensions.ts`: `modelExtensions(model)` (which
+   extensions the model uses, their kinds, their counts), `includesExtension` / `toggleExtension` (what
+   choosing one does to the kinds filter) and `kindExtensionTag` (a kind's extension label). memo-tools
+   makes a project's own subtypes carry their supertype's extension (`KindRegistry.extensionOf`), so
+   nothing here walks the specialization chain.
+2. **Controller hook.** `store/model-extensions.ts`: `useModelExtensions()` feeds the pure function the
+   chosen workspace's model; `useTechnologyFilter()` returns `{ extensions, chosen, isChosen, toggle,
+   showAll }`, named for what the person does.
+3. **View primitives.** `components/ui/FilterSection.tsx` (shared with the system filter) and
+   `components/ui/KindTag.tsx` (the tag beside a kind, used by every kind folder in the explorer).
+4. **Widget.** `components/ExplorerTechnologyFilter.tsx`: one hook call and some JSX. No SysML, no store
+   access, no loops that decide anything.
+5. **Tests.** The pure functions and the widget's behaviour (choose and clear) are tested, not the
    markup.
 
 What it does **not** do: add an "Extensions" branch to the tree or the sidebar (an extension is not a
-place), compute counts from the whole model (counts are the workspace's), or copy the system filter's
-`<details>` markup.
+place), compute counts from the whole model (counts are the workspace's), copy the system filter's
+`<details>` markup, or write the tag's span in each place a kind is drawn.
 
 ## Checks
 

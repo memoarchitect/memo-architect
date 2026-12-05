@@ -3,6 +3,10 @@
 .sb {
     --sb-bg: #0b1e2d;
     --sb-text: #c5d1db;
+    /* Text that is current, opened or hovered. */
+    --sb-strong: #ffffff;
+    /* A control's hover ground on the sidebar's dark background. */
+    --sb-control-hover: rgba(255, 255, 255, 0.1);
     --sb-muted: #8296a6;
     --sb-faint: #5f7587;
     --sb-hover: rgba(255, 255, 255, 0.06);
@@ -45,9 +49,9 @@
     text-decoration: none;
     cursor: pointer;
 }
-.sb-row:hover { background: var(--sb-hover); color: #fff; }
+.sb-row:hover { background: var(--sb-hover); color: var(--sb-strong); }
 .sb-row:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: -2px; }
-.sb-row[aria-current='page'] { background: var(--sb-active); color: #fff; font-weight: 600; }
+.sb-row[aria-current='page'] { background: var(--sb-active); color: var(--sb-strong); font-weight: 600; }
 .sb-row[aria-current='page']::before {
     content: '';
     position: absolute;
@@ -58,7 +62,7 @@
     border-radius: 2px;
     background: var(--sb-accent);
 }
-.sb-row--open { color: #fff; font-weight: 600; }
+.sb-row--open { color: var(--sb-strong); font-weight: 600; }
 .sb-row--hidden { color: var(--sb-faint); font-style: italic; }
 .sb-icon { width: 16px; height: 16px; flex: none; opacity: 0.85; }
 .sb-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -94,7 +98,7 @@
     text-transform: uppercase;
     cursor: pointer;
 }
-.sb-heading:hover:not(:disabled) { color: #fff; background: var(--sb-hover); }
+.sb-heading:hover:not(:disabled) { color: var(--sb-strong); background: var(--sb-hover); }
 .sb-heading:disabled { cursor: default; }
 .sb-heading:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: -2px; }
 .sb-chevron { width: 12px; height: 12px; flex: none; transition: transform 120ms; }
@@ -105,8 +109,8 @@
 /* The open layer's pages, one level further in. */
 .sb-pages { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 4px 12px; padding-left: 6px; border-left: 1px solid var(--sb-rule); }
 .sb-pages .sb-row { min-height: 28px; font-size: 12.5px; color: var(--sb-muted); }
-.sb-pages .sb-row:hover { color: #fff; }
-.sb-pages .sb-row[aria-current='page'] { color: #fff; }
+.sb-pages .sb-row:hover { color: var(--sb-strong); }
+.sb-pages .sb-row[aria-current='page'] { color: var(--sb-strong); }
 
 .sb-link { color: #7dd3c7; font-size: 12.5px; }
 .sb-note { color: var(--sb-faint); font-size: 12px; font-style: italic; min-height: 28px; }
@@ -131,7 +135,7 @@
     opacity: 0;
 }
 .sb-layer:hover .sb-more, .sb-more:focus-visible, .sb-more[aria-expanded='true'] { opacity: 1; }
-.sb-more:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.sb-more:hover { background: var(--sb-control-hover); color: var(--sb-strong); }
 
 .sb-rule { border: 0; border-top: 1px solid var(--sb-rule); margin: 12px 4px 8px; }
 .sb-footer { margin-top: auto; display: flex; flex-direction: column; gap: 1px; }
@@ -167,7 +171,22 @@
     color: var(--sb-muted);
     cursor: pointer;
 }
-.sb-toggle:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, 0.1); }
-.sb-toggle:disabled { cursor: default; }
+.sb-toggle:hover { color: var(--sb-strong); background: var(--sb-control-hover); }
 .sb-toggle:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: -2px; }
 .sb-toggle[aria-expanded='false'] .sb-chevron { transform: rotate(-90deg); }
+
+/* A folded group, or folded Guided Pathways, that holds the open page: the current page's accent bar
+   on its heading or row, instead of opening it (docs/design/ui-guidelines.md, "Nothing expands on its own"). */
+.sb-heading--holds-page { position: relative; color: var(--sb-strong); }
+.sb-heading--holds-page::before,
+.sb-folding--holds-page > .sb-row::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--sb-accent);
+}
+.sb-folding--holds-page > .sb-row { color: var(--sb-strong); }

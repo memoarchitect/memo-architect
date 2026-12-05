@@ -44,6 +44,8 @@ import { OntologyKindCatalog } from '../lib/ontology-kinds';
 import { viewToPath } from '../view-routes';
 import { useWorkspaceModel, useScopedValidation } from '../store/scoped-model';
 import { ExplorerTechnologyFilter } from './ExplorerTechnologyFilter';
+import { KindTag } from './ui/KindTag';
+import { kindExtensionTag } from '../lib/extensions';
 import { useOpenDomain } from '../lib/open-domain';
 import { operationalLevelLabel } from '../lib/pathways';
 import * as elementColors from '../lib/element-colors';
@@ -822,7 +824,7 @@ export function RecursiveTree({
                                     }}
                                 >
                                     {node.name}
-                                    {node.tag ? <span style={{ color: COLOR.faint, fontWeight: 400, marginLeft: '6px' }} title={`A kind of the ${node.tag} extension`}>{node.tag}</span> : null}
+                                    <KindTag extension={node.tag} />
                                 </span>
                                 <ExplorerCountBadge count={countExplorerRows(node.children)} color={COLOR.muted} />
                             </div>
@@ -1040,11 +1042,6 @@ function subGroupLabel(id: string): string {
         .split(/[_-]/)
         .map(w => w.charAt(0).toUpperCase() + w.slice(1))
         .join(' ');
-}
-
-/** The extension a kind belongs to (`ROS 2` for `RosNode` and the project's own ROS subtypes), if any. */
-export function kindExtensionTag(kind: string, kinds: readonly KindDefinitionDTO[]): string | undefined {
-    return kinds.find(definition => definition.name === kind)?.extension?.label;
 }
 
 export function kindFolderLabel(kind: string, kinds: readonly KindDefinitionDTO[]): string {
@@ -1961,16 +1958,12 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
         [model, shownElements, searchTerm, availableOntologies, kindFilter, explorerMode, membership, workspace, groupBy, packageFolders],
     );
 
-    // The domain the person opened the model on (Architecture, Assurance, ...) is the only group shown, and it is
-    // open; the rest of the tree is one click away.
+    // The domain the person opened the model on (Architecture, Assurance, ...) is the only group shown. It is not
+    // opened for them: nothing in the tree expands on its own (docs/design/ui-guidelines.md).
     const visibleGroups = useMemo(
         () => (explorerDomain ? groupTree.filter(entry => entry.group.id === `domain:${explorerDomain}`) : groupTree),
         [groupTree, explorerDomain],
     );
-    useEffect(() => {
-        if (!explorerDomain) return;
-        setExpanded(current => new Set(current).add(`g:domain:${explorerDomain}`));
-    }, [explorerDomain, groupTree.length]);
 
     // The explorer opens fully collapsed.
     //
@@ -2310,7 +2303,7 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                                                 style={{ color: isUndefinedGroup ? '#B45309' : COLOR.secondary, fontSize: FONT.explorer.kind }}
                                             >
                                                 {kindFolderLabel(kind, model?.registries?.kinds ?? [])}
-                                                {kindExtensionTag(kind, model?.registries?.kinds ?? []) ? <span style={{ color: COLOR.faint, fontWeight: 400, marginLeft: '6px' }} title={`A kind of the ${kindExtensionTag(kind, model?.registries?.kinds ?? [])} extension`}>{kindExtensionTag(kind, model?.registries?.kinds ?? [])}</span> : null}
+                                                <KindTag extension={kindExtensionTag(kind, model?.registries?.kinds ?? [])} />
                                                 {isUndefinedGroup && <span style={{ color: '#F59E0B', marginLeft: '4px' }}>·</span>}
                                             </span>
                                             {/* Context actions expand to the left on hover; the count stays aligned right. */}
@@ -2872,74 +2865,8 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
 
     const selectedDiagramId = activeView.type === 'diagram' ? activeView.diagramId : null;
 
-    // Auto-expand the viewpoint tree to reveal the currently active diagram
-    useEffect(() => {
-        if (!selectedDiagramId || !model) return;
-
-        const diagram = model.diagrams?.find(d => d.id === selectedDiagramId);
-        if (!diagram) return;
-
-        // A feature-specific view lives under its feature viewpoint(s).
-        const owningFeatures = featureVps.filter(fv => fv.diagrams.some(d => d.id === selectedDiagramId));
-        if (owningFeatures.length > 0) {
-            const pkgParts = ((diagram as PackagedDiagram).package ?? '').split('::').filter(Boolean);
-            setExpandedVps(prev => {
-                const next = new Set(prev);
-                for (const fv of owningFeatures) {
-                    const key = `${FEATURE_VP_PREFIX}${fv.featureId}`;
-                    next.add(key);
-                    let path = '';
-                    for (const part of pkgParts) { path = path ? `${path}::${part}` : part; next.add(`vp-pkg:${key}:${path}`); }
-                }
-                return next;
-            });
-            return;
-        }
-
-        const vpId = diagram.viewpointId;
-        const owningVp = vpId ? viewpoints.find(vp => vp.id === vpId) : undefined;
-
-        if (!owningVp) {
-            if (uncategorizedDiagrams.some(d => d.id === selectedDiagramId)) {
-                setExpandedVps(prev => {
-                    if (prev.has(UNCATEGORIZED_ID)) return prev;
-                    const next = new Set(prev);
-                    next.add(UNCATEGORIZED_ID);
-                    return next;
-                });
-            }
-            return;
-        }
-
-        const toExpand: string[] = [];
-        const byId = new Map(viewpoints.map(vp => [vp.id, vp]));
-        let cursor: string | undefined = owningVp.id;
-        const seen = new Set<string>();
-        while (cursor && byId.has(cursor) && !seen.has(cursor)) {
-            seen.add(cursor);
-            toExpand.push(cursor);
-            cursor = byId.get(cursor)!.parentId ?? undefined;
-        }
-
-        const pkg = (diagram as PackagedDiagram).package;
-        if (pkg) {
-            const parts = pkg.split('::').filter(Boolean);
-            let path = '';
-            for (const part of parts) {
-                path = path ? `${path}::${part}` : part;
-                toExpand.push(`vp-pkg:${owningVp.id}:${path}`);
-            }
-        }
-
-        setExpandedVps(prev => {
-            const next = new Set(prev);
-            let changed = false;
-            for (const id of toExpand) {
-                if (!next.has(id)) { next.add(id); changed = true; }
-            }
-            return changed ? next : prev;
-        });
-    }, [selectedDiagramId, model, viewpoints, uncategorizedDiagrams, featureVps]);
+    // The viewpoint tree is not unfolded to reveal the open diagram: nothing in the explorer expands on its own
+    // (docs/design/ui-guidelines.md). The open diagram is marked where it is visible.
 
     // Keep the explorer consistent with the Viewpoints landing page: every
     // unbound view still needs a visible route to open it.

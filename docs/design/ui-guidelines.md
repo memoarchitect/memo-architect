@@ -17,6 +17,7 @@ defect even when each one looks fine on its own.
 |---|---|---|
 | A filter in the Model Explorer | `components/ui/FilterSection.tsx` (`FilterSection`, `FilterRow`, `FilterGroupLabel`) | a new `<details>` block |
 | A count beside a row | `ExplorerCountBadge` (explorer), `.sb-count` (sidebar) | a new pill |
+| An extension's tag beside a kind | `components/ui/KindTag.tsx` | a faint span written by hand |
 | An element in a list | `ElementChip` | name + kind spans written by hand |
 | An element heading | `ElementHeading` | a new heading layout |
 | An element's colour, name, stereotype | `lib/element-colors.ts`, `lib/element-presentation.ts` | a colour table or `el.kind` string formatting |
@@ -34,6 +35,8 @@ Every colour, font size, radius, shadow and transition comes from `src/styles/to
 `FONT`, `RADIUS`, `SHADOW`, `TRANSITION`) or, in the sidebar, from the `--sb-*` custom properties in
 `app-sidebar.css`.
 
+- **No hex literals in a component or its CSS.** The sidebar's colours are `--sb-*` custom
+  properties at the top of `app-sidebar.css`; add one there rather than writing a colour in a rule.
 - **No hex literals in a component.** Today there are over 2,000 of them in `components/` and
   `views/`; do not add one. If a token is missing, add it to `tokens.ts` with a comment saying what it is
   for, then use it.
@@ -57,7 +60,13 @@ its look is `app-sidebar.css`.
 - **Hover-only actions** (a row's `⋯`) appear on the right on hover; they are never the only way to
   reach something.
 - **The current page is marked one way**: the accent bar on the left and the active background
-  (`aria-current="page"`). A group holding the current page cannot be folded.
+  (`aria-current="page"`).
+- **Nothing expands on its own.** A group, section or tree node opens only when the person opens it,
+  and stays as they left it (folds are saved per person). Opening a page, choosing an element,
+  following a link or loading the app never unfolds the sidebar or the explorer to reveal it, and
+  never locks a group open. If the current page is inside a folded group, the group's heading shows it
+  is there (the accent marking on the heading: `.sb-heading--holds-page`, `.sb-folding--holds-page`)
+  instead of opening. A search may open the tree to show its matches: that is the person asking.
 - **A section lists pages, not filters.** A way of narrowing a page (a technology, a system, a kind)
   belongs on that page as a filter, not in the sidebar.
 
@@ -87,7 +96,8 @@ its look is `app-sidebar.css`.
   `<label>` around a checkbox and its text. No click handlers on `div`s.
 - **No nested buttons.** A row with a second action places the second button beside the first
   (absolutely positioned inside a `position: relative` wrapper), as `.sb-folding` and `.sb-layer` do.
-- **Nothing re-fits, re-zooms or scrolls on its own** after an add or a selection.
+- **Nothing re-fits, re-zooms, scrolls or expands on its own** after an add, a selection or a
+  navigation. The person decides what is open.
 
 ## Words
 
