@@ -84,3 +84,7 @@
 .ui-card-caption { font-size: 12px; color: #5c7188; }
 .ui-card-corner { position: absolute; top: 10px; right: 10px; }
 .ui-card--faded .ui-card-title { color: #8ca0b1; }
+
+/* Inside a shelf showing everything: the cards wrap into a grid and nothing scrolls. */
+.ui-rail--all .ui-rail-track { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); overflow: visible; scroll-snap-type: none; }
+.ui-rail--all .ui-rail-track > * { min-width: 0; }

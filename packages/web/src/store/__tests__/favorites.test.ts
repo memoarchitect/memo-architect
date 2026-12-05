@@ -141,3 +141,18 @@ describe('the menu a Model Explorer folder opens', async () => {
         expect(folderMenuTarget('f:needs|Requirement')).toEqual({ type: 'folder', packageName: 'needs' });
     });
 });
+
+describe('dashboard sections in the saved choices', () => {
+    beforeEach(() => { reset(); sendUserPreferencesSave.mockClear(); useModelStore.setState({ foldedSections: [], hiddenSections: [], sectionOrder: [] }); });
+
+    it('reads them back and saves each fold, hide and order', () => {
+        useModelStore.getState().applyUserPreferences({ foldedSections: ['home/model-health'] });
+        useModelStore.getState().setSectionFolded('home/model-health', false);
+        useModelStore.getState().setSectionFolded('team-page/notes', true);
+        useModelStore.getState().setSectionHidden('home/project-notes', true);
+        useModelStore.getState().setSectionOrder(['home/viewpoints', 'home/viewpoints', 'home/model-health']);
+        expect(sendUserPreferencesSave).toHaveBeenLastCalledWith(expect.objectContaining({
+            foldedSections: ['team-page/notes'], hiddenSections: ['home/project-notes'], sectionOrder: ['home/viewpoints', 'home/model-health'],
+        }));
+    });
+});

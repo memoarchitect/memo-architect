@@ -84,3 +84,15 @@ button.hd-stat { cursor: pointer; }
 .hd-members-head strong { color: #0b1e2d; font-weight: 600; }
 .hd-members-head button { border: none; background: none; font: inherit; font-size: 12.5px; color: #0e8f6e; cursor: pointer; }
 .hd-remove { border: none; background: none; font: inherit; font-size: 12px; color: #4a90d9; cursor: pointer; }
+
+/* The Home's title: no numbers under it (they are under Model health). */
+.hd-hero--plain { margin-bottom: 22px; }
+
+/* Model health: coverage beside the method's next step. */
+.hd-health { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 12px; align-items: start; margin-bottom: 14px; }
+.hd-health .hd-coverage, .hd-health-cover > .memo-widget { margin-bottom: 0 !important; }
+.hd-health-cover > .memo-widget > div { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+@media (max-width: 760px) { .hd-health { grid-template-columns: 1fr; } }
+
+/* Jump back in: which rail it shows. */
+.hd-jump-tabs { margin: 0 0 10px; }

@@ -16,6 +16,8 @@ import { Segmented } from '../components/ui/Controls';
 import { useCreateDashboard } from '../store/create-dashboard';
 import { computeExplorerGroupTree, explorerRowCounts } from '../components/ExplorerPanel';
 import { useOpenDomain } from '../lib/open-domain';
+import { NAV_ENTRIES } from '../navigation/nav-sections';
+import { useNavigation } from '../navigation/use-navigation';
 import { FavoritesWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
 import * as elementColors from '../lib/element-colors';
 
@@ -25,7 +27,11 @@ import * as elementColors from '../lib/element-colors';
 // markdown dashboard (id `home`) — built-in unless the project or the user has
 // customized it — and the sections below are its widgets:
 //
-//   {{widget:header}}      project name and date
+//   {{widget:title}}       project name and what it holds, as the page's title
+//   {{widget:header}}      project name and date, with the numbers
+//   {{widget:health}}      the numbers, layer coverage and the method's next step
+//   {{widget:jump-back-in}}  recent views, recent elements and favorites, one at a time
+//   {{widget:feature-dashboards}}  Architect's own pages built from the model (traceability, review, …)
 //   {{widget:stats}}       headline stat cards (elements, relationships, …)
 //   {{widget:coverage}}    CoSMA coverage tiles (risk / requirements / …)
 //   {{widget:next-action}} NextActionPanel (#131)
@@ -454,6 +460,84 @@ function NewDashboardTile() {
     );
 }
 
+/** The model's name as the page's title, and what it holds, without the numbers: the Home shows those under Model health. */
+function TitleWidget() {
+    const { stats } = useDashboardData();
+    const viewpoints = useModelStore(s => s.model?.viewpoints?.filter(vp => !vp.id.startsWith('__')).length ?? 0);
+    if (!stats) return null;
+    return (
+        <div className="memo-widget hd-hero hd-hero--plain">
+            <p className="hd-eyebrow">{greeting()}</p>
+            <h1 className="hd-title">{stats.modelName}</h1>
+            <p className="hd-subtitle">{stats.diagramCount} views across {viewpoints} viewpoints · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+        </div>
+    );
+}
+
+function greeting(): string {
+    const hour = new Date().getHours();
+    return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+/** The numbers, then layer coverage beside the method's next step. */
+function HealthWidget() {
+    const { stats } = useDashboardData();
+    if (!stats) return null;
+    return (
+        <div className="memo-widget">
+            <StatRow />
+            <div className="hd-health">
+                <div className="hd-health-cover"><CoverageWidget /></div>
+                {isFeatureEnabled('guide') && <NextActionPanel stats={stats} />}
+            </div>
+        </div>
+    );
+}
+
+type JumpTab = 'views' | 'elements' | 'favorites';
+const JUMP_TABS: readonly { value: JumpTab; label: string }[] = [
+    { value: 'views', label: 'Recent views' },
+    { value: 'elements', label: 'Recent elements' },
+    { value: 'favorites', label: 'Favorites' },
+];
+
+/** What this person opened last, or starred: one rail at a time, chosen above it. */
+function JumpBackInWidget() {
+    const [tab, setTab] = useState<JumpTab>('views');
+    return (
+        <div className="memo-widget">
+            <div className="hd-jump-tabs"><Segmented label="Show" options={JUMP_TABS} value={tab} onChange={setTab} /></div>
+            {tab === 'views' ? <RecentViewsWidget /> : tab === 'elements' ? <RecentElementsWidget /> : <FavoritesWidget />}
+        </div>
+    );
+}
+
+/** The pages in the navigation that Architect builds from the model, each switched on, as tiles. */
+const FEATURE_PAGES = ['traceability', 'review-dashboard', 'statistics', 'suspect-links', 'interfaces', 'releases', 'change', 'dsm'];
+
+function FeatureDashboardsWidget() {
+    const { openEntry } = useNavigation();
+    const entries = FEATURE_PAGES.map(id => NAV_ENTRIES.find(entry => entry.id === id))
+        .filter((entry): entry is (typeof NAV_ENTRIES)[number] => !!entry && (!entry.feature || isFeatureEnabled(entry.feature)));
+    if (entries.length === 0) return <p className="memo-widget hd-empty"><em>Switch on a feature in Settings to list its pages here.</em></p>;
+    return (
+        <PageTiles label="Feature dashboards">
+            {entries.map(entry => <PageTile key={entry.id} kicker="Feature" title={entry.label} caption={FEATURE_CAPTIONS[entry.id]} onOpen={() => openEntry(entry)} />)}
+        </PageTiles>
+    );
+}
+
+const FEATURE_CAPTIONS: Record<string, string> = {
+    traceability: 'What traces to what',
+    'review-dashboard': 'Ready for a design review?',
+    statistics: 'Counts across the model',
+    'suspect-links': 'Links to check after a change',
+    interfaces: 'Ports and what flows through them',
+    releases: 'What each release recorded',
+    change: 'Projects and their impact',
+    dsm: 'Who depends on whom',
+};
+
 function DiagramsWidget() {
     const { stats } = useDashboardData();
     const setExplorerTab = useModelStore(s => s.setExplorerTab);
@@ -484,7 +568,10 @@ function DiagramsWidget() {
 
 /** Every `{{widget:name}}` a dashboard or document can use. */
 export const DASHBOARD_WIDGETS: Record<string, () => ReactNode> = {
+    title: () => <TitleWidget />,
     header: () => <HeaderWidget />,
+    health: () => <HealthWidget />,
+    'feature-dashboards': () => <FeatureDashboardsWidget />,
     stats: () => <StatsWidget />,
     coverage: () => <CoverageWidget />,
     'next-action': () => <NextActionWidget />,
@@ -499,6 +586,7 @@ export const PERSONAL_WIDGETS: Record<string, () => ReactNode> = {
     favorites: () => <FavoritesWidget />,
     'recent-views': () => <RecentViewsWidget />,
     'recent-elements': () => <RecentElementsWidget />,
+    'jump-back-in': () => <JumpBackInWidget />,
 };
 
 const DASHBOARD_PAGE_WIDGETS = { ...DASHBOARD_WIDGETS, ...PERSONAL_WIDGETS };

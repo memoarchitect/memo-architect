@@ -598,6 +598,14 @@ export interface ModelState {
     /** The sidebar groups this person opened (memo.user.yaml); every other group is folded: nothing opens on its own. */
     openGroups: string[];
     setGroupOpen: (group: string, open: boolean) => void;
+    /** The dashboard sections this person folded, as `<dashboard id>/<section>` (memo.user.yaml); every other one is open. */
+    foldedSections: string[];
+    setSectionFolded: (section: string, folded: boolean) => void;
+    /** The built-in Home's sections this person hid, and the order they put them in, as `home/<section>` (memo.user.yaml). */
+    hiddenSections: string[];
+    setSectionHidden: (section: string, hidden: boolean) => void;
+    sectionOrder: string[];
+    setSectionOrder: (order: string[]) => void;
     /** The experimental features this person switched on in Settings. */
     /** Package folders in the Model Explorer: on by default; off lists elements by kind alone. */
     packageFolders: boolean;
@@ -696,11 +704,15 @@ export function preferencesOf(state: {
     role: string | null; workspace: string | null; explorerSplit: string; features: string[]; featuresOff?: string[]; packageFolders: boolean;
     lastStep: string | null; favorites: FavoriteDTO[]; recentViews: string[]; recentlyVisited: string[];
     hiddenMethodLayers?: string[]; openGroups?: string[];
+    foldedSections?: string[]; hiddenSections?: string[]; sectionOrder?: string[];
     model?: MemoModelDTO | null;
 }): UserPreferencesDTO {
     return {
         ...(state.hiddenMethodLayers?.length ? { hiddenLayers: state.hiddenMethodLayers } : {}),
         ...(state.openGroups?.length ? { openGroups: state.openGroups } : {}),
+        ...(state.foldedSections?.length ? { foldedSections: state.foldedSections } : {}),
+        ...(state.hiddenSections?.length ? { hiddenSections: state.hiddenSections } : {}),
+        ...(state.sectionOrder?.length ? { sectionOrder: state.sectionOrder } : {}),
         ...(state.packageFolders ? {} : { packageFolders: false }),
         ...(state.lastStep ? { lastStep: savedRef(state.model, state.lastStep) } : {}),
         ...(state.features.length > 0 ? { features: state.features } : {}),
@@ -901,6 +913,25 @@ export const useModelStore = create<ModelState>((set, get) => ({
         set({ openGroups: open ? [...current, group] : current.filter(entry => entry !== group) });
         saveChoices(get());
     },
+    foldedSections: [],
+    setSectionFolded: (section, folded) => {
+        const current = get().foldedSections;
+        if (current.includes(section) === folded) return;
+        set({ foldedSections: folded ? [...current, section] : current.filter(entry => entry !== section) });
+        saveChoices(get());
+    },
+    hiddenSections: [],
+    setSectionHidden: (section, hidden) => {
+        const current = get().hiddenSections;
+        if (current.includes(section) === hidden) return;
+        set({ hiddenSections: hidden ? [...current, section] : current.filter(entry => entry !== section) });
+        saveChoices(get());
+    },
+    sectionOrder: [],
+    setSectionOrder: (order) => {
+        set({ sectionOrder: [...new Set(order)] });
+        saveChoices(get());
+    },
     features: [],
     featuresOff: [],
     favorites: [],
@@ -925,6 +956,9 @@ export const useModelStore = create<ModelState>((set, get) => ({
             recentViews: preferences.recentViews ?? [],
             hiddenMethodLayers: preferences.hiddenLayers ?? [],
             openGroups: preferences.openGroups ?? [],
+            foldedSections: preferences.foldedSections ?? [],
+            hiddenSections: preferences.hiddenSections ?? [],
+            sectionOrder: preferences.sectionOrder ?? [],
             preferencesLoaded: true,
             ...savedElements(get().model, {
                 workspace: preferences.workspace ?? null, lastStep: preferences.lastStep ?? null,

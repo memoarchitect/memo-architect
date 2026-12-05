@@ -21,65 +21,71 @@ export { viewpointDashboardId } from './viewpoint-dashboard';
 
 export const HOME_DASHBOARD_ID = 'home';
 
+/** One section of the built-in Home: its `##` heading and what is under it. */
+export interface HomeSection {
+    /** The section's key: its heading as sections.ts reads it, so a fold, a hide and an order name the same thing. */
+    key: string;
+    title: string;
+    body: string;
+}
+
 /**
- * The landing page as shipped. Customizing copies this into a scope.
+ * The built-in Home's sections, in their shipped order. Each is a `##` heading, so the page shows it as a shelf that
+ * folds; a person can hide them and put them in another order (Arrange), which writes this page again.
  *
- * Written text-first: headings, sentences and links are markdown a user can
- * read and change, and widgets are kept to what prose cannot draw.
+ * Written text-first: headings, sentences and links are markdown a user can read and change, and widgets are kept to
+ * what prose cannot draw.
  */
-export const BUILTIN_HOME_MARKDOWN = `---
+export const HOME_SECTIONS: readonly HomeSection[] = [
+    { key: 'model-health', title: 'Model health', body: '{{widget:health}}' },
+    { key: 'jump-back-in', title: 'Jump back in', body: '{{widget:jump-back-in}}' },
+    {
+        key: 'viewpoints', title: 'Viewpoints',
+        body: 'Each viewpoint has its own page: its stakeholders and concerns, its views drawn live, and room for commentary.\n\n{{widget:viewpoint-dashboards}}',
+    },
+    {
+        key: 'feature-dashboards', title: 'Feature dashboards',
+        body: 'The pages Architect builds from the model as it is: traceability, review, statistics and more.\n\n{{widget:feature-dashboards}}',
+    },
+    { key: 'custom-dashboards', title: 'Custom dashboards', body: 'Pages you or the team wrote, with live diagrams.\n\n{{widget:dashboards}}' },
+    {
+        key: 'project-notes', title: 'Project notes',
+        body: '_Use this space for what the numbers above cannot say: the current phase, the next milestone, and who to ask. Select **Customize** to write it._',
+    },
+];
+
+/** How one person arranged the built-in Home: sections hidden, and an order, each as `home/<section key>`. */
+export interface HomeLayout {
+    hidden?: readonly string[];
+    order?: readonly string[];
+}
+
+/** A Home section's key as a preference names it. */
+export function homeSectionRef(key: string): string {
+    return `${HOME_DASHBOARD_ID}/${key}`;
+}
+
+/** The Home's sections in this person's order: the ones they placed first, in their order, then the rest as shipped. */
+export function arrangedHomeSections(layout: HomeLayout = {}): HomeSection[] {
+    const order = (layout.order ?? []).filter(ref => HOME_SECTIONS.some(section => homeSectionRef(section.key) === ref));
+    const placed = order.map(ref => HOME_SECTIONS.find(section => homeSectionRef(section.key) === ref)!);
+    return [...placed, ...HOME_SECTIONS.filter(section => !placed.includes(section))];
+}
+
+/** The built-in Home as this person arranged it. Customizing copies it into a scope. */
+export function homeMarkdown(layout: HomeLayout = {}): string {
+    const hidden = new Set(layout.hidden ?? []);
+    const sections = arrangedHomeSections(layout).filter(section => !hidden.has(homeSectionRef(section.key)));
+    return `---
 title: Home
 ---
-{{widget:header}}
+{{widget:title}}
 
-## Favorites
+${sections.map(section => `## ${section.title}\n\n${section.body}\n`).join('\n')}`;
+}
 
-What you starred: views, viewpoints, elements, folders and packages. Only you see them.
-
-{{widget:favorites}}
-
-## Recent views
-
-{{widget:recent-views}}
-
-## Recent elements
-
-{{widget:recent-elements}}
-
-## Layer coverage
-
-How much of each engineering layer has content. Select a layer to explore it.
-
-{{widget:coverage}}
-
-## Suggested next step
-
-{{widget:next-action}}
-
-## Viewpoint dashboards
-
-Each viewpoint has its own page: its stakeholders and concerns, its views drawn live, and room for commentary.
-
-{{widget:viewpoint-dashboards}}
-
-## Your dashboards
-
-Pages you or the team wrote, with live diagrams.
-
-{{widget:dashboards}}
-
-## Quick links
-
-- [Browse the model](/catalog)
-- [All views](/viewpoints)
-- [Traceability matrix](/traceability)
-- [Design review](/review)
-- [Statistics](/statistics)
-
-## Project notes
-
-_Use this space for what the numbers above cannot say: the current phase, the next milestone, and who to ask. Select **Customize** to write it._
-`;
+/** The landing page as shipped. */
+export const BUILTIN_HOME_MARKDOWN = homeMarkdown();
 
 /** A dashboard that exists without a file, until someone customizes it. */
 export interface BuiltinDashboard {
@@ -90,9 +96,9 @@ export interface BuiltinDashboard {
     viewpointId?: string;
 }
 
-/** Every built-in page for this model: home, and one per viewpoint. */
-export function builtinDashboards(model: MemoModelDTO | null): BuiltinDashboard[] {
-    const home: BuiltinDashboard = { id: HOME_DASHBOARD_ID, title: 'Home', content: BUILTIN_HOME_MARKDOWN };
+/** Every built-in page for this model: home, arranged as this person chose, and one per viewpoint. */
+export function builtinDashboards(model: MemoModelDTO | null, layout?: HomeLayout): BuiltinDashboard[] {
+    const home: BuiltinDashboard = { id: HOME_DASHBOARD_ID, title: 'Home', content: layout ? homeMarkdown(layout) : BUILTIN_HOME_MARKDOWN };
     const viewpoints = (model?.viewpoints ?? []).filter(vp => !vp.id.startsWith('__'));
     return [home, ...viewpoints.map(vp => ({
         id: viewpointDashboardId(vp.id),
@@ -161,9 +167,8 @@ export function resolveDashboard(
             builtin: id === HOME_DASHBOARD_ID || builtins.some(b => b.id === id),
         };
     }
-    const builtin = scope ? undefined : id === HOME_DASHBOARD_ID
-        ? { id, title: 'Home', content: BUILTIN_HOME_MARKDOWN }
-        : builtins.find(b => b.id === id);
+    const builtin = scope ? undefined : builtins.find(b => b.id === id)
+        ?? (id === HOME_DASHBOARD_ID ? { id, title: 'Home', content: BUILTIN_HOME_MARKDOWN } : undefined);
     if (builtin) {
         return { id, scope: 'builtin', title: builtin.title, content: builtin.content, builtin: true };
     }

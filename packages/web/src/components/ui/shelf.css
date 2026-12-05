@@ -1,0 +1,37 @@
+/* Shelves (Shelf.tsx): a page section in a light bordered lane; its header folds it and pages its rail. */
+
+.ui-shelf {
+    margin: 0 0 18px;
+    padding: 14px 18px 4px;
+    border: 1px solid #e4e9ee;
+    border-radius: 20px;
+    background: #fbfcfd;
+}
+.ui-shelf--folded { padding-bottom: 14px; }
+.ui-shelf-head { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.ui-shelf-fold {
+    display: inline-flex; align-items: center; gap: 8px;
+    margin-left: -6px; padding: 4px 8px 4px 6px;
+    border: none; border-radius: 8px; background: transparent; font: inherit; color: #0b1e2d; cursor: pointer;
+}
+.ui-shelf-fold:hover { background: #eef1f4; }
+.ui-shelf-fold:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.ui-shelf-title { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.ui-shelf-note { font-size: 13px; color: #8ca0b1; }
+.ui-shelf-spacer { flex: 1; }
+.ui-shelf-all {
+    padding: 4px 6px; border: none; background: transparent; font: inherit; font-size: 14px; font-weight: 500;
+    color: #0e8f6e; cursor: pointer; border-radius: 6px;
+}
+.ui-shelf-all:hover { color: #0b1e2d; }
+.ui-shelf-pagers { display: inline-flex; gap: 6px; }
+.ui-shelf-pager {
+    width: 30px; height: 30px; border: none; border-radius: 15px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #e9edf1; color: #0b1e2d; cursor: pointer;
+}
+.ui-shelf-pager:hover:not(:disabled) { background: #dce2e8; }
+.ui-shelf-pager:disabled { opacity: 0.35; cursor: default; }
+.ui-shelf-body { margin-top: 12px; }
+/* A description written under the section's heading. */
+.ui-shelf-body > div > p:first-child { font-size: 13px; color: #5c7188; margin: -4px 0 12px; }

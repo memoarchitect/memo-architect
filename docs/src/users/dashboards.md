@@ -8,9 +8,15 @@ through **Open diagram**. Viewing is not restricted — drag to pan, pinch or
 ⌘/Ctrl-scroll to zoom, and the corner controls zoom in, zoom out, fit the whole
 diagram, and go full screen.
 
-Custom dashboards live on the **Dashboard** page, under **Your dashboards**: each is a tile, and the
+Custom dashboards live on the **Dashboard** page, under **Custom dashboards**: each is a tile, and the
 **New dashboard** tile starts one in place (a title, and whether only you or the team sees it). Every
 dashboard is also listed at `/dashboards`.
+
+## Sections
+
+Each `## Heading` of a dashboard is a section in its own light frame. Its chevron folds it; what you
+fold is remembered for you alone (in `memo.user.yaml`), page by page. A section whose cards run past
+the edge shows **Show all**, which lays every card out at once, and ‹ › buttons that page through them.
 
 ## Shared or only me
 
@@ -46,6 +52,12 @@ The landing page is the dashboard with id `home`. Until someone customizes it,
 MEMO Architect shows its built-in page. **Customize** copies that page into a
 file you can edit — only-me by default, or shared for the whole team.
 **Reset to built-in** deletes the file.
+
+The built-in page has these sections: **Model health** (the numbers, layer coverage and the method's
+next step), **Jump back in** (recent views, recent elements or favorites), **Viewpoints**, **Feature
+dashboards** (Architect's own pages built from the model, such as the traceability matrix and design
+review), **Custom dashboards** and **Project notes**. **Arrange** hides sections and puts them in
+another order for you alone; once the Home is customized into a file, change its markdown instead.
 
 ## Viewpoint dashboards
 

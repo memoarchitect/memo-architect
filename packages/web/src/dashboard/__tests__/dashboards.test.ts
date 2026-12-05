@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { DashboardDTO, MemoModelDTO } from '@memoarchitect/tools/browser';
 import {
-    BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, dashboardChoices, dashboardIdFromTitle, viewpointDashboardId, resolveDashboard, uniqueDashboardId,
+    BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, HOME_SECTIONS, homeMarkdown, builtinDashboards, dashboardChoices, dashboardIdFromTitle, viewpointDashboardId, resolveDashboard, uniqueDashboardId,
 } from '../dashboards';
 
 const dto = (over: Partial<DashboardDTO>): DashboardDTO => ({
@@ -61,5 +61,25 @@ describe('the home page', () => {
     it('lists the custom dashboards itself, with no dropdown or extra link to them', () => {
         expect(BUILTIN_HOME_MARKDOWN).toContain('{{widget:dashboards}}');
         expect(BUILTIN_HOME_MARKDOWN).not.toContain('(/dashboards)');
+    });
+});
+
+describe('the built-in Home as a person arranged it', () => {
+    const headings = (markdown: string) => [...markdown.matchAll(/^## (.+)$/gm)].map(match => match[1]);
+
+    it('ships every section in order, each a heading over its widget', () => {
+        expect(headings(BUILTIN_HOME_MARKDOWN)).toEqual(HOME_SECTIONS.map(section => section.title));
+        expect(BUILTIN_HOME_MARKDOWN).toContain('{{widget:feature-dashboards}}');
+        expect(BUILTIN_HOME_MARKDOWN).toContain('{{widget:jump-back-in}}');
+    });
+
+    it('leaves out the hidden sections and puts the placed ones first', () => {
+        const markdown = homeMarkdown({ hidden: ['home/project-notes'], order: ['home/viewpoints', 'home/model-health', 'home/gone'] });
+        expect(headings(markdown)).toEqual(['Viewpoints', 'Model health', 'Jump back in', 'Feature dashboards', 'Custom dashboards']);
+    });
+
+    it('is the page the Home resolves to', () => {
+        const builtins = builtinDashboards(null, { hidden: ['home/model-health'] });
+        expect(resolveDashboard([], HOME_DASHBOARD_ID, undefined, builtins)?.content).not.toContain('## Model health');
     });
 });

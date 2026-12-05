@@ -8,20 +8,26 @@
 // The home dashboard (`/`) is this page for id `home`, which falls back to a
 // built-in page until someone customizes it.
 //
+// Each `##` section is a shelf that folds; what a person folds is kept per page in
+// memo.user.yaml. On the built-in Home, Arrange hides sections and puts them in
+// another order for this person alone.
+//
 // Design: plans/memo-custom-dashboards.md.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { confirmDialog } from '../components/AppDialogs';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DashboardScope } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { saveDashboard, deleteDashboard, moveDashboard } from '../store/ws-client';
 import { renderDashboardHtml } from '../dhf/document-renderer';
 import { documentThemeCss } from '../dhf/document-theme';
-import { MemoMarkdownView, type WidgetRegistry } from '../components/memo-markdown/MemoMarkdownView';
+import { MemoMarkdownView, type SectionFolds, type WidgetRegistry } from '../components/memo-markdown/MemoMarkdownView';
+import { Sheet, SheetList, SheetRow, Switch } from '../components/ui/Sheet';
+import { ToolButton } from '../components/ui/Controls';
 import {
-    HOME_DASHBOARD_ID, SCOPE_HINT, SCOPE_LABEL, builtinDashboards, resolveDashboard, viewFor,
+    HOME_DASHBOARD_ID, SCOPE_HINT, SCOPE_LABEL, arrangedHomeSections, builtinDashboards, homeSectionRef, resolveDashboard, viewFor,
     type ResolvedDashboard, type ResolvedScope,
 } from '../dashboard/dashboards';
 
@@ -31,6 +37,7 @@ const PAGE_BACKGROUND = '#F3F5F8';
 const DASHBOARD_CSS = `
 .memo-doc.memo-dashboard{max-width:1040px;margin:0 auto}
 .memo-doc.memo-dashboard h2{font-size:19px;font-weight:700;letter-spacing:-0.01em;color:#0b1e2d;border:none;padding:0;margin:30px 0 4px}
+.memo-doc.memo-dashboard .ui-shelf-title{font-size:18px}
 .memo-doc.memo-dashboard h2 + p{font-size:13px;color:#5c7188;margin:0 0 12px}
 .memo-doc .memo-widget h1,.memo-doc .memo-widget h2{border:none;padding:0}
 .memo-doc .memo-embed-note{font-size:12px;color:#9CA3AF;padding:12px}
@@ -83,7 +90,20 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
     const dhfSettings = useModelStore(s => s.dhfSettings);
     const setActiveView = useModelStore(s => s.setActiveView);
 
-    const builtins = useMemo(() => builtinDashboards(model), [model]);
+    const hiddenSections = useModelStore(s => s.hiddenSections);
+    const sectionOrder = useModelStore(s => s.sectionOrder);
+    const foldedSections = useModelStore(s => s.foldedSections);
+    const setSectionFolded = useModelStore(s => s.setSectionFolded);
+    const builtins = useMemo(
+        () => builtinDashboards(model, { hidden: hiddenSections, order: sectionOrder }),
+        [model, hiddenSections, sectionOrder],
+    );
+    const folds = useMemo<SectionFolds>(() => ({
+        isOpen: key => !foldedSections.includes(`${dashboardId}/${key}`),
+        toggle: key => setSectionFolded(`${dashboardId}/${key}`, !foldedSections.includes(`${dashboardId}/${key}`)),
+    }), [dashboardId, foldedSections, setSectionFolded]);
+    const [arranging, setArranging] = useState(false);
+    const closeArrange = useCallback(() => setArranging(false), []);
     const resolved = useMemo(
         () => resolveDashboard(dashboards, dashboardId, scope, builtins),
         [dashboards, dashboardId, scope, builtins],
@@ -156,6 +176,7 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
                 targetScope={targetScope}
                 onTargetScope={setTargetScope}
                 onEdit={startEdit}
+                onArrange={resolved.scope === 'builtin' && dashboardId === HOME_DASHBOARD_ID ? () => setArranging(true) : undefined}
                 onSave={save}
                 onCancel={() => { setEditing(false); setError(null); }}
                 onAll={() => setActiveView({ type: 'dashboards' })}
@@ -191,10 +212,51 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
                 )}
                 <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '28px 40px' }}>
                     <style>{css}</style>
-                    <MemoMarkdownView className="memo-doc memo-dashboard hd" html={html} model={model} widgets={widgets} />
+                    <MemoMarkdownView className="memo-doc memo-dashboard hd" html={html} model={model} widgets={widgets} sections={folds} />
                 </div>
             </div>
+            {arranging && <ArrangeHomeSheet onClose={closeArrange} onEdit={() => { setArranging(false); startEdit(); }} />}
         </div>
+    );
+}
+
+/** The built-in Home's sections, each with a switch to show it and arrows to move it: this person's own layout. */
+function ArrangeHomeSheet({ onClose, onEdit }: { onClose: () => void; onEdit: () => void }) {
+    const hidden = useModelStore(s => s.hiddenSections);
+    const order = useModelStore(s => s.sectionOrder);
+    const setHidden = useModelStore(s => s.setSectionHidden);
+    const setOrder = useModelStore(s => s.setSectionOrder);
+    const sections = arrangedHomeSections({ order });
+    const move = (index: number, by: -1 | 1) => {
+        const refs = sections.map(section => homeSectionRef(section.key));
+        const to = index + by;
+        if (to < 0 || to >= refs.length) return;
+        [refs[index], refs[to]] = [refs[to], refs[index]];
+        setOrder(refs);
+    };
+    return (
+        <Sheet title="Arrange Home" note="Choose which sections the Home shows, and in what order. Only you see this layout." onClose={onClose}>
+            <SheetList>
+                {sections.map((section, index) => {
+                    const ref = homeSectionRef(section.key);
+                    return (
+                        <SheetRow key={section.key}>
+                            <ToolButton label={`Move ${section.title} up`} onClick={() => move(index, -1)}>
+                                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 10l4-4 4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                            </ToolButton>
+                            <ToolButton label={`Move ${section.title} down`} onClick={() => move(index, 1)}>
+                                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                            </ToolButton>
+                            <span style={{ flex: 1, fontSize: 14, fontWeight: 500, color: '#0B1E2D' }}>{section.title}</span>
+                            <Switch label={`Show ${section.title}`} on={!hidden.includes(ref)} onChange={on => setHidden(ref, !on)} />
+                        </SheetRow>
+                    );
+                })}
+            </SheetList>
+            <button type="button" onClick={onEdit} style={{ alignSelf: 'flex-start', border: 'none', background: 'none', padding: 0, font: 'inherit', fontSize: 13, fontWeight: 500, color: '#0E8F6E', cursor: 'pointer' }}>
+                Edit the page as markdown instead
+            </button>
+        </Sheet>
     );
 }
 
@@ -212,7 +274,7 @@ function CenteredNote({ children }: { children: React.ReactNode }) {
 
 function DashboardToolbar({
     resolved, editing, busy, targetScope, onTargetScope,
-    onEdit, onSave, onCancel, onAll, onMove, onDelete,
+    onEdit, onArrange, onSave, onCancel, onAll, onMove, onDelete,
 }: {
     resolved: ResolvedDashboard;
     editing: boolean;
@@ -220,6 +282,8 @@ function DashboardToolbar({
     targetScope: DashboardScope;
     onTargetScope: (scope: DashboardScope) => void;
     onEdit: (into?: DashboardScope) => void;
+    /** Set on the built-in Home: open the sheet that hides and orders its sections. */
+    onArrange?: () => void;
     onSave: () => void;
     onCancel: () => void;
     onAll: () => void;
@@ -273,9 +337,12 @@ function DashboardToolbar({
                     <ToolbarButton primary onClick={onSave} disabled={busy} title="Save (⌘S)">{busy ? 'Saving…' : 'Save'}</ToolbarButton>
                 </>
             ) : resolved.scope === 'builtin' ? (
-                <ToolbarButton primary onClick={() => onEdit()} title="Copy the generated page into a file you can edit">
-                    Customize
-                </ToolbarButton>
+                <>
+                    {onArrange && <ToolbarButton onClick={onArrange} title="Hide sections and put them in your order">Arrange</ToolbarButton>}
+                    <ToolbarButton primary onClick={() => onEdit()} title="Copy the generated page into a file you can edit">
+                        Customize
+                    </ToolbarButton>
+                </>
             ) : (
                 <>
                     {other && (
@@ -347,7 +414,7 @@ function MarkdownEditor({ value, onChange, onSave }: {
                     style={{ fontSize: '12px', padding: '4px 6px', borderRadius: 6, border: '1px solid #D8E0E4', background: '#FFFFFF' }}
                 >
                     <option value="">Insert widget…</option>
-                    {['header', 'stats', 'coverage', 'next-action', 'viewpoint-dashboards', 'dashboards', 'diagrams'].map(w => <option key={w} value={w}>{w}</option>)}
+                    {['title', 'header', 'stats', 'health', 'coverage', 'next-action', 'jump-back-in', 'favorites', 'recent-views', 'recent-elements', 'viewpoint-dashboards', 'feature-dashboards', 'dashboards', 'diagrams'].map(w => <option key={w} value={w}>{w}</option>)}
                 </select>
                 <span style={{ flex: 1 }} />
                 <span style={{ fontSize: '11px', color: '#94A3B8' }}>Markdown · preview is live</span>

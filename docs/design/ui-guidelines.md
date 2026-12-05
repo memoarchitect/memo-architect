@@ -29,6 +29,8 @@ defect even when each one looks fine on its own.
 | An icon button in a panel's toolbar | `ToolButton` in `components/ui/Controls.tsx` (`pressed` for a switch) | a boxed button styled inline |
 | A choice of two to four (domains, scopes) | `Segmented` in `components/ui/Controls.tsx` | a row of pill buttons |
 | A row of things to open (favorites, recents, dashboards) | `Rail` and `RailCard` in `components/ui/Rail.tsx` (sideways, snapping, arrows at the edges) | a stacked list or a wrapping grid of cards |
+| A section of a page that folds (each `##` of a dashboard) | `Shelf` in `components/ui/Shelf.tsx`: a light bordered lane, chevron and title, and for a rail inside it "Show all" (a grid) and ‹ › paging | a heading with a rail under it and nothing to fold, page or expand |
+| Choices that slide in over the page (Arrange Home) | `Sheet`, `SheetList`, `SheetRow` and `Switch` in `components/ui/Sheet.tsx` | a modal dialog or a dropdown of checkboxes |
 | A dashboard number, list or card | the `.hd-*` classes in `views/home-dashboard.css` | inline colours and borders; dark blocks in the page body |
 | A sidebar icon | `SidebarIcon` (`components/sidebar-icons.tsx`) | an emoji or inline SVG |
 
@@ -75,6 +77,9 @@ its look is `app-sidebar.css`.
   never locks a group open. If the current page is inside a folded group, the group's heading shows it
   is there (the accent marking on the heading: `.sb-heading--holds-page`, `.sb-folding--holds-page`)
   instead of opening. A search may open the tree to show its matches: that is the person asking.
+  A dashboard's sections are the one exception to starting folded: a dashboard is a page to read, so
+  its sections start open and the ones a person folds are saved (`foldedSections`, per page). They
+  still never open on their own once folded.
 - **A section lists pages, not filters.** A way of narrowing a page (a technology, a system, a kind)
   belongs on that page as a filter, not in the sidebar.
 

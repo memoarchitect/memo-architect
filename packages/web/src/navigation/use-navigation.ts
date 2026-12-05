@@ -1,7 +1,7 @@
 // ─── Opening a page from the navigation ──────────────────────────────────────
 //
 // The one way a navigation entry is opened, and the one test of which entry is
-// the current page. The sidebar uses it; nothing else opens a NAV_ENTRIES item.
+// the current page. The sidebar and the Home's feature dashboards use it; nothing else opens a NAV_ENTRIES item.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useNavigate } from 'react-router-dom';
