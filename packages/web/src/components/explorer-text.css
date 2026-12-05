@@ -1,0 +1,13 @@
+/* ExplorerTextMode.tsx: long names in an explorer, over the rows' own clipping (`truncate`, or an inline ellipsis). */
+.ex-text--wrap .truncate,
+.ex-text--wrap [style*="text-overflow"] {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    overflow-wrap: break-word;
+}
+.ex-text--fit .truncate,
+.ex-text--fit [style*="text-overflow"] {
+    overflow: visible !important;
+    text-overflow: clip !important;
+}

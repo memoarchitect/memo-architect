@@ -47,6 +47,7 @@ import { ExplorerTechnologyFilter } from './ExplorerTechnologyFilter';
 import { KindTag } from './ui/KindTag';
 import { ChevronIcon } from './ui/ChevronIcon';
 import { ExplorerFolderRow, FolderIcon } from './ExplorerFolderRow';
+import { ExplorerTextModeButton, explorerTextClass, useExplorerTextMode } from './ExplorerTextMode';
 import { SearchField, Segmented, ToolButton } from './ui/Controls';
 import { FilterEmpty, FilterRow, FilterSection } from './ui/FilterSection';
 import { kindExtensionTag } from '../lib/extensions';
@@ -3683,6 +3684,7 @@ export function ExplorerPanel() {
         : activeMode === 'scenario' ? 'scenario'
         : 'catalog';
     const explorerLabel = placeOf({ type: 'welcome' }, content)?.label ?? 'Model Explorer';
+    const [textMode, nextTextMode] = useExplorerTextMode();
     // `preferredWidth` is what the user asked for and what we persist; `sidebarWidth`
     // is what fits on screen today. Keeping them apart means shrinking the window
     // (or a transient zero-width one) narrows the panel without losing the preference.
@@ -3776,9 +3778,11 @@ export function ExplorerPanel() {
 
     return (
         <div
-            className="flex flex-col overflow-hidden flex-shrink-0"
+            className={`flex flex-col overflow-hidden flex-shrink-0 ${explorerTextClass(textMode)}`}
             style={{
-                position: 'relative', width: `${sidebarWidth}px`,
+                // Fit: as wide as the longest name, from the width the person set up to the panel's widest.
+                position: 'relative', width: textMode === 'fit' ? 'max-content' : `${sidebarWidth}px`,
+                ...(textMode === 'fit' ? { minWidth: sidebarWidth, maxWidth: maxWidth } : {}),
                 background: COLOR.surface, borderRight: `1px solid ${COLOR.border}`,
             }}
         >
@@ -3786,11 +3790,14 @@ export function ExplorerPanel() {
             <div className="flex items-center justify-between" style={{ padding: '14px 10px 6px 16px', flexShrink: 0 }}>
                 {/* The panel's title in a dashboard section's style (shelf.css `.ui-shelf-title`). */}
                 <span style={{ fontSize: 18, fontWeight: 650, letterSpacing: '-0.01em', color: COLOR.primary }}>{explorerLabel}</span>
+                <span className="flex items-center" style={{ gap: 2 }}>
+                <ExplorerTextModeButton mode={textMode} onNext={nextTextMode} />
                 <ToolButton label={`Collapse ${explorerLabel}`} onClick={toggleSidebar}>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                         <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                 </ToolButton>
+                </span>
             </div>
 
             {/* Diagrams that conform to a viewpoint keep their viewpoint tree
