@@ -94,9 +94,11 @@ its look is `app-sidebar.css`.
 - **One name for one place.** The side panel's title and the page's name bar both read `placeOf`
   (navigation/nav-sections.ts), which names the place as the menu does: Use Cases stays Use Cases when
   a use case opens from it. Never write a place's name in a component; add or rename the menu entry.
-- **One rule for one list.** Use-case work shows for the chosen system by `inWorkScope`
-  (lib/workspace-scope.ts): clinical work always, the rest when the system holds it. Every page that
-  lists use cases, workflows or scenarios uses it, so they agree.
+- **The model sends view data; the page draws it.** What a page lists, how it nests, its groups,
+  labels and counts come from a model-layer function that reads the ontology and returns the page's
+  data in an agreed shape (memo-tools `useCaseListView` for the Use Cases explorer, `operationalTree`
+  for Guided Pathways' use-case tree). A component never filters, classifies, nests or names on its
+  own; when it needs something new, add it to the model layer with a test and draw the result.
 - **☰ belongs to the menu, not the top bar.** It tops the strip and opens the menu; in the same place
   it heads the open menu as a "Menu" row that puts it away. One button, one spot, opens and closes.
 - **The brand is on the left of the top bar:** the logo and name (both go home), then the version

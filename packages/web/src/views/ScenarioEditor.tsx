@@ -1,6 +1,3 @@
-import { useScopedModel } from '../store/scoped-model';
-import { groupUseCases } from '../lib/use-case-groups';
-import { inWorkScope } from '../lib/workspace-scope';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useModelStore, getRelationshipsForElement } from '../store/model-store';
@@ -12,7 +9,7 @@ import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { ExplorerCountBadge } from '../components/ExplorerCountBadge';
 import { MemoBrandMark } from '../components/MemoBrandMark';
 import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
-import { relationshipsOfType } from '@memoarchitect/tools/browser';
+import { useCaseListView } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 
@@ -98,8 +95,6 @@ function serializeSteps(steps: ScenarioStep[]): string {
 
 export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolean }) {
     const model = useModelStore(s => s.model);
-    const full = model;
-    const scoped = useScopedModel();
     const createRelationship = useModelStore(s => s.createRelationship);
     const inspectElement = useModelStore(s => s.inspectElement);
     const setActiveView = useModelStore(s => s.setActiveView);
@@ -114,87 +109,13 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
     const [focusKey, setFocusKey] = useState('');
     const [searchParams, setSearchParams] = useSearchParams();
 
-    const scenarioTree = useMemo(() => {
-        // The listing follows the system the person chose as Guided Pathways does (inWorkScope): clinical work
-        // always, the rest when the system holds it. Links are read in the whole model, so clinical work keeps its
-        // workflows; the editors below keep the whole model too.
-        if (!scoped || !full) return [];
-        const model = full;
-        const shown = (element: MemoElement) => inWorkScope(full, scoped, element.id);
-        const elements = Object.values(model.elements).filter(shown);
-        const byId = model.elements;
-        const byType = (...types: string[]) => relationshipsOfType(model, ...types);
-        const rawUseCases = elements.filter(e => e.kind.endsWith('UseCase'));
-        const useCaseIds = new Set(rawUseCases.map(useCase => useCase.id));
-        // Clinical use cases first, the operational use cases they include nested under them, then the rest
-        // under the system that holds them (lib/use-case-groups.ts). `include` lowers to an `includesStep`
-        // relationship in the builder, not `Includes`, which the ontology never declared.
-        const grouped = groupUseCases(
-            [...useCaseIds],
-            byType('includesStep'),
-            model.workspaceMembership,
-            id => byId[id]?.name ?? id,
-            id => model.operationalLevels?.[id],
-            level => operationalLevelLabel(useModelStore.getState().guide, level),
-        );
-        const useCases = grouped.flatMap(group => group.entries.map((entry, index) => ({
-            element: byId[entry.id], depth: entry.depth, group, firstInGroup: index === 0,
-        }))).filter((row): row is typeof row & { element: MemoElement } => Boolean(row.element));
-        const matchesSearch = (el: MemoElement) => !searchTerm
-            || el.name.toLowerCase().includes(searchTerm.toLowerCase())
-            || el.kind.toLowerCase().includes(searchTerm.toLowerCase());
-
-        return useCases
-            .map(({ element: useCase, depth, group, firstInGroup }) => {
-                // The operational chain is two hops: RealizesUseCase from a workflow
-                // to the use case it serves, and the scenario nested in the workflow
-                // (the ontology removed a `HasScenario` relation for that). A
-                // scenario reaches its use case THROUGH its workflow. There is no
-                // scenario-to-use-case relation, because a scenario is a path
-                // through a body of work and not a second statement of the goal.
-                //
-                // This read used to be `Supports` / `supportsUseCase`, plus
-                // `parentUseCase` and `parentWorkflow` attributes on the scenario,
-                // plus a direct `scenarioRealizesUseCase`. The ontology declares
-                // none of those four: not the relations (memo_workflows.sysml has
-                // RealizesUseCase) and not
-                // the attributes (OperativeScenario has no parent refs — its own
-                // comment says the workflow expresses the relationship). So the
-                // view asked for a vocabulary that never existed and every model
-                // read as "No workflows".
-                const workflowElements = [...new Map(byType('RealizesUseCase')
-                    .filter(r => r.targetId === useCase.id)
-                    .map(r => byId[r.sourceId])
-                    .filter((el): el is MemoElement => Boolean(el) && shown(el!))
-                    .map(workflow => [workflow.id, workflow] as const)).values()];
-                // A workflow owns its scenarios by nesting them, so each scenario can
-                // own the operative actions on its path. A workflow is the analysis of
-                // a body of work, a part, so the builder records it as the scenario's
-                // `owner`; one written as an action is its `parentAction`.
-                const scenariosOfWorkflow = (workflow: MemoElement) => elements.filter(
-                    candidate => candidate.kind.endsWith('Scenario') && (candidate.owner ?? candidate.parentAction) === workflow.id);
-                // Nominal first: the expected path is what a reader needs before
-                // the exceptions, and ScenarioKind defaults to nominal when unset.
-                const nominalFirst = (a: MemoElement, b: MemoElement) => {
-                    const rank = (el: MemoElement) => (el.attributes.scenarioKind ?? 'nominal') === 'nominal' ? 0 : 1;
-                    return rank(a) - rank(b) || a.name.localeCompare(b.name);
-                };
-                const workflows = workflowElements.map(workflow => ({
-                    workflow,
-                    scenarios: scenariosOfWorkflow(workflow).sort(nominalFirst).map(scenario => ({
-                        scenario,
-                        // MEMO diagrams are linked to a scenario by an explicit
-                        // authored `scenario` reference. Do not infer a link
-                        // from selected elements or matching names.
-                        views: (model.diagrams ?? []).filter(d => d.scenarioIds?.includes(scenario.id)),
-                    })),
-                }));
-                return { useCase, workflows, depth, group, firstInGroup };
-            })
-            .filter(branch => matchesSearch(branch.useCase)
-                || branch.workflows.some(({ workflow, scenarios }) => matchesSearch(workflow)
-                    || scenarios.some(({ scenario }) => matchesSearch(scenario))));
-    }, [full, scoped, searchTerm]);
+    // The list is the model layer's view data (memo-tools useCaseListView): which use cases, grouped, nested, with
+    // their workflows, scenarios and views. This page draws it and decides nothing.
+    const guide = useModelStore(s => s.guide);
+    const workspace = useModelStore(s => s.workspace);
+    const scenarioTree = useMemo(() => model ? useCaseListView(model, {
+        workspace, search: searchTerm, levelLabel: level => operationalLevelLabel(guide, level),
+    }) : [], [model, workspace, searchTerm, guide]);
 
     const selectedElement = selectedElementId && model ? model.elements[selectedElementId] : null;
     const rels = useMemo(() => getRelationshipsForElement(model, selectedElementId || ''), [model, selectedElementId]);
@@ -420,12 +341,11 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                             ancestors.push({ depth: row.depth, expanded: (start >= 0 && row.depth === 0) || expandedGroups.has(`use-case:${row.group.id}:${row.useCase.id}`) });
                             return { ...row, hidden };
                         });
-                    })().filter(row => !row.hidden).map(({ useCase, workflows, depth, group, firstInGroup }) => {
+                    })().filter(row => !row.hidden).map(({ useCase, workflows, depth, group, firstInGroup, scenarioCount: useCaseCount }) => {
                         // An operational use case a procedure does not include may be listed under each
                         // system that holds it, so its expand key carries the group too.
                         const useCaseKey = `use-case:${group.id}:${useCase.id}`;
                         const isExpanded = expandedGroups.has(useCaseKey);
-                        const useCaseCount = workflows.reduce((total, { scenarios }) => total + scenarios.length, 0);
                         return (
                             <div key={useCaseKey} className="mb-0.5">
                                 {firstInGroup && group.label && (

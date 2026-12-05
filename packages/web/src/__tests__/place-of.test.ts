@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
 import { placeOf } from '../navigation/nav-sections';
-import { inWorkScope } from '../lib/workspace-scope';
 
 describe('placeOf: the menu names the place a page is in', () => {
     it("keeps the mode's name on an element opened from it", () => {
@@ -16,15 +14,5 @@ describe('placeOf: the menu names the place a page is in', () => {
     it('names a page by its own entry, and a sub-page by the entry it belongs to', () => {
         expect(placeOf({ type: 'interfaces' }, 'catalog')?.label).toBe('Interfaces');
         expect(placeOf({ type: 'dhf-document' } as never, 'dhf')?.label).toBe('Documents');
-    });
-});
-
-describe('inWorkScope: clinical work shows for every system', () => {
-    const element = (id: string) => ({ id, name: id, kind: 'UseCase', attributes: {} });
-    const full = { elements: { clinical: element('clinical'), mine: element('mine'), other: element('other') },
-        relationships: [], operationalLevels: { clinical: 'clinical', mine: 'operational', other: 'operational' } } as unknown as MemoModelDTO;
-    const scoped = { ...full, elements: { mine: full.elements.mine } } as MemoModelDTO;
-    it("shows clinical work and the system's own, not another system's", () => {
-        expect(['clinical', 'mine', 'other'].filter(id => inWorkScope(full, scoped, id))).toEqual(['clinical', 'mine']);
     });
 });

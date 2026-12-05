@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { diagramUrl } from '../router';
 import { actionMembers, useCaseMembers } from '../lib/operational-presentation';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { canonicalFunctionId, functionalCatalog, functionalFlowsInScope, functionalFlowSteps, includedUseCases, operationalCatalog, operationalChildren, operationalConforms, operationalWorkLevel, workflowCases, wouldIncludeCycle, type MemoModelDTO, type OperationalWriteContext, type OperationalWorkLevel } from '@memoarchitect/tools/browser';
+import { canonicalFunctionId, functionalCatalog, functionalFlowsInScope, functionalFlowSteps, includedUseCases, operationalCatalog, operationalChildren, operationalConforms, operationalTree, operationalWorkLevel, workflowCases, wouldIncludeCycle, type MemoModelDTO, type OperationalWriteContext, type OperationalWorkLevel } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { operationalHome, writeOperational } from '../lib/operational-authoring';
 import { diagramTypeFor, kindsOfLayer, type GuideLayer } from '../lib/pathways';
@@ -70,36 +70,15 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     const taskScope = level === 'operational' ? workspace : null;
     const useCases = useMemo(() => task ? operationalCatalog(model, task.subjectKind, taskScope) : [], [model, task, taskScope]);
     const workflows = useMemo(() => operationalCatalog(model, task?.workflowKind ?? 'Workflow', taskScope), [model, task?.workflowKind, taskScope]);
-    const allWorkflows = useMemo(() => operationalCatalog(model, 'Workflow'), [model]);
     const scenarios = useMemo(() => operationalCatalog(model, task?.scenarioKind ?? 'OperativeScenario', taskScope).filter(scenario => operationalWorkLevel(model, scenario.id) === level), [model, task?.scenarioKind, taskScope, level]);
     const typed = category === 'case' ? useCases : category === 'workflow' ? workflows : scenarios;
     const typeLabel = category === 'case' ? 'use cases' : category === 'workflow' ? 'workflows' : 'scenarios';
     // The level words are the method's: each work task carries its level and its label.
     const levelName = (at?: OperationalWorkLevel) => tasks.find(item => item.level === at)?.label ?? at ?? 'Unclassified';
     const levelLabel = levelName(level);
-    const hierarchy = useMemo(() => {
-        const children = new Map<string, string[]>();
-        const owned = new Map<string, Element[]>();
-        for (const element of Object.values(model.elements)) { const owner = element.owner ?? element.parentAction; if (owner) { if (!owned.has(owner)) owned.set(owner, []); owned.get(owner)!.push(element); } }
-        for (const element of Object.values(model.elements)) {
-            let ids: string[] = [];
-            if (operationalConforms(model, element.id, 'UseCase')) ids = [...includedUseCases(model, element.id).map(child => child.id), ...allWorkflows.filter(workflow => workflowCases(model, workflow.id).includes(element.id)).map(workflow => workflow.id)];
-            else if (operationalConforms(model, element.id, 'Workflow')) ids = (owned.get(element.id) ?? []).filter(child => operationalConforms(model, child.id, 'OperativeScenario')).map(child => child.id);
-            else if (element.construct === 'action') ids = (owned.get(element.id) ?? []).filter(child => child.construct === 'action' && !/Fork|Join|Decision|Merge|InitialNode|FinalNode/.test(child.kind)).map(child => child.id);
-            if (operationalWorkLevel(model, element.id) === 'clinical') ids.push(...model.relationships.filter(edge => edge.type === 'realizes' && edge.targetId === element.id && operationalWorkLevel(model, edge.sourceId) === 'operational'
-                && ['UseCase', 'Workflow', 'OperativeScenario', 'OperativeAction'].some(kind => operationalConforms(model, element.id, kind) && operationalConforms(model, edge.sourceId, kind))).map(edge => edge.sourceId));
-            children.set(element.id, [...new Set(ids)]);
-        }
-        const own = new Set(useCases.map(useCase => useCase.id));
-        const included = new Set(useCases.flatMap(useCase => includedUseCases(model, useCase.id).filter(child => own.has(child.id)).map(child => child.id)));
-        const roots = useCases.filter(useCase => !included.has(useCase.id)).map(useCase => useCase.id);
-        if (!roots.length && useCases.length) roots.push(...own);
-        const unlinked = workflows.filter(workflow => !workflowCases(model, workflow.id).length).map(workflow => workflow.id);
-        const unplaced = operationalCatalog(model, 'OperativeScenario', taskScope).filter(scenario => !operationalConforms(model, scenario.owner ?? scenario.parentAction ?? '', 'Workflow')).filter(scenario => !operationalWorkLevel(model, scenario.id) || operationalWorkLevel(model, scenario.id) === level).map(scenario => scenario.id);
-        const visible = new Set<string>(); const queue = [...roots, ...unlinked, ...unplaced];
-        while (queue.length) { const id = queue.pop()!; if (visible.has(id)) continue; visible.add(id); queue.push(...children.get(id) ?? []); }
-        return { children, roots, unlinked, unplaced, visible };
-    }, [model, allWorkflows, useCases, workflows, taskScope, level]);
+    // The tree is the model layer's (memo-tools operationalTree), the one the Use Cases explorer lists too.
+    const hierarchy = useMemo(() => operationalTree(model, { level, workspace, kinds: task ?? {} }),
+        [model, level, workspace, task]);
     const selected = selectedId && hierarchy.visible.has(selectedId) ? model.elements[selectedId] : undefined;
     const selectedRole = selected ? role(selected.id) : undefined;
     const ownSelection = !!selected && (level === 'clinical' || !!workspace && !!model.workspaceMembership?.membership[selected.id]?.includes(workspace));
