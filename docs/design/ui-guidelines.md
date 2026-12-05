@@ -89,6 +89,10 @@ its look is `app-sidebar.css`.
   (components/side-panel.ts) while the panel is shown; nothing else tells the sidebar it is there.
 - **A menu put away is never gone.** It leaves a slim strip of icons on the left: one per page of Home,
   the Model Explorer and Views, each named on hover, ☰ for the whole menu, Settings and Help at the foot.
+- **The frame runs from the top bar down.** The menu strip and a side panel start right under the top
+  bar; the page's name bar heads the page only, never the strip or the panel.
+- **One name for one place.** A side panel takes the name of the menu entry that opened it (Use Cases,
+  UI Screens, Viewpoints, Documents); only the model tree on other pages is the Model Explorer.
 - **☰ belongs to the menu, not the top bar.** It tops the strip and opens the menu; in the same place
   it heads the open menu as a "Menu" row that puts it away. One button, one spot, opens and closes.
 - **The brand is on the left of the top bar:** the logo and name (both go home), then the version

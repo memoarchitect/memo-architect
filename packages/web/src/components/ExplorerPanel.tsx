@@ -52,6 +52,7 @@ import { kindExtensionTag } from '../lib/extensions';
 import { useOpenDomain } from '../lib/open-domain';
 import { operationalLevelLabel } from '../lib/pathways';
 import * as elementColors from '../lib/element-colors';
+import { NAV_ENTRIES, VIEW_OF_MODE } from '../navigation/nav-sections';
 
 const ScenarioExplorer = lazy(() => import('../views/ScenarioEditor').then(module => ({ default: module.ScenarioEditor })));
 
@@ -3705,7 +3706,12 @@ export function ExplorerPanel() {
     // opened by its address, or from another section, has no mode set, and showed the model tree.
     const documentsOpen = activeMode === 'dhf' || activeView.type === 'dhf-dashboard' || activeView.type === 'dhf-document'
         || activeView.type === 'dhf-dashboard-legacy';
-    const explorerLabel = viewpointDiagram || activeMode === 'diagram' ? 'Viewpoints' : documentsOpen ? 'Documents' : 'Model Explorer';
+    // The panel takes the name of the menu entry whose page is open (Use Cases, UI Screens…), so the menu, the page and
+    // the panel say the same thing; the model tree on any other page is the Model Explorer.
+    const pageEntry = NAV_ENTRIES.find(entry => 'mode' in entry.target && VIEW_OF_MODE[entry.target.mode] !== 'welcome'
+        && VIEW_OF_MODE[entry.target.mode] === activeView.type);
+    const explorerLabel = viewpointDiagram || activeMode === 'diagram' ? 'Viewpoints' : documentsOpen ? 'Documents'
+        : pageEntry?.label ?? 'Model Explorer';
     // `preferredWidth` is what the user asked for and what we persist; `sidebarWidth`
     // is what fits on screen today. Keeping them apart means shrinking the window
     // (or a transient zero-width one) narrows the panel without losing the preference.

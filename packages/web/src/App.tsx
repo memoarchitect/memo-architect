@@ -475,9 +475,6 @@ export function App() {
             {/* Toolbar */}
             <WorkbenchToolbar />
 
-            {/* Breadcrumb */}
-            <Breadcrumb />
-
             {/* Main 3-panel layout */}
             {/* relative: the menu opened over the page sits in this row, so its ☰ is where the strip's is */}
             <div className="flex flex-1 overflow-hidden relative">
@@ -492,6 +489,8 @@ export function App() {
 
                 {/* Center: route-aware canvas */}
                 <div className="flex-1 flex flex-col" style={{ minWidth: 0 }}>
+                    {/* The page's name heads the page only: the menu strip and a side panel run from the top bar down. */}
+                    <Breadcrumb />
                     <DiagramReturnBar />
                     <ErrorBoundary label="This view" resetKey={resetKey}>
                     <Routes>
