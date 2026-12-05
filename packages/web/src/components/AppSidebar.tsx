@@ -12,8 +12,8 @@
 // over the page from ☰ and closes when a page is chosen: the
 // panel keeps the room, and the menu never pushes it along. Put away, the menu
 // leaves a slim strip of icons on the left (SidebarRail), so it is never gone.
-// ☰ sits at the top of the strip and, in the same place, of the open menu: the
-// one button opens the menu and puts it away.
+// ☰ sits at the top of the strip; in the same place the open menu has the M
+// tile, which puts it away: one spot opens the menu and closes it.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -208,11 +208,10 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const settings = entries('settings');
     const sections = NAV_SECTIONS.filter(section => section.id !== 'guide' && section.id !== 'settings');
     const aside = <aside aria-label="Main navigation" data-testid="app-sidebar" className={`sb${narrow ? ' sb--overlay' : ''}`}>
-        <MemoTile />
-        {/* ☰ where the strip has it, so the one button opens and puts away the menu. */}
-        <button type="button" className="sb-rail-btn sb-menu-toggle" title="Hide the menu" aria-label="Hide the menu"
+        {/* Where the strip has ☰, the open menu has the M: the one spot opens the menu and puts it away. */}
+        <button type="button" className="sb-mark" title="Hide the menu" aria-label="Hide the menu"
             onClick={() => window.dispatchEvent(new Event('memo:toggle-navigation'))}>
-            <SidebarIcon name="menu" />
+            <span className="sb-mark-tile">M</span>
         </button>
         <nav aria-label="Model" className="sb-nav">
             {top.map(entry => entry.id === 'guide' ? guidedPathways(entry) : entryButton(entry))}
@@ -260,7 +259,6 @@ function SidebarRail({ entries, isActive, onPick, onMenu }: {
         </button>
     );
     return <nav aria-label="Main navigation" data-testid="app-sidebar-rail" className="sb-rail">
-        <MemoTile />
         <button type="button" className="sb-rail-btn" title="Show the menu" aria-label="Show the menu" onClick={onMenu}>
             <SidebarIcon name="menu" />
         </button>
@@ -275,7 +273,3 @@ function SidebarRail({ entries, isActive, onPick, onMenu }: {
     </nav>;
 }
 
-/** The app's mark at the top of the strip and of the open menu, in the same place in both. */
-function MemoTile() {
-    return <span className="sb-mark" aria-hidden="true"><span className="sb-mark-tile">M</span></span>;
-}
