@@ -367,7 +367,11 @@ describe('the guided layer workspace', () => {
         // The person has opened the sidebar and its groups; with nothing saved both start closed.
         localStorage.setItem('memo:navigation-open', 'true');
         useModelStore.setState({ openGroups: ['guided-pathways', 'architecture', 'assurance'] });
-        await render(); await click('Safety and risk');
+        await render();
+        // The layer's guidance stands beside the page, so the menu is put away to its strip: ☰ opens it over the page.
+        expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();
+        act(() => (container.querySelector('[data-testid="app-sidebar-rail"] [aria-label="Show the menu"]') as HTMLButtonElement).click());
+        await click('Safety and risk');
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerRisk' });
         expect(container.textContent).toContain('Start here'); expect(container.textContent).toContain('Measure a sample');
         await click('Import…'); expect(useModelStore.getState().activeView.type).toBe('import');

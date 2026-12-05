@@ -479,7 +479,8 @@ export function App() {
             <Breadcrumb />
 
             {/* Main 3-panel layout */}
-            <div className="flex flex-1 overflow-hidden">
+            {/* relative: the menu opened over the page sits in this row, so its ☰ is where the strip's is */}
+            <div className="flex flex-1 overflow-hidden relative">
                 {/* Far left: the navigation, every page and the method's layers */}
                 <AppSidebar overPanel={showExplorer && !sidebarCollapsed} />
                 {/* Left: Explorer — hidden for modes with their own internal explorer */}

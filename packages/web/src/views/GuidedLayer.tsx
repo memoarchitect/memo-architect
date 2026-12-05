@@ -30,6 +30,7 @@ import { PaletteKindsContext } from './DiagramPalette';
 import { DiagramDisplayScope } from '../diagram/display-scope';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { useSystemChoices } from '../store/system-choices';
+import { useSidePanel } from '../components/side-panel';
 
 const DiagramCanvas = lazy(() => import('./DiagramCanvas').then(module => ({ default: module.DiagramCanvas })));
 const DiagramEditor = lazy(() => import('./DiagramEditor').then(module => ({ default: module.DiagramEditor })));
@@ -79,6 +80,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const readView = row?.workbench === 'architecture' && (activeView.type !== 'pathway' || activeView.layer !== layer || activeView.page !== 'edit');
     const taskWorkbench = row?.workbench === 'functional' || row?.workbench === 'operational' || readView;
     const steps = useMemo(() => guide && row ? stepsOfLayer(guide, row) : [], [guide, row]);
+    useSidePanel(steps.length > 0 && railOpen);
     // What a layer placing by allocation starts from: the layers read as nesting, each with its kinds.
     const nestingLayers = useMemo(() => guide ? guide.layers.filter(candidate => candidate.workbench === 'architecture' && !candidate.placedBy?.length)
         .map(candidate => ({ label: candidate.label, treeKinds: candidate.treeKinds, kinds: kindsOfLayer(guide, candidate) })) : [], [guide]);

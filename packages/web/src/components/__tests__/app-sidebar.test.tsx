@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useModelStore } from '../../store/model-store';
 import { sendUserPreferencesSave } from '../../store/ws-client';
 import { AppSidebar } from '../AppSidebar';
+import { useSidePanel } from '../side-panel';
 import { WorkbenchToolbar } from '../WorkbenchToolbar';
 import { NAV_ENTRIES } from '../../navigation/nav-sections';
 import { setUserFeatures } from '../../config/feature-flags';
@@ -63,6 +64,24 @@ describe('the sidebar', () => {
     it('starts collapsed when nothing is saved: the page gets the room', async () => {
         localStorage.removeItem('memo:navigation-open');
         await render();
+        expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();
+        expect(container.querySelector('[data-testid="app-sidebar-rail"]')).not.toBeNull();
+    });
+
+    it('puts itself away to the strip while a page has a panel beside it, and ☰ opens it over the page', async () => {
+        function PagePanel() { useSidePanel(); return null; }
+        container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+        act(() => root.render(<MemoryRouter initialEntries={['/']}><Location /><PagePanel /><AppSidebar /></MemoryRouter>)); await settle();
+        expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();
+        const rail = container.querySelector('[data-testid="app-sidebar-rail"]')!;
+        act(() => (rail.querySelector('[aria-label="Show the menu"]') as HTMLButtonElement).click()); await settle();
+        expect(sidebar().classList.contains('sb--overlay')).toBe(true);
+        expect(container.querySelector('.sb-scrim')).not.toBeNull();
+    });
+
+    it('has ☰ at its top, where the strip has it, to put itself away', async () => {
+        await render();
+        act(() => (sidebar().querySelector('[aria-label="Hide the menu"]') as HTMLButtonElement).click()); await settle();
         expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();
         expect(container.querySelector('[data-testid="app-sidebar-rail"]')).not.toBeNull();
     });

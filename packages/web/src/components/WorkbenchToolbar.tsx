@@ -44,23 +44,6 @@ export function WorkbenchToolbar() {
             className="flex items-center gap-3 px-4 py-2"
             style={{ background: '#0B1E2D', borderBottom: '1px solid rgba(255,255,255,0.06)', position: 'relative', zIndex: 10 }}
         >
-            {/* Main navigation drawer */}
-            <button
-                onClick={() => window.dispatchEvent(new Event('memo:toggle-navigation'))}
-                title="Show or hide the sidebar" aria-label="Show or hide the sidebar"
-                style={{
-                    width: '40px', height: '40px', borderRadius: '8px',
-                    background: 'none', border: 'none', cursor: 'pointer', color: '#2DD4A8',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: '24px', flexShrink: 0,
-                    transition: 'color 150ms',
-                }}
-                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(45,212,168,0.12)'; }}
-                onMouseLeave={e => { e.currentTarget.style.background = 'none'; }}
-            >
-                ☰
-            </button>
-
             <button
                 onClick={goHome}
                 className="text-sm font-bold transition-opacity"

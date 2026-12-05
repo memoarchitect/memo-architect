@@ -16,6 +16,7 @@ import { MemoBrandMark } from '../components/MemoBrandMark';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { groupParentPath, siblingGroups, waitForPackage } from '../lib/element-package';
 import { relationshipsOfType } from '@memoarchitect/tools/browser';
+import { useSidePanel } from '../components/side-panel';
 
 const UI_SCREENS_WIDTH_STORAGE_KEY = 'memo-uiscreens-width';
 const UI_SCREENS_DEFAULT_WIDTH = 250;
@@ -195,6 +196,7 @@ const hasRelationship = (type: string, sourceId: string, targetId: string) =>
 
 /** Dedicated screen-layout authoring and traceability surface. */
 export function UiScreensWorkspace() {
+    useSidePanel();
     const model = useModelStore(s => s.model);
     const createModelElement = useModelStore(s => s.createModelElement);
     const persistElementAttributes = useModelStore(s => s.persistElementAttributes);

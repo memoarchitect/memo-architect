@@ -21,6 +21,7 @@ import { modelPlaceholder, ORIGIN_LABEL, useLlmSettingsForm } from './LlmSetting
 import { EXPLORER_MODES, groupableAttributes } from '../lib/explorer-modes';
 import { experimentalGrantedByCli, FEATURE_FLAGS, isFeatureEnabled } from '../config/feature-flags';
 import { COLOR, FONT } from '../styles/tokens';
+import { useSidePanel } from '../components/side-panel';
 
 type SectionId = 'model' | 'rules' | 'methodology' | 'explorer' | 'features' | 'compiler' | 'documents' | 'assistant' | 'integrations';
 
@@ -525,6 +526,7 @@ function ExplorerSection() {
 }
 
 export function SettingsPage() {
+    useSidePanel();
     // The tab is part of the view, so it is in the address: /settings/rules.
     const view = useModelStore(s => s.activeView);
     const setActiveView = useModelStore(s => s.setActiveView);

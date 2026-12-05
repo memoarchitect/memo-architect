@@ -26,8 +26,8 @@
     font-size: 13px;
     line-height: 1.2;
 }
-.sb--overlay { position: fixed; top: 0; bottom: 0; left: 0; z-index: 81; box-shadow: 12px 0 32px rgba(0, 0, 0, 0.32); border-top: 0; }
-.sb-scrim { position: fixed; inset: 0; z-index: 80; background: rgba(4, 18, 28, 0.35); }
+.sb--overlay { position: absolute; top: 0; bottom: 0; left: 0; z-index: 81; box-shadow: 12px 0 32px rgba(0, 0, 0, 0.32); }
+.sb-scrim { position: absolute; inset: 0; z-index: 80; background: rgba(4, 18, 28, 0.35); }
 
 .sb-nav { display: flex; flex-direction: column; gap: 1px; }
 
@@ -226,3 +226,5 @@
 .sb-rail-btn:focus-visible { outline: 2px solid #2dd4a8; outline-offset: -2px; }
 .sb-rail-btn[aria-current='page'] { background: rgba(45, 212, 168, 0.14); color: #fff; }
 .sb-rail-btn[aria-current='page']::before { content: ''; position: absolute; left: -8px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: #2dd4a8; }
+/* ☰ at the top of the open menu, where the strip has it. */
+.sb-menu-toggle { flex: none; margin: 0 0 10px; }

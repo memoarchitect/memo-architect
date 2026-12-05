@@ -83,10 +83,14 @@ its look is `app-sidebar.css`.
   its sections start open and the ones a person folds are saved (`foldedSections`, per page). They
   still never open on their own once folded.
 - **The sidebar never pushes a side panel along.** While a panel stands beside the page (the Model
-  Explorer, the Viewpoints tree), the sidebar is put away and the toolbar's ☰ opens it over the page,
-  as on a narrow window; choosing a page puts it away again. Without a panel it stands beside the page.
+  Explorer, the Viewpoints tree, or a page's own panel such as Guided Pathways' "Work on"), the sidebar
+  is put away and ☰ opens it over the page, as on a narrow window; choosing a page puts it away again.
+  Without a panel it stands beside the page. A page with its own left panel calls `useSidePanel()`
+  (components/side-panel.ts) while the panel is shown; nothing else tells the sidebar it is there.
 - **A menu put away is never gone.** It leaves a slim strip of icons on the left: one per page of Home,
   the Model Explorer and Views, each named on hover, ☰ for the whole menu, Settings and Help at the foot.
+- **☰ belongs to the menu, not the top bar.** It is the first button of the strip and, in the same
+  place, of the open menu: one button, one spot, opens and puts away.
 - **A section lists pages, not filters.** A way of narrowing a page (a technology, a system, a kind)
   belongs on that page as a filter, not in the sidebar.
 

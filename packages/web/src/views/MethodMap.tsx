@@ -23,6 +23,7 @@ import type { WorkspaceScope } from '../lib/workspace-scope';
 import { roleLabel } from '../lib/role-viewpoints';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { COLOR, FONT } from '../styles/tokens';
+import { useSidePanel } from '../components/side-panel';
 
 // Architect's tokens (index.css :root) where it has them; the teal shades are the mockup's.
 const INK = '#0f766e';
@@ -179,6 +180,7 @@ function ScopeSelector({ tree, loading, hasScopeInfo, workspace, supplied, filte
     tree: ReturnType<typeof scopeTree>; loading: boolean; hasScopeInfo: boolean; workspace: string | null; supplied: string[];
     filter: string; onFilter: (value: string) => void; onSelect: (root: string | null) => void; onClose: () => void;
 }) {
+    useSidePanel();
     const query = filter.trim().toLocaleLowerCase();
     const roots = matchingScopes(tree.roots, query);
     const external = tree.external.filter(system => system.name.toLocaleLowerCase().includes(query));

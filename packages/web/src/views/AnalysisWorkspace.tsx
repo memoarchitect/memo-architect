@@ -7,6 +7,7 @@ import {
     ensureJupyter, jupyterHeaders, jupyterIsManaged, jupyterNotebookLink, JupyterUnavailableError,
     type JupyterConnection,
 } from '../analysis/jupyter-client';
+import { useSidePanel } from '../components/side-panel';
 
 type Folder = { id: string; name: string };
 type StarterTemplate = 'custom' | 'part-inventory' | 'requirements-review' | 'ownership-tree' | 'sysml-part-api';
@@ -163,6 +164,7 @@ async function prepareLiveNotebook(notebook: Notebook, modelSnapshot: unknown, c
  * model unless a notebook author deliberately adds such a cell.
  */
 export function AnalysisWorkspace() {
+    useSidePanel();
     const model = useScopedModel();
     const [library, setLibrary] = useState<AnalysisLibrary>(loadLibrary);
     const [selectedFolder, setSelectedFolder] = useState(ROOT_FOLDER);

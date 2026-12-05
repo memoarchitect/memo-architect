@@ -9,9 +9,11 @@
 // theirs alone, kept in memo.user.yaml. Whether the sidebar is shown at all is
 // a convenience of this browser. On a narrow window, and while a side panel
 // (the Model Explorer, the Viewpoints tree) is open beside the page, it opens
-// over the page from the toolbar's ☰ and closes when a page is chosen: the
+// over the page from ☰ and closes when a page is chosen: the
 // panel keeps the room, and the menu never pushes it along. Put away, the menu
 // leaves a slim strip of icons on the left (SidebarRail), so it is never gone.
+// ☰ sits at the top of the strip and, in the same place, of the open menu: the
+// one button opens the menu and puts it away.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -23,6 +25,7 @@ import { axesOf, layerOfAddress, layerPages, type GuideLayer } from '../lib/path
 import { words } from '../lib/guide-view';
 import { WorkspaceManager } from './WorkspaceManager';
 import { SidebarIcon } from './sidebar-icons';
+import { useSidePanelOpen } from './side-panel';
 import './app-sidebar.css';
 
 const DOCS_URL = '/help/';
@@ -66,7 +69,10 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     // Every group drawn, so an older saved layout keeps its look when it is first changed.
     const { openEntry, openLayer, isActiveEntry } = useNavigation();
     // Opens over the page, from ☰, instead of standing beside it.
-    const narrow = useNarrow() || overPanel;
+    // `overPanel` is App's own explorer; a page's own panel says so through useSidePanel.
+    const pagePanel = useSidePanelOpen();
+    const besidePanel = overPanel || pagePanel;
+    const narrow = useNarrow() || besidePanel;
     // Collapsed until the person opens it: the page gets the room, the menu button shows the sidebar.
     const [open, setOpen] = useState(() => readOpen() ?? false);
     const [overlay, setOverlay] = useState(false);
@@ -74,7 +80,7 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const [menu, setMenu] = useState<{ layer: string; hidden: boolean; x: number; y: number } | null>(null);
     const shown = narrow ? overlay : open;
     // A panel opening (a page chosen in the menu, say) puts the menu away.
-    useEffect(() => { if (overPanel) setOverlay(false); }, [overPanel]);
+    useEffect(() => { if (besidePanel) setOverlay(false); }, [besidePanel]);
     // Escape puts the menu away when it is open over the page.
     useEffect(() => {
         if (!(narrow && overlay)) return;
@@ -202,6 +208,11 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const settings = entries('settings');
     const sections = NAV_SECTIONS.filter(section => section.id !== 'guide' && section.id !== 'settings');
     const aside = <aside aria-label="Main navigation" data-testid="app-sidebar" className={`sb${narrow ? ' sb--overlay' : ''}`}>
+        {/* ☰ where the strip has it, so the one button opens and puts away the menu. */}
+        <button type="button" className="sb-rail-btn sb-menu-toggle" title="Hide the menu" aria-label="Hide the menu"
+            onClick={() => window.dispatchEvent(new Event('memo:toggle-navigation'))}>
+            <SidebarIcon name="menu" />
+        </button>
         <nav aria-label="Model" className="sb-nav">
             {top.map(entry => entry.id === 'guide' ? guidedPathways(entry) : entryButton(entry))}
             {sections.map(section => {
