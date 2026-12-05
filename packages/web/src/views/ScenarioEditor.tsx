@@ -1,7 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useModelStore, getRelationshipsForElement } from '../store/model-store';
-import { operationalLevelLabel } from '../lib/pathways';
 import { sendElementUpdate } from '../store/ws-client';
 import { DIAGRAM_TYPE_META, resolveActionFlowDiagramType } from '../constants';
 import { COLOR, FONT } from '../styles/tokens';
@@ -9,7 +8,8 @@ import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { ExplorerCountBadge } from '../components/ExplorerCountBadge';
 import { MemoBrandMark } from '../components/MemoBrandMark';
 import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
-import { useCaseListView } from '@memoarchitect/tools/browser';
+import { useCaseListView, type UseCaseFolder, type UseCaseListRow } from '@memoarchitect/tools/browser';
+import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 
@@ -111,11 +111,13 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
 
     // The list is the model layer's view data (memo-tools useCaseListView): which use cases, grouped, nested, with
     // their workflows, scenarios and views. This page draws it and decides nothing.
-    const guide = useModelStore(s => s.guide);
     const workspace = useModelStore(s => s.workspace);
-    const scenarioTree = useMemo(() => model ? useCaseListView(model, {
-        workspace, search: searchTerm, levelLabel: level => operationalLevelLabel(guide, level),
-    }) : [], [model, workspace, searchTerm, guide]);
+    const folders = useMemo(() => model ? useCaseListView(model, { workspace, search: searchTerm }) : [], [model, workspace, searchTerm]);
+    // Every row, folder by folder, for the branch picker and the count in the search box.
+    const scenarioTree = useMemo(() => {
+        const flat = (list: UseCaseFolder[]): UseCaseListRow[] => list.flatMap(folder => [...flat(folder.folders), ...folder.rows]);
+        return flat(folders);
+    }, [folders]);
 
     const selectedElement = selectedElementId && model ? model.elements[selectedElementId] : null;
     const rels = useMemo(() => getRelationshipsForElement(model, selectedElementId || ''), [model, selectedElementId]);
@@ -294,44 +296,17 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
         );
     };
 
-    return (
-        <div className="flex flex-1 overflow-hidden">
-            {/* The hierarchy is rendered by ExplorerPanel; the workbench itself
-                owns only the center render region. */}
-            {explorerOnly && <div className="flex-1 flex flex-col overflow-hidden" style={{ background: COLOR.surface }}>
-                <div className="px-3 py-2" style={{ borderBottom: '1px solid #E5E5E0' }}>
-                    <input
-                        type="text"
-                        placeholder={'Search ' + scenarioTree.length + ' use cases...'}
-                        value={searchTerm}
-                        onChange={e => setSearchTerm(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg focus:outline-none"
-                        style={{ background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}`, color: COLOR.primary, fontSize: FONT.explorer.search }}
-                    />
-                    {scenarioTree.some(row => row.depth > 0) && (
-                        <select aria-label="Show use cases" value={focusKey} onChange={e => setFocusKey(e.target.value)}
-                            className="w-full mt-2 px-2 py-1.5 rounded-lg"
-                            style={{ background: COLOR.surface, border: `1px solid ${COLOR.border}`, color: COLOR.primary, fontSize: FONT.explorer.search }}>
-                            <option value="">All use cases</option>
-                            {scenarioTree.map((row, index) => scenarioTree[index + 1] && scenarioTree[index + 1].depth > row.depth && !scenarioTree[index + 1].firstInGroup
-                                ? <option key={`${row.group.id}:${row.useCase.id}`} value={`${row.group.id}:${row.useCase.id}`}>
-                                    {'\u00A0\u00A0'.repeat(row.depth)}Only {row.useCase.name}
-                                </option>
-                                : null)}
-                        </select>
-                    )}
-                </div>
-                <div className="flex-1 overflow-y-auto py-1" style={{ fontSize: FONT.explorer.item }}>
-                    {(() => {
+    // The rows of one folder, nested as the model layer gave them; a focused branch is drawn alone, from the full list.
+    const drawRows = (list: UseCaseListRow[]) => (() => {
                         // A use case nests under the one that includes it, so collapsing a parent hides every case
                         // beneath it. A search shows its matches wherever they sit.
                         const ancestors: { depth: number; expanded: boolean }[] = [];
                         // A focused branch is the chosen use case and the rows nested beneath it, shown from its own level.
-                        const start = focusKey ? scenarioTree.findIndex(row => `${row.group.id}:${row.useCase.id}` === focusKey) : -1;
-                        const shown = start < 0 ? scenarioTree : (() => {
-                            const rows = [scenarioTree[start]];
-                            for (let i = start + 1; i < scenarioTree.length && scenarioTree[i].depth > scenarioTree[start].depth && !scenarioTree[i].firstInGroup; i++) rows.push(scenarioTree[i]);
-                            return rows.map((row, index) => ({ ...row, depth: row.depth - scenarioTree[start].depth, firstInGroup: index === 0 && row.firstInGroup }));
+                        const start = focusKey ? list.findIndex(row => `${row.group.id}:${row.useCase.id}` === focusKey) : -1;
+                        const shown = start < 0 ? list : (() => {
+                            const rows = [list[start]];
+                            for (let i = start + 1; i < list.length && list[i].depth > list[start].depth && !list[i].firstInGroup; i++) rows.push(list[i]);
+                            return rows.map((row, index) => ({ ...row, depth: row.depth - list[start].depth, firstInGroup: index === 0 && row.firstInGroup }));
                         })();
                         return shown.map(row => {
                             if (row.firstInGroup) ancestors.length = 0;
@@ -341,18 +316,13 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                             ancestors.push({ depth: row.depth, expanded: (start >= 0 && row.depth === 0) || expandedGroups.has(`use-case:${row.group.id}:${row.useCase.id}`) });
                             return { ...row, hidden };
                         });
-                    })().filter(row => !row.hidden).map(({ useCase, workflows, depth, group, firstInGroup, scenarioCount: useCaseCount }) => {
+                    })().filter(row => !row.hidden).map(({ useCase, workflows, depth, group, scenarioCount: useCaseCount }) => {
                         // An operational use case a procedure does not include may be listed under each
                         // system that holds it, so its expand key carries the group too.
                         const useCaseKey = `use-case:${group.id}:${useCase.id}`;
                         const isExpanded = expandedGroups.has(useCaseKey);
                         return (
                             <div key={useCaseKey} className="mb-0.5">
-                                {firstInGroup && group.label && (
-                                    <div className="px-3 pt-2 pb-1 font-semibold" style={{ color: COLOR.muted, fontSize: FONT.xs, letterSpacing: '0.04em' }}>
-                                        {group.label}
-                                    </div>
-                                )}
                                 <div
                                     className="flex items-center gap-1.5 px-2 py-1.5 cursor-pointer select-none"
                                     style={{ borderRadius: '4px', margin: '0 4px', marginLeft: 4 + depth * 16 }}
@@ -383,7 +353,49 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                                 )}
                             </div>
                         );
-                    })}
+                    });
+    // A folder the model layer gave (a kind of use case, or the system holding some): folded until opened.
+    const drawFolder = (folder: UseCaseFolder): JSX.Element => {
+        const key = `folder:${folder.id}`;
+        const open = !!searchTerm || expandedGroups.has(key);
+        return (
+            <div key={key}>
+                <ExplorerFolderRow label={folder.label} count={folder.count} expanded={open} onToggle={() => toggleGroup(key)}
+                    color={elementColors.layerColor('functional')} />
+                {open && <div style={{ marginLeft: 16 }}>{folder.folders.map(drawFolder)}{drawRows(folder.rows)}</div>}
+            </div>
+        );
+    };
+
+    return (
+        <div className="flex flex-1 overflow-hidden">
+            {/* The hierarchy is rendered by ExplorerPanel; the workbench itself
+                owns only the center render region. */}
+            {explorerOnly && <div className="flex-1 flex flex-col overflow-hidden" style={{ background: COLOR.surface }}>
+                <div className="px-3 py-2" style={{ borderBottom: '1px solid #E5E5E0' }}>
+                    <input
+                        type="text"
+                        placeholder={'Search ' + scenarioTree.length + ' use cases...'}
+                        value={searchTerm}
+                        onChange={e => setSearchTerm(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                        style={{ background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}`, color: COLOR.primary, fontSize: FONT.explorer.search }}
+                    />
+                    {scenarioTree.some(row => row.depth > 0) && (
+                        <select aria-label="Show use cases" value={focusKey} onChange={e => setFocusKey(e.target.value)}
+                            className="w-full mt-2 px-2 py-1.5 rounded-lg"
+                            style={{ background: COLOR.surface, border: `1px solid ${COLOR.border}`, color: COLOR.primary, fontSize: FONT.explorer.search }}>
+                            <option value="">All use cases</option>
+                            {scenarioTree.map((row, index) => scenarioTree[index + 1] && scenarioTree[index + 1].depth > row.depth && !scenarioTree[index + 1].firstInGroup
+                                ? <option key={`${row.group.id}:${row.useCase.id}`} value={`${row.group.id}:${row.useCase.id}`}>
+                                    {'\u00A0\u00A0'.repeat(row.depth)}Only {row.useCase.name}
+                                </option>
+                                : null)}
+                        </select>
+                    )}
+                </div>
+                <div className="flex-1 overflow-y-auto py-1" style={{ fontSize: FONT.explorer.item }}>
+                    {focusKey ? drawRows(scenarioTree) : folders.map(drawFolder)}
                     {scenarioTree.length === 0 && (
                         <div className="px-4 py-8 text-center" style={{ color: COLOR.faint }}>
                             No use-case scenario chains found.

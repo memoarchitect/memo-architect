@@ -46,6 +46,7 @@ import { useWorkspaceModel, useScopedValidation } from '../store/scoped-model';
 import { ExplorerTechnologyFilter } from './ExplorerTechnologyFilter';
 import { KindTag } from './ui/KindTag';
 import { ChevronIcon } from './ui/ChevronIcon';
+import { ExplorerFolderRow, FolderIcon } from './ExplorerFolderRow';
 import { SearchField, Segmented, ToolButton } from './ui/Controls';
 import { FilterEmpty, FilterRow, FilterSection } from './ui/FilterSection';
 import { kindExtensionTag } from '../lib/extensions';
@@ -59,6 +60,7 @@ const ScenarioExplorer = lazy(() => import('../views/ScenarioEditor').then(modul
 // ─── SVG Chevron Icons ───────────────────────────────────────────────────────
 
 export { ChevronIcon } from './ui/ChevronIcon';
+export { FolderIcon } from './ExplorerFolderRow';
 
 /** The domain control's value for every domain. */
 const ALL_DOMAINS = '*';
@@ -73,31 +75,6 @@ function CollapseAllIcon() {
 }
 
 // ─── Tree Icons ──────────────────────────────────────────────────────────────
-
-export function FolderIcon({ open, color = COLOR.muted, pkg = false }: { open: boolean; color?: string; pkg?: boolean }) {
-    // A SysML package is a yellow folder, the one colour a reader learns to look for.
-    if (pkg) {
-        return (
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-                <path d="M1.5 3.5h4.8l1.2 1.5H14.5v8H1.5z" fill={COLOR.packageFolder} stroke={COLOR.packageFolderEdge} strokeWidth="1" strokeLinejoin="round" />
-                {open && <path d="M1.5 6.5h13v6.5H1.5z" fill="#FFFFFF" opacity="0.35" />}
-            </svg>
-        );
-    }
-    if (open) {
-        return (
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-                <path d="M1.5 3.5h4.8l1.2 1.5H14.5v8H1.5z" fill={color} opacity="0.15" stroke={color} strokeWidth="1" strokeLinejoin="round" />
-                <path d="M1.5 5h13v8H1.5z" fill={color} opacity="0.08" />
-            </svg>
-        );
-    }
-    return (
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-            <path d="M1.5 3.5h4.8l1.2 1.5H14.5v8H1.5z" fill={color} opacity="0.15" stroke={color} strokeWidth="1" strokeLinejoin="round" />
-        </svg>
-    );
-}
 
 function ItemIcon({ color = COLOR.muted }: { color?: string }) {
     return (
@@ -790,29 +767,17 @@ export function RecursiveTree({
                             onDragOver={e => e.preventDefault()}
                             onDrop={e => onDrop(e, folderPackage(node.id))}
                         >
-                            <div
-                                className="flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none"
-                                style={{ borderRadius: '4px', margin: '0 4px' }}
-                                onMouseEnter={e => e.currentTarget.style.background = '#F0F0ED'}
-                                onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                                onClick={() => toggleExpand(keyOf(node.id))}
+                            <ExplorerFolderRow
+                                label={node.name}
+                                count={countExplorerRows(node.children)}
+                                expanded={isExpanded}
+                                onToggle={() => toggleExpand(keyOf(node.id))}
                                 onContextMenu={e => onContextMenu(e, 'folder', node.id)}
-                            >
-                                <ChevronIcon expanded={isExpanded} size={12} color={COLOR.muted} />
-                                <FolderIcon open={isExpanded} color={node.isUsagesFolder ? USAGE_TINT : baseColor} pkg={node.id.startsWith('f:') || node.id.startsWith('sf:')} />
-                                <span
-                                    className="font-medium flex-1 truncate"
-                                    style={{
-                                        color: node.isUsagesFolder ? USAGE_TINT : COLOR.secondary,
-                                        fontSize: FONT.explorer.kind,
-                                        fontStyle: node.isUsagesFolder ? 'italic' : 'normal',
-                                    }}
-                                >
-                                    {node.name}
-                                    <KindTag extension={node.tag} />
-                                </span>
-                                <ExplorerCountBadge count={countExplorerRows(node.children)} color={COLOR.muted} />
-                            </div>
+                                color={node.isUsagesFolder ? USAGE_TINT : baseColor}
+                                tint={node.isUsagesFolder ? USAGE_TINT : undefined}
+                                pkg={node.id.startsWith('f:') || node.id.startsWith('sf:')}
+                                tag={<KindTag extension={node.tag} />}
+                            />
                             {isExpanded && (
                                 <RecursiveTree
                                     nodes={node.children}
