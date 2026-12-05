@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
@@ -9,7 +9,9 @@ import { useScopedModel, useScopedValidation } from '../store/scoped-model';
 import { LAYER_LABELS } from '../constants';
 import type { MemoModelDTO, DashboardScope } from '@memoarchitect/tools/browser';
 import { DashboardPage } from './DashboardPage';
-import { HOME_DASHBOARD_ID, viewpointDashboardId } from '../dashboard/dashboards';
+import { HOME_DASHBOARD_ID, SCOPE_HINT, dashboardChoices, viewFor, viewpointDashboardId } from '../dashboard/dashboards';
+import { AddTile, PageTile, PageTileForm, PageTiles, Segmented } from '../components/ui/PageTiles';
+import { useCreateDashboard } from '../store/create-dashboard';
 import { computeExplorerGroupTree, explorerRowCounts } from '../components/ExplorerPanel';
 import { useOpenDomain } from '../lib/open-domain';
 import { FavoritesWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
@@ -461,24 +463,68 @@ function ViewpointDashboardsWidget() {
         return <p className="memo-widget" style={{ fontSize: 12, color: '#6B7280' }}><em>This model declares no viewpoints yet.</em></p>;
     }
     return (
-        <div className="memo-widget" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '8px', marginBottom: '16px' }}>
+        <PageTiles label="Viewpoint dashboards">
             {viewpoints.map(vp => {
                 const id = viewpointDashboardId(vp.id);
                 const file = dashboards.find(d => d.id === id);
                 const views = (model?.diagrams ?? []).filter(d => d.viewpointId === vp.id || d.viewpointIds?.includes(vp.id)).length;
-                return (
-                    <button key={vp.id} type="button" onClick={() => setActiveView({ type: 'custom-dashboard', dashboardId: id })} style={{
-                        textAlign: 'left', padding: '10px 12px', borderRadius: 10, cursor: 'pointer',
-                        background: 'rgba(255,255,255,0.75)', border: '1px solid #E2E8F0',
-                    }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: '#1B3A4B' }}>{vp.label}</div>
-                        <div style={{ fontSize: 11, color: '#6B7280' }}>
-                            {views} view{views === 1 ? '' : 's'} · {file ? (file.scope === 'shared' ? 'written by the team' : 'your notes') : 'not written yet'}
-                        </div>
-                    </button>
-                );
+                return <PageTile key={vp.id} title={vp.label} onOpen={() => setActiveView({ type: 'custom-dashboard', dashboardId: id })}
+                    caption={`${views} view${views === 1 ? '' : 's'} · ${file ? (file.scope === 'shared' ? 'written by the team' : 'your notes') : 'not written yet'}`} />;
             })}
-        </div>
+        </PageTiles>
+    );
+}
+
+/** The custom dashboards, each a tile, and a tile to start one. */
+function CustomDashboardsWidget() {
+    const model = useModelStore(s => s.model);
+    const dashboards = useModelStore(s => s.dashboards);
+    const setActiveView = useModelStore(s => s.setActiveView);
+    const { others } = useMemo(() => dashboardChoices(dashboards, model), [dashboards, model]);
+    if (!isFeatureEnabled('custom-dashboards')) return null;
+    const mine = new Set(dashboards.filter(d => d.scope === 'user').map(d => d.id));
+    return (
+        <PageTiles label="Your dashboards">
+            {others.map(d => {
+                // A shared file hidden by the person's own copy opens pinned, so both stay reachable.
+                const hidden = d.scope === 'shared' && mine.has(d.id);
+                return <PageTile key={`${d.scope}:${d.id}`} title={d.title}
+                    caption={d.scope === 'user' ? 'Only me' : hidden ? 'Shared · your copy hides it' : 'Shared'}
+                    onOpen={() => setActiveView(viewFor(d.id, hidden ? 'shared' : undefined))} />;
+            })}
+            <NewDashboardTile />
+        </PageTiles>
+    );
+}
+
+const SCOPE_CHOICES = [
+    { value: 'user' as const, label: 'Only me', title: SCOPE_HINT.user },
+    { value: 'shared' as const, label: 'Shared', title: SCOPE_HINT.shared },
+];
+
+/** "New dashboard": a tile that opens into a name and who sees it, in place. */
+function NewDashboardTile() {
+    const { create, busy, error } = useCreateDashboard();
+    const [open, setOpen] = useState(false);
+    const [title, setTitle] = useState('');
+    const [scope, setScope] = useState<DashboardScope>('user');
+    if (!open) return <AddTile label="New dashboard" onAdd={() => setOpen(true)} />;
+    const close = () => { setOpen(false); setTitle(''); };
+    return (
+        <PageTileForm>
+            <form onSubmit={event => { event.preventDefault(); void create(title, scope).then(made => { if (made) close(); }); }}
+                onKeyDown={event => { if (event.key === 'Escape') close(); }} style={{ display: 'contents' }}>
+                <input className="pt-input" aria-label="New dashboard title" placeholder="Title" autoFocus
+                    value={title} onChange={event => setTitle(event.target.value)} />
+                <div className="pt-actions">
+                    <Segmented label="Who sees it" options={SCOPE_CHOICES} value={scope} onChange={setScope} />
+                    <span className="pt-spacer" />
+                    <button type="button" className="pt-button" onClick={close}>Cancel</button>
+                    <button type="submit" className="pt-button pt-button--primary" disabled={busy || !title.trim()}>{busy ? 'Creating…' : 'Create'}</button>
+                </div>
+                {error && <div role="alert" className="pt-error">{error}</div>}
+            </form>
+        </PageTileForm>
     );
 }
 
@@ -518,6 +564,7 @@ export const DASHBOARD_WIDGETS: Record<string, () => ReactNode> = {
     'next-action': () => <NextActionWidget />,
     'next-steps': () => <NextStepsWidget />,
     'viewpoint-dashboards': () => <ViewpointDashboardsWidget />,
+    dashboards: () => <CustomDashboardsWidget />,
     diagrams: () => <DiagramsWidget />,
 };
 

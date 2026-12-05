@@ -56,3 +56,10 @@ describe('dashboardChoices', () => {
         expect(others).toEqual([mine, team]);
     });
 });
+
+describe('the home page', () => {
+    it('lists the custom dashboards itself, with no dropdown or extra link to them', () => {
+        expect(BUILTIN_HOME_MARKDOWN).toContain('{{widget:dashboards}}');
+        expect(BUILTIN_HOME_MARKDOWN).not.toContain('(/dashboards)');
+    });
+});

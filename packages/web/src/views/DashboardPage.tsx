@@ -21,7 +21,7 @@ import { renderDashboardHtml } from '../dhf/document-renderer';
 import { documentThemeCss } from '../dhf/document-theme';
 import { MemoMarkdownView, type WidgetRegistry } from '../components/memo-markdown/MemoMarkdownView';
 import {
-    HOME_DASHBOARD_ID, SCOPE_HINT, SCOPE_LABEL, builtinDashboards, dashboardChoices, resolveDashboard,
+    HOME_DASHBOARD_ID, SCOPE_HINT, SCOPE_LABEL, builtinDashboards, resolveDashboard, viewFor,
     type ResolvedDashboard, type ResolvedScope,
 } from '../dashboard/dashboards';
 
@@ -157,7 +157,6 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
                 onSave={save}
                 onCancel={() => { setEditing(false); setError(null); }}
                 onAll={() => setActiveView({ type: 'dashboards' })}
-                onOpen={(id, scope) => setActiveView(viewFor(id, scope))}
                 onMove={to => run(async () => {
                     await moveDashboard(dashboardId, resolved.scope as DashboardScope, to);
                     if (scope) setActiveView(viewFor(dashboardId, to));
@@ -197,11 +196,7 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
     );
 }
 
-export function viewFor(dashboardId: string, scope?: DashboardScope) {
-    return dashboardId === HOME_DASHBOARD_ID && !scope
-        ? { type: 'dashboard' as const }
-        : { type: 'custom-dashboard' as const, dashboardId, scope };
-}
+export { viewFor } from '../dashboard/dashboards';
 
 function CenteredNote({ children }: { children: React.ReactNode }) {
     return (
@@ -215,7 +210,7 @@ function CenteredNote({ children }: { children: React.ReactNode }) {
 
 function DashboardToolbar({
     resolved, editing, busy, targetScope, onTargetScope,
-    onEdit, onSave, onCancel, onAll, onOpen, onMove, onDelete,
+    onEdit, onSave, onCancel, onAll, onMove, onDelete,
 }: {
     resolved: ResolvedDashboard;
     editing: boolean;
@@ -226,8 +221,6 @@ function DashboardToolbar({
     onSave: () => void;
     onCancel: () => void;
     onAll: () => void;
-    /** Show another dashboard in this page. */
-    onOpen: (id: string, scope?: DashboardScope) => void;
     onMove: (to: DashboardScope) => void;
     onDelete: () => void;
 }) {
@@ -245,7 +238,9 @@ function DashboardToolbar({
                 Dashboards
             </button>
             <span style={{ color: '#CBD5E1' }}>/</span>
-            <DashboardSwitch current={resolved} onOpen={onOpen} onAll={onAll} />
+            <span style={{ fontSize: '13px', fontWeight: 700, color: '#1B3A4B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 320 }}>
+                {resolved.title}
+            </span>
             <ScopeBadge scope={resolved.scope} />
             {resolved.shadows && (
                 <span style={{ fontSize: '11px', color: '#6B7280' }} title={`Hides ${resolved.shadows.path}`}>
@@ -350,7 +345,7 @@ function MarkdownEditor({ value, onChange, onSave }: {
                     style={{ fontSize: '12px', padding: '4px 6px', borderRadius: 6, border: '1px solid #D8E0E4', background: '#FFFFFF' }}
                 >
                     <option value="">Insert widget…</option>
-                    {['header', 'stats', 'coverage', 'next-action', 'viewpoint-dashboards', 'diagrams'].map(w => <option key={w} value={w}>{w}</option>)}
+                    {['header', 'stats', 'coverage', 'next-action', 'viewpoint-dashboards', 'dashboards', 'diagrams'].map(w => <option key={w} value={w}>{w}</option>)}
                 </select>
                 <span style={{ flex: 1 }} />
                 <span style={{ fontSize: '11px', color: '#94A3B8' }}>Markdown · preview is live</span>
@@ -374,45 +369,3 @@ function MarkdownEditor({ value, onChange, onSave }: {
     );
 }
 
-const ALL_DASHBOARDS = '__all__';
-
-/**
- * The dashboard this page shows, and the others it can show: Home, a page per viewpoint, then the person's and the
- * team's own. Custom dashboards live in the Dashboard page, not in a page of their own; the last line opens the list
- * of all of them, where a new one is started.
- */
-function DashboardSwitch({ current, onOpen, onAll }: {
-    current: ResolvedDashboard; onOpen: (id: string, scope?: DashboardScope) => void; onAll: () => void;
-}) {
-    const dashboards = useModelStore(s => s.dashboards);
-    const model = useModelStore(s => s.model);
-    const { viewpoints, others } = useMemo(() => dashboardChoices(dashboards, model), [dashboards, model]);
-    const shadowed = new Set(dashboards.filter(d => d.scope === 'user').map(d => d.id));
-    // A shared file hidden by the person's own copy is pinned to its scope; every other choice is by id alone.
-    const valueOf = (id: string, scope?: string) => scope === 'shared' && shadowed.has(id) ? `${id}::shared` : id;
-    const value = valueOf(current.id, current.scope);
-    return (
-        <select aria-label="Dashboard" value={value} title="Show another dashboard"
-            onChange={event => {
-                const chosen = event.target.value;
-                if (chosen === ALL_DASHBOARDS) { onAll(); return; }
-                const [id, scope] = chosen.split('::');
-                onOpen(id, scope as DashboardScope | undefined);
-            }}
-            style={{
-                fontSize: '13px', fontWeight: 700, color: '#1B3A4B', maxWidth: 320, padding: '3px 6px',
-                borderRadius: 6, border: '1px solid #D8E0E4', background: '#FFFFFF',
-            }}>
-            <option value={HOME_DASHBOARD_ID}>Home</option>
-            {viewpoints.length > 0 && <optgroup label="Viewpoints">
-                {viewpoints.map(page => <option key={page.id} value={page.id}>{page.title}</option>)}
-            </optgroup>}
-            {others.length > 0 && <optgroup label="Custom dashboards">
-                {others.map(d => <option key={`${d.scope}:${d.id}`} value={valueOf(d.id, d.scope)}>
-                    {d.title}{d.scope === 'user' ? ' · only me' : ''}{d.scope === 'shared' && shadowed.has(d.id) ? ' · shared copy' : ''}
-                </option>)}
-            </optgroup>}
-            <option value={ALL_DASHBOARDS}>All dashboards and new…</option>
-        </select>
-    );
-}

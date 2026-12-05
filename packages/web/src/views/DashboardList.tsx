@@ -7,9 +7,9 @@
 import { useMemo, useState } from 'react';
 import type { DashboardScope } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
-import { saveDashboard } from '../store/ws-client';
+import { useCreateDashboard } from '../store/create-dashboard';
 import {
-    HOME_DASHBOARD_ID, SCOPE_HINT, builtinDashboards, dashboardChoices, dashboardIdFromTitle, newDashboardMarkdown, resolveDashboard, uniqueDashboardId,
+    HOME_DASHBOARD_ID, SCOPE_HINT, builtinDashboards, dashboardChoices, resolveDashboard,
 } from '../dashboard/dashboards';
 import { ScopeBadge, viewFor } from './DashboardPage';
 
@@ -21,8 +21,6 @@ export function DashboardList() {
 
     const [title, setTitle] = useState('');
     const [scope, setScope] = useState<DashboardScope>('user');
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<string | null>(null);
 
     const home = useMemo(() => resolveDashboard(dashboards, HOME_DASHBOARD_ID), [dashboards]);
     // A viewpoint's page is listed once, under Viewpoints, whether generated or written.
@@ -33,24 +31,8 @@ export function DashboardList() {
         [dashboards],
     );
 
-    const create = async () => {
-        const clean = title.trim();
-        if (!clean) return;
-        const id = uniqueDashboardId(dashboards, dashboardIdFromTitle(clean), scope);
-        setBusy(true);
-        setError(null);
-        try {
-            await saveDashboard(id, scope, newDashboardMarkdown(clean));
-            setTitle('');
-            // Pin the scope only when the id also exists in the other one;
-            // otherwise the plain address is the one worth sharing.
-            setActiveView(viewFor(id, dashboards.some(d => d.id === id) ? scope : undefined));
-        } catch (e) {
-            setError(e instanceof Error ? e.message : String(e));
-        } finally {
-            setBusy(false);
-        }
-    };
+    const { create: createDashboard, busy, error } = useCreateDashboard();
+    const create = async () => { if (await createDashboard(title, scope)) setTitle(''); };
 
     return (
         <div style={{ flex: 1, overflowY: 'auto', background: '#F7F7F5', padding: '32px 40px' }}>

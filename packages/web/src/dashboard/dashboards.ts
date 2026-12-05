@@ -66,6 +66,12 @@ Each viewpoint has its own page: its stakeholders and concerns, its views drawn 
 
 {{widget:viewpoint-dashboards}}
 
+## Your dashboards
+
+Pages you or the team wrote, with live diagrams.
+
+{{widget:dashboards}}
+
 ## Quick links
 
 - [Browse the model](/catalog)
@@ -73,7 +79,6 @@ Each viewpoint has its own page: its stakeholders and concerns, its views drawn 
 - [Traceability matrix](/traceability)
 - [Design review](/review)
 - [Statistics](/statistics)
-- [All dashboards](/dashboards)
 
 ## Project notes
 
@@ -210,4 +215,11 @@ export function dashboardChoices(dashboards: readonly DashboardDTO[], model: Mem
         .map(vp => ({ id: viewpointDashboardId(vp.id), title: vp.label }));
     const others = dashboards.filter(d => d.id !== HOME_DASHBOARD_ID && !viewpoints.some(page => page.id === d.id));
     return { viewpoints, others };
+}
+
+/** The page that shows a dashboard: Home is the Dashboard page itself; any other is that dashboard's page. */
+export function viewFor(dashboardId: string, scope?: DashboardScope) {
+    return dashboardId === HOME_DASHBOARD_ID && !scope
+        ? { type: 'dashboard' as const }
+        : { type: 'custom-dashboard' as const, dashboardId, scope };
 }

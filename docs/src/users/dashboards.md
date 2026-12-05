@@ -8,9 +8,9 @@ through **Open diagram**. Viewing is not restricted — drag to pan, pinch or
 ⌘/Ctrl-scroll to zoom, and the corner controls zoom in, zoom out, fit the whole
 diagram, and go full screen.
 
-Custom dashboards live in the **Dashboard** page. Its title in the toolbar is a switcher: pick Home, a
-viewpoint's page or one of your dashboards, or **All dashboards and new…** to list them all and start one
-(also at `/dashboards`).
+Custom dashboards live on the **Dashboard** page, under **Your dashboards**: each is a tile, and the
+**New dashboard** tile starts one in place (a title, and whether only you or the team sees it). Every
+dashboard is also listed at `/dashboards`.
 
 ## Shared or only me
 
@@ -95,6 +95,7 @@ The home page's sections are widgets you can place anywhere:
 | `{{widget:next-action}}` | suggested next step |
 | `{{widget:next-steps}}` | suggested next step beside quick-action buttons |
 | `{{widget:viewpoint-dashboards}}` | a link to every viewpoint's dashboard |
+| `{{widget:dashboards}}` | every custom dashboard, and a tile to start one |
 | `{{widget:diagrams}}` | number of model views |
 | `{{widget:favorites}}` | your favorites: views, viewpoints, elements, folders and packages |
 | `{{widget:recent-views}}` | the views you opened last |

@@ -19,6 +19,7 @@ defect even when each one looks fine on its own.
 | A count beside a row | `ExplorerCountBadge` (explorer), `.sb-count` (sidebar) | a new pill |
 | An extension's tag beside a kind | `components/ui/KindTag.tsx` | a faint span written by hand |
 | A choice of system (workspace) | `components/ui/SystemSelect.tsx` with `useSystemChoices()` (`store/system-choices.ts`) | a `<select>` with its own `<optgroup>`s or origin groups |
+| Pages to open as cards (viewpoint pages, dashboards), a "new" card, a two-way choice | `components/ui/PageTiles.tsx` (`PageTiles`, `PageTile`, `AddTile`, `PageTileForm`, `Segmented`) | a grid of buttons styled inline, or a dropdown of pages |
 | An element in a list | `ElementChip` | name + kind spans written by hand |
 | An element heading | `ElementHeading` | a new heading layout |
 | An element's colour, name, stereotype | `lib/element-colors.ts`, `lib/element-presentation.ts` | a colour table or `el.kind` string formatting |
