@@ -1,0 +1,128 @@
+# UI Guidelines
+
+How Architect looks and behaves, so that every page reads as one product. Read this before changing
+anything under `packages/web/`. It is written for agents as much as people: each rule says what to do,
+where the reference implementation is, and how to check it.
+
+Its companion, [frontend-architecture.md](frontend-architecture.md), says how the code is organised
+(model, controller, view; reusable components). This page says what the result must look like.
+
+## The first rule: copy the nearest existing control
+
+Before adding a control, find the closest one Architect already has and reuse it: its component if
+there is one, otherwise its markup, classes and tokens exactly. A second look for the same thing is a
+defect even when each one looks fine on its own.
+
+| Need | Use | Not |
+|---|---|---|
+| A filter in the Model Explorer | `components/ui/FilterSection.tsx` (`FilterSection`, `FilterRow`, `FilterGroupLabel`) | a new `<details>` block |
+| A count beside a row | `ExplorerCountBadge` (explorer), `.sb-count` (sidebar) | a new pill |
+| An element in a list | `ElementChip` | name + kind spans written by hand |
+| An element heading | `ElementHeading` | a new heading layout |
+| An element's colour, name, stereotype | `lib/element-colors.ts`, `lib/element-presentation.ts` | a colour table or `el.kind` string formatting |
+| A sidebar row, heading or fold | `.sb-row`, `.sb-heading`, `.sb-items`, `.sb-folding` in `components/app-sidebar.css` | inline styles in `AppSidebar.tsx` |
+| A tree fold in the explorer | `ChevronIcon` | `▶`/`▼` glyphs or a new SVG |
+| A sidebar icon | `SidebarIcon` (`components/sidebar-icons.tsx`) | an emoji or inline SVG |
+
+If what you need is not in the table, look for it (`grep` the component folder and the CSS) before
+writing it. If it truly does not exist and will be used twice, build it as a component under
+`components/ui/` and add it to this table.
+
+## Tokens
+
+Every colour, font size, radius, shadow and transition comes from `src/styles/tokens.ts` (`COLOR`,
+`FONT`, `RADIUS`, `SHADOW`, `TRANSITION`) or, in the sidebar, from the `--sb-*` custom properties in
+`app-sidebar.css`.
+
+- **No hex literals in a component.** Today there are over 2,000 of them in `components/` and
+  `views/`; do not add one. If a token is missing, add it to `tokens.ts` with a comment saying what it is
+  for, then use it.
+- **Element and layer colours come from the ontology**, through `lib/element-colors.ts`. Never pick a
+  colour for a kind or a layer (see "Code is shared, never copied" in the workspace `AGENTS.md`).
+- Status, severity, flow kind and port direction keep their own colours, also as tokens.
+
+## Navigation (sidebar)
+
+The sidebar is one list of rows on a dark ground. Its structure is data (`navigation/nav-sections.ts`);
+its look is `app-sidebar.css`.
+
+- **Rows** have an icon column (16px), then the label, then an optional count or action on the right.
+  Labels in a group align with each other, with or without an icon.
+- **Section headings** are upper case, small and muted, with a **chevron on the left in the icon
+  column**. The chevron points **down when open** and **right when folded**.
+- **Anything that folds uses that same chevron, in that same place.** A row that is also a page and
+  holds children (Guided Pathways) keeps the chevron in the icon column (`.sb-folding` + `.sb-toggle`)
+  and drops its own icon; the label still opens the page. Never put a fold chevron on the right.
+- **Children sit on a guide line** under the parent's icon column (`.sb-items`, `.sb-nested`).
+- **Hover-only actions** (a row's `⋯`) appear on the right on hover; they are never the only way to
+  reach something.
+- **The current page is marked one way**: the accent bar on the left and the active background
+  (`aria-current="page"`). A group holding the current page cannot be folded.
+- **A section lists pages, not filters.** A way of narrowing a page (a technology, a system, a kind)
+  belongs on that page as a filter, not in the sidebar.
+
+## Model Explorer
+
+- **The tree has one place for each element**: domain → layer → kind → package → element, placed by
+  the ontology. Nothing is listed twice under different headings.
+- **Cross-cutting views are filters, not branches.** Systems, technologies (extensions) and element
+  types narrow the tree and keep its structure. They are `FilterSection`s at the top of the explorer,
+  in this order: systems, technologies, element types.
+- **A filter section is titled "Filter <things>"**, shows the number chosen in brackets, offers
+  "Show all", and lists rows with counts. Choosing nothing shows everything; choosing the first row
+  shows only that row.
+- **Counts are of what you can see**: the chosen workspace, never the whole model when a workspace is
+  chosen. A filter row with nothing in the workspace is not listed.
+- **When a filter is active, the toolbar strip says so** ("Showing ROS 2 elements only. Show all").
+- **A kind that comes from an extension carries its tag** (`ROS node  ROS 2`), in faint text after
+  the name, with a title saying what it is.
+
+## Interaction
+
+- **Hover and focus are CSS**, never `onMouseEnter`/`onMouseLeave` writing `style`. Every interactive
+  element has a visible `:focus-visible` outline.
+- **Every button has a name**: its text, an `aria-label` or a `title` (the sidebar test checks this).
+  A toggle sets `aria-expanded`; the current item sets `aria-current`.
+- **Use real controls**: `<button type="button">` for actions, `<a>` for navigation to another URL,
+  `<label>` around a checkbox and its text. No click handlers on `div`s.
+- **No nested buttons.** A row with a second action places the second button beside the first
+  (absolutely positioned inside a `position: relative` wrapper), as `.sb-folding` and `.sb-layer` do.
+- **Nothing re-fits, re-zooms or scrolls on its own** after an add or a selection.
+
+## Words
+
+- Sentence case for labels and buttons ("Filter technologies", "Show all"); upper case only for
+  sidebar section headings, done by CSS.
+- Say what the thing is in the reader's words: "Model Explorer", "Traceability Matrix", not
+  internal ids or SysML construct names. A kind is shown by its ontology label (`ROS node`), never its
+  definition name (`RosNode`).
+- Empty states say why it is empty and what to do: "Nothing in this system uses ROS 2. Choose Whole
+  model in Settings to see it."
+- Never name a customer, its company or its products, in UI text, examples or tests (workspace
+  `AGENTS.md`, "Never mention a customer model").
+
+## Checking a UI change
+
+Before saying a UI change is done:
+
+1. **Look at it next to its neighbours.** Take a screenshot that includes the controls around the
+   change and compare: same chevron, same alignment, same font size, same colours, same spacing.
+2. **Fold, unfold, hover, focus and choose** each new control; check the current-page marking.
+3. **Try it with a workspace chosen and with Whole model**, so counts and empty states are right.
+4. **Run the web tests** (`pnpm run test:web`) and the type check; add a test for the behaviour, not
+   the markup.
+5. **Search for the old pattern** you replaced or copied, and either move the other uses onto the
+   shared component or record them under "Known debt" below.
+
+## Known debt
+
+What does not follow this page yet. Do not copy it; move it onto the shared pattern when you are
+working in that file.
+
+| Where | What | Shared pattern |
+|---|---|---|
+| `components/`, `views/` | ~2,100 hex colour literals; ~3,200 inline `style={{…}}` | tokens, CSS classes |
+| 25 places | hover written in `onMouseEnter` | CSS `:hover` |
+| `ExplorerPanel.tsx` "Filter element types" and ~20 other `<details>` filters | hand-written filter markup | `FilterSection` |
+| `views/DiagramCanvas.tsx` (~5,700 lines), `components/ExplorerPanel.tsx` (~4,000 lines) | one component doing many jobs | split per [frontend-architecture.md](frontend-architecture.md) |
+| 8 count badges | different pills for the same thing | `ExplorerCountBadge` / `.sb-count` |

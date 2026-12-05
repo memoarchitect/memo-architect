@@ -11,6 +11,13 @@ Use [../architecture/platform.md](../architecture/platform.md) for canonical arc
 | [sysmlv2-rulebook.md](sysmlv2-rulebook.md) | Normative SysML v2 authoring rules for ontology, methodology, and project models |
 | [ontology-portability.md](ontology-portability.md) | Why MEMO ontology constraints are portable standard SysML v2; the EE-5 external-parse gate |
 
+## Web App (Architect UI)
+
+| Doc | Role |
+|---|---|
+| [ui-guidelines.md](ui-guidelines.md) | How Architect looks and behaves: shared controls, tokens, navigation, explorer, interaction, words, checks |
+| [frontend-architecture.md](frontend-architecture.md) | Model, controller, view in `packages/web/src`; reusable components; where code goes |
+
 ## Runtime Design
 
 | Doc | Role |
