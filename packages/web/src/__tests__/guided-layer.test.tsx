@@ -356,6 +356,8 @@ describe('the guided layer workspace', () => {
         expect(answer.steps[0].state).toBe('open');
     });
     it('switches layers from the sidebar and offers import and existing input elements on an empty row', async () => {
+        // The person has opened the sidebar's groups; with nothing saved they start folded.
+        useModelStore.setState({ openGroups: ['guided-pathways', 'architecture', 'assurance'] });
         await render(); await click('Safety and risk');
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerRisk' });
         expect(container.textContent).toContain('Start here'); expect(container.textContent).toContain('Measure a sample');

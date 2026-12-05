@@ -595,9 +595,9 @@ export interface ModelState {
     /** The method layers this person hid from the sidebar, by declared name (memo.user.yaml). */
     hiddenMethodLayers: string[];
     setLayerHidden: (layer: string, hidden: boolean) => void;
-    /** The sidebar groups this person folded (memo.user.yaml). */
-    foldedGroups: string[];
-    setGroupFolded: (group: string, folded: boolean) => void;
+    /** The sidebar groups this person opened (memo.user.yaml); every other group is folded: nothing opens on its own. */
+    openGroups: string[];
+    setGroupOpen: (group: string, open: boolean) => void;
     /** The experimental features this person switched on in Settings. */
     /** Package folders in the Model Explorer: on by default; off lists elements by kind alone. */
     packageFolders: boolean;
@@ -695,12 +695,12 @@ const RECENT_LIMIT = 10;
 export function preferencesOf(state: {
     role: string | null; workspace: string | null; explorerSplit: string; features: string[]; featuresOff?: string[]; packageFolders: boolean;
     lastStep: string | null; favorites: FavoriteDTO[]; recentViews: string[]; recentlyVisited: string[];
-    hiddenMethodLayers?: string[]; foldedGroups?: string[];
+    hiddenMethodLayers?: string[]; openGroups?: string[];
     model?: MemoModelDTO | null;
 }): UserPreferencesDTO {
     return {
         ...(state.hiddenMethodLayers?.length ? { hiddenLayers: state.hiddenMethodLayers } : {}),
-        ...(state.foldedGroups?.length ? { foldedGroups: state.foldedGroups } : {}),
+        ...(state.openGroups?.length ? { openGroups: state.openGroups } : {}),
         ...(state.packageFolders ? {} : { packageFolders: false }),
         ...(state.lastStep ? { lastStep: savedRef(state.model, state.lastStep) } : {}),
         ...(state.features.length > 0 ? { features: state.features } : {}),
@@ -894,11 +894,11 @@ export const useModelStore = create<ModelState>((set, get) => ({
         set({ hiddenMethodLayers: hidden ? [...current, layer] : current.filter(entry => entry !== layer) });
         saveChoices(get());
     },
-    foldedGroups: [],
-    setGroupFolded: (group, folded) => {
-        const current = get().foldedGroups;
-        if (current.includes(group) === folded) return;
-        set({ foldedGroups: folded ? [...current, group] : current.filter(entry => entry !== group) });
+    openGroups: [],
+    setGroupOpen: (group, open) => {
+        const current = get().openGroups;
+        if (current.includes(group) === open) return;
+        set({ openGroups: open ? [...current, group] : current.filter(entry => entry !== group) });
         saveChoices(get());
     },
     features: [],
@@ -924,7 +924,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
             packageFolders: preferences.packageFolders !== false,
             recentViews: preferences.recentViews ?? [],
             hiddenMethodLayers: preferences.hiddenLayers ?? [],
-            foldedGroups: preferences.foldedGroups ?? [],
+            openGroups: preferences.openGroups ?? [],
             preferencesLoaded: true,
             ...savedElements(get().model, {
                 workspace: preferences.workspace ?? null, lastStep: preferences.lastStep ?? null,

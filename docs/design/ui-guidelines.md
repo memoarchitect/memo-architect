@@ -63,7 +63,8 @@ its look is `app-sidebar.css`.
 - **The current page is marked one way**: the accent bar on the left and the active background
   (`aria-current="page"`).
 - **Nothing expands on its own.** A group, section or tree node opens only when the person opens it,
-  and stays as they left it (folds are saved per person). Opening a page, choosing an element,
+  and stays as they left it (the groups opened are saved per person, so with nothing saved every
+  group starts folded). Opening a page, choosing an element,
   following a link or loading the app never unfolds the sidebar or the explorer to reveal it, and
   never locks a group open. If the current page is inside a folded group, the group's heading shows it
   is there (the accent marking on the heading: `.sb-heading--holds-page`, `.sb-folding--holds-page`)

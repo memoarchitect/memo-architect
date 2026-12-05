@@ -38,15 +38,28 @@ const click = async (text: string) => { act(() => buttons(text)[0].click()); awa
 const groups = () => [...sidebar().querySelectorAll('section')].map(section => section.getAttribute('aria-label'));
 const location = () => container.querySelector('[data-testid="location"]')!.textContent;
 
+/** Every group the tests' sidebar draws, opened, so each test sees what it looks for. */
+const ALL_OPEN = ['guided-pathways', 'architecture', 'assurance', 'model', 'views', 'advanced', 'settings', 'guide'];
+
 beforeEach(() => {
     window.__MEMO_FLAGS__ = { experimental: true };
     setUserFeatures([]);
-    useModelStore.setState({ guide: guide(), activeView: { type: 'dashboard' }, activeMode: 'dashboard', hiddenMethodLayers: [], foldedGroups: [], preferencesLoaded: true, features: [] });
+    useModelStore.setState({ guide: guide(), activeView: { type: 'dashboard' }, activeMode: 'dashboard', hiddenMethodLayers: [], openGroups: ALL_OPEN, preferencesLoaded: true, features: [] });
     vi.mocked(sendUserPreferencesSave).mockClear();
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('the sidebar', () => {
+    it('opens nothing on its own: with nothing saved, every group is folded', async () => {
+        act(() => useModelStore.setState({ openGroups: [] }));
+        await render();
+        const headings = [...sidebar().querySelectorAll('.sb-heading')];
+        expect(headings.length).toBeGreaterThan(0);
+        expect(headings.filter(heading => heading.getAttribute('aria-expanded') !== 'false').map(heading => heading.textContent)).toEqual([]);
+        expect(sidebar().querySelector('.sb-folding .sb-toggle')?.getAttribute('aria-expanded')).toBe('false');
+        expect(sidebar().querySelector('.sb-nested')).toBeNull();
+    });
+
     it('nests the method layers, by axis, under Guided Pathways, and lists the domains in the Model Explorer', async () => {
         await render();
         expect(groups().slice(0, 3)).toEqual(['Architecture', 'Assurance', 'Model Explorer']);
@@ -83,11 +96,11 @@ describe('the sidebar', () => {
     it('folds a group and saves the fold for this person, and leaves it folded when its page opens, marking the heading', async () => {
         await render(); await click('Assurance');
         expect(buttons('Usability')).toHaveLength(0);
-        expect(useModelStore.getState().foldedGroups).toEqual(['assurance']);
-        expect(sendUserPreferencesSave).toHaveBeenLastCalledWith(expect.objectContaining({ foldedGroups: ['assurance'] }));
+        expect(useModelStore.getState().openGroups).not.toContain('assurance');
+        expect(sendUserPreferencesSave).toHaveBeenLastCalledWith(expect.objectContaining({ openGroups: ALL_OPEN.filter(key => key !== 'assurance') }));
         await click('Assurance');
         expect(buttons('Usability')).toHaveLength(1);
-        act(() => useModelStore.setState({ foldedGroups: ['architecture'], activeView: { type: 'pathway', layer: 'layerFunctional' } })); await settle();
+        act(() => useModelStore.setState({ openGroups: ALL_OPEN.filter(key => key !== 'architecture'), activeView: { type: 'pathway', layer: 'layerFunctional' } })); await settle();
         // Nothing expands on its own: the group stays folded, and its heading says the open page is in it.
         expect(buttons('Functional')).toHaveLength(0);
         const heading = buttons('Architecture')[0];
@@ -132,7 +145,7 @@ describe('the sidebar', () => {
         expect(toggle().getAttribute('aria-expanded')).toBe('true');
         act(() => toggle().click()); await settle();
         expect(sidebar().querySelector('.sb-nested')).toBeNull();
-        expect(useModelStore.getState().foldedGroups).toEqual(['guided-pathways']);
+        expect(useModelStore.getState().openGroups).not.toContain('guided-pathways');
         // The row itself still opens the Guided Pathways page; only the chevron folds.
         expect(buttons('Guided Pathways')).toHaveLength(1);
         act(() => useModelStore.setState({ activeView: { type: 'pathway', layer: 'layerFunctional' } })); await settle();
