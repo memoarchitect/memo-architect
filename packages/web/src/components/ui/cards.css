@@ -1,0 +1,72 @@
+/* Dashboard cards (Cards.tsx). White on the shelf's near-white ground, a hairline border, raised on hover. */
+
+.ui-tone-0 { background: #e6f8f2; color: #0b9e78; }
+.ui-tone-1 { background: #eaf2ff; color: #3b7dd8; }
+.ui-tone-2 { background: #f2eeff; color: #7c5cd6; }
+.ui-tone-3 { background: #fff3e3; color: #c77a12; }
+.ui-tone-4 { background: #fdecec; color: #c44343; }
+
+.ui-icon-tile { width: 46px; height: 46px; flex-shrink: 0; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.ui-icon-tile--large { width: 64px; height: 64px; border-radius: 16px; }
+
+.ui-list-caption { font-size: 12.5px; color: #7f93a5; }
+.ui-card-kicker2 { font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #8ca0b1; }
+.ui-card-corner { position: absolute; top: 10px; right: 10px; }
+
+/* Rows of three in one card. */
+.ui-list-col { display: flex; flex-direction: column; padding: 4px 16px; border: 1px solid #ebeef2; border-radius: 16px; background: #fff; box-sizing: border-box; }
+.ui-list-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; }
+.ui-list-row + .ui-list-row { border-top: 1px solid #eef1f4; }
+.ui-list-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: none; background: none; font: inherit; text-align: left; cursor: pointer; color: #0b1e2d; }
+.ui-list-open:disabled { cursor: default; }
+.ui-list-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ui-list-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-list-row--faded .ui-list-title { color: #8ca0b1; }
+.ui-pill { height: 28px; padding: 0 12px; border: none; border-radius: 14px; background: #eef2f5; color: #0b7a5f; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
+.ui-pill:hover { background: #e2e8ee; }
+
+/* A tinted top, the icon raised on it. */
+.ui-art-card { position: relative; display: flex; border: 1px solid #ebeef2; border-radius: 18px; background: #fff; overflow: hidden; transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.ui-art-card:hover, .ui-wide-card:hover, .ui-preview-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -12px rgba(11, 30, 45, 0.28); }
+.ui-art-open { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0; border: none; background: none; font: inherit; text-align: left; cursor: pointer; color: #0b1e2d; }
+.ui-art-top { height: 92px; display: flex; align-items: flex-end; padding: 12px; box-sizing: border-box; }
+.ui-art-top.ui-tone-0, .ui-art-top.ui-tone-1, .ui-art-top.ui-tone-2, .ui-art-top.ui-tone-3, .ui-art-top.ui-tone-4 { background-image: linear-gradient(135deg, transparent, rgba(255, 255, 255, 0.85) 85%); }
+.ui-art-badge { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: #fff; box-shadow: 0 2px 8px rgba(11, 30, 45, 0.1); }
+.ui-art-text { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px 14px; }
+.ui-art-title { font-size: 15px; font-weight: 650; line-height: 1.3; color: #0b1e2d; }
+
+/* A wide card: a big icon tile beside the words. */
+.ui-wide-card { display: flex; gap: 16px; padding: 16px; border: 1px solid #ebeef2; border-radius: 18px; background: #fff; font: inherit; text-align: left; cursor: pointer; transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.ui-wide-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ui-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.ui-chip { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #f1f4f7; color: #5c7188; }
+
+/* A page's layout sketched above its name. */
+.ui-preview-card { display: flex; flex-direction: column; padding: 0; border: 1px solid #ebeef2; border-radius: 18px; background: #fff; overflow: hidden; font: inherit; text-align: left; cursor: pointer; transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.ui-preview-sketch { height: 104px; padding: 14px; box-sizing: border-box; background: #f3f6f9; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ui-preview-sketch > span { border-radius: 6px; background: #fff; box-shadow: 0 1px 3px rgba(11, 30, 45, 0.08); }
+.ui-preview-sketch > .ui-sketch-wide { grid-column: span 2; }
+.ui-preview-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: #7f93a5; }
+.ui-badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
+
+/* Bars in one card, two columns. */
+.ui-bars { padding: 18px; border: 1px solid #ebeef2; border-radius: 16px; background: #fff; }
+.ui-bars-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.ui-bars-title { font-size: 14px; font-weight: 600; color: #0b1e2d; }
+.ui-bars-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
+.ui-bar { display: flex; flex-direction: column; gap: 6px; padding: 0; border: none; background: none; font: inherit; text-align: left; cursor: pointer; }
+.ui-bar:disabled { cursor: default; }
+.ui-bar-head { display: flex; justify-content: space-between; font-size: 13px; color: #0b1e2d; }
+.ui-bar-count { color: #5c7188; font-variant-numeric: tabular-nums; }
+.ui-bar-track { height: 6px; border-radius: 3px; background: #eef1f4; overflow: hidden; }
+.ui-bar-fill { display: block; height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+
+/* What to do next: dark, with a mint glow. */
+.ui-next { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: 16px; background: #0b1e2d; color: #fff; }
+.ui-next-glow { position: absolute; right: -40px; top: -40px; width: 180px; height: 180px; border-radius: 90px; background: radial-gradient(circle, rgba(45, 212, 168, 0.35), rgba(45, 212, 168, 0) 70%); pointer-events: none; }
+.ui-next-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #2dd4a8; }
+.ui-next-title { font-size: 17px; font-weight: 650; line-height: 1.3; letter-spacing: -0.01em; }
+.ui-next-text { font-size: 13px; line-height: 1.5; color: #a9bbcb; }
+.ui-next-spacer { flex: 1; }
+.ui-next-go { position: relative; align-self: flex-start; height: 36px; padding: 0 14px; border: none; border-radius: 10px; background: #2dd4a8; color: #0b1e2d; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.ui-next-go:hover { background: #4fe0b9; }

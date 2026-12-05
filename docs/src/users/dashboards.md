@@ -53,10 +53,10 @@ MEMO Architect shows its built-in page. **Customize** copies that page into a
 file you can edit — only-me by default, or shared for the whole team.
 **Reset to built-in** deletes the file.
 
-The built-in page has these sections: **Model health** (the numbers, layer coverage and the method's
-next step), **Jump back in** (recent views, recent elements or favorites), **Viewpoints**, **Feature
-dashboards** (Architect's own pages built from the model, such as the traceability matrix and design
-review), **Custom dashboards** and **Project notes**. **Arrange** hides sections and puts them in
+The built-in page opens with the model's name and its four numbers, then these sections: **Project
+notes**, **Model health** (layer coverage and the method's next step), **Jump back in** (what you
+opened last, or starred), **Viewpoints**, **Feature dashboards** (Architect's own pages built from the
+model, such as the traceability matrix and design review) and **Custom dashboards**. **Arrange** hides sections and puts them in
 another order for you alone; once the Home is customized into a file, change its markdown instead.
 
 ## Viewpoint dashboards

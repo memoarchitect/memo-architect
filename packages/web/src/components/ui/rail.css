@@ -12,6 +12,8 @@
     overscroll-behavior-x: contain;
 }
 .ui-rail-track::-webkit-scrollbar { display: none; }
+/* Every card is a place to stop, so the row never jumps to the one card that is. */
+.ui-rail-track > * { scroll-snap-align: start; }
 .ui-rail[data-at-start='false'] .ui-rail-track { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 40px); mask-image: linear-gradient(90deg, transparent 0, #000 40px); }
 .ui-rail[data-at-end='false'] .ui-rail-track { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent 100%); }
 .ui-rail[data-at-start='false'][data-at-end='false'] .ui-rail-track {
@@ -88,3 +90,7 @@
 /* Inside a shelf showing everything: the cards wrap into a grid and nothing scrolls. */
 .ui-rail--all .ui-rail-track { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); overflow: visible; scroll-snap-type: none; }
 .ui-rail--all .ui-rail-track > * { min-width: 0; }
+
+/* A set number to a row: the cards share the width, the last one cut off at the edge. */
+.ui-rail--per .ui-rail-track > :not(.pt-tile--form) { flex: 0 0 calc((100% - 12px * (var(--rail-per) - 1)) / var(--rail-per)); min-width: 0; box-sizing: border-box; }
+.ui-rail--per.ui-rail--all .ui-rail-track { grid-template-columns: repeat(auto-fill, minmax(var(--rail-min), 1fr)); }

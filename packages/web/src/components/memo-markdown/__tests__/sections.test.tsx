@@ -39,7 +39,8 @@ describe('a dashboard page shows its sections as shelves', () => {
         const shelves = [...host.querySelectorAll('section.ui-shelf')];
         expect(shelves.map(shelf => shelf.getAttribute('aria-label'))).toEqual(['Plans', 'Notes']);
         expect(host.textContent).toContain('Ship it');
-        expect(host.textContent).not.toContain('Hidden words');
+        expect((shelves[1].querySelector('.ui-shelf-body') as HTMLElement).hidden).toBe(true);
+        expect((shelves[0].querySelector('.ui-shelf-body') as HTMLElement).hidden).toBe(false);
         const fold = shelves[1].querySelector('button[aria-expanded]') as HTMLButtonElement;
         expect(fold.getAttribute('aria-expanded')).toBe('false');
         act(() => fold.click());

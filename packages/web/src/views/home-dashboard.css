@@ -22,14 +22,14 @@
 /* A row of numbers. */
 .hd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 24px; }
 .hd-stat {
-    display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: none; border-radius: 14px;
+    display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 16px; border: 1px solid #ebeef2; border-radius: 16px;
     background: var(--hd-card, #ffffff); box-shadow: var(--hd-shadow, 0 1px 2px rgba(11, 30, 45, 0.05), 0 4px 14px rgba(11, 30, 45, 0.04)); text-align: left; font: inherit; color: inherit;
     transition: background 0.15s ease;
 }
 button.hd-stat { cursor: pointer; }
-.hd-stat-value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--hd-text); font-variant-numeric: tabular-nums; }
-.hd-stat-label { font-size: 12.5px; font-weight: 500; color: var(--hd-muted, #5c7188); }
-.hd-stat-note { font-size: 11.5px; color: var(--hd-faint); }
+.hd-stat-value { order: 2; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--hd-text); font-variant-numeric: tabular-nums; }
+.hd-stat-label { order: 1; font-size: 13px; font-weight: 500; color: var(--hd-muted, #5c7188); }
+.hd-stat-note { order: 3; font-size: 11.5px; color: var(--hd-faint); }
 .hd-stat--good .hd-stat-value { color: var(--hd-mint); }
 .hd-stat--warn .hd-stat-value { color: #f5b041; }
 .hd-stat--bad .hd-stat-value { color: #ff6b6b; }
@@ -88,11 +88,12 @@ button.hd-stat { cursor: pointer; }
 /* The Home's title: no numbers under it (they are under Model health). */
 .hd-hero--plain { margin-bottom: 22px; }
 
-/* Model health: coverage beside the method's next step. */
-.hd-health { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 12px; align-items: start; margin-bottom: 14px; }
-.hd-health .hd-coverage, .hd-health-cover > .memo-widget { margin-bottom: 0 !important; }
-.hd-health-cover > .memo-widget > div { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+/* Model health: coverage beside the method's next step, as tall as each other. */
+.hd-health { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 14px; margin-bottom: 14px; }
+.hd-health .hd-coverage-card { margin: 0; }
+.hd-health .ui-bars { height: 100%; box-sizing: border-box; }
 @media (max-width: 760px) { .hd-health { grid-template-columns: 1fr; } }
+.hd-coverage-card { margin-bottom: 16px; }
 
 /* Jump back in: which rail it shows. */
 .hd-jump-tabs { margin: 0 0 10px; }

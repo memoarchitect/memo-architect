@@ -13,12 +13,15 @@ import { DashboardPage } from './DashboardPage';
 import { HOME_DASHBOARD_ID, SCOPE_HINT, dashboardChoices, viewFor, viewpointDashboardId } from '../dashboard/dashboards';
 import { AddTile, PageTile, PageTileForm, PageTiles } from '../components/ui/PageTiles';
 import { Segmented } from '../components/ui/Controls';
+import { ArtCard, Bar, Bars, GLYPHS, NextCard, PreviewCard, WideCard, toneOf } from '../components/ui/Cards';
+import { Rail } from '../components/ui/Rail';
+import { useShelfNote } from '../components/ui/Shelf';
 import { useCreateDashboard } from '../store/create-dashboard';
 import { computeExplorerGroupTree, explorerRowCounts } from '../components/ExplorerPanel';
 import { useOpenDomain } from '../lib/open-domain';
-import { NAV_ENTRIES } from '../navigation/nav-sections';
+import { NAV_ENTRIES, NAV_SECTIONS } from '../navigation/nav-sections';
 import { useNavigation } from '../navigation/use-navigation';
-import { FavoritesWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
+import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
 import * as elementColors from '../lib/element-colors';
 
 // ─── Dashboard — Home View (#36 + #131) ────────────────────────────────────
@@ -261,34 +264,18 @@ function CoverageWidget() {
     const openDomain = useOpenDomain();
     const navigate = useNavigate();
     if (!stats) return null;
+    const layers = [
+        { label: 'Requirements', count: stats.requirementsCount, color: elementColors.kindColor('MemoRequirementElement'), open: () => openDomain('assurance') },
+        { label: 'Risk', count: stats.riskCount, color: elementColors.kindColor('RiskItem'), open: () => openDomain('assurance') },
+        { label: 'Architecture', count: stats.architectureCount, color: elementColors.kindColor('LogicalComponent'), open: () => { setExplorerTab('views'); navigate('/viewpoints'); } },
+        { label: 'Verification', count: stats.verificationCount, color: elementColors.kindColor('MemoVerificationCase'), open: () => setActiveView({ type: 'traceability' }) },
+    ];
+    const most = Math.max(1, ...layers.map(layer => layer.count));
     return (
-        <div className="memo-widget" style={{ marginBottom: '24px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-                <CoverageTile
-                    layer="requirements" label="Requirements"
-                    count={stats.requirementsCount}
-                    color={elementColors.kindColor('MemoRequirementElement')}
-                    onClick={() => openDomain('assurance')}
-                />
-                <CoverageTile
-                    layer="risk" label="Risk"
-                    count={stats.riskCount}
-                    color={elementColors.kindColor('RiskItem')}
-                    onClick={() => openDomain('assurance')}
-                />
-                <CoverageTile
-                    layer="logical" label="Architecture"
-                    count={stats.architectureCount}
-                    color={elementColors.kindColor('LogicalComponent')}
-                    onClick={() => { setExplorerTab('views'); navigate('/viewpoints'); }}
-                />
-                <CoverageTile
-                    layer="verification" label="Verification"
-                    count={stats.verificationCount}
-                    color={elementColors.kindColor('MemoVerificationCase')}
-                    onClick={() => setActiveView({ type: 'traceability' })}
-                />
-            </div>
+        <div className="memo-widget hd-coverage-card">
+            <Bars title="Coverage by layer" unit="elements">
+                {layers.map(layer => <Bar key={layer.label} label={layer.label} count={layer.count} share={layer.count / most} color={layer.color} onOpen={layer.open} />)}
+            </Bars>
         </div>
     );
 }
@@ -314,18 +301,13 @@ function NextActionPanel({ compact }: { stats?: DashboardStats; compact?: boolea
     const next = nextStep(steps);
     const done = steps.length > 0 && steps.every(step => step.state === 'done' || step.state === 'no-criterion');
     return (
-        <div data-testid="next-action" className={next ? 'hd-next' : 'hd-next hd-next--done'}>
-            {!compact && <div className="hd-next-eyebrow">Next step of the method</div>}
-            <div className="hd-next-title">
-                {!guide ? 'Reading the method…' : guide.error ? 'The method could not be read' : next ? (next.label ?? next.name) : done ? 'Every step is done' : 'No step is open'}
-            </div>
-            <div className="hd-next-text">
-                {guide?.error ?? (next ? `${next.objective ?? ''}${next.reasons.length > 0 ? ` Missing: ${next.reasons.join('; ')}.` : ''}` : done ? 'Open Guided Pathways to see each step.' : 'The remaining steps wait behind one that is not done.')}
-            </div>
-            <button type="button" className="hd-action hd-action--primary hd-next-go" onClick={() => setActiveView({ type: 'guide' })}>
-                Open Guided Pathways
-            </button>
-        </div>
+        <NextCard
+            eyebrow={compact ? 'Next step' : 'Next step of the method'}
+            title={!guide ? 'Reading the method…' : guide.error ? 'The method could not be read' : next ? (next.label ?? next.name) : done ? 'Every step is done' : 'No step is open'}
+            text={guide?.error ?? (next ? `${next.objective ?? ''}${next.reasons.length > 0 ? ` Missing: ${next.reasons.join('; ')}.` : ''}` : done ? 'Open Guided Pathways to see each step.' : 'The remaining steps wait behind one that is not done.')}
+            action={next ? 'Continue in Guided Pathways' : 'Open Guided Pathways'}
+            onAction={() => setActiveView({ type: 'guide' })}
+        />
     );
 }
 
@@ -391,19 +373,21 @@ function ViewpointDashboardsWidget() {
             .sort((a, b) => (a.explorerOrder ?? 999) - (b.explorerOrder ?? 999) || a.label.localeCompare(b.label)),
         [model?.viewpoints],
     );
+    useShelfNote(viewpoints.length ? `${viewpoints.length} viewpoint${viewpoints.length === 1 ? '' : 's'}` : null);
     if (viewpoints.length === 0) {
         return <p className="memo-widget" style={{ fontSize: 12, color: '#6B7280' }}><em>This model declares no viewpoints yet.</em></p>;
     }
     return (
-        <PageTiles label="Viewpoint dashboards">
-            {viewpoints.map(vp => {
+        <Rail label="Viewpoint dashboards" per={4.25}>
+            {viewpoints.map((vp, index) => {
                 const id = viewpointDashboardId(vp.id);
                 const file = dashboards.find(d => d.id === id);
                 const views = (model?.diagrams ?? []).filter(d => d.viewpointId === vp.id || d.viewpointIds?.includes(vp.id)).length;
-                return <PageTile key={vp.id} kicker="Viewpoint" title={vp.label} onOpen={() => setActiveView({ type: 'custom-dashboard', dashboardId: id })}
+                return <ArtCard key={vp.id} icon={GLYPHS.viewpoint} tone={toneOf(index)} kicker="Viewpoint" title={vp.label}
+                    onOpen={() => setActiveView({ type: 'custom-dashboard', dashboardId: id })}
                     caption={`${views} view${views === 1 ? '' : 's'} · ${file ? (file.scope === 'shared' ? 'written by the team' : 'your notes') : 'not written yet'}`} />;
             })}
-        </PageTiles>
+        </Rail>
     );
 }
 
@@ -413,19 +397,21 @@ function CustomDashboardsWidget() {
     const dashboards = useModelStore(s => s.dashboards);
     const setActiveView = useModelStore(s => s.setActiveView);
     const { others } = useMemo(() => dashboardChoices(dashboards, model), [dashboards, model]);
+    useShelfNote(`${others.length} dashboard${others.length === 1 ? '' : 's'}`);
     if (!isFeatureEnabled('custom-dashboards')) return null;
     const mine = new Set(dashboards.filter(d => d.scope === 'user').map(d => d.id));
     return (
-        <PageTiles label="Your dashboards">
+        <Rail label="Custom dashboards" per={3.2}>
             {others.map(d => {
                 // A shared file hidden by the person's own copy opens pinned, so both stay reachable.
                 const hidden = d.scope === 'shared' && mine.has(d.id);
-                return <PageTile key={`${d.scope}:${d.id}`} kicker="Dashboard" title={d.title}
-                    caption={d.scope === 'user' ? 'Only me' : hidden ? 'Shared · your copy hides it' : 'Shared'}
+                return <PreviewCard key={`${d.scope}:${d.id}`} title={d.title}
+                    badge={d.scope === 'user' ? 'Only me' : 'Shared'} badgeTone={d.scope === 'user' ? 2 : 1}
+                    caption={hidden ? 'your copy hides it' : undefined}
                     onOpen={() => setActiveView(viewFor(d.id, hidden ? 'shared' : undefined))} />;
             })}
             <NewDashboardTile />
-        </PageTiles>
+        </Rail>
     );
 }
 
@@ -479,38 +465,19 @@ function greeting(): string {
     return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-/** The numbers, then layer coverage beside the method's next step. */
+/** Layer coverage beside the method's next step. */
 function HealthWidget() {
-    const { stats } = useDashboardData();
+    const { stats, completenessPercent, violationCount } = useDashboardData();
+    useShelfNote(stats ? `${completenessPercent}% complete · ${violationCount} open problems` : null);
     if (!stats) return null;
     return (
-        <div className="memo-widget">
-            <StatRow />
-            <div className="hd-health">
-                <div className="hd-health-cover"><CoverageWidget /></div>
-                {isFeatureEnabled('guide') && <NextActionPanel stats={stats} />}
-            </div>
+        <div className="memo-widget hd-health">
+            <CoverageWidget />
+            {isFeatureEnabled('guide') && <NextActionPanel stats={stats} compact />}
         </div>
     );
 }
 
-type JumpTab = 'views' | 'elements' | 'favorites';
-const JUMP_TABS: readonly { value: JumpTab; label: string }[] = [
-    { value: 'views', label: 'Recent views' },
-    { value: 'elements', label: 'Recent elements' },
-    { value: 'favorites', label: 'Favorites' },
-];
-
-/** What this person opened last, or starred: one rail at a time, chosen above it. */
-function JumpBackInWidget() {
-    const [tab, setTab] = useState<JumpTab>('views');
-    return (
-        <div className="memo-widget">
-            <div className="hd-jump-tabs"><Segmented label="Show" options={JUMP_TABS} value={tab} onChange={setTab} /></div>
-            {tab === 'views' ? <RecentViewsWidget /> : tab === 'elements' ? <RecentElementsWidget /> : <FavoritesWidget />}
-        </div>
-    );
-}
 
 /** The pages in the navigation that Architect builds from the model, each switched on, as tiles. */
 const FEATURE_PAGES = ['traceability', 'review-dashboard', 'statistics', 'suspect-links', 'interfaces', 'releases', 'change', 'dsm'];
@@ -519,13 +486,29 @@ function FeatureDashboardsWidget() {
     const { openEntry } = useNavigation();
     const entries = FEATURE_PAGES.map(id => NAV_ENTRIES.find(entry => entry.id === id))
         .filter((entry): entry is (typeof NAV_ENTRIES)[number] => !!entry && (!entry.feature || isFeatureEnabled(entry.feature)));
+    useShelfNote(entries.length ? `${entries.length} pages` : null);
     if (entries.length === 0) return <p className="memo-widget hd-empty"><em>Switch on a feature in Settings to list its pages here.</em></p>;
     return (
-        <PageTiles label="Feature dashboards">
-            {entries.map(entry => <PageTile key={entry.id} kicker="Feature" title={entry.label} caption={FEATURE_CAPTIONS[entry.id]} onOpen={() => openEntry(entry)} />)}
-        </PageTiles>
+        <Rail label="Feature dashboards" per={2.12}>
+            {entries.map((entry, index) => (
+                <WideCard key={entry.id} icon={FEATURE_GLYPHS[entry.id] ?? GLYPHS.page} tone={toneOf(index + 3)} title={entry.label}
+                    caption={FEATURE_CAPTIONS[entry.id]} chips={[NAV_SECTIONS.find(section => section.id === entry.section)?.label ?? '']}
+                    onOpen={() => openEntry(entry)} />
+            ))}
+        </Rail>
     );
 }
+
+const FEATURE_GLYPHS: Record<string, string> = {
+    traceability: 'M3 4h18v16H3zM3 10h18M3 15h18M9 4v16M15 4v16',
+    'review-dashboard': 'M9 4h6v3H9zM6 6h12v15H6zM9 13l2 2 4-4',
+    statistics: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+    'suspect-links': 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+    interfaces: 'M4 12h6M14 12h6M10 8v8M14 8v8',
+    releases: 'M12 2l9 5v10l-9 5-9-5V7z',
+    change: 'M4 7h13l-3-3M20 17H7l3 3',
+    dsm: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
+};
 
 const FEATURE_CAPTIONS: Record<string, string> = {
     traceability: 'What traces to what',

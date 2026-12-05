@@ -9,7 +9,8 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ShelfContext } from './Shelf';
 import './rail.css';
 
-export function Rail({ label, children }: { label: string; children: ReactNode }) {
+/** `per`: how many cards a row shows (3.2 shows three and the edge of a fourth); absent, each card keeps its own width. */
+export function Rail({ label, per, children }: { label: string; per?: number; children: ReactNode }) {
     const track = useRef<HTMLDivElement>(null);
     const shelf = useContext(ShelfContext);
     const [edges, setEdges] = useState({ start: true, end: true });
@@ -38,7 +39,8 @@ export function Rail({ label, children }: { label: string; children: ReactNode }
     const arrows = !shelf;
     const scroll = (direction: 1 | -1) => track.current?.scrollBy({ left: direction * track.current.clientWidth * 0.8, behavior: 'smooth' });
     return (
-        <div className={all ? 'ui-rail ui-rail--all memo-widget' : 'ui-rail memo-widget'} data-at-start={all || edges.start} data-at-end={all || edges.end}>
+        <div className={`ui-rail memo-widget${all ? ' ui-rail--all' : ''}${per ? ' ui-rail--per' : ''}`}
+            style={per ? { ['--rail-per' as string]: per, ['--rail-min' as string]: `${Math.round(1000 / per)}px` } : undefined} data-at-start={all || edges.start} data-at-end={all || edges.end}>
             <div ref={track} className="ui-rail-track" role="group" aria-label={label} onScroll={measure}>{children}</div>
             {arrows && !edges.start && <button type="button" className="ui-rail-arrow ui-rail-arrow--back" aria-label={`Scroll ${label} back`} onClick={() => scroll(-1)}>
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>

@@ -5,7 +5,7 @@
 //
 // A view only: whether it is folded is the caller's, so the caller can keep it.
 
-import { createContext, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronIcon } from './ChevronIcon';
 import './shelf.css';
 
@@ -19,9 +19,20 @@ export interface ShelfLink {
     report: (edges: RailEdges) => void;
     /** True while the shelf shows everything at once: the rail is a grid. */
     all: boolean;
+    /** A short note beside the title, such as how many there are; null takes it away. */
+    setNote: (note: string | null) => void;
 }
 
 export const ShelfContext = createContext<ShelfLink | null>(null);
+
+/** Put a short note (`9 viewpoints`) beside the title of the shelf this sits in; nothing outside a shelf. */
+export function useShelfNote(note: string | null) {
+    const setNote = useContext(ShelfContext)?.setNote;
+    useEffect(() => {
+        setNote?.(note);
+        return () => setNote?.(null);
+    }, [setNote, note]);
+}
 
 export function Shelf({ title, note, open, onToggle, children }: {
     title: string; note?: string; open: boolean; onToggle: () => void; children: ReactNode;
@@ -30,6 +41,8 @@ export function Shelf({ title, note, open, onToggle, children }: {
     const [hasRail, setHasRail] = useState(false);
     const [edges, setEdges] = useState<RailEdges>({ start: true, end: true });
     const [all, setAll] = useState(false);
+    const [innerNote, setNote] = useState<string | null>(null);
+    const shown = note ?? innerNote;
     const attach = useCallback((element: HTMLDivElement | null) => {
         if (element && track.current && track.current !== element) return;
         if (!element && track.current) { track.current = null; setHasRail(false); return; }
@@ -37,7 +50,7 @@ export function Shelf({ title, note, open, onToggle, children }: {
         setHasRail(!!element);
     }, []);
     const report = useCallback((next: RailEdges) => setEdges(current => current.start === next.start && current.end === next.end ? current : next), []);
-    const link = useMemo<ShelfLink>(() => ({ attach, report, all }), [attach, report, all]);
+    const link = useMemo<ShelfLink>(() => ({ attach, report, all, setNote }), [attach, report, all]);
     const overflows = !edges.start || !edges.end;
     const page = (direction: 1 | -1) => track.current?.scrollBy({ left: direction * track.current.clientWidth * 0.9, behavior: 'smooth' });
     return (
@@ -47,7 +60,7 @@ export function Shelf({ title, note, open, onToggle, children }: {
                     <ChevronIcon expanded={open} />
                     <span className="ui-shelf-title">{title}</span>
                 </button>
-                {note && <span className="ui-shelf-note">{note}</span>}
+                {shown && <span className="ui-shelf-note">{shown}</span>}
                 <span className="ui-shelf-spacer" />
                 {open && hasRail && (overflows || all) && (
                     <button type="button" className="ui-shelf-all" aria-pressed={all} onClick={() => setAll(current => !current)}>
@@ -65,7 +78,7 @@ export function Shelf({ title, note, open, onToggle, children }: {
                     </span>
                 )}
             </div>
-            {open && <div className="ui-shelf-body"><ShelfContext.Provider value={link}>{children}</ShelfContext.Provider></div>}
+            <div className="ui-shelf-body" hidden={!open}><ShelfContext.Provider value={link}>{children}</ShelfContext.Provider></div>
         </section>
     );
 }

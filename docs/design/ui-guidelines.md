@@ -30,6 +30,8 @@ defect even when each one looks fine on its own.
 | A choice of two to four (domains, scopes) | `Segmented` in `components/ui/Controls.tsx` | a row of pill buttons |
 | A row of things to open (favorites, recents, dashboards) | `Rail` and `RailCard` in `components/ui/Rail.tsx` (sideways, snapping, arrows at the edges) | a stacked list or a wrapping grid of cards |
 | A section of a page that folds (each `##` of a dashboard) | `Shelf` in `components/ui/Shelf.tsx`: a light bordered lane, chevron and title, and for a rail inside it "Show all" (a grid) and ‹ › paging | a heading with a rail under it and nothing to fold, page or expand |
+| Cards in a dashboard's rails: rows of three, a tinted-top card, a wide card, a page sketch, bars, the next step | `ListColumn`/`ListRow`, `ArtCard`, `WideCard`, `PreviewCard`, `Bars`/`Bar` and `NextCard` in `components/ui/Cards.tsx`, toned 0–4 by `toneOf` | cards styled inline per widget |
+| A count beside a section's title (`9 viewpoints`) | `useShelfNote` from `components/ui/Shelf.tsx`, called by the widget | a count written into the heading |
 | Choices that slide in over the page (Arrange Home) | `Sheet`, `SheetList`, `SheetRow` and `Switch` in `components/ui/Sheet.tsx` | a modal dialog or a dropdown of checkboxes |
 | A dashboard number, list or card | the `.hd-*` classes in `views/home-dashboard.css` | inline colours and borders; dark blocks in the page body |
 | A sidebar icon | `SidebarIcon` (`components/sidebar-icons.tsx`) | an emoji or inline SVG |

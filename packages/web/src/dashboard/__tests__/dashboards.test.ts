@@ -76,6 +76,8 @@ describe('the built-in Home as a person arranged it', () => {
     it('leaves out the hidden sections and puts the placed ones first', () => {
         const markdown = homeMarkdown({ hidden: ['home/project-notes'], order: ['home/viewpoints', 'home/model-health', 'home/gone'] });
         expect(headings(markdown)).toEqual(['Viewpoints', 'Model health', 'Jump back in', 'Feature dashboards', 'Custom dashboards']);
+        expect(headings(BUILTIN_HOME_MARKDOWN)[0]).toBe('Project notes');
+        expect(BUILTIN_HOME_MARKDOWN.indexOf('{{widget:stats}}')).toBeLessThan(BUILTIN_HOME_MARKDOWN.indexOf('## Project notes'));
     });
 
     it('is the page the Home resolves to', () => {

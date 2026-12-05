@@ -37,6 +37,10 @@ export interface HomeSection {
  * what prose cannot draw.
  */
 export const HOME_SECTIONS: readonly HomeSection[] = [
+    {
+        key: 'project-notes', title: 'Project notes',
+        body: '_Use this space for what the numbers above cannot say: the current phase, the next milestone, and who to ask. Select **Customize** to write it._',
+    },
     { key: 'model-health', title: 'Model health', body: '{{widget:health}}' },
     { key: 'jump-back-in', title: 'Jump back in', body: '{{widget:jump-back-in}}' },
     {
@@ -48,10 +52,6 @@ export const HOME_SECTIONS: readonly HomeSection[] = [
         body: 'The pages Architect builds from the model as it is: traceability, review, statistics and more.\n\n{{widget:feature-dashboards}}',
     },
     { key: 'custom-dashboards', title: 'Custom dashboards', body: 'Pages you or the team wrote, with live diagrams.\n\n{{widget:dashboards}}' },
-    {
-        key: 'project-notes', title: 'Project notes',
-        body: '_Use this space for what the numbers above cannot say: the current phase, the next milestone, and who to ask. Select **Customize** to write it._',
-    },
 ];
 
 /** How one person arranged the built-in Home: sections hidden, and an order, each as `home/<section key>`. */
@@ -80,6 +80,8 @@ export function homeMarkdown(layout: HomeLayout = {}): string {
 title: Home
 ---
 {{widget:title}}
+
+{{widget:stats}}
 
 ${sections.map(section => `## ${section.title}\n\n${section.body}\n`).join('\n')}`;
 }
