@@ -1,0 +1,55 @@
+/* The strip above a page (Breadcrumb.tsx): where you are, then a search button. Quiet, white, one hairline. */
+
+.bc {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 40px;
+    padding: 0 12px 0 16px;
+    background: #ffffff;
+    border-bottom: 1px solid rgba(11, 30, 45, 0.07);
+    font-size: 13px;
+    color: #5c7188;
+}
+.bc-root, .bc-crumb {
+    border: none;
+    background: transparent;
+    font: inherit;
+    padding: 4px 6px;
+    border-radius: 7px;
+    color: #5c7188;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 360px;
+}
+button.bc-root, button.bc-crumb { cursor: pointer; }
+button.bc-root:hover, button.bc-crumb:hover { background: rgba(118, 118, 128, 0.1); color: #0b1e2d; }
+.bc-root { font-weight: 600; color: #0b1e2d; }
+.bc-crumb--here { color: #0b1e2d; font-weight: 500; }
+.bc-step { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.bc-spacer { flex: 1; }
+.bc-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 6px 0 10px;
+    border: none;
+    border-radius: 8px;
+    background: rgba(118, 118, 128, 0.1);
+    color: #5c7188;
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+.bc-search:hover { background: rgba(118, 118, 128, 0.16); color: #0b1e2d; }
+.bc-search kbd {
+    font-family: inherit;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: #ffffff;
+    color: #8ca0b1;
+    box-shadow: 0 1px 1px rgba(11, 30, 45, 0.08);
+}

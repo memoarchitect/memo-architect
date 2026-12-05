@@ -6,6 +6,9 @@ import type { MemoElement, DiagramDTO } from '@memoarchitect/tools/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 
+/** Dispatched on window to open the palette without the keyboard. */
+export const OPEN_COMMAND_PALETTE = 'memo:open-command-palette';
+
 interface PaletteItem {
     id: string;
     label: string;
@@ -40,8 +43,11 @@ export function CommandPalette() {
                 setOpen(false);
             }
         };
+        // The breadcrumb's Search button opens the palette as ⌘K does.
+        const openFromButton = () => { setOpen(true); setQuery(''); setSelectedIdx(0); };
         window.addEventListener('keydown', handler);
-        return () => window.removeEventListener('keydown', handler);
+        window.addEventListener(OPEN_COMMAND_PALETTE, openFromButton);
+        return () => { window.removeEventListener('keydown', handler); window.removeEventListener(OPEN_COMMAND_PALETTE, openFromButton); };
     }, [open]);
 
     // Focus input when opened

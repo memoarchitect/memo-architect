@@ -1,22 +1,19 @@
-// Pages offered as tiles: a quiet grid of rounded cards, each a page to open, with an optional caption under its
+// Pages offered as tiles: a sideways-scrolling rail of rounded cards, each a page to open, with an optional caption under its
 // name. The Dashboard page lists viewpoint pages and custom dashboards this way. See docs/design/ui-guidelines.md.
 //
 // A view only: what a tile opens is the caller's.
 
 import type { ReactNode } from 'react';
+import { Rail, RailCard } from './Rail';
 import './page-tiles.css';
 
+/** Pages as a rail of cards (Rail.tsx). */
 export function PageTiles({ label, children }: { label: string; children: ReactNode }) {
-    return <div className="pt-grid memo-widget" role="group" aria-label={label}>{children}</div>;
+    return <Rail label={label}>{children}</Rail>;
 }
 
-export function PageTile({ title, caption, onOpen }: { title: string; caption?: string; onOpen: () => void }) {
-    return (
-        <button type="button" className="pt-tile" onClick={onOpen}>
-            <span className="pt-title">{title}</span>
-            {caption && <span className="pt-caption">{caption}</span>}
-        </button>
-    );
+export function PageTile({ title, caption, kicker, onOpen }: { title: string; caption?: string; kicker?: string; onOpen: () => void }) {
+    return <RailCard kicker={kicker} title={title} caption={caption} onOpen={onOpen} />;
 }
 
 /** A tile that holds a small form, such as a new page's name; `children` is the form. */

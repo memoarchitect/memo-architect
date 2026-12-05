@@ -16,6 +16,7 @@ import { viewpointDashboardId } from '../dashboard/dashboards';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { FavoriteToggle } from './FavoriteToggle';
 import '../views/home-dashboard.css';
+import { Rail, RailCard } from './ui/Rail';
 
 const kindLabelIn = (model: MemoModelDTO) => (kind: string) => ontologyLabel(model.registries, kind);
 
@@ -41,69 +42,65 @@ function useOpen() {
     };
 }
 
-/** One line: the id it is read by, its title, and what it is. */
-function Line({ id, title, what, missing, onOpen, trailing }: {
-    id?: string; title: string; what: string; missing?: boolean; onOpen?: () => void; trailing?: React.ReactNode;
-}) {
-    return (
-        <div className="hd-list-row">
-            <button type="button" onClick={onOpen} disabled={!onOpen} style={{
-                flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 8, textAlign: 'left',
-                background: 'none', border: 0, padding: 0, cursor: onOpen ? 'pointer' : 'default',
-            }}>
-                {id && <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11, color: '#6B7280' }}>{id}</span>}
-                <span style={{ fontSize: 13, fontWeight: 600, color: missing ? '#9CA3AF' : '#1B3A4B', overflowWrap: 'anywhere' }}>{title}</span>
-                <span style={{ fontSize: 11, color: '#9CA3AF', whiteSpace: 'nowrap' }}>{missing ? 'no longer in the model' : what}</span>
-            </button>
-            {trailing}
-        </div>
-    );
+/** A card's small line: what it is, then the id it is read by. */
+function kicker(what: string, id?: string, missing?: boolean): string {
+    if (missing) return 'No longer in the model';
+    return id ? `${what} · ${id}` : what;
 }
 
-function FavoriteLine({ model, entry }: { model: MemoModelDTO; entry: FavoriteEntry }) {
+/** The members of a favorite folder or package, as a rail of their own under the favorites. */
+function MembersRail({ model, entry, onClose }: { model: MemoModelDTO; entry: FavoriteEntry; onClose: () => void }) {
     const open = useOpen();
-    const toggleFavorite = useModelStore(s => s.toggleFavorite);
-    const [expanded, setExpanded] = useState(false);
-    const { favorite } = entry;
-    const isGroup = favorite.type === 'package' || favorite.type === 'folder';
-    const members = isGroup && expanded ? favoriteMembers(model, favorite) : [];
-    const onOpen = entry.missing ? undefined
-        : favorite.type === 'element' ? () => open.element(favorite.ref)
-            : favorite.type === 'view' ? () => open.view(model, favorite.ref)
-                : favorite.type === 'viewpoint' ? () => open.viewpoint(favorite.ref)
-                    : () => setExpanded(value => !value);
-    const trailing = entry.missing
-        ? <button type="button" onClick={() => toggleFavorite(favorite)} style={{ fontSize: 12, color: '#4A90D9', background: 'none', border: 0, cursor: 'pointer' }}>Remove</button>
-        : <FavoriteToggle favorite={favorite} />;
+    const members = favoriteMembers(model, entry.favorite);
     return (
-        <>
-            <Line id={entry.id} title={entry.title} what={isGroup ? `${entry.what} · ${favoriteMembers(model, favorite).length}` : entry.what}
-                missing={entry.missing} onOpen={onOpen} trailing={trailing} />
-            {members.map(element => {
-                const { id, title } = elementIdTitle(element, element.id);
-                return (
-                    <div key={element.id} style={{ paddingLeft: 20 }}>
-                        <Line id={id} title={title} what={kindLabelIn(model)(element.kind)} onOpen={() => open.element(element.id)} />
-                    </div>
-                );
-            })}
-        </>
+        <div className="memo-widget hd-members">
+            <div className="hd-members-head">
+                <span><strong>{entry.title}</strong> · {members.length} {members.length === 1 ? 'element' : 'elements'}</span>
+                <button type="button" onClick={onClose}>Close</button>
+            </div>
+            <Rail label={`In ${entry.title}`}>
+                {members.map(element => {
+                    const { id, title } = elementIdTitle(element, element.id);
+                    return <RailCard key={element.id} kicker={kicker(kindLabelIn(model)(element.kind), id)} title={title} onOpen={() => open.element(element.id)} />;
+                })}
+            </Rail>
+        </div>
     );
 }
 
 export function FavoritesWidget() {
     const model = useModelStore(s => s.model);
     const favorites = useModelStore(s => s.favorites);
+    const toggleFavorite = useModelStore(s => s.toggleFavorite);
+    const open = useOpen();
+    const [shown, setShown] = useState<string | null>(null);
     if (!model) return null;
     if (favorites.length === 0) {
         return <p className="memo-widget hd-empty"><em>No favorites yet. Use the star on a view, a viewpoint or an element, or <strong>Add to favorites</strong> on a folder or package in the Model Explorer.</em></p>;
     }
+    const keyOf = (favorite: FavoriteDTO) => `${favorite.type}|${favorite.ref}|${favorite.packageName ?? ''}`;
+    const entries = favorites.map(favorite => describeFavorite(model, favorite, kindLabelIn(model)));
+    const opened = entries.find(entry => keyOf(entry.favorite) === shown);
     return (
-        <div className="memo-widget hd-list">
-            {favorites.map((favorite: FavoriteDTO) => (
-                <FavoriteLine key={`${favorite.type}|${favorite.ref}|${favorite.packageName ?? ''}`} model={model} entry={describeFavorite(model, favorite, kindLabelIn(model))} />
-            ))}
-        </div>
+        <>
+            <Rail label="Favorites">
+                {entries.map(entry => {
+                    const { favorite } = entry;
+                    const isGroup = favorite.type === 'package' || favorite.type === 'folder';
+                    const onOpen = entry.missing ? undefined
+                        : favorite.type === 'element' ? () => open.element(favorite.ref)
+                            : favorite.type === 'view' ? () => open.view(model, favorite.ref)
+                                : favorite.type === 'viewpoint' ? () => open.viewpoint(favorite.ref)
+                                    : () => setShown(current => current === keyOf(favorite) ? null : keyOf(favorite));
+                    const corner = entry.missing
+                        ? <button type="button" className="hd-remove" onClick={() => toggleFavorite(favorite)}>Remove</button>
+                        : <FavoriteToggle favorite={favorite} />;
+                    return <RailCard key={keyOf(favorite)} kicker={kicker(entry.what, entry.id, entry.missing)} title={entry.title} faded={entry.missing}
+                        caption={isGroup ? `${favoriteMembers(model, favorite).length} elements` : undefined} onOpen={onOpen} corner={corner} />;
+                })}
+            </Rail>
+            {opened && <MembersRail model={model} entry={opened} onClose={() => setShown(null)} />}
+        </>
     );
 }
 
@@ -114,13 +111,13 @@ export function RecentViewsWidget() {
     if (!model) return null;
     if (recentViews.length === 0) return <p className="memo-widget hd-empty"><em>No views opened yet.</em></p>;
     return (
-        <div className="memo-widget hd-list">
+        <Rail label="Recent views">
             {recentViews.map(ref => {
                 const entry = describeFavorite(model, { type: 'view', ref }, kindLabelIn(model));
-                return <Line key={ref} id={entry.id} title={entry.title} what={entry.what} missing={entry.missing}
-                    onOpen={entry.missing ? undefined : () => open.view(model, ref)} trailing={entry.missing ? undefined : <FavoriteToggle favorite={{ type: 'view', ref }} />} />;
+                return <RailCard key={ref} kicker={kicker(entry.what, entry.id, entry.missing)} title={entry.title} faded={entry.missing}
+                    onOpen={entry.missing ? undefined : () => open.view(model, ref)} corner={entry.missing ? undefined : <FavoriteToggle favorite={{ type: 'view', ref }} />} />;
             })}
-        </div>
+        </Rail>
     );
 }
 
@@ -131,12 +128,12 @@ export function RecentElementsWidget() {
     if (!model) return null;
     if (recentElements.length === 0) return <p className="memo-widget hd-empty"><em>No elements opened yet.</em></p>;
     return (
-        <div className="memo-widget hd-list">
+        <Rail label="Recent elements">
             {recentElements.map(ref => {
                 const entry = describeFavorite(model, { type: 'element', ref }, kindLabelIn(model));
-                return <Line key={ref} id={entry.id} title={entry.title} what={entry.what} missing={entry.missing}
-                    onOpen={entry.missing ? undefined : () => open.element(ref)} trailing={entry.missing ? undefined : <FavoriteToggle favorite={{ type: 'element', ref }} />} />;
+                return <RailCard key={ref} kicker={kicker(entry.what, entry.id, entry.missing)} title={entry.title} faded={entry.missing}
+                    onOpen={entry.missing ? undefined : () => open.element(ref)} corner={entry.missing ? undefined : <FavoriteToggle favorite={{ type: 'element', ref }} />} />;
             })}
-        </div>
+        </Rail>
     );
 }

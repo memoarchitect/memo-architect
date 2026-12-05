@@ -394,7 +394,7 @@ function ViewpointDashboardsWidget() {
                 const id = viewpointDashboardId(vp.id);
                 const file = dashboards.find(d => d.id === id);
                 const views = (model?.diagrams ?? []).filter(d => d.viewpointId === vp.id || d.viewpointIds?.includes(vp.id)).length;
-                return <PageTile key={vp.id} title={vp.label} onOpen={() => setActiveView({ type: 'custom-dashboard', dashboardId: id })}
+                return <PageTile key={vp.id} kicker="Viewpoint" title={vp.label} onOpen={() => setActiveView({ type: 'custom-dashboard', dashboardId: id })}
                     caption={`${views} view${views === 1 ? '' : 's'} · ${file ? (file.scope === 'shared' ? 'written by the team' : 'your notes') : 'not written yet'}`} />;
             })}
         </PageTiles>
@@ -414,7 +414,7 @@ function CustomDashboardsWidget() {
             {others.map(d => {
                 // A shared file hidden by the person's own copy opens pinned, so both stay reachable.
                 const hidden = d.scope === 'shared' && mine.has(d.id);
-                return <PageTile key={`${d.scope}:${d.id}`} title={d.title}
+                return <PageTile key={`${d.scope}:${d.id}`} kicker="Dashboard" title={d.title}
                     caption={d.scope === 'user' ? 'Only me' : hidden ? 'Shared · your copy hides it' : 'Shared'}
                     onOpen={() => setActiveView(viewFor(d.id, hidden ? 'shared' : undefined))} />;
             })}

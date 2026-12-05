@@ -5,6 +5,9 @@ import { viewNaming } from '../constants';
 import { useNavigate } from 'react-router-dom';
 import { layerOfAddress, layerPages, taskPageId } from '../lib/pathways';
 import { words } from '../lib/guide-view';
+import { ChevronIcon } from './ui/ChevronIcon';
+import { OPEN_COMMAND_PALETTE } from './CommandPalette';
+import './breadcrumb.css';
 
 export function Breadcrumb() {
     const activeView = useModelStore(s => s.activeView);
@@ -28,19 +31,19 @@ export function Breadcrumb() {
             // Viewpoints explorer (or its vertical collapsed rail). Repeating
             // it here as a green workspace badge competes with that pattern.
             case 'diagram': return undefined;
-            case 'element-detail': return { label: 'Model Explorer', icon: '☰', onClick: () => { setActiveMode('catalog'); setActiveView({ type: 'welcome' }); navigate('/catalog'); } };
-            case 'dsm': return { label: 'DSM Analysis', icon: '▦', onClick: () => { setActiveView({ type: 'dsm' }); navigate('/dsm'); } };
-            case 'traceability': return { label: 'Traceability Matrix', icon: '☷', onClick: () => { setActiveView({ type: 'traceability' }); navigate('/traceability'); } };
-            case 'interfaces': return { label: 'Interfaces', icon: '⇌', onClick: () => { setActiveView({ type: 'interfaces' }); navigate('/interfaces'); } };
+            case 'element-detail': return { label: 'Model Explorer', onClick: () => { setActiveMode('catalog'); setActiveView({ type: 'welcome' }); navigate('/catalog'); } };
+            case 'dsm': return { label: 'DSM Analysis', onClick: () => { setActiveView({ type: 'dsm' }); navigate('/dsm'); } };
+            case 'traceability': return { label: 'Traceability Matrix', onClick: () => { setActiveView({ type: 'traceability' }); navigate('/traceability'); } };
+            case 'interfaces': return { label: 'Interfaces', onClick: () => { setActiveView({ type: 'interfaces' }); navigate('/interfaces'); } };
             case 'ontology':
-            case 'ontology-detail': return { label: 'Ontology Explorer', icon: '◉', onClick: () => { setActiveView({ type: 'ontology' }); navigate('/ontology'); } };
-            case 'scenario-editor': return { label: 'Use Cases', icon: '▶', onClick: () => { setActiveMode('scenario'); setActiveView({ type: 'scenario-editor' }); navigate('/use-cases'); } };
+            case 'ontology-detail': return { label: 'Ontology Explorer', onClick: () => { setActiveView({ type: 'ontology' }); navigate('/ontology'); } };
+            case 'scenario-editor': return { label: 'Use Cases', onClick: () => { setActiveMode('scenario'); setActiveView({ type: 'scenario-editor' }); navigate('/use-cases'); } };
             case 'dhf-dashboard':
             case 'dhf-dashboard-legacy':
-            case 'dhf-document': return { label: 'Documents', icon: '⊞', onClick: () => { setActiveMode('dhf'); setActiveView({ type: 'dhf-dashboard' }); navigate('/documents'); } };
+            case 'dhf-document': return { label: 'Documents', onClick: () => { setActiveMode('dhf'); setActiveView({ type: 'dhf-dashboard' }); navigate('/documents'); } };
             case 'welcome':
-                if (activeMode === 'diagram') return { label: 'Viewpoints', icon: '⊟', onClick: () => navigate('/viewpoints') };
-                if (activeMode === 'catalog') return { label: 'Model Explorer', icon: '☰', onClick: () => navigate('/catalog') };
+                if (activeMode === 'diagram') return { label: 'Viewpoints', onClick: () => navigate('/viewpoints') };
+                if (activeMode === 'catalog') return { label: 'Model Explorer', onClick: () => navigate('/catalog') };
                 return undefined;
             default: return undefined;
         }
@@ -122,47 +125,30 @@ export function Breadcrumb() {
     if (!workspace && crumbs.length === 0) return null;
 
     return (
-        <div className="flex items-center gap-1 px-4 py-1.5" style={{ background: '#FAFAF8', borderBottom: '1px solid #E5E5E0' }}>
+        <nav className="bc" aria-label="Where you are">
             {workspace && (
-                <button
-                    type="button"
-                    onClick={workspace.onClick}
-                    className="flex items-center gap-1 rounded-md"
-                    title={`Active workspace: ${workspace.label}`}
-                    style={{
-                        padding: '4px 8px', background: '#E8FBF5', border: '1px solid #A7F3D0',
-                        color: '#0F766E', fontSize: '11px', fontWeight: 700, letterSpacing: '0.01em', cursor: 'pointer',
-                    }}
-                >
-                    <span aria-hidden="true" style={{ fontSize: '13px', lineHeight: 1 }}>{workspace.icon}</span>
+                <button type="button" className="bc-root" onClick={workspace.onClick} title={`Active workspace: ${workspace.label}`}>
                     {workspace.label}
                 </button>
             )}
             {crumbs.map((crumb, i) => (
-                <span key={i} className="flex items-center gap-1">
-                    {(workspace || i > 0) && <span className="text-xs" style={{ color: '#D1D5DB' }}>/</span>}
-                    {crumb.onClick ? (
-                        <button
-                            className="text-xs px-1 py-0.5 rounded transition-colors"
-                            style={{ color: '#374151' }}
-                            onMouseEnter={e => e.currentTarget.style.background = '#F0F0ED'}
-                            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                            onClick={crumb.onClick}
-                        >
-                            {crumb.label}
-                        </button>
-                    ) : (
-                        <span className="text-xs" style={{ color: i === crumbs.length - 1 ? '#374151' : '#9CA3AF' }}>
-                            {crumb.label}
-                        </span>
-                    )}
+                <span key={i} className="bc-step">
+                    {(workspace || i > 0) && <ChevronIcon expanded={false} size={12} />}
+                    {crumb.onClick
+                        ? <button type="button" className="bc-crumb" onClick={crumb.onClick}>{crumb.label}</button>
+                        : <span className={i === crumbs.length - 1 ? 'bc-crumb bc-crumb--here' : 'bc-crumb'}>{crumb.label}</span>}
                 </span>
             ))}
-
-            <div className="flex-1" />
-            <kbd className="px-1.5 py-0.5 rounded text-xs" style={{ background: '#F0F0ED', color: '#9CA3AF', fontSize: '9px' }}>
-                {'\u2318'}K
-            </kbd>
-        </div>
+            <span className="bc-spacer" />
+            <button type="button" className="bc-search" title="Search the model (⌘K)"
+                onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE))}>
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.6" />
+                    <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+                <span>Search</span>
+                <kbd>{'\u2318'}K</kbd>
+            </button>
+        </nav>
     );
 }

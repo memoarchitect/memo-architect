@@ -1,0 +1,55 @@
+// A rail: one row of cards that scrolls sideways, snapping card by card, with an arrow at an edge while there is
+// more that way. The Dashboard page shows favorites, recents and dashboards this way. See docs/design/ui-guidelines.md.
+//
+// A view only: what a card opens is the caller's.
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import './rail.css';
+
+export function Rail({ label, children }: { label: string; children: ReactNode }) {
+    const track = useRef<HTMLDivElement>(null);
+    const [edges, setEdges] = useState({ start: true, end: true });
+    const measure = () => {
+        const element = track.current;
+        if (!element) return;
+        setEdges({ start: element.scrollLeft <= 2, end: element.scrollLeft + element.clientWidth >= element.scrollWidth - 2 });
+    };
+    useEffect(() => {
+        measure();
+        if (typeof ResizeObserver === 'undefined' || !track.current) return;
+        const observer = new ResizeObserver(measure);
+        observer.observe(track.current);
+        return () => observer.disconnect();
+    }, []);
+    const scroll = (direction: 1 | -1) => track.current?.scrollBy({ left: direction * track.current.clientWidth * 0.8, behavior: 'smooth' });
+    return (
+        <div className="ui-rail memo-widget" data-at-start={edges.start} data-at-end={edges.end}>
+            <div ref={track} className="ui-rail-track" role="group" aria-label={label} onScroll={measure}>{children}</div>
+            {!edges.start && <button type="button" className="ui-rail-arrow ui-rail-arrow--back" aria-label={`Scroll ${label} back`} onClick={() => scroll(-1)}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>}
+            {!edges.end && <button type="button" className="ui-rail-arrow ui-rail-arrow--on" aria-label={`Scroll ${label} on`} onClick={() => scroll(1)}>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>}
+        </div>
+    );
+}
+
+/**
+ * One card in a rail: a small line above the title (what it is, its id), the title, an optional caption, and an
+ * optional control in its corner such as a star.
+ */
+export function RailCard({ kicker, title, caption, onOpen, corner, faded }: {
+    kicker?: ReactNode; title: string; caption?: string; onOpen?: () => void; corner?: ReactNode; faded?: boolean;
+}) {
+    return (
+        <div className={faded ? 'ui-card ui-card--faded' : 'ui-card'}>
+            <button type="button" className="ui-card-open" onClick={onOpen} disabled={!onOpen}>
+                {kicker && <span className="ui-card-kicker">{kicker}</span>}
+                <span className="ui-card-title">{title}</span>
+                {caption && <span className="ui-card-caption">{caption}</span>}
+            </button>
+            {corner && <span className="ui-card-corner">{corner}</span>}
+        </div>
+    );
+}

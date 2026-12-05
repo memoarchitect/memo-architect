@@ -1,21 +1,17 @@
 /* Page tiles (PageTiles.tsx): rounded, quiet cards on the page's ground, raised a little on hover. */
 
-.pt-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 12px;
-    margin: 4px 0 20px;
-}
-
 .pt-tile {
     display: flex;
     flex-direction: column;
     justify-content: center;
     gap: 4px;
-    min-height: 64px;
+    flex: 0 0 228px;
+    scroll-snap-align: start;
+    min-height: 104px;
+    box-sizing: border-box;
     padding: 14px 16px;
     border: 1px solid transparent;
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--color-surface);
     box-shadow: 0 1px 2px rgba(11, 30, 45, 0.05), 0 4px 14px rgba(11, 30, 45, 0.04);
     text-align: left;
@@ -29,7 +25,7 @@
 .pt-title { font-size: 14px; font-weight: 600; color: var(--color-text); line-height: 1.3; }
 .pt-caption { font-size: 12px; color: var(--color-text-secondary); }
 
-.pt-tile--add { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; background: transparent; border: 1px dashed #c9d3dc; box-shadow: none; }
+.pt-tile--add { flex-direction: row; align-items: center; justify-content: center; gap: 10px; background: transparent; border: 1px dashed #c9d3dc; box-shadow: none; }
 .pt-tile--add .pt-title { color: var(--color-text-secondary); font-weight: 500; }
 .pt-plus {
     display: inline-flex; align-items: center; justify-content: center;
@@ -37,7 +33,7 @@
     background: var(--color-accent); color: var(--color-surface); font-size: 17px; font-weight: 600; line-height: 1;
 }
 
-.pt-tile--form { cursor: default; gap: 10px; grid-column: span 2; }
+.pt-tile--form { cursor: default; gap: 10px; flex-basis: 380px; justify-content: center; }
 .pt-tile--form:hover { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); transform: none; }
 .pt-input {
     width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 14px;

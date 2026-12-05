@@ -19,7 +19,7 @@ defect even when each one looks fine on its own.
 | A count beside a row | `ExplorerCountBadge` (explorer), `.sb-count` (sidebar) | a new pill |
 | An extension's tag beside a kind | `components/ui/KindTag.tsx` | a faint span written by hand |
 | A choice of system (workspace) | `components/ui/SystemSelect.tsx` with `useSystemChoices()` (`store/system-choices.ts`) | a `<select>` with its own `<optgroup>`s or origin groups |
-| Pages to open as cards (viewpoint pages, dashboards), a "new" card, a two-way choice | `components/ui/PageTiles.tsx` (`PageTiles`, `PageTile`, `AddTile`, `PageTileForm`, `Segmented`) | a grid of buttons styled inline, or a dropdown of pages |
+| Pages to open as cards (viewpoint pages, dashboards), a "new" card | `components/ui/PageTiles.tsx` (`PageTiles`, `PageTile`, `AddTile`, `PageTileForm`), on a `Rail` | a grid of buttons styled inline, or a dropdown of pages |
 | An element in a list | `ElementChip` | name + kind spans written by hand |
 | An element heading | `ElementHeading` | a new heading layout |
 | An element's colour, name, stereotype | `lib/element-colors.ts`, `lib/element-presentation.ts` | a colour table or `el.kind` string formatting |
@@ -28,6 +28,7 @@ defect even when each one looks fine on its own.
 | A search box | `SearchField` in `components/ui/Controls.tsx` | an `<input>` with its own border and padding |
 | An icon button in a panel's toolbar | `ToolButton` in `components/ui/Controls.tsx` (`pressed` for a switch) | a boxed button styled inline |
 | A choice of two to four (domains, scopes) | `Segmented` in `components/ui/Controls.tsx` | a row of pill buttons |
+| A row of things to open (favorites, recents, dashboards) | `Rail` and `RailCard` in `components/ui/Rail.tsx` (sideways, snapping, arrows at the edges) | a stacked list or a wrapping grid of cards |
 | A dashboard number, list or card | the `.hd-*` classes in `views/home-dashboard.css` | inline colours and borders; dark blocks in the page body |
 | A sidebar icon | `SidebarIcon` (`components/sidebar-icons.tsx`) | an emoji or inline SVG |
 
