@@ -28,6 +28,8 @@ import { viewToPath } from '../view-routes';
 import { diagramUrl, elementUrl } from '../router';
 import { PaletteKindsContext } from './DiagramPalette';
 import { DiagramDisplayScope } from '../diagram/display-scope';
+import { SystemSelect } from '../components/ui/SystemSelect';
+import { useSystemChoices } from '../store/system-choices';
 
 const DiagramCanvas = lazy(() => import('./DiagramCanvas').then(module => ({ default: module.DiagramCanvas })));
 const DiagramEditor = lazy(() => import('./DiagramEditor').then(module => ({ default: module.DiagramEditor })));
@@ -83,6 +85,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const step = currentStep(steps, lastStep);
     const options = useMemo(() => workspaceOptions(model?.workspaceMembership), [model?.workspaceMembership]);
     const chosen = options.find(candidate => candidate.root === workspace);
+    const systemChoiceLines = useSystemChoices();
     // A saved system still loading, as opposed to one the model no longer has, which shows the whole model.
     const pending = !!workspace && !model?.workspaceMembership;
     const operationalEntry = activeView.type === 'pathway' && activeView.layer === layer ? activeView : undefined;
@@ -320,19 +323,11 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const linksFor = (item: GuideStepStatus) => <StepLinks key={item.id} step={item} steps={guide?.steps ?? []} elementName={id => model?.elements[id]?.name ?? id} onElement={openElement} onLink={canWrite ? setLinkFrom : undefined} />;
     return <main data-testid="guided-layer" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: 'var(--color-bg)', color: COLOR.primary }}>
         {(showScope || (!contextWorkbench && !taskWorkbench)) && <header style={{ padding: '12px 18px', borderBottom: `1px solid ${COLOR.border}`, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, background: '#fff' }}>
-            {showScope && <><label style={{ fontSize: FONT.sm }}>Working on{' '}<select aria-label="Working scope" disabled={!model?.workspaceMembership} style={{ ...button, maxWidth: 300 }} value={workspace ?? ''} onChange={event => setWorkspace(event.target.value || null)}>
-                {requiresSystem ? <>
-                    {!chosen && <option value={workspace ?? ''}>{defaultSystemScope ? 'Selecting system…' : 'Choose a system boundary'}</option>}
-                    {(['sos', 'system'] as const).map(kind => options.some(option => option.scope === kind) &&
-                        <optgroup key={kind} label={kind === 'sos' ? 'Systems of systems' : 'Systems'}>
-                            {options.filter(option => option.scope === kind).map(option => <option key={option.root} value={option.root}>{option.name}</option>)}
-                        </optgroup>)}
-                </> : <>
-                    <option value="">Whole model</option>
-                    {pending && <option value={workspace}>Selected system (loading…)</option>}
-                    {options.map(option => <option key={option.root} value={option.root}>{option.name}</option>)}
-                </>}
-            </select></label>
+            {showScope && <><label style={{ fontSize: FONT.sm }}>Working on{' '}<SystemSelect label="Working scope" disabled={!model?.workspaceMembership} style={{ ...button, maxWidth: 300 }}
+                choices={systemChoiceLines} value={workspace ?? ''} onChange={value => setWorkspace(value || null)}
+                leading={requiresSystem
+                    ? (chosen ? [] : [{ value: workspace ?? '', label: defaultSystemScope ? 'Selecting system…' : 'Choose a system boundary' }])
+                    : [{ value: '', label: 'Whole model' }, ...(pending && workspace ? [{ value: workspace, label: 'Selected system (loading…)' }] : [])]} /></label>
             <span data-testid="layer-scope" style={{ fontSize: FONT.xs, color: COLOR.muted }}>{scope}</span></>}<span style={{ flex: 1 }} />
             {!contextWorkbench && !taskWorkbench && steps.length > 0 && <button type="button" style={button} aria-expanded={railOpen} onClick={() => setRailOpen(value => !value)}>{railOpen ? 'Hide guidance' : 'Show guidance'}</button>}
             {!contextWorkbench && !taskWorkbench && <button type="button" style={button} aria-expanded={viewpointsOpen} onClick={() => setViewpointsOpen(value => !value)}>{viewpointsOpen ? 'Hide layer browser' : 'Show layer browser'}</button>}

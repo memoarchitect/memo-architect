@@ -46,12 +46,17 @@ export function FilterSection({ things, chosen, onShowAll, search, actions, chil
     );
 }
 
-/** One choice in a `FilterSection`: a checkbox, its label and, when given, how many it holds. */
-export function FilterRow({ label, checked, onToggle, count }: { label: string; checked: boolean; onToggle: () => void; count?: number }) {
+/**
+ * One choice in a `FilterSection`: a checkbox, its label and, when given, how many it holds. `depth` indents a row
+ * under the row that holds it; `note` is a faint word after the label ("virtual", "external").
+ */
+export function FilterRow({ label, checked, onToggle, count, depth = 0, note }: {
+    label: string; checked: boolean; onToggle: () => void; count?: number; depth?: number; note?: string;
+}) {
     return (
-        <label className="flex items-center gap-1 py-0.5">
+        <label className="flex items-center gap-1 py-0.5" style={depth ? { paddingLeft: `${depth * 12}px` } : undefined}>
             <input type="checkbox" checked={checked} onChange={onToggle} />
-            <span className="flex-1 truncate">{label}</span>
+            <span className="flex-1 truncate">{label}{note && <span style={{ color: COLOR.faint, marginLeft: '6px' }}>{note}</span>}</span>
             {count !== undefined && <span style={{ color: COLOR.faint }}>{count}</span>}
         </label>
     );

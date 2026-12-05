@@ -151,7 +151,7 @@ function Impact({ report, group, packageOf }: {
             <ContractChanges report={report.contract} limits={CONTRACT_LIMITS} />
             {byPackage('Changed', report.changed.elements, packageOf, e => `${e.name} (${e.kind}), ${e.via}`)}
             {Object.entries(report.reached).map(([layer, items]) => byPackage(`Reached: ${words(layer)}`, items, packageOf, i => `${i.name} (${i.kind}), by ${i.via}`))}
-            {group('Systems', report.systems.map(s => `${s.name} (${s.scope === 'sos' ? 'system of systems' : 'system'})`))}
+            {group('Systems', report.systems.map(s => `${s.name} (${s.scope === 'sos' ? 'system of systems' : s.scope === 'virtual' ? 'virtual system' : 'system'})`))}
             {group('Releases', report.releases.map(r => `${r.name}, ${r.status || 'no status'}${r.commit ? ` @ ${r.commit}` : ''}${r.needsNewRelease ? ': needs a new release' : ''}`))}
             {group('Regulated devices', report.devices.map(d => `${d.name} (${d.jurisdiction})`))}
             {group('Steps of the method reopened', report.reopened.map(s => `${s.workspace}: ${s.label}`))}

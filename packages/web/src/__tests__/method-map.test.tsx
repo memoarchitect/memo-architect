@@ -80,14 +80,14 @@ const model = (): MemoModelDTO => ({
     relationships: [], errors: [], revision: 1,
     registries: { kinds: [{ name: 'RegulatedDevice' }] } as never,
     workspaceMembership: {
-        workspaces: [{ root: 'c::Cell', scope: 'sos', name: 'Cell' }, { root: 'c::Arm', scope: 'system', name: 'Arm' }, { root: 'c::Eye', scope: 'system', name: 'Eye' }, { root: 'c::Lab', scope: 'system', name: 'Lab' }],
+        workspaces: [{ root: 'c::Cell', scope: 'sos', name: 'Cell' }, { root: 'c::Arm', scope: 'system', name: 'Arm', parents: ['c::Cell'] }, { root: 'c::Eye', scope: 'system', name: 'Eye', parents: ['c::Cell'] }, { root: 'c::Lab', scope: 'system', name: 'Lab' }],
         membership: { 'c::Arm::relay': ['c::Arm'] }, shared: [], unassigned: ['d::fda'],
         definitionOf: { 'c::Cell::arm': 'c::Arm', 'c::Cell::eye': 'c::Eye', 'c::Arm::relay': 'lib::Relay' }, missingSystem: false,
     },
 } as unknown as MemoModelDTO);
 
 describe('the scope', () => {
-    it('is a tree of the workspaces, a system of systems holding the systems its parts are typed by, with external systems apart', () => {
+    it('is a tree of the workspaces as memo-tools nests them, with external systems nothing holds apart', () => {
         const tree = scopeTree(model());
         expect(tree.roots.map(r => `${r.name}: ${r.children.map(c => c.name).join(',')}`)).toEqual(['Cell: Arm,Eye']);
         expect(tree.external.map(e => e.name)).toEqual(['Lab']);

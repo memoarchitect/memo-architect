@@ -13,7 +13,7 @@
 import { functionalDisplayIds, indexKinds, kindConformsTo, relationshipsOfType, type DiagramDTO, type MemoModelDTO } from '@memoarchitect/tools/browser';
 import type { GuideResult, GuideStepStatus } from './guide-view';
 import { regulatedDevices, type DeviceRow } from './devices-view';
-import { idsInWorkspace, workspaceOptions } from './workspace-scope';
+import { idsInWorkspace, workspaceOptions, workspaceTree, type WorkspaceNode } from './workspace-scope';
 import { DIAGRAM_TYPE_META } from '../constants';
 
 export type GuideLayer = GuideResult['layers'][number];
@@ -132,65 +132,24 @@ export function continuePoint(guide: GuideResult | null, lastStep: string | null
 
 // ── Scope ───────────────────────────────────────────────────────────────────
 
-export interface ScopeNode {
-    root: string;
-    name: string;
-    scope: 'sos' | 'system';
-    children: ScopeNode[];
-}
+export type ScopeNode = WorkspaceNode;
 
 export interface ScopeTree {
     roots: ScopeNode[];
-    /** Systems built by others: at the boundary, not designed here. */
+    /** Systems built by others that nothing in the model holds: at the boundary, not designed here. */
     external: { root: string; name: string }[];
 }
 
-const originOf = (model: MemoModelDTO, root: string) => model.elements[root]?.attributes?.origin?.split('::').pop();
-
 /**
- * The workspaces as a tree. A workspace is the child of another when a part the other's definition owns, at any
- * depth, is typed by its root; one nothing holds is a root. A system built by others is listed apart.
+ * The workspaces as the model nests them (`workspaceTree`). A system built by others that no system of systems or
+ * virtual system holds is listed apart, as outside the boundary; one a virtual system holds stays in the tree.
  */
 export function scopeTree(model: MemoModelDTO): ScopeTree {
-    const options = workspaceOptions(model.workspaceMembership);
-    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
-    const external = options.filter(option => option.scope === 'system' && originOf(model, option.root) === 'external');
-    const inside = options.filter(option => !external.includes(option));
-    const roots = new Set(inside.map(option => option.root));
-    // The workspace roots a definition holds directly: through its parts, or their parts when those are not systems.
-    const owned = new Map<string, string[]>();
-    for (const element of Object.values(model.elements)) {
-        if (element.owner) owned.set(element.owner, [...(owned.get(element.owner) ?? []), element.id]);
-    }
-    const held = (definition: string): string[] => {
-        const found: string[] = [];
-        const seen = new Set<string>();
-        const walk = (id: string) => {
-            for (const child of owned.get(id) ?? []) {
-                if (seen.has(child)) continue;
-                seen.add(child);
-                const type = definitionOf[child];
-                if (type && roots.has(type) && type !== definition) found.push(type);
-                else walk(child);
-            }
-        };
-        walk(definition);
-        return [...new Set(found)];
-    };
-    const childrenOf = new Map(inside.map(option => [option.root, held(option.root)]));
-    const isChild = new Set([...childrenOf.values()].flat());
-    const build = (root: string, path: ReadonlySet<string>): ScopeNode => {
-        const option = inside.find(candidate => candidate.root === root)!;
-        const next = new Set([...path, root]);
-        return {
-            root, name: option.name, scope: option.scope,
-            children: (childrenOf.get(root) ?? []).filter(child => !next.has(child))
-                .map(child => build(child, next)).sort((a, b) => a.name.localeCompare(b.name)),
-        };
-    };
+    const nodes = workspaceTree(workspaceOptions(model.workspaceMembership), root => model.elements[root]?.attributes?.origin);
+    const outside = (node: ScopeNode) => node.scope === 'system' && node.origin === 'external' && node.children.length === 0;
     return {
-        roots: inside.filter(option => !isChild.has(option.root)).map(option => build(option.root, new Set())),
-        external: external.map(option => ({ root: option.root, name: option.name })),
+        roots: nodes.filter(node => !outside(node)),
+        external: nodes.filter(outside).map(node => ({ root: node.root, name: node.name })),
     };
 }
 

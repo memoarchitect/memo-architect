@@ -18,6 +18,7 @@ defect even when each one looks fine on its own.
 | A filter in the Model Explorer | `components/ui/FilterSection.tsx` (`FilterSection`, `FilterRow`, `FilterGroupLabel`) | a new `<details>` block |
 | A count beside a row | `ExplorerCountBadge` (explorer), `.sb-count` (sidebar) | a new pill |
 | An extension's tag beside a kind | `components/ui/KindTag.tsx` | a faint span written by hand |
+| A choice of system (workspace) | `components/ui/SystemSelect.tsx` with `useSystemChoices()` (`store/system-choices.ts`) | a `<select>` with its own `<optgroup>`s or origin groups |
 | An element in a list | `ElementChip` | name + kind spans written by hand |
 | An element heading | `ElementHeading` | a new heading layout |
 | An element's colour, name, stereotype | `lib/element-colors.ts`, `lib/element-presentation.ts` | a colour table or `el.kind` string formatting |
@@ -85,6 +86,17 @@ its look is `app-sidebar.css`.
 - **When a filter is active, the toolbar strip says so** ("Showing ROS 2 elements only. Show all").
 - **A kind that comes from an extension carries its tag** (`ROS node  ROS 2`), in faint text after
   the name, with a title saying what it is.
+
+## Choosing a system
+
+- **Systems are listed as the model holds them**: a system of systems with its constituent systems indented
+  under it, a virtual system (a group) with the systems it names. A system in a group and in a system of
+  systems is listed under both. The nesting is memo-tools' (`parents` on each workspace), never worked out
+  in the UI.
+- **Who builds a system is a word after it, not a heading**: "external" after a system others build,
+  "virtual" after a group. Never split the list into internal and external sections.
+- **Every system picker is `SystemSelect`**, fed by `useSystemChoices()`; the explorer's system filter uses
+  the same lines as indented `FilterRow`s.
 
 ## Interaction
 

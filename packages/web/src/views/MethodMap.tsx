@@ -19,6 +19,7 @@ import { useModelStore } from '../store/model-store';
 import { useGuideEvaluation } from '../lib/use-guide';
 import { stepsForRole, words, type GuideStepStatus } from '../lib/guide-view';
 import { approvalsOf, axesOf, continuePoint, layerOfStep, scopePath, scopeTree, suppliedParts, type LayerRow, type ScopeNode, layerRows } from '../lib/pathways';
+import type { WorkspaceScope } from '../lib/workspace-scope';
 import { roleLabel } from '../lib/role-viewpoints';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { COLOR, FONT } from '../styles/tokens';
@@ -98,7 +99,7 @@ export function MethodMap() {
                         style={{ cursor: 'pointer', textAlign: 'left', fontSize: FONT.sm, border: `1px solid ${COLOR.border}`, borderRadius: 6, padding: '2px 10px', background: '#fff' }}>
                         <span style={{ color: COLOR.muted }}>Working on: </span>
                         {path.length > 1 ? path.map(node => node.name).join(' ▸ ') : systemName}
-                        {chosen && <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 700, color: '#1D4ED8', background: SOFT_BLUE, padding: '1px 6px', borderRadius: 4 }}>{chosen.scope === 'sos' ? 'SYSTEM OF SYSTEMS' : 'SYSTEM'}</span>}
+                        {chosen && <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 700, color: '#1D4ED8', background: SOFT_BLUE, padding: '1px 6px', borderRadius: 4 }}>{chosen.scope === 'sos' ? 'SYSTEM OF SYSTEMS' : chosen.scope === 'virtual' ? 'VIRTUAL SYSTEM' : 'SYSTEM'}</span>}
                         <span aria-hidden style={{ marginLeft: 8 }}>{scopeOpen ? '▴' : '▾'}</span>
                     </button>
                 </div>
@@ -224,6 +225,8 @@ function ScopeRow({ node, depth, selected, onSelect }: { node: ScopeNode; depth:
                     fontSize: FONT.sm, fontWeight: active ? 600 : 400 }}>
                 <span>{node.name}</span>
                 {node.scope === 'sos' && <span style={{ fontSize: 11, color: COLOR.faint }}>system of systems</span>}
+                {node.scope === 'virtual' && <span style={{ fontSize: 11, color: COLOR.faint }}>virtual system</span>}
+                {node.origin === 'external' && <span style={{ fontSize: 11, color: COLOR.faint }}>external</span>}
             </button>
             {node.children.map(child => <ScopeRow key={child.root} node={child} depth={depth + 1} selected={selected} onSelect={onSelect} />)}
         </>
@@ -284,7 +287,7 @@ function LayerRowView({ row, number, continuing, onOpen, onImport }: {
 }
 
 function DesignHistory({ system, approvals, onRelease }: {
-    system: { name: string; scope: 'sos' | 'system' } | undefined;
+    system: { name: string; scope: WorkspaceScope } | undefined;
     approvals: ReturnType<typeof approvalsOf>;
     onRelease: () => void;
 }) {

@@ -16,10 +16,15 @@
 
 import { functionalDisplayIds, type MemoModelDTO, type ValidationResult, type WorkspaceMembershipDTO } from '@memoarchitect/tools/browser';
 
+/** What a workspace is rooted at: a system, a system of systems, or a virtual system (a boundary around systems). */
+export type WorkspaceScope = 'system' | 'sos' | 'virtual';
+
 export interface WorkspaceOption {
     root: string;
     name: string;
-    scope: 'system' | 'sos';
+    scope: WorkspaceScope;
+    /** What holds this one, as memo-tools found it: the system of systems it is part of, and the virtual systems that name it. */
+    parents?: readonly string[];
 }
 
 /** The workspaces the model offers: the system(s) of systems first, then the systems, by name. */
@@ -29,29 +34,62 @@ export function workspaceOptions(membership: WorkspaceMembershipDTO | undefined)
     return [...membership.workspaces].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 
-export interface WorkspaceGroup {
-    label: string;
-    options: WorkspaceOption[];
+/** A workspace in the tree: who builds it, when the model says, and the workspaces it holds. */
+export interface WorkspaceNode extends WorkspaceOption {
+    origin?: 'internal' | 'external';
+    children: WorkspaceNode[];
 }
 
 /**
- * The workspaces grouped for a picker: systems of systems, then systems this
- * organisation builds, systems built by others, and the ones whose origin is not
- * stated. Origin is the `origin` attribute of the system's definition
- * (`SystemOriginKind`), read from the model and never from a list kept here.
+ * The workspaces as the model holds them: a system of systems holds its constituent systems, and a virtual system
+ * (a group, which owns nothing) names its systems, to any depth. A system named by a group and part of a system of
+ * systems is under both, the same node in each place. Who builds a system is a fact about it, not a place: a
+ * catheter group names your own catheters and the compatible ones others make alike. Siblings are listed systems
+ * of systems first, then systems, then virtual systems, each by name. The parents are memo-tools' (`parents` on
+ * each workspace); nothing here works them out again.
  */
-export function groupWorkspaces(
-    options: readonly WorkspaceOption[],
-    originOf: (root: string) => string | undefined,
-): WorkspaceGroup[] {
-    const originName = (root: string) => originOf(root)?.split('::').pop();
-    const groups: WorkspaceGroup[] = [
-        { label: 'System of systems', options: options.filter(option => option.scope === 'sos') },
-        { label: 'Systems we build (internal)', options: options.filter(option => option.scope === 'system' && originName(option.root) === 'internal') },
-        { label: 'Systems built by others (external)', options: options.filter(option => option.scope === 'system' && originName(option.root) === 'external') },
-        { label: 'Origin not stated', options: options.filter(option => option.scope === 'system' && !['internal', 'external'].includes(originName(option.root) ?? '')) },
-    ];
-    return groups.filter(group => group.options.length > 0);
+export function workspaceTree(options: readonly WorkspaceOption[], originOf: (root: string) => string | undefined): WorkspaceNode[] {
+    const rank = { sos: 0, system: 1, virtual: 2 } as const;
+    const nodes = new Map<string, WorkspaceNode>(options.map(option => {
+        const origin = originOf(option.root)?.split('::').pop();
+        return [option.root, { ...option, origin: origin === 'internal' || origin === 'external' ? origin : undefined, children: [] }];
+    }));
+    const order = (list: WorkspaceNode[]) => list.sort((a, b) => rank[a.scope] - rank[b.scope] || a.name.localeCompare(b.name));
+    const roots: WorkspaceNode[] = [];
+    for (const node of nodes.values()) {
+        const parents = (node.parents ?? []).filter(parent => parent !== node.root && nodes.has(parent));
+        if (parents.length === 0) roots.push(node);
+        for (const parent of parents) nodes.get(parent)!.children.push(node);
+    }
+    for (const node of nodes.values()) order(node.children);
+    return order(roots);
+}
+
+/** One line of a system picker: the workspace, how deep it sits, and a word on what it is when that matters. */
+export interface SystemChoice {
+    /** Unique per line: a system under two parents is two lines with the same `value`. */
+    key: string;
+    value: string;
+    label: string;
+    depth: number;
+    /** "virtual" for a virtual system, "external" for a system others build. */
+    tag?: string;
+}
+
+/** The tree as picker lines, depth first. `labelOf` may add a short id to a name. */
+export function systemChoices(nodes: readonly WorkspaceNode[], labelOf: (node: WorkspaceNode) => string = node => node.name): SystemChoice[] {
+    const lines: SystemChoice[] = [];
+    const walk = (list: readonly WorkspaceNode[], depth: number, path: readonly string[]) => {
+        for (const node of list) {
+            if (path.includes(node.root)) continue;
+            const tag = node.scope === 'virtual' ? 'virtual' : node.origin === 'external' ? 'external' : undefined;
+            const at = [...path, node.root];
+            lines.push({ key: at.join('>'), value: node.root, label: labelOf(node), depth, ...(tag ? { tag } : {}) });
+            walk(node.children, depth + 1, at);
+        }
+    };
+    walk(nodes, 0, []);
+    return lines;
 }
 
 /**
