@@ -33,7 +33,7 @@ const opens = (entry: (typeof NAV_ENTRIES)[number]): string | undefined =>
 describe('the navigation', () => {
     it('has the five sections, in order', () => {
         expect(NAV_SECTIONS.map(section => section.label))
-            .toEqual(['Home', 'Model Explorer', 'Views', 'Advanced', 'Settings']);
+            .toEqual(['Home', 'Views', 'Model Explorer', 'Advanced', 'Settings']);
     });
 
     it('puts every page in exactly one section', () => {

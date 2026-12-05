@@ -22,8 +22,8 @@ export const NAV_SECTIONS: readonly { id: NavSectionId; label: string; icon: str
     // The section that holds the Dashboard. It was named for the Guide page, which is an experimental feature
     // (Settings > Features) and only appears in this section when switched on.
     { id: 'guide', label: 'Home', icon: '⌂' },
-    { id: 'model', label: 'Model Explorer', icon: '☰' },
     { id: 'views', label: 'Views', icon: '⊟' },
+    { id: 'model', label: 'Model Explorer', icon: '☰' },
     { id: 'advanced', label: 'Advanced', icon: '◫' },
     { id: 'settings', label: 'Settings', icon: '⚙' },
 ];

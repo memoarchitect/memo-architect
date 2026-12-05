@@ -62,7 +62,7 @@ describe('the sidebar', () => {
 
     it('nests the method layers, by axis, under Guided Pathways, and lists the domains in the Model Explorer', async () => {
         await render();
-        expect(groups().slice(0, 3)).toEqual(['Architecture', 'Assurance', 'Model Explorer']);
+        expect(groups().slice(0, 4)).toEqual(['Architecture', 'Assurance', 'Views', 'Model Explorer']);
         const nested = [...sidebar().querySelectorAll('.sb-nested > section')].map(section => section.getAttribute('aria-label'));
         expect(nested).toEqual(['Architecture', 'Assurance']);
         expect(buttons('Functional')).toHaveLength(1);
