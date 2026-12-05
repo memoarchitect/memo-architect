@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { PinnedBanner } from './PinnedBanner';
 import { isFeatureEnabled } from '../config/feature-flags';
@@ -10,9 +10,6 @@ export function WorkbenchToolbar() {
     const setActiveView = useModelStore(s => s.setActiveView);
     const setActiveMode = useModelStore(s => s.setActiveMode);
     const navigate = useNavigate();
-    const { pathname } = useLocation();
-    const explorerDomain = useModelStore(s => s.explorerDomain);
-    const setExplorerDomain = useModelStore(s => s.setExplorerDomain);
     const explorerKinds = useModelStore(s => s.explorerKinds);
     const setExplorerKinds = useModelStore(s => s.setExplorerKinds);
     // The extension the listed kinds are, when they are exactly one extension's (as the sidebar opens them).
@@ -103,14 +100,6 @@ export function WorkbenchToolbar() {
             )}
 
         </div>
-        {/* Every page lists the model as the explorer's domain shows it, so say so, and how to undo it. The catalog has the domain chips. */}
-        {explorerDomain && !pathname.startsWith('/catalog') && (
-            <div role="status" className="flex items-center gap-2 px-4 py-1" style={{ background: '#E6F7F2', borderBottom: '1px solid #BFE9DD', fontSize: 12, color: '#0B3B2E' }}>
-                <span>Showing the {explorerDomain} domain only.</span>
-                <button type="button" onClick={() => setExplorerDomain(null)}
-                    style={{ background: 'none', border: 0, cursor: 'pointer', fontWeight: 600, color: '#0E7490', fontSize: 12 }}>Show all</button>
-            </div>
-        )}
         {/* The explorer lists only some kinds (an extension's, or types ticked in its filter) wherever it is reached from. */}
         {explorerKinds.length > 0 && (
             <div role="status" className="flex items-center gap-2 px-4 py-1" style={{ background: '#E6F7F2', borderBottom: '1px solid #BFE9DD', fontSize: 12, color: '#0B3B2E' }}>
