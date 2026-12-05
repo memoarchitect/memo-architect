@@ -82,6 +82,9 @@ its look is `app-sidebar.css`.
   A dashboard's sections are the one exception to starting folded: a dashboard is a page to read, so
   its sections start open and the ones a person folds are saved (`foldedSections`, per page). They
   still never open on their own once folded.
+- **The sidebar never pushes a side panel along.** While a panel stands beside the page (the Model
+  Explorer, the Viewpoints tree), the sidebar is put away and the toolbar's ☰ opens it over the page,
+  as on a narrow window; choosing a page puts it away again. Without a panel it stands beside the page.
 - **A section lists pages, not filters.** A way of narrowing a page (a technology, a system, a kind)
   belongs on that page as a filter, not in the sidebar.
 
@@ -92,6 +95,11 @@ its look is `app-sidebar.css`.
 - **Cross-cutting views are filters, not branches.** Systems, technologies (extensions) and element
   types narrow the tree and keep its structure. They are `FilterSection`s at the top of the explorer,
   in this order: systems, technologies, element types.
+- **The explorer looks like a dashboard.** Its title is a section title's size and weight
+  (`.ui-shelf-title`), and each filter is a light bordered lane, inset from the panel's edges, as a
+  dashboard's section is.
+- **A choice is not repeated as a folder.** With one domain chosen (in the sidebar or the switch), the
+  tree starts at that domain's layers; its own folder would only say the choice again.
 - **A filter section is titled "Filter <things>"**, shows the number chosen in brackets, offers
   "Show all", and lists rows with counts. Choosing nothing shows everything; choosing the first row
   shows only that row.

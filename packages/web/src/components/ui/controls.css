@@ -62,20 +62,21 @@
 }
 .ui-segment--on { background: var(--color-surface); color: var(--color-text); font-weight: 600; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
 
-/* FilterSection: a quiet row with a chevron, its count as a pill, the choices below. */
-.ui-filter { border-bottom: 1px solid var(--color-border-light); flex-shrink: 0; font-size: 13px; }
+/* FilterSection: a light bordered lane, as a dashboard's shelf is (shelf.css): a chevron and the title, its count as
+   a pill, the choices below. Lanes stack with a small gap, inset from the panel's edges. */
+.ui-filter { flex-shrink: 0; margin: 0 12px 8px; border: 1px solid #e4e9ee; border-radius: 12px; background: #fbfcfd; font-size: 13px; overflow: hidden; }
 .ui-filter > summary {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 9px 14px;
+    padding: 8px 12px;
     cursor: pointer;
     color: var(--color-text);
     list-style: none;
     user-select: none;
 }
 .ui-filter > summary::-webkit-details-marker { display: none; }
-.ui-filter > summary:hover { background: rgba(118, 118, 128, 0.06); }
+.ui-filter > summary:hover { background: #eef1f4; }
 .ui-filter[open] > summary .ui-filter-chevron { transform: rotate(90deg) !important; }
 .ui-filter-count {
     margin-left: auto;
@@ -88,7 +89,7 @@
     font-weight: 600;
     text-align: center;
 }
-.ui-filter-body { padding: 0 14px 10px 34px; display: flex; flex-direction: column; gap: 6px; }
+.ui-filter-body { padding: 2px 12px 10px 32px; display: flex; flex-direction: column; gap: 6px; }
 .ui-filter-actions { display: flex; gap: 14px; }
 .ui-filter-actions button { border: none; background: none; padding: 0; font: inherit; font-size: 12.5px; color: #0e8f6e; cursor: pointer; }
 .ui-filter-actions button:hover { text-decoration: underline; }

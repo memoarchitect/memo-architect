@@ -66,8 +66,7 @@ const ALL_DOMAINS = '*';
 function CollapseAllIcon() {
     return (
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M3 3h4v4M13 3H9v4M3 13h4V9M13 13H9V9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M7 7 4 4M9 7l3-3M7 9l-3 3M9 9l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M4.5 2.5 8 6l3.5-3.5M4.5 13.5 8 10l3.5 3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
     );
 }
@@ -2170,7 +2169,10 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                 })()}
                 {visibleGroups.map(({ group, subGroups }) => {
                     const groupKey = `g:${group.id}`;
-                    const isExpanded = expanded.has(groupKey);
+                    // One domain chosen (from the sidebar or the switch above): its folder would only repeat the
+                    // choice, so its contents stand at the top of the tree.
+                    const soleDomain = Boolean(explorerDomain) && visibleGroups.length === 1 && group.id.startsWith('domain:');
+                    const isExpanded = soleDomain || expanded.has(groupKey);
                     const isUndefinedGroup = group.id === 'undefined';
 
                     const countSubGroup = countExplorerSubGroup;
@@ -2181,7 +2183,7 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                         <ExpandScopeContext.Provider key={group.id} value={group.id.startsWith('mode:') ? group.id : ''}>
                         <div className="mb-0.5">
                             {/* ── Group header (folder-like) ── */}
-                            <div
+                            {!soleDomain && <div
                                 className="flex items-center gap-1.5 px-2 py-1.5 cursor-pointer select-none"
                                 style={{
                                     margin: '0 4px', borderRadius: '4px',
@@ -2216,7 +2218,7 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                                 >
                                     {totalCount}
                                 </span>
-                            </div>
+                            </div>}
 
                             {/* ── Kind folders (shared by root kinds and sub-groups) ── */}
                             {(() => {
@@ -2377,7 +2379,8 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                                 </ExpandScopeContext.Provider>
                             );
                             if (!isExpanded) return null;
-                            return subGroups.map(sub => {
+                            // With no folder above them, the domain's contents start at the tree's own left edge.
+                            const children = subGroups.map(sub => {
                                 // Kinds the builder gave no layer render flat,
                                 // straight under the domain.
                                 if (!sub.id) {
@@ -2426,6 +2429,7 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                                     </div>
                                 );
                             });
+                            return soleDomain ? <div style={{ marginLeft: -16 }}>{children}</div> : children;
                             })()}
                         </div>
                         </ExpandScopeContext.Provider>
@@ -3802,8 +3806,9 @@ export function ExplorerPanel() {
             }}
         >
 
-            <div className="flex items-center justify-between" style={{ padding: '12px 10px 4px 16px', flexShrink: 0 }}>
-                <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em', color: COLOR.primary }}>{explorerLabel}</span>
+            <div className="flex items-center justify-between" style={{ padding: '14px 10px 6px 16px', flexShrink: 0 }}>
+                {/* The panel's title in a dashboard section's style (shelf.css `.ui-shelf-title`). */}
+                <span style={{ fontSize: 18, fontWeight: 650, letterSpacing: '-0.01em', color: COLOR.primary }}>{explorerLabel}</span>
                 <ToolButton label={`Collapse ${explorerLabel}`} onClick={toggleSidebar}>
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                         <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />

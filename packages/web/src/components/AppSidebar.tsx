@@ -7,8 +7,10 @@
 //
 // A person may fold any group and hide layers they do not work in; both are
 // theirs alone, kept in memo.user.yaml. Whether the sidebar is shown at all is
-// a convenience of this browser. On a narrow window it opens over the page
-// from the toolbar's ☰ and closes when a page is chosen.
+// a convenience of this browser. On a narrow window, and while a side panel
+// (the Model Explorer, the Viewpoints tree) is open beside the page, it opens
+// over the page from the toolbar's ☰ and closes when a page is chosen: the
+// panel keeps the room, and the menu never pushes it along.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -49,7 +51,8 @@ function useNarrow(): boolean {
     return narrow;
 }
 
-export function AppSidebar() {
+/** `overPanel`: a side panel is open beside the page, so the menu opens over it instead of beside it. */
+export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     // Re-render when a feature is switched on or off in Settings: isFeatureEnabled reads the saved list.
     useModelStore(s => s.features);
     const activeView = useModelStore(s => s.activeView);
@@ -61,13 +64,16 @@ export function AppSidebar() {
     const setGroupOpen = useModelStore(s => s.setGroupOpen);
     // Every group drawn, so an older saved layout keeps its look when it is first changed.
     const { openEntry, openLayer, isActiveEntry } = useNavigation();
-    const narrow = useNarrow();
+    // Opens over the page, from ☰, instead of standing beside it.
+    const narrow = useNarrow() || overPanel;
     // Collapsed until the person opens it: the page gets the room, the menu button shows the sidebar.
     const [open, setOpen] = useState(() => readOpen() ?? false);
     const [overlay, setOverlay] = useState(false);
     const [peek, setPeek] = useState<ReadonlySet<string>>(new Set());
     const [menu, setMenu] = useState<{ layer: string; hidden: boolean; x: number; y: number } | null>(null);
     const shown = narrow ? overlay : open;
+    // A panel opening (a page chosen in the menu, say) puts the menu away.
+    useEffect(() => { if (overPanel) setOverlay(false); }, [overPanel]);
 
     useEffect(() => {
         const toggle = () => {

@@ -354,6 +354,7 @@ export function App() {
         'statistics', 'review-dashboard', 'import',
     ]);
 
+    const sidebarCollapsed = useModelStore(s => s.sidebarCollapsed);
     const showExplorer = !standalonePages.has(activeView.type)
         && activeView.type !== 'dsm'
         && activeView.type !== 'traceability'
@@ -480,7 +481,7 @@ export function App() {
             {/* Main 3-panel layout */}
             <div className="flex flex-1 overflow-hidden">
                 {/* Far left: the navigation, every page and the method's layers */}
-                <AppSidebar />
+                <AppSidebar overPanel={showExplorer && !sidebarCollapsed} />
                 {/* Left: Explorer — hidden for modes with their own internal explorer */}
                 {showExplorer && (
                     <ErrorBoundary label="The Explorer" resetKey={resetKey}>
