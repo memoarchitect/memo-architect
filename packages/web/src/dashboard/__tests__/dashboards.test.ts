@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import type { DashboardDTO } from '@memoarchitect/tools/browser';
+import type { DashboardDTO, MemoModelDTO } from '@memoarchitect/tools/browser';
 import {
-    BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, dashboardIdFromTitle, resolveDashboard, uniqueDashboardId,
+    BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, dashboardChoices, dashboardIdFromTitle, viewpointDashboardId, resolveDashboard, uniqueDashboardId,
 } from '../dashboards';
 
 const dto = (over: Partial<DashboardDTO>): DashboardDTO => ({
@@ -42,5 +42,17 @@ describe('dashboard ids', () => {
         const list = [dto({ id: 'arch', scope: 'shared' }), dto({ id: 'arch-2', scope: 'shared' })];
         expect(uniqueDashboardId(list, 'arch', 'shared')).toBe('arch-3');
         expect(uniqueDashboardId(list, 'arch', 'user')).toBe('arch');
+    });
+});
+
+describe('dashboardChoices', () => {
+    it('offers a page per viewpoint once, written or not, then every other file in its scope, never Home', () => {
+        const model = { viewpoints: [{ id: 'vp1', label: 'Safety' }, { id: '__hidden', label: 'Hidden' }] } as unknown as MemoModelDTO;
+        const written = dto({ id: viewpointDashboardId('vp1') });
+        const mine = dto({ id: 'notes', scope: 'user', title: 'Notes' });
+        const team = dto({ id: 'notes', scope: 'shared', title: 'Notes' });
+        const { viewpoints, others } = dashboardChoices([dto({ id: HOME_DASHBOARD_ID }), written, mine, team], model);
+        expect(viewpoints.map(page => page.title)).toEqual(['Safety']);
+        expect(others).toEqual([mine, team]);
     });
 });

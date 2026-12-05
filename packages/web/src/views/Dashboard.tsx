@@ -441,7 +441,6 @@ function NextStepsWidget() {
                     <QuickActionButton icon="📋" label="First Review Dashboard" onClick={() => setActiveView({ type: 'review-dashboard' })} />
                     <QuickActionButton icon="✅" label="Check Completeness" onClick={() => toggleGapBar()} />
                     <QuickActionButton icon="📈" label="Full Statistics" onClick={() => setActiveView({ type: 'statistics' })} />
-                    {isFeatureEnabled('custom-dashboards') && <QuickActionButton icon="🧩" label="Custom Dashboards" onClick={() => setActiveView({ type: 'dashboards' })} />}
                 </div>
             </div>
         </div>

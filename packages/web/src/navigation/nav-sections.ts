@@ -112,7 +112,6 @@ export interface NavEntry {
 /** What the drawer lists, in order within each section. */
 export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'dashboard', label: 'Dashboard', icon: '⌂', section: 'guide', target: { mode: 'dashboard' } },
-    { id: 'dashboards', label: 'Custom Dashboards', icon: '🧩', section: 'guide', target: { view: { type: 'dashboards' } }, feature: 'custom-dashboards' },
     { id: 'guide', label: 'Guided Pathways', icon: '🧭', section: 'guide', target: { view: { type: 'guide' } }, feature: 'guide' },
 
     // The Model Explorer section: each domain entry opens the explorer on that one top-level group

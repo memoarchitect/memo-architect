@@ -30,6 +30,8 @@ export function useNavigation() {
     const activeNavMode: string = (() => {
         if (activeView.type === 'dhf-dashboard' || activeView.type === 'dhf-document' || activeMode === 'dhf') return 'dhf';
         if (activeView.type === 'scenario-editor') return 'scenario';
+        // Custom dashboards are shown in the Dashboard page, so it is the current entry on them.
+        if (activeView.type === 'dashboards' || activeView.type === 'custom-dashboard') return 'dashboard';
         if (activeMode === 'scenario' && activeView.type === 'diagram') return 'scenario';
         if (activeView.type === 'diagram' || (activeView.type === 'welcome' && activeMode === 'diagram')) return 'diagram';
         if (activeView.type === 'welcome' && activeMode === 'catalog') return 'catalog';

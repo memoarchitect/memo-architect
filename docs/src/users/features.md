@@ -11,7 +11,7 @@ Open the navigation with **☰** in the top-left corner. It has five sections:
 
 | Section | Pages |
 |---|---|
-| **Home** | Dashboard; Guide and Custom Dashboards when switched on |
+| **Home** | Dashboard, with custom dashboards in it when switched on; Guided Pathways |
 | **Views** | Viewpoints, Use Cases, UI Screens, Interfaces |
 | **Model** | Architecture and Assurance explorers, Traceability Matrix, Documents, AI Tools; Model Diff when switched on |
 | **Advanced** | Variability, Projects and Impact, Release Records, Suspect Links, Design Structure Matrix, Analysis Notebooks; Design Review and Statistics when switched on |

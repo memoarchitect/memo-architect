@@ -9,7 +9,7 @@ import type { DashboardScope } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { saveDashboard } from '../store/ws-client';
 import {
-    HOME_DASHBOARD_ID, SCOPE_HINT, builtinDashboards, dashboardIdFromTitle, newDashboardMarkdown, resolveDashboard, uniqueDashboardId,
+    HOME_DASHBOARD_ID, SCOPE_HINT, builtinDashboards, dashboardChoices, dashboardIdFromTitle, newDashboardMarkdown, resolveDashboard, uniqueDashboardId,
 } from '../dashboard/dashboards';
 import { ScopeBadge, viewFor } from './DashboardPage';
 
@@ -25,12 +25,9 @@ export function DashboardList() {
     const [error, setError] = useState<string | null>(null);
 
     const home = useMemo(() => resolveDashboard(dashboards, HOME_DASHBOARD_ID), [dashboards]);
-    const viewpointPages = useMemo(() => builtinDashboards(model).filter(b => b.viewpointId), [model]);
     // A viewpoint's page is listed once, under Viewpoints, whether generated or written.
-    const rows = useMemo(
-        () => dashboards.filter(d => d.id !== HOME_DASHBOARD_ID && !viewpointPages.some(v => v.id === d.id)),
-        [dashboards, viewpointPages],
-    );
+    const { viewpoints: viewpointPages, others: rows } = useMemo(() => dashboardChoices(dashboards, model), [dashboards, model]);
+    const builtins = useMemo(() => builtinDashboards(model).filter(b => b.viewpointId), [model]);
     const shadowed = useMemo(
         () => new Set(dashboards.filter(d => d.scope === 'user').map(d => d.id)),
         [dashboards],
@@ -116,7 +113,7 @@ export function DashboardList() {
                     {viewpointPages.length === 0 ? (
                         <div style={{ padding: 16, fontSize: 12, color: '#9CA3AF' }}>This model declares no viewpoints.</div>
                     ) : viewpointPages.map(page => {
-                        const resolved = resolveDashboard(dashboards, page.id, undefined, viewpointPages);
+                        const resolved = resolveDashboard(dashboards, page.id, undefined, builtins);
                         return (
                             <Row
                                 key={page.id}

@@ -8,7 +8,9 @@ through **Open diagram**. Viewing is not restricted — drag to pan, pinch or
 ⌘/Ctrl-scroll to zoom, and the corner controls zoom in, zoom out, fit the whole
 diagram, and go full screen.
 
-Open **Sidebar › Home › Custom Dashboards**, or go to `/dashboards`.
+Custom dashboards live in the **Dashboard** page. Its title in the toolbar is a switcher: pick Home, a
+viewpoint's page or one of your dashboards, or **All dashboards and new…** to list them all and start one
+(also at `/dashboards`).
 
 ## Shared or only me
 

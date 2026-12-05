@@ -170,6 +170,13 @@ describe('the sidebar', () => {
         expect(groups()).not.toContain('Extensions');
     });
 
+    it('lists custom dashboards in the Dashboard page, not as an entry of their own, and marks Dashboard on them', async () => {
+        act(() => useModelStore.setState({ activeView: { type: 'custom-dashboard', dashboardId: 'notes' }, activeMode: 'dashboard' }));
+        await render();
+        expect(buttons('Custom Dashboards')).toHaveLength(0);
+        expect(buttons('Dashboard')[0].getAttribute('aria-current')).toBe('page');
+    });
+
     it('falls back to the Model Explorer domains when Guided Pathways is off', async () => {
         setUserFeatures([], ['guide']);
         await render();

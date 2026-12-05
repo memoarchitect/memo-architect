@@ -23,6 +23,8 @@ const REACHED_FROM_A_PAGE = new Set([
     'tabular', 'ask', 'sysml-generator', 'ai-pending', 'dhf-dashboard-legacy', 'welcome', 'feature',
     // Opened from Settings > Model.
     'rules', 'pathway',
+    // Custom dashboards live in the Dashboard page: its switcher opens the list of all of them.
+    'dashboards',
 ]);
 
 const opens = (entry: (typeof NAV_ENTRIES)[number]): string | undefined =>
@@ -48,7 +50,7 @@ describe('the navigation', () => {
             // The Model Explorer is opened by its domains: one entry each.
             'dashboard', 'domain-architecture', 'domain-assurance', 'diagram', 'ui-screens', 'dhf', 'scenario', 'ai',
             'ontology', 'import', 'traceability', 'statistics', 'model-diff',
-            'review-dashboard', 'dashboards', 'guide', 'analysis', 'dsm', 'settings',
+            'review-dashboard', 'guide', 'analysis', 'dsm', 'settings',
         ]) expect(ids, id).toContain(id);
     });
 
