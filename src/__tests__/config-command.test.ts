@@ -75,7 +75,7 @@ describe('memo-architect config', () => {
     });
 
     it('refuses a compiler nobody provides, a project-only setting for yourself, and a machine path for the project', () => {
-        expect(() => configSetCommand('compiler', 'nope')).toThrow(/syside, syside-free, opensysml/);
+        expect(() => configSetCommand('compiler', 'nope')).toThrow(/syside, opensysml/);
         expect(() => configSetCommand('packager', 'internal')).toThrow(ConfigSettingError);
         expect(() => configSetCommand('syside.python', '/usr/bin/python3', { root: project })).toThrow(/one machine/);
         expect(existsSync(userSettingsPath())).toBe(false);
