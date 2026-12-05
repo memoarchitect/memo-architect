@@ -90,7 +90,7 @@ its look is `app-sidebar.css`.
 - **A menu put away is never gone.** It leaves a slim strip of icons on the left: one per page of Home,
   the Model Explorer and Views, each named on hover, ☰ for the whole menu, Settings and Help at the foot.
 - **☰ belongs to the menu, not the top bar.** It tops the strip and opens the menu; in the same place
-  the open menu shows the M tile, which puts it away. One spot opens and closes.
+  it heads the open menu as a "Menu" row that puts it away. One button, one spot, opens and closes.
 - **The brand is on the left of the top bar:** the logo and name (both go home), then the version
   (linking to memoarchitect.com). The model and Git revision stay on the right.
 - **A section lists pages, not filters.** A way of narrowing a page (a technology, a system, a kind)

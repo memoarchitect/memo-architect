@@ -12,8 +12,8 @@
 // over the page from ☰ and closes when a page is chosen: the
 // panel keeps the room, and the menu never pushes it along. Put away, the menu
 // leaves a slim strip of icons on the left (SidebarRail), so it is never gone.
-// ☰ sits at the top of the strip; in the same place the open menu has the M
-// tile, which puts it away: one spot opens the menu and closes it.
+// ☰ sits at the top of the strip and, in the same place, heads the open menu:
+// one button, one spot, opens the menu and puts it away.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -208,10 +208,11 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const settings = entries('settings');
     const sections = NAV_SECTIONS.filter(section => section.id !== 'guide' && section.id !== 'settings');
     const aside = <aside aria-label="Main navigation" data-testid="app-sidebar" className={`sb${narrow ? ' sb--overlay' : ''}`}>
-        {/* Where the strip has ☰, the open menu has the M: the one spot opens the menu and puts it away. */}
-        <button type="button" className="sb-mark" title="Hide the menu" aria-label="Hide the menu"
+        {/* ☰ where the strip has it, heading a row of its own so it leaves no blank beside it: it puts the menu away. */}
+        <button type="button" className="sb-menu-head" title="Hide the menu" aria-label="Hide the menu"
             onClick={() => window.dispatchEvent(new Event('memo:toggle-navigation'))}>
-            <span className="sb-mark-tile">M</span>
+            <span className="sb-menu-head-icon"><SidebarIcon name="menu" /></span>
+            <span className="sb-menu-head-label">Menu</span>
         </button>
         <nav aria-label="Model" className="sb-nav">
             {top.map(entry => entry.id === 'guide' ? guidedPathways(entry) : entryButton(entry))}
