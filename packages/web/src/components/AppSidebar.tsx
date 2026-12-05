@@ -166,7 +166,8 @@ export function AppSidebar() {
     // It stays as the person left it; folded on a layer's page, the row is marked instead.
     const pathwaysOpen = openGroups.includes(PATHWAYS_GROUP);
     const pathwaysHoldPage = !pathwaysOpen && activeView.type === 'pathway';
-    // The chevron sits in the icon column, where every folding heading has its chevron.
+    // The chevron sits in the icon column, where every folding heading has its chevron. The row keeps that shape while
+    // the method is still being read: a note stands in for the layers until they come.
     const guidedPathways = (entry: NavEntry) => <div key={entry.id}>
         <div className={`sb-folding${pathwaysHoldPage ? ' sb-folding--holds-page' : ''}`}>
             {entryButton(entry, false)}
@@ -176,7 +177,9 @@ export function AppSidebar() {
                 <SidebarIcon name="chevron" className="sb-chevron" />
             </button>
         </div>
-        {pathwaysOpen && <div className="sb-nested">{axes.map(axisGroup)}</div>}
+        {pathwaysOpen && <div className="sb-nested">
+            {axes.length > 0 ? axes.map(axisGroup) : <div className="sb-row sb-note">{guide ? 'This method names no layers' : 'Reading the method…'}</div>}
+        </div>}
     </div>;
 
     const top = entries('guide');
@@ -184,7 +187,7 @@ export function AppSidebar() {
     const sections = NAV_SECTIONS.filter(section => section.id !== 'guide' && section.id !== 'settings');
     const aside = <aside aria-label="Main navigation" data-testid="app-sidebar" className={`sb${narrow ? ' sb--overlay' : ''}`}>
         <nav aria-label="Model" className="sb-nav">
-            {top.map(entry => entry.id === 'guide' && axes.length > 0 ? guidedPathways(entry) : entryButton(entry))}
+            {top.map(entry => entry.id === 'guide' ? guidedPathways(entry) : entryButton(entry))}
             {sections.map(section => {
                 const list = entries(section.id);
                 if (list.length === 0) return null;

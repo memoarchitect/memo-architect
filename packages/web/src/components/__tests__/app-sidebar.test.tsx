@@ -157,6 +157,14 @@ describe('the sidebar', () => {
         expect(sidebar().querySelector('.sb-folding--holds-page')).toBeNull();
     });
 
+    it('keeps Guided Pathways\' chevron while the method is still being read', async () => {
+        act(() => useModelStore.setState({ guide: null }));
+        await render();
+        const toggle = sidebar().querySelector('.sb-folding .sb-toggle');
+        expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+        expect(sidebar().querySelector('.sb-nested')?.textContent).toBe('Reading the method…');
+    });
+
     it('lists no Extensions group: technologies are a filter in the Model Explorer', async () => {
         await render();
         expect(groups()).not.toContain('Extensions');
