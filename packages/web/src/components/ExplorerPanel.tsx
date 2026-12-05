@@ -45,6 +45,9 @@ import { viewToPath } from '../view-routes';
 import { useWorkspaceModel, useScopedValidation } from '../store/scoped-model';
 import { ExplorerTechnologyFilter } from './ExplorerTechnologyFilter';
 import { KindTag } from './ui/KindTag';
+import { ChevronIcon } from './ui/ChevronIcon';
+import { SearchField, Segmented, ToolButton } from './ui/Controls';
+import { FilterEmpty, FilterRow, FilterSection } from './ui/FilterSection';
 import { kindExtensionTag } from '../lib/extensions';
 import { useOpenDomain } from '../lib/open-domain';
 import { operationalLevelLabel } from '../lib/pathways';
@@ -54,28 +57,10 @@ const ScenarioExplorer = lazy(() => import('../views/ScenarioEditor').then(modul
 
 // ─── SVG Chevron Icons ───────────────────────────────────────────────────────
 
-export function ChevronIcon({ expanded, size = 14, color = COLOR.muted }: { expanded: boolean; size?: number; color?: string }) {
-    return (
-        <svg
-            width={size} height={size}
-            viewBox="0 0 16 16"
-            fill="none"
-            style={{
-                transition: 'transform 150ms ease',
-                transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)',
-                flexShrink: 0,
-            }}
-        >
-            <path
-                d="M6 4L10 8L6 12"
-                stroke={color}
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-            />
-        </svg>
-    );
-}
+export { ChevronIcon } from './ui/ChevronIcon';
+
+/** The domain control's value for every domain. */
+const ALL_DOMAINS = '*';
 
 /** Standard collapse-all glyph for explorer trees; avoids the ambiguous ⇱ text symbol. */
 function CollapseAllIcon() {
@@ -2115,38 +2100,21 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
             )}
             {explorerDomain && SYSTEM_FILTER_DOMAINS.has(explorerDomain) && <ExplorerSystemFilter />}
             <ExplorerTechnologyFilter />
-            <details className="px-3 py-1.5 flex-shrink-0" style={{ borderBottom: `1px solid ${COLOR.border}`, fontSize: FONT.xs }}>
-                <summary style={{ cursor: 'pointer', color: COLOR.secondary }}>Filter element types{kindFilter.size ? ` (${kindFilter.size})` : ''}</summary>
-                <div className="mt-1">
-                    <input
-                        type="text" value={kindSearch} onChange={event => setKindSearch(event.target.value)} aria-label="Find an element type"
-                        placeholder="Find a type…" className="w-full px-2 py-1 rounded mb-1"
-                        style={{ border: `1px solid ${COLOR.border}`, fontSize: FONT.xs }}
-                    />
-                    <div className="flex gap-3 mb-1">
-                        <button onClick={() => setKindFilter(new Set())} style={{ color: COLOR.accent, fontSize: FONT.xs }}>Show all</button>
-                        {shownKinds.length > 0 && (
-                            <button onClick={() => setKindFilter(new Set(shownKinds.map(kind => kind.name)))} style={{ color: COLOR.accent, fontSize: FONT.xs }}>
-                                Only these {shownKinds.length}
-                            </button>
-                        )}
-                    </div>
-                    <div className="max-h-40 overflow-y-auto">
-                        {shownKinds.map(kind => (
-                            <label key={kind.name} className="flex items-center gap-1 py-0.5">
-                                <input type="checkbox" checked={!kindFilter.size || kindFilter.has(kind.name)} onChange={() => setKindFilter(current => {
-                                    const next = current.size ? new Set(current) : new Set(filterableKinds.map(def => def.name));
-                                    if (next.has(kind.name)) next.delete(kind.name); else next.add(kind.name);
-                                    return next;
-                                })} />
-                                <span className="flex-1 truncate">{kind.label || kind.name}</span>
-                                <span style={{ color: COLOR.faint }}>{kindCounts.get(kind.name)}</span>
-                            </label>
-                        ))}
-                        {shownKinds.length === 0 && <div style={{ color: COLOR.faint }}>No element type matches.</div>}
-                    </div>
-                </div>
-            </details>
+            <FilterSection things="element types" chosen={kindFilter.size} onShowAll={() => setKindFilter(new Set())} scroll
+                search={{ value: kindSearch, onChange: setKindSearch, placeholder: 'Find a type…', label: 'Find an element type' }}
+                actions={shownKinds.length > 0 && (
+                    <button type="button" onClick={() => setKindFilter(new Set(shownKinds.map(kind => kind.name)))}>Only these {shownKinds.length}</button>
+                )}>
+                {shownKinds.map(kind => (
+                    <FilterRow key={kind.name} label={kind.label || kind.name} count={kindCounts.get(kind.name)}
+                        checked={!kindFilter.size || kindFilter.has(kind.name)} onToggle={() => setKindFilter(current => {
+                            const next = current.size ? new Set(current) : new Set(filterableKinds.map(def => def.name));
+                            if (next.has(kind.name)) next.delete(kind.name); else next.add(kind.name);
+                            return next;
+                        })} />
+                ))}
+                {shownKinds.length === 0 && <FilterEmpty>No element type matches.</FilterEmpty>}
+            </FilterSection>
             {/* ── Multi-select toolbar ── */}
             {selectionCount > 0 && (
                 <div
@@ -2193,18 +2161,10 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                         ...domains.map(entry => ({ id: entry.group.id.replace(/^domain:/, ''), label: entry.group.label })),
                     ];
                     return (
-                        <div role="group" aria-label="Show domain" className="flex flex-wrap gap-1 px-3 py-1.5">
-                            {choices.map(choice => {
-                                const active = (explorerDomain ?? null) === choice.id;
-                                return (
-                                    <button key={choice.label} type="button" aria-pressed={active} onClick={() => chooseDomain(choice.id)}
-                                        style={{
-                                            fontSize: FONT.xs, padding: '2px 10px', borderRadius: 10, cursor: 'pointer',
-                                            border: `1px solid ${active ? COLOR.primary : COLOR.border}`,
-                                            background: active ? COLOR.primary : COLOR.surface, color: active ? COLOR.surface : COLOR.secondary,
-                                        }}>{choice.label}</button>
-                                );
-                            })}
+                        <div className="px-3 pt-2 pb-1">
+                            <Segmented label="Show domain" value={explorerDomain ?? ALL_DOMAINS}
+                                options={choices.map(choice => ({ value: choice.id ?? ALL_DOMAINS, label: choice.label }))}
+                                onChange={value => chooseDomain(value === ALL_DOMAINS ? null : value)} />
                         </div>
                     );
                 })()}
@@ -3688,16 +3648,25 @@ function AllocationToggle() {
     const next = nextAllocationFilter(state);
     const on = state !== 'all';
     return (
-        <button
-            onClick={() => setState(next)} aria-label="Filter by allocation to a system" data-state={state}
-            title={`${ALLOCATION_LABELS[state]}. Click for: ${ALLOCATION_LABELS[next].replace(/^Showing /, '')}.`}
-            className="rounded-lg flex items-center justify-center flex-shrink-0"
-            style={{
-                width: 28, cursor: 'pointer', color: on ? COLOR.accent : COLOR.secondary,
-                background: on ? `${COLOR.accent}22` : COLOR.surfaceAlt,
-                border: `1px solid ${on ? COLOR.accent : COLOR.border}`,
-            }}
-        ><AllocationIcon state={state} /></button>
+        <ToolButton label="Filter by allocation to a system" dataState={state} pressed={on} onClick={() => setState(next)}
+            title={`${ALLOCATION_LABELS[state]}. Click for: ${ALLOCATION_LABELS[next].replace(/^Showing /, '')}.`}>
+            <AllocationIcon state={state} />
+        </ToolButton>
+    );
+}
+
+/** The element explorer's search, then its tools: collapse all, allocation, package folders. */
+function ElementSearchRow({ searchTerm, setSearchTerm }: { searchTerm: string; setSearchTerm: (value: string) => void }) {
+    return (
+        <div className="flex items-center gap-1">
+            <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Search elements"
+                onKeyDown={event => { if (event.key === 'Enter') window.dispatchEvent(new Event('memo:expand-explorer-search')); }} />
+            <ToolButton label="Collapse all Explorer groups" onClick={() => window.dispatchEvent(new Event('memo:collapse-explorer-tree'))}>
+                <CollapseAllIcon />
+            </ToolButton>
+            <AllocationToggle />
+            <PackageFoldersToggle />
+        </div>
     );
 }
 
@@ -3706,16 +3675,10 @@ function PackageFoldersToggle() {
     const on = useModelStore(state => state.packageFolders);
     const setPackageFolders = useModelStore(state => state.setPackageFolders);
     return (
-        <button
-            onClick={() => setPackageFolders(!on)} aria-pressed={on}
-            title={on ? 'Packages are folders. Click to skip the package level.' : 'Package level skipped. Click to show packages as folders.'}
-            aria-label="Show packages as folders" className="rounded-lg flex items-center justify-center flex-shrink-0"
-            style={{
-                width: 28, cursor: 'pointer', color: COLOR.secondary,
-                background: on ? `${COLOR.accent}22` : COLOR.surfaceAlt,
-                border: `1px solid ${on ? COLOR.accent : COLOR.border}`,
-            }}
-        ><FolderIcon open={false} pkg color={COLOR.secondary} /></button>
+        <ToolButton label="Show packages as folders" pressed={on} onClick={() => setPackageFolders(!on)}
+            title={on ? 'Packages are folders. Click to skip the package level.' : 'Package level skipped. Click to show packages as folders.'}>
+            <FolderIcon open={false} pkg color={COLOR.secondary} />
+        </ToolButton>
     );
 }
 
@@ -3839,37 +3802,21 @@ export function ExplorerPanel() {
             }}
         >
 
-            <div className="flex items-center justify-between px-3 py-2" style={{ background: COLOR.surfaceAlt, borderBottom: `1px solid ${COLOR.border}`, flexShrink: 0 }}>
-                <span style={{ fontSize: FONT.xs, fontWeight: 600, color: '#374151' }}>{explorerLabel}</span>
-                <button
-                    type="button"
-                    onClick={toggleSidebar}
-                    title={`Collapse ${explorerLabel}`}
-                    aria-label={`Collapse ${explorerLabel}`}
-                    style={{
-                        width: 28, height: 28, border: `1px solid ${COLOR.border}`, borderRadius: 5, background: '#FFFFFF', color: COLOR.muted,
-                        cursor: 'pointer', fontSize: 18, lineHeight: 1,
-                    }}
-                >
-                    ‹
-                </button>
+            <div className="flex items-center justify-between" style={{ padding: '12px 10px 4px 16px', flexShrink: 0 }}>
+                <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.01em', color: COLOR.primary }}>{explorerLabel}</span>
+                <ToolButton label={`Collapse ${explorerLabel}`} onClick={toggleSidebar}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                </ToolButton>
             </div>
 
             {/* Diagrams that conform to a viewpoint keep their viewpoint tree
                 visible; standalone model diagrams retain the model tree. */}
             {activeView.type === 'diagram' && !viewpointDiagram ? (
                 <>
-                    <div className="px-3 py-2" style={{ borderBottom: `1px solid ${COLOR.border}` }}>
-                        <div className="flex gap-1">
-                            <input type="text" placeholder="Search elements..."
-                                value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
-                                onKeyDown={e => { if (e.key === 'Enter') window.dispatchEvent(new Event('memo:expand-explorer-search')); }}
-                                className="flex-1 min-w-0 px-3 py-2 rounded-lg focus:outline-none"
-                                style={{ background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}`, color: COLOR.primary, fontSize: FONT.explorer.search }} />
-                            <button onClick={() => window.dispatchEvent(new Event('memo:collapse-explorer-tree'))} title="Collapse all Explorer groups" aria-label="Collapse all Explorer groups" className="rounded-lg flex items-center justify-center flex-shrink-0" style={{ width: 28, background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}`, color: COLOR.secondary, cursor: 'pointer' }}><CollapseAllIcon /></button>
-                        <AllocationToggle />
-                        <PackageFoldersToggle />
-                        </div>
+                    <div className="px-3 py-2">
+                        <ElementSearchRow searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
                     </div>
                     <ModelExplorerContent searchTerm={searchTerm} />
                 </>
@@ -3879,12 +3826,9 @@ export function ExplorerPanel() {
                 <DhfExplorerContent />
             ) : (activeMode === 'diagram' || viewpointDiagram) ? (
                 <>
-                    <div className="px-3 py-2" style={{ borderBottom: `1px solid ${COLOR.border}` }}>
-                        <div className="flex gap-1">
-                            <input type="text" placeholder="Search viewpoints and views..." value={searchTerm}
-                                onChange={e => setSearchTerm(e.target.value)}
-                                className="flex-1 min-w-0 px-3 py-2 rounded-lg focus:outline-none"
-                                style={{ background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}`, color: COLOR.primary, fontSize: FONT.explorer.search }} />
+                    <div className="px-3 py-2">
+                        <div className="flex items-center gap-1">
+                            <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Search viewpoints and views" />
                             <PackageFoldersToggle />
                         </div>
                     </div>
@@ -3899,17 +3843,8 @@ export function ExplorerPanel() {
             ) : (
                 /* catalog / dashboard / default */
                 <>
-                    <div className="px-3 py-2" style={{ borderBottom: `1px solid ${COLOR.border}` }}>
-                        <div className="flex gap-1">
-                        <input type="text" placeholder="Search elements..."
-                            value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
-                            onKeyDown={e => { if (e.key === 'Enter') window.dispatchEvent(new Event('memo:expand-explorer-search')); }}
-                            className="flex-1 min-w-0 px-3 py-2 rounded-lg focus:outline-none"
-                            style={{ background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}`, color: COLOR.primary, fontSize: FONT.explorer.search }} />
-                        <button onClick={() => window.dispatchEvent(new Event('memo:collapse-explorer-tree'))} title="Collapse all Explorer groups" aria-label="Collapse all Explorer groups" className="rounded-lg flex items-center justify-center flex-shrink-0" style={{ width: 28, background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}`, color: COLOR.secondary, cursor: 'pointer' }}><CollapseAllIcon /></button>
-                        <AllocationToggle />
-                        <PackageFoldersToggle />
-                        </div>
+                    <div className="px-3 py-2">
+                        <ElementSearchRow searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
                     </div>
                     <ModelExplorerContent searchTerm={searchTerm} />
                 </>

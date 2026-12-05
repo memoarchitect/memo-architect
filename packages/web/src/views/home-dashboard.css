@@ -1,0 +1,79 @@
+/* The Dashboard page's widgets (Dashboard.tsx). Same navy and mint as the top bar and sidebar
+   (components/app-sidebar.css); white rounded cards with no borders on a plain light ground. */
+
+.hd {
+    --hd-ink: #0b1e2d;
+    --hd-ink-2: #12324a;
+    --hd-mint: #2dd4a8;
+    --hd-text: #0b1e2d;
+    --hd-muted: #5c7188;
+    --hd-faint: #8ca0b1;
+    --hd-card: #ffffff;
+    --hd-shadow: 0 1px 2px rgba(11, 30, 45, 0.05), 0 4px 14px rgba(11, 30, 45, 0.04);
+}
+
+/* The header: the model's name as a large title on the page's own ground, its numbers in white cards below. */
+.hd-hero { margin: 4px 0 28px; }
+.hd-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--hd-muted, #5c7188); margin: 0 0 4px; }
+.memo-doc .hd-hero h1.hd-title { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--hd-ink, #0b1e2d); margin: 0; border: none; padding: 0; }
+.hd-subtitle { font-size: 13px; color: var(--hd-muted, #5c7188); margin: 4px 0 0; }
+.hd-hero .hd-stats { margin: 20px 0 0; }
+
+/* A row of numbers. */
+.hd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 24px; }
+.hd-stat {
+    display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: none; border-radius: 14px;
+    background: var(--hd-card, #ffffff); box-shadow: var(--hd-shadow, 0 1px 2px rgba(11, 30, 45, 0.05), 0 4px 14px rgba(11, 30, 45, 0.04)); text-align: left; font: inherit; color: inherit;
+    transition: background 0.15s ease;
+}
+button.hd-stat { cursor: pointer; }
+.hd-stat-value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--hd-text); font-variant-numeric: tabular-nums; }
+.hd-stat-label { font-size: 12.5px; font-weight: 500; color: var(--hd-muted, #5c7188); }
+.hd-stat-note { font-size: 11.5px; color: var(--hd-faint); }
+.hd-stat--good .hd-stat-value { color: var(--hd-mint); }
+.hd-stat--warn .hd-stat-value { color: #f5b041; }
+.hd-stat--bad .hd-stat-value { color: #ff6b6b; }
+
+/* Inset grouped lists: favorites and recents. */
+.hd-list { background: var(--hd-card, #ffffff); border-radius: 14px; box-shadow: var(--hd-shadow, 0 1px 2px rgba(11, 30, 45, 0.05), 0 4px 14px rgba(11, 30, 45, 0.04)); overflow: hidden; margin: 0 0 20px; }
+.hd-list-row { display: flex; align-items: center; gap: 8px; padding: 10px 16px; position: relative; }
+.hd-list-row + .hd-list-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; border-top: 1px solid #eef1f4; }
+.hd-list-row:hover { background: #f7f9fb; }
+.hd-empty { font-size: 13px; color: var(--hd-muted, #5c7188); margin: 0 0 20px; }
+
+/* Layer coverage. */
+.hd-coverage { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 0 0 24px; }
+.hd-cover {
+    display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: none; border-radius: 14px;
+    background: var(--hd-card, #ffffff); box-shadow: var(--hd-shadow, 0 1px 2px rgba(11, 30, 45, 0.05), 0 4px 14px rgba(11, 30, 45, 0.04)); text-align: left; font: inherit; cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.hd-cover:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(11, 30, 45, 0.08); }
+.hd-cover-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.hd-cover-name { font-size: 13.5px; font-weight: 600; color: var(--hd-text); }
+.hd-cover-count { font-size: 12px; color: var(--hd-muted, #5c7188); font-variant-numeric: tabular-nums; }
+.hd-cover-bar { height: 4px; border-radius: 2px; background: #eef1f4; overflow: hidden; }
+.hd-cover-fill { height: 100%; border-radius: 2px; transition: width 0.4s ease; }
+.hd-cover--empty .hd-cover-name { color: var(--hd-faint); }
+
+/* Quick actions: quiet chips. */
+.hd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.hd-action {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: none; border-radius: 999px;
+    background: var(--hd-card, #ffffff); box-shadow: var(--hd-shadow, 0 1px 2px rgba(11, 30, 45, 0.05), 0 4px 14px rgba(11, 30, 45, 0.04)); font: inherit; font-size: 13px; font-weight: 500; color: var(--hd-text); cursor: pointer;
+}
+.hd-action:hover { background: #f7f9fb; }
+.hd-action--primary { background: var(--hd-ink); color: #ffffff; }
+.hd-action--primary:hover { background: var(--hd-ink-2); }
+
+/* The method's next step: a white card with a mint edge. */
+.hd-next {
+    position: relative; padding: 16px 20px 18px 22px; border-radius: 14px; overflow: hidden;
+    background: var(--hd-card, #ffffff); box-shadow: var(--hd-shadow, 0 1px 2px rgba(11, 30, 45, 0.05), 0 4px 14px rgba(11, 30, 45, 0.04));
+}
+.hd-next::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: #f5b041; }
+.hd-next--done::before { background: #2dd4a8; }
+.hd-next-eyebrow { font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--hd-muted, #5c7188); margin-bottom: 6px; }
+.hd-next-title { font-size: 15px; font-weight: 600; color: #0b1e2d; margin-bottom: 4px; }
+.hd-next-text { font-size: 13px; color: var(--hd-muted, #5c7188); line-height: 1.55; }
+.hd-next-go { margin-top: 14px; }

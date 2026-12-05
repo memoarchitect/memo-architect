@@ -15,11 +15,10 @@ import { elementIdTitle } from '../lib/trace-labels';
 import { viewpointDashboardId } from '../dashboard/dashboards';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { FavoriteToggle } from './FavoriteToggle';
+import '../views/home-dashboard.css';
 
 const kindLabelIn = (model: MemoModelDTO) => (kind: string) => ontologyLabel(model.registries, kind);
 
-const box = { background: 'rgba(255,255,255,0.75)', border: '1px solid #E2E8F0', borderRadius: 10, marginBottom: 16 } as const;
-const empty = { fontSize: 12, color: '#6B7280', margin: '0 0 16px' } as const;
 
 /** Open what a favorite, or a recent entry, points at, the way the command palette does. */
 function useOpen() {
@@ -47,7 +46,7 @@ function Line({ id, title, what, missing, onOpen, trailing }: {
     id?: string; title: string; what: string; missing?: boolean; onOpen?: () => void; trailing?: React.ReactNode;
 }) {
     return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderTop: '1px solid #EEF1F4' }}>
+        <div className="hd-list-row">
             <button type="button" onClick={onOpen} disabled={!onOpen} style={{
                 flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 8, textAlign: 'left',
                 background: 'none', border: 0, padding: 0, cursor: onOpen ? 'pointer' : 'default',
@@ -97,10 +96,10 @@ export function FavoritesWidget() {
     const favorites = useModelStore(s => s.favorites);
     if (!model) return null;
     if (favorites.length === 0) {
-        return <p className="memo-widget" style={empty}><em>No favorites yet. Use the star on a view, a viewpoint or an element, or <strong>Add to favorites</strong> on a folder or package in the Model Explorer.</em></p>;
+        return <p className="memo-widget hd-empty"><em>No favorites yet. Use the star on a view, a viewpoint or an element, or <strong>Add to favorites</strong> on a folder or package in the Model Explorer.</em></p>;
     }
     return (
-        <div className="memo-widget" style={box}>
+        <div className="memo-widget hd-list">
             {favorites.map((favorite: FavoriteDTO) => (
                 <FavoriteLine key={`${favorite.type}|${favorite.ref}|${favorite.packageName ?? ''}`} model={model} entry={describeFavorite(model, favorite, kindLabelIn(model))} />
             ))}
@@ -113,9 +112,9 @@ export function RecentViewsWidget() {
     const recentViews = useModelStore(s => s.recentViews);
     const open = useOpen();
     if (!model) return null;
-    if (recentViews.length === 0) return <p className="memo-widget" style={empty}><em>No views opened yet.</em></p>;
+    if (recentViews.length === 0) return <p className="memo-widget hd-empty"><em>No views opened yet.</em></p>;
     return (
-        <div className="memo-widget" style={box}>
+        <div className="memo-widget hd-list">
             {recentViews.map(ref => {
                 const entry = describeFavorite(model, { type: 'view', ref }, kindLabelIn(model));
                 return <Line key={ref} id={entry.id} title={entry.title} what={entry.what} missing={entry.missing}
@@ -130,9 +129,9 @@ export function RecentElementsWidget() {
     const recentElements = useModelStore(s => s.recentlyVisited);
     const open = useOpen();
     if (!model) return null;
-    if (recentElements.length === 0) return <p className="memo-widget" style={empty}><em>No elements opened yet.</em></p>;
+    if (recentElements.length === 0) return <p className="memo-widget hd-empty"><em>No elements opened yet.</em></p>;
     return (
-        <div className="memo-widget" style={box}>
+        <div className="memo-widget hd-list">
             {recentElements.map(ref => {
                 const entry = describeFavorite(model, { type: 'element', ref }, kindLabelIn(model));
                 return <Line key={ref} id={entry.id} title={entry.title} what={entry.what} missing={entry.missing}

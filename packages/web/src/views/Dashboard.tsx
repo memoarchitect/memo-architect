@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
+import './home-dashboard.css';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { guideWorkspaceName } from '../lib/workspace-scope';
 import { requestGuide } from '../store/ws-client';
@@ -10,7 +11,8 @@ import { LAYER_LABELS } from '../constants';
 import type { MemoModelDTO, DashboardScope } from '@memoarchitect/tools/browser';
 import { DashboardPage } from './DashboardPage';
 import { HOME_DASHBOARD_ID, SCOPE_HINT, dashboardChoices, viewFor, viewpointDashboardId } from '../dashboard/dashboards';
-import { AddTile, PageTile, PageTileForm, PageTiles, Segmented } from '../components/ui/PageTiles';
+import { AddTile, PageTile, PageTileForm, PageTiles } from '../components/ui/PageTiles';
+import { Segmented } from '../components/ui/Controls';
 import { useCreateDashboard } from '../store/create-dashboard';
 import { computeExplorerGroupTree, explorerRowCounts } from '../components/ExplorerPanel';
 import { useOpenDomain } from '../lib/open-domain';
@@ -126,65 +128,33 @@ function computeDashboardStats(
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-function StatCard({ label, value, color, subtitle }: { label: string; value: number | string; color: string; subtitle?: string }) {
-    return (
-        <div style={{
-            background: '#FFFFFF', border: '1px solid #E5E5E0', borderRadius: '12px',
-            padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '4px',
-        }}>
-            <div style={{ fontSize: '28px', fontWeight: 800, color, lineHeight: 1 }}>{value}</div>
-            <div style={{ fontSize: '12px', fontWeight: 600, color: '#374151' }}>{label}</div>
-            {subtitle && <div style={{ fontSize: '11px', color: '#9CA3AF' }}>{subtitle}</div>}
-        </div>
-    );
+type StatTone = 'good' | 'warn' | 'bad';
+
+function StatCard({ label, value, tone, subtitle, onClick }: {
+    label: string; value: number | string; tone?: StatTone; subtitle?: string; onClick?: () => void;
+}) {
+    const className = tone ? `hd-stat hd-stat--${tone}` : 'hd-stat';
+    const body = <>
+        <span className="hd-stat-value">{value}</span>
+        <span className="hd-stat-label">{label}</span>
+        {subtitle && <span className="hd-stat-note">{subtitle}</span>}
+    </>;
+    return onClick ? <button type="button" className={className} onClick={onClick}>{body}</button> : <div className={className}>{body}</div>;
 }
 
-function CoverageTile({ layer, label, count, color, onClick }: {
+function CoverageTile({ label, count, color, onClick }: {
     layer: string; label: string; count: number; color: string; onClick: () => void;
 }) {
     const hasContent = count > 0;
     return (
-        <button
-            onClick={onClick}
-            style={{
-                background: hasContent ? `${color}12` : '#F9FAFB',
-                border: `1px solid ${hasContent ? color + '30' : '#E5E5E0'}`,
-                borderRadius: '12px', padding: '16px', cursor: 'pointer',
-                textAlign: 'left', transition: 'all 0.15s',
-            }}
-            onMouseEnter={e => {
-                e.currentTarget.style.background = hasContent ? `${color}20` : '#F3F4F6';
-                e.currentTarget.style.transform = 'translateY(-1px)';
-                e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)';
-            }}
-            onMouseLeave={e => {
-                e.currentTarget.style.background = hasContent ? `${color}12` : '#F9FAFB';
-                e.currentTarget.style.transform = 'none';
-                e.currentTarget.style.boxShadow = 'none';
-            }}
-        >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em', color: hasContent ? color : '#9CA3AF' }}>
-                    {label}
-                </span>
-                <span style={{
-                    fontSize: '10px', fontWeight: 600, padding: '2px 8px', borderRadius: '999px',
-                    background: hasContent ? color + '20' : '#F3F4F6',
-                    color: hasContent ? color : '#9CA3AF',
-                }}>
-                    {count} elements
-                </span>
-            </div>
-            <div style={{ width: '100%', height: '4px', background: '#F3F4F6', borderRadius: '2px' }}>
-                <div style={{
-                    height: '100%', borderRadius: '2px', background: hasContent ? color : 'transparent',
-                    width: hasContent ? `${Math.min(100, (count / 10) * 100)}%` : '0',
-                    transition: 'width 0.4s ease',
-                }} />
-            </div>
-            <div style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '8px' }}>
-                {hasContent ? 'Click to explore →' : 'Not started'}
-            </div>
+        <button type="button" onClick={onClick} className={hasContent ? 'hd-cover' : 'hd-cover hd-cover--empty'}>
+            <span className="hd-cover-head">
+                <span className="hd-cover-name">{label}</span>
+                <span className="hd-cover-count">{hasContent ? `${count} elements` : 'Not started'}</span>
+            </span>
+            <span className="hd-cover-bar">
+                <span className="hd-cover-fill" style={{ display: 'block', background: color, width: hasContent ? `${Math.min(100, (count / 10) * 100)}%` : '0' }} />
+            </span>
         </button>
     );
 }
@@ -192,30 +162,9 @@ function CoverageTile({ layer, label, count, color, onClick }: {
 function QuickActionButton({ icon, label, onClick, variant = 'secondary' }: {
     icon: string; label: string; onClick: () => void; variant?: 'primary' | 'secondary';
 }) {
-    const isPrimary = variant === 'primary';
     return (
-        <button
-            onClick={onClick}
-            style={{
-                display: 'flex', alignItems: 'center', gap: '8px',
-                padding: '10px 16px', borderRadius: '8px', cursor: 'pointer',
-                fontSize: '13px', fontWeight: 600, border: 'none',
-                background: isPrimary ? '#1B3A4B' : 'rgba(255,255,255,0.7)',
-                color: isPrimary ? '#FFFFFF' : '#374151',
-                backdropFilter: 'blur(4px)',
-                transition: 'all 0.15s',
-            }}
-            onMouseEnter={e => {
-                e.currentTarget.style.background = isPrimary ? '#244D63' : 'rgba(255,255,255,0.95)';
-                e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.1)';
-            }}
-            onMouseLeave={e => {
-                e.currentTarget.style.background = isPrimary ? '#1B3A4B' : 'rgba(255,255,255,0.7)';
-                e.currentTarget.style.boxShadow = 'none';
-            }}
-        >
-            <span>{icon}</span>
-            <span>{label}</span>
+        <button type="button" onClick={onClick} className={variant === 'primary' ? 'hd-action hd-action--primary' : 'hd-action'}>
+            <span aria-hidden="true">{icon}</span><span>{label}</span>
         </button>
     );
 }
@@ -262,49 +211,41 @@ const SECTION_HEADING: React.CSSProperties = {
 
 // ─── Widgets ─────────────────────────────────────────────────────────────────
 
+/** The model's name as the page's title, and its numbers. */
 function HeaderWidget() {
     const { stats } = useDashboardData();
+    const viewpoints = useModelStore(s => s.model?.viewpoints?.length ?? 0);
     if (!stats) return null;
     return (
-        <div className="memo-widget" style={{ marginBottom: '28px' }}>
-            <div style={{ position: 'relative', width: 260, height: 154, overflow: 'hidden', margin: '0 auto -10px', opacity: 0.62 }} title="MEMO Architect" aria-label="MEMO Architect">
-                <img src="/logo.png" alt="" aria-hidden="true" style={{ width: 260, height: 260, objectFit: 'contain', transform: 'translateY(-32px)', mixBlendMode: 'multiply' }} />
-                <span style={{ position: 'absolute', left: '59%', top: 115, color: '#8B949E', fontSize: 20, fontWeight: 600, letterSpacing: '0.02em', whiteSpace: 'nowrap' }}>
-                    Architect
-                </span>
-            </div>
-            <div>
-                <h1 style={{ fontSize: '22px', fontWeight: 800, color: '#1B3A4B', margin: '0 0 4px 0' }}>
-                    {stats.modelName}
-                </h1>
-                <p style={{ fontSize: '13px', color: '#4B6E80', margin: 0 }}>
-                    Model dashboard · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
-                </p>
-            </div>
+        <div className="memo-widget hd-hero">
+            <h1 className="hd-title">{stats.modelName}</h1>
+            <p className="hd-subtitle">
+                {stats.diagramCount} views across {viewpoints} viewpoints · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+            </p>
+            <StatRow />
         </div>
     );
 }
 
-function StatsWidget() {
+function StatRow() {
     const { stats, violationCount, completenessPercent } = useDashboardData();
+    const toggleGapBar = useModelStore(s => s.toggleGapBar);
     if (!stats) return null;
     return (
-        <div className="memo-widget" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px', marginBottom: '24px' }}>
-            <StatCard label="Elements" value={stats.totalElements} color="#1B3A4B" />
-            <StatCard label="Relationships" value={stats.totalRelationships} color="#4A90D9" />
-            <StatCard
-                label="Completeness"
-                value={`${completenessPercent}%`}
-                color={completenessPercent >= 70 ? '#2ECC71' : completenessPercent >= 40 ? '#F39C12' : '#E74C3C'}
-            />
-            <StatCard
-                label="Violations"
-                value={violationCount}
-                color={violationCount === 0 ? '#2ECC71' : '#E74C3C'}
-                subtitle={violationCount === 0 ? 'All rules passing' : 'Open the GapBar'}
-            />
+        <div className="hd-stats">
+            <StatCard label="Elements" value={stats.totalElements} />
+            <StatCard label="Relationships" value={stats.totalRelationships} />
+            <StatCard label="Completeness" value={`${completenessPercent}%`}
+                tone={completenessPercent >= 70 ? 'good' : completenessPercent >= 40 ? 'warn' : 'bad'} />
+            <StatCard label="Violations" value={violationCount} tone={violationCount === 0 ? 'good' : 'bad'}
+                subtitle={violationCount === 0 ? 'All rules passing' : 'Open the problems'} onClick={violationCount ? toggleGapBar : undefined} />
         </div>
     );
+}
+
+/** The numbers alone, for a page without the header. */
+function StatsWidget() {
+    return <div className="memo-widget"><StatRow /></div>;
 }
 
 function CoverageWidget() {
@@ -367,31 +308,16 @@ function NextActionPanel({ compact }: { stats?: DashboardStats; compact?: boolea
     const next = nextStep(steps);
     const done = steps.length > 0 && steps.every(step => step.state === 'done' || step.state === 'no-criterion');
     return (
-        <div data-testid="next-action" style={{
-            background: next ? 'rgba(243,156,18,0.06)' : 'rgba(46,204,113,0.06)',
-            border: `1px solid ${next ? '#F39C1230' : '#2ECC7130'}`,
-            borderRadius: '12px', padding: '16px 20px',
-        }}>
-            {!compact && (
-                <div style={{ ...SECTION_HEADING, marginBottom: '10px' }}>
-                    🧭 Next Step of the Method
-                </div>
-            )}
-            <div style={{ fontSize: '14px', fontWeight: 700, color: '#1B3A4B', marginBottom: '6px' }}>
+        <div data-testid="next-action" className={next ? 'hd-next' : 'hd-next hd-next--done'}>
+            {!compact && <div className="hd-next-eyebrow">Next step of the method</div>}
+            <div className="hd-next-title">
                 {!guide ? 'Reading the method…' : guide.error ? 'The method could not be read' : next ? (next.label ?? next.name) : done ? 'Every step is done' : 'No step is open'}
             </div>
-            <div style={{ fontSize: '12px', color: '#4B6E80', lineHeight: '1.6' }}>
-                {guide?.error ?? (next ? `${next.objective ?? ''}${next.reasons.length > 0 ? ` Missing: ${next.reasons.join('; ')}.` : ''}` : done ? 'Open the Guide to see each step.' : 'The remaining steps wait behind one that is not done.')}
+            <div className="hd-next-text">
+                {guide?.error ?? (next ? `${next.objective ?? ''}${next.reasons.length > 0 ? ` Missing: ${next.reasons.join('; ')}.` : ''}` : done ? 'Open Guided Pathways to see each step.' : 'The remaining steps wait behind one that is not done.')}
             </div>
-            <button
-                onClick={() => setActiveView({ type: 'guide' })}
-                style={{
-                    marginTop: '14px', padding: '8px 14px', fontSize: '12px', fontWeight: 600,
-                    background: '#1B3A4B', color: '#FFFFFF', border: 'none',
-                    borderRadius: '6px', cursor: 'pointer',
-                }}
-            >
-                Open the Guide →
+            <button type="button" className="hd-action hd-action--primary hd-next-go" onClick={() => setActiveView({ type: 'guide' })}>
+                Open Guided Pathways
             </button>
         </div>
     );

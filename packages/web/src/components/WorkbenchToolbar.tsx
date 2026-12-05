@@ -2,6 +2,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { PinnedBanner } from './PinnedBanner';
 import { isFeatureEnabled } from '../config/feature-flags';
+import { ARCHITECT_VERSION } from '../config/app-version';
+import { SidebarIcon } from './sidebar-icons';
 
 export function WorkbenchToolbar() {
     const model = useModelStore(s => s.model);
@@ -73,13 +75,19 @@ export function WorkbenchToolbar() {
             <div className="flex-1" />
 
             {isFeatureEnabled('guide') && (
+                // An icon, the sidebar's compass for Guided Pathways: one click to the method map while the sidebar is shut.
                 <button
+                    type="button"
                     data-testid="open-method-map"
                     onClick={openMethodMap}
-                    title="The method map: every layer and discipline, and where to start"
-                    style={{ background: 'rgba(45,212,168,0.12)', border: '1px solid rgba(45,212,168,0.35)', color: '#2DD4A8', borderRadius: 6, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                    aria-label="Guided Pathways"
+                    title="Guided Pathways: the method map, every layer and discipline, and where to start"
+                    className="flex items-center justify-center"
+                    style={{ width: 32, height: 32, background: 'transparent', border: 'none', color: '#2DD4A8', borderRadius: 8, cursor: 'pointer' }}
+                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(45,212,168,0.14)'}
+                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                 >
-                    Guided Pathways
+                    <span style={{ display: 'inline-flex', width: 20, height: 20 }}><SidebarIcon name="guide" className="" /></span>
                 </button>
             )}
 
@@ -102,7 +110,14 @@ export function WorkbenchToolbar() {
                 </span>
             )}
 
-            <a href="https://memoarchitect.com" target="_blank" rel="noopener noreferrer" title="memoarchitect.com" style={{ display: 'flex' }}>
+            <a href="https://memoarchitect.com" target="_blank" rel="noopener noreferrer"
+                title={ARCHITECT_VERSION ? `MEMO Architect ${ARCHITECT_VERSION} · memoarchitect.com` : 'memoarchitect.com'}
+                className="flex items-center" style={{ gap: 6, textDecoration: 'none' }}>
+                {ARCHITECT_VERSION && (
+                    <span data-testid="architect-version" style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+                        v{ARCHITECT_VERSION}
+                    </span>
+                )}
                 <img src="/logo.png" alt="MEMO" style={{ height: 40, opacity: 0.9 }} />
             </a>
         </div>

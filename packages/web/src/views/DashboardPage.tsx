@@ -25,11 +25,13 @@ import {
     type ResolvedDashboard, type ResolvedScope,
 } from '../dashboard/dashboards';
 
-const PAGE_BACKGROUND = 'linear-gradient(135deg, #EEF7F3 0%, #EAF2F8 55%, #F2EEF8 100%)';
+const PAGE_BACKGROUND = '#F3F5F8';
 
 /** Dashboard-only adjustments on top of the shared document theme. */
 const DASHBOARD_CSS = `
 .memo-doc.memo-dashboard{max-width:1040px;margin:0 auto}
+.memo-doc.memo-dashboard h2{font-size:19px;font-weight:700;letter-spacing:-0.01em;color:#0b1e2d;border:none;padding:0;margin:30px 0 4px}
+.memo-doc.memo-dashboard h2 + p{font-size:13px;color:#5c7188;margin:0 0 12px}
 .memo-doc .memo-widget h1,.memo-doc .memo-widget h2{border:none;padding:0}
 .memo-doc .memo-embed-note{font-size:12px;color:#9CA3AF;padding:12px}
 .memo-doc.memo-dashboard ul{list-style:disc}
@@ -189,7 +191,7 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
                 )}
                 <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '28px 40px' }}>
                     <style>{css}</style>
-                    <MemoMarkdownView className="memo-doc memo-dashboard" html={html} model={model} widgets={widgets} />
+                    <MemoMarkdownView className="memo-doc memo-dashboard hd" html={html} model={model} widgets={widgets} />
                 </div>
             </div>
         </div>

@@ -11,6 +11,14 @@ import { NAV_ENTRIES } from '../../navigation/nav-sections';
 import { setUserFeatures } from '../../config/feature-flags';
 import type { GuideResult } from '../../lib/guide-view';
 
+// The sidebar saves whether it is open in localStorage, which this test environment lacks.
+const saved = new Map<string, string>();
+vi.stubGlobal('localStorage', {
+    getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => { saved.set(key, String(value)); },
+    removeItem: (key: string) => { saved.delete(key); }, clear: () => saved.clear(),
+});
+
+
 vi.mock('../../store/ws-client', () => ({ sendUserPreferencesSave: vi.fn() }));
 vi.mock('../WorkspaceManager', () => ({ WorkspaceManager: () => null }));
 vi.mock('../PinnedBanner', () => ({ PinnedBanner: () => null }));
@@ -42,6 +50,8 @@ const location = () => container.querySelector('[data-testid="location"]')!.text
 const ALL_OPEN = ['guided-pathways', 'architecture', 'assurance', 'model', 'views', 'advanced', 'settings', 'guide'];
 
 beforeEach(() => {
+    // The sidebar starts collapsed; these tests look inside it, so the person has opened it.
+    localStorage.setItem('memo:navigation-open', 'true');
     window.__MEMO_FLAGS__ = { experimental: true };
     setUserFeatures([]);
     useModelStore.setState({ guide: guide(), activeView: { type: 'dashboard' }, activeMode: 'dashboard', hiddenMethodLayers: [], openGroups: ALL_OPEN, preferencesLoaded: true, features: [] });
@@ -50,6 +60,12 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('the sidebar', () => {
+    it('starts collapsed when nothing is saved: the page gets the room', async () => {
+        localStorage.removeItem('memo:navigation-open');
+        await render();
+        expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();
+    });
+
     it('opens nothing on its own: with nothing saved, every group is folded', async () => {
         act(() => useModelStore.setState({ openGroups: [] }));
         await render();

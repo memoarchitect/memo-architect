@@ -6,7 +6,9 @@
 // The component that uses it decides what is listed and what choosing a row does.
 
 import type { ReactNode } from 'react';
-import { COLOR, FONT } from '../../styles/tokens';
+import { ChevronIcon } from './ChevronIcon';
+import { SearchField } from './Controls';
+import './controls.css';
 
 export interface FilterSectionProps {
     /** What is filtered, plural and lower case: "systems", "technologies", "element types". */
@@ -26,21 +28,19 @@ export interface FilterSectionProps {
 
 export function FilterSection({ things, chosen, onShowAll, search, actions, children, scroll }: FilterSectionProps) {
     return (
-        <details className="px-3 py-1.5 flex-shrink-0" style={{ borderBottom: `1px solid ${COLOR.border}`, fontSize: FONT.xs }}>
-            <summary style={{ cursor: 'pointer', color: COLOR.secondary }}>Filter {things}{chosen ? ` (${chosen})` : ''}</summary>
-            <div className="mt-1">
-                {search && (
-                    <input
-                        type="text" value={search.value} onChange={event => search.onChange(event.target.value)} aria-label={search.label}
-                        placeholder={search.placeholder} className="w-full px-2 py-1 rounded mb-1"
-                        style={{ border: `1px solid ${COLOR.border}`, fontSize: FONT.xs }}
-                    />
-                )}
-                <div className="flex gap-3 mb-1">
-                    <button type="button" onClick={onShowAll} style={{ color: COLOR.accent, fontSize: FONT.xs }}>Show all</button>
+        <details className="ui-filter">
+            <summary>
+                <ChevronIcon expanded={false} className="ui-filter-chevron" />
+                <span>Filter {things}</span>
+                {chosen > 0 && <span className="ui-filter-count" aria-label={`${chosen} chosen`}>{chosen}</span>}
+            </summary>
+            <div className="ui-filter-body">
+                {search && <SearchField value={search.value} onChange={search.onChange} placeholder={search.placeholder} label={search.label} />}
+                <div className="ui-filter-actions">
+                    <button type="button" onClick={onShowAll}>Show all</button>
                     {actions}
                 </div>
-                {scroll ? <div className="max-h-40 overflow-y-auto">{children}</div> : children}
+                <div className={scroll ? 'ui-filter-rows--scroll' : undefined}>{children}</div>
             </div>
         </details>
     );
@@ -54,15 +54,20 @@ export function FilterRow({ label, checked, onToggle, count, depth = 0, note }: 
     label: string; checked: boolean; onToggle: () => void; count?: number; depth?: number; note?: string;
 }) {
     return (
-        <label className="flex items-center gap-1 py-0.5" style={depth ? { paddingLeft: `${depth * 12}px` } : undefined}>
+        <label className="ui-filter-row" style={depth ? { paddingLeft: `${depth * 14}px` } : undefined}>
             <input type="checkbox" checked={checked} onChange={onToggle} />
-            <span className="flex-1 truncate">{label}{note && <span style={{ color: COLOR.faint, marginLeft: '6px' }}>{note}</span>}</span>
-            {count !== undefined && <span style={{ color: COLOR.faint }}>{count}</span>}
+            <span className="flex-1 truncate">{label}{note && <span className="ui-filter-note">{note}</span>}</span>
+            {count !== undefined && <span className="ui-filter-row-count">{count}</span>}
         </label>
     );
 }
 
 /** A heading over some rows of a `FilterSection`. */
 export function FilterGroupLabel({ children }: { children: ReactNode }) {
-    return <div style={{ color: COLOR.muted, fontWeight: 600, margin: '4px 0 1px' }}>{children}</div>;
+    return <div className="ui-filter-group">{children}</div>;
+}
+
+/** What a `FilterSection` says when its search matches nothing. */
+export function FilterEmpty({ children }: { children: ReactNode }) {
+    return <div className="ui-filter-empty">{children}</div>;
 }

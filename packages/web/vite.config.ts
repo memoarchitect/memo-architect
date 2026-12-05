@@ -30,7 +30,11 @@ export default defineConfig({
     plugins: [react()],
     // Identifies the layout code to the layout answers kept in the browser (`diagram/layout-answers.ts`): code that
     // arranges or routes differently must not read back answers another version stored.
-    define: { __LAYOUT_BUILD__: JSON.stringify(layoutCodeStamp()) },
+    // The version of Architect itself, from its package.json, shown beside the logo in the top bar.
+    define: {
+        __LAYOUT_BUILD__: JSON.stringify(layoutCodeStamp()),
+        __ARCHITECT_VERSION__: JSON.stringify(JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8')).version),
+    },
     // The local memo-meta workspace links Architect beside the ontology and
     // tools packages. Force peer dependencies such as ReactFlow to share the
     // app's React instance even when Vite itself resolves from the workspace

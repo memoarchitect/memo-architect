@@ -12,6 +12,14 @@ import { AppSidebar } from '../components/AppSidebar';
 import { sendElementCreate } from '../store/ws-client';
 import type { GuideResult, GuideStepStatus } from '../lib/guide-view';
 
+// The sidebar saves whether it is open in localStorage, which this test environment lacks.
+const saved = new Map<string, string>();
+vi.stubGlobal('localStorage', {
+    getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => { saved.set(key, String(value)); },
+    removeItem: (key: string) => { saved.delete(key); }, clear: () => saved.clear(),
+});
+
+
 let answer: GuideResult;
 vi.mock('../store/ws-client', () => ({ requestGuide: async () => { useModelStore.getState().setGuide(answer); return answer; }, sendUserPreferencesSave: vi.fn(), sendElementCreate: vi.fn(async () => ({ success: true, elementId: 'canonicalComponentFunction' })) }));
 vi.mock('../views/DiagramEditor', () => ({ DiagramEditor: ({ diagramId }: { diagramId: string }) => createElement('div', { 'data-testid': 'editor' }, `${diagramId}:${useModelStore.getState().selectedDiagramId}:${Object.keys(useDiagramDisplayModel()?.elements ?? {}).join(',')}`) }));
@@ -356,7 +364,8 @@ describe('the guided layer workspace', () => {
         expect(answer.steps[0].state).toBe('open');
     });
     it('switches layers from the sidebar and offers import and existing input elements on an empty row', async () => {
-        // The person has opened the sidebar's groups; with nothing saved they start folded.
+        // The person has opened the sidebar and its groups; with nothing saved both start closed.
+        localStorage.setItem('memo:navigation-open', 'true');
         useModelStore.setState({ openGroups: ['guided-pathways', 'architecture', 'assurance'] });
         await render(); await click('Safety and risk');
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerRisk' });

@@ -32,10 +32,6 @@ title: Home
 ---
 {{widget:header}}
 
-The model has **{{model.elements}}** elements and **{{model.relationships}}** relationships, drawn in **{{model.views}}** views across **{{model.viewpoints}}** viewpoints.
-
-{{widget:stats}}
-
 ## Favorites
 
 What you starred: views, viewpoints, elements, folders and packages. Only you see them.

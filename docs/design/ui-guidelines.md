@@ -24,7 +24,11 @@ defect even when each one looks fine on its own.
 | An element heading | `ElementHeading` | a new heading layout |
 | An element's colour, name, stereotype | `lib/element-colors.ts`, `lib/element-presentation.ts` | a colour table or `el.kind` string formatting |
 | A sidebar row, heading or fold | `.sb-row`, `.sb-heading`, `.sb-items`, `.sb-folding` in `components/app-sidebar.css` | inline styles in `AppSidebar.tsx` |
-| A tree fold in the explorer | `ChevronIcon` | `▶`/`▼` glyphs or a new SVG |
+| A fold anywhere (tree, filter, group) | `components/ui/ChevronIcon.tsx` | `▶`/`▼` glyphs, a native `<details>` marker or a new SVG |
+| A search box | `SearchField` in `components/ui/Controls.tsx` | an `<input>` with its own border and padding |
+| An icon button in a panel's toolbar | `ToolButton` in `components/ui/Controls.tsx` (`pressed` for a switch) | a boxed button styled inline |
+| A choice of two to four (domains, scopes) | `Segmented` in `components/ui/Controls.tsx` | a row of pill buttons |
+| A dashboard number, list or card | the `.hd-*` classes in `views/home-dashboard.css` | inline colours and borders; dark blocks in the page body |
 | A sidebar icon | `SidebarIcon` (`components/sidebar-icons.tsx`) | an emoji or inline SVG |
 
 If what you need is not in the table, look for it (`grep` the component folder and the CSS) before

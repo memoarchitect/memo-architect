@@ -62,7 +62,8 @@ export function AppSidebar() {
     // Every group drawn, so an older saved layout keeps its look when it is first changed.
     const { openEntry, openLayer, isActiveEntry } = useNavigation();
     const narrow = useNarrow();
-    const [open, setOpen] = useState(() => readOpen() ?? true);
+    // Collapsed until the person opens it: the page gets the room, the menu button shows the sidebar.
+    const [open, setOpen] = useState(() => readOpen() ?? false);
     const [overlay, setOverlay] = useState(false);
     const [peek, setPeek] = useState<ReadonlySet<string>>(new Set());
     const [menu, setMenu] = useState<{ layer: string; hidden: boolean; x: number; y: number } | null>(null);
