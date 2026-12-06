@@ -9,6 +9,8 @@ import type { DashboardScope } from '@memoarchitect/tools/browser';
 import { SCOPE_LABEL } from '../dashboard/dashboards';
 import type { SavedInterfaces } from '../lib/interfaces-page';
 import { ExplorerCountBadge } from './ExplorerCountBadge';
+import { ExplorerShell, NewButton } from './ExplorerShell';
+import { usePlaceName } from '../navigation/place-name';
 import { FolderIcon } from './ExplorerPanel';
 import { COLOR, FONT } from '../styles/tokens';
 
@@ -21,18 +23,13 @@ export function InterfacesPanel({ saved, selected, onSelect, onNew }: {
     onSelect: (page: SavedInterfaces) => void;
     onNew: () => void;
 }) {
+    const place = usePlaceName('Interfaces');
     return (
-        <aside
-            aria-label="Interface pages"
-            style={{ width: '270px', flexShrink: 0, display: 'flex', flexDirection: 'column', borderRight: `1px solid ${COLOR.border}`, background: COLOR.surface, minHeight: 0 }}
+        <ExplorerShell
+            title={place}
+            label="Interface pages"
+            actions={<NewButton label="New interface page" onClick={onNew} title="Choose a new pair of parts" />}
         >
-            <div className="flex items-center justify-between px-3 py-2" style={{ borderBottom: `1px solid ${COLOR.borderLight}` }}>
-                <span style={{ fontSize: FONT.sm, fontWeight: 700, color: COLOR.primary }}>Interface pages</span>
-                <button
-                    onClick={onNew} title="Choose a new pair of parts"
-                    style={{ padding: '2px 8px', borderRadius: '5px', border: 'none', fontSize: FONT.xs, fontWeight: 600, background: COLOR.accent, color: '#fff', cursor: 'pointer' }}
-                >+ New</button>
-            </div>
             <div style={{ overflow: 'auto', flex: 1, padding: '4px 0' }}>
                 {saved.length === 0 && (
                     <div style={{ padding: '10px 12px', fontSize: FONT.xs, color: COLOR.faint }}>
@@ -67,6 +64,6 @@ export function InterfacesPanel({ saved, selected, onSelect, onNew }: {
                     );
                 })}
             </div>
-        </aside>
+        </ExplorerShell>
     );
 }

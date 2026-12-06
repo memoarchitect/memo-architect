@@ -7,7 +7,8 @@ import {
     ensureJupyter, jupyterHeaders, jupyterIsManaged, jupyterNotebookLink, JupyterUnavailableError,
     type JupyterConnection,
 } from '../analysis/jupyter-client';
-import { useSidePanel } from '../components/side-panel';
+import { ExplorerShell, NewButton } from '../components/ExplorerShell';
+import { usePlaceName } from '../navigation/place-name';
 
 type Folder = { id: string; name: string };
 type StarterTemplate = 'custom' | 'part-inventory' | 'requirements-review' | 'ownership-tree' | 'sysml-part-api';
@@ -164,7 +165,7 @@ async function prepareLiveNotebook(notebook: Notebook, modelSnapshot: unknown, c
  * model unless a notebook author deliberately adds such a cell.
  */
 export function AnalysisWorkspace() {
-    useSidePanel();
+    const place = usePlaceName('Analysis');
     const model = useScopedModel();
     const [library, setLibrary] = useState<AnalysisLibrary>(loadLibrary);
     const [selectedFolder, setSelectedFolder] = useState(ROOT_FOLDER);
@@ -248,11 +249,9 @@ export function AnalysisWorkspace() {
 
     return (
         <div className="flex flex-1 overflow-hidden" style={{ background: '#F7F7F5' }}>
-            <aside style={{ width: 280, flexShrink: 0, borderRight: '1px solid #D9E2E7', background: '#FFF', padding: 16, overflow: 'auto' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                    <div><div style={{ fontWeight: 700, color: '#173B4E' }}>Jupyter notebooks</div><div style={{ fontSize: 12, color: '#71889A', marginTop: 3 }}>{jupyterIsManaged() ? (liveError ? 'JupyterLab unavailable' : connection ? 'JupyterLab running' : 'Starting JupyterLab…') : 'Python analysis workspace'}</div></div>
-                    <button title="New folder" onClick={addFolder} style={buttonStyle}>+ Folder</button>
-                </div>
+            <ExplorerShell title={place} label="Jupyter notebooks" actions={<NewButton label="New folder" onClick={addFolder} />}>
+                <div style={{ padding: '0 16px 16px' }}>
+                <div style={{ fontSize: 12, color: '#71889A', margin: '0 0 14px' }}>{jupyterIsManaged() ? (liveError ? 'JupyterLab unavailable' : connection ? 'JupyterLab running' : 'Starting JupyterLab…') : 'Python analysis workspace'}</div>
                 <div style={{ marginBottom: 14 }}>
                     {library.folders.map(folder => (
                         <button key={folder.id} onClick={() => setSelectedFolder(folder.id)} style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', borderRadius: 6, padding: '8px 10px', cursor: 'pointer', background: selectedFolder === folder.id ? '#E2F7F0' : 'transparent', color: '#1B3A4B', fontWeight: selectedFolder === folder.id ? 700 : 500 }}>
@@ -275,7 +274,8 @@ export function AnalysisWorkspace() {
                     </button>
                 ))}
                 {visibleNotebooks.length === 0 && <div style={{ color: '#8AA0AE', fontSize: 12, lineHeight: 1.5, padding: '8px 10px' }}>No notebooks in this folder yet.</div>}
-            </aside>
+                </div>
+            </ExplorerShell>
 
             <main style={{ flex: 1, minWidth: 0, overflow: 'auto', padding: '32px clamp(24px, 5vw, 72px)' }}>
                 <div style={{ maxWidth: 960 }}>

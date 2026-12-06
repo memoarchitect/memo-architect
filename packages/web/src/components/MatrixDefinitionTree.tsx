@@ -20,6 +20,8 @@ import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { ChevronIcon } from './ExplorerPanel';
 import { ExplorerCountBadge } from './ExplorerCountBadge';
+import { ExplorerShell, NewButton } from './ExplorerShell';
+import { usePlaceName } from '../navigation/place-name';
 import { confirmViewDelete } from './confirm-destructive';
 import { useSystemOptions } from './MatrixSystemSelect';
 import { MatrixDefinitionDialog, type MatrixDialogMode } from './MatrixDefinitionDialog';
@@ -48,6 +50,7 @@ const iconButton: React.CSSProperties = {
 
 export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, onSelect, onNew }: Props) {
     const viewDefinition = MATRIX_VIEW_DEFINITIONS[screen];
+    const place = usePlaceName(title);
     const model = useScopedModel();
     const connected = useModelStore(s => s.connected);
     const createMatrixView = useModelStore(s => s.createMatrixView);
@@ -212,26 +215,12 @@ export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, 
     });
 
     return (
-        <aside
-            aria-label={title}
-            style={{
-                width: '270px', flexShrink: 0, display: 'flex', flexDirection: 'column',
-                borderRight: `1px solid ${COLOR.border}`, background: COLOR.surface, minHeight: 0,
-            }}
+        <ExplorerShell
+            title={place}
+            label={title}
+            actions={<NewButton label={`New ${noun}`} onClick={() => create()} disabled={!connected || busy}
+                title={connected ? `New ${noun}` : 'The dev server is unreachable, so nothing can be written to the model.'} />}
         >
-            <div className="flex items-center justify-between px-3 py-2" style={{ borderBottom: `1px solid ${COLOR.borderLight}` }}>
-                <span style={{ fontSize: FONT.sm, fontWeight: 700, color: COLOR.primary }}>{title}</span>
-                <button
-                    onClick={() => create()}
-                    disabled={!connected || busy}
-                    title={connected ? `New ${noun}` : 'The dev server is unreachable, so nothing can be written to the model.'}
-                    style={{
-                        padding: '2px 8px', borderRadius: '5px', border: 'none', fontSize: FONT.xs, fontWeight: 600,
-                        background: connected ? COLOR.accent : COLOR.border, color: connected ? '#fff' : COLOR.faint,
-                        cursor: connected ? 'pointer' : 'not-allowed',
-                    }}
-                >+ New</button>
-            </div>
             {error && (
                 <div role="alert" style={{ padding: '5px 12px', fontSize: '11px', color: '#B91C1C', background: '#FEF2F2' }}>{error}</div>
             )}
@@ -286,6 +275,6 @@ export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, 
                     onSubmit={value => { void submitDialog(value); }} onClose={() => setDialog(null)}
                 />
             )}
-        </aside>
+        </ExplorerShell>
     );
 }

@@ -22,12 +22,12 @@ export function SearchField({ value, onChange, placeholder, label, onKeyDown }: 
 }
 
 /** An icon button with no box: the icon alone, a soft ground on hover, tinted while `pressed`. */
-export function ToolButton({ label, title, pressed, onClick, children, dataState }: {
-    label: string; title?: string; pressed?: boolean; onClick: () => void; children: ReactNode; dataState?: string;
+export function ToolButton({ label, title, pressed, onClick, children, dataState, disabled }: {
+    label: string; title?: string; pressed?: boolean; onClick: () => void; children: ReactNode; dataState?: string; disabled?: boolean;
 }) {
     return (
         <button type="button" className={pressed ? 'ui-tool ui-tool--on' : 'ui-tool'} aria-label={label} title={title ?? label}
-            aria-pressed={pressed} data-state={dataState} onClick={onClick}>
+            aria-pressed={pressed} data-state={dataState} onClick={onClick} disabled={disabled}>
             {children}
         </button>
     );

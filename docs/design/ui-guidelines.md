@@ -94,10 +94,18 @@ its look is `app-sidebar.css`.
 - **One name for one place.** The side panel's title and the page's name bar both read `placeOf`
   (navigation/nav-sections.ts), which names the place as the menu does: Use Cases stays Use Cases when
   a use case opens from it. Never write a place's name in a component; add or rename the menu entry.
-- **Long names, one setting for every explorer.** The explorer panel's header has one button that
-  cycles how long names show: clipped with "…", wrapped, or the panel widened to fit (up to its widest).
-  It is the panel's (ExplorerTextMode.tsx), so every explorer in it follows; a row keeps its text in a
-  `truncate` span and the panel decides the rest.
+- **One explorer frame.** Any list at a page's left (the Model Explorer, Use Cases, UI Screens, the saved
+  traceability and DSM matrices, the interface pages, the analyses) is an explorer and stands in
+  `ExplorerShell` (components/ExplorerShell.tsx). The frame owns everything around the list: the title
+  (the menu's name for the place, `usePlaceName`), New as a + (`NewButton`), the Long names menu, ‹ to
+  collapse, the drag handle on its right edge, one width and one collapsed setting for every explorer,
+  and putting the menu away to its strip. A page hands over only the rows. Never draw a left panel with
+  its own `<aside>`, width, header or resize code; if the frame lacks something, add it to the frame.
+- **Long names, one setting for every explorer.** The frame's Aa menu names the three ways long names
+  show: cut off with "…", wrapped, or the panel widened to fit (up to its widest), with a tick on the
+  current one (ExplorerTextMode.tsx, drawn with the shared `MenuButton`). A row keeps its text in a
+  `truncate` span and the frame decides the rest. A setting with a few values is a menu of named
+  choices, not an icon that cycles.
 - **The model sends view data; the page draws it.** What a page lists, how it nests, its groups,
   labels and counts come from a model-layer function that reads the ontology and returns the page's
   data in an agreed shape (memo-tools `useCaseListView` for the Use Cases explorer, `operationalTree`

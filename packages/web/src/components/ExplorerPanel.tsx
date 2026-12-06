@@ -1,5 +1,5 @@
 import { componentFunctionWorkspace, createComponentFunction } from '../lib/functional-authoring';
-import { Fragment, createContext, lazy, Suspense, useContext, useState, useMemo, useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { Fragment, createContext, lazy, Suspense, useContext, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { alertDialog, askConfirm, askText } from './AppDialogs';
 import { groupParentPath, siblingGroups, waitForPackage } from '../lib/element-package';
 import { kindParents } from '../analysis/kind-hierarchy';
@@ -47,7 +47,7 @@ import { ExplorerTechnologyFilter } from './ExplorerTechnologyFilter';
 import { KindTag } from './ui/KindTag';
 import { ChevronIcon } from './ui/ChevronIcon';
 import { ExplorerFolderRow, FolderIcon } from './ExplorerFolderRow';
-import { ExplorerTextModeButton, explorerTextClass, useExplorerTextMode } from './ExplorerTextMode';
+import { ExplorerShell } from './ExplorerShell';
 import { SearchField, Segmented, ToolButton } from './ui/Controls';
 import { FilterEmpty, FilterRow, FilterSection } from './ui/FilterSection';
 import { kindExtensionTag } from '../lib/extensions';
@@ -3567,37 +3567,6 @@ function DhfExplorerContent() {
 
 // ─── Main ExplorerPanel ──────────────────────────────────────────────────────
 
-const EXPLORER_WIDTH_STORAGE_KEY = 'memo-explorer-width';
-const EXPLORER_DEFAULT_WIDTH = 300;
-const EXPLORER_MIN_WIDTH = 240;
-const EXPLORER_MAX_WIDTH = 720;
-/** Canvas space the Explorer must never eat into. */
-const EXPLORER_CANVAS_RESERVE = 320;
-
-/** Widest the Explorer may *render* right now, given the viewport. */
-function explorerMaxWidth(): number {
-    // innerWidth is 0 for a minimized/detached window; fall back to the absolute
-    // maximum so a transient zero never collapses the panel to its minimum.
-    if (typeof window === 'undefined' || !window.innerWidth) return EXPLORER_MAX_WIDTH;
-    return Math.max(EXPLORER_MIN_WIDTH, Math.min(EXPLORER_MAX_WIDTH, window.innerWidth - EXPLORER_CANVAS_RESERVE));
-}
-
-/** Clamp a *preferred* width — viewport-independent, so a narrow window never destroys the preference. */
-function clampExplorerWidth(width: number): number {
-    if (!Number.isFinite(width)) return EXPLORER_DEFAULT_WIDTH;
-    return Math.min(EXPLORER_MAX_WIDTH, Math.max(EXPLORER_MIN_WIDTH, width));
-}
-
-function savedExplorerWidth(): number {
-    if (typeof window === 'undefined') return EXPLORER_DEFAULT_WIDTH;
-    try {
-        const saved = Number.parseInt(localStorage.getItem(EXPLORER_WIDTH_STORAGE_KEY) ?? '', 10);
-        return Number.isFinite(saved) ? clampExplorerWidth(saved) : EXPLORER_DEFAULT_WIDTH;
-    } catch {
-        return EXPLORER_DEFAULT_WIDTH;
-    }
-}
-
 /** A system boundary with its parts inside (allocated), outside (not allocated), or both (all). */
 function AllocationIcon({ state }: { state: AllocationFilter }) {
     return (
@@ -3656,8 +3625,6 @@ function PackageFoldersToggle() {
 export function ExplorerPanel() {
     // Re-render when a feature is switched on or off in Settings: isFeatureEnabled reads the saved list.
     useModelStore(state => state.features);
-    const sidebarCollapsed = useModelStore(s => s.sidebarCollapsed);
-    const toggleSidebar = useModelStore(s => s.toggleSidebar);
     const explorerTab = useModelStore(s => s.explorerTab);
     const setExplorerTab = useModelStore(s => s.setExplorerTab);
     const searchTerm = useModelStore(s => s.searchTerm);
@@ -3684,72 +3651,6 @@ export function ExplorerPanel() {
         : activeMode === 'scenario' ? 'scenario'
         : 'catalog';
     const explorerLabel = placeOf({ type: 'welcome' }, content)?.label ?? 'Model Explorer';
-    const [textMode, setTextMode] = useExplorerTextMode();
-    // `preferredWidth` is what the user asked for and what we persist; `sidebarWidth`
-    // is what fits on screen today. Keeping them apart means shrinking the window
-    // (or a transient zero-width one) narrows the panel without losing the preference.
-    const [preferredWidth, setPreferredWidth] = useState(savedExplorerWidth);
-    const [maxWidth, setMaxWidth] = useState(explorerMaxWidth);
-    const sidebarWidth = Math.min(preferredWidth, maxWidth);
-    const resizeCleanupRef = useRef<(() => void) | null>(null);
-
-    // User-driven changes clamp to what actually fits, so the handle never runs
-    // ahead of the visible edge. Only window resizes leave the preference alone.
-    const setClampedSidebarWidth = useCallback((width: number) => {
-        setPreferredWidth(Math.max(EXPLORER_MIN_WIDTH, Math.min(explorerMaxWidth(), width)));
-    }, []);
-
-    const stopResize = useCallback(() => {
-        resizeCleanupRef.current?.();
-        resizeCleanupRef.current = null;
-    }, []);
-
-    const startResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        stopResize();
-
-        const startX = event.clientX;
-        const startWidth = sidebarWidth;
-        const previousCursor = document.body.style.cursor;
-        const previousUserSelect = document.body.style.userSelect;
-        document.body.style.cursor = 'col-resize';
-        document.body.style.userSelect = 'none';
-
-        const handleMove = (moveEvent: PointerEvent) => {
-            setClampedSidebarWidth(startWidth + moveEvent.clientX - startX);
-        };
-        const cleanup = () => {
-            window.removeEventListener('pointermove', handleMove);
-            window.removeEventListener('pointerup', cleanup);
-            window.removeEventListener('pointercancel', cleanup);
-            document.body.style.cursor = previousCursor;
-            document.body.style.userSelect = previousUserSelect;
-            resizeCleanupRef.current = null;
-        };
-        resizeCleanupRef.current = cleanup;
-        window.addEventListener('pointermove', handleMove);
-        window.addEventListener('pointerup', cleanup);
-        window.addEventListener('pointercancel', cleanup);
-    }, [setClampedSidebarWidth, sidebarWidth, stopResize]);
-
-    useEffect(() => {
-        try {
-            localStorage.setItem(EXPLORER_WIDTH_STORAGE_KEY, String(Math.round(preferredWidth)));
-        } catch {
-            // Storage may be disabled; resizing still works for this session.
-        }
-    }, [preferredWidth]);
-
-    useEffect(() => {
-        const handleWindowResize = () => setMaxWidth(explorerMaxWidth());
-        window.addEventListener('resize', handleWindowResize);
-        return () => {
-            window.removeEventListener('resize', handleWindowResize);
-            stopResize();
-        };
-    }, [stopResize]);
-
     // Keep explorerTab store in sync for components that read it (CommandPalette, WorkspaceManager, etc.)
     useEffect(() => {
         if (activeView.type === 'ontology' || activeView.type === 'ontology-detail') {
@@ -3758,48 +3659,8 @@ export function ExplorerPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeView.type]);
 
-    if (sidebarCollapsed) {
-        return (
-            <button
-                type="button"
-                className="flex flex-col items-center py-2 gap-1 flex-shrink-0"
-                onClick={toggleSidebar}
-                title={`Expand ${explorerLabel}`}
-                aria-label={`Expand ${explorerLabel}`}
-                style={{ width: 36, background: '#FAFAF8', border: 'none', borderRight: `1px solid ${COLOR.border}`, cursor: 'pointer' }}
-            >
-                <span style={{ color: COLOR.muted, fontSize: 18, lineHeight: 1 }}>›</span>
-                <span style={{ color: COLOR.muted, fontSize: 10, writingMode: 'vertical-rl' }}>
-                    {explorerLabel}
-                </span>
-            </button>
-        );
-    }
-
     return (
-        <div
-            className={`flex flex-col overflow-hidden flex-shrink-0 ${explorerTextClass(textMode)}`}
-            style={{
-                // Fit: as wide as the longest name, from the width the person set up to the panel's widest.
-                position: 'relative', width: textMode === 'fit' ? 'max-content' : `${sidebarWidth}px`,
-                ...(textMode === 'fit' ? { minWidth: sidebarWidth, maxWidth: maxWidth } : {}),
-                background: COLOR.surface, borderRight: `1px solid ${COLOR.border}`,
-            }}
-        >
-
-            <div className="flex items-center justify-between" style={{ padding: '14px 10px 6px 16px', flexShrink: 0 }}>
-                {/* The panel's title in a dashboard section's style (shelf.css `.ui-shelf-title`). */}
-                <span style={{ fontSize: 18, fontWeight: 650, letterSpacing: '-0.01em', color: COLOR.primary }}>{explorerLabel}</span>
-                <span className="flex items-center" style={{ gap: 2 }}>
-                <ExplorerTextModeButton mode={textMode} onChange={setTextMode} />
-                <ToolButton label={`Collapse ${explorerLabel}`} onClick={toggleSidebar}>
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                        <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                </ToolButton>
-                </span>
-            </div>
-
+        <ExplorerShell title={explorerLabel}>
             {/* Diagrams that conform to a viewpoint keep their viewpoint tree
                 visible; standalone model diagrams retain the model tree. */}
             {content === 'catalog' && activeView.type === 'diagram' ? (
@@ -3839,34 +3700,6 @@ export function ExplorerPanel() {
                 </>
             )}
 
-            <div
-                className="memo-explorer-resizer"
-                role="separator"
-                aria-label="Resize Model Explorer"
-                aria-orientation="vertical"
-                aria-valuemin={EXPLORER_MIN_WIDTH}
-                aria-valuemax={maxWidth}
-                aria-valuenow={Math.round(sidebarWidth)}
-                tabIndex={0}
-                title="Drag to resize · Double-click to reset"
-                onPointerDown={startResize}
-                onDoubleClick={() => setClampedSidebarWidth(EXPLORER_DEFAULT_WIDTH)}
-                onKeyDown={event => {
-                    if (event.key === 'ArrowLeft') {
-                        event.preventDefault();
-                        setClampedSidebarWidth(sidebarWidth - 20);
-                    } else if (event.key === 'ArrowRight') {
-                        event.preventDefault();
-                        setClampedSidebarWidth(sidebarWidth + 20);
-                    } else if (event.key === 'Home') {
-                        event.preventDefault();
-                        setClampedSidebarWidth(EXPLORER_MIN_WIDTH);
-                    } else if (event.key === 'End') {
-                        event.preventDefault();
-                        setClampedSidebarWidth(maxWidth);
-                    }
-                }}
-            />
-        </div>
+        </ExplorerShell>
     );
 }

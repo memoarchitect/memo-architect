@@ -16,22 +16,8 @@ import { MemoBrandMark } from '../components/MemoBrandMark';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { groupParentPath, siblingGroups, waitForPackage } from '../lib/element-package';
 import { relationshipsOfType } from '@memoarchitect/tools/browser';
-import { useSidePanel } from '../components/side-panel';
-
-const UI_SCREENS_WIDTH_STORAGE_KEY = 'memo-uiscreens-width';
-const UI_SCREENS_DEFAULT_WIDTH = 250;
-const UI_SCREENS_MIN_WIDTH = 200;
-const UI_SCREENS_MAX_WIDTH = 600;
-
-function savedSidebarWidth(): number {
-    if (typeof window === 'undefined') return UI_SCREENS_DEFAULT_WIDTH;
-    try {
-        const saved = Number.parseInt(localStorage.getItem(UI_SCREENS_WIDTH_STORAGE_KEY) ?? '', 10);
-        return Number.isFinite(saved) ? Math.min(UI_SCREENS_MAX_WIDTH, Math.max(UI_SCREENS_MIN_WIDTH, saved)) : UI_SCREENS_DEFAULT_WIDTH;
-    } catch {
-        return UI_SCREENS_DEFAULT_WIDTH;
-    }
-}
+import { ExplorerShell, NewButton } from '../components/ExplorerShell';
+import { usePlaceName } from '../navigation/place-name';
 
 /**
  * Split a screen's children into the grouping packages that label them and the
@@ -196,7 +182,7 @@ const hasRelationship = (type: string, sourceId: string, targetId: string) =>
 
 /** Dedicated screen-layout authoring and traceability surface. */
 export function UiScreensWorkspace() {
-    useSidePanel();
+    const place = usePlaceName('UI Screens');
     const model = useModelStore(s => s.model);
     const createModelElement = useModelStore(s => s.createModelElement);
     const persistElementAttributes = useModelStore(s => s.persistElementAttributes);
@@ -227,56 +213,6 @@ export function UiScreensWorkspace() {
      * see what screens exist without scrolling past the first one's contents.
      */
     const [expandedTree, setExpandedTree] = useState<Set<string>>(new Set());
-    const [sidebarWidth, setSidebarWidth] = useState(savedSidebarWidth);
-
-    const resizeCleanupRef = useRef<(() => void) | null>(null);
-    const setClampedSidebarWidth = useCallback((width: number) => {
-        setSidebarWidth(Math.max(UI_SCREENS_MIN_WIDTH, Math.min(UI_SCREENS_MAX_WIDTH, width)));
-    }, []);
-    const stopResize = useCallback(() => {
-        resizeCleanupRef.current?.();
-        resizeCleanupRef.current = null;
-    }, []);
-    const startResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        stopResize();
-
-        const startX = event.clientX;
-        const startWidth = sidebarWidth;
-        const previousCursor = document.body.style.cursor;
-        const previousUserSelect = document.body.style.userSelect;
-        document.body.style.cursor = 'col-resize';
-        document.body.style.userSelect = 'none';
-
-        const handleMove = (moveEvent: PointerEvent) => {
-            setClampedSidebarWidth(startWidth + moveEvent.clientX - startX);
-        };
-        const cleanup = () => {
-            window.removeEventListener('pointermove', handleMove);
-            window.removeEventListener('pointerup', cleanup);
-            window.removeEventListener('pointercancel', cleanup);
-            document.body.style.cursor = previousCursor;
-            document.body.style.userSelect = previousUserSelect;
-            resizeCleanupRef.current = null;
-        };
-        resizeCleanupRef.current = cleanup;
-        window.addEventListener('pointermove', handleMove);
-        window.addEventListener('pointerup', cleanup);
-        window.addEventListener('pointercancel', cleanup);
-    }, [setClampedSidebarWidth, sidebarWidth, stopResize]);
-
-    useEffect(() => {
-        try {
-            localStorage.setItem(UI_SCREENS_WIDTH_STORAGE_KEY, String(Math.round(sidebarWidth)));
-        } catch {
-            // Storage may be disabled
-        }
-    }, [sidebarWidth]);
-    useEffect(() => {
-        return () => stopResize();
-    }, [stopResize]);
-
     const proposalElementIds = useRef(new Map<string, string>());
     // One save per proposal, however many clicks or children ask for it.
     const proposalSaves = useRef(new Map<string, Promise<string | undefined>>());
@@ -774,13 +710,12 @@ export function UiScreensWorkspace() {
 
     return (
         <div className="flex flex-1 min-h-0 relative" style={{ background: '#F7F7F5' }}>
-            <aside style={{ width: sidebarWidth, position: 'relative', flexShrink: 0, borderRight: '1px solid #E5E5E0', background: '#FFFFFF', padding: '16px 12px', overflowY: 'auto' }}>
-                <div className="flex items-center" style={{ margin: '0 8px 4px' }}>
-                    <h1 style={{ margin: 0, flex: 1, color: '#1B3A4B', fontSize: 18, fontWeight: 700 }}>UI Screens</h1>
-                    <IconButton icon={<Icon.plus />} ariaLabel="Add UI element" title="Create a root UIElement screen"
-                        onClick={() => setCreateScreenOpen(open => !open)} active={createScreenOpen} />
-                </div>
-                <p style={{ margin: '0 8px 16px', color: '#6B7280', fontSize: 12 }}>Capture, mark up, and trace screen regions.</p>
+            <ExplorerShell
+                title={place}
+                actions={<NewButton label="Add UI element" title="Create a root UIElement screen"
+                    onClick={() => setCreateScreenOpen(open => !open)} pressed={createScreenOpen} />}
+            >
+                <div style={{ padding: '4px 12px 16px' }}>
                 {createScreenOpen && (
                     <div style={{ margin: '0 4px 12px', padding: 10, background: '#F7F7F5', border: '1px solid #E5E5E0', borderRadius: 8 }}>
                         <label style={{ display: 'block', color: '#6B7280', fontSize: 10, fontWeight: 600, marginBottom: 4 }}>UI ELEMENT NAME</label>
@@ -829,35 +764,8 @@ export function UiScreensWorkspace() {
                 })}
                 </div>
                 
-                <div
-                    className="memo-explorer-resizer"
-                    role="separator"
-                    aria-label="Resize UI Screens Explorer"
-                    aria-orientation="vertical"
-                    aria-valuemin={UI_SCREENS_MIN_WIDTH}
-                    aria-valuemax={UI_SCREENS_MAX_WIDTH}
-                    aria-valuenow={Math.round(sidebarWidth)}
-                    tabIndex={0}
-                    title="Drag to resize · Double-click to reset"
-                    onPointerDown={startResize}
-                    onDoubleClick={() => setClampedSidebarWidth(UI_SCREENS_DEFAULT_WIDTH)}
-                    onKeyDown={event => {
-                        if (event.key === 'ArrowLeft') {
-                            event.preventDefault();
-                            setClampedSidebarWidth(sidebarWidth - 20);
-                        } else if (event.key === 'ArrowRight') {
-                            event.preventDefault();
-                            setClampedSidebarWidth(sidebarWidth + 20);
-                        } else if (event.key === 'Home') {
-                            event.preventDefault();
-                            setClampedSidebarWidth(UI_SCREENS_MIN_WIDTH);
-                        } else if (event.key === 'End') {
-                            event.preventDefault();
-                            setClampedSidebarWidth(UI_SCREENS_MAX_WIDTH);
-                        }
-                    }}
-                />
-            </aside>
+                </div>
+            </ExplorerShell>
             <main className="flex-1 flex flex-col min-w-0 relative">
                 {selected ? (
                     <>
