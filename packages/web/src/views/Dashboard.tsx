@@ -146,6 +146,8 @@ const TONE_COLOR: Record<StatTone, string> = { good: '#2DD4A8', warn: '#F5B041',
 /** How a number moved since the last merge to the main line: the change, and whether that is good. */
 interface StatChange {
     by: number;
+    /** The main line the history was read from (`develop`): named by the history, never here. */
+    branch: string;
     /** What the change is measured from, for the chip's tooltip. */
     since: string;
     /** "pts" for a percentage. */
@@ -158,9 +160,9 @@ interface StatChange {
  * One number on the Home: the number (a percentage as a donut, the app's one way to show a share), the change
  * since the last merge to the main line, and its line through every merge to now.
  */
-function StatCard({ label, value, percent, tone, subtitle, onClick, change, series, color }: {
+function StatCard({ label, value, percent, tone, subtitle, onClick, change, series, color, branch }: {
     label: string; value?: number | string; percent?: number; tone?: StatTone; subtitle?: string; onClick?: () => void;
-    change?: StatChange; series?: readonly number[]; color: string;
+    change?: StatChange; series?: readonly number[]; color: string; branch?: string;
 }) {
     const className = tone ? `hd-stat hd-stat--${tone}` : 'hd-stat';
     const better = change && change.by !== 0 ? (change.by > 0) !== !!change.fewerIsBetter : undefined;
@@ -169,7 +171,7 @@ function StatCard({ label, value, percent, tone, subtitle, onClick, change, seri
             <span className="hd-stat-label">{label}</span>
             {change && (
                 <span className={`hd-stat-change${better === undefined ? '' : better ? ' hd-stat-change--good' : ' hd-stat-change--bad'}`}
-                    title={`Since the last merge to main: ${change.since}`}>
+                    title={`Since the last merge to ${change.branch}: ${change.since}`}>
                     {change.by > 0 ? '+' : change.by < 0 ? '−' : '±'}{Math.abs(change.by).toLocaleString()}{change.unit ? ` ${change.unit}` : ''}
                 </span>
             )}
@@ -177,7 +179,7 @@ function StatCard({ label, value, percent, tone, subtitle, onClick, change, seri
         {percent !== undefined
             ? <span className="hd-stat-value"><Donut percent={percent} label={label} color={tone ? TONE_COLOR[tone] : color} size={60} /></span>
             : <span className="hd-stat-value">{value}</span>}
-        {series && <Sparkline values={series} color={color} label={`${label} at each merge to main, then now`} />}
+        {series && <Sparkline values={series} color={color} label={`${label} at each merge to ${branch ?? 'the main line'}, then now`} />}
         {subtitle && <span className="hd-stat-note">{subtitle}</span>}
     </>;
     return onClick ? <button type="button" className={className} onClick={onClick}>{body}</button> : <div className={className}>{body}</div>;
@@ -271,7 +273,7 @@ function HeaderWidget() {
 /**
  * The model's four numbers, for the chosen system, counted by memo-tools' `healthNumbers`. With a history of them
  * (store `healthHistory`, empty until its source ships: KANBAN.md, "Home numbers over time") each card adds its
- * change since the last merge to main and its line through the merges.
+ * change since the last merge to the main line the history names and its line through the merges.
  */
 function StatRow() {
     const model = useModelStore(s => s.model);
@@ -285,18 +287,18 @@ function StatRow() {
     const trend = healthTrend(now, history, workspace);
     const since = trend.since ? `${trend.since.subject} (${new Date(trend.since.date).toLocaleDateString()})` : '';
     const changeOf = (key: keyof HealthNumbers, extra: Partial<StatChange> = {}): StatChange | undefined =>
-        trend.change ? { by: trend.change[key], since, ...extra } : undefined;
+        trend.change && history ? { by: trend.change[key], branch: history.branch, since, ...extra } : undefined;
     const percentTone: StatTone = now.completeness >= 70 ? 'good' : now.completeness >= 40 ? 'warn' : 'bad';
     return (
         <div className="hd-stats">
             <StatCard label="Elements" value={now.elements.toLocaleString()} color="#3B7DD8"
-                change={changeOf('elements')} series={trend.series.elements} />
+                change={changeOf('elements')} series={trend.series.elements} branch={history?.branch} />
             <StatCard label="Relationships" value={now.relationships.toLocaleString()} color="#7C5CD6"
-                change={changeOf('relationships')} series={trend.series.relationships} />
+                change={changeOf('relationships')} series={trend.series.relationships} branch={history?.branch} />
             <StatCard label="Completeness" percent={now.completeness} tone={percentTone} color={TONE_COLOR[percentTone]}
-                change={changeOf('completeness', { unit: 'pts' })} series={trend.series.completeness} />
+                change={changeOf('completeness', { unit: 'pts' })} series={trend.series.completeness} branch={history?.branch} />
             <StatCard label="Violations" value={now.problems.toLocaleString()} tone={now.problems === 0 ? 'good' : 'bad'} color="#D9534F"
-                change={changeOf('problems', { fewerIsBetter: true })} series={trend.series.problems}
+                change={changeOf('problems', { fewerIsBetter: true })} series={trend.series.problems} branch={history?.branch}
                 subtitle={now.problems === 0 ? 'All rules passing' : 'Open the problems'} onClick={now.problems ? toggleGapBar : undefined} />
         </div>
     );

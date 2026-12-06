@@ -34,9 +34,9 @@ function show(history: HealthHistory | null) {
 }
 
 describe('the Home\'s numbers', () => {
-    it('say how each moved since the last merge to main, good or bad, and draw the line through the merges', () => {
+    it('say how each moved since the last merge to the main line the history names, good or bad, and draw the line through the merges', () => {
         const cards = show({
-            branch: 'main',
+            branch: 'develop',
             points: [
                 { commit: 'x', date: '2026-11-01T00:00:00Z', subject: 'Merge one', numbers: { '': { elements: 2, relationships: 1, completeness: 70, problems: 1 } } },
                 { commit: 'y', date: '2026-11-20T00:00:00Z', subject: 'Merge two', unavailable: 'did not build' },
@@ -45,7 +45,7 @@ describe('the Home\'s numbers', () => {
         const chip = (card: HTMLElement) => card.querySelector('.hd-stat-change');
         expect(chip(cards[0])?.textContent).toBe('+2');
         expect(chip(cards[0])?.className).toContain('hd-stat-change--good');
-        expect(chip(cards[0])?.getAttribute('title')).toContain('Merge one');
+        expect(chip(cards[0])?.getAttribute('title')).toBe('Since the last merge to develop: Merge one (' + new Date('2026-11-01T00:00:00Z').toLocaleDateString() + ')');
         expect(chip(cards[2])?.textContent).toBe('+10 pts');
         // More problems is worse.
         expect(chip(cards[3])?.textContent).toBe('+1');
