@@ -1,0 +1,19 @@
+/* ExplorerTreeRow: the one explorer row. The Model Explorer's look; hover, selection and the hover checkbox are CSS. */
+.ex-row { display: flex; align-items: center; gap: 4px; margin: 0 4px; border-radius: 4px; min-height: 26px; }
+.ex-row:hover { background: #F0F0ED; }
+.ex-row--selected, .ex-row--selected:hover { background: rgba(45, 212, 168, 0.094); }
+.ex-row--checked, .ex-row--checked:hover { background: #FFF3CD; }
+.ex-row-chevron { width: 14px; height: 14px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: none; background: none; cursor: pointer; }
+.ex-row-chevron:disabled { cursor: default; }
+.ex-row-check { width: 12px; height: 12px; flex-shrink: 0; cursor: pointer; accent-color: #2DD4A8; opacity: 0; transition: opacity 120ms; }
+.ex-row:hover .ex-row-check, .ex-row-check:checked, .ex-row-check:focus-visible { opacity: 1; }
+.ex-row-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 2px; border: none; background: none; font: inherit; text-align: left; color: #374151; cursor: pointer; }
+.ex-row--selected .ex-row-main, .ex-row--checked .ex-row-main { font-weight: 500; }
+.ex-row-label { flex: 1; min-width: 0; display: flex; }
+.ex-row-badge { min-width: 27px; height: 17px; padding: 0 4px; border-radius: 4px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; }
+.ex-row-count { flex-shrink: 0; min-width: 16px; padding: 1px 6px; border-radius: 999px; background: #F3F4F6; color: #6B7280; font-size: 11px; font-weight: 500; text-align: center; }
+.ex-row-warning { flex-shrink: 0; color: #F59E0B; font-size: 12px; }
+.ex-row-violations { flex-shrink: 0; min-width: 16px; padding: 1px 4px; border-radius: 999px; background: #FEF2F2; color: #DC2626; font-size: 11px; font-weight: 600; text-align: center; }
+.ex-row-menuitem { width: 100%; border: 0; padding: 8px 12px; text-align: left; cursor: pointer; background: #FFFFFF; color: #374151; font-size: 12px; font-weight: 600; }
+.ex-row-menuitem:hover { background: #F5F7F9; }
+.ex-row-menuitem--danger { color: #DC2626; }

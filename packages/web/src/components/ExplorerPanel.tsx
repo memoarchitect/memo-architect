@@ -49,6 +49,7 @@ import { ChevronIcon } from './ui/ChevronIcon';
 import { ExplorerFolderRow, FolderIcon } from './ExplorerFolderRow';
 import { ExplorerShell } from './ExplorerShell';
 import { ElementKindIcon } from './ElementKindIcon';
+import { ExplorerTreeRow } from './ExplorerTreeRow';
 import { SearchField, Segmented, ToolButton } from './ui/Controls';
 import { FilterEmpty, FilterRow, FilterSection } from './ui/FilterSection';
 import { kindExtensionTag } from '../lib/extensions';
@@ -805,94 +806,39 @@ export function RecursiveTree({
 
                     return (
                         <Fragment key={el.id}>
-                        <div
-                            className="group flex items-center gap-1.5 px-2 py-1 cursor-pointer"
-                            style={{
-                                borderRadius: '4px',
-                                margin: '0 4px',
-                                // Folders already indent what they hold; only a part composed under an element steps in further.
-                                marginLeft: compose * ELEMENT_INDENT + (node.isUsage ? 16 : 0) + (hasChildren ? 0 : 16) + 'px',
-                                background: isChecked ? '#FFF3CD' : isSelected ? COLOR.accent + '18' : 'transparent',
-                                fontWeight: isSelected || isChecked ? 500 : 400,
-                            }}
-                            draggable
-                            onDragStart={e => { e.stopPropagation(); onDragStart(e, { type: 'element', element: el, id: el.id, name: el.name, children: [] }); }}
-                            onMouseEnter={e => { if (!isSelected && !isChecked) e.currentTarget.style.background = '#F0F0ED'; }}
-                            onMouseLeave={e => { e.currentTarget.style.background = isChecked ? '#FFF3CD' : isSelected ? COLOR.accent + '18' : 'transparent'; }}
+                        <ExplorerTreeRow
+                            id={el.id}
+                            ariaLabel={el.name}
+                            label={<ExplorerElementIdentity element={el} selected={isSelected} tint={node.isUsage ? USAGE_TINT : undefined} />}
+                            depth={compose}
+                            // Folders already indent what they hold; only a part composed under an element steps in further.
+                            indent={4 + compose * ELEMENT_INDENT + (node.isUsage ? 16 : 0)}
+                            hasChildren={hasChildren}
+                            expanded={isOpen}
+                            selected={isSelected}
+                            color={isUndefined ? '#F59E0B' : layerClr}
+                            checked={isChecked}
+                            onCheck={() => toggleElementSelection(el.id)}
+                            onDragStart={e => onDragStart(e, { type: 'element', element: el, id: el.id, name: el.name, children: [] })}
+                            onToggle={() => toggleExpand(keyOf(el.id))}
                             onClick={e => {
                                 if (e.metaKey || e.ctrlKey || e.shiftKey) {
                                     e.preventDefault();
                                     toggleElementSelection(el.id);
                                 } else {
-                                    // Selecting a parent also opens it: the row
-                                    // is both the element and the way into it.
+                                    // Selecting a parent also opens it: the row is both the element and the way into it.
                                     selectElement(el.id);
                                     if (hasChildren) toggleExpand(keyOf(el.id));
                                 }
                             }}
                             onContextMenu={e => onContextMenu(e, 'element', el.id)}
-                        >
-                            {hasChildren ? (
-                                <span
-                                    onClick={e => { e.stopPropagation(); toggleExpand(keyOf(el.id)); }}
-                                    className="cursor-pointer flex items-center justify-center"
-                                    style={{ width: '14px', height: '14px', flexShrink: 0 }}
-                                >
-                                    <ChevronIcon expanded={isOpen} size={12} color={COLOR.muted} />
-                                </span>
-                            ) : null}
-                            {/* Checkbox — visible when checked or on hover via CSS group */}
-                            <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={e => { e.stopPropagation(); toggleElementSelection(el.id); }}
-                                onClick={e => e.stopPropagation()}
-                                className="flex-shrink-0"
-                                style={{
-                                    width: '12px', height: '12px', cursor: 'pointer',
-                                    opacity: isChecked ? 1 : 0,
-                                    transition: 'opacity 120ms',
-                                    accentColor: '#2DD4A8',
-                                }}
-                                onMouseEnter={e => { (e.currentTarget as HTMLInputElement).style.opacity = '1'; }}
-                                onMouseLeave={e => { (e.currentTarget as HTMLInputElement).style.opacity = isChecked ? '1' : '0'; }}
-                            />
-                            <ElementKindIcon color={isUndefined ? '#F59E0B' : layerClr} />
-                            <ExplorerElementIdentity element={el} selected={isSelected} tint={node.isUsage ? USAGE_TINT : undefined} />
-                            {shared.has(el.id) && (
+                            trailing={shared.has(el.id) ? (
                                 <span title="Held by more than one system" style={{ background: '#E0F2FE', color: '#0369A1', fontSize: '10px', fontWeight: 600, borderRadius: '9999px', padding: '0 6px', flexShrink: 0 }}>Shared</span>
-                            )}
-                            {hasChildren && (
-                                <span
-                                    className="px-1.5 py-0.5 rounded-full ml-auto text-xs"
-                                    style={{
-                                        background: '#F3F4F6', color: '#6B7280', fontSize: '11px',
-                                        fontWeight: 500, minWidth: '16px', textAlign: 'center',
-                                    }}
-                                >
-                                    {node.children.length}
-                                </span>
-                            )}
-                            {isUndefined && (
-                                <span title={`Kind "${el.kind}" is not defined in the ontology`}
-                                    style={{ color: '#F59E0B', fontSize: '12px', flexShrink: 0 }}>⚠</span>
-                            )}
-                            {vCount > 0 && (
-                                <span
-                                    className="px-1 py-0.5 rounded-full"
-                                    style={{
-                                        background: '#FEF2F2',
-                                        color: '#DC2626',
-                                        fontSize: FONT.explorer.count,
-                                        fontWeight: 600,
-                                        minWidth: '16px',
-                                        textAlign: 'center',
-                                    }}
-                                >
-                                    {vCount}
-                                </span>
-                            )}
-                        </div>
+                            ) : undefined}
+                            count={hasChildren ? node.children.length : undefined}
+                            warning={isUndefined ? `Kind "${el.kind}" is not defined in the ontology` : undefined}
+                            violations={vCount}
+                        />
                         {hasChildren && isOpen && (
                             <RecursiveTree
                                 nodes={node.children}

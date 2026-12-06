@@ -39,7 +39,7 @@ describe('how an explorer shows long names', () => {
         act(() => first.click());
         act(() => ([...container.querySelectorAll('[role="menuitemradio"]')].find(item => item.textContent?.includes('Wrap')) as HTMLButtonElement).click());
         expect([...container.querySelectorAll('[data-testid="panel"]')].map(panel => panel.className)).toEqual(['ex-text--wrap', 'ex-text--wrap']);
-        expect(container.querySelector('[data-tree-id="r"]')!.parentElement!.className).toBe('ex-text--wrap');
+        expect(container.querySelector('[data-tree-id="r"]')!.parentElement!.classList.contains('ex-text--wrap')).toBe(true);
         act(() => first.click());
         act(() => ([...container.querySelectorAll('[role="menuitemradio"]')].find(item => item.textContent?.includes('Cut off')) as HTMLButtonElement).click());
         act(() => root.unmount()); container.remove();
