@@ -288,7 +288,7 @@ export interface ModelState {
     model: MemoModelDTO | null;
     validation: ValidationResult | null;
     completeness: CompletenessReport | null;
-    /** The model's numbers at each merge to the main line (`health:history`); null until the server answers. */
+    /** The model's numbers at each merge to the main line; null until a source records them (KANBAN.md, "Home numbers over time"). */
     healthHistory: HealthHistory | null;
     connected: boolean;
     restartRequired: RestartRequiredMessage | null;

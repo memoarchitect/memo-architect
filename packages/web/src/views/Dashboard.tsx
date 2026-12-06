@@ -4,7 +4,7 @@ import { useModelStore } from '../store/model-store';
 import './home-dashboard.css';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { guideWorkspaceName } from '../lib/workspace-scope';
-import { requestGuide, requestHealthHistory } from '../store/ws-client';
+import { requestGuide } from '../store/ws-client';
 import { nextStep, stepsForRole } from '../lib/guide-view';
 import { useScopedModel, useScopedValidation } from '../store/scoped-model';
 import { LAYER_LABELS } from '../constants';
@@ -269,8 +269,9 @@ function HeaderWidget() {
 }
 
 /**
- * The model's four numbers, for the chosen system, counted by memo-tools' `healthNumbers`: the same sum the
- * history (each merge to the main line) was counted with, so the change and the line compare like with like.
+ * The model's four numbers, for the chosen system, counted by memo-tools' `healthNumbers`. With a history of them
+ * (store `healthHistory`, empty until its source ships: KANBAN.md, "Home numbers over time") each card adds its
+ * change since the last merge to main and its line through the merges.
  */
 function StatRow() {
     const model = useModelStore(s => s.model);
@@ -278,10 +279,7 @@ function StatRow() {
     const completeness = useModelStore(s => s.completeness);
     const workspace = useModelStore(s => s.workspace);
     const history = useModelStore(s => s.healthHistory);
-    const connected = useModelStore(s => s.connected);
     const toggleGapBar = useModelStore(s => s.toggleGapBar);
-    const hasModel = !!model;
-    useEffect(() => { if (connected && hasModel) requestHealthHistory(); }, [connected, hasModel]);
     const now = useMemo(() => (model ? healthNumbers(model, validation, completeness, workspace) : null), [model, validation, completeness, workspace]);
     if (!now) return null;
     const trend = healthTrend(now, history, workspace);
