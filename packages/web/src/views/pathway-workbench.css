@@ -184,6 +184,10 @@
     margin: 0;
 }
 
+/* A tree list in a card: as long as its rows, the page scrolls. A box of its own height left a blank band under
+   the card and a second scrollbar inside it. */
+.pathway-resources--list { padding: 2px; }
+
 .pathway-resources--browse {
     max-height: min(56vh, 620px);
     overflow: auto;

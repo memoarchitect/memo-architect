@@ -1,4 +1,7 @@
 import { actionMembers, functionMembers } from '../lib/operational-presentation';
+import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
+import { ExplorerTextModeButton, explorerTextClass, useExplorerTextMode } from '../components/ExplorerTextMode';
 import { lazy, Suspense, useEffect, useMemo, useState, useRef, type CSSProperties, type FormEvent } from 'react';
 import { canonicalFunctionId, exchangeItemDefinitions, functionTrees, functionalCatalog, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalScopes, functionalStructure, realizingFunctions, operationalWorkLevel, indexKinds, kindConformsTo, type MemoModelDTO, type FunctionalStepInput } from '@memoarchitect/tools/browser';
 import type { GuideLayer } from '../lib/pathways';
@@ -193,7 +196,10 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
         const first = model.elements[targets[0]];
         return <span className="fx-chip fx-chip--ok" title={targets.map(target => model.elements[target]?.name ?? target).join(', ')}>{readableId(first) || first?.name}{targets.length > 1 ? ` +${targets.length - 1}` : ''}</span>;
     };
-    const treeRow = (id: string, ancestors: Set<string>): React.ReactNode => {
+    // The explorer's own row (ExplorerTreeRow, with ExplorerElementIdentity), as every tree in Architect draws one:
+    // the chevron folds, the row chooses, the allocation chip sits at its end.
+    const [textMode, setTextMode] = useExplorerTextMode();
+    const treeRow = (id: string, ancestors: Set<string>, depth = 0): React.ReactNode => {
         if (ancestors.has(id)) return null;
         const element = model.elements[id]; if (!element) return null;
         const children = functions.filter(fn => parents.get(fn.id) === id);
@@ -201,8 +207,15 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
         const descendants = (child: string, seen = new Set<string>()): boolean => { if (seen.has(child)) return false; seen.add(child); return visible.some(fn => fn.id === child) || functions.some(fn => parents.get(fn.id) === child && descendants(fn.id, seen)); };
         if (!matches && !children.some(child => descendants(child.id))) return null;
         const open = !!filter || review || id === root?.id || expanded.has(id);
-        return <li key={id}><div style={{ display: 'flex', gap: 4 }}>{!!children.length && id !== root?.id && <button type="button" aria-label={`${open ? 'Collapse' : 'Expand'} ${element.name}`} aria-expanded={open} className="fx-expand" onClick={() => setExpanded(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; })}>{open ? '⌄' : '›'}</button>}<button className="fx-row fx-tree-row" aria-label={element.name} aria-pressed={selectedId === id} onClick={() => { setSelectedId(id); setAdding(false); }}><span className="fx-name">{element.name}</span><span className="fx-id">{readableId(element)}</span>{!!children.length && <span className="fx-count">{children.length}</span>}{allocationChip(id)}</button></div>
-            {open && !!children.length && <ul style={{ listStyle: 'none', paddingLeft: 18 }}>{children.map(child => treeRow(child.id, new Set([...ancestors, id])))}</ul>}</li>;
+        const toggle = () => setExpanded(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+        return <div key={id} role="none">
+            <ExplorerTreeRow id={id} depth={depth} ariaLabel={element.name} title={element.name}
+                label={<ExplorerElementIdentity element={element} selected={selectedId === id} />}
+                hasChildren={!!children.length && id !== root?.id} expanded={open} selected={selectedId === id}
+                count={children.length || undefined} trailing={allocationChip(id)}
+                onToggle={toggle} onClick={() => { setSelectedId(id); setAdding(false); }} />
+            {open && !!children.length && <div role="group">{children.map(child => treeRow(child.id, new Set([...ancestors, id]), depth + 1))}</div>}
+        </div>;
     };
     const addLabel = flowMode ? '+ Flow' : '+ Function';
     const canAdd = canWrite && !busy && !!workspace && !!root;
@@ -336,15 +349,19 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
             {page === 'task' && (workspace && root || flowMode) && (presentation === 'details' ? <div className="pathway-columns pathway-columns--functional">
                 <section aria-label={flowMode ? 'Functional flows' : 'Functional tree'} style={{ ...card, minWidth: 0 }}>
                     <input aria-label={flowMode ? 'Filter flows' : 'Filter functions'} placeholder={flowMode ? 'Find a flow…' : 'Find a function…'} style={input} value={filter} onChange={event => setFilter(event.target.value)} />
-                    {!flowMode && <label className="fx-field fx-inline">Show <select aria-label="Show functions" value={review ? 'open' : 'all'} onChange={event => setReview(event.target.value === 'open')}><option value="all">All functions</option><option value="open">Not allocated</option></select></label>}
-                    <div className="pathway-resources--browse">
+                    {!flowMode && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <label className="fx-field fx-inline">Show <select aria-label="Show functions" value={review ? 'open' : 'all'} onChange={event => setReview(event.target.value === 'open')}><option value="all">All functions</option><option value="open">Not allocated</option></select></label>
+                        <ExplorerTextModeButton mode={textMode} onChange={setTextMode} />
+                    </div>}
+                    {/* The explorers' own Long names setting (ExplorerTextMode.tsx): one choice for every tree. */}
+                    <div className={`pathway-resources--list ${explorerTextClass(textMode)}`}>
                         {flowMode ? <div className="pathway-resources">{visible.map(flow => {
                             const steps = functionalFlowSteps(model, flow.id).steps;
                             const systems = participatingSystems(flow.id);
                             return <button key={flow.id} type="button" className="pathway-resource" aria-label={flow.name} aria-pressed={selectedId === flow.id}
                                 onClick={() => { setSelectedId(flow.id); setAdding(false); }}><span><strong>{flow.name}</strong><small>{steps.length} steps{systems.length ? ` · ${systems.join(', ')}` : ''}</small></span></button>;
                         })}</div>
-                            : <ul style={{ listStyle: 'none', padding: 0 }}>{functions.filter(fn => !functions.some(parent => parent.id === parents.get(fn.id))).map(fn => treeRow(fn.id, new Set()))}</ul>}
+                            : <div role="tree" aria-label="Functions">{functions.filter(fn => !functions.some(parent => parent.id === parents.get(fn.id))).map(fn => treeRow(fn.id, new Set()))}</div>}
                     </div>
                     {flowMode && workspace && (() => { const used = new Set(flows.flatMap(flow => functionalFlowSteps(model, flow.id).steps.map(item => item.functionId)));
                         const unused = functions.filter(fn => !used.has(fn.id) && fn.id !== root?.id);
