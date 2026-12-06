@@ -5,11 +5,11 @@ import { sendElementUpdate } from '../store/ws-client';
 import { DIAGRAM_TYPE_META, resolveActionFlowDiagramType } from '../constants';
 import { COLOR, FONT } from '../styles/tokens';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
-import { ExplorerCountBadge } from '../components/ExplorerCountBadge';
 import { MemoBrandMark } from '../components/MemoBrandMark';
 import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
 import { useCaseListView, type UseCaseFolder, type UseCaseListRow } from '@memoarchitect/tools/browser';
 import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
+import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 
@@ -33,36 +33,6 @@ function getScenarioDiagramMeta(diagram: { diagramType: string }) {
         ? resolveActionFlowDiagramType(diagram)
         : diagramType;
     return DIAGRAM_TYPE_META[resolvedType];
-}
-
-// Keep the scenario browser visually and behaviorally aligned with the Model
-// Explorer. This is intentionally local for now because scenarios use a
-// domain-specific hierarchy rather than the Explorer's ontology tree.
-function ChevronIcon({ expanded, color = COLOR.muted }: { expanded: boolean; color?: string }) {
-    return (
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style={{ transform: expanded ? 'rotate(90deg)' : undefined, transition: 'transform 150ms ease', flexShrink: 0 }}>
-            <path d="M6 4L10 8L6 12" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-    );
-}
-
-function FolderIcon({ open, color }: { open: boolean; color: string }) {
-    return (
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-            <path d="M1.5 3.5h4.8l1.2 1.5H14.5v8H1.5z" fill={color} opacity="0.15" stroke={color} strokeWidth="1" strokeLinejoin="round" />
-            {open && <path d="M1.5 5h13v8H1.5z" fill={color} opacity="0.08" />}
-        </svg>
-    );
-}
-
-function ItemIcon({ color }: { color: string }) {
-    return (
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-            <rect x="2" y="1.5" width="12" height="13" rx="1.5" fill={color} opacity="0.1" stroke={color} strokeWidth="1" />
-            <line x1="5" y1="5.5" x2="11" y2="5.5" stroke={color} strokeWidth="0.8" opacity="0.5" />
-            <line x1="5" y1="8" x2="11" y2="8" stroke={color} strokeWidth="0.8" opacity="0.5" />
-        </svg>
-    );
 }
 
 // ─── Scenario Step (parsed from doc field) ──────────────────────────────────
@@ -231,37 +201,29 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
         const renderElementItem = (element: MemoElement, indent: number) => {
             const isSelected = selectedElementId === element.id;
             return (
-                <button
-                    key={element.id}
-                    type="button"
-                    onClick={() => openElementProfile(element.id)}
-                    className="flex w-full items-center gap-1.5 px-2 py-1 text-left"
-                    style={{ borderRadius: '4px', margin: '0 4px', marginLeft: `${indent + 4}px`, width: `calc(100% - ${indent + 8}px)`, background: isSelected ? `${COLOR.accent}18` : 'transparent' }}
-                    onMouseEnter={e => { if (!isSelected) e.currentTarget.style.background = '#F0F0ED'; }}
-                    onMouseLeave={e => { e.currentTarget.style.background = isSelected ? `${COLOR.accent}18` : 'transparent'; }}
-                >
-                    <ItemIcon color={elementColors.elementColor(element)} />
-                    <ExplorerElementIdentity element={element} selected={isSelected} />
-                </button>
+                <div key={element.id} style={{ marginLeft: indent }}>
+                    <ExplorerTreeRow id={element.id} ariaLabel={element.name} depth={0} hasChildren={false} expanded={false}
+                        selected={isSelected} color={elementColors.elementColor(element)}
+                        label={<ExplorerElementIdentity element={element} selected={isSelected} />}
+                        onClick={() => openElementProfile(element.id)} />
+                </div>
             );
         };
 
         return (
             <div className="mb-0.5">
-                <div
-                    className="flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none"
-                    style={{ borderRadius: '4px', margin: '0 4px' }}
-                    onMouseEnter={e => e.currentTarget.style.background = '#F0F0ED'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                <ExplorerFolderRow
+                    id={workflowKey}
+                    ariaLabel={workflow.name}
+                    label={<ExplorerElementIdentity element={workflow} fontSize={FONT.explorer.kind} fontWeight={600} />}
+                    color={elementColors.layerColor('operational')}
+                    countColor={elementColors.layerColor('operational')}
+                    count={scenarios.length}
+                    countTitle={`${scenarios.length} scenarios`}
+                    expanded={isExpanded}
+                    onToggle={toggleWorkflow}
                     onClick={() => openElementProfile(workflow.id)}
-                >
-                    <button type="button" aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${workflow.name}`} onClick={event => { event.stopPropagation(); toggleWorkflow(); }}>
-                        <ChevronIcon expanded={isExpanded} color={COLOR.muted} />
-                    </button>
-                    <FolderIcon open={isExpanded} color={elementColors.layerColor('operational')} />
-                    <ExplorerElementIdentity element={workflow} fontSize={FONT.explorer.kind} fontWeight={600} />
-                    <ExplorerCountBadge count={scenarios.length} color={elementColors.layerColor('operational')} title={`${scenarios.length} scenarios`} />
-                </div>
+                />
                 {isExpanded && scenarios.map(({ scenario, views }) => {
                     return (
                         <div key={scenario.id} style={{ marginLeft: '16px' }}>
@@ -272,17 +234,12 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                                         {views.map(view => {
                                             const meta = getScenarioDiagramMeta(view);
                                             return (
-                                                <button key={view.id} type="button" onClick={() => openDiagram(view)} className="flex w-full items-center gap-2 px-2 py-1 text-left" style={{ borderRadius: '4px', margin: '0 4px', width: 'calc(100% - 8px)' }} onMouseEnter={e => e.currentTarget.style.background = '#F0F0ED'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'} title={meta?.fullName}>
-                                                    {meta && (
-                                                        <span className="px-1.5 py-0.5 rounded font-semibold" style={{ background: meta.color + '20', color: meta.color, fontSize: FONT.badge }}>
-                                                            {meta.code}
-                                                        </span>
-                                                    )}
-                                                    <span className="flex-1" style={{ minWidth: 0 }}>
-                                                        <span className="truncate block" style={{ color: COLOR.primary, fontSize: FONT.explorer.item }}>{view.name}</span>
-                                                        <span className="truncate block font-mono" style={{ color: COLOR.faint, fontSize: '9px', marginTop: 1 }}>{view.id}</span>
-                                                    </span>
-                                                </button>
+                                                <ExplorerTreeRow key={view.id} id={view.id} ariaLabel={view.name} depth={0}
+                                                    hasChildren={false} expanded={false} selected={false}
+                                                    title={meta ? `${meta.fullName} · ${view.id}` : view.id}
+                                                    badge={meta?.code} badgeColor={meta?.color}
+                                                    label={view.name}
+                                                    onClick={() => openDiagram(view)} />
                                             );
                                         })}
                                     </div>
@@ -323,19 +280,19 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                         const isExpanded = expandedGroups.has(useCaseKey);
                         return (
                             <div key={useCaseKey} className="mb-0.5">
-                                <div
-                                    className="flex items-center gap-1.5 px-2 py-1.5 cursor-pointer select-none"
-                                    style={{ borderRadius: '4px', margin: '0 4px', marginLeft: 4 + depth * 16 }}
-                                    onMouseEnter={e => (e.currentTarget.style.background = '#F0F0ED')}
-                                    onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
-                                    onClick={() => openElementProfile(useCase.id)}
-                                >
-                                    <button type="button" aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${useCase.name}`} onClick={event => { event.stopPropagation(); toggleGroup(useCaseKey); }}>
-                                        <ChevronIcon expanded={isExpanded} color={elementColors.layerColor('functional')} />
-                                    </button>
-                                    <FolderIcon open={isExpanded} color={elementColors.layerColor('functional')} />
-                                    <ExplorerElementIdentity element={useCase} fontSize={FONT.explorer.group} fontWeight={600} />
-                                    <ExplorerCountBadge count={useCaseCount} color={elementColors.layerColor('functional')} title={`${useCaseCount} scenarios`} />
+                                <div style={{ marginLeft: depth * 16 }}>
+                                    <ExplorerFolderRow
+                                        id={useCaseKey}
+                                        heading
+                                        ariaLabel={useCase.name}
+                                        label={<ExplorerElementIdentity element={useCase} fontSize={FONT.explorer.group} fontWeight={600} />}
+                                        color={elementColors.layerColor('functional')}
+                                        count={useCaseCount}
+                                        countTitle={`${useCaseCount} scenarios`}
+                                        expanded={isExpanded}
+                                        onToggle={() => toggleGroup(useCaseKey)}
+                                        onClick={() => openElementProfile(useCase.id)}
+                                    />
                                 </div>
                                 {isExpanded && (
                                     <div style={{ marginLeft: 16 + depth * 16 }}>
