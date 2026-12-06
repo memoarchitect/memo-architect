@@ -146,7 +146,7 @@ const TONE_COLOR: Record<StatTone, string> = { good: '#2DD4A8', warn: '#F5B041',
 /** How a number moved since the last merge to the main line: the change, and whether that is good. */
 interface StatChange {
     by: number;
-    /** The main line the history was read from (`develop`): named by the history, never here. */
+    /** The main line the history was read from, as the project's settings name it: never named here. */
     branch: string;
     /** What the change is measured from, for the chip's tooltip. */
     since: string;

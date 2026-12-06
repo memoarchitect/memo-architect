@@ -10,7 +10,7 @@ import './sparkline.css';
 export function Sparkline({ values, color, label, width = 120, height = 32 }: {
     values: readonly number[];
     color: string;
-    /** What a screen reader hears, e.g. "Elements at each merge to develop, then now". */
+    /** What a screen reader hears, e.g. "Elements at each merge to the main line, then now". */
     label: string;
     width?: number;
     height?: number;
