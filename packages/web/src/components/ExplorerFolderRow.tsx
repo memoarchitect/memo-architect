@@ -1,10 +1,8 @@
-// A folder in an explorer tree: chevron, folder, name and count. The Model Explorer and the Use Cases explorer both
-// draw their folders with it, so a folder looks and folds the same everywhere. A view only: what it holds is the caller's.
+// A folder in an explorer tree: chevron, folder, name and count. Every explorer draws its folders with it, so a folder looks and folds the same everywhere. A view only: what it holds is the caller's.
 
 import type { MouseEvent, ReactNode } from 'react';
 import { COLOR, FONT } from '../styles/tokens';
-import { ChevronIcon } from './ui/ChevronIcon';
-import { ExplorerCountBadge } from './ExplorerCountBadge';
+import { ExplorerTreeRow } from './ExplorerTreeRow';
 
 export function FolderIcon({ open, color = COLOR.muted, pkg = false }: { open: boolean; color?: string; pkg?: boolean }) {
     // A SysML package is a yellow folder, the one colour a reader learns to look for.
@@ -31,8 +29,18 @@ export function FolderIcon({ open, color = COLOR.muted, pkg = false }: { open: b
     );
 }
 
-export function ExplorerFolderRow({ label, count, expanded, onToggle, onContextMenu, color = COLOR.muted, tint, pkg = false, tag }: {
-    label: string; count: number; expanded: boolean; onToggle: () => void; onContextMenu?: (event: MouseEvent) => void;
+/**
+ * A folder: the explorer's one row (ExplorerTreeRow) with a folder icon, always foldable. By default choosing it
+ * folds it; with `onClick` the row does that (opens a page) and the chevron folds. `heading` draws a top-level
+ * group (a viewpoint) in the heading's weight.
+ */
+export function ExplorerFolderRow({
+    label, count, expanded, onToggle, onClick, onContextMenu, color = COLOR.muted, tint, pkg = false, tag, tools, countTitle, countColor,
+    heading = false, title, id, ariaLabel, testId,
+}: {
+    label: ReactNode; count: number; expanded: boolean; onToggle: () => void; onContextMenu?: (event: MouseEvent) => void;
+    /** What choosing the row does, when it is more than folding (the chevron still folds). */
+    onClick?: () => void;
     /** The folder's colour. */
     color?: string;
     /** Set for a folder drawn apart (usages): its name takes this colour, in italics. */
@@ -40,26 +48,39 @@ export function ExplorerFolderRow({ label, count, expanded, onToggle, onContextM
     /** A SysML package: the yellow folder. */
     pkg?: boolean;
     tag?: ReactNode;
+    /** Buttons after the row, shown on hover (ExplorerTreeRow `tools`). */
+    tools?: ReactNode;
+    countTitle?: string;
+    /** The count's colour; the folder's own by default for a heading, muted otherwise. */
+    countColor?: string;
+    heading?: boolean;
+    title?: string;
+    id?: string;
+    ariaLabel?: string;
+    testId?: string;
 }) {
     return (
-        <div
-            className="flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none"
-            style={{ borderRadius: '4px', margin: '0 4px' }}
-            role="button"
-            aria-expanded={expanded}
-            onMouseEnter={e => e.currentTarget.style.background = '#F0F0ED'}
-            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-            onClick={onToggle}
+        <ExplorerTreeRow
+            id={id ?? (typeof label === 'string' ? label : 'folder')}
+            testId={testId}
+            label={<>{label}{tag}</>}
+            ariaLabel={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
+            title={title}
+            depth={0}
+            hasChildren
+            expanded={expanded}
+            selected={false}
+            icon={<FolderIcon open={expanded} color={color} pkg={pkg} />}
+            onToggle={onToggle}
+            onClick={() => (onClick ?? onToggle)()}
             onContextMenu={onContextMenu}
-        >
-            <ChevronIcon expanded={expanded} size={12} color={COLOR.muted} />
-            <FolderIcon open={expanded} color={color} pkg={pkg} />
-            <span className="font-medium flex-1 truncate"
-                style={{ color: tint ?? COLOR.secondary, fontSize: FONT.explorer.kind, fontStyle: tint ? 'italic' : 'normal' }}>
-                {label}
-                {tag}
-            </span>
-            <ExplorerCountBadge count={count} color={COLOR.muted} />
-        </div>
+            count={count}
+            countColor={countColor ?? (heading ? color : COLOR.muted)}
+            countTitle={countTitle}
+            tools={tools}
+            labelStyle={heading
+                ? { color: COLOR.primary, fontSize: FONT.explorer.group, fontWeight: 600 }
+                : { color: tint ?? COLOR.secondary, fontSize: FONT.explorer.kind, fontWeight: 500, fontStyle: tint ? 'italic' : 'normal' }}
+        />
     );
 }

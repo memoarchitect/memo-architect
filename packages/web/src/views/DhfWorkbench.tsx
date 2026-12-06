@@ -168,7 +168,7 @@ export function DhfWorkbench() {
                     <div style={{ textAlign: 'center' }}>
                         <div style={{ fontSize: '14px', fontWeight: 600, color: '#6B7280', marginBottom: '6px' }}>No document selected</div>
                         <div style={{ fontSize: '12px', color: '#9CA3AF', maxWidth: '280px', lineHeight: '1.6' }}>
-                            Use <strong>+ New Document</strong> in the explorer to create one, then click it to open.
+                            Use <strong>+</strong> beside Documents to create one, then click it to open.
                         </div>
                     </div>
                     <button onClick={() => setSettingsOpen(true)} style={{

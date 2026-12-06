@@ -10,15 +10,22 @@
 //   checked       the multi-select box that shows on hover (onCheck), as the Model Explorer has
 //   onDragStart   the row can be dragged (to a diagram, to a folder)
 //   actions / onDelete, or onContextMenu   the row's own context menu, or the caller's
+//   icon          what leads the row in place of the kind's icon: a folder, a view's type badge
+//   tools         buttons after the row (favourite, delete): shown on hover, or always with `ex-row-keep`
+//   reveal        scroll the row into view when it becomes selected
+//
+// A folder is this row too (ExplorerFolderRow); so are the "+ New …" rows (ExplorerActionRow) and the
+// captions over a group (ExplorerCaption), below.
 //
 // Hover and selection are CSS (explorer-row.css). The row follows the app's one Long names setting itself.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { alertDialog } from './AppDialogs';
 import { confirmElementDelete } from './confirm-destructive';
 import { ChevronIcon } from './ui/ChevronIcon';
 import { ElementKindIcon } from './ElementKindIcon';
+import { ExplorerCountBadge } from './ExplorerCountBadge';
 import { explorerTextClass, useExplorerTextMode } from './ExplorerTextMode';
 import { COLOR, FONT } from '../styles/tokens';
 import './explorer-row.css';
@@ -29,6 +36,7 @@ export const EXPLORER_INDENT = 16;
 export function ExplorerTreeRow({
     id, label, depth, indent, hasChildren, expanded, selected, badge, badgeColor = '#0F766E', count, title, onClick, onDelete,
     actions = [], ariaLabel, onToggle, trailing, color, checked, onCheck, onDragStart, onContextMenu, violations, warning,
+    icon, tools, countColor = '#6B7280', countTitle, reveal, labelStyle, testId,
 }: {
     id: string;
     label: ReactNode;
@@ -66,10 +74,25 @@ export function ExplorerTreeRow({
     violations?: number;
     /** A warning mark at the end, with what it means. */
     warning?: string;
+    /** Leads the row in place of the kind's icon. */
+    icon?: ReactNode;
+    /** Buttons after the row, shown on hover; a child with class `ex-row-keep` always shows. */
+    tools?: ReactNode;
+    countColor?: string;
+    countTitle?: string;
+    /** Scroll into view when selected. */
+    reveal?: boolean;
+    /** The label's own look: a group heading, a tinted folder. */
+    labelStyle?: CSSProperties;
+    testId?: string;
 }) {
     const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const [textMode] = useExplorerTextMode();
+    const rowRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (reveal && selected) rowRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    }, [reveal, selected]);
     useEffect(() => {
         if (!menu) return;
         const close = (event: MouseEvent) => {
@@ -89,7 +112,7 @@ export function ExplorerTreeRow({
     const state = `${selected ? ' ex-row--selected' : ''}${checked ? ' ex-row--checked' : ''}`;
     const name = ariaLabel ?? title ?? id;
     return (
-        <div role="none" className={`ex-row${state} ${explorerTextClass(textMode)}`} style={{ paddingLeft: left }}
+        <div ref={rowRef} role="none" data-testid={testId} className={`ex-row${state} ${explorerTextClass(textMode)}`} style={{ paddingLeft: left }}
             draggable={!!onDragStart} onDragStart={onDragStart ? event => { event.stopPropagation(); onDragStart(event); } : undefined}>
             {onToggle ? (
                 <button type="button" className="ex-row-chevron" tabIndex={hasChildren ? 0 : -1} disabled={!hasChildren}
@@ -120,14 +143,15 @@ export function ExplorerTreeRow({
                     setMenu({ x: event.clientX, y: event.clientY });
                 } : undefined)}
             >
-                {color && <ElementKindIcon color={color} />}
+                {icon ?? (color && <ElementKindIcon color={color} />)}
                 {badge && <span className="ex-row-badge" style={{ background: `${badgeColor}18`, color: badgeColor }}>{badge}</span>}
-                <span className="truncate ex-row-label" style={{ fontSize: FONT.explorer.item }}>{label}</span>
+                <span className="truncate ex-row-label" style={{ fontSize: FONT.explorer.item, ...labelStyle }}>{label}</span>
                 {trailing}
-                {count !== undefined && <span className="ex-row-count">{count}</span>}
+                {count !== undefined && <ExplorerCountBadge count={count} color={countColor} title={countTitle} />}
                 {warning && <span className="ex-row-warning" title={warning}>⚠</span>}
                 {!!violations && <span className="ex-row-violations">{violations}</span>}
             </button>
+            {tools && <span className="ex-row-tools">{tools}</span>}
             {menu && ownMenu && <div ref={menuRef} role="menu" className="fixed z-50 rounded-lg overflow-hidden py-1" style={{
                 left: menu.x, top: menu.y, minWidth: 180, background: '#FFFFFF', border: '1px solid #E5E7EB',
                 boxShadow: '0 8px 24px rgba(0,0,0,0.16)',
@@ -145,5 +169,21 @@ export function ExplorerTreeRow({
                 }}>Delete element…</button>}
             </div>}
         </div>
+    );
+}
+
+/** A row that makes something new in its branch ("+ New View"): the one look every explorer gives it. */
+export function ExplorerActionRow({ label, onClick, depth = 0 }: { label: string; onClick: () => void; depth?: number }) {
+    return (
+        <button type="button" className="ex-action" style={{ paddingLeft: 8 + depth * EXPLORER_INDENT }} onClick={onClick}>
+            <span aria-hidden="true" className="ex-action-plus">+</span> {label}
+        </button>
+    );
+}
+
+/** A caption over a group of rows that does not fold (a group name, a layer). `color` marks it, as a layer's colour. */
+export function ExplorerCaption({ label, color, title }: { label: ReactNode; color?: string; title?: string }) {
+    return (
+        <div className="ex-caption" title={title} style={color ? { color, borderLeft: `3px solid ${color}` } : undefined}>{label}</div>
     );
 }

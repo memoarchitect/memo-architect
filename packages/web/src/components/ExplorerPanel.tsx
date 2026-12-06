@@ -47,9 +47,9 @@ import { ExplorerTechnologyFilter } from './ExplorerTechnologyFilter';
 import { KindTag } from './ui/KindTag';
 import { ChevronIcon } from './ui/ChevronIcon';
 import { ExplorerFolderRow, FolderIcon } from './ExplorerFolderRow';
-import { ExplorerShell } from './ExplorerShell';
+import { ExplorerShell, NewButton } from './ExplorerShell';
 import { ElementKindIcon } from './ElementKindIcon';
-import { ExplorerTreeRow } from './ExplorerTreeRow';
+import { ExplorerActionRow, ExplorerCaption, ExplorerTreeRow } from './ExplorerTreeRow';
 import { SearchField, Segmented, ToolButton } from './ui/Controls';
 import { FilterEmpty, FilterRow, FilterSection } from './ui/FilterSection';
 import { kindExtensionTag } from '../lib/extensions';
@@ -2808,26 +2808,21 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
             const isExpanded = expandedVps.has(key);
             return (
                 <div key={node.id} style={{ marginLeft: depth ? '12px' : 0 }}>
-                    <button
-                        type="button"
-                        onClick={() => toggleExpand(key)}
+                    <ExplorerFolderRow
+                        id={key}
+                        // A package name is long and what tells two apart is its tail: the qualified name is the tooltip.
+                        label={breakAfterUnderscores(node.name)}
+                        ariaLabel={node.name}
+                        title={node.id === '__unpackaged' ? undefined : node.id}
+                        count={countIn(node)}
+                        expanded={isExpanded}
+                        onToggle={() => toggleExpand(key)}
                         onContextMenu={node.id === '__unpackaged' ? undefined : (e => {
                             e.preventDefault();
                             setPackageMenu({ x: e.clientX, y: e.clientY, type: 'view-package', packageName: node.id });
                         })}
-                        aria-expanded={isExpanded}
-                        className="w-full flex items-center gap-1.5 px-2 py-1 font-semibold"
-                        style={{
-                            background: 'none', border: 0, cursor: 'pointer',
-                            color: COLOR.muted, fontSize: FONT.explorer.group, textAlign: 'left',
-                        }}
-                    >
-                        <ChevronIcon expanded={isExpanded} size={12} color={COLOR.muted} />
-                        <FolderIcon open={isExpanded} color={COLOR.muted} pkg={node.id !== '__unpackaged'} />
-                        {/* A package name is long and what tells two apart is its tail, which a truncating row cuts: wrap it, and the qualified name is the tooltip. */}
-                        <span className="flex-1 min-w-0" style={{ overflowWrap: 'anywhere' }} title={node.id === '__unpackaged' ? undefined : node.id}>{breakAfterUnderscores(node.name)}</span>
-                        <ExplorerCountBadge count={countIn(node)} color={COLOR.muted} />
-                    </button>
+                        pkg={node.id !== '__unpackaged'}
+                    />
                     {isExpanded && (
                         <>
                             {node.id !== '__unpackaged' && renderPackageDashboardRow(node.id, vpId)}
@@ -2848,10 +2843,8 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
             groups.set(group, [...(groups.get(group) ?? []), diagram]);
         }
         return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([group, items]) => (
-            <div key={group} style={{ margin: '5px 4px 2px' }}>
-                <div className="px-2 py-1 font-semibold" style={{ color: COLOR.muted, fontSize: FONT.xs }}>
-                    {group}
-                </div>
+            <div key={group}>
+                <ExplorerCaption label={group} />
                 <div style={{ marginLeft: '8px' }}>{renderDiagramList(items, vpId)}</div>
             </div>
         ));
@@ -2875,34 +2868,26 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
         const file = dashboards.find(d => d.id === id);
         const isActive = activeView.type === 'custom-dashboard' && activeView.dashboardId === id;
         return (
-            <button
-                type="button"
-                data-testid={testId}
-                // Navigate, as the view rows do: /viewpoints is owned by its own
-                // route, so a store change alone leaves that page on screen.
+            <ExplorerTreeRow
+                id={id}
+                testId={testId}
+                ariaLabel="Dashboard"
+                // Navigate, as the view rows do: /viewpoints is owned by its own route, so a store change alone leaves that page on screen.
                 onClick={() => {
                     selectViewpoint(viewpointId === '__model' || viewpointId.startsWith(FEATURE_VP_PREFIX) ? null : viewpointId);
                     setActiveView({ type: 'custom-dashboard', dashboardId: id });
                     navigate(`/dashboards/${encodeURIComponent(id)}`);
                 }}
                 title={file ? `${file.path}` : 'Generated — customize it to add stakeholder concerns and commentary'}
-                className="flex items-center gap-2 px-2 py-1 w-full text-left"
-                style={{
-                    borderRadius: '6px', margin: '2px 4px', fontSize: FONT.explorer.item, border: 0, cursor: 'pointer',
-                    background: isActive ? COLOR.accent + '1A' : 'transparent', color: COLOR.primary,
-                }}
-                onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = '#F0F0ED'; }}
-                onMouseLeave={e => { if (!isActive) e.currentTarget.style.background = 'transparent'; }}
-            >
-                <span aria-hidden="true" style={{
-                    fontSize: FONT.badge, fontWeight: 700, padding: '1px 6px', borderRadius: 4,
-                    background: '#EEF2FF', color: '#4338CA',
-                }}>DASH</span>
-                <span className="flex-1 truncate">Dashboard</span>
-                <span style={{ fontSize: FONT.badge, color: COLOR.faint }}>
-                    {file ? (file.scope === 'shared' ? 'shared' : 'only me') : 'generated'}
-                </span>
-            </button>
+                depth={0}
+                hasChildren={false}
+                expanded={false}
+                selected={isActive}
+                badge="DASH"
+                badgeColor="#4338CA"
+                label="Dashboard"
+                trailing={<span style={{ fontSize: FONT.badge, color: COLOR.faint }}>{file ? (file.scope === 'shared' ? 'shared' : 'only me') : 'generated'}</span>}
+            />
         );
     };
 
@@ -2948,64 +2933,38 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
 
                 return (
                     <div key={vp.id} className="mb-0.5" style={{ marginLeft: depth ? '14px' : 0 }}>
-                        <div
-                            className="flex items-center gap-1.5 px-2 py-1.5 cursor-pointer select-none group"
-                            style={{ borderRadius: '4px', margin: '0 4px' }}
-                            onMouseEnter={e => e.currentTarget.style.background = '#F0F0ED'}
-                            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                        <ExplorerFolderRow
+                            id={vp.id}
+                            heading
+                            label={viewpointLabels.get(vp.id) ?? vp.label}
+                            color={vpColor}
+                            count={familyCount}
+                            countTitle={children.length
+                                ? `${allDiagrams.length} views here, ${familyCount} including the viewpoints it frames`
+                                : `${allDiagrams.length} views`}
+                            expanded={isExpanded}
+                            onToggle={() => toggleExpand(vp.id)}
                             onClick={() => { selectViewpoint(vp.id); toggleExpand(vp.id); }}
-                        >
-                            <ChevronIcon expanded={isExpanded} size={14} color={vpColor} />
-                            <FolderIcon open={isExpanded} color={vpColor} />
-                            <span className="font-semibold flex-1 truncate" style={{ color: COLOR.primary, fontSize: FONT.explorer.group }}>{viewpointLabels.get(vp.id) ?? vp.label}</span>
-                            <FavoriteToggle favorite={{ type: 'viewpoint', ref: vp.id }} size={12} />
-                            {vp.elementId && vp.writable !== false && (
-                                <button
-                                    type="button"
-                                    className="opacity-0 group-hover:opacity-100 focus:opacity-100"
-                                    title="Delete viewpoint and its views"
-                                    aria-label={`Delete the ${viewpointLabels.get(vp.id) ?? vp.label} viewpoint`}
-                                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#DC2626', fontSize: '12px', padding: '0 2px', lineHeight: 1 }}
-                                    onClick={e => { e.stopPropagation(); void removeViewpoint(vp); }}
-                                >×</button>
-                            )}
-                            <ExplorerCountBadge
-                                count={familyCount}
-                                color={vpColor}
-                                title={children.length
-                                    ? `${allDiagrams.length} views here, ${familyCount} including the viewpoints it frames`
-                                    : `${allDiagrams.length} views`}
-                            />
-                        </div>
+                            tools={<>
+                                <span className="ex-row-keep"><FavoriteToggle favorite={{ type: 'viewpoint', ref: vp.id }} size={12} /></span>
+                                {vp.elementId && vp.writable !== false && (
+                                    <button type="button" className="ex-row-tool ex-row-tool--danger" title="Delete viewpoint and its views"
+                                        aria-label={`Delete the ${viewpointLabels.get(vp.id) ?? vp.label} viewpoint`}
+                                        onClick={() => void removeViewpoint(vp)}>×</button>
+                                )}
+                            </>}
+                        />
                         {isExpanded && (
                             <div style={{ marginLeft: '16px' }}>
                                 {renderViewpointDashboardRow(vp)}
                                 {children.map(child => renderViewpoint(child, depth + 1))}
                                 {renderGroupedDiagramList(displayedDiags, vp.id)}
-                                <button
-                                    className="flex items-center gap-1 px-2 py-1 w-full text-left"
-                                    style={{ borderRadius: '4px', margin: '2px 4px', color: COLOR.accent, fontSize: FONT.xs, background: 'transparent' }}
-                                    onMouseEnter={e => e.currentTarget.style.background = COLOR.accent + '12'}
-                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                                    onClick={() => setNewDiagramVp(vp.id)}
-                                >
-                                    <span style={{ fontSize: '14px', lineHeight: 1 }}>+</span> New View
-                                </button>
-                                <button
-                                    className="flex items-center gap-1 px-2 py-1 w-full text-left"
-                                    style={{ borderRadius: '4px', margin: '2px 4px', color: COLOR.accent, fontSize: FONT.xs, background: 'transparent' }}
-                                    onMouseEnter={e => e.currentTarget.style.background = COLOR.accent + '12'}
-                                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                                    onClick={async () => {
-                                        const parent = packageForViewpoint(vp.id);
-                                        const name = await askText(parent
-                                            ? `New package under ${parent}`
-                                            : 'New SysML package name');
-                                        if (name?.trim()) void reportPackageResult(createPackage(name.trim(), parent));
-                                    }}
-                                >
-                                    <span style={{ fontSize: '14px', lineHeight: 1 }}>+</span> New Package
-                                </button>
+                                <ExplorerActionRow label="New View" onClick={() => setNewDiagramVp(vp.id)} />
+                                <ExplorerActionRow label="New Package" onClick={async () => {
+                                    const parent = packageForViewpoint(vp.id);
+                                    const name = await askText(parent ? `New package under ${parent}` : 'New SysML package name');
+                                    if (name?.trim()) void reportPackageResult(createPackage(name.trim(), parent));
+                                }} />
                             </div>
                         )}
                     </div>
@@ -3020,11 +2979,15 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
         if (searchTerm && shown.length === 0 && !fv.label.toLowerCase().includes(searchTerm.toLowerCase())) return null;
         return (
             <div key={key} className="mb-0.5" data-testid="feature-viewpoint">
-                <div
-                    className="flex items-center gap-1.5 px-2 py-1.5 cursor-pointer select-none"
-                    style={{ borderRadius: '4px', margin: '0 4px' }}
-                    onMouseEnter={e => e.currentTarget.style.background = '#F0F0ED'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                <ExplorerFolderRow
+                    id={key}
+                    heading
+                    label={fv.label}
+                    color={COLOR.accent}
+                    count={shown.length}
+                    countTitle={`${shown.length} views of the ${fv.label} feature`}
+                    expanded={isExpanded}
+                    onToggle={() => toggleExpand(key)}
                     // The row opens the feature's page; the chevron opens its views.
                     onClick={() => {
                         selectViewpoint(null);
@@ -3032,14 +2995,7 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
                         navigate(`/features/${encodeURIComponent(fv.featureId)}`);
                         if (!isExpanded) toggleExpand(key);
                     }}
-                >
-                    <span onClick={e => { e.stopPropagation(); toggleExpand(key); }} style={{ display: 'inline-flex' }}>
-                        <ChevronIcon expanded={isExpanded} size={14} color={COLOR.accent} />
-                    </span>
-                    <FolderIcon open={isExpanded} color={COLOR.accent} />
-                    <span className="font-semibold flex-1 truncate" style={{ color: COLOR.primary, fontSize: FONT.explorer.group }}>{fv.label}</span>
-                    <ExplorerCountBadge count={shown.length} color={COLOR.accent} title={`${shown.length} views of the ${fv.label} feature`} />
-                </div>
+                />
                 {isExpanded && <div style={{ marginLeft: '16px' }}>{renderGroupedDiagramList(shown, key)}</div>}
             </div>
         );
@@ -3076,48 +3032,30 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
             {/* Everything no viewpoint claims appears last, so every card on
                 the landing page is reachable from this tree as well. */}
             {uncategorizedViews.length > 0 && <div className="mb-0.5">
-                <div
-                    className="flex items-center gap-1.5 px-2 py-1.5 cursor-pointer select-none"
-                    style={{ borderRadius: '4px', margin: '0 4px' }}
-                    onMouseEnter={e => e.currentTarget.style.background = '#F0F0ED'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                <ExplorerFolderRow
+                    id={UNCATEGORIZED_ID}
+                    heading
+                    label="Uncategorized"
+                    tag={<span title="These views conform to no authored viewpoint. Bind an authored view with viewpointDefinition to file it."
+                        style={{ color: COLOR.faint, fontSize: FONT.badge, fontWeight: 400, marginLeft: 6 }}>no viewpoint</span>}
+                    count={uncategorizedViews.length}
+                    countTitle={`${uncategorizedViews.length} views`}
+                    expanded={expandedVps.has(UNCATEGORIZED_ID)}
+                    onToggle={() => toggleExpand(UNCATEGORIZED_ID)}
                     onClick={() => { selectViewpoint(null); toggleExpand(UNCATEGORIZED_ID); }}
-                >
-                    <ChevronIcon expanded={expandedVps.has(UNCATEGORIZED_ID)} size={14} color={COLOR.muted} />
-                    <FolderIcon open={expandedVps.has(UNCATEGORIZED_ID)} color={COLOR.muted} />
-                    <span className="font-semibold flex-1" style={{ color: COLOR.primary, fontSize: FONT.explorer.group }}>Uncategorized</span>
-                    <span
-                        title="These views conform to no authored viewpoint. Bind an authored view with viewpointDefinition to file it."
-                        style={{ color: COLOR.faint, fontSize: FONT.badge }}
-                    >
-                        no viewpoint
-                    </span>
-                    <ExplorerCountBadge count={uncategorizedViews.length} color={COLOR.muted} title={`${uncategorizedViews.length} views`} />
-                </div>
+                />
                 {expandedVps.has(UNCATEGORIZED_ID) && (
                     <div style={{ marginLeft: '16px' }}>
                         {uncategorizedViews.some(d => (d as DiagramDTO & { group?: string }).group || (d as PackagedDiagram).package)
                             ? renderGroupedDiagramList(uncategorizedViews, UNCATEGORIZED_ID)
                             : uncategorizedByLayer.map(([layer, diagrams]) => (
-                                <div key={layer} style={{ margin: '5px 4px 2px' }}>
-                                    <div className="px-2 py-1 font-semibold" style={{
-                                        color: elementColors.layerColor(layer), fontSize: FONT.xs,
-                                        borderLeft: `3px solid ${elementColors.layerColor(layer)}`,
-                                    }}>
-                                        {LAYER_LABELS[layer] ?? `${layer.charAt(0).toUpperCase()}${layer.slice(1)}`}
-                                    </div>
+                                <div key={layer}>
+                                    <ExplorerCaption color={elementColors.layerColor(layer)}
+                                        label={LAYER_LABELS[layer] ?? `${layer.charAt(0).toUpperCase()}${layer.slice(1)}`} />
                                     <div style={{ marginLeft: '8px' }}>{renderDiagramList(diagrams, UNCATEGORIZED_ID)}</div>
                                 </div>
                             ))}
-                        <button
-                            className="flex items-center gap-1 px-2 py-1 w-full text-left"
-                            style={{ borderRadius: '4px', margin: '2px 4px', color: COLOR.accent, fontSize: FONT.xs, background: 'transparent' }}
-                            onMouseEnter={e => e.currentTarget.style.background = COLOR.accent + '12'}
-                            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                            onClick={() => setNewDiagramVp('__model')}
-                        >
-                            <span style={{ fontSize: '14px', lineHeight: 1 }}>+</span> New View
-                        </button>
+                        <ExplorerActionRow label="New View" onClick={() => setNewDiagramVp('__model')} />
                     </div>
                 )}
             </div>}
@@ -3138,82 +3076,39 @@ function DiagramRow({ diag, isSelected, onSelect, onDelete, onMoveToPackage }: {
     /** Absent for a view with no addressable declaration (renderer samples). */
     onMoveToPackage?: () => void;
 }) {
-    const [hovered, setHovered] = useState(false);
-    const rowRef = useRef<HTMLDivElement>(null);
-    const meta = DIAGRAM_TYPE_META[diag.diagramType];
     const elCount = diag.elementIds?.length ?? 0;
     const favorite = useMemo<FavoriteDTO>(() => ({ type: 'view', ref: diag.id }), [diag.id]);
     const isFavorite = useIsFavorite(favorite);
-
-    useEffect(() => {
-        if (isSelected && rowRef.current) {
-            rowRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        }
-    }, [isSelected]);
-
     return (
-        <div
-            ref={rowRef}
-            className="flex items-center gap-2 px-2 py-1 cursor-pointer group"
-            style={{
-                borderRadius: '4px', margin: '0 4px',
-                background: isSelected ? COLOR.accent + '18' : hovered ? '#F0F0ED' : 'transparent',
-                fontSize: FONT.explorer.item,
-            }}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            onClick={onSelect}
+        <ExplorerTreeRow
+            id={diag.id}
+            ariaLabel={diag.name}
             title={diag.description}
-        >
-            <DiagramTypeBadge diagram={diag} />
-            {diag.auto && !diag.sourceFile && (
-                <span className="px-1 py-0.5 rounded"
-                    style={{ background: '#F0F0ED', color: COLOR.faint, fontSize: FONT.badge, fontWeight: 600 }}>
-                    AUTO
-                </span>
-            )}
-            <span className="flex-1" style={{ minWidth: 0 }}>
-                <span className="truncate block" style={{ color: isSelected ? COLOR.accentDark : COLOR.primary }}>
-                    <span style={{ color: COLOR.muted }}>[{diag.shortId ?? diag.id}] </span>{diag.name}
-                </span>
-            </span>
-            {elCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full"
-                    style={{
-                        background: '#F0F0ED', color: COLOR.muted,
-                        fontSize: FONT.explorer.count, fontWeight: 600,
-                        minWidth: '18px', textAlign: 'center',
-                    }}>
-                    {elCount}
-                </span>
-            )}
-            {(hovered || isFavorite) && <FavoriteToggle favorite={favorite} size={12} />}
-            {onMoveToPackage && hovered && (
-                <button
-                    onClick={e => { e.stopPropagation(); onMoveToPackage(); }}
-                    title="Move this view into a package"
-                    aria-label={`Move ${diag.name} into a package`}
-                    style={{
-                        background: 'none', border: 'none', cursor: 'pointer',
-                        color: COLOR.muted, fontSize: '12px', padding: '0 2px', lineHeight: 1,
-                    }}
-                >
-                    ⌸
-                </button>
-            )}
-            {onDelete && hovered && (
-                <button
-                    onClick={e => { e.stopPropagation(); onDelete(); }}
-                    title="Delete diagram"
-                    style={{
-                        background: 'none', border: 'none', cursor: 'pointer',
-                        color: '#DC2626', fontSize: '12px', padding: '0 2px', lineHeight: 1,
-                    }}
-                >
-                    ×
-                </button>
-            )}
-        </div>
+            depth={0}
+            hasChildren={false}
+            expanded={false}
+            selected={isSelected}
+            reveal
+            onClick={onSelect}
+            icon={<DiagramTypeBadge diagram={diag} />}
+            label={<><span style={{ color: COLOR.muted }}>[{diag.shortId ?? diag.id}]&nbsp;</span>{diag.name}</>}
+            trailing={diag.auto && !diag.sourceFile ? (
+                <span className="px-1 py-0.5 rounded" style={{ background: '#F0F0ED', color: COLOR.faint, fontSize: FONT.badge, fontWeight: 600 }}>AUTO</span>
+            ) : undefined}
+            count={elCount > 0 ? elCount : undefined}
+            countTitle={`${elCount} elements`}
+            tools={<>
+                <span className={isFavorite ? 'ex-row-keep' : undefined}><FavoriteToggle favorite={favorite} size={12} /></span>
+                {onMoveToPackage && (
+                    <button type="button" className="ex-row-tool" onClick={onMoveToPackage}
+                        title="Move this view into a package" aria-label={`Move ${diag.name} into a package`}>⌸</button>
+                )}
+                {onDelete && (
+                    <button type="button" className="ex-row-tool ex-row-tool--danger" onClick={onDelete}
+                        title="Delete diagram" aria-label={`Delete ${diag.name}`}>×</button>
+                )}
+            </>}
+        />
     );
 }
 
@@ -3223,7 +3118,11 @@ function DiagramRow({ diag, isSelected, onSelect, onDelete, onMoveToPackage }: {
 
 // ─── DHF Explorer Content ─────────────────────────────────────────────────────
 
-function DhfExplorerContent() {
+/** `wizard` is the New Document wizard, opened from the explorer's + (or a category's menu) and held by the panel. */
+function DhfExplorerContent({ wizard, setWizard }: {
+    wizard: { initialGroupId?: string } | null;
+    setWizard: (wizard: { initialGroupId?: string } | null) => void;
+}) {
     const setActiveView = useModelStore(s => s.setActiveView);
     const activeView = useModelStore(s => s.activeView);
     const dhfDocuments = useModelStore(s => s.dhfDocuments);
@@ -3234,7 +3133,6 @@ function DhfExplorerContent() {
     const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
         new Set(DHF_GROUPS.map(g => g.id))
     );
-    const [wizard, setWizard] = useState<{ initialGroupId?: string } | null>(null);
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number; groupId: string } | null>(null);
 
     const activeDocId = activeView.type === 'dhf-document' ? activeView.docId : null;
@@ -3344,104 +3242,49 @@ function DhfExplorerContent() {
     return (
         <>
             <div className="flex-1 overflow-y-auto py-1">
-                {/* New Document — guided wizard (category → template → confirm) */}
-                <div style={{ padding: '4px 10px 8px' }}>
-                    <button
-                        onClick={() => setWizard({})}
-                        style={{
-                            width: '100%', padding: '7px 10px', borderRadius: '6px',
-                            border: 'none', background: COLOR.accentDark,
-                            fontSize: FONT.explorer.item, fontWeight: 600, color: '#fff', cursor: 'pointer',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                        }}
-                        onMouseEnter={e => { e.currentTarget.style.background = '#254B60'; }}
-                        onMouseLeave={e => { e.currentTarget.style.background = COLOR.accentDark; }}
-                    >
-                        <span style={{ fontSize: '14px', lineHeight: 1 }}>+</span> New Document
-                    </button>
-                </div>
-
                 {/* A design history file is per-device, so documents are filed
                     under the system they cover and the project-wide ones under
                     Global. One system (or none named) means one group, and the
                     panel reads exactly as it did before. */}
                 {documentsBySystem.map(system => (
                     <div key={system.systemId ?? system.label}>
-                        {documentsBySystem.length > 1 && (
-                            <div style={{
-                                padding: '9px 10px 2px', fontSize: '10px', fontWeight: 700,
-                                letterSpacing: '.07em', color: COLOR.muted,
-                            }}>
-                                {system.label}
-                            </div>
-                        )}
+                        {documentsBySystem.length > 1 && <ExplorerCaption label={system.label} />}
                         {categoriesFor(system.items).map(category => {
                             const key = `${system.systemId ?? 'global'}:${category.key}`;
                             const expanded = expandedGroups.has(category.key);
                             return (
                                 <div key={key}>
-                                    <button
-                                        onClick={() => toggleGroup(category.key)}
+                                    <ExplorerFolderRow
+                                        id={key}
+                                        label={category.label}
+                                        color={category.color}
+                                        countColor={category.color}
+                                        count={category.docs.length}
+                                        expanded={expanded}
+                                        onToggle={() => toggleGroup(category.key)}
                                         onContextMenu={category.groupId ? e => openContextMenu(e, category.groupId!) : undefined}
-                                        className="w-full flex items-center gap-2 px-3 py-2 text-left"
-                                        style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.secondary, borderRadius: '4px' }}
-                                        onMouseEnter={e => e.currentTarget.style.background = COLOR.surfaceAlt}
-                                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                                         title={category.groupId ? 'Right-click to add documents' : undefined}
-                                    >
-                                        <span style={{
-                                            display: 'inline-block', width: '7px', height: '7px',
-                                            borderRadius: '50%', background: category.color, flexShrink: 0,
-                                        }} />
-                                        <span className="flex-1 tracking-wide" style={{ fontSize: '10px' }}>{category.label}</span>
-                                        <span style={{ fontSize: '10px', color: category.color, fontWeight: 700 }}>{category.docs.length}</span>
-                                        <ChevronIcon expanded={expanded} size={11} />
-                                    </button>
-                                    {expanded && category.docs.map(doc => {
-                                        const isActive = activeDocId === doc.id;
-                                        return (
-                                            <div
-                                                key={doc.id}
-                                                style={{
-                                                    display: 'flex', alignItems: 'center',
-                                                    paddingLeft: '28px', paddingRight: '4px',
-                                                    background: isActive ? `${category.color}18` : 'transparent',
-                                                    borderLeft: isActive ? `2px solid ${category.color}` : '2px solid transparent',
-                                                    cursor: 'pointer',
-                                                }}
-                                                onMouseEnter={e => { if (!isActive) e.currentTarget.style.background = COLOR.surfaceAlt; }}
-                                                onMouseLeave={e => { e.currentTarget.style.background = isActive ? `${category.color}18` : 'transparent'; }}
-                                            >
-                                                <button
-                                                    onClick={() => setActiveView({ type: 'dhf-document', docId: doc.id })}
-                                                    style={{
-                                                        flex: 1, display: 'flex', alignItems: 'center', gap: '6px',
-                                                        background: 'none', border: 'none', padding: '5px 0',
-                                                        fontSize: FONT.explorer.element, color: isActive ? category.color : COLOR.primary,
-                                                        fontWeight: isActive ? 600 : 400, cursor: 'pointer', textAlign: 'left',
-                                                    }}
-                                                >
-                                                    <ElementKindIcon color={category.color} />
-                                                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                        {doc.id}
-                                                    </span>
-                                                </button>
-                                                <button
-                                                    onClick={async e => { e.stopPropagation(); if (await confirmDocumentDelete(doc.title ?? doc.id)) removeDhfDocument(doc.id); }}
-                                                    title="Remove document"
-                                                    style={{
-                                                        background: 'none', border: 'none', cursor: 'pointer',
-                                                        color: '#9CA3AF', padding: '2px 4px', borderRadius: '3px', fontSize: '12px',
-                                                        opacity: 0, transition: 'opacity 0.1s',
-                                                    }}
-                                                    onMouseEnter={e => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.color = '#ef4444'; }}
-                                                    onMouseLeave={e => { e.currentTarget.style.opacity = '0'; e.currentTarget.style.color = '#9CA3AF'; }}
-                                                >
-                                                    ×
-                                                </button>
-                                            </div>
-                                        );
-                                    })}
+                                    />
+                                    {expanded && category.docs.map(doc => (
+                                        <ExplorerTreeRow
+                                            key={doc.id}
+                                            id={doc.id}
+                                            ariaLabel={doc.id}
+                                            title={doc.title}
+                                            label={doc.id}
+                                            depth={1}
+                                            hasChildren={false}
+                                            expanded={false}
+                                            selected={activeDocId === doc.id}
+                                            color={category.color}
+                                            onClick={() => setActiveView({ type: 'dhf-document', docId: doc.id })}
+                                            tools={(
+                                                <button type="button" className="ex-row-tool ex-row-tool--danger" title="Remove document"
+                                                    aria-label={`Remove ${doc.title ?? doc.id}`}
+                                                    onClick={async () => { if (await confirmDocumentDelete(doc.title ?? doc.id)) removeDhfDocument(doc.id); }}>×</button>
+                                            )}
+                                        />
+                                    ))}
                                 </div>
                             );
                         })}
@@ -3451,7 +3294,7 @@ function DhfExplorerContent() {
                 {/* Hint */}
                 {dhfDocuments.length === 0 && (
                     <div style={{ padding: '16px 14px', fontSize: '11px', color: '#9CA3AF', lineHeight: '1.6' }}>
-                        No documents yet. Use <strong>+ New Document</strong> to create one from a meMO template, a reusable project template, a new template, or a blank page.
+                        No documents yet. Use <strong>+</strong> beside Documents to create one from a meMO template, a reusable project template, a new template, or a blank page.
                     </div>
                 )}
 
@@ -3596,8 +3439,10 @@ export function ExplorerPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeView.type]);
 
+    const [docWizard, setDocWizard] = useState<{ initialGroupId?: string } | null>(null);
     return (
-        <ExplorerShell title={explorerLabel}>
+        <ExplorerShell title={explorerLabel}
+            actions={content === 'dhf' ? <NewButton label="New document" onClick={() => setDocWizard({})} /> : undefined}>
             {/* Diagrams that conform to a viewpoint keep their viewpoint tree
                 visible; standalone model diagrams retain the model tree. */}
             {content === 'catalog' && activeView.type === 'diagram' ? (
@@ -3610,7 +3455,7 @@ export function ExplorerPanel() {
             ) : content === 'dashboard' ? (
                 <DashboardSidebar />
             ) : content === 'dhf' ? (
-                <DhfExplorerContent />
+                <DhfExplorerContent wizard={docWizard} setWizard={setDocWizard} />
             ) : content === 'diagram' ? (
                 <>
                     <div className="px-3 py-2">
