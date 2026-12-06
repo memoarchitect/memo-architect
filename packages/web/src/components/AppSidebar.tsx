@@ -5,9 +5,9 @@
 // its navigation sections. The groups and their layers come from the model's
 // method, not a list here. The open layer expands into its pages.
 //
-// A person may fold any group and hide layers they do not work in; both are
-// theirs alone, kept in memo.user.yaml. Whether the sidebar is shown at all is
-// a convenience of this browser. On a narrow window, and while a side panel
+// The one thing a person keeps of the menu is which method layers it shows
+// (memo.user.yaml). Nothing else about it is saved: it starts as the strip,
+// its groups start folded, and a group opened by hand stays open for the visit. On a narrow window, and while a side panel
 // (the Model Explorer, the Viewpoints tree) is open beside the page, it opens
 // over the page from ☰ and closes when a page is chosen: the
 // panel keeps the room, and the menu never pushes it along. Put away, the menu
@@ -16,7 +16,7 @@
 // one button, one spot, opens the menu and puts it away.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useModelStore } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { NAV_ENTRIES, NAV_SECTIONS, sectionOf, type NavEntry, type NavSectionId } from '../navigation/nav-sections';
@@ -31,17 +31,10 @@ import './app-sidebar.css';
 const DOCS_URL = '/help/';
 /** The fold key of the method layers nested under Guided Pathways. */
 const PATHWAYS_GROUP = 'guided-pathways';
-const OPEN_KEY = 'memo:navigation-open';
 /** Below this width the sidebar opens over the page instead of beside it. */
 const NARROW = '(max-width: 1100px)';
 
-function readOpen(): boolean | null {
-    try { const saved = localStorage.getItem(OPEN_KEY); return saved === null ? null : saved === 'true'; } catch { return null; }
-}
 
-function writeOpen(open: boolean): void {
-    try { localStorage.setItem(OPEN_KEY, String(open)); } catch { /* unavailable storage */ }
-}
 
 function useNarrow(): boolean {
     const query = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(NARROW) : null;
@@ -64,7 +57,7 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const guide = useModelStore(s => s.guide);
     const hidden = useModelStore(s => s.hiddenMethodLayers);
     const setLayerHidden = useModelStore(s => s.setLayerHidden);
-    const openGroups = useModelStore(s => s.openGroups);
+    const groupFolds = useModelStore(s => s.groupFolds);
     const setGroupOpen = useModelStore(s => s.setGroupOpen);
     // Every group drawn, so an older saved layout keeps its look when it is first changed.
     const { openEntry, openLayer, isActiveEntry } = useNavigation();
@@ -75,12 +68,8 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const narrow = useNarrow() || besidePanel;
     // One state: the menu is shown or put away to its strip. Where it is drawn (beside the page, or over it on a narrow
     // window or beside a side panel) is only how it looks; every way of opening and closing it is the same everywhere.
-    const [shown, setShownState] = useState(() => readOpen() ?? false);
-    const setShown = useCallback((next: boolean | ((value: boolean) => boolean)) => setShownState(value => {
-        const to = typeof next === 'function' ? next(value) : next;
-        writeOpen(to);
-        return to;
-    }), []);
+    // Not saved: every visit starts with the menu put away, and ☰ opens it.
+    const [shown, setShown] = useState(false);
     const [peek, setPeek] = useState<ReadonlySet<string>>(new Set());
     const [menu, setMenu] = useState<{ layer: string; hidden: boolean; x: number; y: number } | null>(null);
     // A side panel coming up puts the menu away, so it never covers the panel it was opened beside.
@@ -129,10 +118,13 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const openRow = guided && activeView.type === 'pathway' ? layerOfAddress(guide!.layers, activeView.layer) : undefined;
     const openPage = activeView.type === 'pathway' ? activeView.page : undefined;
 
+    // Nothing expands on its own: a group is open only when it was opened during this visit, and that is not saved
+    // (docs/design/ui-guidelines.md). A folded group that holds the open page is marked instead.
+    const isGroupOpen = (key: string) => groupFolds[key] ?? false;
+
     const group = (key: string, label: string, body: ReactNode, current = false) => {
-        // A group is open only when the person opened it, and stays as they left it; with nothing saved every group
-        // is folded. A folded group that holds the current page says so on its heading (docs/design/ui-guidelines.md).
-        const isOpen = openGroups.includes(key);
+        // A folded group that holds the current page says so on its heading.
+        const isOpen = isGroupOpen(key);
         const holdsPage = current && !isOpen;
         return <section key={key} aria-label={label} className="sb-group">
             <button type="button" className={`sb-heading${holdsPage ? ' sb-heading--holds-page' : ''}`} aria-expanded={isOpen}
@@ -189,8 +181,8 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     });
 
     // Guided Pathways holds the method's layers, by axis: a chevron says so, and folds them like any group.
-    // It stays as the person left it; folded on a layer's page, the row is marked instead.
-    const pathwaysOpen = openGroups.includes(PATHWAYS_GROUP);
+    // Folded on a layer's page, the row is marked instead.
+    const pathwaysOpen = isGroupOpen(PATHWAYS_GROUP);
     const pathwaysHoldPage = !pathwaysOpen && activeView.type === 'pathway';
     // The chevron sits in the icon column, where every folding heading has its chevron. The row keeps that shape while
     // the method is still being read: a note stands in for the layers until they come.

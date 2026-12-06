@@ -364,9 +364,8 @@ describe('the guided layer workspace', () => {
         expect(answer.steps[0].state).toBe('open');
     });
     it('switches layers from the sidebar and offers import and existing input elements on an empty row', async () => {
-        // The person has opened the sidebar and its groups; with nothing saved both start closed.
-        localStorage.setItem('memo:navigation-open', 'true');
-        useModelStore.setState({ openGroups: ['guided-pathways', 'architecture', 'assurance'] });
+        // The person has opened the method's groups during this visit.
+        useModelStore.setState({ groupFolds: { 'guided-pathways': true, architecture: true, assurance: true } });
         await render();
         // The layer's guidance stands beside the page, so the menu is put away to its strip: ☰ opens it over the page.
         expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();

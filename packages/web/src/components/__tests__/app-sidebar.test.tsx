@@ -12,7 +12,7 @@ import { NAV_ENTRIES } from '../../navigation/nav-sections';
 import { setUserFeatures } from '../../config/feature-flags';
 import type { GuideResult } from '../../lib/guide-view';
 
-// The sidebar saves whether it is open in localStorage, which this test environment lacks.
+// Pages and features read localStorage, which this test environment lacks.
 const saved = new Map<string, string>();
 vi.stubGlobal('localStorage', {
     getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => { saved.set(key, String(value)); },
@@ -37,9 +37,12 @@ let container: HTMLElement;
 let root: Root;
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
 function Location() { const location = useLocation(); return <span data-testid="location">{location.pathname}{location.search}</span>; }
-const render = async () => {
+/** Draws the sidebar; it always starts as the strip, so `open` (the default) presses ☰ as the person would. */
+const render = async ({ open = true } = {}) => {
     container = document.createElement('div'); document.body.append(container); root = createRoot(container);
     act(() => root.render(<MemoryRouter initialEntries={['/']}><Location /><AppSidebar /></MemoryRouter>)); await settle();
+    if (open) act(() => (container.querySelector('[aria-label="Show the menu"]') as HTMLButtonElement).click());
+    await settle();
 };
 const sidebar = () => container.querySelector('[data-testid="app-sidebar"]')!;
 const buttons = (text: string) => [...sidebar().querySelectorAll('button')].filter(button => button.textContent?.replace(/[▾▸]/g, '').trim() === text);
@@ -53,19 +56,16 @@ const showMenu = async () => { act(() => (container.querySelector('[aria-label="
 const ALL_OPEN = ['guided-pathways', 'architecture', 'assurance', 'model', 'views', 'advanced', 'settings', 'guide'];
 
 beforeEach(() => {
-    // The sidebar starts collapsed; these tests look inside it, so the person has opened it.
-    localStorage.setItem('memo:navigation-open', 'true');
     window.__MEMO_FLAGS__ = { experimental: true };
     setUserFeatures([]);
-    useModelStore.setState({ guide: guide(), activeView: { type: 'dashboard' }, activeMode: 'dashboard', hiddenMethodLayers: [], openGroups: ALL_OPEN, preferencesLoaded: true, features: [] });
+    useModelStore.setState({ guide: guide(), activeView: { type: 'dashboard' }, activeMode: 'dashboard', hiddenMethodLayers: [], groupFolds: Object.fromEntries(ALL_OPEN.map(key => [key, true])), preferencesLoaded: true, features: [] });
     vi.mocked(sendUserPreferencesSave).mockClear();
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('the sidebar', () => {
-    it('starts collapsed when nothing is saved: the page gets the room', async () => {
-        localStorage.removeItem('memo:navigation-open');
-        await render();
+    it('always starts as the strip: whether the menu is open is not saved', async () => {
+        await render({ open: false });
         expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();
         expect(container.querySelector('[data-testid="app-sidebar-rail"]')).not.toBeNull();
     });
@@ -89,8 +89,7 @@ describe('the sidebar', () => {
     });
 
     it('leaves a strip of icons when put away: each opens its page, ☰ shows the whole menu', async () => {
-        localStorage.removeItem('memo:navigation-open');
-        await render();
+        await render({ open: false });
         const rail = () => container.querySelector('[data-testid="app-sidebar-rail"]')!;
         const labels = [...rail().querySelectorAll('.sb-rail-btn')].map(button => button.getAttribute('aria-label'));
         expect(labels).toEqual(expect.arrayContaining(['Show the menu', 'Dashboard', 'Architecture', 'Assurance', 'Viewpoints', 'Settings', 'Help']));
@@ -103,8 +102,8 @@ describe('the sidebar', () => {
         expect(container.querySelector('[data-testid="app-sidebar-rail"]')).toBeNull();
     });
 
-    it('opens nothing on its own: with nothing saved, every group is folded', async () => {
-        act(() => useModelStore.setState({ openGroups: [] }));
+    it('opens nothing on its own: every group starts folded, and nothing is saved', async () => {
+        act(() => useModelStore.setState({ groupFolds: {} }));
         await render();
         const headings = [...sidebar().querySelectorAll('.sb-heading')];
         expect(headings.length).toBeGreaterThan(0);
@@ -151,15 +150,15 @@ describe('the sidebar', () => {
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerFunctional' });
     });
 
-    it('folds a group and saves the fold for this person, and leaves it folded when its page opens, marking the heading', async () => {
+    it('folds a group for this visit without saving it, and a group folded by hand stays folded on its page, marking the heading', async () => {
         await render(); await click('Assurance');
         expect(buttons('Usability')).toHaveLength(0);
-        expect(useModelStore.getState().openGroups).not.toContain('assurance');
-        expect(sendUserPreferencesSave).toHaveBeenLastCalledWith(expect.objectContaining({ openGroups: ALL_OPEN.filter(key => key !== 'assurance') }));
+        expect(useModelStore.getState().groupFolds.assurance).toBe(false);
+        expect(sendUserPreferencesSave).not.toHaveBeenCalled();
         await click('Assurance');
         expect(buttons('Usability')).toHaveLength(1);
-        act(() => useModelStore.setState({ openGroups: ALL_OPEN.filter(key => key !== 'architecture'), activeView: { type: 'pathway', layer: 'layerFunctional' } })); await settle();
-        // Nothing expands on its own: the group stays folded, and its heading says the open page is in it.
+        act(() => useModelStore.setState({ groupFolds: { ...useModelStore.getState().groupFolds, architecture: false }, activeView: { type: 'pathway', layer: 'layerFunctional' } })); await settle();
+        // Folded by hand, the group stays folded, and its heading says the open page is in it.
         expect(buttons('Functional')).toHaveLength(0);
         const heading = buttons('Architecture')[0];
         expect(heading.className).toContain('sb-heading--holds-page');
@@ -203,7 +202,7 @@ describe('the sidebar', () => {
         expect(toggle().getAttribute('aria-expanded')).toBe('true');
         act(() => toggle().click()); await settle();
         expect(sidebar().querySelector('.sb-nested')).toBeNull();
-        expect(useModelStore.getState().openGroups).not.toContain('guided-pathways');
+        expect(useModelStore.getState().groupFolds['guided-pathways']).toBe(false);
         // The row itself still opens the Guided Pathways page; only the chevron folds.
         expect(buttons('Guided Pathways')).toHaveLength(1);
         act(() => useModelStore.setState({ activeView: { type: 'pathway', layer: 'layerFunctional' } })); await settle();

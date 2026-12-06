@@ -73,8 +73,7 @@ its look is `app-sidebar.css`.
 - **The current page is marked one way**: the accent bar on the left and the active background
   (`aria-current="page"`).
 - **Nothing expands on its own.** A group, section or tree node opens only when the person opens it,
-  and stays as they left it (the groups opened are saved per person, so with nothing saved every
-  group starts folded). Opening a page, choosing an element,
+  and stays so for the visit; the menu's folds are not saved, so every group starts folded. Opening a page, choosing an element,
   following a link or loading the app never unfolds the sidebar or the explorer to reveal it, and
   never locks a group open. If the current page is inside a folded group, the group's heading shows it
   is there (the accent marking on the heading: `.sb-heading--holds-page`, `.sb-folding--holds-page`)
@@ -116,6 +115,9 @@ its look is `app-sidebar.css`.
   which opens the page and returns the menu to its strip, on every page. No row has its own click logic;
   a new kind of row goes through `navRow`. Headings and notes that only fold or show rows are not nav
   rows. The menu has one state, shown or put away; drawing it over the page is only how it looks.
+- **The menu keeps only which layers it shows.** Hiding a method layer is the one menu choice saved for a
+  person (memo.user.yaml). How the menu behaves is not a setting: it always starts as the strip with its
+  groups folded, and a group opened by hand stays open for the visit.
 - **☰ belongs to the menu, not the top bar.** It tops the strip and opens the menu; in the same place
   it heads the open menu as a "Menu" row that puts it away. One button, one spot, opens and closes.
 - **The brand is on the left of the top bar:** the logo and name (both go home), then the version
