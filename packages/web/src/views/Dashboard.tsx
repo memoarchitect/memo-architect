@@ -21,6 +21,7 @@ import { computeExplorerGroupTree, explorerRowCounts } from '../components/Explo
 import { useOpenDomain } from '../lib/open-domain';
 import { NAV_ENTRIES, NAV_SECTIONS } from '../navigation/nav-sections';
 import { useNavigation } from '../navigation/use-navigation';
+import { Donut } from '../components/ui/Donut';
 import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
 import * as elementColors from '../lib/element-colors';
 
@@ -139,12 +140,17 @@ function computeDashboardStats(
 
 type StatTone = 'good' | 'warn' | 'bad';
 
-function StatCard({ label, value, tone, subtitle, onClick }: {
-    label: string; value: number | string; tone?: StatTone; subtitle?: string; onClick?: () => void;
+const TONE_COLOR: Record<StatTone, string> = { good: '#2DD4A8', warn: '#F5B041', bad: '#FF6B6B' };
+
+/** One number on the Home. A percentage is drawn as a donut, the app's one way to show a share. */
+function StatCard({ label, value, percent, tone, subtitle, onClick }: {
+    label: string; value?: number | string; percent?: number; tone?: StatTone; subtitle?: string; onClick?: () => void;
 }) {
     const className = tone ? `hd-stat hd-stat--${tone}` : 'hd-stat';
     const body = <>
-        <span className="hd-stat-value">{value}</span>
+        {percent !== undefined
+            ? <span className="hd-stat-value"><Donut percent={percent} label={label} color={tone ? TONE_COLOR[tone] : '#0B1E2D'} size={60} /></span>
+            : <span className="hd-stat-value">{value}</span>}
         <span className="hd-stat-label">{label}</span>
         {subtitle && <span className="hd-stat-note">{subtitle}</span>}
     </>;
@@ -244,7 +250,7 @@ function StatRow() {
         <div className="hd-stats">
             <StatCard label="Elements" value={stats.totalElements} />
             <StatCard label="Relationships" value={stats.totalRelationships} />
-            <StatCard label="Completeness" value={`${completenessPercent}%`}
+            <StatCard label="Completeness" percent={completenessPercent}
                 tone={completenessPercent >= 70 ? 'good' : completenessPercent >= 40 ? 'warn' : 'bad'} />
             <StatCard label="Violations" value={violationCount} tone={violationCount === 0 ? 'good' : 'bad'}
                 subtitle={violationCount === 0 ? 'All rules passing' : 'Open the problems'} onClick={violationCount ? toggleGapBar : undefined} />

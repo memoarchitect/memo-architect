@@ -1,0 +1,4 @@
+/* Donut: a percentage as a ring, the number in its middle. */
+.ui-donut { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.ui-donut svg { position: absolute; inset: 0; }
+.ui-donut-value { position: relative; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }

@@ -210,3 +210,7 @@ working in that file.
 | `ExplorerPanel.tsx` "Filter element types" and ~20 other `<details>` filters | hand-written filter markup | `FilterSection` |
 | `views/DiagramCanvas.tsx` (~5,700 lines), `components/ExplorerPanel.tsx` (~4,000 lines) | one component doing many jobs | split per [frontend-architecture.md](frontend-architecture.md) |
 | 8 count badges | different pills for the same thing | `ExplorerCountBadge` / `.sb-count` |
+
+### A percentage is a donut
+
+A share of a whole shown on its own (Completeness on the Home) is drawn with `components/ui/Donut.tsx`: a ring filled to the share, the number in its middle, coloured by the card's tone. Never a bare "96%" in a stat card, and never a page's own ring.
