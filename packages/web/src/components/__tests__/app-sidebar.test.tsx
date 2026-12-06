@@ -140,6 +140,9 @@ describe('the sidebar', () => {
         await click('Allocation');
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerFunctional', page: 'allocation' });
         expect(location()).toBe('/method/layerFunctional?page=allocation');
+        // Choosing a page puts the menu away to its strip; ☰ brings it back.
+        expect(sidebar()).toBeNull();
+        act(() => (container.querySelector('[aria-label="Show the menu"]') as HTMLButtonElement).click());
         await click('Functional tree');
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerFunctional' });
     });

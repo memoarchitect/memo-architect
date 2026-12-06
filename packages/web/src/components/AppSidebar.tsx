@@ -106,7 +106,12 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
         return () => { window.removeEventListener('click', close); window.removeEventListener('keydown', key); };
     }, [menu]);
 
-    const done = () => { if (narrow) setOverlay(false); };
+    // Choosing a page puts the menu away to its strip on every page, beside a panel or not: the menu is for
+    // getting somewhere, and the page is what is wanted once there (docs/design/ui-guidelines.md).
+    const done = () => {
+        if (narrow) { setOverlay(false); return; }
+        setOpen(false); writeOpen(false);
+    };
     const pick = (entry: NavEntry) => { openEntry(entry); done(); };
     const entries = (section: NavSectionId) => NAV_ENTRIES.filter(entry => entry.section === section && (!entry.feature || isFeatureEnabled(entry.feature)));
     if (!shown) return <SidebarRail entries={entries} isActive={isActiveEntry} onPick={entry => openEntry(entry)}
@@ -146,7 +151,8 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
         return <div key={layer.id} className="sb-layer">
             <button type="button" aria-current={isPage ? 'page' : undefined}
                 className={`sb-row${current && !isPage ? ' sb-row--open' : ''}${isHidden ? ' sb-row--hidden' : ''}`}
-                onClick={() => { openLayer(layer.name); done(); }}
+                // A layer with pages opens their list here, so the menu stays to pick one; one without is the page.
+                onClick={() => { openLayer(layer.name); if (layerPages(layer).length === 0) done(); }}
                 onContextMenu={event => { event.preventDefault(); openMenu(layer, isHidden, event.clientX, event.clientY); }}>
                 <span className="sb-label">{layer.label}</span>
             </button>

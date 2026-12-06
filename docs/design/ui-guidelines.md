@@ -111,6 +111,9 @@ its look is `app-sidebar.css`.
   data in an agreed shape (memo-tools `useCaseListView` for the Use Cases explorer, `operationalTree`
   for Guided Pathways' use-case tree). A component never filters, classifies, nests or names on its
   own; when it needs something new, add it to the model layer with a test and draw the result.
+- **Choosing a page puts the menu away.** On every page, with a side list or not, picking a page from
+  the menu returns it to its strip; ☰ brings it back. A Guided Pathways layer with pages is the one
+  exception: picking it opens its list of pages in the menu, and picking one of those puts the menu away.
 - **☰ belongs to the menu, not the top bar.** It tops the strip and opens the menu; in the same place
   it heads the open menu as a "Menu" row that puts it away. One button, one spot, opens and closes.
 - **The brand is on the left of the top bar:** the logo and name (both go home), then the version
