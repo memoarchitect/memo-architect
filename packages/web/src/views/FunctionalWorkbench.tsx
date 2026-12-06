@@ -1,5 +1,7 @@
 import { actionMembers, functionMembers } from '../lib/operational-presentation';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { ElementKindTag } from '../components/ElementKindIcon';
+import { elementColor } from '../lib/element-colors';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { ExplorerTextModeButton, explorerTextClass, useExplorerTextMode } from '../components/ExplorerTextMode';
 import { lazy, Suspense, useEffect, useMemo, useState, useRef, type CSSProperties, type FormEvent } from 'react';
@@ -194,7 +196,8 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
         const targets = allocations.get(id) ?? [];
         if (!targets.length) return <span className="fx-chip fx-chip--open">Not allocated</span>;
         const first = model.elements[targets[0]];
-        return <span className="fx-chip fx-chip--ok" title={targets.map(target => model.elements[target]?.name ?? target).join(', ')}>{readableId(first) || first?.name}{targets.length > 1 ? ` +${targets.length - 1}` : ''}</span>;
+        // In the target's kind colour, as the Model Explorer draws a system or a component.
+        return <ElementKindTag color={elementColor(first, model)} title={targets.map(target => model.elements[target]?.name ?? target).join(', ')}>{readableId(first) || first?.name}{targets.length > 1 ? ` +${targets.length - 1}` : ''}</ElementKindTag>;
     };
     // The explorer's own row (ExplorerTreeRow, with ExplorerElementIdentity), as every tree in Architect draws one:
     // the chevron folds, the row chooses, the allocation chip sits at its end.
@@ -212,7 +215,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
             <ExplorerTreeRow id={id} depth={depth} ariaLabel={element.name} title={element.name}
                 label={<ExplorerElementIdentity element={element} selected={selectedId === id} />}
                 hasChildren={!!children.length && id !== root?.id} expanded={open} selected={selectedId === id}
-                count={children.length || undefined} trailing={allocationChip(id)}
+                count={children.length || undefined} trailing={allocationChip(id)} color={elementColor(element, model)}
                 onToggle={toggle} onClick={() => { setSelectedId(id); setAdding(false); }} />
             {open && !!children.length && <div role="group">{children.map(child => treeRow(child.id, new Set([...ancestors, id]), depth + 1))}</div>}
         </div>;

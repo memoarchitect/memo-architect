@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { alertDialog } from './AppDialogs';
 import { confirmElementDelete } from './confirm-destructive';
 import { FONT } from '../styles/tokens';
+import { ElementKindIcon } from './ElementKindIcon';
 
 /** Shared explorer row used by hierarchical workspaces and Browser views. */
 export function ExplorerTreeRow({
     id, label, depth, hasChildren, expanded, selected, badge, badgeColor = '#0F766E', count, title, onClick, onDelete,
-    actions = [], ariaLabel, onToggle, trailing,
+    actions = [], ariaLabel, onToggle, trailing, color,
 }: {
     id: string;
     label: React.ReactNode;
@@ -31,6 +32,8 @@ export function ExplorerTreeRow({
     onToggle?: () => void;
     /** Shown at the row's end, after the count: a status chip, say. */
     trailing?: React.ReactNode;
+    /** The element's kind colour (lib/element-colors.ts): the row leads with the Model Explorer's icon in it. */
+    color?: string;
 }) {
     const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
     const menuRef = useRef<HTMLDivElement>(null);
@@ -91,6 +94,7 @@ export function ExplorerTreeRow({
             onMouseLeave={event => { event.currentTarget.style.background = selected ? '#2DD4A818' : 'transparent'; }}
         >
             {!onToggle && chevron}
+            {color && <ElementKindIcon color={color} />}
             {badge && <span style={{
                 minWidth: 27, height: 17, padding: '0 4px', borderRadius: 4, flexShrink: 0,
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',

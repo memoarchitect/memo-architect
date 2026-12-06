@@ -48,6 +48,7 @@ import { KindTag } from './ui/KindTag';
 import { ChevronIcon } from './ui/ChevronIcon';
 import { ExplorerFolderRow, FolderIcon } from './ExplorerFolderRow';
 import { ExplorerShell } from './ExplorerShell';
+import { ElementKindIcon } from './ElementKindIcon';
 import { SearchField, Segmented, ToolButton } from './ui/Controls';
 import { FilterEmpty, FilterRow, FilterSection } from './ui/FilterSection';
 import { kindExtensionTag } from '../lib/extensions';
@@ -77,16 +78,6 @@ function CollapseAllIcon() {
 
 // ─── Tree Icons ──────────────────────────────────────────────────────────────
 
-function ItemIcon({ color = COLOR.muted }: { color?: string }) {
-    return (
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-            <rect x="2" y="1.5" width="12" height="13" rx="1.5" fill={color} opacity="0.1" stroke={color} strokeWidth="1" />
-            <line x1="5" y1="5.5" x2="11" y2="5.5" stroke={color} strokeWidth="0.8" opacity="0.5" />
-            <line x1="5" y1="8" x2="11" y2="8" stroke={color} strokeWidth="0.8" opacity="0.5" />
-            <line x1="5" y1="10.5" x2="9" y2="10.5" stroke={color} strokeWidth="0.8" opacity="0.5" />
-        </svg>
-    );
-}
 
 // ─── Explorer Context Menu ───────────────────────────────────────────────────
 
@@ -866,7 +857,7 @@ export function RecursiveTree({
                                 onMouseEnter={e => { (e.currentTarget as HTMLInputElement).style.opacity = '1'; }}
                                 onMouseLeave={e => { (e.currentTarget as HTMLInputElement).style.opacity = isChecked ? '1' : '0'; }}
                             />
-                            <ItemIcon color={isUndefined ? '#F59E0B' : layerClr} />
+                            <ElementKindIcon color={isUndefined ? '#F59E0B' : layerClr} />
                             <ExplorerElementIdentity element={el} selected={isSelected} tint={node.isUsage ? USAGE_TINT : undefined} />
                             {shared.has(el.id) && (
                                 <span title="Held by more than one system" style={{ background: '#E0F2FE', color: '#0369A1', fontSize: '10px', fontWeight: 600, borderRadius: '9999px', padding: '0 6px', flexShrink: 0 }}>Shared</span>
@@ -3484,7 +3475,7 @@ function DhfExplorerContent() {
                                                         fontWeight: isActive ? 600 : 400, cursor: 'pointer', textAlign: 'left',
                                                     }}
                                                 >
-                                                    <ItemIcon color={category.color} />
+                                                    <ElementKindIcon color={category.color} />
                                                     <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                         {doc.id}
                                                     </span>
