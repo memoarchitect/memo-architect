@@ -36,7 +36,7 @@ export function FolderIcon({ open, color = COLOR.muted, pkg = false }: { open: b
  */
 export function ExplorerFolderRow({
     label, count, expanded, onToggle, onClick, onContextMenu, color = COLOR.muted, tint, pkg = false, tag, tools, countTitle, countColor,
-    heading = false, title, id, ariaLabel, testId,
+    heading = false, title, id, ariaLabel, testId, warning,
 }: {
     label: ReactNode; count: number; expanded: boolean; onToggle: () => void; onContextMenu?: (event: MouseEvent) => void;
     /** What choosing the row does, when it is more than folding (the chevron still folds). */
@@ -58,6 +58,8 @@ export function ExplorerFolderRow({
     id?: string;
     ariaLabel?: string;
     testId?: string;
+    /** A warning mark at the end, with what it means (ExplorerTreeRow `warning`). */
+    warning?: string;
 }) {
     return (
         <ExplorerTreeRow
@@ -78,6 +80,7 @@ export function ExplorerFolderRow({
             countColor={countColor ?? (heading ? color : COLOR.muted)}
             countTitle={countTitle}
             tools={tools}
+            warning={warning}
             labelStyle={heading
                 ? { color: COLOR.primary, fontSize: FONT.explorer.group, fontWeight: 600 }
                 : { color: tint ?? COLOR.secondary, fontSize: FONT.explorer.kind, fontWeight: 500, fontStyle: tint ? 'italic' : 'normal' }}

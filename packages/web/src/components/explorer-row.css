@@ -16,7 +16,9 @@
 .ex-row-menuitem { width: 100%; border: 0; padding: 8px 12px; text-align: left; cursor: pointer; background: #FFFFFF; color: #374151; font-size: 12px; font-weight: 600; }
 .ex-row-menuitem:hover { background: #F5F7F9; }
 .ex-row-menuitem--danger { color: #DC2626; }
-.ex-row-tools { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; padding-right: 4px; }
+/* Hidden tools take no room, so the label keeps the row's width until the row is pointed at. */
+.ex-row-tools { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; max-width: 0; overflow: hidden; transition: max-width 150ms; }
+.ex-row-tools:has(> .ex-row-keep), .ex-row:hover .ex-row-tools, .ex-row:focus-within .ex-row-tools { max-width: 10rem; padding-right: 4px; }
 .ex-row-tools > * { opacity: 0; transition: opacity 120ms; }
 .ex-row-tools > .ex-row-keep, .ex-row:hover .ex-row-tools > *, .ex-row:focus-within .ex-row-tools > * { opacity: 1; }
 .ex-row-tool { border: none; background: none; cursor: pointer; color: #6B7280; font-size: 12px; padding: 0 3px; line-height: 1; }

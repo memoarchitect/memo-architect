@@ -45,7 +45,6 @@ import { viewToPath } from '../view-routes';
 import { useWorkspaceModel, useScopedValidation } from '../store/scoped-model';
 import { ExplorerTechnologyFilter } from './ExplorerTechnologyFilter';
 import { KindTag } from './ui/KindTag';
-import { ChevronIcon } from './ui/ChevronIcon';
 import { ExplorerFolderRow, FolderIcon } from './ExplorerFolderRow';
 import { ExplorerShell, NewButton } from './ExplorerShell';
 import { ElementKindIcon } from './ElementKindIcon';
@@ -62,8 +61,6 @@ const ScenarioExplorer = lazy(() => import('../views/ScenarioEditor').then(modul
 
 // ─── SVG Chevron Icons ───────────────────────────────────────────────────────
 
-export { ChevronIcon } from './ui/ChevronIcon';
-export { FolderIcon } from './ExplorerFolderRow';
 
 /** The domain control's value for every domain. */
 const ALL_DOMAINS = '*';
@@ -2087,42 +2084,19 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                         <ExpandScopeContext.Provider key={group.id} value={group.id.startsWith('mode:') ? group.id : ''}>
                         <div className="mb-0.5">
                             {/* ── Group header (folder-like) ── */}
-                            {!soleDomain && <div
-                                className="flex items-center gap-1.5 px-2 py-1.5 cursor-pointer select-none"
-                                style={{
-                                    margin: '0 4px', borderRadius: '4px',
-                                    ...(isUndefinedGroup ? { background: '#FFF3CD' } : {}),
-                                }}
-                                onMouseEnter={e => e.currentTarget.style.background = isUndefinedGroup ? '#FDE68A' : '#F0F0ED'}
-                                onMouseLeave={e => e.currentTarget.style.background = isUndefinedGroup ? '#FFF3CD' : 'transparent'}
-                                onClick={() => toggleExpand(groupKey)}
-                                onContextMenu={e => onContextMenu(e, 'group', groupKey)}
-                            >
-                                <ChevronIcon expanded={isExpanded} size={14} color={group.color} />
-                                {isUndefinedGroup
-                                    ? <span style={{ fontSize: '14px', lineHeight: 1, flexShrink: 0 }}>⚠</span>
-                                    : <FolderIcon open={isExpanded} color={group.color} />
-                                }
-                                <span
-                                    className="font-semibold flex-1 truncate"
-                                    style={{ color: isUndefinedGroup ? '#92400E' : COLOR.primary, fontSize: FONT.explorer.group }}
-                                >
-                                    {group.label}
-                                </span>
-                                <span
-                                    className="px-1.5 py-0.5 rounded-full"
-                                    style={{
-                                        background: group.color + '25',
-                                        color: group.color,
-                                        fontSize: FONT.explorer.count,
-                                        fontWeight: 600,
-                                        minWidth: '20px',
-                                        textAlign: 'center',
-                                    }}
-                                >
-                                    {totalCount}
-                                </span>
-                            </div>}
+                            {!soleDomain && (
+                                <ExplorerFolderRow
+                                    id={groupKey}
+                                    heading
+                                    label={group.label}
+                                    color={isUndefinedGroup ? '#F59E0B' : group.color}
+                                    count={totalCount}
+                                    expanded={isExpanded}
+                                    onToggle={() => toggleExpand(groupKey)}
+                                    onContextMenu={e => onContextMenu(e, 'group', groupKey)}
+                                    warning={isUndefinedGroup ? 'Elements whose kind no ontology defines' : undefined}
+                                />
+                            )}
 
                             {/* ── Kind folders (shared by root kinds and sub-groups) ── */}
                             {(() => {
@@ -2154,37 +2128,31 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                                         onDragOver={e => handleDragOver(e, kind)}
                                         onDrop={e => handleDrop(e, '', kind)}
                                     >
-                                        <div
-                                            className="group flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none"
-                                            style={{ borderRadius: '4px', margin: '0 4px' }}
-                                            onMouseEnter={e => e.currentTarget.style.background = '#F0F0ED'}
-                                            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                                            onClick={() => toggleExpand(kindKey)}
+                                        <ExplorerFolderRow
+                                            id={kindKey}
+                                            label={kindFolderLabel(kind, model?.registries?.kinds ?? [])}
+                                            tag={<KindTag extension={kindExtensionTag(kind, model?.registries?.kinds ?? [])} />}
+                                            color={layerColor}
+                                            tint={isUndefinedGroup ? '#B45309' : undefined}
+                                            count={kindElementIds.length}
+                                            countColor={layerColor}
+                                            countTitle={`${kindElementIds.length} ${kindElementIds.length === 1 ? 'element' : 'elements'}`}
+                                            expanded={isKindExpanded}
+                                            onToggle={() => toggleExpand(kindKey)}
                                             onContextMenu={e => onContextMenu(e, 'kind', kindKey, kind)}
-                                        >
-                                            <ChevronIcon expanded={isKindExpanded} size={12} color={COLOR.muted} />
-                                            <FolderIcon open={isKindExpanded} color={layerColor} />
-                                            <span
-                                                className="font-medium flex-1 truncate"
-                                                style={{ color: isUndefinedGroup ? '#B45309' : COLOR.secondary, fontSize: FONT.explorer.kind }}
-                                            >
-                                                {kindFolderLabel(kind, model?.registries?.kinds ?? [])}
-                                                <KindTag extension={kindExtensionTag(kind, model?.registries?.kinds ?? [])} />
-                                                {isUndefinedGroup && <span style={{ color: '#F59E0B', marginLeft: '4px' }}>·</span>}
-                                            </span>
-                                            {/* Context actions expand to the left on hover; the count stays aligned right. */}
-                                            <div className="flex max-w-0 items-center gap-1 overflow-hidden opacity-0 invisible pointer-events-none transition-all duration-150 group-hover:max-w-[4.5rem] group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto">
+                                            tools={<>
                                                 <button
-                                                    onClick={e => { e.stopPropagation(); selectAllElements(kindElementIds); }}
+                                                    type="button"
+                                                    className="ex-row-tool"
+                                                    onClick={() => selectAllElements(kindElementIds)}
                                                     title="Select all elements of this type"
                                                     aria-label="Select all elements of this type"
-                                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-slate-100"
-                                                    style={{ color: COLOR.faint, fontSize: '17px' }}
                                                 >☑</button>
                                                 {hasOntologyKind && isFeatureEnabled('ontology') && (
                                                     <button
-                                                        onClick={e => {
-                                                            e.stopPropagation();
+                                                        type="button"
+                                                        className="ex-row-tool"
+                                                        onClick={() => {
                                                             for (const pkg of availableOntologies) {
                                                                 for (const layer of pkg.layers) {
                                                                     if (layer.kinds.some(k => k.name === kind)) {
@@ -2199,17 +2167,10 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                                                         }}
                                                         title="View type in Ontology"
                                                         aria-label="View type in Ontology"
-                                                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-slate-100"
-                                                        style={{ color: COLOR.faint, fontSize: '17px' }}
                                                     >⬡</button>
                                                 )}
-                                            </div>
-                                            <ExplorerCountBadge
-                                                count={kindElementIds.length}
-                                                color={layerColor}
-                                                title={`${kindElementIds.length} ${kindElementIds.length === 1 ? 'element' : 'elements'}`}
-                                            />
-                                        </div>
+                                            </>}
+                                        />
 
                                         {/* ── Recursive Tree Content ── */}
                                         {isKindExpanded && (
@@ -2300,35 +2261,15 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                                 return (
                                     <div key={sub.id} style={{ marginLeft: '16px' }}>
                                         {/* ── Namespace sub-group header (e.g. Risk within Architecture) ── */}
-                                        <div
-                                            className="flex items-center gap-1.5 px-2 py-1 cursor-pointer select-none"
-                                            style={{ borderRadius: '4px', margin: '0 4px' }}
-                                            onMouseEnter={e => e.currentTarget.style.background = '#F0F0ED'}
-                                            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                                            onClick={() => toggleExpand(subKey)}
-                                        >
-                                            <ChevronIcon expanded={isSubExpanded} size={13} color={sub.color} />
-                                            <FolderIcon open={isSubExpanded} color={sub.color} />
-                                            <span
-                                                className="font-semibold flex-1 truncate"
-                                                style={{ color: COLOR.primary, fontSize: FONT.explorer.kind }}
-                                            >
-                                                {sub.label}
-                                            </span>
-                                            <span
-                                                className="px-1.5 py-0.5 rounded-full"
-                                                style={{
-                                                    background: sub.color + '25',
-                                                    color: sub.color,
-                                                    fontSize: FONT.explorer.count,
-                                                    fontWeight: 600,
-                                                    minWidth: '20px',
-                                                    textAlign: 'center',
-                                                }}
-                                            >
-                                                {subCount}
-                                            </span>
-                                        </div>
+                                        <ExplorerFolderRow
+                                            id={subKey}
+                                            heading
+                                            label={sub.label}
+                                            color={sub.color}
+                                            count={subCount}
+                                            expanded={isSubExpanded}
+                                            onToggle={() => toggleExpand(subKey)}
+                                        />
                                         {isSubExpanded && renderLayerTree(sub)}
                                     </div>
                                 );

@@ -146,6 +146,18 @@ its look is `app-sidebar.css`.
 - **A kind that comes from an extension carries its tag** (`ROS node  ROS 2`), in faint text after
   the name, with a title saying what it is.
 
+### One explorer row
+
+Every list on the left (models, views, documents, use cases, matrices, interfaces, notebooks, the
+Guided Pathways system picker and a layer's viewpoints) stands in `ExplorerShell` and is drawn by the
+same pieces: `ExplorerTreeRow` for a row, `ExplorerFolderRow` for a folder or group heading,
+`ExplorerActionRow` for "+ New …" and `ExplorerCaption` for a caption. A page customises them through
+their props (`icon`, `badge`, `tag`, `trailing`, `tools` for the buttons shown on hover, `labelStyle`);
+it never draws its own row with a chevron, a folder icon or `role="treeitem"`. A new need is a new prop
+on the shared piece, or rarely a component built on it, never a copy. `explorer-one-row.test.ts` fails
+on a hand-made row; the few controls that fold but are not lists (property sections, the palette) are
+listed there with the reason.
+
 ## Choosing a system
 
 - **Systems are listed as the model holds them**: a system of systems with its constituent systems indented

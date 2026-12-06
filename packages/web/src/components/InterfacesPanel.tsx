@@ -8,10 +8,11 @@
 import type { DashboardScope } from '@memoarchitect/tools/browser';
 import { SCOPE_LABEL } from '../dashboard/dashboards';
 import type { SavedInterfaces } from '../lib/interfaces-page';
-import { ExplorerCountBadge } from './ExplorerCountBadge';
+import { useState } from 'react';
+import { ExplorerTreeRow } from './ExplorerTreeRow';
+import { ExplorerFolderRow } from './ExplorerFolderRow';
 import { ExplorerShell, NewButton } from './ExplorerShell';
 import { usePlaceName } from '../navigation/place-name';
-import { FolderIcon } from './ExplorerPanel';
 import { COLOR, FONT } from '../styles/tokens';
 
 const SCOPES: DashboardScope[] = ['shared', 'user'];
@@ -24,13 +25,14 @@ export function InterfacesPanel({ saved, selected, onSelect, onNew }: {
     onNew: () => void;
 }) {
     const place = usePlaceName('Interfaces');
+    const [folded, setFolded] = useState<Set<DashboardScope>>(new Set());
     return (
         <ExplorerShell
             title={place}
             label="Interface pages"
             actions={<NewButton label="New interface page" onClick={onNew} title="Choose a new pair of parts" />}
         >
-            <div style={{ overflow: 'auto', flex: 1, padding: '4px 0' }}>
+            <div role="tree" aria-label="Saved interface pages" style={{ overflow: 'auto', flex: 1, padding: '4px 0' }}>
                 {saved.length === 0 && (
                     <div style={{ padding: '10px 12px', fontSize: FONT.xs, color: COLOR.faint }}>
                         Nothing saved yet. Choose two parts and use Save to keep the pair as a markdown page.
@@ -41,25 +43,32 @@ export function InterfacesPanel({ saved, selected, onSelect, onNew }: {
                     if (pages.length === 0) return null;
                     return (
                         <div key={scope}>
-                            <div className="flex items-center gap-1 px-3 py-1" style={{ fontSize: FONT.sm, fontWeight: 600, color: COLOR.secondary }}>
-                                <FolderIcon open />
-                                <span style={{ flex: 1 }}>{SCOPE_LABEL[scope]}</span>
-                                <ExplorerCountBadge count={pages.length} color={COLOR.muted} />
-                            </div>
-                            {pages.map(page => {
-                                const on = page.a === selected.a && page.b === selected.b;
-                                return (
-                                    <button
-                                        key={page.dashboard.id} type="button" onClick={() => onSelect(page)} title={page.dashboard.path}
-                                        style={{
-                                            display: 'block', width: '100%', textAlign: 'left', padding: '5px 12px 5px 34px', border: 'none', cursor: 'pointer',
-                                            fontSize: FONT.sm, background: on ? COLOR.surfaceAlt : 'transparent', color: COLOR.primary, fontWeight: on ? 600 : 400,
-                                        }}
-                                    >
-                                        {page.dashboard.title}
-                                    </button>
-                                );
-                            })}
+                            <ExplorerFolderRow
+                                id={`scope:${scope}`}
+                                heading
+                                label={SCOPE_LABEL[scope]}
+                                count={pages.length}
+                                countColor={COLOR.muted}
+                                expanded={!folded.has(scope)}
+                                onToggle={() => setFolded(current => {
+                                    const next = new Set(current);
+                                    if (!next.delete(scope)) next.add(scope);
+                                    return next;
+                                })}
+                            />
+                            {!folded.has(scope) && pages.map(page => (
+                                <ExplorerTreeRow
+                                    key={page.dashboard.id}
+                                    id={page.dashboard.id}
+                                    label={page.dashboard.title}
+                                    title={page.dashboard.path}
+                                    depth={1}
+                                    hasChildren={false}
+                                    expanded={false}
+                                    selected={page.a === selected.a && page.b === selected.b}
+                                    onClick={() => onSelect(page)}
+                                />
+                            ))}
                         </div>
                     );
                 })}

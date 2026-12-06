@@ -8,7 +8,10 @@ import {
     type JupyterConnection,
 } from '../analysis/jupyter-client';
 import { ExplorerShell, NewButton } from '../components/ExplorerShell';
+import { ExplorerActionRow, ExplorerCaption, ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
 import { usePlaceName } from '../navigation/place-name';
+import { COLOR, FONT } from '../styles/tokens';
 
 type Folder = { id: string; name: string };
 type StarterTemplate = 'custom' | 'part-inventory' | 'requirements-review' | 'ownership-tree' | 'sysml-part-api';
@@ -252,28 +255,51 @@ export function AnalysisWorkspace() {
             <ExplorerShell title={place} label="Jupyter notebooks" actions={<NewButton label="New folder" onClick={addFolder} />}>
                 <div style={{ padding: '0 16px 16px' }}>
                 <div style={{ fontSize: 12, color: '#71889A', margin: '0 0 14px' }}>{jupyterIsManaged() ? (liveError ? 'JupyterLab unavailable' : connection ? 'JupyterLab running' : 'Starting JupyterLab…') : 'Python analysis workspace'}</div>
-                <div style={{ marginBottom: 14 }}>
-                    {library.folders.map(folder => (
-                        <button key={folder.id} onClick={() => setSelectedFolder(folder.id)} style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', borderRadius: 6, padding: '8px 10px', cursor: 'pointer', background: selectedFolder === folder.id ? '#E2F7F0' : 'transparent', color: '#1B3A4B', fontWeight: selectedFolder === folder.id ? 700 : 500 }}>
-                            ▾ &nbsp;{folder.name}
-                        </button>
-                    ))}
-                </div>
-                <button onClick={() => addNotebook()} style={{ ...buttonStyle, width: '100%', marginBottom: 12 }}>+ New notebook</button>
-                <div style={{ borderTop: '1px solid #E3ECEF', margin: '4px 0 10px', paddingTop: 12 }}>
-                    <div style={{ color: '#71889A', fontSize: 10, fontWeight: 700, letterSpacing: '.07em', margin: '0 0 7px 10px' }}>Starter examples</div>
+                <div role="tree" aria-label="Notebook folders" style={{ margin: '0 -16px 14px' }}>
+                    {library.folders.map(folder => {
+                        const open = selectedFolder === folder.id;
+                        return (
+                            <div key={folder.id}>
+                                <ExplorerFolderRow
+                                    id={folder.id}
+                                    label={folder.name}
+                                    count={library.notebooks.filter(notebook => notebook.folderId === folder.id).length}
+                                    expanded={open}
+                                    onToggle={() => setSelectedFolder(folder.id)}
+                                />
+                                {open && visibleNotebooks.map(notebook => (
+                                    <ExplorerTreeRow
+                                        key={notebook.id}
+                                        id={notebook.id}
+                                        label={notebook.title}
+                                        depth={1}
+                                        hasChildren={false}
+                                        expanded={false}
+                                        selected={selectedNotebookId === notebook.id}
+                                        onClick={() => setSelectedNotebookId(notebook.id)}
+                                    />
+                                ))}
+                                {open && visibleNotebooks.length === 0 && <div style={{ color: COLOR.faint, fontSize: FONT.xs, padding: '4px 8px 4px 40px' }}>No notebooks in this folder yet.</div>}
+                                {open && <ExplorerActionRow label="New notebook" depth={1} onClick={() => addNotebook()} />}
+                            </div>
+                        );
+                    })}
+                    <ExplorerCaption label="Starter examples" />
                     {STARTERS.map(starter => (
-                        <button key={starter.template} onClick={() => addNotebook(starter.template, starter.title, false)} title={starter.description} style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', borderRadius: 6, padding: '8px 10px', cursor: 'pointer', background: 'transparent', color: '#244D63', fontSize: 12 }}>
-                            <span style={{ color: '#2D8D70', marginRight: 7 }}>{starter.icon}</span>{starter.title}
-                        </button>
+                        <ExplorerTreeRow
+                            key={starter.template}
+                            id={`starter:${starter.template}`}
+                            label={starter.title}
+                            title={starter.description}
+                            depth={0}
+                            hasChildren={false}
+                            expanded={false}
+                            selected={false}
+                            icon={<span aria-hidden="true" style={{ color: COLOR.accentDark, width: 14, textAlign: 'center' }}>{starter.icon}</span>}
+                            onClick={() => addNotebook(starter.template, starter.title, false)}
+                        />
                     ))}
                 </div>
-                {visibleNotebooks.map(notebook => (
-                    <button key={notebook.id} onClick={() => setSelectedNotebookId(notebook.id)} style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', borderRadius: 6, padding: '9px 10px', cursor: 'pointer', background: selectedNotebookId === notebook.id ? '#EEF7FB' : 'transparent', color: '#244D63', fontSize: 13 }}>
-                        ◫ &nbsp;{notebook.title}
-                    </button>
-                ))}
-                {visibleNotebooks.length === 0 && <div style={{ color: '#8AA0AE', fontSize: 12, lineHeight: 1.5, padding: '8px 10px' }}>No notebooks in this folder yet.</div>}
                 </div>
             </ExplorerShell>
 

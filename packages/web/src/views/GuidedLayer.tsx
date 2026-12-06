@@ -31,6 +31,8 @@ import { DiagramDisplayScope } from '../diagram/display-scope';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { useSystemChoices } from '../store/system-choices';
 import { useSidePanel } from '../components/side-panel';
+import { ExplorerActionRow, ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
 
 const DiagramCanvas = lazy(() => import('./DiagramCanvas').then(module => ({ default: module.DiagramCanvas })));
 const DiagramEditor = lazy(() => import('./DiagramEditor').then(module => ({ default: module.DiagramEditor })));
@@ -424,12 +426,42 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 </section>}
             </div>
             {viewpointsOpen && <aside aria-label="Viewpoints in this layer" style={{ ...panel, width: 230, borderLeft: `1px solid ${COLOR.border}` }}><div role="tablist" aria-label="Layer browser"><button role="tab" aria-selected={browserTab === 'elements'} style={button} onClick={() => setBrowserTab('elements')}>Elements ({layerElements.length})</button><button role="tab" aria-selected={browserTab === 'views'} style={button} onClick={() => setBrowserTab('views')}>Viewpoints</button></div>
-                {browserTab === 'elements' ? <LayerElementBrowser model={model} elements={layerElements} workspace={workspace} scopeLabel={chosen?.name ?? 'Whole model'} layerLabel={row.label} rootId={admitsSystemFunctions ? functionRoot?.id : undefined} shared={functionScope?.shared} context={functionScope?.context} unassigned={functionScope?.unassigned} canWrite={canWrite} kindLabel={kindLabel} onElement={openElement} /> : <><h2 style={{ fontSize: FONT.md, margin: '14px 0' }}>Viewpoints in this layer</h2>{row.viewpoints.filter(viewpoint => viewpoint.viewKind || views.some(view => view.viewpoint.id === viewpoint.id)).map(viewpoint => <section key={viewpoint.id} style={{ padding: '12px 8px', borderRadius: 6, background: viewpoint.name === step?.guideViewpoint ? '#eef8f5' : 'transparent', borderBottom: `1px solid ${COLOR.border}` }}>
-                <h3 style={{ fontSize: FONT.sm, margin: 0 }}>{viewpoint.label}</h3><p style={{ fontSize: FONT.xs, color: COLOR.muted, margin: '4px 0' }}>{viewpoint.viewKind ? `${words(viewpoint.viewKind)} view` : 'Existing authored views'}</p>{views.filter(view => view.viewpoint.id === viewpoint.id).map(({ diagram }) => <button type="button" key={diagram.id} style={{ ...link, display: 'block', fontWeight: diagram.id === openView?.diagram.id ? 700 : 400 }} onClick={() => goToRow(layer, diagram.id)}>{diagram.name}</button>)}<div style={{ marginTop: 8 }}>{newViewButton(viewpoint)}</div>
-            </section>)}</>}</aside>}
+                {browserTab === 'elements' ? <LayerElementBrowser model={model} elements={layerElements} workspace={workspace} scopeLabel={chosen?.name ?? 'Whole model'} layerLabel={row.label} rootId={admitsSystemFunctions ? functionRoot?.id : undefined} shared={functionScope?.shared} context={functionScope?.context} unassigned={functionScope?.unassigned} canWrite={canWrite} kindLabel={kindLabel} onElement={openElement} /> : <LayerViewpointList viewpoints={row.viewpoints.filter(viewpoint => viewpoint.viewKind || views.some(view => view.viewpoint.id === viewpoint.id))}
+                    views={views} openId={openView?.diagram.id} guideViewpoint={step?.guideViewpoint} creating={creating}
+                    onOpen={diagramId => goToRow(layer, diagramId)} onNew={canWrite ? viewpoint => void newView(viewpoint) : undefined} />}</aside>}
         </div>}
         {linkFrom && model?.elements[linkFrom] && model.registries && <AddRelationshipDialog element={model.elements[linkFrom]} model={model} registries={model.registries} diagramId={openView?.diagram.id} onCancel={() => setLinkFrom(null)} onConfirm={request => createRelationship({ ...request, selectedElementId: linkFrom, diagramId: openView?.diagram.id })} />}
     </main>;
+}
+
+/** The layer's viewpoints as explorer folders, each holding its views and, where it can make one, a New view row. */
+function LayerViewpointList({ viewpoints, views, openId, guideViewpoint, creating, onOpen, onNew }: {
+    viewpoints: readonly Viewpoint[];
+    views: readonly { viewpoint: { id: string }; diagram: { id: string; name: string } }[];
+    openId?: string;
+    /** The viewpoint the current step works in, tagged so it is easy to find. */
+    guideViewpoint?: string;
+    creating: boolean;
+    onOpen: (diagramId: string) => void;
+    onNew?: (viewpoint: Viewpoint) => void;
+}) {
+    const [folded, setFolded] = useState<Set<string>>(new Set());
+    const fold = (id: string) => setFolded(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; });
+    return <div role="tree" aria-label="Viewpoints" style={{ margin: '8px -12px 0' }}>
+        {viewpoints.map(viewpoint => {
+            const mine = views.filter(view => view.viewpoint.id === viewpoint.id);
+            const open = !folded.has(viewpoint.id);
+            return <div key={viewpoint.id}>
+                <ExplorerFolderRow id={viewpoint.id} heading label={viewpoint.label} count={mine.length} expanded={open} onToggle={() => fold(viewpoint.id)}
+                    title={viewpoint.viewKind ? `${words(viewpoint.viewKind)} view` : 'Existing authored views'}
+                    tag={viewpoint.name === guideViewpoint ? <span style={{ marginLeft: 6, fontSize: FONT.xs, fontWeight: 500, color: COLOR.accentDark }}>this step</span> : undefined} />
+                {open && mine.map(({ diagram }) => <ExplorerTreeRow key={diagram.id} id={diagram.id} label={diagram.name} depth={1} hasChildren={false} expanded={false}
+                    selected={diagram.id === openId} onClick={() => onOpen(diagram.id)} />)}
+                {open && onNew && viewpoint.viewKind && <ExplorerActionRow depth={1} label={creating ? 'Creating view…' : `New ${viewpoint.label.toLowerCase()} view`}
+                    onClick={() => { if (!creating) onNew(viewpoint); }} />}
+            </div>;
+        })}
+    </div>;
 }
 
 function StepLinks({ step, steps, elementName, onElement, onLink }: { step: GuideStepStatus; steps: GuideStepStatus[]; elementName: (id: string) => string; onElement: (id: string) => void; onLink?: (id: string) => void }) {

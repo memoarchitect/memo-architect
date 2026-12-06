@@ -18,8 +18,8 @@ import type { DiagramDTO, MatrixDefinitionDTO } from '@memoarchitect/tools/brows
 import { MATRIX_VIEW_DEFINITIONS, groupBySystem, type MatrixScreen } from '../lib/matrix-views';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
-import { ChevronIcon } from './ExplorerPanel';
-import { ExplorerCountBadge } from './ExplorerCountBadge';
+import { ExplorerTreeRow } from './ExplorerTreeRow';
+import { ExplorerFolderRow } from './ExplorerFolderRow';
 import { ExplorerShell, NewButton } from './ExplorerShell';
 import { usePlaceName } from '../navigation/place-name';
 import { confirmViewDelete } from './confirm-destructive';
@@ -43,11 +43,6 @@ interface Props {
 
 const lastSegment = (qualifiedName: string) => qualifiedName.split('::').pop() ?? qualifiedName;
 
-const iconButton: React.CSSProperties = {
-    border: 'none', background: 'transparent', cursor: 'pointer', padding: '0 3px',
-    fontSize: FONT.xs, color: COLOR.muted, lineHeight: 1,
-};
-
 export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, onSelect, onNew }: Props) {
     const viewDefinition = MATRIX_VIEW_DEFINITIONS[screen];
     const place = usePlaceName(title);
@@ -62,7 +57,6 @@ export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, 
     const wholeElements = useModelStore(s => s.model?.elements);
     const systemNameOf = (root: string) => systemOptions.find(option => option.root === root)?.name ?? root.split('::').pop() ?? root;
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-    const [hovered, setHovered] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -180,31 +174,25 @@ export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, 
 
     const renderDefinition = (definition: DiagramDTO) => {
         const selected = definition.elementId === selectedId;
-        const showActions = hovered === definition.elementId && connected;
         return (
-            <div
+            <ExplorerTreeRow
                 key={definition.elementId}
-                onMouseEnter={() => setHovered(definition.elementId!)}
-                onMouseLeave={() => setHovered(null)}
-                onClick={() => onSelect(definition.elementId!)}
-                className="flex items-center gap-1 px-2 py-1 cursor-pointer"
+                id={definition.elementId!}
+                ariaLabel={definition.name}
                 title={definition.elementId}
-                style={{
-                    margin: '0 4px', borderRadius: '4px', fontSize: FONT.explorer.item,
-                    background: selected ? `${COLOR.accent}18` : hovered === definition.elementId ? '#F0F0ED' : 'transparent',
-                    color: selected ? COLOR.accentDark : COLOR.primary,
-                }}
-            >
-                <span className="flex-1 truncate">{definition.name}</span>
-                {showActions && (
-                    <span style={{ display: 'flex' }} onClick={event => event.stopPropagation()}>
-                        <button style={iconButton} disabled={busy} title="Rename" aria-label={`Rename ${definition.name}`} onClick={() => rename(definition)}>✎</button>
-                        <button style={iconButton} disabled={busy} title="Move to another package" aria-label={`Move ${definition.name}`} onClick={() => move(definition)}>⇄</button>
-                        <button style={iconButton} disabled={busy} title="Duplicate" aria-label={`Duplicate ${definition.name}`} onClick={() => duplicate(definition)}>⧉</button>
-                        <button style={{ ...iconButton, color: '#B91C1C' }} disabled={busy} title="Delete" aria-label={`Delete ${definition.name}`} onClick={() => remove(definition)}>✕</button>
-                    </span>
-                )}
-            </div>
+                label={definition.name}
+                depth={0}
+                hasChildren={false}
+                expanded={false}
+                selected={selected}
+                onClick={() => onSelect(definition.elementId!)}
+                tools={connected ? <>
+                    <button type="button" className="ex-row-tool" disabled={busy} title="Rename" aria-label={`Rename ${definition.name}`} onClick={() => rename(definition)}>✎</button>
+                    <button type="button" className="ex-row-tool" disabled={busy} title="Move to another package" aria-label={`Move ${definition.name}`} onClick={() => move(definition)}>⇄</button>
+                    <button type="button" className="ex-row-tool" disabled={busy} title="Duplicate" aria-label={`Duplicate ${definition.name}`} onClick={() => duplicate(definition)}>⧉</button>
+                    <button type="button" className="ex-row-tool ex-row-tool--danger" disabled={busy} title="Delete" aria-label={`Delete ${definition.name}`} onClick={() => remove(definition)}>✕</button>
+                </> : undefined}
+            />
         );
     };
 
@@ -235,31 +223,29 @@ export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, 
                     const open = !collapsed.has(key);
                     return (
                         <div key={key} role="group" aria-label={group.name}>
-                            <div
-                                onMouseEnter={() => setHovered(key)}
-                                onMouseLeave={() => setHovered(null)}
-                                className="w-full flex items-center gap-1.5 px-2 py-1 font-semibold"
-                                style={{ color: COLOR.primary, fontSize: FONT.explorer.group, cursor: 'pointer' }}
-                                onClick={() => toggle(key)}
+                            <ExplorerFolderRow
+                                id={key}
+                                heading
+                                ariaLabel={group.name}
                                 title={group.system || 'Matrices over the whole model'}
-                            >
-                                <ChevronIcon expanded={open} size={12} color={COLOR.muted} />
-                                {group.system && wholeElements?.[group.system]?.displayId && (
-                                    <span className="font-mono" style={{ flexShrink: 0, color: COLOR.muted, background: COLOR.surfaceAlt, padding: '0 5px', borderRadius: 5, fontSize: FONT.xs, fontWeight: 400 }}>
-                                        {wholeElements[group.system].displayId}
-                                    </span>
-                                )}
-                                <span className="flex-1 truncate">{group.name}</span>
-                                {hovered === key && connected && (
-                                    <button
-                                        style={{ ...iconButton, fontWeight: 700, color: COLOR.accentDark }}
-                                        disabled={busy}
+                                label={<>
+                                    {group.system && wholeElements?.[group.system]?.displayId && (
+                                        <span className="font-mono" style={{ flexShrink: 0, color: COLOR.muted, background: COLOR.surfaceAlt, padding: '0 5px', borderRadius: 5, fontSize: FONT.xs, fontWeight: 400, marginRight: 6 }}>
+                                            {wholeElements[group.system].displayId}
+                                        </span>
+                                    )}
+                                    {group.name}
+                                </>}
+                                count={group.definitions.length}
+                                countColor={COLOR.muted}
+                                expanded={open}
+                                onToggle={() => toggle(key)}
+                                tools={connected ? (
+                                    <button type="button" className="ex-row-tool" disabled={busy} style={{ fontWeight: 700, color: COLOR.accentDark }}
                                         title={`New ${noun} for ${group.name}`} aria-label={`New ${noun} for ${group.name}`}
-                                        onClick={event => { event.stopPropagation(); create(group.system || undefined); }}
-                                    >+ New</button>
-                                )}
-                                <ExplorerCountBadge count={group.definitions.length} color={COLOR.muted} />
-                            </div>
+                                        onClick={() => create(group.system || undefined)}>+ New</button>
+                                ) : undefined}
+                            />
                             {open && <div style={{ marginLeft: '8px' }}>{group.definitions.map(renderDefinition)}</div>}
                         </div>
                     );

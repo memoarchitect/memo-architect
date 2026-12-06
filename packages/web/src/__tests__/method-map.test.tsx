@@ -164,11 +164,11 @@ describe('the method map page', () => {
         expect(saved.at(-1)).not.toHaveProperty('workspace');
         expect(view.querySelector('[data-testid="scope-whole-model"]')!.getAttribute('aria-pressed')).toBe('true');
         expect(view.querySelector('[data-testid="map-scope"]')!.textContent).toContain('the whole model');
-        act(() => (view.querySelector('[data-root="c::Eye"]') as HTMLElement).click());
+        act(() => (view.querySelector('[data-testid="scope-node"] [data-tree-id="c::Eye"]') as HTMLElement).click());
         await settle();
         expect(useModelStore.getState().workspace).toBe('c::Eye');
         expect(saved.at(-1)).toMatchObject({ workspace: 'c::Eye' });
-        expect(view.querySelectorAll('[data-testid="scope-node"][aria-pressed="true"]')).toHaveLength(1);
+        expect(view.querySelectorAll('[data-testid="scope-node"] [aria-selected="true"]')).toHaveLength(1);
         expect(view.querySelector('[data-testid="scope-whole-model"]')!.getAttribute('aria-pressed')).toBe('false');
     });
 
@@ -178,7 +178,7 @@ describe('the method map page', () => {
         const input = view.querySelector('input[aria-label="Filter systems"]') as HTMLInputElement;
         const filter = (value: string) => act(() => { input.value = value; Simulate.change(input); });
         filter(' eYe ');
-        expect([...view.querySelectorAll('[data-testid="scope-node"]')].map(node => node.getAttribute('data-root'))).toEqual(['c::Cell', 'c::Eye']);
+        expect([...view.querySelectorAll('[data-testid="scope-node"]')].map(node => node.querySelector('[data-tree-id]')?.getAttribute('data-tree-id'))).toEqual(['c::Cell', 'c::Eye']);
         expect(useModelStore.getState().workspace).toBe('c::Arm');
         expect(view.querySelector('[data-testid="map-scope"]')!.textContent).toContain('Arm');
         filter('LAB');

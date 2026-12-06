@@ -24,6 +24,7 @@ import { roleLabel } from '../lib/role-viewpoints';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { COLOR, FONT } from '../styles/tokens';
 import { useSidePanel } from '../components/side-panel';
+import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
 
 // Architect's tokens (index.css :root) where it has them; the teal shades are the mockup's.
 const INK = '#0f766e';
@@ -202,7 +203,7 @@ function ScopeSelector({ tree, loading, hasScopeInfo, workspace, supplied, filte
             {loading && <p role="status" style={{ fontSize: FONT.sm, color: COLOR.muted }}>Loading system choices…</p>}
             {!loading && !hasScopeInfo && <p role="status" style={{ fontSize: FONT.sm, color: COLOR.muted }}>System scope information is not available in this snapshot.</p>}
             {!loading && hasScopeInfo && tree.roots.length === 0 && tree.external.length === 0 && <p style={{ fontSize: FONT.xs, color: COLOR.muted }}>The model declares no system yet.</p>}
-            {roots.map(node => <ScopeRow key={node.root} node={node} depth={0} selected={workspace} onSelect={onSelect} />)}
+            <div role="tree" aria-label="Systems" style={{ margin: '0 -6px' }}>{roots.map(node => <ScopeRow key={node.root} node={node} depth={0} selected={workspace} onSelect={onSelect} />)}</div>
             {!loading && hasScopeInfo && query && roots.length === 0 && external.length === 0 && <p role="status" style={{ fontSize: FONT.sm, color: COLOR.muted }}>No systems match.</p>}
             <div data-testid="scope-external" style={{ fontSize: FONT.xs, color: COLOR.muted, margin: '14px 4px 4px' }}>
                 Outside the boundary: {external.length === 0 ? (query ? 'no matches' : 'none yet') : external.map(system => (
@@ -218,19 +219,24 @@ function ScopeSelector({ tree, loading, hasScopeInfo, workspace, supplied, filte
 }
 
 function ScopeRow({ node, depth, selected, onSelect }: { node: ScopeNode; depth: number; selected: string | null; onSelect: (root: string) => void }) {
-    const active = node.root === selected;
+    const [open, setOpen] = useState(true);
+    const note = node.scope === 'sos' ? 'system of systems' : node.scope === 'virtual' ? 'virtual system' : node.origin === 'external' ? 'external' : undefined;
     return (
         <>
-            <button type="button" data-testid="scope-node" data-root={node.root} aria-pressed={active} onClick={() => onSelect(node.root)}
-                style={{ display: 'flex', alignItems: 'baseline', gap: 6, width: '100%', textAlign: 'left', border: 0, cursor: 'pointer', borderRadius: 6,
-                    padding: `4px 8px 4px ${8 + depth * 14}px`, background: active ? SOFT_TEAL : 'transparent', color: active ? INK : COLOR.primary,
-                    fontSize: FONT.sm, fontWeight: active ? 600 : 400 }}>
-                <span>{node.name}</span>
-                {node.scope === 'sos' && <span style={{ fontSize: 11, color: COLOR.faint }}>system of systems</span>}
-                {node.scope === 'virtual' && <span style={{ fontSize: 11, color: COLOR.faint }}>virtual system</span>}
-                {node.origin === 'external' && <span style={{ fontSize: 11, color: COLOR.faint }}>external</span>}
-            </button>
-            {node.children.map(child => <ScopeRow key={child.root} node={child} depth={depth + 1} selected={selected} onSelect={onSelect} />)}
+            <ExplorerTreeRow
+                testId="scope-node"
+                id={node.root}
+                label={node.name}
+                title={node.root}
+                depth={depth}
+                hasChildren={node.children.length > 0}
+                expanded={open}
+                onToggle={() => setOpen(value => !value)}
+                selected={node.root === selected}
+                onClick={() => onSelect(node.root)}
+                trailing={note && <span style={{ fontSize: 11, color: COLOR.faint, flexShrink: 0 }}>{note}</span>}
+            />
+            {open && node.children.map(child => <ScopeRow key={child.root} node={child} depth={depth + 1} selected={selected} onSelect={onSelect} />)}
         </>
     );
 }

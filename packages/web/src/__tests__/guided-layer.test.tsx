@@ -360,6 +360,19 @@ describe('the guided layer workspace', () => {
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerWork', diagramId: 'second' });
         expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/method/layerWork?view=second');
     });
+    it('lists the layer\'s viewpoints with the explorer\'s own folder and rows, and opens a view from them', async () => {
+        await render();
+        act(() => (container.querySelector('[aria-label="Layer browser"] [role="tab"]:nth-child(2)') as HTMLButtonElement).click()); await settle();
+        const list = container.querySelector('[aria-label="Viewpoints in this layer"] [role="tree"]')!;
+        expect(list).not.toBeNull();
+        expect(list.querySelector('.ex-row [aria-expanded="true"]')).not.toBeNull();
+        const second = list.querySelector('[data-tree-id="second"]') as HTMLButtonElement;
+        expect(second.getAttribute('aria-selected')).toBe('false');
+        act(() => second.click()); await settle();
+        expect(container.querySelector('[data-testid="editor"]')?.textContent).toBe('second:second:host,fn,scenario');
+        expect((list.querySelector('[data-tree-id="second"]') as HTMLElement).getAttribute('aria-selected')).toBe('true');
+    });
+
     it('shows objectives and exit criteria, and advances or skips without marking steps done', async () => {
         await render(); expect(container.textContent).toContain('Objective one'); expect(container.textContent).toContain('Criteria one');
         await click('Next step ›'); expect(useModelStore.getState().lastStep).toBe('two');
