@@ -1,0 +1,63 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import type { HealthHistory, MemoModelDTO } from '@memoarchitect/tools/browser';
+import { useModelStore } from '../../store/model-store';
+import { DASHBOARD_WIDGETS } from '../Dashboard';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// The Home's numbers: each with its change since the last merge to the main line and its line through the merges.
+
+const element = (id: string) => ({ id, name: id, kind: 'Part', layer: '', file: '', attributes: {} });
+const model = {
+    elements: Object.fromEntries(['a', 'b', 'c', 'd'].map(id => [id, element(id)])),
+    relationships: [{ id: 'r', type: 'satisfy', sourceId: 'a', targetId: 'b' }],
+} as unknown as MemoModelDTO;
+
+let root: Root | undefined;
+let container: HTMLDivElement | undefined;
+afterEach(() => { act(() => root?.unmount()); container?.remove(); });
+
+function show(history: HealthHistory | null) {
+    useModelStore.setState({
+        model, workspace: null, connected: false, healthHistory: history,
+        validation: { violations: [1, 2] } as never, completeness: { overall: 80 } as never,
+    });
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root!.render(<MemoryRouter>{DASHBOARD_WIDGETS.stats({})}</MemoryRouter>));
+    return [...container.querySelectorAll('.hd-stat')] as HTMLElement[];
+}
+
+describe('the Home\'s numbers', () => {
+    it('say how each moved since the last merge to main, good or bad, and draw the line through the merges', () => {
+        const cards = show({
+            branch: 'main',
+            points: [
+                { commit: 'x', date: '2026-11-01T00:00:00Z', subject: 'Merge one', numbers: { '': { elements: 2, relationships: 1, completeness: 70, problems: 1 } } },
+                { commit: 'y', date: '2026-11-20T00:00:00Z', subject: 'Merge two', unavailable: 'did not build' },
+            ],
+        });
+        const chip = (card: HTMLElement) => card.querySelector('.hd-stat-change');
+        expect(chip(cards[0])?.textContent).toBe('+2');
+        expect(chip(cards[0])?.className).toContain('hd-stat-change--good');
+        expect(chip(cards[0])?.getAttribute('title')).toContain('Merge one');
+        expect(chip(cards[2])?.textContent).toBe('+10 pts');
+        // More problems is worse.
+        expect(chip(cards[3])?.textContent).toBe('+1');
+        expect(chip(cards[3])?.className).toContain('hd-stat-change--bad');
+        // One merge with numbers and now: a line of two points; the merge that did not build is not on it.
+        expect(cards[0].querySelector('svg.ui-sparkline')).not.toBeNull();
+        expect(cards[2].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Completeness: 80%');
+    });
+
+    it('show the numbers alone while no merge has numbers', () => {
+        const cards = show({ branch: 'main', points: [{ commit: 'y', date: '', subject: '', unavailable: 'did not build' }] });
+        expect(cards.map(card => card.querySelector('.hd-stat-value')?.textContent)).toEqual(['4', '1', '80%', '2']);
+        expect(cards.some(card => card.querySelector('.hd-stat-change, svg.ui-sparkline'))).toBe(false);
+    });
+});

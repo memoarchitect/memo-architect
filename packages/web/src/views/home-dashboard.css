@@ -29,7 +29,13 @@
 button.hd-stat { cursor: pointer; }
 .hd-stat-value { order: 2; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--hd-text); font-variant-numeric: tabular-nums; }
 .hd-stat-label { order: 1; font-size: 13px; font-weight: 500; color: var(--hd-muted, #5c7188); }
-.hd-stat-note { order: 3; font-size: 11.5px; color: var(--hd-faint); }
+.hd-stat-note { order: 4; font-size: 11.5px; color: var(--hd-faint); }
+.hd-stat-head { order: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hd-stat-head .hd-stat-label { order: 0; }
+.hd-stat .ui-sparkline { order: 3; margin-top: 2px; }
+.hd-stat-change { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #F1F4F7; color: #5C7188; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hd-stat-change--good { background: #E6F8F2; color: #0B7A5F; }
+.hd-stat-change--bad { background: #FDECEC; color: #B73737; }
 .hd-stat--good .hd-stat-value { color: var(--hd-mint); }
 .hd-stat--warn .hd-stat-value { color: #f5b041; }
 .hd-stat--bad .hd-stat-value { color: #ff6b6b; }

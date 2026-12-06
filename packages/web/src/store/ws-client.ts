@@ -11,7 +11,7 @@ import { LayoutSaveObservation } from '../diagram/layout-save-observation';
 import { useModelStore } from './model-store';
 import type { DhfDoc, DhfSettings } from './model-store';
 import { isReadOnlyMessage } from '@memoarchitect/tools/browser';
-import type { DefinitionVersion } from '@memoarchitect/tools/browser';
+import type { DefinitionVersion, HealthHistory } from '@memoarchitect/tools/browser';
 import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@memoarchitect/tools/browser';
 import type {
     RelationshipCreateRequest, RelationshipCreateResultMessage,
@@ -332,6 +332,7 @@ export function connectWebSocket(url?: string): void {
     };
 
     ws.onclose = () => {
+        healthHistoryAsked = false;
         store.setConnected(false);
         rejectDiagramSourceRequests('The development server disconnected.');
         rejectRelationshipRequests('The development server disconnected.');
@@ -448,6 +449,13 @@ function handleMessage(msg: ExtendedServerMessage): void {
         case 'element:source:result':
             settleRelationshipRequest(msg.payload, elementSourceRequests);
             break;
+        case 'health:history:result': {
+            const payload = msg.payload as { history?: HealthHistory; error?: string; done: boolean };
+            if (payload.history) store.setHealthHistory(payload.history);
+            if (payload.done) healthHistoryAsked = false;
+            if (payload.error) console.warn(`[MEMO] The Home's history: ${payload.error}`);
+            break;
+        }
         case 'definition:history:result':
             settleRelationshipRequest(msg.payload as DefinitionHistoryResult, definitionHistoryRequests);
             break;
@@ -706,6 +714,18 @@ function sendRaw(message: unknown): void {
     if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(message));
     }
+}
+
+let healthHistoryAsked = false;
+
+/**
+ * Ask for the model's numbers at each merge to the main line. The answer comes back as each merge is measured
+ * and lands in the store (`healthHistory`); asking again while one is on its way does nothing.
+ */
+export function requestHealthHistory(): void {
+    if (healthHistoryAsked || !ws || ws.readyState !== WebSocket.OPEN) return;
+    healthHistoryAsked = true;
+    sendRaw({ type: 'health:history', payload: { requestId: `health-${Date.now().toString(36)}` } });
 }
 
 function scheduleDocSave(doc: DhfDoc): void {

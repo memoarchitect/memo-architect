@@ -4,11 +4,11 @@ import { useModelStore } from '../store/model-store';
 import './home-dashboard.css';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { guideWorkspaceName } from '../lib/workspace-scope';
-import { requestGuide } from '../store/ws-client';
+import { requestGuide, requestHealthHistory } from '../store/ws-client';
 import { nextStep, stepsForRole } from '../lib/guide-view';
 import { useScopedModel, useScopedValidation } from '../store/scoped-model';
 import { LAYER_LABELS } from '../constants';
-import type { MemoModelDTO, DashboardScope } from '@memoarchitect/tools/browser';
+import { healthNumbers, healthTrend, type DashboardScope, type HealthNumbers, type MemoModelDTO } from '@memoarchitect/tools/browser';
 import { DashboardPage } from './DashboardPage';
 import { HOME_DASHBOARD_ID, SCOPE_HINT, dashboardChoices, dashboardFirstLine, listedViewpoints, viewpointsInCategory, viewpointsWithoutCategory, viewFor, viewpointDashboardId } from '../dashboard/dashboards';
 import { AddTile, PageTile, PageTileForm, PageTiles } from '../components/ui/PageTiles';
@@ -22,6 +22,7 @@ import { useOpenDomain } from '../lib/open-domain';
 import { NAV_ENTRIES, NAV_SECTIONS } from '../navigation/nav-sections';
 import { useNavigation } from '../navigation/use-navigation';
 import { Donut } from '../components/ui/Donut';
+import { Sparkline } from '../components/ui/Sparkline';
 import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
 import * as elementColors from '../lib/element-colors';
 
@@ -142,16 +143,41 @@ type StatTone = 'good' | 'warn' | 'bad';
 
 const TONE_COLOR: Record<StatTone, string> = { good: '#2DD4A8', warn: '#F5B041', bad: '#FF6B6B' };
 
-/** One number on the Home. A percentage is drawn as a donut, the app's one way to show a share. */
-function StatCard({ label, value, percent, tone, subtitle, onClick }: {
+/** How a number moved since the last merge to the main line: the change, and whether that is good. */
+interface StatChange {
+    by: number;
+    /** What the change is measured from, for the chip's tooltip. */
+    since: string;
+    /** "pts" for a percentage. */
+    unit?: string;
+    /** Fewer is better (open problems). */
+    fewerIsBetter?: boolean;
+}
+
+/**
+ * One number on the Home: the number (a percentage as a donut, the app's one way to show a share), the change
+ * since the last merge to the main line, and its line through every merge to now.
+ */
+function StatCard({ label, value, percent, tone, subtitle, onClick, change, series, color }: {
     label: string; value?: number | string; percent?: number; tone?: StatTone; subtitle?: string; onClick?: () => void;
+    change?: StatChange; series?: readonly number[]; color: string;
 }) {
     const className = tone ? `hd-stat hd-stat--${tone}` : 'hd-stat';
+    const better = change && change.by !== 0 ? (change.by > 0) !== !!change.fewerIsBetter : undefined;
     const body = <>
+        <span className="hd-stat-head">
+            <span className="hd-stat-label">{label}</span>
+            {change && (
+                <span className={`hd-stat-change${better === undefined ? '' : better ? ' hd-stat-change--good' : ' hd-stat-change--bad'}`}
+                    title={`Since the last merge to main: ${change.since}`}>
+                    {change.by > 0 ? '+' : change.by < 0 ? '−' : '±'}{Math.abs(change.by).toLocaleString()}{change.unit ? ` ${change.unit}` : ''}
+                </span>
+            )}
+        </span>
         {percent !== undefined
-            ? <span className="hd-stat-value"><Donut percent={percent} label={label} color={tone ? TONE_COLOR[tone] : '#0B1E2D'} size={60} /></span>
+            ? <span className="hd-stat-value"><Donut percent={percent} label={label} color={tone ? TONE_COLOR[tone] : color} size={60} /></span>
             : <span className="hd-stat-value">{value}</span>}
-        <span className="hd-stat-label">{label}</span>
+        {series && <Sparkline values={series} color={color} label={`${label} at each merge to main, then now`} />}
         {subtitle && <span className="hd-stat-note">{subtitle}</span>}
     </>;
     return onClick ? <button type="button" className={className} onClick={onClick}>{body}</button> : <div className={className}>{body}</div>;
@@ -242,18 +268,38 @@ function HeaderWidget() {
     );
 }
 
+/**
+ * The model's four numbers, for the chosen system, counted by memo-tools' `healthNumbers`: the same sum the
+ * history (each merge to the main line) was counted with, so the change and the line compare like with like.
+ */
 function StatRow() {
-    const { stats, violationCount, completenessPercent } = useDashboardData();
+    const model = useModelStore(s => s.model);
+    const validation = useModelStore(s => s.validation);
+    const completeness = useModelStore(s => s.completeness);
+    const workspace = useModelStore(s => s.workspace);
+    const history = useModelStore(s => s.healthHistory);
+    const connected = useModelStore(s => s.connected);
     const toggleGapBar = useModelStore(s => s.toggleGapBar);
-    if (!stats) return null;
+    const hasModel = !!model;
+    useEffect(() => { if (connected && hasModel) requestHealthHistory(); }, [connected, hasModel]);
+    const now = useMemo(() => (model ? healthNumbers(model, validation, completeness, workspace) : null), [model, validation, completeness, workspace]);
+    if (!now) return null;
+    const trend = healthTrend(now, history, workspace);
+    const since = trend.since ? `${trend.since.subject} (${new Date(trend.since.date).toLocaleDateString()})` : '';
+    const changeOf = (key: keyof HealthNumbers, extra: Partial<StatChange> = {}): StatChange | undefined =>
+        trend.change ? { by: trend.change[key], since, ...extra } : undefined;
+    const percentTone: StatTone = now.completeness >= 70 ? 'good' : now.completeness >= 40 ? 'warn' : 'bad';
     return (
         <div className="hd-stats">
-            <StatCard label="Elements" value={stats.totalElements} />
-            <StatCard label="Relationships" value={stats.totalRelationships} />
-            <StatCard label="Completeness" percent={completenessPercent}
-                tone={completenessPercent >= 70 ? 'good' : completenessPercent >= 40 ? 'warn' : 'bad'} />
-            <StatCard label="Violations" value={violationCount} tone={violationCount === 0 ? 'good' : 'bad'}
-                subtitle={violationCount === 0 ? 'All rules passing' : 'Open the problems'} onClick={violationCount ? toggleGapBar : undefined} />
+            <StatCard label="Elements" value={now.elements.toLocaleString()} color="#3B7DD8"
+                change={changeOf('elements')} series={trend.series.elements} />
+            <StatCard label="Relationships" value={now.relationships.toLocaleString()} color="#7C5CD6"
+                change={changeOf('relationships')} series={trend.series.relationships} />
+            <StatCard label="Completeness" percent={now.completeness} tone={percentTone} color={TONE_COLOR[percentTone]}
+                change={changeOf('completeness', { unit: 'pts' })} series={trend.series.completeness} />
+            <StatCard label="Violations" value={now.problems.toLocaleString()} tone={now.problems === 0 ? 'good' : 'bad'} color="#D9534F"
+                change={changeOf('problems', { fewerIsBetter: true })} series={trend.series.problems}
+                subtitle={now.problems === 0 ? 'All rules passing' : 'Open the problems'} onClick={now.problems ? toggleGapBar : undefined} />
         </div>
     );
 }

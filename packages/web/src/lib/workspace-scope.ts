@@ -14,7 +14,7 @@
 // A relationship is kept when both of its ends are.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { functionalDisplayIds, type MemoModelDTO, type ValidationResult, type WorkspaceMembershipDTO } from '@memoarchitect/tools/browser';
+import { idsInWorkspace, validationForWorkspace, workspaceElementIds, type MemoModelDTO, type WorkspaceMembershipDTO } from '@memoarchitect/tools/browser';
 
 /** What a workspace is rooted at: a system, a system of systems, or a virtual system (a boundary around systems). */
 export type WorkspaceScope = 'system' | 'sos' | 'virtual';
@@ -101,18 +101,8 @@ export function guideWorkspaceName(model: MemoModelDTO | null | undefined, works
     return model.elements[workspace]?.name ?? workspace;
 }
 
-/** The set of element ids a workspace shows, or undefined when the whole model is shown. */
-export function idsInWorkspace(membership: WorkspaceMembershipDTO | undefined, workspace: string | null): Set<string> | undefined {
-    if (!workspace || !membership) return undefined;
-    const chosen = membership.workspaces.find(candidate => candidate.root === workspace);
-    if (!chosen) return undefined;
-    const ids = new Set<string>();
-    for (const [id, roots] of Object.entries(membership.membership)) {
-        if (roots.includes(workspace)) ids.add(id);
-    }
-    if (chosen.scope === 'sos') for (const id of membership.unassigned) ids.add(id);
-    return ids;
-}
+/** The set of element ids a workspace shows, or undefined when the whole model is shown: memo-tools' (model-health). */
+export { idsInWorkspace };
 
 const cache = new WeakMap<MemoModelDTO, Map<string, MemoModelDTO>>();
 const sourceOf = new WeakMap<MemoModelDTO, MemoModelDTO>();
@@ -124,9 +114,8 @@ const sourceOf = new WeakMap<MemoModelDTO, MemoModelDTO>();
  */
 export function scopeModel(model: MemoModelDTO, workspace: string | null): MemoModelDTO {
     model = sourceOf.get(model) ?? model;
-    const rawIds = idsInWorkspace(model.workspaceMembership, workspace);
-    if (!rawIds || !workspace) return model;
-    const ids = functionalDisplayIds(model, workspace, rawIds);
+    const ids = workspaceElementIds(model, workspace);
+    if (!ids || !workspace) return model;
     let byWorkspace = cache.get(model);
     if (!byWorkspace) cache.set(model, byWorkspace = new Map());
     const cached = byWorkspace.get(workspace);
@@ -142,12 +131,5 @@ export function scopeModel(model: MemoModelDTO, workspace: string | null): MemoM
     return scoped;
 }
 
-/**
- * The validation result for a workspace: the one memo-tools computed for it, or the whole result
- * when none is chosen or none was sent. Never a client-side filter of the whole result by element;
- * see `useScopedValidation`.
- */
-export function validationForWorkspace<T extends Pick<ValidationResult, 'byWorkspace'>>(validation: T | null, workspace: string | null): T | null {
-    return ((workspace && validation?.byWorkspace?.[workspace]) as T | undefined) || validation;
-}
-
+/** The validation result for a workspace: memo-tools' (model-health), never a client-side filter; see `useScopedValidation`. */
+export { validationForWorkspace };

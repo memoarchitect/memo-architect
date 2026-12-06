@@ -214,3 +214,7 @@ working in that file.
 ### A percentage is a donut
 
 A share of a whole shown on its own (Completeness on the Home) is drawn with `components/ui/Donut.tsx`: a ring filled to the share, the number in its middle, coloured by the card's tone. Never a bare "96%" in a stat card, and never a page's own ring.
+
+### A number's history is a sparkline
+
+A number that has a history (the Home's four, at each merge to the main line, then now) shows its change since the last merge in a chip beside its label (green when it got better; fewer problems is better) and its line through the merges with `components/ui/Sparkline.tsx`. The numbers, now and then, are counted by memo-tools' `healthNumbers` and nowhere else, so a change compares like with like. A merge that could not be built is not on the line: an unmeasured number is not a zero. The main line is the branch `memo.mainBranch` names in the repository's git config, else `main`.

@@ -19,7 +19,7 @@ import type {
     PackageMutationResultMessage,
 } from '@memoarchitect/tools/browser';
 import { elementIdOf, savedRef } from '../lib/element-refs';
-import type { ValidationResult, CompletenessReport, LlmSettingsStatus, UserToolchainStatus, QueuedProposal, AiClientStatus, DashboardDTO, DashboardScope, ClauseFact, FavoriteDTO, UserPreferencesDTO } from '@memoarchitect/tools/browser';
+import type { ValidationResult, CompletenessReport, HealthHistory, LlmSettingsStatus, UserToolchainStatus, QueuedProposal, AiClientStatus, DashboardDTO, DashboardScope, ClauseFact, FavoriteDTO, UserPreferencesDTO } from '@memoarchitect/tools/browser';
 import type {
     OntologyRegistriesDTO,
     RelationshipCreateRequest,
@@ -288,6 +288,8 @@ export interface ModelState {
     model: MemoModelDTO | null;
     validation: ValidationResult | null;
     completeness: CompletenessReport | null;
+    /** The model's numbers at each merge to the main line (`health:history`); null until the server answers. */
+    healthHistory: HealthHistory | null;
     connected: boolean;
     restartRequired: RestartRequiredMessage | null;
     /**
@@ -429,6 +431,7 @@ export interface ModelState {
     setModel: (model: MemoModelDTO) => void;
     setValidation: (validation: ValidationResult) => void;
     setCompleteness: (completeness: CompletenessReport) => void;
+    setHealthHistory: (history: HealthHistory | null) => void;
     setConnected: (connected: boolean) => void;
     setRestartRequired: (msg: RestartRequiredMessage | null) => void;
     setSourceCoherence: (payload: SourceCoherenceMessage['payload']) => void;
@@ -788,6 +791,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     model: null,
     validation: null,
     completeness: null,
+    healthHistory: null,
     connected: false,
     restartRequired: null,
     sourceCoherence: null,
@@ -1281,6 +1285,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     }),
     setValidation: (validation) => set({ validation }),
     setCompleteness: (completeness) => set({ completeness }),
+    setHealthHistory: (healthHistory) => set({ healthHistory }),
     setConnected: (connected) => set({ connected }),
     setAnalysisIssues: (issues) => set({ analysisIssues: issues }),
     setActiveMode: (mode) => set({ activeMode: mode }),
