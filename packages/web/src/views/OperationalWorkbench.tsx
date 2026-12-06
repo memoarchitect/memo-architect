@@ -1,4 +1,8 @@
 import { withArticle } from '../lib/ontology-labels';
+import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
+import { ExplorerTextModeButton, useExplorerTextMode } from '../components/ExplorerTextMode';
+import { elementColor } from '../lib/element-colors';
 import { Link, useNavigate } from 'react-router-dom';
 import { diagramUrl } from '../router';
 import { actionMembers, useCaseMembers } from '../lib/operational-presentation';
@@ -203,15 +207,25 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         if (path.has(id)) return false; path.add(id);
         return ((!filter || model.elements[id]?.name.toLowerCase().includes(filter.toLowerCase())) && (!review || needsReview(id))) || (hierarchy.children.get(id) ?? []).some(child => matches(child, new Set(path)));
     };
-    const tree = (id: string, path = new Set<string>()): React.ReactNode => {
+    // The explorer's own row (ExplorerTreeRow with ExplorerElementIdentity), as every tree in Architect: the chevron
+    // folds, the row chooses, what the step is sits at its end. Long names follow the app's one setting.
+    const [textMode, setTextMode] = useExplorerTextMode();
+    const tree = (id: string, path = new Set<string>(), depth = 0): React.ReactNode => {
         if (path.has(id) || !matches(id)) return null; const element = model.elements[id]; if (!element) return null;
         const children = hierarchy.children.get(id) ?? []; const open = !!filter || review || expanded.has(id);
         const crossLevel = operationalWorkLevel(model, id) && operationalWorkLevel(model, id) !== level;
         const context = level === 'operational' && workspace && !model.workspaceMembership?.membership[id]?.includes(workspace);
         const badge = role(id) === 'case' ? 'Use case' : role(id) === 'workflow' ? 'Workflow' : role(id) === 'scenario' ? `${(element.attributes.scenarioKind ?? 'nominal').split('::').at(-1)} scenario` : conforms(id, 'OperativeAction') ? 'Step' : 'Function call';
-        return <li key={id} style={{ margin: '5px 0' }}><div style={{ display: 'flex', gap: 4 }}>{!!children.length && <button type="button" aria-label={`${open ? 'Collapse' : 'Expand'} ${element.name}`} aria-expanded={open} style={{ ...button, padding: 6 }} onClick={() => setExpanded(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; })}>{open ? '⌄' : '›'}</button>}
-            <button type="button" style={{ ...button, textAlign: 'left', flex: 1, background: selectedId === id ? '#e8f8f3' : 'white' }} aria-pressed={selectedId === id} onClick={() => choose(id)}><span>{element.name}</span><small style={{ display: 'block', color: COLOR.muted }}>{badge}{crossLevel ? ' · System context' : context ? ' · Other system' : ''}{review && needsReview(id) ? ' · Needs review' : ''}</small></button></div>
-            {open && !!children.length && <ul style={{ listStyle: 'none', paddingLeft: 18 }}>{children.map(child => tree(child, new Set([...path, id])))}</ul>}</li>;
+        const note = `${badge}${crossLevel ? ' · System context' : context ? ' · Other system' : ''}${review && needsReview(id) ? ' · Needs review' : ''}`;
+        const toggle = () => setExpanded(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+        return <div key={id} role="none">
+            <ExplorerTreeRow id={id} depth={depth} ariaLabel={element.name} title={element.name}
+                label={<ExplorerElementIdentity element={element} selected={selectedId === id} />}
+                hasChildren={!!children.length} expanded={open} selected={selectedId === id} color={elementColor(element, model)}
+                trailing={<small style={{ flexShrink: 0, color: COLOR.muted, fontSize: 11 }}>{note}</small>}
+                onToggle={toggle} onClick={() => choose(id)} />
+            {open && !!children.length && <div role="group">{children.map(child => tree(child, new Set([...path, id]), depth + 1))}</div>}
+        </div>;
     };
     const title = selectedRole === 'case' ? 'Goal and use specification' : selectedRole === 'scenario' ? 'Scenario path' : 'Operational step';
     const creationButtons = selectedRole === 'case' ? <><button style={button} disabled={!writable} onClick={() => create('workflow')}>+ Workflow</button><button style={button} disabled={!writable} onClick={() => create('use-case')}>+ Included use case</button><button style={button} disabled={!writable} onClick={() => begin('include', 'Include an existing use case', { sourceId: selected!.id }, operationalCatalog(model, task!.subjectKind).filter(candidate => !wouldIncludeCycle(model, selected!.id, candidate.id)))}>Reuse a use case</button></>
@@ -605,8 +619,8 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
             </section>);
     const visibleItems = typed.filter(element => (!filter || element.name.toLowerCase().includes(filter.toLowerCase())) && (presentation === 'overview' || !review || needsReview(element.id)));
     const catalog = presentation === 'hierarchy' ? (<section aria-label="Operational hierarchy" style={card}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h2 style={heading}>Goals and paths</h2><button style={button} disabled={!newWrite} onClick={() => { setSelectedId(undefined); begin('use-case', `Add ${withArticle(`${level} use case`)}`); }}>+ Use case</button></div>
-                <input aria-label="Filter operational work" style={input} placeholder="Find a goal, workflow or step…" value={filter} onChange={event => setFilter(event.target.value)} /><label style={{ display: 'block', margin: '10px 0', fontSize: 14 }}><input type="checkbox" checked={review} onChange={event => setReview(event.target.checked)} /> Needs a next action</label>
-                <div style={{ maxHeight: '64vh', overflow: 'auto' }}><ul style={{ listStyle: 'none', padding: 0 }}>{hierarchy.roots.map(id => tree(id))}</ul>{!!hierarchy.unlinked.length && <><h3 style={{ marginTop: 16 }}>Unlinked workflows</h3><ul style={{ listStyle: 'none', padding: 0 }}>{hierarchy.unlinked.map(id => tree(id))}</ul></>}{!!hierarchy.unplaced.length && <><h3 style={{ marginTop: 16 }}>Scenarios needing a workflow</h3><p style={muted}>These existing scenarios have no owning workflow. Their clinical or system level may be unresolved.</p><ul style={{ listStyle: 'none', padding: 0 }}>{hierarchy.unplaced.map(id => tree(id))}</ul></>}</div>
+                <input aria-label="Filter operational work" style={input} placeholder="Find a goal, workflow or step…" value={filter} onChange={event => setFilter(event.target.value)} /><div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '10px 0' }}><label style={{ fontSize: 14 }}><input type="checkbox" checked={review} onChange={event => setReview(event.target.checked)} /> Needs a next action</label><ExplorerTextModeButton mode={textMode} onChange={setTextMode} /></div>
+                <div role="tree" aria-label="Operational work"><div>{hierarchy.roots.map(id => tree(id))}</div>{!!hierarchy.unlinked.length && <><h3 style={{ marginTop: 16 }}>Unlinked workflows</h3><div>{hierarchy.unlinked.map(id => tree(id))}</div></>}{!!hierarchy.unplaced.length && <><h3 style={{ marginTop: 16 }}>Scenarios needing a workflow</h3><p style={muted}>These existing scenarios have no owning workflow. Their clinical or system level may be unresolved.</p><div>{hierarchy.unplaced.map(id => tree(id))}</div></>}</div>
                 {!hierarchy.roots.length && !hierarchy.unlinked.length && !hierarchy.unplaced.length && <p style={muted}>Start with a goal. Add its workflow, then nominal and alternate scenario paths.</p>}
             </section>) : <OperationalTable model={model} level={levelLabel} category={category} items={visibleItems} selectedId={selectedId} onSelect={choose} onAdd={addTyped} canWrite={newWrite} filter={filter} setFilter={setFilter} review={review} setReview={setReview} />;
     return <section className="pathway-workspace" data-testid="operational-workbench" style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 20 }}><div style={{ maxWidth: presentation === 'visual' ? undefined : 1440, margin: 'auto' }}>

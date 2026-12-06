@@ -1,9 +1,10 @@
 // How an explorer shows a name too long for its row: clipped with "…" (the default), wrapped onto more lines, or the
-// panel widened to fit the longest (up to the panel's widest). One setting for the panel, so every explorer it holds
-// (the Model Explorer, Use Cases, Viewpoints, Documents) follows it; kept in this browser. explorer-text.css does
-// the drawing, over the rows' own `truncate` and ellipsis styles.
+// panel widened to fit the longest (up to the panel's widest). ONE setting for the whole app, held here and kept in
+// this browser: every explorer frame (ExplorerShell) and every explorer row (ExplorerTreeRow) reads it, so a tree
+// follows it wherever it is drawn, and choosing it in one place changes it everywhere at once. explorer-text.css
+// does the drawing, over the rows' own `truncate` and ellipsis styles.
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { MenuButton } from './ui/MenuButton';
 import './explorer-text.css';
 
@@ -14,10 +15,20 @@ function read(): ExplorerTextMode {
     try { const saved = localStorage.getItem(KEY); return (['clip', 'wrap', 'fit'] as const).includes(saved as ExplorerTextMode) ? saved as ExplorerTextMode : 'clip'; } catch { return 'clip'; }
 }
 
+let current: ExplorerTextMode | null = null;
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+const snapshot = (): ExplorerTextMode => (current ??= read());
+
+function setExplorerTextMode(mode: ExplorerTextMode): void {
+    current = mode;
+    try { localStorage.setItem(KEY, mode); } catch { /* unavailable storage */ }
+    listeners.forEach(listener => listener());
+}
+
+/** The app's one Long names setting, and the way to change it. */
 export function useExplorerTextMode(): [ExplorerTextMode, (mode: ExplorerTextMode) => void] {
-    const [mode, setMode] = useState<ExplorerTextMode>(read);
-    useEffect(() => { try { localStorage.setItem(KEY, mode); } catch { /* unavailable storage */ } }, [mode]);
-    return [mode, setMode];
+    return [useSyncExternalStore(subscribe, snapshot, snapshot), setExplorerTextMode];
 }
 
 /** The class the panel takes for the mode. */

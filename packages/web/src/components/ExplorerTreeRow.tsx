@@ -3,6 +3,7 @@ import { alertDialog } from './AppDialogs';
 import { confirmElementDelete } from './confirm-destructive';
 import { FONT } from '../styles/tokens';
 import { ElementKindIcon } from './ElementKindIcon';
+import { explorerTextClass, useExplorerTextMode } from './ExplorerTextMode';
 
 /** Shared explorer row used by hierarchical workspaces and Browser views. */
 export function ExplorerTreeRow({
@@ -59,8 +60,10 @@ export function ExplorerTreeRow({
         }}>▶</span>
     );
     const indent = 8 + depth * 18;
+    // The row follows the app's Long names setting itself, so any tree drawn with it wraps or fits, wherever it is.
+    const [textMode] = useExplorerTextMode();
     return (
-        <div role="none" style={onToggle ? { display: 'flex', alignItems: 'center', paddingLeft: indent - 6 } : undefined}>
+        <div role="none" className={explorerTextClass(textMode)} style={onToggle ? { display: 'flex', alignItems: 'center', paddingLeft: indent - 6 } : undefined}>
         {onToggle && (
             <button type="button" tabIndex={hasChildren ? 0 : -1} disabled={!hasChildren}
                 aria-label={hasChildren ? `${expanded ? 'Collapse' : 'Expand'} ${ariaLabel ?? title ?? id}` : undefined}
