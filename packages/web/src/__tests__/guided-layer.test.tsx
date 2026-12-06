@@ -45,7 +45,11 @@ function Page() { const view = useModelStore(s => s.activeView); const location 
 const render = async () => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); act(() => root.render(<MemoryRouter initialEntries={['/method/layerWork']}><Page /></MemoryRouter>)); await settle(); };
 const buttons = (text: string) => [...container.querySelectorAll('button')].filter(button => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === text);
 const click = async (text: string) => { act(() => buttons(text)[0].click()); await settle(); };
-const choose = async (label: string, value: string) => { const select = container.querySelector(`select[aria-label="${label}"]`) as HTMLSelectElement; act(() => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); }); await settle(); };
+/** Opens the system dialog by its button and chooses the line whose value is `value`. */
+const choose = async (label: string, value: string) => {
+    act(() => (container.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement).click()); await settle();
+    act(() => (document.querySelector(`[role="listbox"][aria-label="${label}"] [role="option"][data-value="${value}"]`) as HTMLButtonElement).click()); await settle();
+};
 beforeEach(() => { answer = baseGuide(); window.__MEMO_FLAGS__ = { experimental: true }; useModelStore.setState({ model: model(), guide: answer, workspace: 'host', connected: true, preferencesLoaded: true, lastStep: null, pinned: null, activeView: { type: 'pathway', layer: 'layerWork' }, selectedDiagramId: null }); });
 afterEach(() => { act(() => root?.unmount()); container?.remove(); vi.restoreAllMocks(); });
 function prepareFunctionalWorkbench() {
@@ -392,7 +396,7 @@ describe('the guided layer workspace', () => {
         finally { useModelStore.setState({ createDiagram: previous }); }
     });
     it('requires a chosen system for a new view and lets the working scope reset', async () => {
-        await render(); await choose('Working scope', ''); await click('New work architecture view');
+        await render(); await choose('Working on', ''); await click('New work architecture view');
         expect(container.textContent).toContain('Choose a system above before creating a view.');
         expect(useModelStore.getState().workspace).toBeNull();
     });

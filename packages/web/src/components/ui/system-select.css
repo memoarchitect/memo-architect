@@ -1,0 +1,14 @@
+/* SystemSelect: the button naming the chosen system, and the rows of the dialog it opens. */
+.ui-system-select { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; text-align: left; cursor: pointer; font: inherit; }
+.ui-system-select:disabled { cursor: not-allowed; opacity: 0.6; }
+.ui-system-select-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-system-select-caret { flex-shrink: 0; font-size: 0.8em; opacity: 0.7; }
+.ui-system-search { height: 36px; padding: 0 12px; border: 1px solid #dfe5eb; border-radius: 10px; font: inherit; font-size: 14px; }
+.ui-system-option { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: none; background: none; font: inherit; font-size: 14px; color: #0b1e2d; text-align: left; cursor: pointer; }
+.ui-system-option + .ui-system-option { border-top: 1px solid #f0f3f6; }
+.ui-system-option:hover { background: #f5f8fa; }
+.ui-system-option[aria-selected="true"] { font-weight: 650; color: #0b7a5f; }
+.ui-system-option-name { flex: 1; min-width: 0; }
+.ui-system-option-tag { font-size: 11.5px; font-weight: 600; color: #7f93a5; }
+.ui-system-option-tick { color: var(--color-accent); font-weight: 700; }
+.ui-system-none { margin: 0; padding: 12px; font-size: 13px; color: #7f93a5; }

@@ -156,6 +156,9 @@ its look is `app-sidebar.css`.
   "virtual" after a group. Never split the list into internal and external sections.
 - **Every system picker is `SystemSelect`**, fed by `useSystemChoices()`; the explorer's system filter uses
   the same lines as indented `FilterRow`s.
+- **A system is chosen in a dialog, not a dropdown.** `SystemSelect` is a button naming the chosen system;
+  it opens the app's Sheet with the systems nested as above, a search when the list is long, the current
+  one ticked. Choosing one closes it. The dialog is titled as the button is labelled.
 
 ## Interaction
 

@@ -325,7 +325,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const linksFor = (item: GuideStepStatus) => <StepLinks key={item.id} step={item} steps={guide?.steps ?? []} elementName={id => model?.elements[id]?.name ?? id} onElement={openElement} onLink={canWrite ? setLinkFrom : undefined} />;
     return <main data-testid="guided-layer" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: 'var(--color-bg)', color: COLOR.primary }}>
         {(showScope || (!contextWorkbench && !taskWorkbench)) && <header style={{ padding: '12px 18px', borderBottom: `1px solid ${COLOR.border}`, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, background: '#fff' }}>
-            {showScope && <><label style={{ fontSize: FONT.sm }}>Working on{' '}<SystemSelect label="Working scope" disabled={!model?.workspaceMembership} style={{ ...button, maxWidth: 300 }}
+            {showScope && <><label style={{ fontSize: FONT.sm }}>Working on{' '}<SystemSelect label="Working on" disabled={!model?.workspaceMembership} style={{ ...button, maxWidth: 300 }}
                 choices={systemChoiceLines} value={workspace ?? ''} onChange={value => setWorkspace(value || null)}
                 leading={requiresSystem
                     ? (chosen ? [] : [{ value: workspace ?? '', label: defaultSystemScope ? 'Selecting system…' : 'Choose a system boundary' }])
