@@ -46,6 +46,8 @@ const buttons = (text: string) => [...sidebar().querySelectorAll('button')].filt
 const click = async (text: string) => { act(() => buttons(text)[0].click()); await settle(); };
 const groups = () => [...sidebar().querySelectorAll('section')].map(section => section.getAttribute('aria-label'));
 const location = () => container.querySelector('[data-testid="location"]')!.textContent;
+/** ☰ on the strip: choosing a page puts the menu away, so a test that looks again opens it again. */
+const showMenu = async () => { act(() => (container.querySelector('[aria-label="Show the menu"]') as HTMLButtonElement).click()); await settle(); };
 
 /** Every group the tests' sidebar draws, opened, so each test sees what it looks for. */
 const ALL_OPEN = ['guided-pathways', 'architecture', 'assurance', 'model', 'views', 'advanced', 'settings', 'guide'];
@@ -124,7 +126,7 @@ describe('the sidebar', () => {
     });
 
     it('names every button: by its text, an aria-label or a title', async () => {
-        await render(); await click('Functional');
+        await render(); await click('Functional'); await showMenu();
         const unnamed = [...sidebar().querySelectorAll('button')].filter(button =>
             !button.textContent?.replace(/[▾▸]/g, '').trim() && !button.getAttribute('aria-label')?.trim() && !button.getAttribute('title')?.trim());
         expect(unnamed.map(button => button.outerHTML)).toEqual([]);
@@ -134,6 +136,8 @@ describe('the sidebar', () => {
         await render(); await click('Functional');
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerFunctional' });
         expect(location()).toBe('/method/layerFunctional');
+        expect(sidebar()).toBeNull();
+        await showMenu();
         const pages = [...sidebar().querySelectorAll('[aria-label="Functional pages"] button')].map(button => button.textContent);
         expect(pages).toEqual(['Overview', 'Functional tree', 'Functional flows', 'Allocation', 'Coverage']);
         expect(buttons('Functional tree')[0].getAttribute('aria-current')).toBe('page');
@@ -142,7 +146,7 @@ describe('the sidebar', () => {
         expect(location()).toBe('/method/layerFunctional?page=allocation');
         // Choosing a page puts the menu away to its strip; ☰ brings it back.
         expect(sidebar()).toBeNull();
-        act(() => (container.querySelector('[aria-label="Show the menu"]') as HTMLButtonElement).click());
+        await showMenu();
         await click('Functional tree');
         expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerFunctional' });
     });
@@ -238,5 +242,24 @@ describe('the sidebar', () => {
         expect(sidebar().querySelector('.sb-nested')).toBeNull();
         expect(buttons('Architecture')).toHaveLength(1);
         expect(buttons('Assurance')).toHaveLength(1);
+    });
+
+    // Every row that opens a page behaves the same: the menu goes back to its strip. Not one entry at a time: every
+    // row the menu draws, on a plain page and beside a side panel, including a layer's pages and the current page.
+    for (const beside of [false, true]) it(`puts itself away after every page row is chosen${beside ? ', beside a side panel' : ''}`, async () => {
+        function PagePanel() { useSidePanel(); return null; }
+        container = document.createElement('div'); document.body.append(container); root = createRoot(container);
+        act(() => root.render(<MemoryRouter initialEntries={['/']}><Location />{beside && <PagePanel />}<AppSidebar /></MemoryRouter>)); await settle();
+        const chosen: string[] = [];
+        for (let index = 0; ; index++) {
+            if (!container.querySelector('[data-testid="app-sidebar"]')) await showMenu();
+            const rows = [...sidebar().querySelectorAll<HTMLButtonElement>('[data-nav-row]')];
+            if (index >= rows.length) break;
+            const label = rows[index].textContent!.trim();
+            act(() => rows[index].click()); await settle();
+            expect({ label, menu: Boolean(container.querySelector('[data-testid="app-sidebar"]')) }).toEqual({ label, menu: false });
+            chosen.push(label);
+        }
+        expect(chosen).toEqual(expect.arrayContaining(['Dashboard', 'Context', 'Functional', 'Overview', 'Functional tree', 'Functional flows', 'Safety and risk', 'Traceability Matrix', 'Architecture']));
     });
 });

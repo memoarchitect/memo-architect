@@ -16,7 +16,7 @@
 // one button, one spot, opens the menu and puts it away.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useModelStore } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { NAV_ENTRIES, NAV_SECTIONS, sectionOf, type NavEntry, type NavSectionId } from '../navigation/nav-sections';
@@ -73,30 +73,31 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const pagePanel = useSidePanelOpen();
     const besidePanel = overPanel || pagePanel;
     const narrow = useNarrow() || besidePanel;
-    // Collapsed until the person opens it: the page gets the room, the menu button shows the sidebar.
-    const [open, setOpen] = useState(() => readOpen() ?? false);
-    const [overlay, setOverlay] = useState(false);
+    // One state: the menu is shown or put away to its strip. Where it is drawn (beside the page, or over it on a narrow
+    // window or beside a side panel) is only how it looks; every way of opening and closing it is the same everywhere.
+    const [shown, setShownState] = useState(() => readOpen() ?? false);
+    const setShown = useCallback((next: boolean | ((value: boolean) => boolean)) => setShownState(value => {
+        const to = typeof next === 'function' ? next(value) : next;
+        writeOpen(to);
+        return to;
+    }), []);
     const [peek, setPeek] = useState<ReadonlySet<string>>(new Set());
     const [menu, setMenu] = useState<{ layer: string; hidden: boolean; x: number; y: number } | null>(null);
-    const shown = narrow ? overlay : open;
-    // A panel opening (a page chosen in the menu, say) puts the menu away.
-    useEffect(() => { if (besidePanel) setOverlay(false); }, [besidePanel]);
+    // A side panel coming up puts the menu away, so it never covers the panel it was opened beside.
+    useEffect(() => { if (besidePanel) setShown(false); }, [besidePanel, setShown]);
     // Escape puts the menu away when it is open over the page.
     useEffect(() => {
-        if (!(narrow && overlay)) return;
-        const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setOverlay(false); };
+        if (!(narrow && shown)) return;
+        const key = (event: KeyboardEvent) => { if (event.key === 'Escape') setShown(false); };
         window.addEventListener('keydown', key);
         return () => window.removeEventListener('keydown', key);
-    }, [narrow, overlay]);
+    }, [narrow, shown, setShown]);
 
     useEffect(() => {
-        const toggle = () => {
-            if (narrow) { setOverlay(value => !value); return; }
-            setOpen(value => { writeOpen(!value); return !value; });
-        };
+        const toggle = () => setShown(value => !value);
         window.addEventListener('memo:toggle-navigation', toggle);
         return () => window.removeEventListener('memo:toggle-navigation', toggle);
-    }, [narrow]);
+    }, [setShown]);
     useEffect(() => {
         if (!menu) return;
         const close = () => setMenu(null);
@@ -106,13 +107,17 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
         return () => { window.removeEventListener('click', close); window.removeEventListener('keydown', key); };
     }, [menu]);
 
-    // Choosing a page puts the menu away to its strip on every page, beside a panel or not: the menu is for
-    // getting somewhere, and the page is what is wanted once there (docs/design/ui-guidelines.md).
-    const done = () => {
-        if (narrow) { setOverlay(false); return; }
-        setOpen(false); writeOpen(false);
-    };
-    const pick = (entry: NavEntry) => { openEntry(entry); done(); };
+    // THE rule, in one place: whatever row of the menu opens a page (an entry, a method layer, one of a layer's pages,
+    // the current page again) does it through `navRow`, which then puts the menu away to its strip, on every page
+    // (docs/design/ui-guidelines.md). Headings and the hidden-layers note fold or show rows; they open no page and
+    // are not nav rows, so the menu stays for them.
+    const navRow = ({ key, label, go, current, className = 'sb-row', icon, onContextMenu }: {
+        key: string; label: string; go: () => void; current?: boolean; className?: string; icon?: ReactNode;
+        onContextMenu?: (event: ReactMouseEvent) => void;
+    }) => <button key={key} type="button" className={className} aria-current={current ? 'page' : undefined}
+        data-nav-row="" onClick={() => { go(); setShown(false); }} onContextMenu={onContextMenu}>
+        {icon}<span className="sb-label">{label}</span>
+    </button>;
     const entries = (section: NavSectionId) => NAV_ENTRIES.filter(entry => entry.section === section && (!entry.feature || isFeatureEnabled(entry.feature)));
     if (!shown) return <SidebarRail entries={entries} isActive={isActiveEntry} onPick={entry => openEntry(entry)}
         onMenu={() => window.dispatchEvent(new Event('memo:toggle-navigation'))} />;
@@ -149,24 +154,19 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
         // A layer with pages is the open group of them; one without is the page itself.
         const isPage = current && pages.length === 0;
         return <div key={layer.id} className="sb-layer">
-            <button type="button" aria-current={isPage ? 'page' : undefined}
-                className={`sb-row${current && !isPage ? ' sb-row--open' : ''}${isHidden ? ' sb-row--hidden' : ''}`}
-                // A layer with pages opens their list here, so the menu stays to pick one; one without is the page.
-                onClick={() => { openLayer(layer.name); if (layerPages(layer).length === 0) done(); }}
-                onContextMenu={event => { event.preventDefault(); openMenu(layer, isHidden, event.clientX, event.clientY); }}>
-                <span className="sb-label">{layer.label}</span>
-            </button>
+            {navRow({
+                key: 'layer', label: layer.label, go: () => openLayer(layer.name), current: isPage,
+                className: `sb-row${current && !isPage ? ' sb-row--open' : ''}${isHidden ? ' sb-row--hidden' : ''}`,
+                onContextMenu: event => { event.preventDefault(); openMenu(layer, isHidden, event.clientX, event.clientY); },
+            })}
             <button type="button" className="sb-more" aria-label={`${layer.label} options`} aria-haspopup="menu" aria-expanded={menu?.layer === layer.name}
                 onClick={event => { event.stopPropagation(); const box = event.currentTarget.getBoundingClientRect(); openMenu(layer, isHidden, box.left, box.bottom + 4); }}>
                 <SidebarIcon name="more" />
             </button>
-            {pages.length > 0 && <nav aria-label={`${layer.label} pages`} className="sb-pages">{pages.map(page => {
-                const active = page.id === activePage;
-                return <button key={page.id} type="button" className="sb-row" aria-current={active ? 'page' : undefined}
-                    onClick={() => { openLayer(layer.name, page.id === defaultPage ? undefined : page.id); done(); }}>
-                    <span className="sb-label">{page.label}</span>
-                </button>;
-            })}</nav>}
+            {pages.length > 0 && <nav aria-label={`${layer.label} pages`} className="sb-pages">{pages.map(page => navRow({
+                key: page.id, label: page.label, current: page.id === activePage,
+                go: () => openLayer(layer.name, page.id === defaultPage ? undefined : page.id),
+            }))}</nav>}
         </div>;
     };
 
@@ -183,12 +183,10 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
         </>, !!openRow && openRow.axis === axis);
     };
 
-    const entryButton = (entry: NavEntry, icon = true) => {
-        const active = isActiveEntry(entry);
-        return <button key={entry.id} type="button" className="sb-row" aria-current={active ? 'page' : undefined} onClick={() => pick(entry)}>
-            {icon && <SidebarIcon name={entry.id} />}<span className="sb-label">{entry.label}</span>
-        </button>;
-    };
+    const entryButton = (entry: NavEntry, icon = true) => navRow({
+        key: entry.id, label: entry.label, go: () => openEntry(entry), current: isActiveEntry(entry),
+        icon: icon ? <SidebarIcon name={entry.id} /> : undefined,
+    });
 
     // Guided Pathways holds the method's layers, by axis: a chevron says so, and folds them like any group.
     // It stays as the person left it; folded on a layer's page, the row is marked instead.
@@ -244,7 +242,7 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     </aside>;
     if (!narrow) return aside;
     return <>
-        <div className="sb-scrim" onClick={() => setOverlay(false)} />
+        <div className="sb-scrim" onClick={() => setShown(false)} />
         {aside}
     </>;
 }
