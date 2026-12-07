@@ -42,9 +42,9 @@ export function defaultInterfacesTitle(model: MemoModelDTO | null, query: Interf
 export function interfaceDocumentContent(model: MemoModelDTO | null, query: InterfacesQuery, id: string, title: string): string {
     const clean = title.replace(/\n/g, ' ').trim();
     const what = query.with
-        ? `the interfaces between **${nameOf(model, query.of)}** and **${nameOf(model, query.with)}**`
-        : `every interface across the boundary of **${nameOf(model, query.of)}**`;
-    const on = query.ports ? `, on ${typesLabel(model, query.ports)} ports` : '';
+        ? `the ports of **${nameOf(model, query.of)}** that connect it to **${nameOf(model, query.with)}**`
+        : `the ports of **${nameOf(model, query.of)}**: what each carries and what it connects to`;
+    const on = query.ports ? `, those of type ${typesLabel(model, query.ports)}` : '';
     return `---
 id: ${id}
 title: ${clean}

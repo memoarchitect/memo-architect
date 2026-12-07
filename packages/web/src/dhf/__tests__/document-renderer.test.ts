@@ -232,10 +232,10 @@ describe('dashboard prose', () => {
 
 describe('inline Markdown in a document', () => {
     it('reads nothing inside a code span as emphasis, and no underscore inside a word', () => {
-        const html = renderMarkdownBody('`g_local_ui` port `/g_db/latest` and /g_db/notification_state, but _this_ is emphasis.');
-        expect(html).toContain('<code>g_local_ui</code>');
-        expect(html).toContain('<code>/g_db/latest</code>');
-        expect(html).toContain('/g_db/notification_state');
+        const html = renderMarkdownBody('`local_ui` port `/store/latest` and /store/notification_state, but _this_ is emphasis.');
+        expect(html).toContain('<code>local_ui</code>');
+        expect(html).toContain('<code>/store/latest</code>');
+        expect(html).toContain('/store/notification_state');
         expect(html).toContain('<em>this</em>');
         expect(html.match(/<em>/g)).toHaveLength(1);
     });
@@ -256,9 +256,9 @@ describe('an interfaces section on screen', () => {
 
     it('describes at most the preview limit and says the export writes them all', () => {
         const html = renderDhfDocumentHtml(block, hubModel, settings(), doc(), { previewLimit: 2 });
-        expect(html).toContain('The preview describes the first 2 of these 5 interfaces; Export writes them all.');
+        expect(html).toContain('The preview describes the first 2 of these 5 ports; Export writes them all.');
         expect(html).toContain('leaf2');
-        expect(html).not.toContain('leaf5::p');
+        expect(html).not.toContain('leaf5');
     });
     it('is whole in an export, which sets no preview limit', () => {
         const html = renderDhfDocumentHtml(block, hubModel, settings(), doc());

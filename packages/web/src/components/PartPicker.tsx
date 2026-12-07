@@ -60,7 +60,7 @@ export function PortTypeSelect({ index, value, onChange, width = 260 }: {
             label="" allLabel="All ports" options={options} parentOf={parentOf} selected={ticked}
             onChange={next => onChange(next.filter(name => !ancestors(name).some(up => next.includes(up))).join(', '))}
             width={width} describedAs="Port types" placeholder="Find a port type…"
-            title="Keep only interfaces on ports of these types, or of a type that specializes one"
+            title="Keep only the ports of these types, or of a type that specializes one"
         />
     );
 }

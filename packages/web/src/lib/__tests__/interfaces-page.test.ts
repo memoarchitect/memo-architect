@@ -68,7 +68,7 @@ describe('an interface document', () => {
         const block = '```memo-query\nselect: interfaces\nof: p::lidar\nlimit: 0\ndisplay: table\n```';
         const html = renderDashboardHtml(block, model, settings);
         expect(html).not.toContain('scanToNav');
-        expect(html).toContain('1 more interface, not listed here');
+        expect(html).toContain('1 more port, not listed here');
     });
 
     it('says so when a part is gone, rather than drawing an empty table', () => {
@@ -79,9 +79,9 @@ describe('an interface document', () => {
     it('keeps one port family when the question names it, and says so when none is on it', () => {
         const md = interfaceDocumentContent(model, { of: 'p::lidar', ports: 'PhysicalPort' }, 'X', 'Lidar');
         expect(md).toContain('ports: PhysicalPort');
-        expect(md).toContain('on Physical ports');
+        expect(md).toContain('those of type Physical');
         const html = renderDhfDocumentHtml(md, model, settings, docOf('X', md));
-        expect(html).toContain('No interfaces on Physical ports cross the boundary of lidar');
+        expect(html).toContain('has no ports of type Physical');
         expect(defaultInterfacesTitle(model, { of: 'p::lidar' })).toBe('Interfaces of lidar');
         expect(defaultInterfacesTitle(model, { of: 'p::lidar', ports: 'PhysicalPort' })).toBe('Interfaces of lidar (Physical)');
     });

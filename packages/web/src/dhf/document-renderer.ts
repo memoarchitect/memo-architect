@@ -150,7 +150,7 @@ function interfacesSection(model: MemoModelDTO, query: InterfacesQuery, display:
     const result = cachedInterfacesDocument(model, query, display, cut);
     const whole = limit === undefined ? result.count : Math.min(limit, result.count);
     const note = cut !== limit && result.count > (cut ?? Infinity)
-        ? `\n\n_The preview describes the first ${cut} of these ${whole} interfaces; Export writes ${whole === result.count ? 'them all' : `all ${whole}`}._`
+        ? `\n\n_The preview describes the first ${cut} of these ${whole} ports; Export writes ${whole === result.count ? 'them all' : `all ${whole}`}._`
         : '';
     return { ...result, markdown: `${result.markdown}${note}` };
 }
@@ -343,8 +343,8 @@ function resolveDirectives(
 
 /**
  * A line's inline Markdown. Code spans are set aside first, so nothing inside one is read as emphasis (an id such as
- * `g_local_ui` stays as written), and `_` within a word is a letter, not emphasis, as CommonMark has it
- * (`/g_db/notification_state` is a name).
+ * `local_ui` stays as written), and `_` within a word is a letter, not emphasis, as CommonMark has it
+ * (`/store/notification_state` is a name).
  */
 export function inline(text: string): string {
     const codes: string[] = [];

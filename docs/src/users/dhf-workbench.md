@@ -81,20 +81,29 @@ ports: PhysicalPort
 ```
 ````
 
-`of` is the qualified id of a part and is the only key required. `with`, a second part, keeps only the
-interfaces between the two; `ports` keeps interfaces whose ports are of a port type, or of a type that
-specializes it, and takes several types separated by commas (`ports: DataPort, NetworkPort`); `display` is
-`table`, `details` or `both` (the default); `limit` lists at most that many and says how many more there
-are. For a part high in the model, with hundreds of interfaces, `display: table` keeps the section readable.
-The section opens with a table of the parts involved (the part asked about, then each part at the other
-end), how many interfaces each shares and the part's description. Then a table of the interfaces (the
-port on each side, and what each carries), then each interface in turn: its description, a line with its
-kind and what it carries, and a table of its two ends giving the part, the port, the port's type and
-direction, what can flow on the port (the items its attributes name, such as a topic), its other
-attributes and the port's description. A column empty on both ends is left out. Where the model has no
-description of an interface, the section says so, so the gap is visible in a review. The preview and the
-Interfaces page describe the first 150 interfaces and say how many more the export writes; the export
-writes them all. It is read from the model each time the document is opened or exported, in the app and
+`of` is the qualified id of a part and is the only key required. The section is written as an interface
+control document reads: about the part's ports. `with`, a second part, keeps only the ports that connect to it;
+`ports` keeps the ports of a port type, or of a type that specializes it, and takes several types separated by
+commas (`ports: DataPort, NetworkPort`); `display` is `table`, `details` or `both` (the default); `limit` lists at
+most that many ports and says how many more there are.
+
+The section opens with the part: its kind, its id, the parts it sits within, its description and what it states.
+Then a table with a row per port: its type, what it carries and which way, and the part and port at the other end
+of each interface on it. A port connected to nothing has a row that says so. Then each port in turn: its
+description, its type and direction, what its type declares that it states (and what it leaves unstated), the
+item it carries with that item's type, description and properties, and a table of what it connects to (the
+part, the port, the interface's kind and description).
+
+What a port carries and how it reads come from the ontology, not from Architect. The port's type declares the
+items that move through it (`out item payload : MessagingMessage`) and the ones it only names
+(`ref item topic : MessagingMessage`, which the port sets to a topic). `@MemoDirectionWords` on the type says how each
+direction reads: a messaging publisher "publishes", a subscriber "subscribes to", and any other port "sends",
+"receives" or "exchanges". A project's port definition inherits these, or states its own. A port whose type
+declares no items shows no Carries column.
+
+Where the model has no description of a part, port or interface, the section says so, so the gap is visible in a
+review. The preview and the Interfaces page describe the first 150 ports and say how many more the export writes;
+the export writes them all. It is read from the model each time the document is opened or exported, in the app and
 by `memo-architect export`, and both write the same text. A part that is not
 in the model is named as an error rather than drawn as an empty table.
 

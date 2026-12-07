@@ -96,14 +96,15 @@ export function InterfacesPage() {
     const wrongFamily = useMemo(() => (ready && model && b ? crossFamilyInterfaces(model, found) : []), [ready, model, b, found]);
 
     const css = useMemo(() => documentThemeCss(dhfSettings), [dhfSettings]);
+    const section = useMemo(() => (ready && model ? interfacesDocument(model, query, { limit: PREVIEW_LIMIT }) : null), [ready, model, query]);
     // A document shows whole, write-up and all. A question not yet kept shows the section a document would hold,
     // drawn by the writer every document uses, cut at PREVIEW_LIMIT.
     const html = useMemo(() => {
         if (!model) return '';
         if (openDoc) return renderDhfDocumentHtml(openDoc.content, model, dhfSettings, openDoc, { previewLimit: PREVIEW_LIMIT });
-        if (!ready) return '';
-        return renderDashboardHtml(interfacesDocument(model, query, { limit: PREVIEW_LIMIT }).markdown, model, dhfSettings);
-    }, [model, openDoc, ready, query, dhfSettings]);
+        if (!ready || !section) return '';
+        return renderDashboardHtml(section.markdown, model, dhfSettings);
+    }, [model, openDoc, ready, section, dhfSettings]);
 
     // Documents already asking this question, so a second is not made by accident.
     const keptAs = useMemo(
@@ -172,8 +173,8 @@ export function InterfacesPage() {
                     <div>
                         <h1 style={{ margin: 0, fontSize: FONT.lg, color: COLOR.primary }}>Interfaces</h1>
                         <p style={{ margin: '4px 0 0', fontSize: FONT.sm, color: COLOR.muted }}>
-                            Choose a part to see every interface across its boundary, or a second part to see only those between the two.
-                            Interfaces on the ports of anything nested inside a part count as the part's.
+                            Choose a part to see its ports: what each carries, which way, and what it connects to. Choose a second part
+                            to keep only the ports that connect the two. A port of something nested inside a part that leads out of it counts as the part's.
                         </p>
                     </div>
 
@@ -250,9 +251,9 @@ export function InterfacesPage() {
                                     title="A memo-query block that puts this section in any document">
                                     {copied ? 'Copied' : 'Copy as memo-query'}
                                 </ActionButton>
-                                {found.length > PREVIEW_LIMIT && (
+                                {section && section.count > PREVIEW_LIMIT && (
                                     <span style={{ fontSize: FONT.xs, color: COLOR.muted }}>
-                                        The preview describes the first {PREVIEW_LIMIT} of {found.length}; a document holds them all.
+                                        The preview describes the first {PREVIEW_LIMIT} of {section.count} ports; a document holds them all.
                                     </span>
                                 )}
                             </div>

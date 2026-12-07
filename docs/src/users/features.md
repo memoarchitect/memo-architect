@@ -107,14 +107,18 @@ parts it holds filed by type (as in the Model Explorer), then what each decompos
 holds are under **Uncategorized**, filed by type too. Click a part to mark it, then **Confirm**; **Cancel**
 (or Esc) goes back with nothing changed. Search finds a part by name, kind or short id; a long list is
 grouped by package.
-Leave **With** empty to see every interface across the part's boundary, or choose a second part to see
-only those between the two. **Port type** keeps the interfaces on ports of the types you tick, from the port types the model
-uses, shown as a tree of what specializes what (ticking a type includes the types under it). Interfaces on the ports of anything
-nested in a part count as the part's.
+Leave **With** empty to see every port of the part, or choose a second part to see only the ports that
+connect the two. **Port type** keeps the ports of the types you tick, from the port types the model uses, shown as
+a tree of what specializes what (ticking a type includes the types under it). A port of anything nested in a part
+counts as the part's when an interface leaves the part through it.
+
+The section reads as an interface control document: the part, then a row per port giving its type, what it
+carries and which way ("publishes /status (msgs/Status)", in the words the ontology gives the port's type), and
+what it connects to, with ports connected to nothing listed too. Then each port in detail.
 
 **Create interface document** keeps the question as a document with your own write-up around a
-generated section: each interface's ports, what it carries, and the descriptions the model holds for
-the interface, its ports and its parts. Export it to Word, PDF, HTML or Markdown from the page, or run
+generated section: the part's ports, what each carries, and what each connects to, with the descriptions the
+model holds. Export it to Word, PDF, HTML or Markdown from the page, or run
 `memo-architect export doc <id> -f docx|pdf`. **Copy as memo-query** puts the same section in any other
 document (see [DHF Workbench](dhf-workbench.md#interfaces-in-a-document)). From a terminal,
 `memo-architect interfaces <a> <b>` lists them as text.

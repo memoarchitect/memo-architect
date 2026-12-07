@@ -142,10 +142,10 @@ what you opened last are kept in `memo.user.yaml` at the model root, which the m
 starred that the model no longer has is shown as gone, with **Remove**. These widgets work
 on dashboards only, not in DHF documents, which the team shares.
 
-A dashboard can show the interfaces of a part with the directive `{{interfaces:A}}`, or the interfaces
-between two parts with `{{interfaces:A | B}}`, where A and B are qualified ids; add `| ports=PhysicalPort`
-to keep the interfaces on ports of that type (or of types that specialize it); several types are
-separated by commas. It is read from the model each time the page opens. Pages saved this way by
+A dashboard can show a part's ports, what each carries and what each connects to, with the directive
+`{{interfaces:A}}`, or only the ports that connect two parts with `{{interfaces:A | B}}`, where A and B are
+qualified ids; add `| ports=PhysicalPort` to keep the ports of that type (or of types that specialize it);
+several types are separated by commas. It is read from the model each time the page opens. Pages saved this way by
 earlier versions of **Views > Interfaces** still open there, under **Older pages**; the page now keeps a
 question as an interface document instead, which can carry your own write-up and be exported (see
 [DHF Workbench](dhf-workbench.md#interfaces-in-a-document)).
