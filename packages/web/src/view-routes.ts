@@ -95,11 +95,13 @@ export function viewToPath(view: ActiveView): string | null {
             return view.definitionId
                 ? `${STATIC_VIEW_PATHS[view.type]}?definition=${encodeURIComponent(view.definitionId)}`
                 : STATIC_VIEW_PATHS[view.type];
-        // The two parts ride in the query, so a pair can be linked to.
+        // The parts and the port family ride in the query, so a question can be linked to.
         case 'interfaces': {
             const params = new URLSearchParams();
             if (view.a) params.set('a', view.a);
             if (view.b) params.set('b', view.b);
+            if (view.ports) params.set('ports', view.ports);
+            if (view.doc) params.set('doc', view.doc);
             const query = params.toString();
             return query ? `/interfaces?${query}` : '/interfaces';
         }
@@ -164,7 +166,9 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
         const params = new URLSearchParams(search);
         const a = params.get('a') ?? undefined;
         const b = params.get('b') ?? undefined;
-        return { type: 'interfaces', ...(a ? { a } : {}), ...(b ? { b } : {}) };
+        const ports = params.get('ports') ?? undefined;
+        const doc = params.get('doc') ?? undefined;
+        return { type: 'interfaces', ...(a ? { a } : {}), ...(b ? { b } : {}), ...(ports ? { ports } : {}), ...(doc ? { doc } : {}) };
     }
     if (staticView) return { type: staticView } as ActiveView;
 

@@ -64,7 +64,7 @@ async function launchBrowser(): Promise<Browser> {
         try { return await launch(); } catch (error) { failure = error; }
     }
     throw new Error(
-        'no Chromium to draw diagrams with. Install one (`npx playwright-core install chromium`), install Chrome, or set MEMO_CHROMIUM to a '
+        'no Chromium to draw diagrams or print a PDF with. Install one (`npx playwright-core install chromium`), install Chrome, or set MEMO_CHROMIUM to a '
         + `Chromium executable. Last error: ${failure instanceof Error ? failure.message.split('\n')[0] : String(failure)}`,
     );
 }
@@ -112,3 +112,24 @@ export const renderDiagramsWithChromium: DiagramRenderer = async (refs, outDir, 
     }
     return { images, warnings };
 };
+
+// ─── Printing a document to PDF ──────────────────────────────────────────────
+//
+// `memo-architect export dhf|doc -f pdf`: MEMO Tools writes the document as HTML, with its pictures beside it, and
+// this prints that page as Chromium's own "Save as PDF" would, A4 with the document theme's print styles.
+
+/** Prints the HTML file at `htmlFile` to `pdfFile`. Relative links (the pictures) resolve beside the HTML. */
+export async function printPdfWithChromium(htmlFile: string, pdfFile: string): Promise<void> {
+    const browser = await launchBrowser();
+    try {
+        const tab = await browser.newPage();
+        await tab.goto(pathToFileURL(htmlFile).href, { waitUntil: 'load' });
+        await tab.emulateMedia({ media: 'print' });
+        await tab.pdf({
+            path: pdfFile, format: 'A4', printBackground: true, preferCSSPageSize: true,
+            margin: { top: '18mm', bottom: '18mm', left: '16mm', right: '16mm' },
+        });
+    } finally {
+        await browser.close();
+    }
+}

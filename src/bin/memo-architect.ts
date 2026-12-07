@@ -6,7 +6,7 @@ import { architectBuildCommand } from '../commands/build.js';
 import { ConfigSettingError, configGetCommand, configSetCommand, configUnsetCommand } from '../commands/config.js';
 import { architectDevCommand } from '../commands/dev.js';
 import { architectJupyterCommand } from '../commands/jupyter.js';
-import { renderDiagramsWithChromium } from '../commands/render-diagrams.js';
+import { printPdfWithChromium, renderDiagramsWithChromium } from '../commands/render-diagrams.js';
 import {
     architectExampleCommand, listArchitectExamples,
 } from '../commands/example.js';
@@ -137,7 +137,7 @@ defaultRegistry,
 // project (create it, author, package, export, the AI helpers, the regulatory
 // workbench) is registered from MEMO Tools' implementations here. Choosing the
 // compiler is Architect's own.
-registerProjectCommands(program, { diagramRenderer: renderDiagramsWithChromium });
+registerProjectCommands(program, { diagramRenderer: renderDiagramsWithChromium, pdfRenderer: printPdfWithChromium });
 
 const configCommand = program
     .command('config')

@@ -122,7 +122,7 @@ export function exportDocumentMarkdown(doc: DhfDoc): void {
  */
 export async function exportDocumentPdf(doc: DhfDoc, model: MemoModelDTO | null, settings: DhfSettings): Promise<string[]> {
     const w = window.open('', '_blank');
-    if (!w) return [];
+    if (!w) throw new Error('The browser blocked the print window. Allow pop-ups for this page, then export the PDF again.');
     w.document.write('<p style="font:14px sans-serif;padding:24px">Preparing the document\u2026</p>');
     const { body, notDrawn } = await bodyWithViews(doc, model, settings);
     w.document.open();

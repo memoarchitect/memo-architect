@@ -32,6 +32,7 @@ defect even when each one looks fine on its own.
 | A section of a page that folds (each `##` of a dashboard) | `Shelf` in `components/ui/Shelf.tsx`: a light bordered lane, chevron and title, and for a rail inside it "Show all" (a grid) and ‹ › paging | a heading with a rail under it and nothing to fold, page or expand |
 | Cards in a dashboard's rails: rows of three, a tinted-top card, a wide card, a page's title over its first line, bars, the next step | `ListColumn`/`ListRow`, `ArtCard`, `WideCard`, `PreviewCard`, `Bars`/`Bar` and `NextCard` in `components/ui/Cards.tsx`, toned 0–4 by `toneOf` | cards styled inline per widget |
 | A count beside a section's title (`9 viewpoints`) | `useShelfNote` from `components/ui/Shelf.tsx`, called by the widget | a count written into the heading |
+| Choosing one item from a large tree, where the choice changes the page's question (a part on Interfaces) | `PartField` + `PartChooser` in `components/PartPicker.tsx`: the chooser takes the main column, a click marks, **Confirm**/**Cancel** (`ActionButton`) | a Sheet that applies each click |
 | Choices that slide in over the page (Arrange Home) | `Sheet`, `SheetList`, `SheetRow` and `Switch` in `components/ui/Sheet.tsx` | a modal dialog or a dropdown of checkboxes |
 | A dashboard number, list or card | the `.hd-*` classes in `views/home-dashboard.css` | inline colours and borders; dark blocks in the page body |
 | A sidebar icon | `SidebarIcon` (`components/sidebar-icons.tsx`) | an emoji or inline SVG |
@@ -171,6 +172,35 @@ listed there with the reason.
 - **A system is chosen in a dialog, not a dropdown.** `SystemSelect` is a button naming the chosen system;
   it opens the app's Sheet with the systems nested as above, a search when the list is long, the current
   one ticked. Choosing one closes it. The dialog is titled as the button is labelled.
+
+### Choosing a part
+
+- **A part is chosen on a page of its own, then confirmed.** `PartField` (`components/PartPicker.tsx`) is a
+  button naming the chosen part, its kind and the parts above it. Pressing it gives the page's main column to
+  `PartChooser` (the left panel stays): a head with the title and **Cancel** / **Confirm** (`ActionButton`,
+  Confirm `primary`), the layer (`Segmented`), the port type (`PortTypeSelect`: a
+  `TypeFilterSelect` over the port types the model uses, nested by what specializes what; ticking a type
+  stands for it and everything under it), a `SearchField`, and a tree drawn
+  with `ExplorerTreeRow`: the systems as `SystemSelect` nests them, then under each system its top-level parts
+  in a folder per declared type (as the Model Explorer files elements, in the registry's order), then what
+  each decomposes into. A click only marks a part; Confirm takes the part and the port type, Cancel or Esc
+  leaves both as they were. Not a Sheet: a tree of thousands of parts needs the room, and a choice that
+  changes the page's question is confirmed, not applied per click.
+- **What is listed is memo-tools'** (`interfaceParts`): the parts that hold a port or lead to one, their parents
+  (ownership, or `composes` within a layer), layers, systems and port families. `lib/interface-picker.ts` only
+  arranges them; it decides nothing about the model.
+- **A part no system holds is said to be so**, under "Uncategorized" (filed by type like the rest), never
+  filed into a system by its name or package.
+- **A choice that is optional offers what none means** as the first row ("Anything outside it"), and a part that
+  cannot be chosen says why on hover rather than being hidden.
+- **No separate system select beside a part picker**: the systems are the picker's first level, and it opens at
+  the workspace chosen in the header.
+- **It is built for thousands of parts.** The search has the keyboard when the page opens; it matches every
+  word against the name, kind and short id, lists names that start with the search first, and shows at most
+  `SEARCH_LIMIT` rows with how many more there are. A type folder or level of more than `GROUP_OVER` parts is grouped by the
+  package each is declared in (a `package` folder), unless they all share one. Only open folders are drawn.
+- **What a question returns can be long too**: the Interfaces page leads with a count and the parts on the other
+  side before the rows, and its preview describes at most `PREVIEW_LIMIT` interfaces; the document holds all.
 
 ## Interaction
 

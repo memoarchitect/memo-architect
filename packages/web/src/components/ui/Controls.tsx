@@ -5,9 +5,11 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import './controls.css';
 
 /** A search box: a magnifier, a soft filled field, no border until it has focus. */
-export function SearchField({ value, onChange, placeholder, label, onKeyDown }: {
+export function SearchField({ value, onChange, placeholder, label, onKeyDown, autoFocus }: {
     value: string; onChange: (value: string) => void; placeholder: string; label?: string;
     onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+    /** Take the keyboard when shown: where typing is the quickest way in (a picker over thousands of parts). */
+    autoFocus?: boolean;
 }) {
     return (
         <label className="ui-search">
@@ -16,7 +18,7 @@ export function SearchField({ value, onChange, placeholder, label, onKeyDown }: 
                 <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
             </svg>
             <input type="search" value={value} placeholder={placeholder} aria-label={label ?? placeholder}
-                onChange={event => onChange(event.target.value)} onKeyDown={onKeyDown} />
+                onChange={event => onChange(event.target.value)} onKeyDown={onKeyDown} autoFocus={autoFocus} />
         </label>
     );
 }

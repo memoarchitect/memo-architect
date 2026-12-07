@@ -10,7 +10,10 @@
 //     resolved to a real list when `resolveToc` is set, used on export)
 //   - ```memo-query```             → live query against the model
 //   - ```memo-script```            → placeholder (executed by the CLI on export)
-//   - {{interfaces:A | B}}         → the interfaces between two parts (qualified ids), read from the model
+//   - {{interfaces:A | B}}         → the interfaces between two parts (qualified ids), read from the model;
+//     {{interfaces:A}} those across one part's boundary; a `| ports=Family` segment keeps one port family.
+//     The shorthand of a ```memo-query``` block with `select: interfaces`; both are memo-tools'
+//     `interfacesDocument`, the section `memo export dhf` writes too
 //   - {{diagram:ref [height=px]}}   → live, read-only diagram embed (preview)
 //   - {{widget:name}}              → live dashboard widget (preview)
 //   - {{model.name|elements|relationships|views|viewpoints}} → live value, inline
@@ -25,7 +28,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { columnCell, columnLabel, parseColumns } from './query-columns';
-import { interfacesBetween, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { interfacesDocument, parseInterfacesDirective, type InterfacesDisplay, type InterfacesQuery, type MemoModelDTO } from '@memoarchitect/tools/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 
 export interface RenderOptions {
@@ -37,7 +40,16 @@ export interface RenderOptions {
      * 'note' emits a static reference note (export).
      */
     diagrams?: 'marker' | 'note';
+    /**
+     * On screen only: an interfaces section describes at most this many interfaces, and says how many more an export
+     * writes. A part high in a model crosses thousands, which a preview has no use for and a browser draws slowly.
+     * Absent (every export), the section is whole.
+     */
+    previewLimit?: number;
 }
+
+/** The on-screen cap on an interfaces section (`RenderOptions.previewLimit`), for the Interfaces page and the workbench. */
+export const INTERFACES_PREVIEW_LIMIT = 150;
 
 /**
  * Marker element the preview splits on to mount live embeds. The single
@@ -111,49 +123,43 @@ ${!hasAuthors ? '<p style="font-size:11px;color:#dc2626">⚠ No authors set — 
 ${!hasApprovers ? '<p style="font-size:11px;color:#dc2626">⚠ No approvers set — open Document Properties to add approvers.</p>' : ''}`;
 }
 
-/** The two parts an `{{interfaces:A | B}}` directive names, split on `|`. Ids are qualified (`pkg::owner::name`). */
-export function parseInterfacesPair(body: string): [string, string] | null {
-    const parts = body.split('|').map(s => s.trim());
-    return parts.length === 2 && parts[0] && parts[1] ? [parts[0], parts[1]] : null;
+/**
+ * The interfaces a directive asks for, as the Markdown the interfaces document writes (memo-tools,
+ * `interfacesDocument`): the same section a `select: interfaces` block and `memo export dhf` produce.
+ */
+/**
+ * The interfaces section, written once per model and question. A document re-renders on every keystroke, and the
+ * section of a part high in a model walks hundreds of interfaces; the model object is replaced when it is rebuilt.
+ */
+const interfacesCache = new WeakMap<MemoModelDTO, Map<string, ReturnType<typeof interfacesDocument>>>();
+function cachedInterfacesDocument(model: MemoModelDTO, query: InterfacesQuery, display?: InterfacesDisplay, limit?: number): ReturnType<typeof interfacesDocument> {
+    let byQuery = interfacesCache.get(model);
+    if (!byQuery) interfacesCache.set(model, byQuery = new Map());
+    const key = JSON.stringify([query.of, query.with ?? '', query.ports ?? '', display ?? '', limit ?? '']);
+    let result = byQuery.get(key);
+    if (!result) byQuery.set(key, result = interfacesDocument(model, query, { ...(display ? { display } : {}), ...(limit !== undefined ? { limit } : {}) }));
+    return result;
 }
 
-/** The interfaces between two parts as an HTML table, or a note saying why there is none. */
-function renderInterfacesTable(body: string, model: MemoModelDTO | null): string {
-    const pair = parseInterfacesPair(body);
-    if (!pair) return '<span class="directive-error">⚠ {{interfaces:…}} — write two part ids separated by |</span>';
+/**
+ * An interfaces section as a document holds it, cut to `previewLimit` on screen. A `limit:` the author wrote that is
+ * lower still wins; where the preview cut more than the author asked, it says the export holds the rest.
+ */
+function interfacesSection(model: MemoModelDTO, query: InterfacesQuery, display: InterfacesDisplay | undefined, limit: number | undefined, previewLimit: number | undefined) {
+    const cut = previewLimit !== undefined && (limit === undefined || previewLimit < limit) ? previewLimit : limit;
+    const result = cachedInterfacesDocument(model, query, display, cut);
+    const whole = limit === undefined ? result.count : Math.min(limit, result.count);
+    const note = cut !== limit && result.count > (cut ?? Infinity)
+        ? `\n\n_The preview describes the first ${cut} of these ${whole} interfaces; Export writes ${whole === result.count ? 'them all' : `all ${whole}`}._`
+        : '';
+    return { ...result, markdown: `${result.markdown}${note}` };
+}
+
+function renderInterfacesSection(body: string, model: MemoModelDTO | null, previewLimit?: number): string {
+    const query = parseInterfacesDirective(body);
+    if (!query) return '<span class="directive-error">⚠ {{interfaces:…}} — write one part id, or two separated by |</span>';
     if (!model) return '<span class="directive-placeholder">…</span>';
-    const [a, b] = pair;
-    const missing = [a, b].filter(id => !model.elements[id]);
-    if (missing.length > 0) return `<em>[${missing.map(escapeHtml).join(', ')} not found]</em>`;
-    const label = (id: string) => escapeHtml(model.elements[id]?.name ?? id);
-    const found = interfacesBetween(model, a, b);
-    if (found.length === 0) return `<p><em>No interfaces between ${label(a)} and ${label(b)}.</em></p>`;
-    // An interface's ends are positional and the model names no system of interest, so no direction is claimed:
-    // each row shows the port on each part, and the order they were declared in is the order of `from`/`to`.
-    const portOn = (f: (typeof found)[number], owner: string) => {
-        const end = f.from.ownerId === owner ? f.from : f.to;
-        return `${label(end.portId)}${end.viaPortId ? ` via ${label(end.viaPortId)}` : ''}`;
-    };
-    // An item is shown by its label (`Sampled EGM`, not `SampledEgm`); a hop of a signal path allocated to the
-    // interface says which path it belongs to, so "what flows on this topic" is answered by the row.
-    const itemLabel = (item: string) => Object.values(model.elements)
-        .find(e => e.isDefinition && (e.shortName ?? e.id.slice(e.id.lastIndexOf(':') + 1)) === item)?.name ?? item;
-    const pathOf = (flowId: string) => {
-        const owner = flowId.slice(0, flowId.lastIndexOf('::'));
-        return model.elements[owner]?.name;
-    };
-    const carried = (f: (typeof found)[number]) => [...new Set(f.carries.map(c => {
-        const what = c.item ? itemLabel(c.item) : 'a flow with no named item';
-        const path = c.allocated ? pathOf(c.flowId) : undefined;
-        return path ? `${what} (${path})` : what;
-    }))].join(', ');
-    const attributes = (f: (typeof found)[number]) => Object.entries(f.attributes).map(([k, v]) => `${k} = ${v}`).join(', ');
-    // A plain connection has no interface kind; it says what it is rather than leaving the column blank.
-    const rows = found.map(f => `<tr><td>${escapeHtml(f.name)}</td><td>${escapeHtml(f.kind ?? (f.relation === 'connect' ? 'Connection' : '—'))}</td>`
-        + `<td>${portOn(f, a)}</td><td>${portOn(f, b)}</td><td>${escapeHtml(carried(f) || '—')}</td><td>${escapeHtml(attributes(f) || '—')}</td></tr>`).join('');
-    // Port names are long single words, so on a narrow pane the table scrolls on its own instead of the whole page.
-    return `<div class="memo-table-scroll"><table class="memo-interfaces"><thead><tr><th>Interface</th><th>Kind</th><th>Port on ${label(a)}</th><th>Port on ${label(b)}</th><th>Carries</th><th>Attributes</th></tr></thead>`
-        + `<tbody>${rows}</tbody></table></div>`;
+    return `\n\n${interfacesSection(model, query, undefined, undefined, previewLimit).markdown}\n\n`;
 }
 
 function generateToc(md: string): string {
@@ -226,7 +232,7 @@ function resolveDirectives(
     });
 
     // {{interfaces:A | B}} — every interface between two parts, read from the model each time it renders
-    content = content.replace(/\{\{interfaces:([^}]+)\}\}/g, (_m, body: string) => renderInterfacesTable(body, model));
+    content = content.replace(/\{\{interfaces:([^}]+)\}\}/g, (_m, body: string) => renderInterfacesSection(body, model, opts.previewLimit));
 
     // {{diagram:ref [height=px]}} — live embed marker in preview, reference note on export
     content = content.replace(/\{\{diagram:([^}]+)\}\}/g, (_m, body: string) => {
@@ -266,6 +272,18 @@ function resolveDirectives(
         const labelStr = get('label:') || kindStr;
 
         if (!model) return `<div class="query-preview">⟳ <em>memo-query: ${escapeHtml(kindStr)} (${escapeHtml(displayStr)})</em></div>`;
+
+        // `select: interfaces` — the interfaces document, whole (not a ten-row preview): it is what the export writes.
+        if (get('select:') === 'interfaces') {
+            const of = get('of:');
+            if (!of) return '<span class="directive-error">⚠ memo-query select: interfaces — write `of:` with the id of a part</span>';
+            const display = (['table', 'details', 'both'].includes(get('display:')) ? get('display:') : 'both') as InterfacesDisplay;
+            // `limit:` as the command line reads it, so the two write the same document.
+            const limit = /^\d+$/.test(get('limit:')) ? Number(get('limit:')) : undefined;
+            const result = interfacesSection(model, { of, ...(get('with:') ? { with: get('with:') } : {}), ...(get('ports:') ? { ports: get('ports:') } : {}) }, display, limit, opts.previewLimit);
+            if (result.error) return `<span class="directive-error">⚠ memo-query select: interfaces — ${escapeHtml(result.error)}</span>`;
+            return `\n\n${result.count === 0 && get('empty:') ? `_${emptyMsg}_` : result.markdown}\n\n`;
+        }
 
         const kinds = kindStr.startsWith('[') || kindStr.startsWith('-')
             ? kindStr.replace(/[\[\]]/g, '').split(/[,\n]/).map((s: string) => s.replace('-', '').trim()).filter(Boolean)
@@ -323,16 +341,23 @@ function resolveDirectives(
 
 // ─── Markdown block parser ────────────────────────────────────────────────────
 
-function inline(text: string): string {
-    return text
+/**
+ * A line's inline Markdown. Code spans are set aside first, so nothing inside one is read as emphasis (an id such as
+ * `g_local_ui` stays as written), and `_` within a word is a letter, not emphasis, as CommonMark has it
+ * (`/g_db/notification_state` is a name).
+ */
+export function inline(text: string): string {
+    const codes: string[] = [];
+    const held = text.replace(/`([^`]+)`/g, (_m, code: string) => `\u0000${codes.push(`<code>${escapeHtml(code)}</code>`) - 1}\u0000`);
+    return held
         .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-        .replace(/_([^_]+)_/g, '<em>$1</em>')
-        .replace(/`([^`]+)`/g, (_m, code) => `<code>${escapeHtml(code)}</code>`)
+        .replace(/(^|[^\p{L}\p{N}_])_([^_]+)_(?![\p{L}\p{N}_])/gu, '$1<em>$2</em>')
         .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m, label: string, href: string) => safeHref(href)
             ? `<a href="${escapeHtml(href.trim())}">${label}</a>`
-            : label);
+            : label)
+        .replace(/\u0000(\d+)\u0000/g, (_m, n: string) => codes[Number(n)]);
 }
 
 /**
@@ -416,7 +441,8 @@ export function renderMarkdownBody(md: string): string {
                 rows.push(lines[i].trim());
                 i++;
             }
-            const cellsOf = (row: string) => row.slice(1, -1).split('|').map(c => c.trim());
+            // A cell may hold an escaped pipe (`\|`), which is text, not a column break.
+            const cellsOf = (row: string) => row.slice(1, -1).split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
             const hasHeader = rows.length > 1 && TABLE_SEPARATOR_RE.test(rows[1]);
             const bodyRows = hasHeader ? rows.slice(2) : rows;
             let html = '<table>';

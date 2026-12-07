@@ -1,108 +1,130 @@
 import { describe, it, expect } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
-import { filterParts, interfacesMarkdown, savedInterfaces, selectableParts } from '../interfaces-page';
-import { renderDashboardHtml } from '../../dhf/document-renderer';
-import type { DhfSettings } from '../../store/model-store';
+import { interfacesDocument, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import {
+    defaultInterfacesTitle, documentSystemFor, interfaceDocumentContent, interfaceDocuments, interfacesQueryIn, nextInterfaceDocumentId,
+    savedInterfaces, sameQuery, INTERFACE_GROUP, INTERFACE_TEMPLATE,
+} from '../interfaces-page';
+import { renderDashboardHtml, renderDhfDocumentHtml } from '../../dhf/document-renderer';
+import type { DhfDoc, DhfSettings } from '../../store/model-store';
 
 const el = (id: string, construct: string, extra: Record<string, unknown> = {}) =>
     ({ id, name: id.split('::').pop(), construct, kind: 'Part', attributes: {}, ...extra });
 
 const kinds = [
     { name: 'MemoPort', construct: 'port def' },
-    { name: 'SoftwarePort', construct: 'port def', superType: 'MemoPort', layer: 'logical' },
-    { name: 'PhysicalPort', construct: 'port def', superType: 'MemoPort', layer: 'realization' },
+    { name: 'SoftwarePort', label: 'Software port', construct: 'port def', superType: 'MemoPort', layer: 'logical' },
+    { name: 'PhysicalPort', label: 'Physical port', construct: 'port def', superType: 'MemoPort', layer: 'realization' },
 ];
 
 const model = {
     registries: { kinds },
     elements: {
-        'p::lidar': el('p::lidar', 'part', { layer: 'logical' }),
+        'p::lidar': el('p::lidar', 'part', { layer: 'logical', doc: 'Scans the room.' }),
         'p::lidar::scanOut': el('p::lidar::scanOut', 'port', { owner: 'p::lidar' }),
         'p::nav': el('p::nav', 'part', { layer: 'logical' }),
         'p::nav::scanIn': el('p::nav::scanIn', 'port', { owner: 'p::nav' }),
-        'p::Node': el('p::Node', 'part', { isDefinition: true, layer: 'logical' }),
-        'p::risk': el('p::risk', 'part', { layer: 'safety_risk' }),
     },
     relationships: [{
         id: 'p::scanToNav', shortName: 'scanToNav', type: 'interface', kind: 'RosTopicInterface',
         sourceId: 'p::lidar', targetId: 'p::nav', sourceEnd: '', targetEnd: '', file: 'x',
-        sourcePortId: 'p::lidar::scanOut', targetPortId: 'p::nav::scanIn',
+        sourcePortId: 'p::lidar::scanOut', targetPortId: 'p::nav::scanIn', doc: 'Laser scans, 10 Hz.',
     }],
     errors: [],
 } as unknown as MemoModelDTO;
 
-describe('interfaces page', () => {
-    it('filters by type with its specializations, and by name; an empty filter matches nothing', () => {
-        const parts = selectableParts(model);
-        const parents = new Map([['Lidar', 'Node']]);
-        const typed = parts.map(p => ({ ...p, kind: p.id === 'p::lidar' ? 'Lidar' : 'Other' }));
-        expect(filterParts(typed, { kinds: ['Node'], contains: '' }, parents).map(p => p.id)).toEqual(['p::lidar']);
-        expect(filterParts(typed, { kinds: [], contains: 'NAV' }, parents).map(p => p.id)).toEqual(['p::nav']);
-        expect(filterParts(typed, { kinds: [], contains: '' }, parents)).toEqual([]);
+const settings = {} as DhfSettings;
+const docOf = (id: string, content: string, extra: Partial<DhfDoc> = {}): DhfDoc =>
+    ({ id, title: id, group: INTERFACE_GROUP, templateId: INTERFACE_TEMPLATE, content, createdAt: 0, authors: '', approvers: '', ...extra });
+
+describe('an interface document', () => {
+    it('is a write-up around a select: interfaces block, which asks the question rather than copying the answer', () => {
+        const md = interfaceDocumentContent(model, { of: 'p::lidar', with: 'p::nav' }, 'DOC-ICD-001', 'Lidar and nav');
+        expect(md).toContain('id: DOC-ICD-001');
+        expect(md).toContain(`template: ${INTERFACE_TEMPLATE}`);
+        expect(md).toContain('## Purpose and scope');
+        expect(md).toContain('```memo-query\nselect: interfaces\nof: p::lidar\nwith: p::nav\n```');
+        expect(md).not.toContain('scanToNav');
+        expect(interfacesQueryIn(md)).toEqual({ of: 'p::lidar', with: 'p::nav' });
     });
 
-    it('matches the name, not the package path in the id', () => {
-        const [lidar, nav] = selectableParts(model);
-        const nested = [
-            { ...lidar, id: 'workstation_nodes::autocam', name: 'autocam', shortName: 'autocam' },
-            { ...nav, id: 'hardware::extWorkstation', name: 'External workstation', shortName: 'extWorkstation' },
-        ];
-        expect(filterParts(nested, { kinds: [], contains: 'workstation' }, new Map()).map(p => p.id)).toEqual(['hardware::extWorkstation']);
-    });
-
-    it('offers parts in a layer with ports or interfaces, not definitions, ports or risks', () => {
-        expect(selectableParts(model).map(p => p.id)).toEqual(['p::lidar', 'p::nav']);
-    });
-
-    it('writes a page whose body names the two parts by id', () => {
-        const md = interfacesMarkdown(model, 'p::lidar', 'p::nav', 'Lidar and nav');
-        expect(md).toContain('title: Lidar and nav');
-        expect(md).toContain('{{interfaces:p::lidar | p::nav}}');
-    });
-
-    it('renders the saved page as a table pulled from the model', () => {
-        const md = interfacesMarkdown(model, 'p::lidar', 'p::nav', 'Lidar and nav');
-        const html = renderDashboardHtml(md, model, {} as DhfSettings);
+    it('renders, in the app, the section memo-tools writes: summary, table and each interface\'s description', () => {
+        const query = { of: 'p::lidar', with: 'p::nav' };
+        const content = interfaceDocumentContent(model, query, 'DOC-ICD-001', 'Lidar and nav');
+        const html = renderDhfDocumentHtml(content, model, settings, docOf('DOC-ICD-001', content));
+        // The write-up stays, the block is replaced by the answer.
+        expect(html).toContain('Purpose and scope');
+        expect(html).not.toContain('select: interfaces');
         expect(html).toContain('scanToNav');
-        expect(html).toContain('RosTopicInterface');
-        expect(html).toContain('scanOut');
-        expect(html).toContain('Port on lidar');
-        expect(html).toContain('Port on nav');
-        expect(html).not.toContain('→');
+        expect(html).toContain('Laser scans, 10 Hz.');
+        expect(html).toContain('Scans the room.');
+        // The same writer as the command line: what it writes for the question, the page shows.
+        const section = renderDashboardHtml(interfacesDocument(model, query).markdown, model, settings);
+        const table = /<table[\s\S]*?<\/table>/.exec(section)?.[0];
+        expect(table).toBeTruthy();
+        expect(html).toContain(table!);
     });
 
-    it('says what crosses an interface, and which port a nested part is reached through', () => {
-        const delegated = {
-            ...model,
-            elements: {
-                ...model.elements,
-                'p::nav::inner': el('p::nav::inner', 'part', { owner: 'p::nav', layer: 'logical' }),
-                'p::nav::inner::deep': el('p::nav::inner::deep', 'port', { owner: 'p::nav::inner' }),
-            },
-            relationships: [
-                ...model.relationships,
-                { id: 'f', type: 'flow', sourceId: 'p::lidar', targetId: 'p::nav', sourceEnd: '', targetEnd: '', file: 'x', flowItem: 'Scan' },
-                { id: 'b', type: 'bind', sourceId: 'p::nav::scanIn', targetId: 'p::nav::inner::deep', sourceEnd: '', targetEnd: '', file: 'x' },
-            ],
-        } as unknown as MemoModelDTO;
-        const direct = renderDashboardHtml('{{interfaces:p::lidar | p::nav}}', delegated, {} as DhfSettings);
-        expect(direct).toContain('<th>Carries</th>');
-        expect(direct).toContain('<td>Scan</td>');
-        const nested = renderDashboardHtml('{{interfaces:p::lidar | p::nav::inner}}', delegated, {} as DhfSettings);
-        expect(nested).toContain('deep via scanIn');
+    it('honours limit: as the command line does, and counts what it leaves out', () => {
+        const block = '```memo-query\nselect: interfaces\nof: p::lidar\nlimit: 0\ndisplay: table\n```';
+        const html = renderDashboardHtml(block, model, settings);
+        expect(html).not.toContain('scanToNav');
+        expect(html).toContain('1 more interface, not listed here');
     });
 
-    it('finds a saved page by its directive, and ignores other dashboards', () => {
-        const md = interfacesMarkdown(model, 'p::lidar', 'p::nav', 'Lidar and nav');
+    it('says so when a part is gone, rather than drawing an empty table', () => {
+        const html = renderDashboardHtml('```memo-query\nselect: interfaces\nof: p::missing\n```', model, settings);
+        expect(html).toContain('p::missing not found');
+    });
+
+    it('keeps one port family when the question names it, and says so when none is on it', () => {
+        const md = interfaceDocumentContent(model, { of: 'p::lidar', ports: 'PhysicalPort' }, 'X', 'Lidar');
+        expect(md).toContain('ports: PhysicalPort');
+        expect(md).toContain('on Physical ports');
+        const html = renderDhfDocumentHtml(md, model, settings, docOf('X', md));
+        expect(html).toContain('No interfaces on Physical ports cross the boundary of lidar');
+        expect(defaultInterfacesTitle(model, { of: 'p::lidar' })).toBe('Interfaces of lidar');
+        expect(defaultInterfacesTitle(model, { of: 'p::lidar', ports: 'PhysicalPort' })).toBe('Interfaces of lidar (Physical)');
+    });
+});
+
+describe('finding the kept questions', () => {
+    it('lists interface documents by their block, and ignores other documents', () => {
+        const icd = docOf('DOC-ICD-001', interfaceDocumentContent(model, { of: 'p::lidar' }, 'DOC-ICD-001', 'Lidar'));
+        const plan = docOf('DOC-RMP-001', '# Risk plan\n\nNothing here.', { group: 'Risk Management', templateId: 'iso-14971/rmp' });
+        // A document elsewhere may hold the block in one of its sections; it is not an interface document.
+        const sad = docOf('DOC-SAD-001', interfaceDocumentContent(model, { of: 'p::nav' }, 'DOC-SAD-001', 'Architecture'), { group: 'Design', templateId: 'x' });
+        expect(interfaceDocuments([icd, plan, sad]).map(f => f.source === 'document' && f.doc.id)).toEqual(['DOC-ICD-001']);
+    });
+
+    it('still finds the pages saved as dashboards before documents held them', () => {
         const dash = (id: string, content: string) => ({ id, scope: 'user', title: id, content, path: `dashboards/user/${id}.md`, updatedAt: 0 } as const);
-        const found = savedInterfaces([dash('one', md), dash('two', '# Notes\n\nNothing here.')]);
-        expect(found.map(f => [f.dashboard.id, f.a, f.b])).toEqual([['one', 'p::lidar', 'p::nav']]);
+        const found = savedInterfaces([dash('one', '# Lidar\n\n{{interfaces:p::lidar | p::nav}}\n'), dash('two', '# Notes\n\nNothing here.')]);
+        expect(found).toHaveLength(1);
+        expect(found[0].query).toEqual({ of: 'p::lidar', with: 'p::nav' });
+        expect(sameQuery(found[0].query, { of: 'p::lidar', with: 'p::nav' })).toBe(true);
+        expect(sameQuery(found[0].query, { of: 'p::lidar' })).toBe(false);
     });
 
-    it('says so when there is none, and when a part is gone', () => {
-        const none = renderDashboardHtml('{{interfaces:p::nav | p::nav::scanIn}}', model, {} as DhfSettings);
-        expect(none).toContain('No interfaces between');
-        const gone = renderDashboardHtml('{{interfaces:p::nav | p::missing}}', model, {} as DhfSettings);
-        expect(gone).toContain('p::missing not found');
+    it('files a document under the narrowest system holding the part, never a virtual one', () => {
+        const withSystems = {
+            ...model,
+            workspaceMembership: {
+                workspaces: [
+                    { root: 'p::SoS', scope: 'sos', name: 'SoS' },
+                    { root: 'p::Robot', scope: 'system', name: 'Robot', parents: ['p::SoS'] },
+                    { root: 'p::Sensors', scope: 'virtual', name: 'Sensors', parents: ['p::SoS'] },
+                ],
+                membership: { 'p::lidar': ['p::SoS', 'p::Sensors', 'p::Robot'], 'p::nav': ['p::Sensors'] },
+                shared: [], unassigned: [], definitionOf: {}, missingSystem: false,
+            },
+        } as unknown as MemoModelDTO;
+        expect(documentSystemFor(withSystems, 'p::lidar')).toBe('p::Robot');
+        expect(documentSystemFor(withSystems, 'p::nav')).toBeUndefined();
+        expect(documentSystemFor(model, 'p::lidar')).toBeUndefined();
+    });
+
+    it('numbers a new document after the ones there are, under the project\'s prefix', () => {
+        expect(nextInterfaceDocumentId([], '')).toBe('DOC-ICD-001');
+        expect(nextInterfaceDocumentId([docOf('ACME-ICD-001', ''), docOf('ACME-ICD-003', '')], 'ACME')).toBe('ACME-ICD-002');
     });
 });

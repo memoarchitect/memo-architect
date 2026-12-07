@@ -1,77 +1,109 @@
-// ─── The saved interface pages ────────────────────────────────────────────────
+// ─── The kept interface questions ─────────────────────────────────────────────
 //
-// The panel on the left of the Interfaces page, in the place and the manner of the traceability matrices: what
-// has been saved, and + New for a fresh pair. A saved page is a dashboard whose body is an `{{interfaces:A | B}}`
-// directive; the panel lists them by who sees them (Shared is committed, Only me is not) and opens one by
-// putting its two parts back in the page.
+// The panel on the left of the Interfaces page, in the place and the manner of the traceability matrices: what has
+// been kept, and + New for a fresh question. A question is kept as an interface document (a DHF document asking
+// `select: interfaces`); pages saved before documents held them, dashboards with an `{{interfaces:…}}` directive,
+// are listed below them as Older pages, by who sees them. A long list is filtered by the search box.
 
 import type { DashboardScope } from '@memoarchitect/tools/browser';
 import { SCOPE_LABEL } from '../dashboard/dashboards';
-import type { SavedInterfaces } from '../lib/interfaces-page';
-import { useState } from 'react';
+import { sameQuery, type InterfacesQuery, type SavedInterfaces } from '../lib/interfaces-page';
+import { useMemo, useState } from 'react';
 import { ExplorerTreeRow } from './ExplorerTreeRow';
 import { ExplorerFolderRow } from './ExplorerFolderRow';
 import { ExplorerShell, NewButton } from './ExplorerShell';
 import { usePlaceName } from '../navigation/place-name';
 import { COLOR, FONT } from '../styles/tokens';
 
-const SCOPES: DashboardScope[] = ['shared', 'user'];
+type Section = { key: string; label: string; items: SavedInterfaces[] };
 
-export function InterfacesPanel({ saved, selected, onSelect, onNew }: {
+const keyOf = (page: SavedInterfaces) => (page.source === 'document' ? `doc:${page.doc.id}` : `dash:${page.dashboard.id}`);
+const titleOf = (page: SavedInterfaces) => (page.source === 'document' ? page.doc.title : page.dashboard.title);
+const idOf = (page: SavedInterfaces) => (page.source === 'document' ? page.doc.id : page.dashboard.id);
+
+export function InterfacesPanel({ saved, selected, selectedDoc, onSelect, onNew }: {
     saved: readonly SavedInterfaces[];
-    /** The pair the page is showing, so its saved page is marked. */
-    selected: { a: string; b: string };
+    /** The question the page is showing, so an older page asking it is marked. */
+    selected: InterfacesQuery;
+    /** The document the page is showing, if one is. */
+    selectedDoc?: string;
     onSelect: (page: SavedInterfaces) => void;
     onNew: () => void;
 }) {
     const place = usePlaceName('Interfaces');
-    const [folded, setFolded] = useState<Set<DashboardScope>>(new Set());
+    const [folded, setFolded] = useState<Set<string>>(new Set());
+    const [filter, setFilter] = useState('');
+
+    const sections = useMemo<Section[]>(() => {
+        const needle = filter.trim().toLowerCase();
+        const shown = needle ? saved.filter(page => `${titleOf(page)} ${idOf(page)}`.toLowerCase().includes(needle)) : saved;
+        const documents = shown.filter(page => page.source === 'document').sort((x, y) => idOf(x).localeCompare(idOf(y)));
+        const older = (scope: DashboardScope) => shown.filter(page => page.source === 'dashboard' && page.dashboard.scope === scope);
+        return [
+            { key: 'documents', label: 'Interface documents', items: documents },
+            { key: 'shared', label: `Older pages · ${SCOPE_LABEL.shared}`, items: older('shared') },
+            { key: 'user', label: `Older pages · ${SCOPE_LABEL.user}`, items: older('user') },
+        ].filter(section => section.items.length > 0);
+    }, [saved, filter]);
+
+    const isSelected = (page: SavedInterfaces) =>
+        page.source === 'document' ? page.doc.id === selectedDoc : !selectedDoc && sameQuery(page.query, selected);
+
     return (
         <ExplorerShell
             title={place}
-            label="Interface pages"
-            actions={<NewButton label="New interface page" onClick={onNew} title="Choose a new pair of parts" />}
+            label="Interface documents"
+            actions={<NewButton label="New interface question" onClick={onNew} title="Ask about other parts" />}
         >
-            <div role="tree" aria-label="Saved interface pages" style={{ overflow: 'auto', flex: 1, padding: '4px 0' }}>
+            {saved.length > 8 && (
+                <div style={{ padding: '6px 10px 2px' }}>
+                    <input
+                        type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Filter documents"
+                        aria-label="Filter interface documents"
+                        style={{ width: '100%', padding: '5px 8px', border: `1px solid ${COLOR.border}`, borderRadius: '6px', fontSize: FONT.xs, background: COLOR.surface, color: COLOR.primary }}
+                    />
+                </div>
+            )}
+            <div role="tree" aria-label="Interface documents" style={{ overflow: 'auto', flex: 1, padding: '4px 0' }}>
                 {saved.length === 0 && (
                     <div style={{ padding: '10px 12px', fontSize: FONT.xs, color: COLOR.faint }}>
-                        Nothing saved yet. Choose two parts and use Save to keep the pair as a markdown page.
+                        Nothing kept yet. Choose a part, or two, and use Create interface document to keep the question with your own write-up,
+                        ready to export to Word or PDF.
                     </div>
                 )}
-                {SCOPES.map(scope => {
-                    const pages = saved.filter(page => page.dashboard.scope === scope);
-                    if (pages.length === 0) return null;
-                    return (
-                        <div key={scope}>
-                            <ExplorerFolderRow
-                                id={`scope:${scope}`}
-                                heading
-                                label={SCOPE_LABEL[scope]}
-                                count={pages.length}
-                                countColor={COLOR.muted}
-                                expanded={!folded.has(scope)}
-                                onToggle={() => setFolded(current => {
-                                    const next = new Set(current);
-                                    if (!next.delete(scope)) next.add(scope);
-                                    return next;
-                                })}
+                {saved.length > 0 && sections.length === 0 && (
+                    <div style={{ padding: '10px 12px', fontSize: FONT.xs, color: COLOR.faint }}>Nothing matches “{filter}”.</div>
+                )}
+                {sections.map(section => (
+                    <div key={section.key}>
+                        <ExplorerFolderRow
+                            id={`interfaces:${section.key}`}
+                            heading
+                            label={section.label}
+                            count={section.items.length}
+                            countColor={COLOR.muted}
+                            expanded={!folded.has(section.key)}
+                            onToggle={() => setFolded(current => {
+                                const next = new Set(current);
+                                if (!next.delete(section.key)) next.add(section.key);
+                                return next;
+                            })}
+                        />
+                        {!folded.has(section.key) && section.items.map(page => (
+                            <ExplorerTreeRow
+                                key={keyOf(page)}
+                                id={keyOf(page)}
+                                label={titleOf(page)}
+                                title={page.source === 'document' ? `${page.doc.id}: dhf/documents/${page.doc.id}.md` : page.dashboard.path}
+                                depth={1}
+                                hasChildren={false}
+                                expanded={false}
+                                selected={isSelected(page)}
+                                onClick={() => onSelect(page)}
                             />
-                            {!folded.has(scope) && pages.map(page => (
-                                <ExplorerTreeRow
-                                    key={page.dashboard.id}
-                                    id={page.dashboard.id}
-                                    label={page.dashboard.title}
-                                    title={page.dashboard.path}
-                                    depth={1}
-                                    hasChildren={false}
-                                    expanded={false}
-                                    selected={page.a === selected.a && page.b === selected.b}
-                                    onClick={() => onSelect(page)}
-                                />
-                            ))}
-                        </div>
-                    );
-                })}
+                        ))}
+                    </div>
+                ))}
             </div>
         </ExplorerShell>
     );

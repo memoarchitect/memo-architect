@@ -57,12 +57,53 @@ You can generate documents individually or as a "Review Packet."
 
 **Using the CLI:**
 ```bash
+# Export one document, by the id the workbench shows, to Word or PDF
+memo-architect export doc DOC-ICD-001 -f docx
+memo-architect export doc DOC-ICD-001 -f pdf -o ./out
+
 # Export the Risk Management Plan to Word
 memo-architect export dhf --target rmp --format docx
 
 # Generate a full review packet for a design review
 memo-architect dhf review-packet --output ./v1-baseline
 ```
+
+### Interfaces in a document
+
+A `memo-query` block with `select: interfaces` puts a part's interfaces in any section of a document:
+
+````markdown
+```memo-query
+select: interfaces
+of: hardware::interfaceUnit
+with: hardware::generator
+ports: PhysicalPort
+```
+````
+
+`of` is the qualified id of a part and is the only key required. `with`, a second part, keeps only the
+interfaces between the two; `ports` keeps interfaces whose ports are of a port type, or of a type that
+specializes it, and takes several types separated by commas (`ports: DataPort, NetworkPort`); `display` is
+`table`, `details` or `both` (the default); `limit` lists at most that many and says how many more there
+are. For a part high in the model, with hundreds of interfaces, `display: table` keeps the section readable.
+The section opens with a table of the parts involved (the part asked about, then each part at the other
+end), how many interfaces each shares and the part's description. Then a table of the interfaces (the
+port on each side, and what each carries), then each interface in turn: its description, a line with its
+kind and what it carries, and a table of its two ends giving the part, the port, the port's type and
+direction, what can flow on the port (the items its attributes name, such as a topic), its other
+attributes and the port's description. A column empty on both ends is left out. Where the model has no
+description of an interface, the section says so, so the gap is visible in a review. The preview and the
+Interfaces page describe the first 150 interfaces and say how many more the export writes; the export
+writes them all. It is read from the model each time the document is opened or exported, in the app and
+by `memo-architect export`, and both write the same text. A part that is not
+in the model is named as an error rather than drawn as an empty table.
+
+**Views > Interfaces** writes such a document for you (**Create interface document**), with headings for
+your purpose, scope and design notes, or copies the block (**Copy as memo-query**) for a document you
+already have. Its documents are filed under **Interfaces**.
+
+PDF from the command line needs a Chromium: Architect uses the one Playwright installed, its cache,
+your Chrome, or the one `MEMO_CHROMIUM` names.
 
 ## Configuration
 

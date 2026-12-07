@@ -30,7 +30,8 @@ export function documentThemeCss(settings: DhfSettings): string {
 .memo-doc ul,.memo-doc ol{margin:8px 0;padding-left:24px}
 .memo-doc li{margin:3px 0}
 .memo-doc table{border-collapse:collapse;width:100%;margin:12px 0;font-size:${px(12)}}
-.memo-doc th,.memo-doc td{border:1px solid #e5e7eb;padding:6px 10px;text-align:left;vertical-align:top}
+.memo-doc th,.memo-doc td{border:1px solid #e5e7eb;padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:break-word}
+.memo-doc td code,.memo-doc th code{white-space:normal;overflow-wrap:anywhere}
 .memo-doc th{background:#f3f4f6;font-weight:600}
 .memo-doc .memo-table-scroll{overflow-x:auto;margin:12px 0}
 .memo-doc .memo-table-scroll table{margin:0}

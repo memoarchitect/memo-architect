@@ -99,12 +99,25 @@ Each region links to its traceability. See
 
 ### Interfaces
 
-**Purpose:** list every interface between two parts.
+**Purpose:** list the interfaces across a part's boundary, or between two parts, and keep them as an
+interface control document.
 
-Pick two parts—of any kind or layer—and Architect lists every interface between
-them: ports, connectors and the items each carries. An interface delegated to a
-nested part through `bind` is shown via its parent's port. Save the result as a markdown page. The
-same list is available from a terminal: `memo-architect interfaces <a> <b>`.
+Choose a part on a page of its own that goes down the model as you would: the layer, a system, the
+parts it holds filed by type (as in the Model Explorer), then what each decomposes into. Parts no system
+holds are under **Uncategorized**, filed by type too. Click a part to mark it, then **Confirm**; **Cancel**
+(or Esc) goes back with nothing changed. Search finds a part by name, kind or short id; a long list is
+grouped by package.
+Leave **With** empty to see every interface across the part's boundary, or choose a second part to see
+only those between the two. **Port type** keeps the interfaces on ports of the types you tick, from the port types the model
+uses, shown as a tree of what specializes what (ticking a type includes the types under it). Interfaces on the ports of anything
+nested in a part count as the part's.
+
+**Create interface document** keeps the question as a document with your own write-up around a
+generated section: each interface's ports, what it carries, and the descriptions the model holds for
+the interface, its ports and its parts. Export it to Word, PDF, HTML or Markdown from the page, or run
+`memo-architect export doc <id> -f docx|pdf`. **Copy as memo-query** puts the same section in any other
+document (see [DHF Workbench](dhf-workbench.md#interfaces-in-a-document)). From a terminal,
+`memo-architect interfaces <a> <b>` lists them as text.
 
 ## Model
 

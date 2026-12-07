@@ -108,7 +108,8 @@ memo-architect import template elements --output element-template.csv
 memo-architect import csv requirements.csv --dry-run
 memo-architect export json --output model.json
 memo-architect export dot --output model.dot --viewpoint VP-LOG
-memo-architect export dhf --format docx
+memo-architect export dhf --format docx          # every document: docx, pdf, html or md
+memo-architect export doc DOC-ICD-001 -f pdf    # one document by its id: docx, pdf, html or md
 memo-architect dhf review-packet
 ```
 

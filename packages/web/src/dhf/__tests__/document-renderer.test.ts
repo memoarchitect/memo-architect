@@ -229,3 +229,40 @@ describe('dashboard prose', () => {
         expect(html).toContain('<a href="https://example.com">web</a>');
     });
 });
+
+describe('inline Markdown in a document', () => {
+    it('reads nothing inside a code span as emphasis, and no underscore inside a word', () => {
+        const html = renderMarkdownBody('`g_local_ui` port `/g_db/latest` and /g_db/notification_state, but _this_ is emphasis.');
+        expect(html).toContain('<code>g_local_ui</code>');
+        expect(html).toContain('<code>/g_db/latest</code>');
+        expect(html).toContain('/g_db/notification_state');
+        expect(html).toContain('<em>this</em>');
+        expect(html.match(/<em>/g)).toHaveLength(1);
+    });
+});
+
+describe('an interfaces section on screen', () => {
+    // A hub with five interfaces, one to each of five parts.
+    const el = (id: string, construct: string, owner?: string) => ({ id, name: id, kind: 'Thing', layer: 'implementation', construct, owner, attributes: {}, file: 'a.sysml' });
+    const hubModel = {
+        elements: Object.fromEntries([
+            el('hub', 'part'),
+            ...[1, 2, 3, 4, 5].flatMap(n => [el(`hub::p${n}`, 'port', 'hub'), el(`leaf${n}`, 'part'), el(`leaf${n}::p`, 'port', `leaf${n}`)]),
+        ].map(e => [e.id, e])),
+        relationships: [1, 2, 3, 4, 5].map(n => ({ id: `i${n}`, type: 'interface', sourceId: `hub::p${n}`, targetId: `leaf${n}::p`, sourceEnd: '', targetEnd: '', file: '' })),
+        errors: [],
+    } as unknown as MemoModelDTO;
+    const block = '```memo-query\nselect: interfaces\nof: hub\ndisplay: table\n```';
+
+    it('describes at most the preview limit and says the export writes them all', () => {
+        const html = renderDhfDocumentHtml(block, hubModel, settings(), doc(), { previewLimit: 2 });
+        expect(html).toContain('The preview describes the first 2 of these 5 interfaces; Export writes them all.');
+        expect(html).toContain('leaf2');
+        expect(html).not.toContain('leaf5::p');
+    });
+    it('is whole in an export, which sets no preview limit', () => {
+        const html = renderDhfDocumentHtml(block, hubModel, settings(), doc());
+        expect(html).not.toContain('The preview describes');
+        expect((html.match(/<tr>/g) ?? []).length).toBeGreaterThanOrEqual(6);
+    });
+});

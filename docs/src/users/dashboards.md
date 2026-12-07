@@ -142,13 +142,13 @@ what you opened last are kept in `memo.user.yaml` at the model root, which the m
 starred that the model no longer has is shown as gone, with **Remove**. These widgets work
 on dashboards only, not in DHF documents, which the team shares.
 
-An interfaces page is a dashboard whose body is one directive, `{{interfaces:A | B}}`,
-where A and B are the qualified ids of two parts. It draws a table of every interface
-between them, read from the model each time the page opens, so it never goes stale.
-**Views > Interfaces** writes one: choose two parts and select **Save**. The table shows
-the port on each part and each interface's attributes; it states no direction, because an
-interface's ends are declared in order and the model has no system of interest to read
-a direction against.
+A dashboard can show the interfaces of a part with the directive `{{interfaces:A}}`, or the interfaces
+between two parts with `{{interfaces:A | B}}`, where A and B are qualified ids; add `| ports=PhysicalPort`
+to keep the interfaces on ports of that type (or of types that specialize it); several types are
+separated by commas. It is read from the model each time the page opens. Pages saved this way by
+earlier versions of **Views > Interfaces** still open there, under **Older pages**; the page now keeps a
+question as an interface document instead, which can carry your own write-up and be exported (see
+[DHF Workbench](dhf-workbench.md#interfaces-in-a-document)).
 
 Prose can carry live values too — `{{model.name}}`, `{{model.elements}}`,
 `{{model.relationships}}`, `{{model.views}}` and `{{model.viewpoints}}` — and a

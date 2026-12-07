@@ -20,17 +20,16 @@
 //   - All other {{include:...}}, {{toc}}, {{glossary}} → grey placeholder
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
+import { useState, useMemo, useRef, useCallback, useDeferredValue, lazy, Suspense } from 'react';
 import { useModelStore } from '../store/model-store';
 import { sendLlmDraft } from '../store/ws-client';
 import type { MemoModelDTO } from '@memoarchitect/tools/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
-import { renderDhfDocumentHtml } from '../dhf/document-renderer';
+import { INTERFACES_PREVIEW_LIMIT, renderDhfDocumentHtml } from '../dhf/document-renderer';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { DASHBOARD_WIDGETS } from './Dashboard';
 import { documentThemeCss } from '../dhf/document-theme';
-import { exportDocumentWord, exportDocumentPdf, exportDocumentHtml, exportDocumentMarkdown } from '../dhf/document-export';
-import { alertDialog } from '../components/AppDialogs';
+import { DocumentExportButton } from '../components/DocumentExportButton';
 import { MemoBrandMark } from '../components/MemoBrandMark';
 
 const DhfSettingsPanel = lazy(() =>
@@ -244,7 +243,7 @@ export function DhfWorkbench() {
                     </button>
 
                     {/* Export dropdown */}
-                    <ExportButton doc={doc} model={model} settings={dhfSettings} />
+                    <DocumentExportButton doc={doc} model={model} settings={dhfSettings} />
 
                     {/* Edit/Split/Preview toggle */}
                     <div style={{ display: 'flex', gap: '2px', background: '#f3f4f6', borderRadius: '6px', padding: '2px' }}>
@@ -351,72 +350,6 @@ export function DhfWorkbench() {
     );
 }
 
-// ─── Export dropdown ──────────────────────────────────────────────────────────
-
-function ExportButton({ doc, model, settings }: {
-    doc: DhfDoc;
-    model: MemoModelDTO | null;
-    settings: DhfSettings;
-}) {
-    const [open, setOpen] = useState(false);
-
-    // A view that cannot be drawn is a note in the file; say which, so it is not found by reading the file.
-    const tell = async (what: string, notDrawn: Promise<string[]>) => {
-        const list = await notDrawn;
-        if (list.length > 0) await alertDialog(`The ${what} was made. These views were not drawn, so each is a note in it:\n${list.map(n => `\u2022 ${n}`).join('\n')}`, 'Some views were not drawn');
-    };
-
-    const items: Array<{ label: string; hint: string; run: () => void }> = [
-        { label: 'Word (.docx)', hint: 'Opens in Word / Pages, with the views drawn in', run: () => { void tell('Word file', exportDocumentWord(doc, model, settings)); } },
-        { label: 'PDF', hint: 'Via the print dialog, with the views drawn in', run: () => { void tell('PDF', exportDocumentPdf(doc, model, settings)); } },
-        { label: 'HTML', hint: 'Standalone web page, with the views drawn in', run: () => { void tell('HTML file', exportDocumentHtml(doc, model, settings)); } },
-        { label: 'Markdown', hint: 'Raw document source', run: () => exportDocumentMarkdown(doc) },
-    ];
-
-    return (
-        <div style={{ position: 'relative' }}>
-            <button onClick={() => setOpen(v => !v)} title="Export this document" style={{
-                padding: '3px 10px', borderRadius: '6px', border: '1px solid',
-                borderColor: open ? '#1B3A4B' : '#E5E7EB',
-                background: open ? '#F1F5F9' : '#fff', color: '#1B3A4B',
-                fontSize: '11px', fontWeight: 600, cursor: 'pointer',
-                display: 'flex', alignItems: 'center', gap: '4px',
-            }}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                    <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-                </svg>
-                Export
-            </button>
-            {open && (
-                <>
-                    {/* click-away backdrop */}
-                    <div style={{ position: 'fixed', inset: 0, zIndex: 9997 }} onClick={() => setOpen(false)} />
-                    <div style={{
-                        position: 'absolute', top: '28px', right: 0, zIndex: 9998,
-                        background: '#fff', borderRadius: '8px', border: '1px solid #E5E7EB',
-                        boxShadow: '0 8px 24px rgba(0,0,0,0.12)', padding: '4px 0', minWidth: '200px',
-                    }}>
-                        {items.map(item => (
-                            <button key={item.label}
-                                onClick={() => { setOpen(false); item.run(); }}
-                                style={{
-                                    display: 'flex', flexDirection: 'column', width: '100%', padding: '7px 14px',
-                                    background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer',
-                                }}
-                                onMouseEnter={e => e.currentTarget.style.background = '#F3F4F6'}
-                                onMouseLeave={e => e.currentTarget.style.background = 'none'}
-                            >
-                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#1B3A4B' }}>{item.label}</span>
-                                <span style={{ fontSize: '10px', color: '#9CA3AF' }}>{item.hint}</span>
-                            </button>
-                        ))}
-                    </div>
-                </>
-            )}
-        </div>
-    );
-}
 
 // ─── Document Properties Bar ─────────────────────────────────────────────────
 
@@ -518,7 +451,10 @@ function MarkdownPreview({ content, model, settings, doc }: {
     settings: DhfSettings;
     doc: DhfDoc;
 }) {
-    const html = useMemo(() => renderDhfDocumentHtml(content, model, settings, doc), [content, model, settings, doc]);
+    // A section over a part with thousands of interfaces takes a noticeable moment to draw; deferred, the preview
+    // catches up after the keystrokes instead of holding each one back.
+    const shown = useDeferredValue(content);
+    const html = useMemo(() => renderDhfDocumentHtml(shown, model, settings, doc, { previewLimit: INTERFACES_PREVIEW_LIMIT }), [shown, model, settings, doc]);
     const css = useMemo(() => documentThemeCss(settings), [settings]);
 
     return (
