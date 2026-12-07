@@ -6,8 +6,8 @@
 // into. A port type narrows both the parts on offer and the interfaces listed. The second
 // part is optional, and held to what the ontology lets an interface join to the first.
 //
-// The answer is written by memo-tools (`interfacesDocument`): a summary, the parts on the other side, a table, and
-// each interface's description with its ports' and parts'. The same writer answers a `select: interfaces` block in
+// The answer is written by memo-tools (`interfacesDocument`) as a description of the part: an overview, its ports,
+// each port described under its type, the parts it connects to, and the open items. The same writer answers a `select: interfaces` block in
 // any document, in the app and on the command line, so what is shown here is what a document says.
 //
 // Keeping it makes an interface control document (lib/interfaces-page.ts): a DHF document with the person's own
@@ -18,7 +18,7 @@
 // workspace chosen in the header.
 
 import { useCallback, useMemo, useState } from 'react';
-import { interfaceParts, interfacesDocument, interfacesFor, interfacesQueryBlock } from '@memoarchitect/tools/browser';
+import { interfaceParts, interfacesDocument, interfacesFor, interfacesQueryBlock, portTypeList, portTypesOfPart } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { useWorkspaceTree } from '../store/system-choices';
 import {
@@ -162,7 +162,11 @@ export function InterfacesPage() {
                             onCancel={stopChoosing}
                             onConfirm={(id, family) => {
                                 setChoosing(null);
-                                ask({ [choosing]: id ?? '', ports: family });
+                                // A new part keeps only the port types it has a port of: the list offers no others.
+                                const part = choosing === 'a' ? id : a;
+                                const held = model && part ? new Set(portTypesOfPart(model, part).map(t => t.name)) : null;
+                                const kept = held ? portTypeList(family).filter(t => held.has(t)).join(', ') : family;
+                                ask({ [choosing]: id ?? '', ports: kept });
                             }}
                         />
                     </div>
@@ -196,7 +200,7 @@ export function InterfacesPage() {
                     {index && index.portTypes.length > 0 && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                             <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.secondary }}>Port type</span>
-                            <PortTypeSelect index={index} value={ports} onChange={next => ask({ ports: next })} />
+                            <PortTypeSelect index={index} model={model ?? undefined} part={a || undefined} value={ports} onChange={next => ask({ ports: next })} />
                         </div>
                     )}
 

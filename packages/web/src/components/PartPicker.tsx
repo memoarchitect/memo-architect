@@ -12,7 +12,7 @@
 // is chosen, and why one cannot be, are the caller's.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { portTypeList, type InterfaceParts, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { portTypeList, portTypesOfPart, type InterfaceParts, type MemoModelDTO } from '@memoarchitect/tools/browser';
 import { SearchField, Segmented } from './ui/Controls';
 import { TypeFilterSelect, type TypeFilterOption } from './TypeFilterSelect';
 import { ExplorerTreeRow } from './ExplorerTreeRow';
@@ -36,16 +36,20 @@ const UNCATEGORIZED_NOTE = 'No system holds these parts: nothing links them to a
  * (messaging, ROS publisher, Ethernet connector, …) and project types, as a tree with how many ports answer to
  * each. Several may be chosen; none is all ports. `value` is a question's `ports:` text (comma separated).
  */
-export function PortTypeSelect({ index, value, onChange, width = 260 }: {
+export function PortTypeSelect({ index, value, onChange, width = 260, model, part }: {
     index: InterfaceParts;
     value: string;
     onChange: (ports: string) => void;
     width?: number;
+    /** With `part`: offer only the types that part's ports are of, counted on its ports. */
+    model?: MemoModelDTO;
+    part?: string;
 }) {
-    const options = useMemo<TypeFilterOption[]>(() => index.portTypes.map(type => ({
+    const types = useMemo(() => (model && part && model.elements[part] ? portTypesOfPart(model, part) : index.portTypes), [index, model, part]);
+    const options = useMemo<TypeFilterOption[]>(() => types.map(type => ({
         value: type.name, label: type.label, hint: String(type.ports), keywords: type.name,
-    })), [index]);
-    const parentOf = useMemo(() => new Map(index.portTypes.flatMap(type => (type.parent ? [[type.name, type.parent] as const] : []))), [index]);
+    })), [types]);
+    const parentOf = useMemo(() => new Map(types.flatMap(type => (type.parent ? [[type.name, type.parent] as const] : []))), [types]);
     const ancestors = (type: string): string[] => {
         const found: string[] = [];
         for (let current = parentOf.get(type); current && !found.includes(current); current = parentOf.get(current)) found.push(current);
@@ -54,7 +58,7 @@ export function PortTypeSelect({ index, value, onChange, width = 260 }: {
     // A type takes in every type that specializes it, so the question names only the outermost types ticked, and the
     // list shows a named type's specializations ticked with it.
     const chosen = portTypeList(value);
-    const ticked = index.portTypes.map(type => type.name).filter(name => chosen.includes(name) || ancestors(name).some(up => chosen.includes(up)));
+    const ticked = types.map(type => type.name).filter(name => chosen.includes(name) || ancestors(name).some(up => chosen.includes(up)));
     return (
         <TypeFilterSelect
             label="" allLabel="All ports" options={options} parentOf={parentOf} selected={ticked}

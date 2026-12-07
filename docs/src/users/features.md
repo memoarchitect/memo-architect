@@ -108,17 +108,20 @@ holds are under **Uncategorized**, filed by type too. Click a part to mark it, t
 (or Esc) goes back with nothing changed. Search finds a part by name, kind or short id; a long list is
 grouped by package.
 Leave **With** empty to see every port of the part, or choose a second part to see only the ports that
-connect the two. **Port type** keeps the ports of the types you tick, from the port types the model uses, shown as
-a tree of what specializes what (ticking a type includes the types under it). A port of anything nested in a part
+connect the two. **Port type** keeps the ports of the types you tick, from the port types the chosen part
+holds (before a part is chosen, every port type the model uses), shown as a tree of what specializes what
+(ticking a type includes the types under it). Choosing another part drops ticked types it does not hold. A port of anything nested in a part
 counts as the part's when an interface leaves the part through it.
 
-The section reads as an interface control document: the part, then a row per port giving its type, what it
-carries and which way ("publishes /status (msgs/Status)", in the words the ontology gives the port's type), and
-what it connects to, with ports connected to nothing listed too. Then each port in detail.
+The section describes the part the way an architect explains one: an overview (what it is for, what it is,
+how many ports of which types, and the parts it connects to, within its subsystem and across its boundary), a table
+of its ports grouped by type, each port described under its type (what it carries and to whom, in the words the
+ontology gives the port's type: "It publishes …"), the parts it connects to, its characteristics with what the
+ontology says each means, and the gaps the model still has.
 
-**Create interface document** keeps the question as a document with your own write-up around a
-generated section: the part's ports, what each carries, and what each connects to, with the descriptions the
-model holds. Export it to Word, PDF, HTML or Markdown from the page, or run
+**Create interface document** keeps the question as a document with one generated block per section
+(Overview, Ports, Port descriptions, Connected parts, Characteristics, Gaps in the model) and room for your own text; reorder or
+delete sections, or pick them per block with `sections:`. Export it to Word, PDF, HTML or Markdown from the page, or run
 `memo-architect export doc <id> -f docx|pdf`. **Copy as memo-query** puts the same section in any other
 document (see [DHF Workbench](dhf-workbench.md#interfaces-in-a-document)). From a terminal,
 `memo-architect interfaces <a> <b>` lists them as text.

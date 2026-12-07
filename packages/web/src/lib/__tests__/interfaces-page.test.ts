@@ -41,24 +41,29 @@ describe('an interface document', () => {
         const md = interfaceDocumentContent(model, { of: 'p::lidar', with: 'p::nav' }, 'DOC-ICD-001', 'Lidar and nav');
         expect(md).toContain('id: DOC-ICD-001');
         expect(md).toContain(`template: ${INTERFACE_TEMPLATE}`);
-        expect(md).toContain('## Purpose and scope');
-        expect(md).toContain('```memo-query\nselect: interfaces\nof: p::lidar\nwith: p::nav\n```');
+        // A section per block, each under its own heading, in the order an architect explains a part.
+        const headings = ['## Overview', '## Ports', '## Port descriptions', '## Connected parts', '## Characteristics', '## Gaps in the model', '## Notes'];
+        expect(headings.map(h => md.indexOf(h))).toEqual(headings.map(h => md.indexOf(h)).sort((x, y) => x - y));
+        expect(md.indexOf('## Overview')).toBeGreaterThan(0);
+        expect(md).toContain('```memo-query\nselect: interfaces\nof: p::lidar\nwith: p::nav\nsections: overview\n```');
+        expect(md).toContain('```memo-query\nselect: interfaces\nof: p::lidar\nwith: p::nav\nsections: port-details\n```');
         expect(md).not.toContain('scanToNav');
         expect(interfacesQueryIn(md)).toEqual({ of: 'p::lidar', with: 'p::nav' });
     });
 
-    it('renders, in the app, the section memo-tools writes: summary, table and each interface\'s description', () => {
+    it('renders, in the app, each section memo-tools writes: the part, its ports, each port\'s description', () => {
         const query = { of: 'p::lidar', with: 'p::nav' };
         const content = interfaceDocumentContent(model, query, 'DOC-ICD-001', 'Lidar and nav');
         const html = renderDhfDocumentHtml(content, model, settings, docOf('DOC-ICD-001', content));
         // The write-up stays, the block is replaced by the answer.
-        expect(html).toContain('Purpose and scope');
+        expect(html).toContain('<h2>Ports</h2>');
         expect(html).not.toContain('select: interfaces');
         expect(html).toContain('scanToNav');
         expect(html).toContain('Laser scans, 10 Hz.');
-        expect(html).toContain('Scans the room.');
+        // Each block writes only its own section: the part's description is said once, in the overview.
+        expect(html.split('Scans the room.')).toHaveLength(2);
         // The same writer as the command line: what it writes for the question, the page shows.
-        const section = renderDashboardHtml(interfacesDocument(model, query).markdown, model, settings);
+        const section = renderDashboardHtml(interfacesDocument(model, query, { sections: ['ports'] }).markdown, model, settings);
         const table = /<table[\s\S]*?<\/table>/.exec(section)?.[0];
         expect(table).toBeTruthy();
         expect(html).toContain(table!);
@@ -68,12 +73,13 @@ describe('an interface document', () => {
         const block = '```memo-query\nselect: interfaces\nof: p::lidar\nlimit: 0\ndisplay: table\n```';
         const html = renderDashboardHtml(block, model, settings);
         expect(html).not.toContain('scanToNav');
-        expect(html).toContain('1 more port, not listed here');
+        expect(html).toContain('1 more port not described here');
     });
 
     it('says so when a part is gone, rather than drawing an empty table', () => {
         const html = renderDashboardHtml('```memo-query\nselect: interfaces\nof: p::missing\n```', model, settings);
         expect(html).toContain('p::missing not found');
+        expect(renderDashboardHtml('```memo-query\nselect: interfaces\nof: p::lidar\nsections: ports, extras\n```', model, settings)).toContain('unknown section extras');
     });
 
     it('keeps one port family when the question names it, and says so when none is on it', () => {

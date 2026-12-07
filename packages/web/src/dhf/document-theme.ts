@@ -23,15 +23,15 @@ export function documentThemeCss(settings: DhfSettings): string {
 .memo-doc{font-size:${px(14)};line-height:1.7;color:#1B3A4B;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .memo-doc h1{font-size:${px(22)};font-weight:700;color:${primary};border-bottom:2px solid ${accent};padding-bottom:8px;margin:0 0 20px}
 .memo-doc h2{font-size:${px(17)};font-weight:700;color:${primary};margin:28px 0 12px}
-.memo-doc h3{font-size:${px(14)};font-weight:600;color:#374151;margin:20px 0 8px}
-.memo-doc h4{font-size:${px(13)};font-weight:600;color:#6B7280;margin:12px 0 6px}
+.memo-doc h3{font-size:${px(16)};font-weight:700;color:${primary};margin:28px 0 10px;padding-bottom:4px;border-bottom:1px solid #e5e7eb}
+.memo-doc h4{font-size:${px(15)};font-weight:600;color:#1B3A4B;margin:18px 0 6px}
 .memo-doc h5,.memo-doc h6{font-size:${px(12)};font-weight:600;color:#6B7280;margin:10px 0 5px}
 .memo-doc p{margin:8px 0}
 .memo-doc ul,.memo-doc ol{margin:8px 0;padding-left:24px}
 .memo-doc li{margin:3px 0}
 .memo-doc table{border-collapse:collapse;width:100%;margin:12px 0;font-size:${px(12)}}
-.memo-doc th,.memo-doc td{border:1px solid #e5e7eb;padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:break-word}
-.memo-doc td code,.memo-doc th code{white-space:normal;overflow-wrap:anywhere}
+.memo-doc th,.memo-doc td{border:1px solid #e5e7eb;padding:6px 10px;text-align:left;vertical-align:top}
+.memo-doc td code,.memo-doc th code{white-space:normal}
 .memo-doc th{background:#f3f4f6;font-weight:600}
 .memo-doc .memo-table-scroll{overflow-x:auto;margin:12px 0}
 .memo-doc .memo-table-scroll table{margin:0}

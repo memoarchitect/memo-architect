@@ -12,7 +12,7 @@
 // Pages saved before this, as dashboards with an `{{interfaces:…}}` directive, are still found and still render.
 
 import {
-    interfacesQueryBlock, parseInterfacesDirective, portTypesPhrase, type DashboardDTO, type InterfacesQuery, type MemoModelDTO,
+    interfacesQueryBlock, parseInterfacesDirective, type InterfacesSection, portTypesPhrase, type DashboardDTO, type InterfacesQuery, type MemoModelDTO,
 } from '@memoarchitect/tools/browser';
 import type { DhfDoc } from '../store/model-store';
 
@@ -42,9 +42,11 @@ export function defaultInterfacesTitle(model: MemoModelDTO | null, query: Interf
 export function interfaceDocumentContent(model: MemoModelDTO | null, query: InterfacesQuery, id: string, title: string): string {
     const clean = title.replace(/\n/g, ' ').trim();
     const what = query.with
-        ? `the ports of **${nameOf(model, query.of)}** that connect it to **${nameOf(model, query.with)}**`
-        : `the ports of **${nameOf(model, query.of)}**: what each carries and what it connects to`;
+        ? `the interfaces between **${nameOf(model, query.of)}** and **${nameOf(model, query.with)}**`
+        : `the interfaces of **${nameOf(model, query.of)}**: what it is, its ports, what each carries, and the parts it connects to`;
     const on = query.ports ? `, those of type ${typesLabel(model, query.ports)}` : '';
+    // One block per section, each under its own heading: the author can move, drop or write around any of them.
+    const block = (sections: InterfacesSection[]) => interfacesQueryBlock(query, { sections });
     return `---
 id: ${id}
 title: ${clean}
@@ -53,19 +55,37 @@ template: ${INTERFACE_TEMPLATE}
 
 # ${clean}
 
-## Purpose and scope
+This document describes ${what}${on}. The sections below are read from the model each time it opens or is exported; the text around them is yours.
 
-This document controls ${what}${on}. _Say why these interfaces matter, who owns each side, and what is out of scope._
+## Overview
 
-## Interfaces
+${block(['overview'])}
 
-The section below is read from the model each time this document opens or is exported.
+*Add why ${nameOf(model, query.of)} matters, who owns it, and what is out of scope.*
 
-${interfacesQueryBlock(query)}
+## Ports
 
-## Design notes
+${block(['ports'])}
 
-_Constraints, tolerances, timing, safety considerations and open issues that the model does not hold._
+## Port descriptions
+
+${block(['port-details'])}
+
+## Connected parts
+
+${block(['connected-parts'])}
+
+## Characteristics
+
+${block(['characteristics'])}
+
+## Gaps in the model
+
+${block(['gaps'])}
+
+## Notes
+
+*Referenced documents, constraints, timing, error handling and safety considerations.*
 `;
 }
 

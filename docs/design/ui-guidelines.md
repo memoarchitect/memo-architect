@@ -199,11 +199,11 @@ listed there with the reason.
   word against the name, kind and short id, lists names that start with the search first, and shows at most
   `SEARCH_LIMIT` rows with how many more there are. A type folder or level of more than `GROUP_OVER` parts is grouped by the
   package each is declared in (a `package` folder), unless they all share one. Only open folders are drawn.
-- **What a question returns can be long too**: the Interfaces page leads with the part and a count of its ports,
-  connected and not, before the rows, and its preview describes at most `PREVIEW_LIMIT` ports; the document holds
+- **What a question returns can be long too**: the Interfaces page leads with the part's description and a count
+  of its ports by type, connected and not, before the port table, and its preview describes at most `PREVIEW_LIMIT` ports; the document holds
   all. The page shows what memo-tools writes (`interfacesDocument`, `readPort`): what a port carries and the verb
   for its direction come from the port type's items and `@MemoDirectionWords` in the ontology, never from a list
-  in the app.
+  in the app. The Port type choice lists only the types the chosen part holds (`portTypesOfPart`).
 
 ## Interaction
 

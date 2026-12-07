@@ -78,21 +78,37 @@ select: interfaces
 of: hardware::interfaceUnit
 with: hardware::generator
 ports: PhysicalPort
+sections: overview, ports, port-details
 ```
 ````
 
-`of` is the qualified id of a part and is the only key required. The section is written as an interface
-control document reads: about the part's ports. `with`, a second part, keeps only the ports that connect to it;
-`ports` keeps the ports of a port type, or of a type that specializes it, and takes several types separated by
-commas (`ports: DataPort, NetworkPort`); `display` is `table`, `details` or `both` (the default); `limit` lists at
-most that many ports and says how many more there are.
+`of` is the qualified id of a part and is the only key required. `with`, a second part, keeps only the ports that
+connect to it; `ports` keeps the ports of a port type, or of a type that specializes it, and takes several types
+separated by commas (`ports: DataPort, NetworkPort`); `limit` describes at most that many ports and says how many
+more there are.
 
-The section opens with the part: its kind, its id, the parts it sits within, its description and what it states.
-Then a table with a row per port: its type, what it carries and which way, and the part and port at the other end
-of each interface on it. A port connected to nothing has a row that says so. Then each port in turn: its
-description, its type and direction, what its type declares that it states (and what it leaves unstated), the
-item it carries with that item's type, description and properties, and a table of what it connects to (the
-part, the port, the interface's kind and description).
+The section describes the part the way an architect explains one, in six sections:
+
+| Section | What it says |
+|---|---|
+| `overview` | What the part is for (the ontology's `responsibility`, then its own description), what it is and where it sits, how many ports of which types, and the parts it connects to: those within what holds it, and those across that boundary. |
+| `ports` | One table of its ports, grouped by type: each port's type, direction (left out when the type already says it, as "ROS publisher" does), what it carries, and what it connects to, with parts across the boundary marked (outside). |
+| `port-details` | Each port in turn, under its type. A type group opens with the description of the port definition its ports share. A port gives its own description, what it carries and to whom ("It publishes **msgs/Status** to **monitor**"), what it and its item state on one line, the item's data elements, and its connections. |
+| `connected-parts` | Each part at the other end, those within what holds this part first: what it is for, what it is, whether it is across the boundary, and the ports through which it meets this part. |
+| `characteristics` | What the model states about the part, as a table: each property named in words, its value, and what the ontology says it means. |
+| `gaps` | **Gaps in the model**: what the model does not yet say, such as a part's responsibility, a port's description, a port connected to nothing, or a value the port's type declares. Each gap is closed in the model, not in the document; once it is, it leaves the list. |
+
+A description that many elements share word for word (generated text such as "observed in the live graph") is
+not taken as the part's purpose: the overview says so, and the gap is listed.
+
+**Choosing what is written.** `sections` lists the sections to write, comma-separated or in brackets, in the
+order given (all six by default; the older name `open-items` still means `gaps`);
+`group: none` lists the port descriptions without type groups, each saying its own type. A block with one section
+writes no title of its own, so a document can hold one block per section under its own heading, with your text
+between them. The older `display:` key is still read: `table` is the overview and the port list, `details` the rest.
+
+Every description comes from the model: the element's `doc`, else its definition's. Change the model and the
+document follows; there is nothing to edit in the generated text.
 
 What a port carries and how it reads come from the ontology, not from Architect. The port's type declares the
 items that move through it (`out item payload : MessagingMessage`) and the ones it only names
@@ -101,15 +117,17 @@ direction reads: a messaging publisher "publishes", a subscriber "subscribes to"
 "receives" or "exchanges". A project's port definition inherits these, or states its own. A port whose type
 declares no items shows no Carries column.
 
-Where the model has no description of a part, port or interface, the section says so, so the gap is visible in a
-review. The preview and the Interfaces page describe the first 150 ports and say how many more the export writes;
+Where the model has no description of a part or port, the section says so in a short line and lists it under
+Gaps in the model. The preview and the Interfaces page describe the first 150 ports and say how many more the export writes;
 the export writes them all. It is read from the model each time the document is opened or exported, in the app and
 by `memo-architect export`, and both write the same text. A part that is not
 in the model is named as an error rather than drawn as an empty table.
 
-**Views > Interfaces** writes such a document for you (**Create interface document**), with headings for
-your purpose, scope and design notes, or copies the block (**Copy as memo-query**) for a document you
-already have. Its documents are filed under **Interfaces**.
+**Views > Interfaces** writes such a document for you (**Create interface document**): one block per section,
+under the headings Overview, Ports, Port descriptions, Connected parts, Characteristics and Gaps in the model, with a
+Notes section for
+your own text. Move, delete or write around any of them. **Copy as memo-query** copies the whole section as one
+block, for a document you already have. Its documents are filed under **Interfaces**.
 
 PDF from the command line needs a Chromium: Architect uses the one Playwright installed, its cache,
 your Chrome, or the one `MEMO_CHROMIUM` names.

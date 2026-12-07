@@ -28,7 +28,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { columnCell, columnLabel, parseColumns } from './query-columns';
-import { interfacesDocument, parseInterfacesDirective, type InterfacesDisplay, type InterfacesQuery, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { interfacesDocument, interfacesLayout, parseInterfacesDirective, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@memoarchitect/tools/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 
 export interface RenderOptions {
@@ -132,12 +132,12 @@ ${!hasApprovers ? '<p style="font-size:11px;color:#dc2626">⚠ No approvers set 
  * section of a part high in a model walks hundreds of interfaces; the model object is replaced when it is rebuilt.
  */
 const interfacesCache = new WeakMap<MemoModelDTO, Map<string, ReturnType<typeof interfacesDocument>>>();
-function cachedInterfacesDocument(model: MemoModelDTO, query: InterfacesQuery, display?: InterfacesDisplay, limit?: number): ReturnType<typeof interfacesDocument> {
+function cachedInterfacesDocument(model: MemoModelDTO, query: InterfacesQuery, layout: InterfacesLayout, limit?: number): ReturnType<typeof interfacesDocument> {
     let byQuery = interfacesCache.get(model);
     if (!byQuery) interfacesCache.set(model, byQuery = new Map());
-    const key = JSON.stringify([query.of, query.with ?? '', query.ports ?? '', display ?? '', limit ?? '']);
+    const key = JSON.stringify([query.of, query.with ?? '', query.ports ?? '', layout.sections ?? '', layout.group ?? '', limit ?? '']);
     let result = byQuery.get(key);
-    if (!result) byQuery.set(key, result = interfacesDocument(model, query, { ...(display ? { display } : {}), ...(limit !== undefined ? { limit } : {}) }));
+    if (!result) byQuery.set(key, result = interfacesDocument(model, query, { ...layout, ...(limit !== undefined ? { limit } : {}) }));
     return result;
 }
 
@@ -145,9 +145,9 @@ function cachedInterfacesDocument(model: MemoModelDTO, query: InterfacesQuery, d
  * An interfaces section as a document holds it, cut to `previewLimit` on screen. A `limit:` the author wrote that is
  * lower still wins; where the preview cut more than the author asked, it says the export holds the rest.
  */
-function interfacesSection(model: MemoModelDTO, query: InterfacesQuery, display: InterfacesDisplay | undefined, limit: number | undefined, previewLimit: number | undefined) {
+function interfacesSection(model: MemoModelDTO, query: InterfacesQuery, layout: InterfacesLayout, limit: number | undefined, previewLimit: number | undefined) {
     const cut = previewLimit !== undefined && (limit === undefined || previewLimit < limit) ? previewLimit : limit;
-    const result = cachedInterfacesDocument(model, query, display, cut);
+    const result = cachedInterfacesDocument(model, query, layout, cut);
     const whole = limit === undefined ? result.count : Math.min(limit, result.count);
     const note = cut !== limit && result.count > (cut ?? Infinity)
         ? `\n\n_The preview describes the first ${cut} of these ${whole} ports; Export writes ${whole === result.count ? 'them all' : `all ${whole}`}._`
@@ -159,7 +159,7 @@ function renderInterfacesSection(body: string, model: MemoModelDTO | null, previ
     const query = parseInterfacesDirective(body);
     if (!query) return '<span class="directive-error">⚠ {{interfaces:…}} — write one part id, or two separated by |</span>';
     if (!model) return '<span class="directive-placeholder">…</span>';
-    return `\n\n${interfacesSection(model, query, undefined, undefined, previewLimit).markdown}\n\n`;
+    return `\n\n${interfacesSection(model, query, {}, undefined, previewLimit).markdown}\n\n`;
 }
 
 function generateToc(md: string): string {
@@ -277,10 +277,11 @@ function resolveDirectives(
         if (get('select:') === 'interfaces') {
             const of = get('of:');
             if (!of) return '<span class="directive-error">⚠ memo-query select: interfaces — write `of:` with the id of a part</span>';
-            const display = (['table', 'details', 'both'].includes(get('display:')) ? get('display:') : 'both') as InterfacesDisplay;
+            const { problems, ...layout } = interfacesLayout(key => get(`${key}:`).replace(/[\[\]]/g, '') || undefined);
+            if (problems.length) return `<span class="directive-error">⚠ memo-query select: interfaces — ${escapeHtml(problems.join('; '))}</span>`;
             // `limit:` as the command line reads it, so the two write the same document.
             const limit = /^\d+$/.test(get('limit:')) ? Number(get('limit:')) : undefined;
-            const result = interfacesSection(model, { of, ...(get('with:') ? { with: get('with:') } : {}), ...(get('ports:') ? { ports: get('ports:') } : {}) }, display, limit, opts.previewLimit);
+            const result = interfacesSection(model, { of, ...(get('with:') ? { with: get('with:') } : {}), ...(get('ports:') ? { ports: get('ports:') } : {}) }, layout, limit, opts.previewLimit);
             if (result.error) return `<span class="directive-error">⚠ memo-query select: interfaces — ${escapeHtml(result.error)}</span>`;
             return `\n\n${result.count === 0 && get('empty:') ? `_${emptyMsg}_` : result.markdown}\n\n`;
         }
