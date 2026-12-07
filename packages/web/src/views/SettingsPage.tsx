@@ -178,12 +178,26 @@ const PHASES: { value: DhfSettings['phase']; label: string }[] = [
 function DocumentsSection() {
     const settings = useModelStore(s => s.dhfSettings);
     const update = useModelStore(s => s.updateDhfSettings);
+    const memoTemplates = useModelStore(s => s.memoTemplates);
+    const setMemoTemplates = useModelStore(s => s.setMemoTemplates);
+    const projectMemoTemplates = useModelStore(s => s.projectMemoTemplates);
+    const setProjectMemoTemplates = useModelStore(s => s.setProjectMemoTemplates);
     const text = (key: Exclude<keyof DhfSettings, 'compactMode' | 'phase' | 'primaryColor'>, placeholder?: string, mono?: boolean) => (
         <input aria-label={key} value={settings[key]} placeholder={placeholder} onChange={e => update({ [key]: e.target.value })}
             style={{ ...inputStyle, fontFamily: mono ? 'ui-monospace, Menlo, monospace' : undefined }} />
     );
     return (
         <>
+            <Group title="Templates">
+                <Row title="Show MEMO built-in templates"
+                    hint="Show MEMO's built-in medical-device templates in the New Document wizard. Saved for you only, in memo.user.yaml.">
+                    <Switch label="Show MEMO built-in templates" checked={memoTemplates} onChange={setMemoTemplates} />
+                </Row>
+                <Row title="Project default: show MEMO templates"
+                    hint="Team default stored in memo.package.yaml (preferences.memoTemplates). Turn off when this project uses its own templates in dhf/templates/.">
+                    <Switch label="Project default: show MEMO templates" checked={projectMemoTemplates} onChange={setProjectMemoTemplates} />
+                </Row>
+            </Group>
             <Group title="Model identity">
                 <p style={{ fontSize: FONT.md, color: COLOR.muted, margin: '0 0 8px', lineHeight: 1.45 }}>
                     These values fill the {'{{project.*}}'} tokens in every template and the AI drafting context.

@@ -1,30 +1,22 @@
 // ─── DHF Document Categories ──────────────────────────────────────────────────
 //
-// The built-in document categories and their MEMO templates, DERIVED from the
-// templates the ontology ships. Shared by the DHF explorer (grouping, colors)
-// and the New Document wizard. Users can also file documents under a custom
-// "Other" category.
-//
-// This file used to hold a hand-written array — the third place a clause
-// reference and a document id were written down, and the one that decided
-// which templates existed at all. It disagreed with the disk in both
-// directions: it listed `hardware/hdp`, `system/sds` and five other templates
-// that have never existed as files (the wizard offered them and produced blank
-// documents), and it omitted `iec-60601/*` entirely, so templates that did
-// exist were unreachable. Both failure modes are structural — a hardcoded list
-// cannot notice a file appearing or disappearing.
-//
-// Now: one group per standard directory, one entry per template on disk.
-// Adding a standard is a directory of templates in the ontology and no change
-// here. The trade this makes is that grouping follows the standard a document
-// claims rather than a curated theme, so the three 21 CFR 820 groups
-// ("Requirements", "V&V", "Release & Change") are one group now. That is the
-// same fact the rest of this work rests on: the standard is the axis.
+// The built-in document categories and their MEMO templates, derived from the
+// frontmatter of the templates the ontology ships (`category:`, `title:`,
+// `standard:`). Shared by the DHF explorer (grouping, colors) and the New
+// Document wizard. Users can also file documents under a custom category or
+// add category frontmatter to project templates under `dhf/templates/`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { DhfRepoTemplateInfo } from '@memoarchitect/tools/browser';
 import { listBuiltInTemplates } from './built-in-templates';
 
-export interface DhfTemplate { id: string; title: string; prefix: string; }
+export interface DhfTemplate {
+    id: string;
+    title: string;
+    prefix: string;
+    /** Short standard designation, e.g. "IEC 62304" or "ISO 14971" */
+    standard?: string;
+}
 
 export interface DhfGroup {
     id: string;
@@ -33,22 +25,44 @@ export interface DhfGroup {
     templates: DhfTemplate[];
 }
 
+export interface WizardCategory {
+    id: string;
+    label: string;
+    color: string;
+    builtInGroup: DhfGroup | null;
+    memoTemplates: DhfTemplate[];
+    projectTemplates: DhfRepoTemplateInfo[];
+}
+
 /**
  * Category id for user-defined categories that don't fit the built-in groups.
- * Documents created under the previous, theme-based labels ("Risk Management",
- * "Software", …) land here rather than disappearing: the explorer lists any
- * document group it does not recognise as a custom category.
+ * Documents created under earlier labels (such as standard names) land here
+ * rather than disappearing: the explorer lists any unrecognized group label
+ * as a custom category.
  */
 export const OTHER_GROUP_ID = 'other';
 export const OTHER_GROUP_COLOR = '#6B7280';
 
-// A fixed palette indexed by a hash of the directory name, so a group keeps
-// its color when a sibling is added or removed. Colors are decoration; the
-// alternative — a per-standard table — is the registry this file just deleted.
+const CATEGORY_ORDER: readonly string[] = [
+    'Project Management & Planning',
+    'Needs & Requirements',
+    'Architecture & Design',
+    'Risk & Safety',
+    'Verification & Validation',
+    'Cybersecurity & Post-Market',
+    'Regulatory & Compliance',
+];
+
+// A fixed palette indexed by a hash of the category id, so a group keeps its
+// color when a sibling is added or removed.
 const PALETTE = [
     '#dc2626', '#2563eb', '#7c3aed', '#0891b2',
     '#0d9488', '#4f46e5', '#059669', '#b45309', '#d97706',
 ];
+
+function slugifyCategory(label: string): string {
+    return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'category';
+}
 
 function colorFor(id: string): string {
     let hash = 0;
@@ -56,30 +70,21 @@ function colorFor(id: string): string {
     return PALETTE[hash % PALETTE.length];
 }
 
-/**
- * Human label for a standard directory.
- *
- * The label is the designation the directory's documents predominantly claim,
- * without its edition — "IEC 62304:2006+AMD1:2015" is the right thing to cite
- * in a document and the wrong length for a sidebar chip. A single outlier does
- * not rename the group: `iso-14971/` holds six ISO 14971 documents and one
- * FMEA claiming IEC 60812, and it is still the risk-management group.
- *
- * With no majority — `system/` holds three documents claiming 42010, IEC 62304
- * and IEC 60601-1, one each — the directory name is the only honest label.
- */
-function labelFor(directory: string, designations: string[]): string {
-    const counts = new Map<string, number>();
-    for (const d of designations) counts.set(d, (counts.get(d) ?? 0) + 1);
+function shortStandard(designation: string | undefined): string | undefined {
+    if (!designation) return undefined;
+    return designation.split(':')[0].trim() || undefined;
+}
 
-    const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-    const isMajority = ranked.length === 1 || (ranked.length > 1 && ranked[0][1] > ranked[1][1]);
-    if (isMajority) return ranked[0][0].split(':')[0].trim();
-
+function fallbackCategoryForDirectory(directory: string): string {
     return directory
         .split('-')
         .map(word => word.charAt(0).toUpperCase() + word.slice(1))
         .join(' ');
+}
+
+function categoryOrderRank(label: string): number {
+    const idx = CATEGORY_ORDER.indexOf(label);
+    return idx === -1 ? CATEGORY_ORDER.length : idx;
 }
 
 /**
@@ -94,31 +99,106 @@ export function prefixFromTitle(title: string): string {
 }
 
 function buildGroups(): DhfGroup[] {
-    const byDirectory = new Map<string, { designations: string[]; templates: DhfTemplate[] }>();
+    const byCategory = new Map<string, DhfTemplate[]>();
 
     for (const t of listBuiltInTemplates()) {
-        if (!byDirectory.has(t.directory)) {
-            byDirectory.set(t.directory, { designations: [], templates: [] });
+        const category = t.category?.trim() || fallbackCategoryForDirectory(t.directory);
+        let bucket = byCategory.get(category);
+        if (!bucket) {
+            bucket = [];
+            byCategory.set(category, bucket);
         }
-        const group = byDirectory.get(t.directory)!;
-        if (t.standard) group.designations.push(t.standard);
         const title = t.title ?? t.id.slice(t.id.indexOf('/') + 1);
-        group.templates.push({ id: t.id, title, prefix: prefixFromTitle(title) });
+        bucket.push({
+            id: t.id,
+            title,
+            prefix: prefixFromTitle(title),
+            standard: shortStandard(t.standard),
+        });
     }
 
-    return [...byDirectory.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([directory, { designations, templates }]) => ({
-            id: directory,
-            label: labelFor(directory, designations),
-            color: colorFor(directory),
-            templates: templates.sort((a, b) => a.title.localeCompare(b.title)),
-        }));
+    return [...byCategory.entries()]
+        .sort(([a], [b]) => {
+            const rankDiff = categoryOrderRank(a) - categoryOrderRank(b);
+            return rankDiff !== 0 ? rankDiff : a.localeCompare(b);
+        })
+        .map(([label, templates]) => {
+            const id = slugifyCategory(label);
+            return {
+                id,
+                label,
+                color: colorFor(id),
+                templates: templates.sort((a, b) => a.title.localeCompare(b.title)),
+            };
+        });
 }
 
 export const DHF_GROUPS: DhfGroup[] = buildGroups();
 
-/** Color for a group label, falling back to the Other color for custom categories */
+/**
+ * Build wizard categories combining MEMO categories and any custom categories
+ * declared in `dhf/templates/*.md` frontmatter.
+ */
+export function buildCategoriesForWizard(
+    repoTemplates: readonly DhfRepoTemplateInfo[],
+    showMemoTemplates: boolean,
+): WizardCategory[] {
+    const categories: WizardCategory[] = [];
+    const byLabel = new Map<string, WizardCategory>();
+
+    for (const g of DHF_GROUPS) {
+        const entry: WizardCategory = {
+            id: g.id,
+            label: g.label,
+            color: g.color,
+            builtInGroup: g,
+            memoTemplates: showMemoTemplates ? g.templates : [],
+            projectTemplates: [],
+        };
+        categories.push(entry);
+        byLabel.set(g.label.toLowerCase(), entry);
+    }
+
+    const customCategories: WizardCategory[] = [];
+    for (const rt of repoTemplates) {
+        const catLabel = rt.category?.trim();
+        if (!catLabel) continue;
+        const key = catLabel.toLowerCase();
+        let entry = byLabel.get(key);
+        if (!entry) {
+            const id = slugifyCategory(catLabel);
+            entry = {
+                id,
+                label: catLabel,
+                color: colorFor(id),
+                builtInGroup: null,
+                memoTemplates: [],
+                projectTemplates: [],
+            };
+            byLabel.set(key, entry);
+            customCategories.push(entry);
+        }
+        entry.projectTemplates.push(rt);
+    }
+
+    customCategories.sort((a, b) => a.label.localeCompare(b.label));
+    const combined = [...customCategories, ...categories];
+
+    // When MEMO templates are hidden, surface categories that already hold project templates first.
+    if (!showMemoTemplates) {
+        combined.sort((a, b) => {
+            const hasA = a.projectTemplates.length > 0 ? 0 : 1;
+            const hasB = b.projectTemplates.length > 0 ? 0 : 1;
+            return hasA - hasB;
+        });
+    }
+
+    return combined;
+}
+
+/** Color for a group label, falling back to a hash color for custom categories */
 export function groupColorForLabel(label: string): string {
-    return DHF_GROUPS.find(g => g.label === label)?.color ?? OTHER_GROUP_COLOR;
+    const match = DHF_GROUPS.find(g => g.label === label);
+    if (match) return match.color;
+    return label.trim() ? OTHER_GROUP_COLOR : OTHER_GROUP_COLOR;
 }

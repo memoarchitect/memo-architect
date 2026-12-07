@@ -32,7 +32,7 @@ import { affectingFiles, changeAffects, definitionNameFor, findRelationshipDefin
 import {
     sendElementUpdate, sendElementCreate, sendDiagramCreate, sendDiagramUpdate, sendDiagramDelete,
     requestRelationshipCreate, requestRelationshipDelete, requestElementDelete, sendPackageMutation,
-    sendUserPreferencesSave, requestDiagramCreate, requestDiagramUpdate,
+    sendUserPreferencesSave, sendProjectPreferencesSave, requestDiagramCreate, requestDiagramUpdate,
 } from './ws-client';
 import type { OntologyPackageInfo, OntologySaveResult, OrphanedElement } from '../types/ontology';
 import type { ViewpointDTO, PinnedInfo, MatrixDefinitionDTO } from '@memoarchitect/tools/browser';
@@ -591,7 +591,7 @@ export interface ModelState {
      */
     workspace: string | null;
     /** The server's copy arrived (on connect, or after a save). */
-    applyUserPreferences: (preferences: UserPreferencesDTO) => void;
+    applyUserPreferences: (preferences: UserPreferencesDTO, projectDefaults?: UserPreferencesDTO) => void;
     /** The method step this person last opened, by its qualified name, or null: where they continue. */
     lastStep: string | null;
     setLastStep: (step: string | null) => void;
@@ -617,6 +617,12 @@ export interface ModelState {
     /** Package folders in the Model Explorer: on by default; off lists elements by kind alone. */
     packageFolders: boolean;
     setPackageFolders: (on: boolean) => void;
+    /** Whether built-in MEMO document templates are shown in the New Document wizard (default true; saved in memo.user.yaml). */
+    memoTemplates: boolean;
+    setMemoTemplates: (show: boolean) => void;
+    /** Project-level default for built-in MEMO templates (`preferences.memoTemplates` in `memo.package.yaml`). */
+    projectMemoTemplates: boolean;
+    setProjectMemoTemplates: (show: boolean) => void;
     /** The one top-level domain the Model Explorer shows (architecture, assurance, ...); null shows them all. */
     explorerDomain: string | null;
     setExplorerDomain: (domain: string | null) => void;
@@ -709,6 +715,7 @@ const RECENT_LIMIT = 10;
 /** The choices one person keeps for this model, as they are saved. */
 export function preferencesOf(state: {
     role: string | null; workspace: string | null; explorerSplit: string; features: string[]; featuresOff?: string[]; packageFolders: boolean;
+    memoTemplates?: boolean;
     lastStep: string | null; favorites: FavoriteDTO[]; recentViews: string[]; recentlyVisited: string[];
     hiddenMethodLayers?: string[];
     foldedSections?: string[]; hiddenSections?: string[]; sectionOrder?: string[];
@@ -720,6 +727,7 @@ export function preferencesOf(state: {
         ...(state.hiddenSections?.length ? { hiddenSections: state.hiddenSections } : {}),
         ...(state.sectionOrder?.length ? { sectionOrder: state.sectionOrder } : {}),
         ...(state.packageFolders ? {} : { packageFolders: false }),
+        ...(state.memoTemplates === false ? { memoTemplates: false } : {}),
         ...(state.lastStep ? { lastStep: savedRef(state.model, state.lastStep) } : {}),
         ...(state.features.length > 0 ? { features: state.features } : {}),
         ...(state.featuresOff?.length ? { featuresOff: state.featuresOff } : {}),
@@ -900,6 +908,16 @@ export const useModelStore = create<ModelState>((set, get) => ({
         set({ packageFolders });
         saveChoices(get());
     },
+    memoTemplates: true,
+    setMemoTemplates: (memoTemplates) => {
+        set({ memoTemplates });
+        saveChoices(get());
+    },
+    projectMemoTemplates: true,
+    setProjectMemoTemplates: (show) => {
+        set({ projectMemoTemplates: show, memoTemplates: show });
+        sendProjectPreferencesSave({ memoTemplates: show });
+    },
     lastStep: null,
     setLastStep: (lastStep) => {
         if (get().lastStep === lastStep) return;
@@ -948,13 +966,15 @@ export const useModelStore = create<ModelState>((set, get) => ({
         });
         saveChoices(get());
     },
-    applyUserPreferences: (preferences) => {
+    applyUserPreferences: (preferences, projectDefaults) => {
         setUserFeatures(preferences.features ?? [], preferences.featuresOff ?? []);
-        set({
+        set(state => ({
             role: preferences.role ?? null, explorerSplit: preferences.explorerSplit ?? '',
             features: preferences.features ?? [],
             featuresOff: preferences.featuresOff ?? [],
             packageFolders: preferences.packageFolders !== false,
+            memoTemplates: preferences.memoTemplates !== false,
+            projectMemoTemplates: projectDefaults !== undefined ? projectDefaults.memoTemplates !== false : state.projectMemoTemplates,
             recentViews: preferences.recentViews ?? [],
             hiddenMethodLayers: preferences.hiddenLayers ?? [],
             foldedSections: preferences.foldedSections ?? [],
@@ -965,7 +985,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
                 workspace: preferences.workspace ?? null, lastStep: preferences.lastStep ?? null,
                 favorites: preferences.favorites ?? [], recentlyVisited: preferences.recentElements ?? [],
             }),
-        });
+        }));
     },
     setFeatureEnabled: (id, enabled) => {
         const flag = FEATURE_FLAGS.find(entry => entry.id === id);

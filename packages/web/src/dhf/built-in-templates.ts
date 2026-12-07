@@ -56,6 +56,8 @@ export interface BuiltInTemplateInfo {
     /** Standard directory the template lives in, e.g. "iso-14971" */
     directory: string;
     title?: string;
+    /** Document workflow category, e.g. "Architecture & Design" */
+    category?: string;
     /** Full designation, e.g. "IEC 62304:2006+AMD1:2015" */
     standard?: string;
     clauses: string[];
@@ -96,6 +98,7 @@ export function listBuiltInTemplates(): BuiltInTemplateInfo[] {
             id,
             directory,
             title: scalar(block, 'title'),
+            category: scalar(block, 'category'),
             standard: scalar(block, 'standard'),
             clauses: list(block, 'clauses'),
         });

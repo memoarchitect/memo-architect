@@ -1,18 +1,29 @@
-// DHF_GROUPS used to be a hand-written array, and it disagreed with the disk
-// in both directions: it offered seven templates that exist as no file (the
-// wizard produced blank documents from them) and omitted the iec-60601 ones
-// that do exist. These tests pin the property that replaced it — every group
-// is a standard directory, and every template it offers is a file that loaded.
+// DHF_GROUPS used to organize documents by regulatory standard directory. Now it
+// groups templates by typical medical-device document categories declared in
+// template frontmatter (`category:`), while keeping each template's standard as
+// metadata (`t.standard`) and supporting per-user/project toggling of MEMO
+// built-in templates via buildCategoriesForWizard.
 
 import { describe, it, expect } from 'vitest';
-import { DHF_GROUPS, groupColorForLabel, prefixFromTitle } from '../dhf-groups';
+import { DHF_GROUPS, buildCategoriesForWizard, groupColorForLabel, prefixFromTitle } from '../dhf-groups';
 import { getBuiltInTemplate, listBuiltInTemplates } from '../built-in-templates';
 
-describe('derived DHF groups', () => {
-    it('derives at least one group per shipped standard directory', () => {
-        const directories = new Set(listBuiltInTemplates().map(t => t.directory));
-        expect(directories.size).toBeGreaterThan(0);
-        expect(new Set(DHF_GROUPS.map(g => g.id))).toEqual(directories);
+describe('derived DHF categories', () => {
+    it('groups shipped templates by medical-device document category rather than regulation codes', () => {
+        const categories = new Set(listBuiltInTemplates().map(t => t.category).filter(Boolean));
+        expect(categories.size).toBe(7);
+        expect(DHF_GROUPS.map(g => g.label)).toEqual([
+            'Project Management & Planning',
+            'Needs & Requirements',
+            'Architecture & Design',
+            'Risk & Safety',
+            'Verification & Validation',
+            'Cybersecurity & Post-Market',
+            'Regulatory & Compliance',
+        ]);
+        // Every shipped non-snippet template appears once across DHF_GROUPS.
+        const total = DHF_GROUPS.reduce((sum, g) => sum + g.templates.length, 0);
+        expect(total).toBe(listBuiltInTemplates().length);
     });
 
     it('offers only templates that actually load', () => {
@@ -25,32 +36,19 @@ describe('derived DHF groups', () => {
         expect(blank).toEqual([]);
     });
 
-    it('labels a single-standard directory with its designation, edition stripped', () => {
-        const software = DHF_GROUPS.find(g => g.id === 'iec-62304');
-        expect(software?.label).toBe('IEC 62304');
+    it('keeps each template standard designation on the template item', () => {
+        const arch = DHF_GROUPS.find(g => g.label === 'Architecture & Design');
+        const swArch = arch?.templates.find(t => t.id === 'iec-62304/sad');
+        expect(swArch?.title).toBe('Software Architecture Description');
+        expect(swArch?.standard).toBe('IEC 62304');
     });
 
-    it('lets the majority standard label a directory with one outlier', () => {
-        // iso-14971/ holds six ISO 14971 documents and an FMEA claiming
-        // IEC 60812. One outlier must not rename the group to "Iso 14971".
-        expect(DHF_GROUPS.find(g => g.id === 'iso-14971')?.label).toBe('ISO 14971');
+    it('excludes shared snippets from categories', () => {
+        const allIds = DHF_GROUPS.flatMap(g => g.templates.map(t => t.id));
+        expect(allIds.some(id => id.startsWith('shared/'))).toBe(false);
     });
 
-    it('labels a mixed-standard directory with the majority designation', () => {
-        // system/ holds four documents: standards-traceability and
-        // standards-checklist (both ISO 13485:2016), sad (42010) and syrs
-        // (IEC 60601-1). ISO 13485 wins 2/4, so the majority algorithm labels
-        // the group "ISO 13485" — the directory-name fallback only fires when
-        // there is a strict tie.
-        const system = DHF_GROUPS.find(g => g.id === 'system');
-        expect(system?.label).toBe('ISO 13485');
-    });
-
-    it('excludes shared snippets, which claim no standard', () => {
-        expect(DHF_GROUPS.map(g => g.id)).not.toContain('shared');
-    });
-
-    it('gives every group a title and prefix for each template', () => {
+    it('gives every category a title and prefix for each template', () => {
         for (const group of DHF_GROUPS) {
             expect(group.templates.length, group.id).toBeGreaterThan(0);
             for (const t of group.templates) {
@@ -70,5 +68,22 @@ describe('derived DHF groups', () => {
     it('derives an id prefix from a title', () => {
         expect(prefixFromTitle('Risk Management Plan')).toBe('RMP');
         expect(prefixFromTitle('Notes')).toBe('NOT');
+    });
+
+    it('merges project templates, adds custom categories, and respects showMemoTemplates', () => {
+        const repo = [
+            { path: 'dhf/templates/sas.md', title: 'Software Architecture Spec', category: 'Architecture & Design', standard: 'IEC 62304:2006' },
+            { path: 'dhf/templates/clinical.md', title: 'Clinical Study Summary', category: 'Clinical Operations' },
+        ];
+        const withMemo = buildCategoriesForWizard(repo, true);
+        expect(withMemo.find(c => c.label === 'Clinical Operations')?.projectTemplates).toHaveLength(1);
+        const archWithMemo = withMemo.find(c => c.label === 'Architecture & Design')!;
+        expect(archWithMemo.projectTemplates).toHaveLength(1);
+        expect(archWithMemo.memoTemplates.length).toBeGreaterThan(0);
+
+        const withoutMemo = buildCategoriesForWizard(repo, false);
+        expect(withoutMemo.every(c => c.memoTemplates.length === 0)).toBe(true);
+        // Categories containing project templates are placed first when MEMO templates are hidden.
+        expect(withoutMemo.slice(0, 2).map(c => c.label)).toEqual(['Clinical Operations', 'Architecture & Design']);
     });
 });

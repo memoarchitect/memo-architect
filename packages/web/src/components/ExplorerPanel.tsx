@@ -3142,7 +3142,7 @@ function DhfExplorerContent({ wizard, setWizard }: {
             const existing = [...dhfDocuments, ...created].filter(d => d.id.startsWith(idPrefix));
             const docId = `${idPrefix}${String(existing.length + 1).padStart(3, '0')}`;
 
-            // Wizard-resolved content (blank/repo) or prefilled meMO template
+            // Wizard-resolved content (blank/repo) or prefilled MEMO template
             const stripFm = (md: string) => md.replace(/^---[\s\S]*?---\n?/, '');
             const body = spec.content !== null
                 ? stripFm(spec.content)
@@ -3235,7 +3235,7 @@ function DhfExplorerContent({ wizard, setWizard }: {
                 {/* Hint */}
                 {dhfDocuments.length === 0 && (
                     <div style={{ padding: '16px 14px', fontSize: '11px', color: '#9CA3AF', lineHeight: '1.6' }}>
-                        No documents yet. Use <strong>+</strong> beside Documents to create one from a meMO template, a reusable project template, a new template, or a blank page.
+                        No documents yet. Use <strong>+</strong> beside Documents to create one from a MEMO template, a reusable project template, a new template, or a blank page.
                     </div>
                 )}
 

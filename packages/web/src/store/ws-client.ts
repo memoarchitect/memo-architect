@@ -627,7 +627,7 @@ function handleMessage(msg: ExtendedServerMessage): void {
             }
             break;
         case 'user-preferences':
-            store.applyUserPreferences(msg.payload);
+            store.applyUserPreferences(msg.payload, msg.projectDefaults);
             break;
         case 'pinned:info':
             store.setPinned(msg.payload);
@@ -762,8 +762,8 @@ export function sendDhfTemplateRead(requestId: string, path: string): void {
 }
 
 /** Add a reusable project template under dhf/templates. */
-export function sendDhfTemplateSave(requestId: string, title: string, content: string): void {
-    sendRaw({ type: 'dhf:template:save', payload: { requestId, title, content } });
+export function sendDhfTemplateSave(requestId: string, title: string, content: string, category?: string): void {
+    sendRaw({ type: 'dhf:template:save', payload: { requestId, title, content, ...(category ? { category } : {}) } });
 }
 
 export type { DhfRepoTemplateInfo };
@@ -1304,6 +1304,14 @@ export function sendUserPreferencesSave(preferences: UserPreferencesDTO): void {
     if (useModelStore.getState().pinned) return;
     if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'user-preferences:save', payload: preferences }));
+    }
+}
+
+/** Update shared project defaults in memo.package.yaml (`preferences:`). */
+export function sendProjectPreferencesSave(patch: { memoTemplates?: boolean }): void {
+    if (useModelStore.getState().pinned) return;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'project-preferences:save', payload: patch }));
     }
 }
 
