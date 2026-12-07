@@ -1,49 +1,64 @@
 # Software layer
 
-**The question:** which code realizes the design, how is it structured for
-IEC 62304, and how does it run?
+**Implementation** is what the system is built out of — hardware parts,
+software modules, runtime components, and their interfaces.
 
-The software layer has two views of the same code. The **structural** view is
-the IEC 62304 decomposition into software system, items and units, with
-safety classes and third-party code. The **runtime** view is the set of
-components that execute—tasks, processes, services—with their timing.
+When deciding between Implementation and Realization, ask three questions:
+
+1. **Is it something you write, wire, or put on a bill of materials?** → **Implementation**.
+2. **Is it what software executes in or on?** → **Realization** (`ProcessingNode`, `MemoryDevice`, `RuntimeEnvironment`).
+3. **Is it a packaged build artifact or a binding onto the platform?** → **Realization** (`SoftwareDeploymentUnit`, `BuildsInto`, `DeploysTo`, `DeployedOn`).
+
+The software side of Implementation follows SEI's two separate trees for the
+same code. The **module (structural) view** is the IEC 62304 decomposition into
+`SoftwareSystem`, `SoftwareModule` (items and units), and `SoftwareSubprogram`
+(`:> AADL::Subprogram`), with safety classes and third-party code. The
+**component-and-connector (runtime) view** is the set of executing components —
+`SoftwareProcess` (`:> AADL::Process`), `SoftwareThread` (`:> AADL::Thread`),
+and `FirmwareComponent` — with AADL timing properties (`Period`, `Deadline`,
+`Execution_Time`, `Priority`, `Dispatch_Protocol`).
 
 ![Software layer](../../images/modeling/layer-software.svg)
 
 1. **Software system** — `SoftwareSystem`, the root of the IEC 62304
    decomposition, with its `safetyClass` (A, B or C).
-2. **Software items and units** — `SoftwareModule` parts; `moduleKind` says
-   whether a module is an item or a unit. Each has a responsibility, a safety
-   class and ports.
+2. **Software items, units, and subprograms** — `SoftwareModule` parts
+   (`moduleKind` says item or unit) and `SoftwareSubprogram` for callable
+   routines. Each module has a responsibility, a safety class, and ports.
 3. **SOUP and SBOM** — `SOUPSoftwareModule` and `OTSSoftwareModule` record
    third-party code. `DependsOnSoup` says who depends on it, and a
    `SoftwareBillOfMaterials` holds `SBOMEntry` records for the cybersecurity
    layer to monitor.
-4. **Runtime components** — `SoftwareComponent` (and `OTSSoftwareComponent`) with
-   `runtimeKind` (thread, process, service, partition…), period, deadline, WCET,
-   priority and restart policy. A `#refinement` dependency ties a runtime component
-   to the module it runs.
+4. **Runtime components** — `SoftwareProcess` (protected address space),
+   `SoftwareThread` (schedulable execution unit with AADL timing properties and
+   `calledSubprograms`), and `FirmwareComponent` (bare-metal or FPGA image
+   logic), all specializing `SoftwareComponent :> AADL::Component`. A
+   `#refinement` dependency ties a runtime component to the module it runs.
 
 The same layer holds data and configuration (`Algorithm`, `DataModel`,
 `ConfigurationArtifact`, `DataItem`), software interfaces (`SoftwarePort`,
-`SoftwareInterface`, `DataInterface`, `ComponentExchange`) and the user interface
-(`UserInterface`, `UIElement`, `UIState`, `UIEvent`, `UIAction`, `InteractionFlow`).
+`SoftwareDataPort` / `DataPort`, `SoftwareEventPort` / `EventPort`,
+`SoftwareEventDataPort` / `EventDataPort`, `SoftwareInterface`,
+`DataInterface`, `ComponentExchange`), and the user interface (`UserInterface`,
+`UIElement`, `UIState`, `UIEvent`, `UIAction`, `InteractionFlow`).
 
-!!! tip "Technology-specific runtime kinds"
-    The base `SoftwareComponent` stays technology-neutral. For ROS 2 nodes, AADL
-    threads and partitions, cloud services or message brokers, import an
-    [extension](../extensions/index.md).
+!!! tip "Opt-in middleware & extensions"
+    AADL execution kinds (`SoftwareProcess`, `SoftwareThread`,
+    `SoftwareSubprogram`) and cloud types (`CloudService`, `CloudDataStore`) are
+    built directly into the base ontology. For publish/subscribe messaging and
+    ROS 2 nodes, import an opt-in [middleware package](../middleware/ros.md).
 
 ## Kinds
 
 | Kind | Use it for |
 |---|---|
 | `SoftwareSystem` | The IEC 62304 software system. |
-| `SoftwareModule` | A software item or unit (`moduleKind`). |
+| `SoftwareModule`, `SoftwareSubprogram` | Software items, units (`moduleKind`), and callable subprograms. |
 | `SOUPSoftwareModule`, `OTSSoftwareModule` | Third-party or off-the-shelf code. |
 | `SoftwareBillOfMaterials`, `SBOMEntry` | The SBOM and its entries. |
-| `SoftwareComponent`, `OTSSoftwareComponent` | Something that executes. |
-| `SoftwarePort`, `SoftwareInterface`, `ComponentExchange` | Software interaction points and their connections. |
+| `SoftwareProcess`, `SoftwareThread`, `FirmwareComponent` | Executing runtime components (`SoftwareComponent` subclasses). |
+| `CloudService`, `CloudDataStore` | Networked services and managed data stores (`SoftwareComponent` subclasses). |
+| `SoftwarePort`, `SoftwareDataPort`, `SoftwareEventPort`, `SoftwareEventDataPort`, `SoftwareInterface`, `ComponentExchange` | Software interaction points and their connections. |
 | `Algorithm`, `DataModel`, `ConfigurationArtifact` | Design content a review needs to see. |
 | `UserInterface`, `UIElement`, `UIState`, `UIAction` | The user interface, screen by screen. |
 

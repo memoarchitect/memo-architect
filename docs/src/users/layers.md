@@ -11,8 +11,8 @@ layers at once and grow them together.
 | [Requirements](../modeling/layers/requirements.md) | What measurable claims must be true? | `Need`, `Requirement` |
 | [Functional](../modeling/layers/functional.md) | What does the system do, and in what order? | `SystemFunction`, `FunctionalFlow` |
 | [Logical](../modeling/layers/logical.md) | Which implementation-neutral parts own the responsibilities? | `System`, `Subsystem`, `LogicalComponent` |
-| [Software](../modeling/layers/software.md), [Hardware and physical](../modeling/layers/hardware-physical.md) | What realizes the logical design? | `SoftwareModule`, `ProcessingNode`, `HardwareAssembly`, `PhysicalPort` |
-| [Deployment](../modeling/layers/deployment.md) | What runs where? | `SoftwareDeploymentUnit`, `DeploysTo` |
+| [Software](../modeling/layers/software.md), [Hardware and physical](../modeling/layers/hardware-physical.md) (**Implementation**) | What the system is built out of — hardware parts, software modules, runtime components, and their interfaces. | `HardwareAssembly`, `PhysicalPort`, `SoftwareModule`, `SoftwareProcess`, `SoftwareThread`, `FirmwareComponent` |
+| [Deployment and realization](../modeling/layers/deployment.md) (**Realization**) | What the software runs on, how it is packaged, and how it is bound to the platform. | `ProcessingNode`, `MemoryDevice`, `RuntimeEnvironment`, `SoftwareDeploymentUnit`, `DeployedOn`, `BuildsInto`, `DeploysTo` |
 | [Risk](../modeling/layers/risk.md), [Cybersecurity](../modeling/layers/cybersecurity.md), [Human factors](../modeling/layers/human-factors.md) | What could cause harm or compromise, and how is it controlled? | `Hazard`, `RiskControlMeasure`, `Threat`, `UseError` |
 | [Verification and validation](../modeling/layers/verification.md) | What evidence supports each claim? | `VerificationCase`, `ValidationCase`, `MemoEvidence` |
 

@@ -44,5 +44,5 @@ occurrence def BolusRequestSequence {
 
 - [Action flow views](action-flow.md) — the same scenario as a flow of actions.
 - [State transition views](state-transition.md) — how the messages change modes.
-- [ROS 2 extension](../extensions/ros.md) — services and actions as message
+- [ROS 2 package](../middleware/ros.md) — services and actions as message
   exchanges.

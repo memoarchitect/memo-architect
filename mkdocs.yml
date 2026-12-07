@@ -134,12 +134,11 @@ nav:
           - Human Factors: modeling/layers/human-factors.md
           - Verification and Validation: modeling/layers/verification.md
           - Variability: modeling/layers/variability.md
+      - Middleware:
+          - Messaging: modeling/middleware/messaging.md
+          - ROS 2: modeling/middleware/ros.md
       - Extensions:
           - modeling/extensions/index.md
-          - ROS 2: modeling/extensions/ros.md
-          - Messaging: modeling/extensions/messaging.md
-          - Container and Cloud: modeling/extensions/cloud-container.md
-          - AADL: modeling/extensions/aadl.md
           - Clinical and Anatomy: modeling/extensions/clinical-anatomy.md
           - Write Your Own: modeling/extensions/authoring.md
       - Views and Diagrams:

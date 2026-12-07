@@ -72,12 +72,11 @@ part gpcaDevice : HardwareAssembly {
 A logical IBD uses the same symbols for implementation-neutral parts:
 
 1. **Logical components** own responsibilities rather than hardware.
-2. **Logical ports** (`LogicalPort`, or the more specific `DataPort`,
-   `CommandPort`, `SensorPort`) show direction as in the physical view.
-3. **Connectors** are typed by a `LogicalInterface` (or a `ComponentExchange`).
+2. **Logical ports** (`LogicalPort`) show direction as in the physical view.
+3. **Connectors** are typed by a `LogicalInterface`.
    Where you only need to state that one component commands, feeds or powers
    another, a `LogicalConnector` connection with a `contentKind` is enough.
-4. **Exchange items** (`LogicalExchangeItem`, `InterfaceItem`) flow over the
+4. **Exchange items** (`LogicalExchangeItem`) flow over the
    connectors: infusion parameters, a flow command, therapy status, a fault.
 5. **Isolation boundaries** are drawn as dashed regions around the parts they
    contain. A connector that crosses one is a place to check independence.
@@ -128,7 +127,7 @@ run `pnpm example:vehicle`. More editing details are in
 - [Hardware and physical layer](../layers/hardware-physical.md) — the kinds a
   physical IBD shows.
 - [Logical layer](../layers/logical.md) — the kinds a logical IBD shows.
-- [ROS 2 extension](../extensions/ros.md) — nodes, publisher and subscriber
+- [ROS 2 package](../middleware/ros.md) — nodes, publisher and subscriber
   ports, and topics in an IBD.
 - **Sidebar › Views › Interfaces** — every interface between two chosen parts, as a
   list you can save as a page.

@@ -1,7 +1,13 @@
 # Deployment and realization layer
 
-**The question:** what runs where, and which implementation realizes which
-part of the design?
+**Realization** is what the software runs on, how it is packaged, and how it is
+bound to the platform.
+
+When deciding between Implementation and Realization, ask three questions:
+
+1. **Is it something you write, wire, or put on a bill of materials?** → **Implementation** (hardware parts, ports, interfaces, software modules, processes, threads, subprograms, firmware).
+2. **Is it what software executes in or on?** → **Realization** (`ProcessingNode`, `MemoryDevice`, `RuntimeEnvironment`).
+3. **Is it a packaged build artifact or a binding onto the platform?** → **Realization** (`SoftwareDeploymentUnit`, `BuildsInto`, `DeploysTo`, `DeployedOn`, `MemoryBinding`, `ConnectionBinding`).
 
 This layer joins software to hardware and design to implementation. It is
 small, but it is where many review questions are answered: which firmware
@@ -10,33 +16,47 @@ whether the logical architecture is fully realized.
 
 ![Deployment and realization](../../images/modeling/layer-deployment.svg)
 
-1. **Deployment units** — `SoftwareDeploymentUnit` is a built artifact: a
-   firmware image, an installer, a container image. Software modules
-   `BuildsInto` it.
-2. **Deploys to** — a deployment unit `DeploysTo` a processing node. Set
-   `deploymentKind` (native, embedded, containerized,
-   partitioned, cloud-hosted) on the allocation.
-3. **Runtime environments** — a processing node `ProvidesEnvironment` such as
-   an RTOS, a cyclic executive or a container runtime.
+1. **Execution platform** — `ProcessingNode` (`:> AADL::Processor`: CPU, GPU,
+   MCU, SoC, FPGA, cloud host), `MemoryDevice` (`:> AADL::Memory`), and
+   `RuntimeEnvironment` (`:> AADL::VirtualProcessor`), with concrete subtypes:
+   `OperatingSystem` (and optional `OperatingSystemKernel`), `RTOSPartition`,
+   `Hypervisor`, `ContainerRuntime`, and `Container`.
+2. **Runtime deployment (`DeployedOn`)** — binds an executing software element
+   (`SoftwareProcess`, `SoftwareThread`, `FirmwareComponent`, `CloudService`) to
+   a `RuntimeEnvironment` or directly to a `ProcessingNode`, and recursively binds
+   nested environments — for example `SoftwareThread` inside `SoftwareProcess` →
+   `Container` → `ContainerRuntime` → `OperatingSystem` (with shared
+   `OperatingSystemKernel`) → `ProcessingNode`, alongside host daemons deployed
+   directly on the host OS.
+3. **Packaging and build deployment** — `SoftwareDeploymentUnit` (and
+   `ContainerImage` for OCI images) is a built artifact. Software modules
+   `BuildsInto` it, and it `DeploysTo` a `ProcessingNode` with `deploymentKind`
+   (native, embedded, containerized, partitioned, cloud-hosted).
 4. **Realization** — `RealizedBy` says that a logical element is realized by
    software, hardware or both, so a reviewer can check nothing logical is left
    unrealized.
 
 For timing and data-path arguments, `FlowSpecification` and `EndToEndFlow`
 describe a path through the system, and `FlowTraversesBinding`,
-`MemoryBinding` and `ConnectionBinding` record which resources it uses.
+`MemoryBinding` (specializing `Deployment_Properties::Actual_Memory_Binding`),
+and `ConnectionBinding` record which resources it uses.
 
 ## Kinds and relationships
 
 | Element | Kind | Meaning |
 |---|---|---|
-| `SoftwareDeploymentUnit` | part def | A built, deployable artifact. |
-| `RuntimeEnvironment` | part def | What a node provides for software to run in. |
+| `ProcessingNode` | part def | A processor, CPU, GPU, MCU, SoC, FPGA, or cloud server (`:> AADL::Processor`). |
+| `MemoryDevice` | part def | Flash, RAM, or persistent storage (`:> AADL::Memory`). |
+| `RuntimeEnvironment` | part def | Base execution host (`:> AADL::VirtualProcessor`). |
+| `OperatingSystem`, `OperatingSystemKernel` | part def | Host or guest OS and its kernel (scheduling, namespaces, cgroups, drivers). |
+| `RTOSPartition`, `Hypervisor` | part def | Partitioned RTOS or virtualization hypervisor. |
+| `ContainerRuntime`, `Container` | part def | Container engine/orchestrator and running OCI container instance. |
+| `SoftwareDeploymentUnit`, `ContainerImage` | part def | A built, deployable binary, firmware, bitstream, or OCI container image. |
 | `FlowSpecification`, `EndToEndFlow` | part def | A specified end-to-end path and its budget. |
+| `DeployedOn` | allocation def | This runtime component or environment executes on that environment or processor (`:> Actual_Processor_Binding`). |
 | `BuildsInto` | allocation def | This module is built into this deployment unit. |
-| `DeploysTo` | allocation def | This deployment unit runs on this node. |
+| `DeploysTo` | allocation def | This deployment unit is installed on this node. |
 | `RealizedBy` | allocation def | This design element is realized by that implementation. |
-| `ProvidesEnvironment` | connection def | This node provides this runtime environment. |
 | `MemoryBinding`, `ConnectionBinding`, `FlowTraversesBinding` | allocation def | Resource bindings for timing and data-path analysis. |
 
 ## Example
@@ -48,22 +68,28 @@ allocation softwareRealizesPump : RealizedBy allocate gpcaPump to gpcaSoftware;
 part pumpFirmware : SoftwareDeploymentUnit;
 allocation : BuildsInto allocate gpcaSoftware.infusionMgr to pumpFirmware;
 allocation : DeploysTo allocate pumpFirmware to mainController;
+allocation : DeployedOn allocate rtosPartition to mainController;
+allocation : DeployedOn allocate infusionControlThread to rtosPartition;
 ```
 
-Extensions reuse these relations unchanged. A ROS 2 container image is a
-`SoftwareDeploymentUnit`, so it `BuildsInto` and `DeploysTo` exactly as a
-firmware image does. See the [ROS 2 extension](../extensions/ros.md).
+Opt-in middleware packages reuse these relations unchanged. `RosContainerImage`
+and `RosContainerRuntime` specialize `ContainerImage` and `ContainerRuntime`, so
+`BuildsInto`, `DeploysTo` and `DeployedOn` work identically across bare-metal
+firmware, OS processes, and containers. See the [ROS 2 package](../middleware/ros.md).
 
 ## In Architect
 
+- **Sidebar › Realization** renders the placement tree recursively across
+  `HostedBy`, `DeploysTo`, `BuildsInto`, and `DeployedOn`.
 - An **allocation** grid (`alloc`) shows modules against deployment units, or
-  deployment units against nodes. See [Grid views](../views/grid.md).
+  deployment units and runtime components against nodes. See [Grid views](../views/grid.md).
 - A **network topology** view of the physical viewpoint shows the nodes the
   software deploys to.
 
 ## Review checklist
 
 - Is every software module built into exactly the deployment units you expect?
-- Does every deployment unit deploy to a node, and does that node provide a
-  runtime environment the unit needs?
-- Is every logical component realized by something?
+- Is every safety-critical `SoftwareThread` bound via `DeployedOn` to a
+  `ProcessingNode` (directly or through `RuntimeEnvironment`s)?
+- Does every deployment unit deploy to a node, and is every logical component
+  realized by something?

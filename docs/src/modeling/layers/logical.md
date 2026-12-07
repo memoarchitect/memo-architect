@@ -29,9 +29,10 @@ technology choice makes that argument harder to change.
 |---|---|
 | `SystemOfSystems`, `System`, `Subsystem` | The decomposition hierarchy. |
 | `LogicalComponent` | A responsibility-owning part. |
-| `LogicalPort`, `DataPort`, `CommandPort`, `SensorPort` | Interaction points on a component. |
-| `LogicalInterface`, `ComponentExchange` | The connection type between two ports. |
-| `LogicalExchangeItem`, `InterfaceItem` | What travels over an interface. |
+| `Layer` | An SEI Layered Style tier grouping logical, software, or hardware elements via `InLayer` without taking ownership. |
+| `LogicalPort` | Interaction points on a logical component. |
+| `LogicalInterface` | The connection type between two logical ports. |
+| `LogicalExchangeItem` | What travels over a logical interface. |
 | `LogicalTransfer` | A flow of an exchange item. |
 | `IsolationBoundary`, `FaultContainmentRegion` | Where faults are contained. |
 | `DesignDecision` | A recorded choice between alternatives. |
@@ -46,6 +47,7 @@ technology choice makes that argument harder to change.
 | `IndependentOf` | These two channels must not share a failure cause. |
 | `allocate` (native) | This component owns this function. |
 | `RealizedBy` | This logical element is realized by software or hardware. |
+| `InLayer`, `AllowedToUse` | Places a logical, software, or physical component into a `Layer`, and states permitted dependencies between layers. |
 
 ## Example
 

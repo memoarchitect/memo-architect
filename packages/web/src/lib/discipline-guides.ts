@@ -40,7 +40,7 @@ export const disciplineTasks: Record<EngineeringLayer, Record<Exclude<Discipline
     layerRealization: {
         software: [
             task('Package the software', 'Create deployment units and link each software module that builds into them.', 'SoftwareDeploymentUnit'),
-            task('Place the software at runtime', 'Deploy each unit to a processing node and record the runtime environment the node provides.', 'ProcessingNode', 'RuntimeEnvironment'),
+            task('Place the software at runtime', 'Deploy each unit to a processing node and bind runtime components and environments with DeployedOn.', 'ProcessingNode', 'RuntimeEnvironment'),
         ],
         hardware: [
             task('Place processing and memory', 'Identify the processing nodes and memory devices that realize the hardware design.', 'ProcessingNode', 'MemoryDevice'),
@@ -56,7 +56,7 @@ export const disciplineTasks: Record<EngineeringLayer, Record<Exclude<Discipline
 export function rosTasks(layer: EngineeringLayer): GuideTask[] {
     if (layer === 'layerRealization') return [
         task('Package the ROS nodes', 'Record which ROS nodes are included in each deployment unit and link the owning software modules to that unit.', 'RosNode', 'SoftwareDeploymentUnit', 'SoftwareModule'),
-        task('Place nodes and runtime', 'Link the unit to its processing node. Record the runtime environment and the launch configuration used there.', 'ProcessingNode', 'RuntimeEnvironment'),
+        task('Place nodes and runtime', 'Link the unit to its processing node. Bind the runtime environment and ROS nodes via DeployedOn and record the launch configuration.', 'ProcessingNode', 'RuntimeEnvironment'),
         task('Verify topic connections', 'Check node namespaces, resolved topic names, message contracts, publisher/subscriber direction, and compatible QoS.', 'RosTopicInterface', 'RosPublisher', 'RosSubscriber', 'RosMessage'),
     ];
     return [

@@ -1,15 +1,16 @@
-# Messaging extension
+# Messaging
 
-`memo_extension_messaging` models publish/subscribe communication without
-committing to a product: DDS, MQTT, AMQP and Kafka all fit. It moves topic and
-delivery properties off components, where they do not belong, and onto the
-ports and interfaces that carry the messages.
+`memo_middleware_messaging` is an opt-in package inside the MEMO ontology that
+models publish/subscribe communication without committing to a product: DDS,
+MQTT, AMQP and Kafka all fit. It moves topic and delivery properties off
+components, where they do not belong, and onto the ports and interfaces that
+carry the messages.
 
 ```sysml
-public import memo_extension_messaging::*;
+public import memo_middleware_messaging::*;
 ```
 
-![Messaging extension](../../images/modeling/ext-messaging.svg)
+![Messaging](../../images/modeling/ext-messaging.svg)
 
 1. **Publisher and subscriber ports** — `MessagingPublisher` (an `out` payload)
    and `MessagingSubscriber` (an `in` payload) specialize `SoftwarePort`. Each
@@ -18,8 +19,8 @@ public import memo_extension_messaging::*;
    does when messages are lost.
 2. **Messages** — `MessagingMessage` is a `DataItem` with a schema. A named topic
    is an item usage of a message definition.
-3. **Brokers** — `MessagingBroker` is a `SoftwareComponent` with
-   `runtimeKind = messageBroker`, a product and a persistence setting.
+3. **Brokers** — `MessagingBroker` is a `SoftwareComponent` recording
+   broker product and persistence settings.
 
 A `MessagingTopicInterface` connects one publisher port to one subscriber port
 and carries the message flow between their payloads.
@@ -64,4 +65,4 @@ interface alarmsToStation : MessagingTopicInterface
     connect alarmService.alarmOut to nurseStation.alarmIn;
 ```
 
-The [ROS 2 extension](ros.md) builds on these kinds.
+The [ROS 2 package](ros.md) builds on these kinds.

@@ -538,6 +538,40 @@ describe('a layer placed by allocation', () => {
         expect(placementForest(deployment(), new Set(['p::pump']), placing, ['SoftwareDeploymentUnit', 'ProcessingNode'])).toEqual([]);
     });
 
+    it('chains recursive deployedOn allocations from software components through stacked runtime environments to a hosted node', () => {
+        const source = deployment();
+        source.elements['p::linux'] = { id: 'p::linux', name: 'linux', kind: 'RuntimeEnvironment', construct: 'part', layer: 'realization', file: 'd.sysml', attributes: {} } as unknown as MemoModelDTO['elements'][string];
+        source.elements['p::container'] = { id: 'p::container', name: 'container', kind: 'RuntimeEnvironment', construct: 'part', layer: 'realization', file: 'd.sysml', attributes: {} } as unknown as MemoModelDTO['elements'][string];
+        source.elements['p::PumpSystem::ctrlProc'] = { id: 'p::PumpSystem::ctrlProc', name: 'ctrlProc', kind: 'SoftwareProcess', construct: 'part', layer: 'implementation', file: 'd.sysml', attributes: {} } as unknown as MemoModelDTO['elements'][string];
+        source.registries!.kinds.push(
+            { name: 'RuntimeEnvironment', label: 'Runtime environment', layer: 'realization', construct: 'part' },
+            { name: 'SoftwareProcess', label: 'Software process', layer: 'implementation', construct: 'part' },
+        );
+        source.relationships.push(
+            { id: 'd1', type: 'deployedOn', sourceId: 'p::linux', targetId: 'p::mcu', sourceEnd: 'boundElement', targetEnd: 'executionHost', file: 'd.sysml' },
+            { id: 'd2', type: 'deployedOn', sourceId: 'p::container', targetId: 'p::linux', sourceEnd: 'boundElement', targetEnd: 'executionHost', file: 'd.sysml' },
+            { id: 'd3', type: 'deployedOn', sourceId: 'p::PumpSystem::ctrlProc', targetId: 'p::container', sourceEnd: 'boundElement', targetEnd: 'executionHost', file: 'd.sysml' },
+        );
+        const forest = placementForest(
+            source,
+            new Set(['p::pump', 'p::PumpSystem::ctrlProc']),
+            [...placing, 'deployedOn'],
+            ['SoftwareDeploymentUnit', 'ProcessingNode', 'RuntimeEnvironment'],
+        );
+        expect(forest.map(outline)).toEqual([{
+            'root controllerBoard': [{
+                'hostedBy mcu': [
+                    { 'deploysTo image': ['buildsInto otherModule', 'buildsInto swModule'] },
+                    {
+                        'deployedOn linux': [{
+                            'deployedOn container': ['deployedOn ctrlProc'],
+                        }],
+                    },
+                ],
+            }],
+        }]);
+    });
+
     it('lists the rules its steps name, never those other layers\' steps name, and an edge whose ends are its kinds', () => {
         const source = model();
         source.relationships.push({ id: 'rel-9', type: 'connect', sourceId: 'p::PumpSystem::safety', targetId: 'p::PumpSystem::delivery' } as MemoModelDTO['relationships'][number]);

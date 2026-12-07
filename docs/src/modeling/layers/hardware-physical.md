@@ -1,26 +1,32 @@
 # Hardware and physical layer
 
-**The question:** which physical parts realize the design, and how are they
-connected?
+**Implementation** is what the system is built out of — hardware parts,
+software modules, runtime components, and their interfaces. **Realization** is
+what the software runs on, how it is packaged, and how it is bound to the
+platform.
 
-This layer describes what you can touch: assemblies and the components inside
-them, the processors that run software, and the connectors and cables that join
-them. Its interfaces carry energy, signals and material as well as data.
+This page covers the physical side: hardware assemblies, discipline components,
+physical ports, physical interfaces, and physical flows (in **Implementation**),
+together with the compute and storage resources that execute software
+(`ProcessingNode` and `MemoryDevice`, in **Realization**).
 
 ![Hardware and physical layer](../../images/modeling/layer-physical.svg)
 
 1. **Assemblies** — `HardwareAssembly`, `PhysicalAssembly` and
    `PhysicalSubassembly` own the components below them.
 2. **Components by discipline** — electrical (`PowerSupply`, `Battery`,
-   `Cable`, `ElectronicComponent`), sensing (`Sensor`, `Actuator`), mechanical
-   (`Enclosure`, `MechanicalPart`), fluidic, pneumatic, optical, acoustic and
-   thermal components. Pick the most specific kind; a general
+   `Cable`, `ElectronicComponent`, `NetworkMedium :> AADL::Bus`,
+   `NetworkInterface :> AADL::Device`), sensing (`Sensor`, `Actuator`),
+   mechanical (`Enclosure`, `MechanicalPart`), fluidic, pneumatic, optical,
+   acoustic and thermal components. Pick the most specific kind; a general
    `HardwareComponent` is always available.
-3. **Processing nodes and memory** — `ProcessingNode` (microcontroller, SoC,
-   FPGA, DSP, gateway, edge device, cloud server) with architecture, memory, operating system and safety
-   partitioning; `MemoryDevice` for storage.
-4. **Physical ports** — `PhysicalPort`s on component boundaries, with a direction
-   and a `connectorType`.
+3. **Processing nodes and memory (Realization)** — `ProcessingNode` (`:> AADL::Processor`:
+   CPU, GPU, microcontroller, SoC, FPGA, DSP, gateway, edge device, cloud server) with
+   architecture and safety partitioning; `MemoryDevice` (`:> AADL::Memory`) for
+   storage. Operating systems, kernels, hypervisors, RTOS partitions, and
+   containers are separate `RuntimeEnvironment` parts bound via `DeployedOn`.
+4. **Physical ports** — `PhysicalPort`s (`:> AADL::Feature`) on component
+   boundaries, with a direction and a `connectorType`.
 5. **Physical interfaces** — a `PhysicalInterface` connects two physical ports and
    records medium, signaling, protocol, voltage and current.
 6. **Physical flows** — `PhysicalTransfer` names what travels over the interface:
@@ -32,7 +38,7 @@ them. Its interfaces carry energy, signals and material as well as data.
 |---|---|
 | `HardwareAssembly`, `PhysicalAssembly`, `PhysicalSubassembly` | Containers of physical parts. |
 | `HardwareComponent`, `PhysicalComponent` | A general physical part. |
-| `ElectricalComponent`, `ElectronicComponent`, `PowerSupply`, `Battery`, `Cable`, `PhysicalConnectorPart`, `NetworkMedium` | Electrical parts. |
+| `ElectricalComponent`, `ElectronicComponent`, `PowerSupply`, `Battery`, `Cable`, `PhysicalConnectorPart`, `NetworkMedium`, `NetworkInterface` | Electrical parts and NICs. |
 | `Sensor`, `Actuator` | Sensing and actuation. |
 | `MechanicalPart`, `Enclosure` | Mechanical parts. |
 | `FluidicComponent`, `PneumaticComponent`, `OpticalComponent`, `AcousticComponent`, `ThermalComponent` | Other disciplines. |
