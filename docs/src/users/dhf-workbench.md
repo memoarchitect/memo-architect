@@ -68,6 +68,40 @@ memo-architect export dhf --target rmp --format docx
 memo-architect dhf review-packet --output ./v1-baseline
 ```
 
+### Diagrams in a document
+
+A `memo-query` block with `select: diagram` embeds a model view, its authored description, and optionally its exposed elements table into any section of a document:
+
+````markdown
+```memo-query
+select: diagram
+ref: VIEW-ARCH-01
+include: both        # diagram (default) | both | description | full
+caption: true        # true (default) | false (hide title bar and caption)
+height: 480          # optional preview height in px
+```
+````
+
+`ref` accepts a diagram's id, short id (`INT-1`), or name.
+
+| `include` | What renders in preview and exports |
+|---|---|
+| `diagram` | Interactive diagram canvas in Architect preview, PNG image in Word/HTML/PDF exports (default). Set `caption: false` to omit the title bar and `<figcaption>`. |
+| `both` | The diagram canvas/image followed by the view's authored `doc` / description. |
+| `description` | Only the view heading and authored description (no diagram canvas). Set `caption: false` to omit the `<h4>` view title. |
+| `full` | The diagram canvas/image, the authored description, and a table of all exposed elements (`Element`, `Kind`, `Description`). |
+
+You can also use the inline shorthand when writing quickly:
+
+```markdown
+{{diagram:VIEW-ARCH-01 caption=false}}
+{{diagram:VIEW-ARCH-01 include=both}}
+{{diagram:VIEW-ARCH-01 include=description}}
+{{diagram:VIEW-ARCH-01 include=full height=420}}
+```
+
+In the workbench toolbar or project template editor, click **Insert from Model** to browse diagrams and parts interactively and insert either a `memo-query` block or the inline `{{…}}` form.
+
 ### Interfaces in a document
 
 A `memo-query` block with `select: interfaces` puts a part's interfaces in any section of a document:
@@ -131,6 +165,78 @@ block, for a document you already have. Its documents are filed under **Interfac
 
 PDF from the command line needs a Chromium: Architect uses the one Playwright installed, its cache,
 your Chrome, or the one `MEMO_CHROMIUM` names.
+
+### Example document (diagrams, interfaces, headers & systems)
+
+The example below combines multi-system identity (`{{system.*}}`), custom page header/footer chrome with a project logo, `select: diagram` query modes, `select: interfaces` queries, and an element query table in one Markdown document:
+
+````markdown
+---
+id: DOC-SAD-EX-001
+title: Architecture & Interface Example
+group: Architecture & Design
+systemId: systems::InfusionPumpSystem
+header: "{{doc.id}} · {{system.name}} · {{doc.title}}"
+footer: "{{project.company}} · Rev {{project.version}}"
+logo: assets/branding/company-logo.png
+---
+
+# {{doc.title}}
+
+**System:** {{system.name}} (`{{system.shortId}}`)  
+**Manufacturer:** {{project.company}}
+
+## 1. System Context (diagram only, no caption)
+
+```memo-query
+select: diagram
+ref: VIEW-ARCH-01
+caption: false
+```
+
+## 2. Subsystem Architecture (diagram + description)
+
+```memo-query
+select: diagram
+ref: VIEW-PUMP-01
+include: both
+height: 420
+```
+
+## 3. View Overview (description only)
+
+```memo-query
+select: diagram
+ref: VIEW-PUMP-01
+include: description
+```
+
+## 4. Detailed View Inventory (diagram + description + exposed elements)
+
+```memo-query
+select: diagram
+ref: VIEW-PUMP-01
+include: full
+```
+
+## 5. Boundary Interfaces
+
+```memo-query
+select: interfaces
+of: hardware::controller
+sections: overview, ports
+```
+
+## 6. Controller-to-Drive Interface Details
+
+```memo-query
+select: interfaces
+of: hardware::controller
+with: hardware::pumpDrive
+ports: PhysicalPort
+sections: ports, port-details, connected-parts
+```
+````
 
 ## Configuration
 

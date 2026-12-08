@@ -18,6 +18,7 @@ import { htmlToDhfDocument } from './html-to-ir';
 import { EMBED_MARKER_RE, parseEmbedSpec, renderDhfDocumentHtml } from './document-renderer';
 import { effectiveProductName, renderDocumentFooterHtml, renderDocumentHeaderHtml, resolveDocumentChrome } from './document-chrome';
 import { documentThemeCss } from './document-theme';
+import { resolveDiagramRef } from '../diagram/resolve-diagram-ref';
 
 const PAGE_CSS = `
 body{margin:0;padding:40px;background:#fff}
@@ -49,10 +50,15 @@ async function bodyWithViews(doc: DhfDoc, model: MemoModelDTO | null, settings: 
         if (!spec) return '';
         if (spec.kind === 'widget') return `<p><em>[Widget: ${escapeAttr(spec.ref)} \u2014 live in MEMO Architect]</em></p>`;
         const drawn = views.get(spec.ref);
+        const diagram = resolveDiagramRef(model, spec.ref);
+        const hideCaption = spec.options.caption === 'false' || spec.options.frameless === 'true';
+        const captionHtml = !hideCaption && diagram?.name
+            ? `<figcaption>${escapeAttr(diagram.name)}</figcaption>`
+            : '';
         // The PNG is drawn at twice the size it is shown at; the page may shrink it, never enlarge it.
         return drawn
-            ? `<figure class="memo-doc-figure"><img src="data:image/png;base64,${drawn.base64}" alt="${escapeAttr(spec.ref)}" width="${Math.round(drawn.width / 2)}" style="max-width:100%;height:auto"></figure>`
-            : `<p><strong>[Diagram: ${escapeAttr(spec.ref)}]</strong> <em>\u2014 view in MEMO Architect</em></p>`;
+            ? `<figure class="memo-doc-figure"><img src="data:image/png;base64,${drawn.base64}" alt="${escapeAttr(diagram?.name || spec.ref)}" width="${Math.round(drawn.width / 2)}" style="max-width:100%;height:auto">${captionHtml}</figure>`
+            : `<p><strong>[Diagram: ${escapeAttr(diagram?.name || spec.ref)}]</strong> <em>\u2014 view in MEMO Architect</em></p>`;
     });
     return { body, notDrawn: [...notDrawn].map(([ref, why]) => `${ref}: ${why}`) };
 }

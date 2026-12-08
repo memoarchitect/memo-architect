@@ -32,6 +32,8 @@ import { interfacesDocument, interfacesLayout, parseInterfacesDirective, type In
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 import { effectiveProductName, resolveDocumentSystem } from './document-chrome';
 import { extractFrontmatterScalar } from './template-utils';
+import { resolveDiagramRef } from '../diagram/resolve-diagram-ref';
+import { diagramDescription, diagramElements, parseDiagramIncludeMode, type DiagramIncludeMode } from './diagram-embed-meta';
 
 export interface RenderOptions {
     /** Replace {{toc}} with a generated table of contents (export) instead of a placeholder (preview) */
@@ -270,11 +272,71 @@ function resolveDirectives(
     // {{interfaces:A | B}} — every interface between two parts, read from the model each time it renders
     content = content.replace(/\{\{interfaces:([^}]+)\}\}/g, (_m, body: string) => renderInterfacesSection(body, model, opts.previewLimit));
 
-    // {{diagram:ref [height=px]}} — live embed marker in preview, reference note on export
+    // Shared renderer for {{diagram:...}} inline directives and `select: diagram` memo-query blocks.
+    const renderDiagramEmbed = (
+        ref: string,
+        mode: DiagramIncludeMode,
+        hideCaption: boolean,
+        embedBody: string,
+    ): string => {
+        const diagram = resolveDiagramRef(model, ref);
+
+        const descBlock = (): string => {
+            if (!model) return '<span class="directive-placeholder">…</span>';
+            if (!diagram) {
+                return mode === 'description'
+                    ? `<span class="directive-error">⚠ Diagram ${escapeHtml(ref)} not found</span>`
+                    : '';
+            }
+            const desc = diagramDescription(model, diagram);
+            const heading = mode === 'description' && !hideCaption
+                ? `<h4>${escapeHtml(diagram.name)}</h4>`
+                : '';
+            const bodyHtml = desc
+                ? `<p>${escapeHtml(desc)}</p>`
+                : '<p><em>No description authored on this view.</em></p>';
+            return `<div class="memo-doc-diagram-desc">${heading}${bodyHtml}</div>`;
+        };
+
+        const elementsTable = (): string => {
+            if (!diagram || !model) return '';
+            const els = diagramElements(model, diagram);
+            if (els.length === 0) return '<p><em>No elements exposed on this view.</em></p>';
+            const rows = els.map(el =>
+                `<tr><td>${escapeHtml(el.name || el.id)}</td><td>${escapeHtml(el.kind)}</td><td>${escapeHtml(el.doc?.trim() || '—')}</td></tr>`,
+            ).join('');
+            return `<table><thead><tr><th>Element</th><th>Kind</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>`;
+        };
+
+        if (mode === 'description') {
+            return `\n\n${descBlock()}\n\n`;
+        }
+
+        const diagramHtml = opts.diagrams === 'note'
+            ? `<p><strong>[Diagram: ${escapeHtml(diagram?.name || ref)}]</strong> <em>— view in MEMO Architect</em></p>`
+            : embedMarker('diagram', embedBody);
+
+        if (mode === 'diagram') return `\n\n${diagramHtml}\n\n`;
+
+        const parts = [diagramHtml, descBlock()];
+        if (mode === 'full') parts.push(elementsTable());
+        return `\n\n${parts.join('\n')}\n\n`;
+    };
+
+    // {{diagram:ref [include=diagram|both|description|full] [caption=false] [height=px]}}
     content = content.replace(/\{\{diagram:([^}]+)\}\}/g, (_m, body: string) => {
-        if (opts.diagrams !== 'note') return embedMarker('diagram', body);
-        const ref = parseEmbedSpec(escapeHtml(`diagram:${body}`))?.ref ?? body.trim();
-        return `<p><strong>[Diagram: ${escapeHtml(ref)}]</strong> <em>— view in MEMO Architect</em></p>`;
+        const spec = parseEmbedSpec(`diagram:${body}`);
+        const ref = spec?.ref ?? body.trim();
+        const optInclude = spec?.options.include?.toLowerCase();
+        const mode: DiagramIncludeMode =
+            parseDiagramIncludeMode(optInclude)
+            ?? (spec?.options.description === 'true'
+                ? 'both'
+                : spec?.options.elements === 'true'
+                    ? 'full'
+                    : 'diagram');
+        const hideCaption = spec?.options.caption === 'false' || spec?.options.frameless === 'true';
+        return renderDiagramEmbed(ref, mode, hideCaption, body);
     });
 
     // {{widget:name}} — live dashboard widget in preview, placeholder on export
@@ -307,10 +369,43 @@ function resolveDirectives(
         const emptyMsg = get('empty:').replace(/^['"]|['"]$/g, '') || 'No results found.';
         const labelStr = get('label:') || kindStr;
 
-        if (!model) return `<div class="query-preview">⟳ <em>memo-query: ${escapeHtml(kindStr)} (${escapeHtml(displayStr)})</em></div>`;
+        const stripQuotes = (s: string) => s.replace(/^['"]|['"]$/g, '').trim();
+        const selectKind = stripQuotes(get('select:'));
+
+        if (!model) {
+            const label = selectKind === 'diagram' ? `diagram ${stripQuotes(get('ref:')) || '?'}` : kindStr;
+            return `<div class="query-preview">⟳ <em>memo-query: ${escapeHtml(label)} (${escapeHtml(displayStr)})</em></div>`;
+        }
+
+        // `select: diagram` — embeds the live diagram canvas, authored description, and/or exposed elements table.
+        if (selectKind === 'diagram') {
+            const ref = stripQuotes(get('ref:'));
+            if (!ref) return '<span class="directive-error">⚠ memo-query select: diagram — write `ref:` with a diagram id or name</span>';
+            const rawInclude = stripQuotes(get('include:'));
+            const mode: DiagramIncludeMode = rawInclude ? (parseDiagramIncludeMode(rawInclude) ?? 'diagram') : 'diagram';
+            if (rawInclude && !parseDiagramIncludeMode(rawInclude)) {
+                return `<span class="directive-error">⚠ memo-query select: diagram — unknown include \`${escapeHtml(rawInclude)}\` (use diagram, both, description, or full)</span>`;
+            }
+            const rawCaption = stripQuotes(get('caption:')).toLowerCase();
+            if (rawCaption && rawCaption !== 'true' && rawCaption !== 'false') {
+                return `<span class="directive-error">⚠ memo-query select: diagram — \`caption:\` must be true or false</span>`;
+            }
+            const hideCaption = rawCaption === 'false';
+            const rawHeight = stripQuotes(get('height:'));
+            let heightOpt = '';
+            if (rawHeight) {
+                const parsedH = Number(rawHeight);
+                if (!Number.isFinite(parsedH) || parsedH <= 0) {
+                    return `<span class="directive-error">⚠ memo-query select: diagram — \`height:\` must be a positive number</span>`;
+                }
+                heightOpt = `height=${Math.round(parsedH)}`;
+            }
+            const embedBody = [ref, hideCaption ? 'caption=false' : '', heightOpt].filter(Boolean).join(' ');
+            return renderDiagramEmbed(ref, mode, hideCaption, embedBody);
+        }
 
         // `select: interfaces` — the interfaces document, whole (not a ten-row preview): it is what the export writes.
-        if (get('select:') === 'interfaces') {
+        if (selectKind === 'interfaces') {
             const of = get('of:');
             if (!of) return '<span class="directive-error">⚠ memo-query select: interfaces — write `of:` with the id of a part</span>';
             const { problems, ...layout } = interfacesLayout(key => get(`${key}:`).replace(/[\[\]]/g, '') || undefined);

@@ -75,32 +75,46 @@ export function LiveDiagramEmbed({ diagramRef, model, options }: {
         setActiveView({ type: 'diagram', diagramId: diagram.id });
     };
 
+    const hideCaption = options.caption === 'false' || options.frameless === 'true';
+
     return (
         <figure data-testid="diagram-embed" data-diagram-id={diagram.id} style={{
             margin: '14px 0', borderRadius: '10px', border: '1px solid #E2E8F0',
-            background: '#FFFFFF', overflow: 'hidden',
+            background: '#FFFFFF', overflow: 'hidden', position: 'relative',
         }}>
-            <figcaption style={{
-                display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 12px',
-                borderBottom: '1px solid #EEF2F6', background: '#F8FAFC',
-            }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#1B3A4B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {diagram.name}
-                    </div>
-                    <div style={{ fontSize: '11px', color: '#6B7280' }}>
-                        {diagram.viewKind || diagram.diagramType}
-                        <span style={{ marginLeft: 6, color: '#94A3B8' }}>· live · read-only</span>
-                    </div>
-                </div>
-                <button type="button" onClick={openDiagram} style={{
-                    padding: '5px 12px', borderRadius: '6px', border: '1px solid #D8E0E4', background: '#FFFFFF',
-                    color: '#1B3A4B', fontSize: '11px', fontWeight: 600, cursor: 'pointer', flexShrink: 0,
+            {!hideCaption && (
+                <figcaption style={{
+                    display: 'flex', alignItems: 'center', gap: '10px', padding: '8px 12px',
+                    borderBottom: '1px solid #EEF2F6', background: '#F8FAFC',
                 }}>
-                    Open diagram →
-                </button>
-            </figcaption>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#1B3A4B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {diagram.name}
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#6B7280' }}>
+                            {diagram.viewKind || diagram.diagramType}
+                            <span style={{ marginLeft: 6, color: '#94A3B8' }}>· live · read-only</span>
+                        </div>
+                    </div>
+                    <button type="button" onClick={openDiagram} style={{
+                        padding: '5px 12px', borderRadius: '6px', border: '1px solid #D8E0E4', background: '#FFFFFF',
+                        color: '#1B3A4B', fontSize: '11px', fontWeight: 600, cursor: 'pointer', flexShrink: 0,
+                    }}>
+                        Open diagram →
+                    </button>
+                </figcaption>
+            )}
             <div ref={containerRef} style={{ height, display: 'flex', position: 'relative' }}>
+                {hideCaption && (
+                    <button type="button" onClick={openDiagram} style={{
+                        position: 'absolute', top: '8px', right: '8px', zIndex: 10,
+                        padding: '4px 10px', borderRadius: '6px', border: '1px solid #D8E0E4',
+                        background: 'rgba(255,255,255,0.92)', color: '#1B3A4B',
+                        fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                    }}>
+                        Open diagram →
+                    </button>
+                )}
                 {near ? (
                     <Suspense fallback={<div className="memo-embed-note" style={{ margin: 'auto' }}>Loading diagram…</div>}>
                         <DiagramEmbedContext.Provider value={{ diagramId: diagram.id, readOnly: true }}>

@@ -293,3 +293,83 @@ describe('multi-system and logo directives', () => {
         expect(html).toContain('<img class="memo-doc-inline-logo" src="/assets/branding/logo.png"');
     });
 });
+
+describe('diagram include modes', () => {
+    const diagramModel = {
+        elements: {
+            PumpPart: { id: 'PumpPart', name: 'PumpPart', kind: 'Part', layer: 'logical', doc: 'Main pump assembly' },
+            SensorPart: { id: 'SensorPart', name: 'SensorPart', kind: 'Part', layer: 'logical', doc: 'Flow rate sensor' },
+        },
+        relationships: [],
+        diagrams: [
+            {
+                id: 'view::pump-ibd',
+                shortId: 'INT-1',
+                name: 'Pump Internal Connections',
+                diagramType: 'ibd',
+                viewKind: 'interconnection',
+                viewpointId: 'VPG-LOG',
+                auto: false,
+                description: 'Shows internal fluid and signal connections between PumpPart and SensorPart.',
+                elementIds: ['PumpPart', 'SensorPart'],
+            },
+        ],
+    } as unknown as MemoModelDTO;
+
+    it('renders description-only without an embed marker', () => {
+        const html = renderDhfDocumentHtml('{{diagram:INT-1 include=description}}', diagramModel, settings(), doc());
+        expect(html).not.toContain('memo-doc-embed');
+        expect(html).toContain('<h4>Pump Internal Connections</h4>');
+        expect(html).toContain('Shows internal fluid and signal connections between PumpPart and SensorPart.');
+    });
+
+    it('renders diagram + description with include=both', () => {
+        const html = renderDhfDocumentHtml('{{diagram:INT-1 include=both}}', diagramModel, settings(), doc());
+        expect(html).toContain('data-embed="diagram:INT-1 include=both"');
+        expect(html).toContain('Shows internal fluid and signal connections between PumpPart and SensorPart.');
+    });
+
+    it('renders diagram + description + exposed elements table with include=full', () => {
+        const html = renderDhfDocumentHtml('{{diagram:INT-1 include=full}}', diagramModel, settings(), doc());
+        expect(html).toContain('data-embed="diagram:INT-1 include=full"');
+        expect(html).toContain('Shows internal fluid and signal connections');
+        expect(html).toContain('<th>Element</th><th>Kind</th><th>Description</th>');
+        expect(html).toContain('<td>PumpPart</td><td>Part</td><td>Main pump assembly</td>');
+        expect(html).toContain('<td>SensorPart</td><td>Part</td><td>Flow rate sensor</td>');
+    });
+
+    it('preserves caption=false on diagram-only embeds', () => {
+        const html = renderDhfDocumentHtml('{{diagram:INT-1 caption=false}}', diagramModel, settings(), doc());
+        expect(html).toContain('data-embed="diagram:INT-1 caption=false"');
+        expect(html).not.toContain('memo-doc-diagram-desc');
+    });
+
+    it('renders select: diagram memo-query blocks across modes and validates options', () => {
+        const block = (lines: string[]) => renderDhfDocumentHtml(
+            ['```memo-query', 'select: diagram', ...lines, '```'].join('\n'),
+            diagramModel,
+            settings(),
+            doc(),
+        );
+
+        expect(block(['ref: INT-1'])).toContain('data-embed="diagram:INT-1"');
+        expect(block(['ref: INT-1', 'caption: false'])).toContain('data-embed="diagram:INT-1 caption=false"');
+        expect(block(['ref: INT-1', 'height: 360'])).toContain('data-embed="diagram:INT-1 height=360"');
+
+        const both = block(['ref: INT-1', 'include: both']);
+        expect(both).toContain('data-embed="diagram:INT-1"');
+        expect(both).toContain('Shows internal fluid and signal connections between PumpPart and SensorPart.');
+
+        const descOnly = block(['ref: INT-1', 'include: description']);
+        expect(descOnly).not.toContain('memo-doc-embed');
+        expect(descOnly).toContain('<h4>Pump Internal Connections</h4>');
+        expect(descOnly).toContain('Shows internal fluid and signal connections');
+
+        const full = block(['ref: INT-1', 'include: full']);
+        expect(full).toContain('data-embed="diagram:INT-1"');
+        expect(full).toContain('<td>PumpPart</td><td>Part</td><td>Main pump assembly</td>');
+
+        expect(block([])).toContain('write `ref:` with a diagram id or name');
+        expect(block(['ref: INT-1', 'include: bogus'])).toContain('unknown include');
+    });
+});

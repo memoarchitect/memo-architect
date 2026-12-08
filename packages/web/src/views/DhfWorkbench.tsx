@@ -32,6 +32,7 @@ import { documentThemeCss } from '../dhf/document-theme';
 import { DocumentExportButton } from '../components/DocumentExportButton';
 import { MemoBrandMark } from '../components/MemoBrandMark';
 import { SaveAsTemplateModal } from '../dhf/SaveAsTemplateModal';
+import { InsertFromModelModal } from '../dhf/InsertFromModelModal';
 import { renderDocumentFooterHtml, renderDocumentHeaderHtml, resolveDocumentChrome } from '../dhf/document-chrome';
 import { kindParents } from '../analysis/kind-hierarchy';
 import { isSystemKind } from '../lib/system-grouping';
@@ -121,6 +122,7 @@ export function DhfWorkbench() {
     const [propsOpen, setPropsOpen] = useState(false);
     const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
     const [savedTemplatePath, setSavedTemplatePath] = useState<string | null>(null);
+    const [insertPickerTab, setInsertPickerTab] = useState<'diagram' | 'interface' | null>(null);
     const [snippetFilter, setSnippetFilter] = useState<Snippet['category'] | 'all'>('all');
 
     const draftWithAI = useCallback(async (docId: string, templateId: string) => {
@@ -142,21 +144,33 @@ export function DhfWorkbench() {
         }
     }, [registerLlmRequest, updateDhfDocumentContent]);
 
-    const insertSnippet = useCallback((snippet: Snippet) => {
-        if (!editorRef.current) return;
+    const insertMarkdown = useCallback((markdown: string) => {
+        const currentDocId = activeView.type === 'dhf-document' ? activeView.docId : null;
+        if (!currentDocId) return;
+        const insertion = `\n\n${markdown}\n\n`;
         const el = editorRef.current;
-        const start = el.selectionStart;
-        const end = el.selectionEnd;
-        const insertion = `\n\n${snippet.code}\n\n`;
-        const newValue = el.value.slice(0, start) + insertion + el.value.slice(end);
-        const docId = activeView.type === 'dhf-document' ? activeView.docId : null;
-        if (docId) updateDhfDocumentContent(docId, newValue);
-        requestAnimationFrame(() => {
-            el.focus();
-            const pos = start + insertion.length;
-            el.setSelectionRange(pos, pos);
-        });
-    }, [activeView, updateDhfDocumentContent]);
+        if (el) {
+            const start = el.selectionStart;
+            const end = el.selectionEnd;
+            const newValue = el.value.slice(0, start) + insertion + el.value.slice(end);
+            updateDhfDocumentContent(currentDocId, newValue);
+            requestAnimationFrame(() => {
+                el.focus();
+                const pos = start + insertion.length;
+                el.setSelectionRange(pos, pos);
+            });
+            return;
+        }
+        const currentDoc = dhfDocuments.find(d => d.id === currentDocId);
+        if (currentDoc) {
+            const base = currentDoc.content.replace(/\s+$/, '');
+            updateDhfDocumentContent(currentDocId, `${base}${insertion}`);
+        }
+    }, [activeView, dhfDocuments, updateDhfDocumentContent]);
+
+    const insertSnippet = useCallback((snippet: Snippet) => {
+        insertMarkdown(snippet.code);
+    }, [insertMarkdown]);
 
     const docId = activeView.type === 'dhf-document' ? activeView.docId : null;
     const doc = docId ? dhfDocuments.find(d => d.id === docId) : null;
@@ -226,6 +240,22 @@ export function DhfWorkbench() {
                             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
                         </svg>
                         Properties
+                    </button>
+
+                    {/* Insert diagram or interface from model */}
+                    <button
+                        onClick={() => setInsertPickerTab('diagram')}
+                        disabled={!model}
+                        title="Insert a live diagram, diagram description, or interface table from the model"
+                        style={{
+                            padding: '3px 10px', borderRadius: '6px', border: '1px solid #E5E7EB',
+                            background: '#fff', color: model ? '#1B3A4B' : '#9CA3AF',
+                            fontSize: '11px', fontWeight: 600, cursor: model ? 'pointer' : 'not-allowed',
+                            display: 'flex', alignItems: 'center', gap: '4px', opacity: model ? 1 : 0.6,
+                        }}
+                    >
+                        <span>+</span>
+                        Insert from Model
                     </button>
 
                     {/* Snippets toggle */}
@@ -375,6 +405,22 @@ export function DhfWorkbench() {
                                 </div>
                             </div>
                             <div style={{ flex: 1, overflowY: 'auto', padding: '8px' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '8px' }}>
+                                    <button type="button" onClick={() => setInsertPickerTab('diagram')} disabled={!model} style={{
+                                        padding: '6px 8px', borderRadius: '6px', border: '1px solid #D1D5DB', background: '#fff',
+                                        fontSize: '11px', fontWeight: 600, color: model ? '#1B3A4B' : '#9CA3AF',
+                                        cursor: model ? 'pointer' : 'not-allowed', textAlign: 'left',
+                                    }}>
+                                        + Pick Diagram from Model…
+                                    </button>
+                                    <button type="button" onClick={() => setInsertPickerTab('interface')} disabled={!model} style={{
+                                        padding: '6px 8px', borderRadius: '6px', border: '1px solid #D1D5DB', background: '#fff',
+                                        fontSize: '11px', fontWeight: 600, color: model ? '#1B3A4B' : '#9CA3AF',
+                                        cursor: model ? 'pointer' : 'not-allowed', textAlign: 'left',
+                                    }}>
+                                        + Pick Interface from Model…
+                                    </button>
+                                </div>
                                 {filteredSnippets.map(snippet => (
                                     <SnippetCard key={snippet.id} snippet={snippet} onInsert={() => insertSnippet(snippet)} />
                                 ))}
@@ -396,6 +442,17 @@ export function DhfWorkbench() {
                         setSavedTemplatePath(path);
                     }}
                     onClose={() => setSaveTemplateOpen(false)}
+                />
+            )}
+            {insertPickerTab && (
+                <InsertFromModelModal
+                    model={model}
+                    initialTab={insertPickerTab}
+                    onInsert={md => {
+                        insertMarkdown(md);
+                        setInsertPickerTab(null);
+                    }}
+                    onClose={() => setInsertPickerTab(null)}
                 />
             )}
         </>

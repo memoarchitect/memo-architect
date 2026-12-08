@@ -55,6 +55,10 @@ export function documentThemeCss(settings: DhfSettings): string {
 .memo-doc-page-header-text:only-child{text-align:left}
 .memo-doc-page-footer{margin-top:32px;padding-top:10px;border-top:1px solid #e5e7eb;font-size:${px(11)};color:#6B7280;text-align:center;line-height:1.4}
 .memo-doc-inline-logo{max-height:48px;max-width:200px;width:auto;height:auto;object-fit:contain;vertical-align:middle}
+.memo-doc-diagram-desc{margin:8px 0 14px;padding:8px 12px;border-left:3px solid ${accent};background:#f8fafc;border-radius:0 6px 6px 0}
+.memo-doc-diagram-desc h4{margin:0 0 4px}
+.memo-doc-diagram-desc p{margin:0;color:#374151}
+.memo-doc-figure figcaption{margin-top:6px;font-size:${px(11)};color:#6B7280;font-style:italic}
 @media print {
   .memo-doc{font-size:11pt;color:#000}
   .memo-doc .query-preview{border:1px solid #ccc;background:#fff}

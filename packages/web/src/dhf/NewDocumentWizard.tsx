@@ -28,6 +28,7 @@ import { kindParents } from '../analysis/kind-hierarchy';
 import { isSystemKind } from '../lib/system-grouping';
 import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { InsertFromModelModal } from './InsertFromModelModal';
 import { COLOR } from '../styles/tokens';
 
 /** One document the wizard resolved for creation */
@@ -156,6 +157,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
     const [tplLoadingSource, setTplLoadingSource] = useState(false);
     const [tplSaving, setTplSaving] = useState(false);
     const [tplError, setTplError] = useState<string | null>(null);
+    const [tplInsertTab, setTplInsertTab] = useState<'diagram' | 'interface' | null>(null);
 
     // A DHF is per-device, and a system-of-systems project has several devices
     // in it. Project-wide is the default because most documents are, and it is
@@ -826,7 +828,21 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                         </div>
 
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
-                            <label style={{ fontSize: '12px', color: '#374151' }}>Template Markdown</label>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <label style={{ fontSize: '12px', color: '#374151' }}>Template Markdown</label>
+                                {model && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setTplInsertTab('diagram')}
+                                        style={{
+                                            padding: '2px 8px', borderRadius: '5px', border: '1px solid #D1D5DB',
+                                            background: '#fff', color: '#1B3A4B', fontSize: '11px', fontWeight: 600, cursor: 'pointer',
+                                        }}
+                                    >
+                                        + Insert diagram / interface…
+                                    </button>
+                                )}
+                            </div>
                             <textarea
                                 aria-label="Template Markdown"
                                 value={tplBody}
@@ -1010,6 +1026,20 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                     )}
                 </div>
             </div>
+            {tplInsertTab && (
+                <InsertFromModelModal
+                    model={model}
+                    initialTab={tplInsertTab}
+                    onInsert={md => {
+                        setTplBody(prev => {
+                            const base = prev.replace(/\s+$/, '');
+                            return base ? `${base}\n\n${md}\n` : `${md}\n`;
+                        });
+                        setTplInsertTab(null);
+                    }}
+                    onClose={() => setTplInsertTab(null)}
+                />
+            )}
         </div>
     );
 }
