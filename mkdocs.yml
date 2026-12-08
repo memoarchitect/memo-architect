@@ -88,6 +88,7 @@ nav:
       # A bare index.md is the section landing page under navigation.indexes,
       # the same shape the memo ontology docs use for Home.
       - index.md
+      - 0.26 Workbench Guide: users/release-0.26.md
       - Choose the Right MEMO Product: users/choose-layer.md
       - Prerequisites: users/prerequisites.md
       - Installation: users/installation.md

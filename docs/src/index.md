@@ -9,6 +9,9 @@ Architect is the top of the MEMO product family. The **Ontology** supplies
 meaning and methodology; **Tools** reads and validates the source; **Architect**
 makes that shared model easy to explore, edit and review.
 
+The [0.26 workbench guide](users/release-0.26.md) covers setup, architecture editing,
+validation, interface documents, project templates and review exports.
+
 !!! warning "Experimental before 1.0"
     MEMO Architect, Tools and the ontology may change before version 1.0. The
     OpenSysML compiler path is newer than SysIDE and has had less use. Use a

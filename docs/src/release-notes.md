@@ -2,7 +2,17 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
-## Unreleased
+## 0.26.0
+
+Read the [0.26 workbench guide](users/release-0.26.md) for the complete workflow.
+
+### Added
+
+- Core AADL software and hardware types, cloud services and container deployment follow the 0.26.0 ontology. Messaging and ROS 2 use optional middleware packages.
+- **Views > Interfaces** describes a part's ports, connected parts, characteristics and gaps, and creates an interface document with one query block per section.
+- **Insert from Model** inserts diagram and interface references in documents and project templates. Diagram references support picture, description, both, or both with an exposed elements table. Missing views and invalid options are reported in every mode.
+- The New Document wizard groups templates by category and provides a **MEMO templates** switch. Reusable project templates retain category, standard, header, footer and logo metadata.
+- Project branding uploads are stored under `assets/branding/`. Word exports render cover and header logos, running headers and footers with page fields. Documents can select a system context with `systemId`.
 
 ### Changed
 
