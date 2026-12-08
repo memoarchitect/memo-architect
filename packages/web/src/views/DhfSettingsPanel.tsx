@@ -17,6 +17,7 @@
 import { useState } from 'react';
 import { useModelStore } from '../store/model-store';
 import type { DhfSettings } from '../store/model-store';
+import { LogoField } from '../dhf/LogoField';
 
 interface Props {
     onClose: () => void;
@@ -152,8 +153,11 @@ export function DhfSettingsPanel({ onClose }: Props) {
                                     <input style={FIELD_STYLE} value={local.company} onChange={e => set('company', e.target.value)} placeholder="Acme Medical Devices Inc." />
                                 </div>
                                 <div>
-                                    <label style={LABEL_STYLE}>Product / Device Name</label>
-                                    <input style={FIELD_STYLE} value={local.product} onChange={e => set('product', e.target.value)} placeholder="InfuSafe IV Pump" />
+                                    <label style={LABEL_STYLE}>Program / Default Product</label>
+                                    <input style={FIELD_STYLE} value={local.product} onChange={e => set('product', e.target.value)} placeholder="Program or default device name" />
+                                    <p style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '3px' }}>
+                                        Used for model-wide docs; system-scoped docs use their SysML System name for <code>{'{{project.product}}'}</code> and <code>{'{{system.name}}'}</code>.
+                                    </p>
                                 </div>
                                 <div>
                                     <label style={LABEL_STYLE}>Device Type</label>
@@ -188,20 +192,28 @@ export function DhfSettingsPanel({ onClose }: Props) {
                             </p>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                                 <div>
-                                    <label style={LABEL_STYLE}>Full Logo URL</label>
-                                    <input style={FIELD_STYLE} value={local.logoUrl} onChange={e => set('logoUrl', e.target.value)} placeholder="https://... or data:image/png;base64,..." />
-                                    <p style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '4px' }}>Shown in document cover pages and report headers.</p>
-                                    {local.logoUrl && (
-                                        <img src={local.logoUrl} alt="Logo preview" style={{ maxHeight: '48px', maxWidth: '200px', marginTop: '8px', border: '1px solid #E5E7EB', borderRadius: '4px', padding: '4px' }} />
-                                    )}
+                                    <label style={LABEL_STYLE}>Full Logo</label>
+                                    <LogoField
+                                        ariaLabel="Full Logo"
+                                        value={local.logoUrl}
+                                        onChange={v => set('logoUrl', v)}
+                                        previewMaxHeight={48}
+                                    />
+                                    <p style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '4px' }}>
+                                        Shown in document headers and Word cover pages. Upload an image (saved to <code>assets/branding/</code>) or paste a URL.
+                                    </p>
                                 </div>
                                 <div>
-                                    <label style={LABEL_STYLE}>Compact Logo URL</label>
-                                    <input style={FIELD_STYLE} value={local.compactLogoUrl} onChange={e => set('compactLogoUrl', e.target.value)} placeholder="https://... or data:image/png;base64,..." />
-                                    <p style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '4px' }}>Shown in page headers (small). Falls back to Full Logo if empty.</p>
-                                    {local.compactLogoUrl && (
-                                        <img src={local.compactLogoUrl} alt="Compact logo preview" style={{ maxHeight: '28px', maxWidth: '120px', marginTop: '8px', border: '1px solid #E5E7EB', borderRadius: '4px', padding: '4px' }} />
-                                    )}
+                                    <label style={LABEL_STYLE}>Compact Logo</label>
+                                    <LogoField
+                                        ariaLabel="Compact Logo"
+                                        value={local.compactLogoUrl}
+                                        onChange={v => set('compactLogoUrl', v)}
+                                        previewMaxHeight={28}
+                                    />
+                                    <p style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '4px' }}>
+                                        Shown in running page headers (small). Falls back to Full Logo if empty.
+                                    </p>
                                 </div>
                                 <div>
                                     <label style={LABEL_STYLE}>Primary Color</label>
@@ -247,14 +259,14 @@ export function DhfSettingsPanel({ onClose }: Props) {
                                     <label style={LABEL_STYLE}>Page Header Template</label>
                                     <input style={{ ...FIELD_STYLE, fontFamily: 'monospace', fontSize: '12px' }} value={local.headerTemplate} onChange={e => set('headerTemplate', e.target.value)} />
                                     <p style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '4px' }}>
-                                        Tokens: <code>{'{{id}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{project.product}}'}</code>, <code>{'{{project.version}}'}</code>, <code>{'{{date}}'}</code>
+                                        Tokens: <code>{'{{logo}}'}</code>, <code>{'{{system.name}}'}</code>, <code>{'{{id}}'}</code>, <code>{'{{title}}'}</code>, <code>{'{{project.product}}'}</code>, <code>{'{{project.version}}'}</code>, <code>{'{{date}}'}</code>. Templates can override via <code>header:</code> frontmatter.
                                     </p>
                                 </div>
                                 <div>
                                     <label style={LABEL_STYLE}>Page Footer Template</label>
                                     <input style={{ ...FIELD_STYLE, fontFamily: 'monospace', fontSize: '12px' }} value={local.footerTemplate} onChange={e => set('footerTemplate', e.target.value)} />
                                     <p style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '4px' }}>
-                                        Tokens: same as header, plus <code>{'{{page}}'}</code> and <code>{'{{pages}}'}</code>
+                                        Tokens: same as header, plus <code>{'{{page}}'}</code> and <code>{'{{pages}}'}</code>. Templates can override via <code>footer:</code> frontmatter.
                                     </p>
                                 </div>
                             </div>

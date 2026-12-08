@@ -266,3 +266,30 @@ describe('an interfaces section on screen', () => {
         expect((html.match(/<tr>/g) ?? []).length).toBeGreaterThanOrEqual(6);
     });
 });
+
+describe('multi-system and logo directives', () => {
+    const sysModel = {
+        elements: {
+            'systems::InfusionPumpSystem': {
+                id: 'systems::InfusionPumpSystem',
+                name: 'InfusionPumpSystem',
+                shortId: 'SYS-1',
+                kind: 'System',
+                doc: 'Smart infusion pump',
+            },
+        },
+        relationships: [],
+    } as unknown as MemoModelDTO;
+
+    it('resolves {{system.*}} and system-scoped {{project.product}} from doc.systemId', () => {
+        const html = renderDhfDocumentHtml(
+            'System={{system.name}} ({{system.shortId}}) Product={{project.product}} Logo={{logo}}',
+            sysModel,
+            settings({ logoUrl: '/assets/branding/logo.png' }),
+            doc({ systemId: 'systems::InfusionPumpSystem' }),
+        );
+        expect(html).toContain('System=InfusionPumpSystem (SYS-1)');
+        expect(html).toContain('Product=InfusionPumpSystem');
+        expect(html).toContain('<img class="memo-doc-inline-logo" src="/assets/branding/logo.png"');
+    });
+});

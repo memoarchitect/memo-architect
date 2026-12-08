@@ -49,11 +49,18 @@ export function documentThemeCss(settings: DhfSettings): string {
 .memo-doc .query-preview.count strong{font-size:${px(24)};color:#2563eb;font-weight:700}
 .memo-doc .query-preview.count span{font-size:${px(13)};color:#6B7280}
 .memo-doc .query-preview.script{color:#7c3aed;font-style:italic}
+.memo-doc-page-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:10px;margin-bottom:20px;border-bottom:1px solid #e5e7eb;font-size:${px(11)};color:#6B7280}
+.memo-doc-page-header-logo{max-height:32px;max-width:140px;width:auto;height:auto;object-fit:contain;flex-shrink:0}
+.memo-doc-page-header-text{flex:1;text-align:right;line-height:1.4}
+.memo-doc-page-header-text:only-child{text-align:left}
+.memo-doc-page-footer{margin-top:32px;padding-top:10px;border-top:1px solid #e5e7eb;font-size:${px(11)};color:#6B7280;text-align:center;line-height:1.4}
+.memo-doc-inline-logo{max-height:48px;max-width:200px;width:auto;height:auto;object-fit:contain;vertical-align:middle}
 @media print {
   .memo-doc{font-size:11pt;color:#000}
   .memo-doc .query-preview{border:1px solid #ccc;background:#fff}
   .memo-doc .directive-placeholder,.memo-doc .directive-error{background:#fff;border:1px dashed #999;color:#555}
   .memo-doc h2{break-after:avoid}
   .memo-doc table{break-inside:avoid}
+  .memo-doc-page-header,.memo-doc-page-footer{color:#444}
 }`;
 }

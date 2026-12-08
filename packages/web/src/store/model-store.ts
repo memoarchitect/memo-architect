@@ -668,7 +668,7 @@ export interface ModelState {
     updateDhfSettings: (patch: Partial<DhfSettings>) => void;
     /** Merge settings loaded from the server (no persistence echo) */
     hydrateDhfSettings: (patch: Partial<DhfSettings>) => void;
-    updateDhfDocumentMeta: (docId: string, patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'title'>>) => void;
+    updateDhfDocumentMeta: (docId: string, patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'title' | 'systemId'>>) => void;
 
     // ─── Bulk import state ────────────────────────────────────────────
     bulkImportOpen: boolean;

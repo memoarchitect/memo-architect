@@ -31,6 +31,10 @@ import { DASHBOARD_WIDGETS } from './Dashboard';
 import { documentThemeCss } from '../dhf/document-theme';
 import { DocumentExportButton } from '../components/DocumentExportButton';
 import { MemoBrandMark } from '../components/MemoBrandMark';
+import { SaveAsTemplateModal } from '../dhf/SaveAsTemplateModal';
+import { renderDocumentFooterHtml, renderDocumentHeaderHtml, resolveDocumentChrome } from '../dhf/document-chrome';
+import { kindParents } from '../analysis/kind-hierarchy';
+import { isSystemKind } from '../lib/system-grouping';
 
 const DhfSettingsPanel = lazy(() =>
     import('./DhfSettingsPanel').then(m => ({ default: m.DhfSettingsPanel }))
@@ -99,6 +103,14 @@ export function DhfWorkbench() {
     const llmAvailable = useModelStore(s => s.llmAvailable);
     const registerLlmRequest = useModelStore(s => s.registerLlmRequest);
     const dhfSettings = useModelStore(s => s.dhfSettings);
+    const connected = useModelStore(s => s.connected);
+    const availableOntologies = useModelStore(s => s.availableOntologies);
+    const systems = useMemo(() => {
+        const parents = kindParents(availableOntologies);
+        return Object.values(model?.elements ?? {})
+            .filter(el => isSystemKind(el.kind, parents))
+            .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
+    }, [model, availableOntologies]);
 
     const [editMode, setEditMode] = useState<EditMode>('split');
     const editorRef = useRef<HTMLTextAreaElement>(null);
@@ -107,6 +119,8 @@ export function DhfWorkbench() {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [snippetsOpen, setSnippetsOpen] = useState(false);
     const [propsOpen, setPropsOpen] = useState(false);
+    const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
+    const [savedTemplatePath, setSavedTemplatePath] = useState<string | null>(null);
     const [snippetFilter, setSnippetFilter] = useState<Snippet['category'] | 'all'>('all');
 
     const draftWithAI = useCallback(async (docId: string, templateId: string) => {
@@ -151,9 +165,9 @@ export function DhfWorkbench() {
     const missingFields = useMemo(() => {
         const missing: string[] = [];
         if (!dhfSettings.company) missing.push('company');
-        if (!dhfSettings.product) missing.push('product');
+        if (!dhfSettings.product && !doc?.systemId) missing.push('product');
         return missing;
-    }, [dhfSettings]);
+    }, [dhfSettings, doc?.systemId]);
 
     // ── Empty state ──────────────────────────────────────────────────────────
     if (!doc) {
@@ -201,7 +215,7 @@ export function DhfWorkbench() {
                     </div>
 
                     {/* Document properties toggle */}
-                    <button onClick={() => setPropsOpen(v => !v)} title="Document properties (authors, approvers)" style={{
+                    <button onClick={() => setPropsOpen(v => !v)} title="Document properties (system, authors, approvers)" style={{
                         padding: '3px 10px', borderRadius: '6px', border: '1px solid',
                         borderColor: propsOpen ? '#6366F1' : '#E5E7EB',
                         background: propsOpen ? '#EEF2FF' : '#fff',
@@ -211,7 +225,7 @@ export function DhfWorkbench() {
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
                         </svg>
-                        Authors
+                        Properties
                     </button>
 
                     {/* Snippets toggle */}
@@ -240,6 +254,24 @@ export function DhfWorkbench() {
                             display: 'flex', alignItems: 'center', gap: '4px', opacity: draftLoading ? 0.6 : 1,
                         }}>
                         <span>✦</span>{draftLoading ? 'Drafting…' : 'Draft with AI'}
+                    </button>
+
+                    {/* Save as project template */}
+                    <button
+                        onClick={() => setSaveTemplateOpen(true)}
+                        disabled={!connected}
+                        title={connected ? 'Save a reusable copy of this document in dhf/templates/' : 'Connect dev server to save project templates'}
+                        style={{
+                            padding: '3px 10px', borderRadius: '6px', border: '1px solid #E5E7EB',
+                            background: '#fff', color: connected ? '#374151' : '#9CA3AF',
+                            fontSize: '11px', fontWeight: 600, cursor: connected ? 'pointer' : 'not-allowed',
+                            display: 'flex', alignItems: 'center', gap: '4px', opacity: connected ? 1 : 0.6,
+                        }}
+                    >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                        </svg>
+                        Save as Template
                     </button>
 
                     {/* Export dropdown */}
@@ -271,6 +303,12 @@ export function DhfWorkbench() {
                 </div>
 
                 {/* ── Banners ── */}
+                {savedTemplatePath && (
+                    <div style={{ padding: '6px 16px', background: '#ECFDF5', borderBottom: '1px solid #A7F3D0', fontSize: '12px', color: '#065F46', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+                        <span>Saved reusable project template to <code style={{ background: '#D1FAE5', padding: '0 4px', borderRadius: '3px', fontSize: '11px' }}>{savedTemplatePath}</code></span>
+                        <button onClick={() => setSavedTemplatePath(null)} aria-label="Dismiss template saved banner" style={{ background: 'none', border: 'none', color: '#065F46', cursor: 'pointer', fontSize: '14px' }}>✕</button>
+                    </div>
+                )}
                 {draftError && (
                     <div style={{ padding: '6px 16px', background: '#fef2f2', borderBottom: '1px solid #fecaca', fontSize: '12px', color: '#dc2626', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                         <span>AI draft failed: {draftError}</span>
@@ -290,7 +328,11 @@ export function DhfWorkbench() {
 
                 {/* ── Document Properties panel ── */}
                 {propsOpen && (
-                    <DocPropertiesBar doc={doc} onUpdate={(patch) => updateDhfDocumentMeta(doc.id, patch)} />
+                    <DocPropertiesBar
+                        doc={doc}
+                        systems={systems}
+                        onUpdate={(patch) => updateDhfDocumentMeta(doc.id, patch)}
+                    />
                 )}
 
                 {/* ── Content panes ── */}
@@ -346,6 +388,16 @@ export function DhfWorkbench() {
             </div>
 
             {settingsOpen && <Suspense fallback={null}><DhfSettingsPanel onClose={() => setSettingsOpen(false)} /></Suspense>}
+            {saveTemplateOpen && (
+                <SaveAsTemplateModal
+                    doc={doc}
+                    onSaved={path => {
+                        setSaveTemplateOpen(false);
+                        setSavedTemplatePath(path);
+                    }}
+                    onClose={() => setSaveTemplateOpen(false)}
+                />
+            )}
         </>
     );
 }
@@ -353,15 +405,40 @@ export function DhfWorkbench() {
 
 // ─── Document Properties Bar ─────────────────────────────────────────────────
 
-function DocPropertiesBar({ doc, onUpdate }: {
+function DocPropertiesBar({ doc, systems, onUpdate }: {
     doc: DhfDoc;
-    onUpdate: (patch: Partial<Pick<DhfDoc, 'authors' | 'approvers'>>) => void;
+    systems: { id: string; name?: string }[];
+    onUpdate: (patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'systemId'>>) => void;
 }) {
     return (
         <div style={{
             borderBottom: '1px solid #E5E7EB', background: '#F9FAFB', padding: '10px 16px',
             display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', flexShrink: 0,
         }}>
+            {systems.length > 0 && (
+                <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#6B7280', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
+                        System / Product Scope
+                    </label>
+                    <select
+                        aria-label="Document system"
+                        value={doc.systemId ?? ''}
+                        onChange={e => onUpdate({ systemId: e.target.value || undefined })}
+                        style={{
+                            flex: 1, maxWidth: '340px', padding: '5px 8px', border: '1px solid #D1D5DB', borderRadius: '5px',
+                            fontSize: '12px', color: '#1B3A4B', background: '#fff', outline: 'none',
+                        }}
+                    >
+                        <option value="">Global — model-wide</option>
+                        {systems.map(sys => (
+                            <option key={sys.id} value={sys.id}>{sys.name || sys.id}</option>
+                        ))}
+                    </select>
+                    <span style={{ fontSize: '11px', color: '#9CA3AF' }}>
+                        Resolves <code>{'{{system.name}}'}</code> and <code>{'{{project.product}}'}</code>
+                    </span>
+                </div>
+            )}
             <div>
                 <label style={{ fontSize: '10px', fontWeight: 700, color: '#6B7280', letterSpacing: '0.05em', display: 'block', marginBottom: '4px' }}>
                     Authors <span style={{ color: '#9CA3AF', textTransform: 'none', fontWeight: 400 }}>(Name | Role, one per line)</span>
@@ -455,12 +532,17 @@ function MarkdownPreview({ content, model, settings, doc }: {
     // catches up after the keystrokes instead of holding each one back.
     const shown = useDeferredValue(content);
     const html = useMemo(() => renderDhfDocumentHtml(shown, model, settings, doc, { previewLimit: INTERFACES_PREVIEW_LIMIT }), [shown, model, settings, doc]);
+    const chrome = useMemo(() => resolveDocumentChrome(shown, model, settings, doc), [shown, model, settings, doc]);
+    const headerHtml = useMemo(() => renderDocumentHeaderHtml(chrome), [chrome]);
+    const footerHtml = useMemo(() => renderDocumentFooterHtml(chrome), [chrome]);
     const css = useMemo(() => documentThemeCss(settings), [settings]);
 
     return (
         <div className="memo-doc">
             <style>{css}</style>
+            {headerHtml && <div dangerouslySetInnerHTML={{ __html: headerHtml }} />}
             <MemoMarkdownView html={html} model={model} widgets={DASHBOARD_WIDGETS} />
+            {footerHtml && <div dangerouslySetInnerHTML={{ __html: footerHtml }} />}
         </div>
     );
 }

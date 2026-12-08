@@ -10,12 +10,13 @@
 //   - Markdown  → the raw document source
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { DhfLogoImage, MemoModelDTO } from '@memoarchitect/tools/browser';
 import type { DhfDoc, DhfSettings } from '../store/model-store';
 import { docxToBlob } from '@memoarchitect/tools/browser';
 import { captureViews } from './capture-views';
 import { htmlToDhfDocument } from './html-to-ir';
 import { EMBED_MARKER_RE, parseEmbedSpec, renderDhfDocumentHtml } from './document-renderer';
+import { effectiveProductName, renderDocumentFooterHtml, renderDocumentHeaderHtml, resolveDocumentChrome } from './document-chrome';
 import { documentThemeCss } from './document-theme';
 
 const PAGE_CSS = `
@@ -57,7 +58,10 @@ async function bodyWithViews(doc: DhfDoc, model: MemoModelDTO | null, settings: 
 }
 
 /** Standalone HTML page for a document, from its body HTML: shared by the HTML and PDF exports. */
-function buildExportHtml(doc: DhfDoc, settings: DhfSettings, body: string): string {
+function buildExportHtml(doc: DhfDoc, model: MemoModelDTO | null, settings: DhfSettings, body: string): string {
+    const chrome = resolveDocumentChrome(doc.content, model, settings, doc);
+    const headerHtml = renderDocumentHeaderHtml(chrome);
+    const footerHtml = renderDocumentFooterHtml(chrome);
     return `<!DOCTYPE html>
 <html>
 <head>
@@ -65,8 +69,35 @@ function buildExportHtml(doc: DhfDoc, settings: DhfSettings, body: string): stri
 <title>${escapeAttr(doc.id)} — ${escapeAttr(doc.title)}</title>
 <style>${documentThemeCss(settings)}${PAGE_CSS}.memo-doc-figure{margin:16px 0;text-align:center}</style>
 </head>
-<body><div class="memo-doc">${body}</div></body>
+<body><div class="memo-doc">${headerHtml}${body}${footerHtml}</div></body>
 </html>`;
+}
+
+async function loadImageAsPngData(url: string): Promise<DhfLogoImage | undefined> {
+    if (!url || typeof Image === 'undefined' || typeof document === 'undefined') return undefined;
+    try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const el = new Image();
+            el.crossOrigin = 'anonymous';
+            el.onload = () => resolve(el);
+            el.onerror = () => reject(new Error('Could not load logo image.'));
+            el.src = url;
+        });
+        const width = img.naturalWidth || img.width;
+        const height = img.naturalHeight || img.height;
+        if (!width || !height) return undefined;
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return undefined;
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/png');
+        const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
+        return base64 ? { mime: 'image/png', base64, width, height } : undefined;
+    } catch {
+        return undefined;
+    }
 }
 
 function escapeAttr(s: string): string {
@@ -86,7 +117,7 @@ function downloadFile(filename: string, content: string, mime: string): void {
 /** The HTML download, with each embedded view drawn in. Returns the views it could not draw. */
 export async function exportDocumentHtml(doc: DhfDoc, model: MemoModelDTO | null, settings: DhfSettings): Promise<string[]> {
     const { body, notDrawn } = await bodyWithViews(doc, model, settings);
-    downloadFile(`${doc.id}.html`, buildExportHtml(doc, settings, body), 'text/html;charset=utf-8');
+    downloadFile(`${doc.id}.html`, buildExportHtml(doc, model, settings, body), 'text/html;charset=utf-8');
     return notDrawn;
 }
 
@@ -98,9 +129,24 @@ export async function exportDocumentHtml(doc: DhfDoc, model: MemoModelDTO | null
 export async function exportDocumentWord(doc: DhfDoc, model: MemoModelDTO | null, settings: DhfSettings): Promise<string[]> {
     const html = renderDhfDocumentHtml(doc.content, model, settings, doc, { resolveToc: true });
     const { views, notDrawn } = await captureViews(viewRefsIn(html), model);
+    const chrome = resolveDocumentChrome(doc.content, model, settings, doc);
+    const [logo, compactLogo] = await Promise.all([
+        loadImageAsPngData(chrome.logoUrl),
+        chrome.compactLogoUrl && chrome.compactLogoUrl !== chrome.logoUrl
+            ? loadImageAsPngData(chrome.compactLogoUrl)
+            : Promise.resolve(undefined),
+    ]);
     const ir = htmlToDhfDocument(html, {
-        id: doc.id, title: doc.title, project: settings.product || undefined, organization: settings.company || undefined,
-        version: settings.version || undefined, phase: settings.phase || undefined,
+        id: doc.id,
+        title: doc.title,
+        project: effectiveProductName(doc, model, settings, doc.content) || undefined,
+        organization: settings.company || undefined,
+        version: settings.version || undefined,
+        phase: settings.phase || undefined,
+        headerText: chrome.headerTextForDocx || undefined,
+        footerText: chrome.footerTextForDocx || undefined,
+        logo,
+        compactLogo: compactLogo ?? logo,
     }, views);
     const blob = await docxToBlob(ir);
     const url = URL.createObjectURL(blob);
@@ -126,7 +172,7 @@ export async function exportDocumentPdf(doc: DhfDoc, model: MemoModelDTO | null,
     w.document.write('<p style="font:14px sans-serif;padding:24px">Preparing the document\u2026</p>');
     const { body, notDrawn } = await bodyWithViews(doc, model, settings);
     w.document.open();
-    w.document.write(buildExportHtml(doc, settings, body));
+    w.document.write(buildExportHtml(doc, model, settings, body));
     w.document.close();
     // Give the new window a paint before opening the dialog
     w.setTimeout(() => { w.focus(); w.print(); }, 150);

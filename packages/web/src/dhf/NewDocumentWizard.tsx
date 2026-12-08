@@ -1,12 +1,15 @@
 // ─── New Document Wizard ──────────────────────────────────────────────────────
 //
-// Guided two-step flow for creating a DHF document:
-//   1. Template — collapsible category → template tree (single selection) with
-//                 a "Show MEMO templates" toggle switch, plus Blank document
-//                 and New project template options
-//   2. Confirm  — review/edit document title, preview ID, category, and system
+// Guided workflow for creating DHF documents and reusable project templates:
+//   1. Template        — collapsible category → template tree (single pick),
+//                        "Show MEMO templates" switch, inline "Copy to project"
+//                        action on MEMO templates, plus Blank & New project template
+//   2. Template Editor — create or fork a project template in dhf/templates/
+//                        from blank, any MEMO template, or an existing project one
+//   3. Confirm         — review/edit document title, preview ID, category, system,
+//                        and optional "Also save as project template" toggle
 //
-// Repo templates are listed/read through the dev server (dhf:templates:*).
+// Repo templates are listed/read/saved through the dev server (dhf:templates:*).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,6 +22,8 @@ import {
     buildCategoriesForWizard, groupColorForLabel, prefixFromTitle,
 } from './dhf-groups';
 import type { WizardCategory } from './dhf-groups';
+import { getBuiltInTemplate } from './built-in-templates';
+import { extractFrontmatterScalar, slugifyTemplatePath, stripFrontmatterBlock } from './template-utils';
 import { kindParents } from '../analysis/kind-hierarchy';
 import { isSystemKind } from '../lib/system-grouping';
 import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
@@ -37,6 +42,8 @@ export interface NewDocSpec {
     /** Resolved markdown body; null → caller loads the built-in template */
     content: string | null;
 }
+
+type ViewMode = 'tree' | 'confirm' | 'template-editor';
 
 type Selection =
     | {
@@ -58,8 +65,7 @@ type Selection =
         color: string;
         standard?: string;
     }
-    | { kind: 'blank' }
-    | { kind: 'new-template' };
+    | { kind: 'blank' };
 
 const MODAL_BG = {
     position: 'fixed' as const, inset: 0, zIndex: 9999,
@@ -68,7 +74,7 @@ const MODAL_BG = {
 };
 const MODAL = {
     background: '#fff', borderRadius: '12px', padding: '20px',
-    width: '560px', maxWidth: '94vw', maxHeight: '660px', display: 'flex', flexDirection: 'column' as const,
+    width: '580px', maxWidth: '94vw', maxHeight: '680px', display: 'flex', flexDirection: 'column' as const,
     boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
 };
 const STEP_LABELS = ['Template', 'Confirm'];
@@ -99,6 +105,13 @@ function selectionKey(sel: Selection | null): string | null {
     return sel.kind;
 }
 
+function categoryIdForLabel(label: string): string {
+    const match = DHF_GROUPS.find(g => g.label.toLowerCase() === label.trim().toLowerCase());
+    if (match) return match.id;
+    const slug = label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return slug || 'uncategorized';
+}
+
 export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefix, onCreate, onClose }: {
     /** Preselect/expand a category (right-click entry) */
     initialGroupId?: string;
@@ -114,7 +127,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
 
     const initialBuiltInGroup = DHF_GROUPS.find(g => g.id === initialGroupId) ?? null;
 
-    const [step, setStep] = useState(0);
+    const [viewMode, setViewMode] = useState<ViewMode>('tree');
     const [selection, setSelection] = useState<Selection | null>(null);
     const [filterText, setFilterText] = useState('');
     const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set(initialBuiltInGroup ? [initialBuiltInGroup.id] : []));
@@ -122,12 +135,27 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
 
     const [repoTemplates, setRepoTemplates] = useState<DhfRepoTemplateInfo[] | null>(null);
     const [repoError, setRepoError] = useState<string | null>(null);
+    const [treeStatus, setTreeStatus] = useState<string | null>(null);
 
+    // Confirm step state
     const [titleInput, setTitleInput] = useState('');
     const [categoryInput, setCategoryInput] = useState(initialBuiltInGroup?.label ?? 'Other');
-    const [newTemplateContent, setNewTemplateContent] = useState('');
+    const [alsoSaveAsTemplate, setAlsoSaveAsTemplate] = useState(false);
     const [creating, setCreating] = useState(false);
     const [createError, setCreateError] = useState<string | null>(null);
+
+    // Create / copy project template editor state
+    const [tplStartFrom, setTplStartFrom] = useState<string>('blank');
+    const [tplSourceBadge, setTplSourceBadge] = useState<string | null>(null);
+    const [tplTitle, setTplTitle] = useState('');
+    const [tplCategory, setTplCategory] = useState(initialBuiltInGroup?.label ?? 'Other');
+    const [tplStandard, setTplStandard] = useState('');
+    const [tplHeader, setTplHeader] = useState('');
+    const [tplFooter, setTplFooter] = useState('');
+    const [tplBody, setTplBody] = useState('');
+    const [tplLoadingSource, setTplLoadingSource] = useState(false);
+    const [tplSaving, setTplSaving] = useState(false);
+    const [tplError, setTplError] = useState<string | null>(null);
 
     // A DHF is per-device, and a system-of-systems project has several devices
     // in it. Project-wide is the default because most documents are, and it is
@@ -154,6 +182,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
     useEffect(() => {
         if (!showMemoTemplates && selection?.kind === 'memo') {
             setSelection(null);
+            setAlsoSaveAsTemplate(false);
         }
     }, [showMemoTemplates, selection]);
 
@@ -167,26 +196,14 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
         userToggledRef.current = false;
     }, [showMemoTemplates]);
 
-    // Default expansion: right-clicked category if present; else all categories when
-    // showing project templates only; else categories containing project templates (or first).
+    // Default expansion: all categories collapsed unless opened via a right-click on one category.
     useEffect(() => {
         if (userToggledRef.current) return;
         if (initialGroupId && categories.some(c => c.id === initialGroupId)) {
             setExpandedIds(new Set([initialGroupId]));
             return;
         }
-        if (!showMemoTemplates) {
-            setExpandedIds(new Set(categories.map(c => c.id)));
-            return;
-        }
-        const withProject = categories.filter(c => c.projectTemplates.length > 0).map(c => c.id);
-        if (withProject.length > 0) {
-            setExpandedIds(new Set(withProject));
-        } else if (categories.length > 0) {
-            setExpandedIds(new Set([categories[0].id]));
-        } else {
-            setExpandedIds(new Set());
-        }
+        setExpandedIds(new Set());
     }, [categories, showMemoTemplates, initialGroupId]);
 
     const query = filterText.trim().toLowerCase();
@@ -238,23 +255,164 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
 
     function applySelection(next: Selection, advance = false) {
         setSelection(next);
+        setAlsoSaveAsTemplate(false);
         setCreateError(null);
         if (next.kind === 'repo' || next.kind === 'memo') {
             setTitleInput(next.title);
             setCategoryInput(next.categoryId === 'uncategorized' ? (initialBuiltInGroup?.label ?? 'Other') : next.categoryLabel);
-        } else if (next.kind === 'blank') {
+        } else {
             setTitleInput('Untitled Document');
             setCategoryInput(initialBuiltInGroup?.label ?? 'Other');
-        } else {
-            setTitleInput('Custom Template');
-            setCategoryInput(initialBuiltInGroup?.label ?? 'Other');
         }
-        if (advance) setStep(1);
+        if (advance) setViewMode('confirm');
+    }
+
+    function populateFromMemoTemplate(templateId: string, categoryLabelOverride?: string) {
+        const group = DHF_GROUPS.find(g => g.templates.some(t => t.id === templateId));
+        const info = group?.templates.find(t => t.id === templateId);
+        const raw = getBuiltInTemplate(templateId) ?? '';
+        const fullStandard = extractFrontmatterScalar(raw, 'standard') ?? info?.standard ?? '';
+        const body = stripFrontmatterBlock(raw).replace(/^\r?\n+/, '');
+        setTplStartFrom(`memo:${templateId}`);
+        setTplSourceBadge(info ? `Starting from MEMO · ${info.title}` : null);
+        setTplTitle(info?.title ?? '');
+        setTplCategory(categoryLabelOverride ?? group?.label ?? initialBuiltInGroup?.label ?? 'Other');
+        setTplStandard(fullStandard);
+        setTplHeader(extractFrontmatterScalar(raw, 'header') ?? '');
+        setTplFooter(extractFrontmatterScalar(raw, 'footer') ?? '');
+        setTplBody(body);
+        setTplError(null);
+    }
+
+    function openTemplateEditorFromMemo(templateId: string, categoryLabel: string) {
+        populateFromMemoTemplate(templateId, categoryLabel);
+        setViewMode('template-editor');
+    }
+
+    function openBlankTemplateEditor() {
+        setTplStartFrom('blank');
+        setTplSourceBadge(null);
+        setTplTitle('');
+        setTplCategory(initialBuiltInGroup?.label ?? 'Other');
+        setTplStandard('');
+        setTplHeader('');
+        setTplFooter('');
+        setTplBody('');
+        setTplError(null);
+        setViewMode('template-editor');
+    }
+
+    async function handleStartFromChange(value: string) {
+        setTplStartFrom(value);
+        setTplError(null);
+        if (value === 'blank') {
+            setTplSourceBadge(null);
+            setTplTitle('');
+            setTplCategory(initialBuiltInGroup?.label ?? 'Other');
+            setTplStandard('');
+            setTplHeader('');
+            setTplFooter('');
+            setTplBody('');
+            return;
+        }
+        if (value.startsWith('memo:')) {
+            populateFromMemoTemplate(value.slice(5));
+            return;
+        }
+        if (value.startsWith('repo:')) {
+            const path = value.slice(5);
+            const info = repoTemplates?.find(t => t.path === path);
+            setTplLoadingSource(true);
+            try {
+                const raw = await requestFromServer<string>(id => sendDhfTemplateRead(id, path));
+                setTplSourceBadge(`Starting from project · ${info?.title ?? path}`);
+                setTplTitle(info?.title ? `${info.title} Copy` : '');
+                setTplCategory(info?.category?.trim() || initialBuiltInGroup?.label || 'Other');
+                setTplStandard(extractFrontmatterScalar(raw, 'standard') ?? info?.standard ?? '');
+                setTplHeader(extractFrontmatterScalar(raw, 'header') ?? '');
+                setTplFooter(extractFrontmatterScalar(raw, 'footer') ?? '');
+                setTplBody(stripFrontmatterBlock(raw).replace(/^\r?\n+/, ''));
+            } catch (e: any) {
+                setTplError(e?.message ?? 'Could not read project template.');
+            } finally {
+                setTplLoadingSource(false);
+            }
+        }
+    }
+
+    async function saveTemplateFromEditor(andCreateDocument: boolean) {
+        const cleanTitle = tplTitle.trim();
+        if (!cleanTitle) return;
+        const cleanCategory = tplCategory.trim();
+        const cleanStandard = tplStandard.trim();
+        const cleanHeader = tplHeader.trim();
+        const cleanFooter = tplFooter.trim();
+        setTplSaving(true);
+        setTplError(null);
+        try {
+            const saved = await requestFromServer<{ path: string }>(id =>
+                sendDhfTemplateSave(
+                    id,
+                    cleanTitle,
+                    tplBody,
+                    cleanCategory || undefined,
+                    cleanStandard,
+                    (cleanHeader || cleanFooter) ? {
+                        ...(cleanHeader ? { header: cleanHeader } : {}),
+                        ...(cleanFooter ? { footer: cleanFooter } : {}),
+                    } : undefined,
+                ),
+            );
+            let refreshed = repoTemplates;
+            try {
+                refreshed = await requestFromServer<DhfRepoTemplateInfo[]>(id => sendDhfTemplatesList(id));
+                setRepoTemplates(refreshed);
+            } catch {
+                const synthetic: DhfRepoTemplateInfo = {
+                    path: saved.path,
+                    title: cleanTitle,
+                    ...(cleanCategory ? { category: cleanCategory } : {}),
+                    ...(cleanStandard ? { standard: cleanStandard } : {}),
+                };
+                refreshed = [...(repoTemplates ?? []), synthetic];
+                setRepoTemplates(refreshed);
+            }
+
+            const catId = cleanCategory ? categoryIdForLabel(cleanCategory) : 'uncategorized';
+            const catLabel = cleanCategory || 'Uncategorized';
+            const catColor = cleanCategory ? groupColorForLabel(cleanCategory) : OTHER_GROUP_COLOR;
+            const repoSel: Selection = {
+                kind: 'repo',
+                path: saved.path,
+                title: cleanTitle,
+                categoryId: catId,
+                categoryLabel: catLabel,
+                color: catColor,
+                standard: cleanStandard || undefined,
+            };
+
+            userToggledRef.current = true;
+            setExpandedIds(prev => new Set([...prev, catId]));
+            setSelection(repoSel);
+            setAlsoSaveAsTemplate(false);
+            setTitleInput(cleanTitle);
+            setCategoryInput(cleanCategory || initialBuiltInGroup?.label || 'Other');
+
+            if (andCreateDocument) {
+                setViewMode('confirm');
+            } else {
+                setTreeStatus(`Saved ${saved.path}`);
+                setViewMode('tree');
+            }
+        } catch (e: any) {
+            setTplError(e?.message ?? 'Could not save template.');
+        } finally {
+            setTplSaving(false);
+        }
     }
 
     const needsEditableCategory = selection !== null && (
         selection.kind === 'blank'
-        || selection.kind === 'new-template'
         || (selection.kind === 'repo' && selection.categoryId === 'uncategorized')
     );
 
@@ -304,27 +462,37 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                     content,
                 };
             } else if (selection.kind === 'memo') {
-                spec = {
-                    title: finalTitle,
-                    prefix: resolvedPrefix,
-                    templateId: selection.templateId,
-                    groupLabel: resolvedGroupLabel,
-                    systemId: systemId || undefined,
-                    content: null,
-                };
-            } else if (selection.kind === 'new-template') {
-                const templateBody = newTemplateContent.trim() || `# ${finalTitle}\n\n_[TODO: Add template content]_\n`;
-                const saved = await requestFromServer<{ path: string }>(id =>
-                    sendDhfTemplateSave(id, finalTitle, templateBody, resolvedGroupLabel),
-                );
-                spec = {
-                    title: finalTitle,
-                    prefix: resolvedPrefix,
-                    templateId: `repo:${saved.path}`,
-                    groupLabel: resolvedGroupLabel,
-                    systemId: systemId || undefined,
-                    content: templateBody,
-                };
+                if (alsoSaveAsTemplate && connected) {
+                    const raw = getBuiltInTemplate(selection.templateId) ?? '';
+                    const fullStandard = extractFrontmatterScalar(raw, 'standard') ?? selection.standard ?? '';
+                    const body = stripFrontmatterBlock(raw).replace(/^\r?\n+/, '');
+                    const saved = await requestFromServer<{ path: string }>(id =>
+                        sendDhfTemplateSave(
+                            id,
+                            finalTitle,
+                            body,
+                            resolvedGroupLabel || undefined,
+                            fullStandard,
+                        ),
+                    );
+                    spec = {
+                        title: finalTitle,
+                        prefix: prefixFromTitle(finalTitle),
+                        templateId: `repo:${saved.path}`,
+                        groupLabel: resolvedGroupLabel,
+                        systemId: systemId || undefined,
+                        content: body || raw,
+                    };
+                } else {
+                    spec = {
+                        title: finalTitle,
+                        prefix: resolvedPrefix,
+                        templateId: selection.templateId,
+                        groupLabel: resolvedGroupLabel,
+                        systemId: systemId || undefined,
+                        content: null,
+                    };
+                }
             } else {
                 spec = {
                     title: finalTitle,
@@ -337,38 +505,57 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
             }
             onCreate([spec]);
         } catch (e: any) {
-            setCreateError(e?.message ?? 'Could not read template.');
+            setCreateError(e?.message ?? 'Could not create document.');
             setCreating(false);
         }
     }
 
     const activeSelKey = selectionKey(selection);
-    const canNext = step === 0 ? selection !== null : Boolean(selection && finalTitle && !creating);
+    const activeStep = viewMode === 'confirm' ? 1 : 0;
+    const canNext = viewMode === 'tree'
+        ? selection !== null
+        : viewMode === 'confirm'
+            ? Boolean(selection && finalTitle && !creating)
+            : Boolean(tplTitle.trim() && !tplSaving && !tplLoadingSource);
 
     return (
         <div style={MODAL_BG} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
             <div style={MODAL}>
                 {/* Header + step indicator */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#1B3A4B', flex: 1 }}>New Document</span>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#1B3A4B', flex: 1 }}>
+                        {viewMode === 'template-editor' ? 'New Project Template' : 'New Document'}
+                    </span>
                     <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '18px', lineHeight: 1 }}>×</button>
                 </div>
-                <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
-                    {STEP_LABELS.map((label, i) => (
-                        <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: i === step ? 700 : 500, color: i === step ? '#1B3A4B' : i < step ? '#059669' : '#9CA3AF' }}>
-                            <span style={{
-                                width: '16px', height: '16px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                                fontSize: '9px', fontWeight: 700, color: '#fff',
-                                background: i === step ? '#1B3A4B' : i < step ? '#059669' : '#D1D5DB',
-                            }}>{i < step ? '✓' : i + 1}</span>
-                            {label}
-                            {i < STEP_LABELS.length - 1 && <span style={{ color: '#D1D5DB' }}>—</span>}
-                        </div>
-                    ))}
-                </div>
+
+                {viewMode !== 'template-editor' ? (
+                    <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
+                        {STEP_LABELS.map((label, i) => (
+                            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', fontWeight: i === activeStep ? 700 : 500, color: i === activeStep ? '#1B3A4B' : i < activeStep ? '#059669' : '#9CA3AF' }}>
+                                <span style={{
+                                    width: '16px', height: '16px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                    fontSize: '9px', fontWeight: 700, color: '#fff',
+                                    background: i === activeStep ? '#1B3A4B' : i < activeStep ? '#059669' : '#D1D5DB',
+                                }}>{i < activeStep ? '✓' : i + 1}</span>
+                                {label}
+                                {i < STEP_LABELS.length - 1 && <span style={{ color: '#D1D5DB' }}>—</span>}
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div style={{ fontSize: '11px', color: '#6B7280', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span>Create or fork a reusable template in <code style={{ background: '#F3F4F6', padding: '0 4px', borderRadius: '3px' }}>dhf/templates/</code></span>
+                        {tplSourceBadge && (
+                            <span style={{ fontSize: '10px', fontWeight: 600, padding: '1px 7px', borderRadius: '999px', background: '#EFF6FF', color: '#1D4ED8' }}>
+                                {tplSourceBadge}
+                            </span>
+                        )}
+                    </div>
+                )}
 
                 {/* ── Step 1: Template Tree ── */}
-                {step === 0 && (
+                {viewMode === 'tree' && (
                     <>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
                             <input
@@ -408,6 +595,18 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                                 </span>
                             </div>
                         </div>
+
+                        {treeStatus && (
+                            <div style={{
+                                marginBottom: '8px', padding: '6px 10px', borderRadius: '6px',
+                                background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46',
+                                fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                            }}>
+                                <span>{treeStatus}</span>
+                                <button type="button" onClick={() => setTreeStatus(null)} aria-label="Dismiss status"
+                                    style={{ background: 'none', border: 'none', color: '#065F46', cursor: 'pointer', fontSize: '12px', lineHeight: 1 }}>×</button>
+                            </div>
+                        )}
 
                         <div role="tree" aria-label="Document templates" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px', minHeight: '220px' }}>
                             {connected && repoError && <Note text={repoError} error />}
@@ -492,6 +691,8 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                                                             color={cat.color}
                                                             selected={activeSelKey === `memo:${t.id}`}
                                                             onSelect={advance => applySelection(sel, advance)}
+                                                            onCopyToProject={() => openTemplateEditorFromMemo(t.id, cat.label)}
+                                                            copyDisabled={!connected}
                                                         />
                                                     );
                                                 })}
@@ -514,20 +715,140 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                             />
                             <SingleOptionRow
                                 label="New project template"
-                                sub="Save in dhf/templates/ and create document"
+                                sub="Start blank or from a MEMO template →"
                                 color={OTHER_GROUP_COLOR}
-                                selected={activeSelKey === 'new-template'}
+                                selected={false}
                                 disabled={!connected}
                                 disabledNote={!connected ? 'server unavailable' : undefined}
-                                onClick={() => applySelection({ kind: 'new-template' })}
-                                onDoubleClick={() => { if (connected) applySelection({ kind: 'new-template' }, true); }}
+                                onClick={openBlankTemplateEditor}
+                                onDoubleClick={openBlankTemplateEditor}
                             />
                         </div>
                     </>
                 )}
 
+                {/* ── Template Editor (create or fork a project template) ── */}
+                {viewMode === 'template-editor' && (
+                    <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#374151' }}>
+                            <span style={{ width: '82px', flexShrink: 0 }}>Start from</span>
+                            <select
+                                aria-label="Start from"
+                                value={tplStartFrom}
+                                onChange={e => void handleStartFromChange(e.target.value)}
+                                disabled={tplSaving || tplLoadingSource}
+                                style={{ flex: 1, padding: '5px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', background: '#fff' }}
+                            >
+                                <option value="blank">Blank template</option>
+                                {(repoTemplates ?? []).length > 0 && (
+                                    <optgroup label="Project templates">
+                                        {(repoTemplates ?? []).map(t => (
+                                            <option key={t.path} value={`repo:${t.path}`}>{t.title}</option>
+                                        ))}
+                                    </optgroup>
+                                )}
+                                {DHF_GROUPS.map(g => (
+                                    <optgroup key={g.id} label={`MEMO · ${g.label}`}>
+                                        {g.templates.map(t => (
+                                            <option key={t.id} value={`memo:${t.id}`}>{t.title}</option>
+                                        ))}
+                                    </optgroup>
+                                ))}
+                            </select>
+                        </label>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#374151' }}>
+                                <span style={{ width: '82px', flexShrink: 0 }}>Template title</span>
+                                <input
+                                    aria-label="Template title"
+                                    value={tplTitle}
+                                    onChange={e => setTplTitle(e.target.value)}
+                                    placeholder="e.g. Software Architecture Specification"
+                                    autoFocus
+                                    style={{ flex: 1, padding: '5px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', outline: 'none' }}
+                                />
+                            </label>
+                            <div style={{ marginLeft: '90px', fontSize: '10px', fontFamily: 'monospace', color: '#6B7280' }}>
+                                File: {slugifyTemplatePath(tplTitle)}
+                            </div>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                            <label style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#374151' }}>
+                                <span style={{ width: '82px', flexShrink: 0 }}>Category</span>
+                                <input
+                                    aria-label="Template category"
+                                    list="dhf-template-editor-categories"
+                                    value={tplCategory}
+                                    onChange={e => setTplCategory(e.target.value)}
+                                    placeholder="e.g. Architecture & Design"
+                                    style={{ flex: 1, padding: '5px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', outline: 'none' }}
+                                />
+                                <datalist id="dhf-template-editor-categories">
+                                    {categorySuggestions.map(label => <option key={label} value={label} />)}
+                                </datalist>
+                            </label>
+                        </div>
+
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#374151' }}>
+                            <span style={{ width: '82px', flexShrink: 0 }}>Standard</span>
+                            <input
+                                aria-label="Template standard"
+                                value={tplStandard}
+                                onChange={e => setTplStandard(e.target.value)}
+                                placeholder="Optional, e.g. IEC 62304:2006+AMD1:2015"
+                                style={{ flex: 1, padding: '5px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', outline: 'none' }}
+                            />
+                        </label>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                            <label style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px', color: '#374151' }}>
+                                <span>Page header (optional override)</span>
+                                <input
+                                    aria-label="Template page header"
+                                    value={tplHeader}
+                                    onChange={e => setTplHeader(e.target.value)}
+                                    placeholder="Inherits from DHF Global Settings"
+                                    style={{ padding: '5px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '11px', fontFamily: 'monospace', color: '#1B3A4B', outline: 'none' }}
+                                />
+                            </label>
+                            <label style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px', color: '#374151' }}>
+                                <span>Page footer (optional override)</span>
+                                <input
+                                    aria-label="Template page footer"
+                                    value={tplFooter}
+                                    onChange={e => setTplFooter(e.target.value)}
+                                    placeholder="Inherits from DHF Global Settings"
+                                    style={{ padding: '5px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '11px', fontFamily: 'monospace', color: '#1B3A4B', outline: 'none' }}
+                                />
+                            </label>
+                        </div>
+
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
+                            <label style={{ fontSize: '12px', color: '#374151' }}>Template Markdown</label>
+                            <textarea
+                                aria-label="Template Markdown"
+                                value={tplBody}
+                                onChange={e => setTplBody(e.target.value)}
+                                placeholder="Template Markdown (headings, instructions, and memo-query blocks)"
+                                rows={9}
+                                disabled={tplLoadingSource}
+                                style={{
+                                    padding: '8px 10px', border: '1px solid #D1D5DB', borderRadius: '6px',
+                                    fontSize: '11px', fontFamily: 'monospace', color: '#1B3A4B',
+                                    outline: 'none', resize: 'vertical', lineHeight: '1.5',
+                                }}
+                            />
+                        </div>
+
+                        {tplLoadingSource && <Note text="Loading template content…" />}
+                        {tplError && <Note text={tplError} error />}
+                    </div>
+                )}
+
                 {/* ── Step 2: Confirm ── */}
-                {step === 1 && selection && (
+                {viewMode === 'confirm' && selection && (
                     <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                         <div style={{ fontSize: '12px', color: '#6B7280' }}>
                             Document will be saved to <code style={{ background: '#F3F4F6', padding: '0 4px', borderRadius: '3px', fontSize: '11px' }}>dhf/documents/</code>:
@@ -544,7 +865,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                                 style={{ flex: 1, padding: '4px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', outline: 'none' }}
                             />
                             <span style={{ fontSize: '10px', color: '#9CA3AF', whiteSpace: 'nowrap' }}>
-                                {selection.kind === 'blank' ? 'Blank' : selection.kind === 'new-template' ? 'New template' : selection.kind === 'repo' ? 'Project' : 'MEMO'}
+                                {selection.kind === 'blank' ? 'Blank' : selection.kind === 'repo' ? 'Project' : 'MEMO'}
                             </span>
                         </div>
 
@@ -592,16 +913,41 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                             </label>
                         )}
 
-                        {selection.kind === 'new-template' && (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                <label style={{ fontSize: '12px', color: '#374151' }}>Template content</label>
-                                <textarea
-                                    value={newTemplateContent}
-                                    onChange={e => setNewTemplateContent(e.target.value)}
-                                    placeholder="Template Markdown (headings, instructions, and model queries)"
-                                    rows={5}
-                                    style={{ padding: '6px 8px', border: '1px solid #D1D5DB', borderRadius: '5px', fontSize: '11px', fontFamily: 'monospace', color: '#1B3A4B', outline: 'none', resize: 'vertical' }}
-                                />
+                        {selection.kind === 'memo' && connected && (
+                            <div style={{
+                                marginTop: '2px', padding: '8px 10px', borderRadius: '6px',
+                                border: '1px solid #E5E7EB', background: '#F9FAFB',
+                                display: 'flex', flexDirection: 'column', gap: '4px',
+                            }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-label="Also save as project template"
+                                        aria-checked={alsoSaveAsTemplate}
+                                        onClick={() => setAlsoSaveAsTemplate(v => !v)}
+                                        style={{
+                                            width: '34px', height: '18px', borderRadius: '9px', border: 0, padding: '2px',
+                                            cursor: 'pointer', flexShrink: 0,
+                                            background: alsoSaveAsTemplate ? COLOR.accent : '#D1D5DB',
+                                            display: 'flex', justifyContent: alsoSaveAsTemplate ? 'flex-end' : 'flex-start',
+                                            transition: 'background 120ms',
+                                        }}
+                                    >
+                                        <span style={{ width: '14px', height: '14px', borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }} />
+                                    </button>
+                                    <span
+                                        onClick={() => setAlsoSaveAsTemplate(v => !v)}
+                                        style={{ fontSize: '12px', fontWeight: 500, color: '#1B3A4B', cursor: 'pointer' }}
+                                    >
+                                        Also save as project template
+                                    </span>
+                                </div>
+                                <div style={{ marginLeft: '42px', fontSize: '10px', color: '#6B7280', fontFamily: alsoSaveAsTemplate ? 'monospace' : 'inherit' }}>
+                                    {alsoSaveAsTemplate
+                                        ? `Creates ${slugifyTemplatePath(finalTitle || selection.title)} and binds this document to it`
+                                        : 'Copy this MEMO template into dhf/templates/ so the team can customize and reuse it'}
+                                </div>
                             </div>
                         )}
 
@@ -611,8 +957,8 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
 
                 {/* ── Footer ── */}
                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '16px' }}>
-                    {step > 0 && (
-                        <button type="button" onClick={() => setStep(0)} disabled={creating}
+                    {viewMode !== 'tree' && (
+                        <button type="button" onClick={() => setViewMode('tree')} disabled={creating || tplSaving}
                             style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid #E5E7EB', background: '#fff', fontSize: '13px', cursor: 'pointer', color: '#374151', marginRight: 'auto' }}>
                             ← Back
                         </button>
@@ -621,8 +967,8 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                         style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid #E5E7EB', background: '#fff', fontSize: '13px', cursor: 'pointer', color: '#374151' }}>
                         Cancel
                     </button>
-                    {step === 0 ? (
-                        <button type="button" onClick={() => setStep(1)} disabled={!canNext}
+                    {viewMode === 'tree' && (
+                        <button type="button" onClick={() => setViewMode('confirm')} disabled={!canNext}
                             style={{
                                 padding: '7px 16px', borderRadius: '6px', border: 'none',
                                 background: canNext ? '#1B3A4B' : '#E5E7EB', color: canNext ? '#fff' : '#9CA3AF',
@@ -630,7 +976,29 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                             }}>
                             Next →
                         </button>
-                    ) : (
+                    )}
+                    {viewMode === 'template-editor' && (
+                        <>
+                            <button type="button" onClick={() => void saveTemplateFromEditor(false)} disabled={!canNext}
+                                style={{
+                                    padding: '7px 14px', borderRadius: '6px',
+                                    border: `1px solid ${canNext ? '#1B3A4B' : '#E5E7EB'}`,
+                                    background: '#fff', color: canNext ? '#1B3A4B' : '#9CA3AF',
+                                    fontSize: '13px', fontWeight: 600, cursor: canNext ? 'pointer' : 'default',
+                                }}>
+                                {tplSaving ? 'Saving…' : 'Save Template'}
+                            </button>
+                            <button type="button" onClick={() => void saveTemplateFromEditor(true)} disabled={!canNext}
+                                style={{
+                                    padding: '7px 16px', borderRadius: '6px', border: 'none',
+                                    background: canNext ? '#1B3A4B' : '#E5E7EB', color: canNext ? '#fff' : '#9CA3AF',
+                                    fontSize: '13px', fontWeight: 600, cursor: canNext ? 'pointer' : 'default',
+                                }}>
+                                {tplSaving ? 'Saving…' : 'Save & Create Document →'}
+                            </button>
+                        </>
+                    )}
+                    {viewMode === 'confirm' && (
                         <button type="button" onClick={handleCreate} disabled={!canNext}
                             style={{
                                 padding: '7px 16px', borderRadius: '6px', border: 'none',
@@ -661,9 +1029,10 @@ function RadioDot({ selected, color }: { selected: boolean; color: string }) {
     );
 }
 
-function TreeTemplateRow({ id, title, standard, badge, color, selected, onSelect }: {
+function TreeTemplateRow({ id, title, standard, badge, color, selected, onSelect, onCopyToProject, copyDisabled }: {
     id: string; title: string; standard?: string; badge: 'Project' | 'MEMO';
     color: string; selected: boolean; onSelect: (advance: boolean) => void;
+    onCopyToProject?: () => void; copyDisabled?: boolean;
 }) {
     return (
         <ExplorerTreeRow
@@ -693,6 +1062,27 @@ function TreeTemplateRow({ id, title, standard, badge, color, selected, onSelect
                     </span>
                 </span>
             )}
+            tools={onCopyToProject ? (
+                <button
+                    type="button"
+                    className={selected ? 'ex-row-keep' : undefined}
+                    aria-label={`Copy ${title} as project template`}
+                    title={copyDisabled ? 'Connect dev server to create project templates' : 'Copy and customize as a reusable project template in dhf/templates/'}
+                    disabled={copyDisabled}
+                    onClick={e => {
+                        e.stopPropagation();
+                        if (!copyDisabled) onCopyToProject();
+                    }}
+                    style={{
+                        padding: '2px 7px', borderRadius: '4px', border: '1px solid #D1D5DB',
+                        background: '#fff', color: '#1B3A4B', fontSize: '10px', fontWeight: 600,
+                        cursor: copyDisabled ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap',
+                        opacity: copyDisabled ? 0.5 : 1,
+                    }}
+                >
+                    Copy to project
+                </button>
+            ) : undefined}
         />
     );
 }

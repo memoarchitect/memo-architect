@@ -7,7 +7,7 @@
 // captured from the live canvas) or, when it could not be drawn, a note naming it.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { DhfBlock, DhfCell, DhfDocument, DhfDocumentSection, DhfInline, DhfRow } from '@memoarchitect/tools/browser';
+import type { DhfBlock, DhfCell, DhfDocument, DhfDocumentSection, DhfInline, DhfLogoImage, DhfRow } from '@memoarchitect/tools/browser';
 import { parseEmbedSpec } from './document-renderer';
 
 /** A view drawn for the document: its PNG, and the pixel size of that PNG. */
@@ -26,6 +26,10 @@ export interface DocumentMeta {
     phase?: string;
     authors?: string[];
     approvers?: { name: string; role: string; date?: string }[];
+    headerText?: string;
+    footerText?: string;
+    logo?: DhfLogoImage;
+    compactLogo?: DhfLogoImage;
 }
 
 type Style = { bold?: boolean; italic?: boolean; code?: boolean };
@@ -152,6 +156,10 @@ export function htmlToDhfDocument(html: string, meta: DocumentMeta, views: Reado
         frontmatter: {
             documentId: meta.id, title: meta.title, project: meta.project, organization: meta.organization, version: meta.version,
             phase: meta.phase, authors: meta.authors, approvers: meta.approvers, generatedAt: new Date().toISOString(),
+            ...(meta.headerText ? { headerText: meta.headerText } : {}),
+            ...(meta.footerText ? { footerText: meta.footerText } : {}),
+            ...(meta.logo ? { logo: meta.logo } : {}),
+            ...(meta.compactLogo ? { compactLogo: meta.compactLogo } : {}),
         },
         sections,
         status: 'complete', totalElements: 0, totalGaps: 0,

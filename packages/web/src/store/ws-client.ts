@@ -682,6 +682,13 @@ function handleMessage(msg: ExtendedServerMessage): void {
                 store.resolveLlmRequest(msg.payload.requestId, { path: msg.payload.path });
             }
             break;
+        case 'dhf:asset:save:result':
+            if (msg.payload.error) {
+                store.rejectLlmRequest(msg.payload.requestId, msg.payload.error);
+            } else {
+                store.resolveLlmRequest(msg.payload.requestId, { url: msg.payload.url });
+            }
+            break;
     }
 }
 
@@ -762,8 +769,32 @@ export function sendDhfTemplateRead(requestId: string, path: string): void {
 }
 
 /** Add a reusable project template under dhf/templates. */
-export function sendDhfTemplateSave(requestId: string, title: string, content: string, category?: string): void {
-    sendRaw({ type: 'dhf:template:save', payload: { requestId, title, content, ...(category ? { category } : {}) } });
+export function sendDhfTemplateSave(
+    requestId: string,
+    title: string,
+    content: string,
+    category?: string,
+    standard?: string,
+    extras?: { header?: string; footer?: string; logo?: string },
+): void {
+    sendRaw({
+        type: 'dhf:template:save',
+        payload: {
+            requestId,
+            title,
+            content,
+            ...(category ? { category } : {}),
+            ...(standard !== undefined ? { standard } : {}),
+            ...(extras?.header ? { header: extras.header } : {}),
+            ...(extras?.footer ? { footer: extras.footer } : {}),
+            ...(extras?.logo ? { logo: extras.logo } : {}),
+        },
+    });
+}
+
+/** Upload a branding image asset into assets/branding/. */
+export function sendDhfAssetSave(requestId: string, filename: string, base64: string): void {
+    sendRaw({ type: 'dhf:asset:save', payload: { requestId, filename, base64 } });
 }
 
 export type { DhfRepoTemplateInfo };

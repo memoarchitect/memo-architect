@@ -30,6 +30,8 @@
 import { columnCell, columnLabel, parseColumns } from './query-columns';
 import { interfacesDocument, interfacesLayout, parseInterfacesDirective, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@memoarchitect/tools/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
+import { effectiveProductName, resolveDocumentSystem } from './document-chrome';
+import { extractFrontmatterScalar } from './template-utils';
 
 export interface RenderOptions {
     /** Replace {{toc}} with a generated table of contents (export) instead of a placeholder (preview) */
@@ -176,6 +178,7 @@ function generateToc(md: string): string {
 
 function resolveDirectives(
     content: string,
+    rawSource: string,
     model: MemoModelDTO | null,
     settings: DhfSettings,
     doc: DhfDoc,
@@ -192,18 +195,51 @@ function resolveDirectives(
         `<span class="directive-placeholder">[Snippet: ${escapeHtml(path)} — rendered on export]</span>`
     );
 
-    // {{project.*}} — value if set, red error badge if missing
+    // {{logo}} / {{compactLogo}} — inline branding logo image
+    const fmLogo = extractFrontmatterScalar(rawSource, 'logo');
+    const fmCompact = extractFrontmatterScalar(rawSource, 'compact_logo') ?? extractFrontmatterScalar(rawSource, 'compactLogo');
+    const resolvedLogo = fmLogo && fmLogo.toLowerCase() !== 'false' && fmLogo.toLowerCase() !== 'none'
+        ? fmLogo
+        : (fmLogo ? '' : settings.logoUrl);
+    const resolvedCompact = fmCompact && fmCompact.toLowerCase() !== 'false' && fmCompact.toLowerCase() !== 'none'
+        ? fmCompact
+        : (fmCompact ? '' : settings.compactLogoUrl || resolvedLogo);
+    content = content.replace(/\{\{(logo|compactLogo)\}\}/g, (_m, which: string) => {
+        const src = which === 'compactLogo' ? (resolvedCompact || resolvedLogo) : (resolvedLogo || resolvedCompact);
+        if (!src || !src.trim()) return '<span class="directive-placeholder">[No logo configured]</span>';
+        return `<img class="memo-doc-inline-logo" src="${escapeHtml(src.trim())}" alt="Logo">`;
+    });
+
+    // {{project.*}} — frontmatter overrides → system-aware product → global settings
+    const fmCompany = extractFrontmatterScalar(rawSource, 'company');
+    const fmDeviceType = extractFrontmatterScalar(rawSource, 'device_type') ?? extractFrontmatterScalar(rawSource, 'deviceType');
+    const fmVersion = extractFrontmatterScalar(rawSource, 'version');
+    const fmPhase = extractFrontmatterScalar(rawSource, 'phase');
     const projectMap: Record<string, string> = {
-        company: settings.company,
-        product: settings.product,
-        device_type: settings.deviceType,
-        version: settings.version,
-        phase: settings.phase,
+        company: fmCompany || settings.company,
+        product: effectiveProductName(doc, model, settings, rawSource),
+        device_type: fmDeviceType || settings.deviceType,
+        version: fmVersion || settings.version,
+        phase: fmPhase || settings.phase,
     };
     content = content.replace(/\{\{project\.([^}]+)\}\}/g, (_m, key: string) => {
         const val = projectMap[key];
         if (val && val.trim()) return escapeHtml(val);
         return `<span class="directive-error">⚠ {{project.${escapeHtml(key)}}} — not set</span>`;
+    });
+
+    // {{system.*}} — resolved from doc.systemId in the live model
+    const sys = resolveDocumentSystem(doc, model);
+    content = content.replace(/\{\{system\.([^}]+)\}\}/g, (_m, key: string) => {
+        const cleanKey = key.trim();
+        let val: string | undefined;
+        if (cleanKey === 'name') val = sys?.name || projectMap.product;
+        else if (cleanKey === 'id') val = sys?.id;
+        else if (cleanKey === 'shortId' || cleanKey === 'short_id') val = sys?.shortId;
+        else if (cleanKey === 'doc') val = sys?.doc;
+        else val = sys?.attributes?.[cleanKey];
+        if (val && val.trim()) return escapeHtml(val);
+        return `<span class="directive-error">⚠ {{system.${escapeHtml(cleanKey)}}} — ${sys ? 'not set' : 'no system selected'}</span>`;
     });
 
     // {{model.*}} — live model facts, inline in prose. They re-render with the
@@ -515,6 +551,6 @@ export function renderDhfDocumentHtml(
 ): string {
     // Strip YAML frontmatter
     const body = content.replace(/^---[\s\S]*?---\r?\n/, '');
-    const resolved = resolveDirectives(body, model, settings, doc, opts);
+    const resolved = resolveDirectives(body, content, model, settings, doc, opts);
     return renderMarkdownBody(resolved);
 }

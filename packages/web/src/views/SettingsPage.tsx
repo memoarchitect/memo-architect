@@ -22,6 +22,7 @@ import { EXPLORER_MODES, groupableAttributes } from '../lib/explorer-modes';
 import { experimentalGrantedByCli, FEATURE_FLAGS, isFeatureEnabled } from '../config/feature-flags';
 import { COLOR, FONT } from '../styles/tokens';
 import { useSidePanel } from '../components/side-panel';
+import { LogoField } from '../dhf/LogoField';
 
 type SectionId = 'model' | 'rules' | 'methodology' | 'explorer' | 'features' | 'compiler' | 'documents' | 'assistant' | 'integrations';
 
@@ -203,7 +204,7 @@ function DocumentsSection() {
                     These values fill the {'{{project.*}}'} tokens in every template and the AI drafting context.
                 </p>
                 <Row title="Company" hint="The manufacturer named on documents.">{text('company', 'Acme Medical Devices Inc.')}</Row>
-                <Row title="Product" hint="The product or device name.">{text('product', 'InfuSafe IV Pump')}</Row>
+                <Row title="Program / Default product" hint="Model-wide default; system-scoped documents automatically use their SysML System name for {{project.product}} and {{system.name}}.">{text('product', 'Program or default device name')}</Row>
                 <Row title="Device type" hint="Its class or kind.">{text('deviceType', 'Class II active implantable')}</Row>
                 <Row title="Document version" hint="The version stamped on documents.">{text('version', '1.0.0')}</Row>
                 <Row title="Development phase" hint="Where the product is in its lifecycle.">
@@ -214,8 +215,16 @@ function DocumentsSection() {
                 <Row title="Document ID prefix" hint={`Used in document ids, for example ${settings.documentNumberingPrefix || 'DOC'}-RMP-001.`}>{text('documentNumberingPrefix', 'DOC', true)}</Row>
             </Group>
             <Group title="Branding">
-                <Row title="Logo" hint="Shown on cover pages and report headers. A URL or a data URI.">{text('logoUrl', 'https://…')}</Row>
-                <Row title="Compact logo" hint="Shown in page headers. Falls back to the logo when empty.">{text('compactLogoUrl', 'https://…')}</Row>
+                <Row title="Logo" hint="Shown in document headers and Word cover pages. Upload to assets/branding/ or enter a URL.">
+                    <div style={{ minWidth: 320 }}>
+                        <LogoField ariaLabel="Logo" value={settings.logoUrl} onChange={v => update({ logoUrl: v })} previewMaxHeight={40} />
+                    </div>
+                </Row>
+                <Row title="Compact logo" hint="Shown in running page headers. Falls back to the logo when empty.">
+                    <div style={{ minWidth: 320 }}>
+                        <LogoField ariaLabel="Compact logo" value={settings.compactLogoUrl} onChange={v => update({ compactLogoUrl: v })} previewMaxHeight={28} />
+                    </div>
+                </Row>
                 <Row title="Primary colour" hint="Headings, table headers and badges in exported documents.">
                     <input type="color" aria-label="Primary colour" value={settings.primaryColor || '#1B3A4B'} onChange={e => update({ primaryColor: e.target.value })}
                         style={{ width: 40, height: 36, padding: 2, border: `1px solid ${COLOR.border}`, borderRadius: 8, marginRight: 8, cursor: 'pointer' }} />
@@ -227,8 +236,8 @@ function DocumentsSection() {
                 <Row title="Compact mode" hint="Tighter line spacing and smaller headings, useful for regulatory submissions.">
                     <Switch label="Compact mode" checked={settings.compactMode} onChange={on => update({ compactMode: on })} />
                 </Row>
-                <Row title="Page header" hint="Tokens: {{id}} {{title}} {{project.product}} {{project.version}} {{date}}">{text('headerTemplate', undefined, true)}</Row>
-                <Row title="Page footer" hint="The same tokens, plus {{page}} and {{pages}}.">{text('footerTemplate', undefined, true)}</Row>
+                <Row title="Page header" hint="Tokens: {{logo}} {{system.name}} {{id}} {{title}} {{project.product}} {{project.version}} {{date}}. Templates can override with header: frontmatter.">{text('headerTemplate', undefined, true)}</Row>
+                <Row title="Page footer" hint="The same tokens, plus {{page}} and {{pages}}. Templates can override with footer: frontmatter.">{text('footerTemplate', undefined, true)}</Row>
             </Group>
         </>
     );
