@@ -11,9 +11,9 @@ import type { MemoModelDTO } from '@memoarchitect/tools/browser';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { captureSvgDataUrl, rasterize } from '../diagram/export-diagram';
 import { settled } from '../diagram/headless-render';
-import { resolveDiagramRef } from '../diagram/resolve-diagram-ref';
 import { useModelStore } from '../store/model-store';
 import type { DrawnView } from './html-to-ir';
+import { resolveDiagramRef } from '@memoarchitect/tools/browser';
 
 const HOST_WIDTH = 1400;
 const HOST_HEIGHT = 900;

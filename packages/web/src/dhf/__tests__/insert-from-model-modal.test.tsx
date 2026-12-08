@@ -31,6 +31,23 @@ const SAMPLE_MODEL = {
             doc: 'Delivers fluid',
             attributes: {},
         },
+        'arch::Valve': {
+            id: 'arch::Valve',
+            name: 'Valve',
+            kind: 'LogicalComponent',
+            construct: 'part',
+            layer: 'logical',
+            attributes: {},
+        },
+        'arch::Valve::fluidIn': {
+            id: 'arch::Valve::fluidIn',
+            name: 'fluidIn',
+            kind: 'LogicalPort',
+            construct: 'port',
+            layer: 'logical',
+            owner: 'arch::Valve',
+            attributes: {},
+        },
         'arch::PumpUnit::fluidOut': {
             id: 'arch::PumpUnit::fluidOut',
             name: 'fluidOut',
@@ -74,6 +91,16 @@ const SAMPLE_MODEL = {
         },
     ],
 } as unknown as MemoModelDTO;
+
+/** Type into a React-controlled input. */
+function typeInto(label: string, value: string) {
+    const input = container.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    act(() => {
+        setter.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+}
 
 function buttonByText(text: string): HTMLButtonElement {
     const found = [...container.querySelectorAll('button')].find(b => b.textContent?.includes(text));
@@ -150,5 +177,30 @@ describe('InsertFromModelModal', () => {
 
         act(() => { buttonByText('Insert').click(); });
         expect(onInsert).toHaveBeenCalledWith(expect.stringContaining('sections: overview, ports'));
+    });
+
+    it('inserts the diagram the filtered list shows, not one the filter hid', () => {
+        const onInsert = vi.fn();
+        act(() => {
+            root.render(<InsertFromModelModal model={SAMPLE_MODEL} initialTab="diagram" onInsert={onInsert} onClose={vi.fn()} />);
+        });
+        // The first diagram by name (Pump Context View) starts selected; the filter leaves only the other.
+        typeInto('Filter diagrams', 'internal');
+        expect(container.textContent).not.toContain('Pump Context View');
+        expect(container.textContent).toContain('ref: INT-1');
+        act(() => { buttonByText('Insert').click(); });
+        expect(onInsert).toHaveBeenCalledWith(expect.stringContaining('ref: INT-1'));
+    });
+
+    it('inserts the part the filtered dropdown shows, not one the filter hid', () => {
+        const onInsert = vi.fn();
+        act(() => {
+            root.render(<InsertFromModelModal model={SAMPLE_MODEL} initialTab="interface" onInsert={onInsert} onClose={vi.fn()} />);
+        });
+        expect(container.textContent).toContain('of: arch::PumpUnit');
+        typeInto('Filter parts', 'valve');
+        expect(container.textContent).toContain('of: arch::Valve');
+        act(() => { buttonByText('Insert').click(); });
+        expect(onInsert).toHaveBeenCalledWith(expect.stringContaining('of: arch::Valve'));
     });
 });

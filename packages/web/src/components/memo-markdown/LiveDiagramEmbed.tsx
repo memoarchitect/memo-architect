@@ -13,7 +13,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { MemoModelDTO } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../../store/model-store';
 import { DiagramEmbedContext } from '../../diagram/diagram-embed-context';
-import { resolveDiagramRef } from '../../diagram/resolve-diagram-ref';
+import { resolveDiagramRef } from '@memoarchitect/tools/browser';
 
 // The ReactFlow canvas directly, not DiagramSurface: it is the renderer with a
 // read-only mode, and a page is not the place to choose a rendering engine.
@@ -75,7 +75,7 @@ export function LiveDiagramEmbed({ diagramRef, model, options }: {
         setActiveView({ type: 'diagram', diagramId: diagram.id });
     };
 
-    const hideCaption = options.caption === 'false' || options.frameless === 'true';
+    const hideCaption = options.caption === 'false';
 
     return (
         <figure data-testid="diagram-embed" data-diagram-id={diagram.id} style={{

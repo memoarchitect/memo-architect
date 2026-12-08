@@ -33,6 +33,7 @@ import { DocumentExportButton } from '../components/DocumentExportButton';
 import { MemoBrandMark } from '../components/MemoBrandMark';
 import { SaveAsTemplateModal } from '../dhf/SaveAsTemplateModal';
 import { InsertFromModelModal } from '../dhf/InsertFromModelModal';
+import { insertMarkdownBlock } from '../dhf/template-utils';
 import { renderDocumentFooterHtml, renderDocumentHeaderHtml, resolveDocumentChrome } from '../dhf/document-chrome';
 import { kindParents } from '../analysis/kind-hierarchy';
 import { isSystemKind } from '../lib/system-grouping';
@@ -146,25 +147,16 @@ export function DhfWorkbench() {
 
     const insertMarkdown = useCallback((markdown: string) => {
         const currentDocId = activeView.type === 'dhf-document' ? activeView.docId : null;
-        if (!currentDocId) return;
-        const insertion = `\n\n${markdown}\n\n`;
+        const currentDoc = currentDocId ? dhfDocuments.find(d => d.id === currentDocId) : null;
+        if (!currentDoc) return;
         const el = editorRef.current;
+        const { value, caret } = insertMarkdownBlock(el ? el.value : currentDoc.content, markdown, el);
+        updateDhfDocumentContent(currentDoc.id, value);
         if (el) {
-            const start = el.selectionStart;
-            const end = el.selectionEnd;
-            const newValue = el.value.slice(0, start) + insertion + el.value.slice(end);
-            updateDhfDocumentContent(currentDocId, newValue);
             requestAnimationFrame(() => {
                 el.focus();
-                const pos = start + insertion.length;
-                el.setSelectionRange(pos, pos);
+                el.setSelectionRange(caret, caret);
             });
-            return;
-        }
-        const currentDoc = dhfDocuments.find(d => d.id === currentDocId);
-        if (currentDoc) {
-            const base = currentDoc.content.replace(/\s+$/, '');
-            updateDhfDocumentContent(currentDocId, `${base}${insertion}`);
         }
     }, [activeView, dhfDocuments, updateDhfDocumentContent]);
 

@@ -14,10 +14,14 @@ import {
     interfacesDirectiveText,
     interfacesQueryBlock,
     portTypesOfPart,
+    diagramDescription,
+    diagramDirectiveText,
+    diagramQueryBlock,
+    DIAGRAM_DEFAULT_HEIGHT,
+    type DiagramInclude,
     type InterfacesSection,
     type MemoModelDTO,
 } from '@memoarchitect/tools/browser';
-import { diagramDescription, diagramDirectiveText, diagramQueryBlock, type DiagramIncludeMode } from './diagram-embed-meta';
 
 type PickerTab = 'diagram' | 'interface';
 type DiagramPreset = 'diagram-only' | 'diagram-caption' | 'diagram-both' | 'description-only' | 'diagram-full';
@@ -26,7 +30,7 @@ const DIAGRAM_PRESETS: Array<{
     id: DiagramPreset;
     label: string;
     hint: string;
-    include: DiagramIncludeMode;
+    include: DiagramInclude;
     caption: boolean;
 }> = [
     { id: 'diagram-only', label: 'Diagram only', hint: 'Canvas/image without title bar or description', include: 'diagram', caption: false },
@@ -86,24 +90,27 @@ export function InsertFromModelModal({ model, initialTab = 'diagram', onInsert, 
     }, [diagrams, diagramQuery, model]);
 
     const [selectedDiagramId, setSelectedDiagramId] = useState<string>(() => diagrams[0]?.id ?? '');
+    // What Insert writes is always a diagram the list shows: the one clicked while the
+    // filter keeps it, else the first the filter leaves.
     const activeDiagram = useMemo(
-        () => diagrams.find(d => d.id === selectedDiagramId) ?? filteredDiagrams[0] ?? null,
-        [diagrams, filteredDiagrams, selectedDiagramId],
+        () => filteredDiagrams.find(d => d.id === selectedDiagramId) ?? filteredDiagrams[0] ?? null,
+        [filteredDiagrams, selectedDiagramId],
     );
     const [diagramPreset, setDiagramPreset] = useState<DiagramPreset>('diagram-caption');
-    const [diagramHeight, setDiagramHeight] = useState('480');
+    const [diagramHeight, setDiagramHeight] = useState(String(DIAGRAM_DEFAULT_HEIGHT));
 
     const diagramSnippet = useMemo(() => {
         if (!activeDiagram) return '';
         const preset = DIAGRAM_PRESETS.find(p => p.id === diagramPreset) ?? DIAGRAM_PRESETS[1];
         const parsedHeight = Number(diagramHeight);
         const ref = activeDiagram.shortId || activeDiagram.id;
-        const opts = {
+        const embed = {
+            ref,
             include: preset.include,
             caption: preset.caption,
-            height: Number.isFinite(parsedHeight) && parsedHeight > 0 ? parsedHeight : undefined,
+            ...(Number.isFinite(parsedHeight) && parsedHeight > 0 ? { height: parsedHeight } : {}),
         };
-        return syntax === 'query' ? diagramQueryBlock(ref, opts) : diagramDirectiveText(ref, opts);
+        return syntax === 'query' ? diagramQueryBlock(embed) : diagramDirectiveText(embed);
     }, [activeDiagram, diagramPreset, diagramHeight, syntax]);
 
     // ── Interface tab state ──
@@ -125,9 +132,10 @@ export function InsertFromModelModal({ model, initialTab = 'diagram', onInsert, 
     }, [parts, partFilter]);
 
     const [ofPartId, setOfPartId] = useState<string>(() => parts[0]?.id ?? '');
+    // As with diagrams: the part Insert writes is always one the dropdown shows.
     const effectiveOfPartId = useMemo(
-        () => (parts.some(p => p.id === ofPartId) ? ofPartId : (filteredParts[0]?.id ?? parts[0]?.id ?? '')),
-        [parts, filteredParts, ofPartId],
+        () => (filteredParts.some(p => p.id === ofPartId) ? ofPartId : (filteredParts[0]?.id ?? '')),
+        [filteredParts, ofPartId],
     );
     const [withPartId, setWithPartId] = useState<string>('');
     const [portType, setPortType] = useState<string>('');
@@ -147,8 +155,9 @@ export function InsertFromModelModal({ model, initialTab = 'diagram', onInsert, 
         if (!effectiveOfPartId) return '';
         const query = {
             of: effectiveOfPartId,
-            ...(withPartId ? { with: withPartId } : {}),
-            ...(portType ? { ports: portType } : {}),
+            // A filter can move the part under these choices; keep only those that still apply to it.
+            ...(withPartId && withPartId !== effectiveOfPartId ? { with: withPartId } : {}),
+            ...(portType && availablePortTypes.some(pt => pt.name === portType) ? { ports: portType } : {}),
         };
         if (syntax === 'inline' && orderedSections.length === INTERFACES_SECTIONS.length) {
             return interfacesDirectiveText(query);
@@ -157,7 +166,7 @@ export function InsertFromModelModal({ model, initialTab = 'diagram', onInsert, 
             query,
             orderedSections.length === INTERFACES_SECTIONS.length ? {} : { sections: orderedSections },
         );
-    }, [effectiveOfPartId, withPartId, portType, orderedSections, syntax]);
+    }, [effectiveOfPartId, withPartId, portType, availablePortTypes, orderedSections, syntax]);
 
     function toggleSection(sec: InterfacesSection) {
         setSections(prev => {

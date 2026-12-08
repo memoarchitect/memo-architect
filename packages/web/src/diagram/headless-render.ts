@@ -13,7 +13,7 @@
 import type { DiagramLayout } from '@memoarchitect/tools/browser';
 import { useModelStore } from '../store/model-store';
 import { captureSvgDataUrl, rasterize } from './export-diagram';
-import { resolveDiagramRef } from './resolve-diagram-ref';
+import { resolveDiagramRef } from '@memoarchitect/tools/browser';
 
 export type HeadlessDiagram =
     | { ok: true; svg: string; /** The same picture as PNG, base64: what a Word file can hold. */ png: string; width: number; height: number; diagramId: string }

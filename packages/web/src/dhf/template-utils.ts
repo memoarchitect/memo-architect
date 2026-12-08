@@ -28,3 +28,23 @@ export function extractFrontmatterScalar(md: string, key: string): string | unde
     if (!line) return undefined;
     return line[1].trim().replace(/^["']|["']$/g, '') || undefined;
 }
+
+/**
+ * Put a block of Markdown into a text area's value at its cursor (replacing any
+ * selection), set off by blank lines; with no text area, after the last line.
+ * Returns the new value and where the cursor goes, just after the block.
+ */
+export function insertMarkdownBlock(
+    value: string,
+    markdown: string,
+    el: Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd'> | null,
+): { value: string; caret: number } {
+    const block = `\n\n${markdown}\n\n`;
+    if (!el) {
+        const base = value.replace(/\s+$/, '');
+        const next = base ? `${base}${block}` : `${markdown}\n`;
+        return { value: next, caret: next.length };
+    }
+    const { selectionStart: start, selectionEnd: end } = el;
+    return { value: value.slice(0, start) + block + value.slice(end), caret: start + block.length };
+}

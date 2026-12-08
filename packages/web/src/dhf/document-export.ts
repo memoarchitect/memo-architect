@@ -12,13 +12,12 @@
 
 import type { DhfLogoImage, MemoModelDTO } from '@memoarchitect/tools/browser';
 import type { DhfDoc, DhfSettings } from '../store/model-store';
-import { docxToBlob } from '@memoarchitect/tools/browser';
+import { docxToBlob, resolveDiagramRef } from '@memoarchitect/tools/browser';
 import { captureViews } from './capture-views';
 import { htmlToDhfDocument } from './html-to-ir';
 import { EMBED_MARKER_RE, parseEmbedSpec, renderDhfDocumentHtml } from './document-renderer';
 import { effectiveProductName, renderDocumentFooterHtml, renderDocumentHeaderHtml, resolveDocumentChrome } from './document-chrome';
 import { documentThemeCss } from './document-theme';
-import { resolveDiagramRef } from '../diagram/resolve-diagram-ref';
 
 const PAGE_CSS = `
 body{margin:0;padding:40px;background:#fff}
@@ -51,7 +50,7 @@ async function bodyWithViews(doc: DhfDoc, model: MemoModelDTO | null, settings: 
         if (spec.kind === 'widget') return `<p><em>[Widget: ${escapeAttr(spec.ref)} \u2014 live in MEMO Architect]</em></p>`;
         const drawn = views.get(spec.ref);
         const diagram = resolveDiagramRef(model, spec.ref);
-        const hideCaption = spec.options.caption === 'false' || spec.options.frameless === 'true';
+        const hideCaption = spec.options.caption === 'false';
         const captionHtml = !hideCaption && diagram?.name
             ? `<figcaption>${escapeAttr(diagram.name)}</figcaption>`
             : '';

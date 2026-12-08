@@ -23,7 +23,7 @@ import {
 } from './dhf-groups';
 import type { WizardCategory } from './dhf-groups';
 import { getBuiltInTemplate } from './built-in-templates';
-import { extractFrontmatterScalar, slugifyTemplatePath, stripFrontmatterBlock } from './template-utils';
+import { extractFrontmatterScalar, insertMarkdownBlock, slugifyTemplatePath, stripFrontmatterBlock } from './template-utils';
 import { kindParents } from '../analysis/kind-hierarchy';
 import { isSystemKind } from '../lib/system-grouping';
 import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
@@ -158,6 +158,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
     const [tplSaving, setTplSaving] = useState(false);
     const [tplError, setTplError] = useState<string | null>(null);
     const [tplInsertTab, setTplInsertTab] = useState<'diagram' | 'interface' | null>(null);
+    const tplBodyRef = useRef<HTMLTextAreaElement>(null);
 
     // A DHF is per-device, and a system-of-systems project has several devices
     // in it. Project-wide is the default because most documents are, and it is
@@ -844,6 +845,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                                 )}
                             </div>
                             <textarea
+                                ref={tplBodyRef}
                                 aria-label="Template Markdown"
                                 value={tplBody}
                                 onChange={e => setTplBody(e.target.value)}
@@ -1031,11 +1033,16 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                     model={model}
                     initialTab={tplInsertTab}
                     onInsert={md => {
-                        setTplBody(prev => {
-                            const base = prev.replace(/\s+$/, '');
-                            return base ? `${base}\n\n${md}\n` : `${md}\n`;
-                        });
+                        const el = tplBodyRef.current;
+                        const { value, caret } = insertMarkdownBlock(tplBody, md, el);
+                        setTplBody(value);
                         setTplInsertTab(null);
+                        if (el) {
+                            requestAnimationFrame(() => {
+                                el.focus();
+                                el.setSelectionRange(caret, caret);
+                            });
+                        }
                     }}
                     onClose={() => setTplInsertTab(null)}
                 />

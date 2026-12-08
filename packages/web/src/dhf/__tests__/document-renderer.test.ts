@@ -198,10 +198,18 @@ describe('embeds', () => {
 
     it('escapes a hostile reference inside the marker', async () => {
         const { renderDashboardHtml, EMBED_MARKER_RE, parseEmbedSpec } = await import('../document-renderer');
-        const html = renderDashboardHtml('{{diagram:"><img src=x onerror=alert(1)>}}', null, settings());
-        expect(html).not.toContain('<img');
+        const html = renderDashboardHtml('{{diagram:"><script>x</script>}}', null, settings());
+        expect(html).not.toContain('<script>');
         const [, spec] = html.split(new RegExp(EMBED_MARKER_RE, 'g'));
-        expect(parseEmbedSpec(spec)?.ref).toContain('<img');
+        expect(parseEmbedSpec(spec)?.ref).toContain('<script>');
+    });
+
+    it('rejects options a diagram does not take, escaping them in the error', () => {
+        const html = renderDhfDocumentHtml('{{diagram:"><img src=x onerror=alert(1)>}}', null, settings(), doc());
+        expect(html).not.toContain('<img');
+        expect(html).not.toContain('memo-doc-embed');
+        expect(html).toContain('directive-error');
+        expect(html).toContain('`src=` does not apply to a diagram');
     });
 
     it('renders embeds as reference notes on export', () => {
@@ -325,13 +333,13 @@ describe('diagram include modes', () => {
 
     it('renders diagram + description with include=both', () => {
         const html = renderDhfDocumentHtml('{{diagram:INT-1 include=both}}', diagramModel, settings(), doc());
-        expect(html).toContain('data-embed="diagram:INT-1 include=both"');
+        expect(html).toContain('data-embed="diagram:INT-1"');
         expect(html).toContain('Shows internal fluid and signal connections between PumpPart and SensorPart.');
     });
 
     it('renders diagram + description + exposed elements table with include=full', () => {
         const html = renderDhfDocumentHtml('{{diagram:INT-1 include=full}}', diagramModel, settings(), doc());
-        expect(html).toContain('data-embed="diagram:INT-1 include=full"');
+        expect(html).toContain('data-embed="diagram:INT-1"');
         expect(html).toContain('Shows internal fluid and signal connections');
         expect(html).toContain('<th>Element</th><th>Kind</th><th>Description</th>');
         expect(html).toContain('<td>PumpPart</td><td>Part</td><td>Main pump assembly</td>');
@@ -369,7 +377,38 @@ describe('diagram include modes', () => {
         expect(full).toContain('data-embed="diagram:INT-1"');
         expect(full).toContain('<td>PumpPart</td><td>Part</td><td>Main pump assembly</td>');
 
-        expect(block([])).toContain('write `ref:` with a diagram id or name');
-        expect(block(['ref: INT-1', 'include: bogus'])).toContain('unknown include');
+        expect(block([])).toContain('`select: diagram` needs `ref:`');
+        expect(block(['ref: INT-1', 'include: bogus'])).toContain('unknown `include: bogus`');
+        expect(block(['ref: INT-1', 'where: a == b'])).toContain('`where:` does not apply to `select: diagram`');
+        expect(block(['ref: INT-1', 'caption: nope'])).toContain('`caption:` must be true or false');
+        expect(block(['ref: VIEW-MISSING', 'include: both'])).toContain('diagram "VIEW-MISSING" not found');
+    });
+
+    it('checks {{diagram:…}} options as strictly as the memo-query block', () => {
+        const render = (md: string) => renderDhfDocumentHtml(md, diagramModel, settings(), doc());
+        expect(render('{{diagram:INT-1 include=bogus}}')).toContain('unknown `include=bogus`');
+        expect(render('{{diagram:INT-1 caption=nope}}')).toContain('`caption=` must be true or false');
+        expect(render('{{diagram:INT-1 height=-4}}')).toContain('`height=` must be a positive number');
+        // Only include, caption and height are options.
+        expect(render('{{diagram:INT-1 description=true}}')).toContain('`description=` does not apply to a diagram');
+        expect(render('{{diagram:INT-1 frameless=true}}')).toContain('`frameless=` does not apply to a diagram');
+        expect(render('{{diagram:VIEW-MISSING include=description}}')).toContain('not found');
+    });
+
+    it('lists a description heading in the TOC from either spelling', () => {
+        const toc = (body: string) => renderDhfDocumentHtml(`{{toc}}\n\n${body}`, diagramModel, settings(), doc(), { resolveToc: true })
+            .split('</h2>')[1]?.split('<h4>')[0] ?? '';
+        expect(toc('{{diagram:INT-1 include=description}}')).toContain('Pump Internal Connections');
+        expect(toc('```memo-query\nselect: diagram\nref: INT-1\ninclude: description\n```')).toContain('Pump Internal Connections');
+    });
+
+    it('writes a description as Markdown, as the command line does', () => {
+        const model = {
+            ...diagramModel,
+            diagrams: [{ ...(diagramModel.diagrams ?? [])[0], description: 'First **bold** part.\n\nSecond paragraph.' }],
+        } as MemoModelDTO;
+        const html = renderDhfDocumentHtml('{{diagram:INT-1 include=description}}', model, settings(), doc());
+        expect(html).toContain('<p>First <strong>bold</strong> part.</p>');
+        expect(html).toContain('<p>Second paragraph.</p>');
     });
 });
