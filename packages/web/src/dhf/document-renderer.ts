@@ -283,9 +283,13 @@ function resolveDirectives(
             : opts.diagrams === 'note'
                 ? `<p><strong>[Diagram: ${escapeHtml(diagram?.name || embed.ref)}]</strong> <em>— view in MEMO Architect</em></p>`
                 : embedMarker('diagram', diagramMarkerBody(embed));
-        if (embed.include === 'diagram') return `\n\n${picture}\n\n`;
-        if (!model) return `\n\n${[picture, '<span class="directive-placeholder">…</span>'].filter(Boolean).join('\n\n')}\n\n`;
+        // Until the model loads, the picture stands (it loads itself) and the words wait.
+        if (!model) {
+            if (embed.include === 'diagram') return `\n\n${picture}\n\n`;
+            return `\n\n${[picture, '<span class="directive-placeholder">…</span>'].filter(Boolean).join('\n\n')}\n\n`;
+        }
         if (!diagram) return `<span class="directive-error">⚠ ${syntax} — diagram "${escapeHtml(embed.ref)}" not found</span>`;
+        if (embed.include === 'diagram') return `\n\n${picture}\n\n`;
         return `\n\n${[picture, diagramTextMarkdown(model, diagram, embed)].filter(Boolean).join('\n\n')}\n\n`;
     };
 

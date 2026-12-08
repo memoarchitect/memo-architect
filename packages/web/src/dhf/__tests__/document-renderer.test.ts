@@ -395,6 +395,15 @@ describe('diagram include modes', () => {
         expect(render('{{diagram:VIEW-MISSING include=description}}')).toContain('not found');
     });
 
+    it('reports a view the model does not have in every include mode, the default included', () => {
+        const render = (md: string, model: MemoModelDTO | null = diagramModel) => renderDhfDocumentHtml(md, model, settings(), doc());
+        expect(render('{{diagram:VIEW-MISSING}}')).toContain('diagram "VIEW-MISSING" not found');
+        expect(render('{{diagram:VIEW-MISSING}}')).not.toContain('memo-doc-embed');
+        expect(render('```memo-query\nselect: diagram\nref: VIEW-MISSING\n```')).toContain('diagram "VIEW-MISSING" not found');
+        // Before the model loads nothing can be checked; the live embed waits for it.
+        expect(render('{{diagram:VIEW-MISSING}}', null)).toContain('memo-doc-embed');
+    });
+
     it('lists a description heading in the TOC from either spelling', () => {
         const toc = (body: string) => renderDhfDocumentHtml(`{{toc}}\n\n${body}`, diagramModel, settings(), doc(), { resolveToc: true })
             .split('</h2>')[1]?.split('<h4>')[0] ?? '';
