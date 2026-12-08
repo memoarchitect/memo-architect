@@ -138,59 +138,98 @@ export const DHF_GROUPS: DhfGroup[] = buildGroups();
 /**
  * Build wizard categories combining MEMO categories and any custom categories
  * declared in `dhf/templates/*.md` frontmatter.
+ *
+ * When `showMemoTemplates` is false, only categories that hold at least one
+ * project template are returned (built-in MEMO-only categories are omitted).
  */
 export function buildCategoriesForWizard(
     repoTemplates: readonly DhfRepoTemplateInfo[],
     showMemoTemplates: boolean,
 ): WizardCategory[] {
-    const categories: WizardCategory[] = [];
-    const byLabel = new Map<string, WizardCategory>();
+    const builtInByLabel = new Map<string, DhfGroup>();
+    for (const g of DHF_GROUPS) builtInByLabel.set(g.label.toLowerCase(), g);
 
-    for (const g of DHF_GROUPS) {
-        const entry: WizardCategory = {
-            id: g.id,
-            label: g.label,
-            color: g.color,
-            builtInGroup: g,
-            memoTemplates: showMemoTemplates ? g.templates : [],
-            projectTemplates: [],
-        };
-        categories.push(entry);
-        byLabel.set(g.label.toLowerCase(), entry);
+    const byLabel = new Map<string, WizardCategory>();
+    const builtInCategories: WizardCategory[] = [];
+    const customCategories: WizardCategory[] = [];
+    let uncategorized: WizardCategory | null = null;
+
+    if (showMemoTemplates) {
+        for (const g of DHF_GROUPS) {
+            const entry: WizardCategory = {
+                id: g.id,
+                label: g.label,
+                color: g.color,
+                builtInGroup: g,
+                memoTemplates: g.templates,
+                projectTemplates: [],
+            };
+            builtInCategories.push(entry);
+            byLabel.set(g.label.toLowerCase(), entry);
+        }
     }
 
-    const customCategories: WizardCategory[] = [];
     for (const rt of repoTemplates) {
         const catLabel = rt.category?.trim();
-        if (!catLabel) continue;
+        if (!catLabel) {
+            if (!uncategorized) {
+                uncategorized = {
+                    id: 'uncategorized',
+                    label: 'Uncategorized',
+                    color: OTHER_GROUP_COLOR,
+                    builtInGroup: null,
+                    memoTemplates: [],
+                    projectTemplates: [],
+                };
+            }
+            uncategorized.projectTemplates.push(rt);
+            continue;
+        }
         const key = catLabel.toLowerCase();
         let entry = byLabel.get(key);
         if (!entry) {
-            const id = slugifyCategory(catLabel);
-            entry = {
-                id,
-                label: catLabel,
-                color: colorFor(id),
-                builtInGroup: null,
-                memoTemplates: [],
-                projectTemplates: [],
-            };
+            const builtIn = builtInByLabel.get(key);
+            if (builtIn) {
+                entry = {
+                    id: builtIn.id,
+                    label: builtIn.label,
+                    color: builtIn.color,
+                    builtInGroup: builtIn,
+                    memoTemplates: showMemoTemplates ? builtIn.templates : [],
+                    projectTemplates: [],
+                };
+                builtInCategories.push(entry);
+            } else {
+                const id = slugifyCategory(catLabel);
+                entry = {
+                    id,
+                    label: catLabel,
+                    color: colorFor(id),
+                    builtInGroup: null,
+                    memoTemplates: [],
+                    projectTemplates: [],
+                };
+                customCategories.push(entry);
+            }
             byLabel.set(key, entry);
-            customCategories.push(entry);
         }
         entry.projectTemplates.push(rt);
     }
 
     customCategories.sort((a, b) => a.label.localeCompare(b.label));
-    const combined = [...customCategories, ...categories];
+    builtInCategories.sort((a, b) => {
+        const rankDiff = categoryOrderRank(a.label) - categoryOrderRank(b.label);
+        return rankDiff !== 0 ? rankDiff : a.label.localeCompare(b.label);
+    });
 
-    // When MEMO templates are hidden, surface categories that already hold project templates first.
-    if (!showMemoTemplates) {
-        combined.sort((a, b) => {
-            const hasA = a.projectTemplates.length > 0 ? 0 : 1;
-            const hasB = b.projectTemplates.length > 0 ? 0 : 1;
-            return hasA - hasB;
-        });
+    const combined = [
+        ...customCategories,
+        ...builtInCategories,
+        ...(uncategorized ? [uncategorized] : []),
+    ].filter(c => c.projectTemplates.length > 0 || c.memoTemplates.length > 0);
+
+    for (const cat of combined) {
+        cat.projectTemplates.sort((a, b) => a.title.localeCompare(b.title));
     }
 
     return combined;

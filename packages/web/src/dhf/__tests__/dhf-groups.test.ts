@@ -70,20 +70,26 @@ describe('derived DHF categories', () => {
         expect(prefixFromTitle('Notes')).toBe('NOT');
     });
 
-    it('merges project templates, adds custom categories, and respects showMemoTemplates', () => {
+    it('merges project templates, adds custom/uncategorized categories, and omits empty categories when MEMO templates are hidden', () => {
         const repo = [
             { path: 'dhf/templates/sas.md', title: 'Software Architecture Spec', category: 'Architecture & Design', standard: 'IEC 62304:2006' },
             { path: 'dhf/templates/clinical.md', title: 'Clinical Study Summary', category: 'Clinical Operations' },
+            { path: 'dhf/templates/notes.md', title: 'Release Notes Checklist' },
         ];
         const withMemo = buildCategoriesForWizard(repo, true);
         expect(withMemo.find(c => c.label === 'Clinical Operations')?.projectTemplates).toHaveLength(1);
         const archWithMemo = withMemo.find(c => c.label === 'Architecture & Design')!;
         expect(archWithMemo.projectTemplates).toHaveLength(1);
         expect(archWithMemo.memoTemplates.length).toBeGreaterThan(0);
+        expect(withMemo.find(c => c.id === 'uncategorized')?.projectTemplates).toHaveLength(1);
 
         const withoutMemo = buildCategoriesForWizard(repo, false);
         expect(withoutMemo.every(c => c.memoTemplates.length === 0)).toBe(true);
-        // Categories containing project templates are placed first when MEMO templates are hidden.
-        expect(withoutMemo.slice(0, 2).map(c => c.label)).toEqual(['Clinical Operations', 'Architecture & Design']);
+        // Only categories containing project templates appear when MEMO templates are hidden.
+        expect(withoutMemo.map(c => c.label)).toEqual([
+            'Clinical Operations',
+            'Architecture & Design',
+            'Uncategorized',
+        ]);
     });
 });

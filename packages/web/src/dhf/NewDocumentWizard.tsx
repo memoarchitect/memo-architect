@@ -1,27 +1,29 @@
 // ─── New Document Wizard ──────────────────────────────────────────────────────
 //
-// Guided three-step flow for creating DHF documents:
-//   1. Category  — typical medical-device document categories plus custom
-//                  categories from project templates and "Other"
-//   2. Template  — project templates (dhf/templates/), MEMO built-in templates
-//                  (can be hidden per user or project-wide), or blank document
-//   3. Confirm   — preview computed document IDs, adjust titles, create
+// Guided two-step flow for creating a DHF document:
+//   1. Template — collapsible category → template tree (single selection) with
+//                 a "Show MEMO templates" toggle switch, plus Blank document
+//                 and New project template options
+//   2. Confirm  — review/edit document title, preview ID, category, and system
 //
 // Repo templates are listed/read through the dev server (dhf:templates:*).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useModelStore } from '../store/model-store';
 import type { DhfDoc } from '../store/model-store';
 import { sendDhfTemplatesList, sendDhfTemplateRead, sendDhfTemplateSave } from '../store/ws-client';
 import type { DhfRepoTemplateInfo } from '@memoarchitect/tools/browser';
 import {
     DHF_GROUPS, OTHER_GROUP_COLOR,
-    buildCategoriesForWizard, prefixFromTitle,
+    buildCategoriesForWizard, groupColorForLabel, prefixFromTitle,
 } from './dhf-groups';
 import type { WizardCategory } from './dhf-groups';
 import { kindParents } from '../analysis/kind-hierarchy';
 import { isSystemKind } from '../lib/system-grouping';
+import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
+import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { COLOR } from '../styles/tokens';
 
 /** One document the wizard resolved for creation */
 export interface NewDocSpec {
@@ -36,11 +38,28 @@ export interface NewDocSpec {
     content: string | null;
 }
 
-interface PickState {
-    builtIn: Set<string>;
-    repo: Set<string>;
-    blank: boolean;
-}
+type Selection =
+    | {
+        kind: 'repo';
+        path: string;
+        title: string;
+        categoryId: string;
+        categoryLabel: string;
+        color: string;
+        standard?: string;
+    }
+    | {
+        kind: 'memo';
+        templateId: string;
+        title: string;
+        prefix: string;
+        categoryId: string;
+        categoryLabel: string;
+        color: string;
+        standard?: string;
+    }
+    | { kind: 'blank' }
+    | { kind: 'new-template' };
 
 const MODAL_BG = {
     position: 'fixed' as const, inset: 0, zIndex: 9999,
@@ -49,10 +68,10 @@ const MODAL_BG = {
 };
 const MODAL = {
     background: '#fff', borderRadius: '12px', padding: '20px',
-    width: '520px', maxWidth: '94vw', maxHeight: '620px', display: 'flex', flexDirection: 'column' as const,
+    width: '560px', maxWidth: '94vw', maxHeight: '660px', display: 'flex', flexDirection: 'column' as const,
     boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
 };
-const STEP_LABELS = ['Category', 'Template', 'Confirm'];
+const STEP_LABELS = ['Template', 'Confirm'];
 
 function requestFromServer<T>(send: (requestId: string) => void, timeoutMs = 10000): Promise<T> {
     const { registerLlmRequest } = useModelStore.getState();
@@ -64,17 +83,24 @@ function requestFromServer<T>(send: (requestId: string) => void, timeoutMs = 100
     });
 }
 
-function categorySummary(cat: WizardCategory, showMemoTemplates: boolean): string {
+function categoryCountLabel(cat: WizardCategory, showMemoTemplates: boolean): string {
     const proj = cat.projectTemplates.length;
     const memo = showMemoTemplates ? cat.memoTemplates.length : 0;
+    if (!showMemoTemplates) return `${proj}`;
     if (proj > 0 && memo > 0) return `${proj} project · ${memo} MEMO`;
-    if (proj > 0) return `${proj} project template${proj === 1 ? '' : 's'}`;
-    if (memo > 0) return `${memo} MEMO template${memo === 1 ? '' : 's'}`;
-    return 'Blank or add project template';
+    if (proj > 0) return `${proj} project`;
+    return `${memo} MEMO`;
+}
+
+function selectionKey(sel: Selection | null): string | null {
+    if (!sel) return null;
+    if (sel.kind === 'repo') return `repo:${sel.path}`;
+    if (sel.kind === 'memo') return `memo:${sel.templateId}`;
+    return sel.kind;
 }
 
 export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefix, onCreate, onClose }: {
-    /** Preselect a category (right-click entry) and skip to step 2 */
+    /** Preselect/expand a category (right-click entry) */
     initialGroupId?: string;
     existingDocs: DhfDoc[];
     numberingPrefix: string;
@@ -87,21 +113,22 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
     const projectMemoTemplates = useModelStore(s => s.projectMemoTemplates);
 
     const initialBuiltInGroup = DHF_GROUPS.find(g => g.id === initialGroupId) ?? null;
-    const [step, setStep] = useState(initialBuiltInGroup ? 1 : 0);
-    const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(initialBuiltInGroup?.id ?? null);
-    const [isOtherCategory, setIsOtherCategory] = useState(false);
-    const [customLabel, setCustomLabel] = useState('');
+
+    const [step, setStep] = useState(0);
+    const [selection, setSelection] = useState<Selection | null>(null);
     const [filterText, setFilterText] = useState('');
-    const [picks, setPicks] = useState<PickState>({ builtIn: new Set(), repo: new Set(), blank: false });
-    const [blankTitle, setBlankTitle] = useState('Untitled Document');
+    const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set(initialBuiltInGroup ? [initialBuiltInGroup.id] : []));
+    const userToggledRef = useRef(false);
+
     const [repoTemplates, setRepoTemplates] = useState<DhfRepoTemplateInfo[] | null>(null);
     const [repoError, setRepoError] = useState<string | null>(null);
-    const [addTemplate, setAddTemplate] = useState(false);
-    const [newTemplateTitle, setNewTemplateTitle] = useState('');
+
+    const [titleInput, setTitleInput] = useState('');
+    const [categoryInput, setCategoryInput] = useState(initialBuiltInGroup?.label ?? 'Other');
     const [newTemplateContent, setNewTemplateContent] = useState('');
-    const [titleOverrides, setTitleOverrides] = useState<Record<string, string>>({});
     const [creating, setCreating] = useState(false);
     const [createError, setCreateError] = useState<string | null>(null);
+
     // A DHF is per-device, and a system-of-systems project has several devices
     // in it. Project-wide is the default because most documents are, and it is
     // the honest answer when the author has not decided.
@@ -115,7 +142,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
             .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
     }, [model, availableOntologies]);
 
-    // Load project templates immediately when connected so Step 1 shows accurate counts.
+    // Load project templates immediately when connected.
     useEffect(() => {
         if (!connected || repoTemplates !== null) return;
         requestFromServer<DhfRepoTemplateInfo[]>(id => sendDhfTemplatesList(id))
@@ -123,143 +150,200 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
             .catch(e => setRepoError(e?.message ?? 'Could not list repository files.'));
     }, [connected, repoTemplates]);
 
+    // Clear a MEMO template selection if the user turns MEMO templates off.
+    useEffect(() => {
+        if (!showMemoTemplates && selection?.kind === 'memo') {
+            setSelection(null);
+        }
+    }, [showMemoTemplates, selection]);
+
     const categories = useMemo(
         () => buildCategoriesForWizard(repoTemplates ?? [], showMemoTemplates),
         [repoTemplates, showMemoTemplates],
     );
 
-    const activeCategory = useMemo(
-        () => (!isOtherCategory && selectedCategoryId ? categories.find(c => c.id === selectedCategoryId) ?? null : null),
-        [categories, selectedCategoryId, isOtherCategory],
-    );
+    // Reset manual expansion override whenever the toggle flips.
+    useEffect(() => {
+        userToggledRef.current = false;
+    }, [showMemoTemplates]);
 
-    const isOther = isOtherCategory && step > 0;
-    const groupLabel = isOther ? (customLabel.trim() || 'Other') : activeCategory?.label ?? '';
-    const groupColor = activeCategory?.color ?? OTHER_GROUP_COLOR;
+    // Default expansion: right-clicked category if present; else all categories when
+    // showing project templates only; else categories containing project templates (or first).
+    useEffect(() => {
+        if (userToggledRef.current) return;
+        if (initialGroupId && categories.some(c => c.id === initialGroupId)) {
+            setExpandedIds(new Set([initialGroupId]));
+            return;
+        }
+        if (!showMemoTemplates) {
+            setExpandedIds(new Set(categories.map(c => c.id)));
+            return;
+        }
+        const withProject = categories.filter(c => c.projectTemplates.length > 0).map(c => c.id);
+        if (withProject.length > 0) {
+            setExpandedIds(new Set(withProject));
+        } else if (categories.length > 0) {
+            setExpandedIds(new Set([categories[0].id]));
+        } else {
+            setExpandedIds(new Set());
+        }
+    }, [categories, showMemoTemplates, initialGroupId]);
 
     const query = filterText.trim().toLowerCase();
 
     const visibleCategories = useMemo(() => {
         if (!query) return categories;
-        return categories.filter(cat =>
-            cat.label.toLowerCase().includes(query)
-            || cat.projectTemplates.some(t =>
+        const out: WizardCategory[] = [];
+        for (const cat of categories) {
+            const catMatches = cat.label.toLowerCase().includes(query);
+            if (catMatches) {
+                out.push(cat);
+                continue;
+            }
+            const projectTemplates = cat.projectTemplates.filter(t =>
                 t.title.toLowerCase().includes(query)
+                || t.path.toLowerCase().includes(query)
                 || (t.standard?.toLowerCase().includes(query) ?? false),
-            )
-            || (showMemoTemplates && cat.memoTemplates.some(t =>
-                t.title.toLowerCase().includes(query)
-                || (t.standard?.toLowerCase().includes(query) ?? false),
-            )),
-        );
-    }, [categories, query, showMemoTemplates]);
-
-    // Project templates shown in Step 2: templates categorized under the chosen category
-    // first, followed by uncategorized templates from `dhf/templates/` (or all when Other).
-    const step2ProjectTemplates = useMemo(() => {
-        const all = repoTemplates ?? [];
-        const list = isOther
-            ? all
-            : [
-                ...(activeCategory?.projectTemplates ?? []),
-                ...all.filter(t => !t.category?.trim()),
-            ];
-        if (!query) return list;
-        return list.filter(t =>
-            t.title.toLowerCase().includes(query)
-            || t.path.toLowerCase().includes(query)
-            || (t.standard?.toLowerCase().includes(query) ?? false),
-        );
-    }, [repoTemplates, isOther, activeCategory, query]);
-
-    const step2MemoTemplates = useMemo(() => {
-        if (!showMemoTemplates || !activeCategory) return [];
-        const list = activeCategory.memoTemplates;
-        if (!query) return list;
-        return list.filter(t =>
-            t.title.toLowerCase().includes(query)
-            || (t.standard?.toLowerCase().includes(query) ?? false)
-            || t.id.toLowerCase().includes(query),
-        );
-    }, [showMemoTemplates, activeCategory, query]);
-
-    // ─── Selection → draft documents for the confirm step ───────────────────
-    interface Draft { key: string; defaultTitle: string; prefix: string; templateId: string; }
-    const drafts: Draft[] = useMemo(() => {
-        const out: Draft[] = [];
-        for (const t of activeCategory?.memoTemplates ?? []) {
-            if (picks.builtIn.has(t.id)) out.push({ key: t.id, defaultTitle: t.title, prefix: t.prefix, templateId: t.id });
-        }
-        for (const path of picks.repo) {
-            const info = repoTemplates?.find(t => t.path === path);
-            const title = info?.title ?? path.split('/').pop()!.replace(/\.md$/, '');
-            out.push({ key: `repo:${path}`, defaultTitle: title, prefix: prefixFromTitle(title), templateId: `repo:${path}` });
-        }
-        if (picks.blank) {
-            out.push({ key: 'blank', defaultTitle: blankTitle.trim() || 'Untitled Document', prefix: prefixFromTitle(blankTitle), templateId: 'blank' });
-        }
-        if (addTemplate && newTemplateTitle.trim()) {
-            const title = newTemplateTitle.trim();
-            out.push({ key: 'new-template', defaultTitle: title, prefix: prefixFromTitle(title), templateId: 'new-template' });
+            );
+            const memoTemplates = showMemoTemplates
+                ? cat.memoTemplates.filter(t =>
+                    t.title.toLowerCase().includes(query)
+                    || t.id.toLowerCase().includes(query)
+                    || (t.standard?.toLowerCase().includes(query) ?? false),
+                )
+                : [];
+            if (projectTemplates.length > 0 || memoTemplates.length > 0) {
+                out.push({ ...cat, projectTemplates, memoTemplates });
+            }
         }
         return out;
-    }, [picks, activeCategory, repoTemplates, blankTitle, addTemplate, newTemplateTitle]);
+    }, [categories, query, showMemoTemplates]);
 
-    const draftTitle = (d: Draft) => (titleOverrides[d.key] ?? d.defaultTitle);
-    /** Built-ins keep their registry prefix; blank/repo docs derive one from the title */
-    const draftPrefix = (d: Draft) =>
-        d.templateId === 'blank' || d.templateId === 'new-template' || d.templateId.startsWith('repo:')
-            ? prefixFromTitle(draftTitle(d)) : d.prefix;
+    const categorySuggestions = useMemo(() => {
+        const labels = new Set<string>(DHF_GROUPS.map(g => g.label));
+        for (const cat of categories) {
+            if (cat.id !== 'uncategorized') labels.add(cat.label);
+        }
+        return [...labels];
+    }, [categories]);
 
-    /** Preview IDs with the same numbering rule used at creation */
-    const previewIds = useMemo(() => {
-        const counts = new Map<string, number>();
-        return drafts.map(d => {
-            const idPrefix = `${numberingPrefix}-${draftPrefix(d)}-`;
-            const already = existingDocs.filter(doc => doc.id.startsWith(idPrefix)).length;
-            const offset = counts.get(idPrefix) ?? 0;
-            counts.set(idPrefix, offset + 1);
-            return `${idPrefix}${String(already + offset + 1).padStart(3, '0')}`;
+    function toggleCategory(id: string) {
+        userToggledRef.current = true;
+        setExpandedIds(prev => {
+            const next = new Set(prev);
+            next.has(id) ? next.delete(id) : next.add(id);
+            return next;
         });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [drafts, titleOverrides, existingDocs, numberingPrefix]);
+    }
+
+    function applySelection(next: Selection, advance = false) {
+        setSelection(next);
+        setCreateError(null);
+        if (next.kind === 'repo' || next.kind === 'memo') {
+            setTitleInput(next.title);
+            setCategoryInput(next.categoryId === 'uncategorized' ? (initialBuiltInGroup?.label ?? 'Other') : next.categoryLabel);
+        } else if (next.kind === 'blank') {
+            setTitleInput('Untitled Document');
+            setCategoryInput(initialBuiltInGroup?.label ?? 'Other');
+        } else {
+            setTitleInput('Custom Template');
+            setCategoryInput(initialBuiltInGroup?.label ?? 'Other');
+        }
+        if (advance) setStep(1);
+    }
+
+    const needsEditableCategory = selection !== null && (
+        selection.kind === 'blank'
+        || selection.kind === 'new-template'
+        || (selection.kind === 'repo' && selection.categoryId === 'uncategorized')
+    );
+
+    const resolvedGroupLabel = useMemo(() => {
+        if (!selection) return '';
+        if (!needsEditableCategory && (selection.kind === 'repo' || selection.kind === 'memo')) {
+            return selection.categoryLabel;
+        }
+        return categoryInput.trim() || 'Other';
+    }, [selection, needsEditableCategory, categoryInput]);
+
+    const resolvedColor = useMemo(() => {
+        if (!selection) return OTHER_GROUP_COLOR;
+        if (!needsEditableCategory && (selection.kind === 'repo' || selection.kind === 'memo')) {
+            return selection.color;
+        }
+        return groupColorForLabel(resolvedGroupLabel);
+    }, [selection, needsEditableCategory, resolvedGroupLabel]);
+
+    const finalTitle = titleInput.trim();
+    const resolvedPrefix = useMemo(() => {
+        if (!selection) return 'DOC';
+        if (selection.kind === 'memo') return selection.prefix;
+        return prefixFromTitle(finalTitle || selection.kind);
+    }, [selection, finalTitle]);
+
+    const previewId = useMemo(() => {
+        const idPrefix = `${numberingPrefix}-${resolvedPrefix}-`;
+        const already = existingDocs.filter(doc => doc.id.startsWith(idPrefix)).length;
+        return `${idPrefix}${String(already + 1).padStart(3, '0')}`;
+    }, [numberingPrefix, resolvedPrefix, existingDocs]);
 
     async function handleCreate() {
+        if (!selection || !finalTitle) return;
         setCreating(true);
         setCreateError(null);
         try {
-            const specs: NewDocSpec[] = [];
-            for (const d of drafts) {
-                let content: string | null = null;
-                if (d.templateId.startsWith('repo:')) {
-                    content = await requestFromServer<string>(id => sendDhfTemplateRead(id, d.templateId.slice(5)));
-                } else if (d.templateId === 'new-template') {
-                    const templateBody = newTemplateContent.trim() || `# ${draftTitle(d)}\n\n_[TODO: Add template content]_\n`;
-                    const saved = await requestFromServer<{ path: string }>(id =>
-                        sendDhfTemplateSave(id, draftTitle(d), templateBody, groupLabel),
-                    );
-                    specs.push({
-                        title: draftTitle(d), prefix: draftPrefix(d),
-                        templateId: `repo:${saved.path}`, groupLabel, systemId: systemId || undefined, content: templateBody,
-                    });
-                    continue;
-                } else if (d.templateId === 'blank') {
-                    content = `# ${draftTitle(d)}\n\n_[TODO: Add content]_\n`;
-                }
-                specs.push({ title: draftTitle(d), prefix: draftPrefix(d), templateId: d.templateId, groupLabel, systemId: systemId || undefined, content });
+            let spec: NewDocSpec;
+            if (selection.kind === 'repo') {
+                const content = await requestFromServer<string>(id => sendDhfTemplateRead(id, selection.path));
+                spec = {
+                    title: finalTitle,
+                    prefix: resolvedPrefix,
+                    templateId: `repo:${selection.path}`,
+                    groupLabel: resolvedGroupLabel,
+                    systemId: systemId || undefined,
+                    content,
+                };
+            } else if (selection.kind === 'memo') {
+                spec = {
+                    title: finalTitle,
+                    prefix: resolvedPrefix,
+                    templateId: selection.templateId,
+                    groupLabel: resolvedGroupLabel,
+                    systemId: systemId || undefined,
+                    content: null,
+                };
+            } else if (selection.kind === 'new-template') {
+                const templateBody = newTemplateContent.trim() || `# ${finalTitle}\n\n_[TODO: Add template content]_\n`;
+                const saved = await requestFromServer<{ path: string }>(id =>
+                    sendDhfTemplateSave(id, finalTitle, templateBody, resolvedGroupLabel),
+                );
+                spec = {
+                    title: finalTitle,
+                    prefix: resolvedPrefix,
+                    templateId: `repo:${saved.path}`,
+                    groupLabel: resolvedGroupLabel,
+                    systemId: systemId || undefined,
+                    content: templateBody,
+                };
+            } else {
+                spec = {
+                    title: finalTitle,
+                    prefix: resolvedPrefix,
+                    templateId: 'blank',
+                    groupLabel: resolvedGroupLabel,
+                    systemId: systemId || undefined,
+                    content: `# ${finalTitle}\n\n_[TODO: Add content]_\n`,
+                };
             }
-            onCreate(specs);
+            onCreate([spec]);
         } catch (e: any) {
             setCreateError(e?.message ?? 'Could not read template.');
             setCreating(false);
         }
     }
 
-    const canNext = step === 0
-        ? (isOtherCategory || activeCategory !== null)
-        : step === 1
-            ? drafts.length > 0
-            : drafts.length > 0 && !creating;
+    const activeSelKey = selectionKey(selection);
+    const canNext = step === 0 ? selection !== null : Boolean(selection && finalTitle && !creating);
 
     return (
         <div style={MODAL_BG} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -267,7 +351,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                 {/* Header + step indicator */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                     <span style={{ fontSize: '14px', fontWeight: 700, color: '#1B3A4B', flex: 1 }}>New Document</span>
-                    <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '18px', lineHeight: 1 }}>×</button>
+                    <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: '18px', lineHeight: 1 }}>×</button>
                 </div>
                 <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
                     {STEP_LABELS.map((label, i) => (
@@ -283,161 +367,218 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                     ))}
                 </div>
 
-                {/* Filter + MEMO built-in template toggle (Steps 1 & 2) */}
-                {step < 2 && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                        <input
-                            value={filterText}
-                            onChange={e => setFilterText(e.target.value)}
-                            placeholder={step === 0 ? 'Search document types or categories…' : 'Filter templates…'}
-                            style={{
-                                flex: 1, padding: '6px 10px', border: '1px solid #E5E7EB', borderRadius: '6px',
-                                fontSize: '12px', color: '#1B3A4B', outline: 'none',
-                            }}
-                        />
-                        <label
-                            title={projectMemoTemplates ? 'Toggle built-in MEMO templates (saved in memo.user.yaml)' : 'Hidden by default in memo.package.yaml; toggle to override for yourself'}
-                            style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11px', color: '#4B5563', cursor: 'pointer', whiteSpace: 'nowrap', userSelect: 'none' }}
-                        >
-                            <input
-                                type="checkbox"
-                                checked={showMemoTemplates}
-                                onChange={e => setShowMemoTemplates(e.target.checked)}
-                                style={{ accentColor: '#1B3A4B' }}
-                            />
-                            MEMO templates
-                        </label>
-                    </div>
-                )}
-
-                {/* ── Step 1: Category ── */}
+                {/* ── Step 1: Template Tree ── */}
                 {step === 0 && (
-                    <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        {visibleCategories.map(cat => (
-                            <CategoryRow
-                                key={cat.id}
-                                label={cat.label}
-                                color={cat.color}
-                                detail={categorySummary(cat, showMemoTemplates)}
-                                selected={!isOtherCategory && activeCategory?.id === cat.id}
-                                onClick={() => {
-                                    setIsOtherCategory(false);
-                                    setSelectedCategoryId(cat.id);
-                                    setPicks({ builtIn: new Set(), repo: new Set(), blank: false });
+                    <>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                            <input
+                                value={filterText}
+                                onChange={e => setFilterText(e.target.value)}
+                                placeholder="Search templates or categories…"
+                                style={{
+                                    flex: 1, padding: '6px 10px', border: '1px solid #E5E7EB', borderRadius: '6px',
+                                    fontSize: '12px', color: '#1B3A4B', outline: 'none',
                                 }}
                             />
-                        ))}
-                        <CategoryRow
-                            label="Other"
-                            color={OTHER_GROUP_COLOR}
-                            detail="Custom category — blank or project template"
-                            selected={isOtherCategory}
-                            onClick={() => {
-                                setIsOtherCategory(true);
-                                setSelectedCategoryId(null);
-                                if (!customLabel) setCustomLabel('Other');
-                                setPicks({ builtIn: new Set(), repo: new Set(), blank: false });
-                            }}
-                        />
-                        {isOtherCategory && (
-                            <input value={customLabel} onChange={e => setCustomLabel(e.target.value)}
-                                placeholder="Category name, e.g. Clinical"
-                                autoFocus
-                                style={{ margin: '2px 0 0 26px', padding: '6px 8px', border: '1px solid #D1D5DB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', outline: 'none' }} />
-                        )}
-                    </div>
-                )}
-
-                {/* ── Step 2: Template ── */}
-                {step === 1 && (
-                    <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#6B7280' }}>
-                            <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: groupColor, display: 'inline-block' }} />
-                            <strong style={{ color: '#1B3A4B' }}>{groupLabel}</strong>
-                            <span>— pick one or more sources</span>
+                            <div
+                                title={projectMemoTemplates ? 'Toggle built-in MEMO templates (saved in memo.user.yaml)' : 'Hidden by default in memo.package.yaml; toggle to override for yourself'}
+                                style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', userSelect: 'none' }}
+                            >
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-label="Show MEMO templates"
+                                    aria-checked={showMemoTemplates}
+                                    onClick={() => setShowMemoTemplates(!showMemoTemplates)}
+                                    style={{
+                                        width: '36px', height: '20px', borderRadius: '10px', border: 0, padding: '2px',
+                                        cursor: 'pointer',
+                                        background: showMemoTemplates ? COLOR.accent : '#D1D5DB',
+                                        display: 'flex', justifyContent: showMemoTemplates ? 'flex-end' : 'flex-start',
+                                        transition: 'background 120ms',
+                                    }}
+                                >
+                                    <span style={{ width: '16px', height: '16px', borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }} />
+                                </button>
+                                <span
+                                    onClick={() => setShowMemoTemplates(!showMemoTemplates)}
+                                    style={{ fontSize: '12px', color: '#4B5563', cursor: 'pointer' }}
+                                >
+                                    Show MEMO templates
+                                </span>
+                            </div>
                         </div>
 
-                        <Section title="Project templates" hint="Reusable templates in dhf/templates/">
-                            {!connected && <Note text="Dev server not connected — project templates unavailable." />}
+                        <div role="tree" aria-label="Document templates" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px', minHeight: '220px' }}>
                             {connected && repoError && <Note text={repoError} error />}
-                            {connected && !repoError && repoTemplates === null && <Note text="Loading project templates…" />}
-                            {connected && !repoError && repoTemplates !== null && step2ProjectTemplates.length === 0 && (
-                                <Note text={query ? 'No matching project templates in this category.' : 'No project templates in this category yet.'} />
+                            {connected && !repoError && repoTemplates === null && !showMemoTemplates && (
+                                <Note text="Loading project templates…" />
                             )}
-                            {connected && step2ProjectTemplates.map(t => (
-                                <PickRow key={t.path}
-                                    label={t.title} sub={t.standard ? t.standard.split(':')[0] : t.path} color={groupColor}
-                                    checked={picks.repo.has(t.path)}
-                                    onToggle={() => setPicks(p => {
-                                        const next = new Set(p.repo);
-                                        next.has(t.path) ? next.delete(t.path) : next.add(t.path);
-                                        return { ...p, repo: next };
-                                    })} />
-                            ))}
-                            <PickRow label="Add new template" sub="Save and reuse in this project" color={groupColor}
-                                checked={addTemplate}
+                            {!connected && !showMemoTemplates && (
+                                <Note text="Dev server not connected — project templates unavailable." />
+                            )}
+
+                            {visibleCategories.length === 0 && !(connected && repoTemplates === null && !showMemoTemplates) && (
+                                <Note
+                                    text={
+                                        query
+                                            ? 'No templates match your search.'
+                                            : showMemoTemplates
+                                                ? 'No templates available.'
+                                                : 'No project templates found in dhf/templates/. Toggle “Show MEMO templates” above, or choose Blank document / New project template below.'
+                                    }
+                                />
+                            )}
+
+                            {visibleCategories.map(cat => {
+                                const isExpanded = query.length > 0 || expandedIds.has(cat.id);
+                                const totalCount = cat.projectTemplates.length + (showMemoTemplates ? cat.memoTemplates.length : 0);
+                                return (
+                                    <div key={cat.id}>
+                                        <ExplorerFolderRow
+                                            id={`cat:${cat.id}`}
+                                            label={cat.label}
+                                            color={cat.color}
+                                            count={totalCount}
+                                            countTitle={categoryCountLabel(cat, showMemoTemplates)}
+                                            expanded={isExpanded}
+                                            heading
+                                            onToggle={() => toggleCategory(cat.id)}
+                                        />
+
+                                        {isExpanded && (
+                                            <div role="group" style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+                                                {cat.projectTemplates.map(t => {
+                                                    const sel: Selection = {
+                                                        kind: 'repo',
+                                                        path: t.path,
+                                                        title: t.title,
+                                                        categoryId: cat.id,
+                                                        categoryLabel: cat.label,
+                                                        color: cat.color,
+                                                        standard: t.standard,
+                                                    };
+                                                    return (
+                                                        <TreeTemplateRow
+                                                            key={`repo:${t.path}`}
+                                                            id={`repo:${t.path}`}
+                                                            title={t.title}
+                                                            standard={t.standard?.split(':')[0]?.trim()}
+                                                            badge="Project"
+                                                            color={cat.color}
+                                                            selected={activeSelKey === `repo:${t.path}`}
+                                                            onSelect={advance => applySelection(sel, advance)}
+                                                        />
+                                                    );
+                                                })}
+                                                {showMemoTemplates && cat.memoTemplates.map(t => {
+                                                    const sel: Selection = {
+                                                        kind: 'memo',
+                                                        templateId: t.id,
+                                                        title: t.title,
+                                                        prefix: t.prefix,
+                                                        categoryId: cat.id,
+                                                        categoryLabel: cat.label,
+                                                        color: cat.color,
+                                                        standard: t.standard,
+                                                    };
+                                                    return (
+                                                        <TreeTemplateRow
+                                                            key={`memo:${t.id}`}
+                                                            id={`memo:${t.id}`}
+                                                            title={t.title}
+                                                            standard={t.standard}
+                                                            badge="MEMO"
+                                                            color={cat.color}
+                                                            selected={activeSelKey === `memo:${t.id}`}
+                                                            onSelect={advance => applySelection(sel, advance)}
+                                                        />
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {/* Compact footer options for Blank & New project template */}
+                        <div style={{ borderTop: '1px solid #E5E7EB', marginTop: '10px', paddingTop: '8px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            <SingleOptionRow
+                                label="Blank document"
+                                sub="Start from an empty page"
+                                color={OTHER_GROUP_COLOR}
+                                selected={activeSelKey === 'blank'}
+                                onClick={() => applySelection({ kind: 'blank' })}
+                                onDoubleClick={() => applySelection({ kind: 'blank' }, true)}
+                            />
+                            <SingleOptionRow
+                                label="New project template"
+                                sub="Save in dhf/templates/ and create document"
+                                color={OTHER_GROUP_COLOR}
+                                selected={activeSelKey === 'new-template'}
                                 disabled={!connected}
                                 disabledNote={!connected ? 'server unavailable' : undefined}
-                                onToggle={() => setAddTemplate(value => !value)} />
-                            {addTemplate && (
-                                <div style={{ marginLeft: '22px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                    <input value={newTemplateTitle} onChange={e => setNewTemplateTitle(e.target.value)}
-                                        placeholder="Template title"
-                                        style={{ padding: '6px 8px', border: '1px solid #D1D5DB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', outline: 'none' }} />
-                                    <textarea value={newTemplateContent} onChange={e => setNewTemplateContent(e.target.value)}
-                                        placeholder="Template Markdown (headings, instructions, and model queries)"
-                                        rows={4}
-                                        style={{ padding: '6px 8px', border: '1px solid #D1D5DB', borderRadius: '5px', fontSize: '11px', fontFamily: 'monospace', color: '#1B3A4B', outline: 'none', resize: 'vertical' }} />
-                                </div>
-                            )}
-                        </Section>
-
-                        {showMemoTemplates && step2MemoTemplates.length > 0 && (
-                            <Section title="MEMO templates" hint="Standard medical-device templates with model queries">
-                                {step2MemoTemplates.map(t => (
-                                    <PickRow key={t.id}
-                                        label={t.title} sub={t.standard} color={groupColor}
-                                        checked={picks.builtIn.has(t.id)}
-                                        onToggle={() => setPicks(p => {
-                                            const next = new Set(p.builtIn);
-                                            next.has(t.id) ? next.delete(t.id) : next.add(t.id);
-                                            return { ...p, builtIn: next };
-                                        })} />
-                                ))}
-                            </Section>
-                        )}
-
-                        {!showMemoTemplates && (activeCategory?.builtInGroup?.templates.length ?? 0) > 0 && (
-                            <Note text="Built-in MEMO templates are hidden (toggle “MEMO templates” above or in Settings › Documents)." />
-                        )}
-
-                        <Section title="Blank document" hint="Start from an empty page">
-                            <PickRow label={picks.blank ? '' : 'Blank document'} color={groupColor}
-                                checked={picks.blank}
-                                onToggle={() => setPicks(p => ({ ...p, blank: !p.blank }))}>
-                                {picks.blank && (
-                                    <input value={blankTitle} onChange={e => setBlankTitle(e.target.value)}
-                                        onClick={e => e.stopPropagation()}
-                                        style={{ flex: 1, padding: '4px 8px', border: '1px solid #D1D5DB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', outline: 'none' }} />
-                                )}
-                            </PickRow>
-                        </Section>
-                    </div>
+                                onClick={() => applySelection({ kind: 'new-template' })}
+                                onDoubleClick={() => { if (connected) applySelection({ kind: 'new-template' }, true); }}
+                            />
+                        </div>
+                    </>
                 )}
 
-                {/* ── Step 3: Confirm ── */}
-                {step === 2 && (
-                    <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div style={{ fontSize: '12px', color: '#6B7280', marginBottom: '4px' }}>
-                            {drafts.length} document{drafts.length === 1 ? '' : 's'} will be created in
-                            <strong style={{ color: '#1B3A4B' }}> {groupLabel}</strong> and saved to <code style={{ background: '#F3F4F6', padding: '0 4px', borderRadius: '3px', fontSize: '11px' }}>dhf/documents/</code>:
+                {/* ── Step 2: Confirm ── */}
+                {step === 1 && selection && (
+                    <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                        <div style={{ fontSize: '12px', color: '#6B7280' }}>
+                            Document will be saved to <code style={{ background: '#F3F4F6', padding: '0 4px', borderRadius: '3px', fontSize: '11px' }}>dhf/documents/</code>:
                         </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px', border: '1px solid #E5E7EB', borderRadius: '6px' }}>
+                            <span style={{ fontSize: '11px', fontFamily: 'monospace', fontWeight: 700, color: resolvedColor, whiteSpace: 'nowrap' }}>{previewId}</span>
+                            <input
+                                aria-label="Document title"
+                                value={titleInput}
+                                onChange={e => setTitleInput(e.target.value)}
+                                placeholder="Document title"
+                                autoFocus
+                                style={{ flex: 1, padding: '4px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', outline: 'none' }}
+                            />
+                            <span style={{ fontSize: '10px', color: '#9CA3AF', whiteSpace: 'nowrap' }}>
+                                {selection.kind === 'blank' ? 'Blank' : selection.kind === 'new-template' ? 'New template' : selection.kind === 'repo' ? 'Project' : 'MEMO'}
+                            </span>
+                        </div>
+
+                        {needsEditableCategory ? (
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#374151' }}>
+                                <span style={{ width: '64px', flexShrink: 0 }}>Category</span>
+                                <input
+                                    aria-label="Category"
+                                    list="dhf-wizard-categories"
+                                    value={categoryInput}
+                                    onChange={e => setCategoryInput(e.target.value)}
+                                    placeholder="Category name, e.g. Clinical"
+                                    style={{ flex: 1, padding: '5px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', outline: 'none' }}
+                                />
+                                <datalist id="dhf-wizard-categories">
+                                    {categorySuggestions.map(label => <option key={label} value={label} />)}
+                                </datalist>
+                            </label>
+                        ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#374151' }}>
+                                <span style={{ width: '64px', flexShrink: 0 }}>Category</span>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '3px 8px', borderRadius: '999px', background: `${resolvedColor}15`, color: '#1B3A4B', fontSize: '12px', fontWeight: 500 }}>
+                                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: resolvedColor }} />
+                                    {resolvedGroupLabel}
+                                </span>
+                            </div>
+                        )}
+
                         {/* A DHF belongs to a device. Offered whenever the model
                             has systems in it; a single-system project can leave
                             it project-wide and see no grouping at all. */}
                         {systems.length > 0 && (
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#374151', marginBottom: '4px' }}>
-                                <span style={{ whiteSpace: 'nowrap' }}>System</span>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#374151' }}>
+                                <span style={{ width: '64px', flexShrink: 0 }}>System</span>
                                 <select
                                     value={systemId}
                                     onChange={e => setSystemId(e.target.value)}
@@ -450,17 +591,20 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                                 </select>
                             </label>
                         )}
-                        {drafts.map((d, i) => (
-                            <div key={d.key} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', border: '1px solid #E5E7EB', borderRadius: '6px' }}>
-                                <span style={{ fontSize: '11px', fontFamily: 'monospace', fontWeight: 700, color: groupColor, whiteSpace: 'nowrap' }}>{previewIds[i]}</span>
-                                <input value={draftTitle(d)}
-                                    onChange={e => setTitleOverrides(o => ({ ...o, [d.key]: e.target.value }))}
-                                    style={{ flex: 1, padding: '4px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', outline: 'none' }} />
-                                <span style={{ fontSize: '10px', color: '#9CA3AF', whiteSpace: 'nowrap' }}>
-                                    {d.templateId === 'blank' ? 'Blank' : d.templateId === 'new-template' ? 'New template' : d.templateId.startsWith('repo:') ? 'Project' : 'MEMO'}
-                                </span>
+
+                        {selection.kind === 'new-template' && (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <label style={{ fontSize: '12px', color: '#374151' }}>Template content</label>
+                                <textarea
+                                    value={newTemplateContent}
+                                    onChange={e => setNewTemplateContent(e.target.value)}
+                                    placeholder="Template Markdown (headings, instructions, and model queries)"
+                                    rows={5}
+                                    style={{ padding: '6px 8px', border: '1px solid #D1D5DB', borderRadius: '5px', fontSize: '11px', fontFamily: 'monospace', color: '#1B3A4B', outline: 'none', resize: 'vertical' }}
+                                />
                             </div>
-                        ))}
+                        )}
+
                         {createError && <Note text={createError} error />}
                     </div>
                 )}
@@ -468,17 +612,17 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                 {/* ── Footer ── */}
                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '16px' }}>
                     {step > 0 && (
-                        <button onClick={() => setStep(s => s - 1)} disabled={creating}
+                        <button type="button" onClick={() => setStep(0)} disabled={creating}
                             style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid #E5E7EB', background: '#fff', fontSize: '13px', cursor: 'pointer', color: '#374151', marginRight: 'auto' }}>
                             ← Back
                         </button>
                     )}
-                    <button onClick={onClose}
+                    <button type="button" onClick={onClose}
                         style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid #E5E7EB', background: '#fff', fontSize: '13px', cursor: 'pointer', color: '#374151' }}>
                         Cancel
                     </button>
-                    {step < 2 ? (
-                        <button onClick={() => { if (step === 0) setFilterText(''); setStep(s => s + 1); }} disabled={!canNext}
+                    {step === 0 ? (
+                        <button type="button" onClick={() => setStep(1)} disabled={!canNext}
                             style={{
                                 padding: '7px 16px', borderRadius: '6px', border: 'none',
                                 background: canNext ? '#1B3A4B' : '#E5E7EB', color: canNext ? '#fff' : '#9CA3AF',
@@ -487,13 +631,13 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                             Next →
                         </button>
                     ) : (
-                        <button onClick={handleCreate} disabled={!canNext}
+                        <button type="button" onClick={handleCreate} disabled={!canNext}
                             style={{
                                 padding: '7px 16px', borderRadius: '6px', border: 'none',
-                                background: canNext ? groupColor : '#E5E7EB', color: canNext ? '#fff' : '#9CA3AF',
+                                background: canNext ? resolvedColor : '#E5E7EB', color: canNext ? '#fff' : '#9CA3AF',
                                 fontSize: '13px', fontWeight: 600, cursor: canNext ? 'pointer' : 'default',
                             }}>
-                            {creating ? 'Creating…' : `Create ${drafts.length > 0 ? `(${drafts.length})` : ''}`}
+                            {creating ? 'Creating…' : 'Create'}
                         </button>
                     )}
                 </div>
@@ -504,56 +648,85 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
 
 // ─── Small presentational pieces ──────────────────────────────────────────────
 
-function CategoryRow({ label, color, detail, selected, onClick }: {
-    label: string; color: string; detail: string; selected: boolean; onClick: () => void;
+function RadioDot({ selected, color }: { selected: boolean; color: string }) {
+    return (
+        <span style={{
+            width: '14px', height: '14px', borderRadius: '50%', flexShrink: 0,
+            border: `1.5px solid ${selected ? color : '#D1D5DB'}`,
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            background: '#fff',
+        }}>
+            {selected && <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: color }} />}
+        </span>
+    );
+}
+
+function TreeTemplateRow({ id, title, standard, badge, color, selected, onSelect }: {
+    id: string; title: string; standard?: string; badge: 'Project' | 'MEMO';
+    color: string; selected: boolean; onSelect: (advance: boolean) => void;
 }) {
     return (
-        <button onClick={onClick} style={{
-            display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 10px',
-            borderRadius: '6px', border: `1px solid ${selected ? color : '#E5E7EB'}`,
-            background: selected ? `${color}10` : '#fff', cursor: 'pointer', textAlign: 'left',
-        }}>
-            <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: color, flexShrink: 0 }} />
-            <span style={{ flex: 1, fontSize: '13px', fontWeight: 600, color: '#1B3A4B' }}>{label}</span>
-            <span style={{ fontSize: '11px', color: '#9CA3AF' }}>{detail}</span>
+        <ExplorerTreeRow
+            id={id}
+            label={title}
+            ariaLabel={title}
+            depth={1}
+            hasChildren={false}
+            expanded={false}
+            selected={selected}
+            color={color}
+            icon={<RadioDot selected={selected} color={color} />}
+            onClick={event => onSelect(event.detail >= 2)}
+            trailing={(
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginLeft: 'auto', flexShrink: 0 }}>
+                    {standard && (
+                        <span style={{ fontSize: '10px', fontFamily: 'monospace', color: '#9CA3AF', whiteSpace: 'nowrap' }}>
+                            {standard}
+                        </span>
+                    )}
+                    <span style={{
+                        fontSize: '10px', fontWeight: 600, padding: '1px 6px', borderRadius: '999px', whiteSpace: 'nowrap',
+                        background: badge === 'Project' ? '#ECFDF5' : '#F3F4F6',
+                        color: badge === 'Project' ? '#047857' : '#6B7280',
+                    }}>
+                        {badge}
+                    </span>
+                </span>
+            )}
+        />
+    );
+}
+
+function SingleOptionRow({ label, sub, color, selected, disabled, disabledNote, onClick, onDoubleClick }: {
+    label: string; sub: string; color: string; selected: boolean;
+    disabled?: boolean; disabledNote?: string; onClick: () => void; onDoubleClick: () => void;
+}) {
+    return (
+        <button
+            type="button"
+            disabled={disabled}
+            onClick={() => !disabled && onClick()}
+            onDoubleClick={() => !disabled && onDoubleClick()}
+            style={{
+                width: '100%', display: 'flex', alignItems: 'center', gap: '8px',
+                padding: '6px 8px', borderRadius: '6px', border: 'none',
+                background: selected ? `${color}15` : 'transparent',
+                cursor: disabled ? 'not-allowed' : 'pointer', textAlign: 'left',
+                opacity: disabled ? 0.45 : 1,
+            }}
+        >
+            <RadioDot selected={selected} color={color} />
+            <span style={{ fontSize: '13px', color: '#1B3A4B', fontWeight: selected ? 600 : 500 }}>{label}</span>
+            <span style={{ marginLeft: 'auto', fontSize: '11px', color: '#9CA3AF' }}>
+                {disabled && disabledNote ? disabledNote : sub}
+            </span>
         </button>
-    );
-}
-
-function Section({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
-    return (
-        <div>
-            <div style={{ fontSize: '10px', fontWeight: 700, color: '#6B7280', letterSpacing: '0.05em', marginBottom: '2px' }}>
-                {title} <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0, color: '#9CA3AF' }}>— {hint}</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>{children}</div>
-        </div>
-    );
-}
-
-function PickRow({ label, sub, color, checked, disabled, disabledNote, onToggle, children }: {
-    label: string; sub?: string; color: string; checked: boolean;
-    disabled?: boolean; disabledNote?: string; onToggle: () => void; children?: React.ReactNode;
-}) {
-    return (
-        <label style={{
-            display: 'flex', alignItems: 'center', gap: '10px', padding: '6px 8px',
-            borderRadius: '6px', cursor: disabled ? 'not-allowed' : 'pointer',
-            background: checked ? `${color}10` : 'transparent', opacity: disabled ? 0.45 : 1,
-        }}>
-            <input type="checkbox" checked={checked} disabled={disabled}
-                onChange={() => !disabled && onToggle()} style={{ accentColor: color }} />
-            {label && <span style={{ fontSize: '13px', color: '#1B3A4B' }}>{label}</span>}
-            {children}
-            {sub && <span style={{ marginLeft: 'auto', fontSize: '10px', fontFamily: 'monospace', color: '#9CA3AF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '180px' }}>{sub}</span>}
-            {disabled && disabledNote && <span style={{ fontSize: '10px', color: '#9CA3AF' }}>{disabledNote}</span>}
-        </label>
     );
 }
 
 function Note({ text, error }: { text: string; error?: boolean }) {
     return (
-        <div style={{ fontSize: '11px', color: error ? '#DC2626' : '#9CA3AF', fontStyle: 'italic', padding: '4px 8px' }}>
+        <div style={{ fontSize: '11px', color: error ? '#DC2626' : '#9CA3AF', fontStyle: 'italic', padding: '6px 8px' }}>
             {text}
         </div>
     );
