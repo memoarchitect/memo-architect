@@ -72,3 +72,16 @@ memo-architect dev
 Open `http://localhost:3000` if the browser does not open automatically, then
 follow [First Workbench Session](first-session.md) or
 [Start a New Project](new-project.md).
+
+## Choose a SysML v2 compiler
+
+Switch your default compiler at any time with `memo-architect config set`:
+
+```bash
+memo-architect config set compiler syside          # SysIDE Pro (licensed)
+memo-architect config set compiler opensysml       # OpenSysML (bundled open source)
+memo-architect config set compiler sysml-toolkit   # sysml-toolkit Rust/WASM (optional @sysml/wasm)
+```
+
+For Windows, macOS, and Linux installation steps, see the
+[MEMO Tools compiler guide](https://memoarchitect.com/memo-tools/start/compilers/).

@@ -19,9 +19,17 @@ Node, restart any running `memo-architect dev`, because it keeps serving with
 the Node it started on. A corporate notice asking you to patch Node is about
 the runtime, not a MEMO error.
 
-Architect does not require SysIDE or `sysand`. Those tools are optional
-backends used through MEMO Tools when a project explicitly selects external
-SysML validation or package creation.
+Architect compiles SysML v2 projects through MEMO Tools using one of three
+compiler providers (`syside`, `opensysml`, or `sysml-toolkit`), and supports
+`sysand` for SysAnd package exchange. OpenSysML is bundled automatically via
+`@memoarchitect/tools`; SysIDE Pro and `sysml-toolkit` (`@sysml/wasm`) are
+installed separately when selected. See the
+[MEMO Tools compiler guide](https://memoarchitect.com/memo-tools/start/compilers/)
+for platform-specific setup on macOS, Linux, and Windows:
+
+- [SysIDE Pro](https://memoarchitect.com/memo-tools/start/syside/)
+- [OpenSysML](https://memoarchitect.com/memo-tools/start/opensysml/)
+- [sysml-toolkit (Rust / `@sysml/wasm`)](https://memoarchitect.com/memo-tools/start/sysml-toolkit/)
 
 ## Build or contribute to MEMO Architect
 
