@@ -2,7 +2,7 @@
 
 Architect is the visual workbench for a model stored in SysML v2 files.
 The ontology supplies its types and rules; Tools supplies compilation and model services.
-This guide describes the 0.26.0 source release and its main workflows.
+This guide describes the 0.26.1 release and its main workflows.
 Check your configured package registry for availability before you install that version.
 
 ## Prepare a project
@@ -13,13 +13,13 @@ Check your configured package registry for availability before you install that 
 4. Preview the upgrade.
 
    ```bash
-   npx memo-architect upgrade 0.26.0 --dry-run
+   npx memo-architect upgrade 0.26.1 --dry-run
    ```
 
 5. Apply the upgrade when the target version is available.
 
    ```bash
-   npx memo-architect upgrade 0.26.0
+   npx memo-architect upgrade 0.26.1
    ```
 
 6. Apply the [ontology migration](https://memoarchitect.com/memo/reference/migration-0.26/).
@@ -241,4 +241,4 @@ A generated document or static viewer still needs your project's review and appr
 | Work with documents and templates | [DHF workbench](dhf-workbench.md) |
 | Connect AI coding tools | [MCP tools](mcp-cursor.md) |
 | Automate validation and exports | [Tools 0.26 guide](https://memoarchitect.com/memo-tools/start/release-0.26/) |
-| Review the release changes | [0.26.0 release notes](../release-notes.md#0260) |
+| Review the release changes | [0.26.1 and 0.26.0 release notes](../release-notes.md#0261) |
