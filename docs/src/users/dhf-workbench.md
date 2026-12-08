@@ -100,7 +100,7 @@ You can also use the inline shorthand when writing quickly:
 {{diagram:VIEW-ARCH-01 include=full height=420}}
 ```
 
-Both forms take the same three options and are checked the same way, in the preview and by `memo-architect dhf`: an option a diagram does not take, an unknown `include`, a `caption` other than true or false, a `height` that is not a positive number, or a `ref` that names no view is shown as an error in every include mode, not ignored. The description is written as Markdown, so it reads the same in the preview, the exports and on the command line.
+Both forms take the same three options and are checked the same way, in the preview and by `memo-architect export dhf`: an option a diagram does not take, an unknown `include`, a `caption` other than true or false, a `height` that is not a positive number, or a `ref` that names no view is shown as an error in every include mode, not ignored. The description is written as Markdown, so it reads the same in the preview, the exports and on the command line.
 
 In the workbench toolbar or project template editor, click **Insert from Model** to browse diagrams and parts interactively and insert either a `memo-query` block or the inline `{{…}}` form.
 

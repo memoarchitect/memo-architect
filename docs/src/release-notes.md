@@ -2,6 +2,12 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## Unreleased
+
+### Fixed
+
+- A clean build marks the `memo-architect` CLI executable. The compiler writes no mode bits, so a project that links a local checkout got "Permission denied" from `npx memo-architect` after `pnpm clean && pnpm build`.
+
 ## 0.26.0
 
 Read the [0.26 workbench guide](users/release-0.26.md) for the complete workflow.
