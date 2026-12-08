@@ -23,7 +23,7 @@
     "prepack": "pnpm run clean && pnpm run build",
     "build:client": "vite build --config packages/web/vite.config.ts",
     "build:client:standalone": "vite build --config packages/web/vite.standalone.config.ts",
-    "build:cli": "tsc -p tsconfig.architect.json",
+    "build:cli": "tsc -p tsconfig.architect.json && node scripts/make-bin-executable.mjs",
     "check:cache": "node scripts/check-no-ontology-cache.mjs",
     "check:bundle": "node scripts/check-no-bare-imports.mjs",
     "dev": "pnpm run example:dev",
