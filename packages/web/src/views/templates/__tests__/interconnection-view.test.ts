@@ -989,4 +989,28 @@ describe('bypassBindingDelegates (IBD toggle for binding/delegate nodes)', () =>
             'psu.powerOut->robotSystem.powerIn',
         ]);
     });
+
+    it('collapses a top-level root part when included in collapsedNodes (Collapse all / individual collapse)', async () => {
+        const model = {
+            elements: {
+                device: mkPart('device', 'PhysicalAssembly'),
+                sensor: mkPart('sensor', 'PhysicalComponent'),
+                actuator: mkPart('actuator', 'PhysicalComponent'),
+            },
+            relationships: [
+                mkRel('c1', 'composes', 'device', 'sensor'),
+                mkRel('c2', 'composes', 'device', 'actuator'),
+                mkRel('k1', 'PhysicalInterface', 'sensor', 'actuator'),
+            ],
+        } as never;
+
+        const expanded = await computeInterconnectionLayout(model, { collapsedNodes: new Set(), connectionDisplay: 'all' });
+        expect(expanded.nodes.map(n => n.id)).toContain('sensor');
+        expect(expanded.nodes.map(n => n.id)).toContain('actuator');
+
+        const collapsed = await computeInterconnectionLayout(model, { collapsedNodes: new Set(['device']), connectionDisplay: 'all' });
+        expect(collapsed.nodes.map(n => n.id)).toContain('device');
+        expect(collapsed.nodes.map(n => n.id)).not.toContain('sensor');
+        expect(collapsed.nodes.map(n => n.id)).not.toContain('actuator');
+    });
 });

@@ -3,7 +3,7 @@
 package memo_vehicle_routing {
     private import memo_core_common::*;
     private import memo_architecture_logical_structure::*;
-    private import memo_architecture_logical_interfaces::*;
+    private import memo_architecture_implementation_software_interfaces::*;
     part vehicle : LogicalComponent {
         @MemoIdentity { :>> label = "Vehicle"; }
         part powertrain : LogicalComponent {

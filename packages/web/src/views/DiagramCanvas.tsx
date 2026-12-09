@@ -1437,9 +1437,18 @@ function DiagramCanvasInner() {
     activeRendererRef.current = activeRenderer;
     const layoutProviderId = selectedLayoutProviderId(currentLayout);
     const autoLayoutEnabled = currentLayout?.canvas?.autoLayout !== false;
-    const flowAnimationEnabled = currentLayout?.canvas?.flowAnimation ?? declaredBool('flowAnimation') === true;
-    const showIbdPortText = declaredBool('showPortText') !== false;
-    const showIbdConnectionText = declaredBool('showConnectionText') !== false;
+    const declaredFlowAnimation = declaredBool('flowAnimation') ?? currentLayout?.canvas?.flowAnimation ?? false;
+    const declaredShowIbdPortText = declaredBool('showPortText') !== false;
+    const declaredShowIbdConnectionText = declaredBool('showConnectionText') !== false;
+    // Optimistic local state for display toggles so clicking updates immediately
+    // without waiting for an async SysML save + rebuild cycle.
+    const [flowAnimationOverride, setFlowAnimationOverride] = useState<boolean | null>(null);
+    const [showIbdPortTextOverride, setShowIbdPortTextOverride] = useState<boolean | null>(null);
+    const [showIbdConnectionTextOverride, setShowIbdConnectionTextOverride] = useState<boolean | null>(null);
+    const [floatingActionsDismissed, setFloatingActionsDismissed] = useState(false);
+    const flowAnimationEnabled = flowAnimationOverride ?? declaredFlowAnimation;
+    const showIbdPortText = showIbdPortTextOverride ?? declaredShowIbdPortText;
+    const showIbdConnectionText = showIbdConnectionTextOverride ?? declaredShowIbdConnectionText;
     // An action flow names each flow's item only when asked: the same view setting, a different default,
     // because these diagrams have drawn their flows unlabelled.
     const showActionFlowItems = declaredBool('showConnectionText') === true;
@@ -2009,8 +2018,6 @@ function DiagramCanvasInner() {
         setActionTrail([]);
         setInterconnectionPortDisplay((declaredEnum('portDisplay') as 'all' | 'ports' | 'none') ?? 'all');
         setInterconnectionConnectionDisplay((declaredEnum('connectionDisplay') as 'summary' | 'all' | 'none') ?? 'summary');
-        setInterconnectionBypassBindings(false);
-        setInterconnectionLegendOpen(false);
         setExpandedActionNodes(new Set());
         // A child action-flow view exposes a composite action's descendants
         // (`process::**`). Auto-focus on that action so the template renders
@@ -2021,6 +2028,17 @@ function DiagramCanvasInner() {
         setFocusedStateId(null);
         positionCacheRef.current.clear();
     }, [selectedDiagramId, actionSubject, selectedDiagram?.properties?.layoutHint, selectedDiagram?.properties?.styleHint, selectedDiagram?.properties?.portDisplay, selectedDiagram?.properties?.connectionDisplay]);
+
+    // Reset purely ephemeral UI toggles only when switching to a different diagram,
+    // not when an async display save refreshes `selectedDiagram.properties`.
+    useEffect(() => {
+        setInterconnectionBypassBindings(false);
+        setInterconnectionLegendOpen(false);
+        setFlowAnimationOverride(null);
+        setShowIbdPortTextOverride(null);
+        setShowIbdConnectionTextOverride(null);
+        setFloatingActionsDismissed(false);
+    }, [selectedDiagramId]);
 
     // Custom node types
     const nodeTypes = useMemo(() => ({
@@ -3718,7 +3736,11 @@ function DiagramCanvasInner() {
         }
         const current = trail[trail.length - 1];
         const emphasis = walkEmphasis(trail, edgesRef.current);
-        dimCanvas(n => emphasis.node(n.id), emphasis.edge);
+        dimCanvas(n => {
+            // Swimlane/group containers stay lit; unrelated floating action nodes dim during walkthrough.
+            const isLane = Boolean((n.data as { memberIds?: unknown } | undefined)?.memberIds);
+            return isLane ? 1 : emphasis.stepNode(n.id);
+        }, emphasis.edge);
         setNodes(prev => prev.map(n => {
             const added = n.id === current ? WALK_CURRENT_CLASS
                 : !(n.data as { outer?: boolean }).outer && (n.data as { memberIds?: string[] }).memberIds?.includes(current) ? WALK_LANE_CLASS : '';
@@ -4822,9 +4844,10 @@ function DiagramCanvasInner() {
         interconnectionConnectionDisplay, setInterconnectionConnectionDisplay,
         interconnectionBypassBindings, setInterconnectionBypassBindings,
         saveIbdDisplay, interconnectionPath, setFocusedInterconnectionId: focusInterconnection,
-        addAnnotation, flowAnimationEnabled, setEdges,
+        addAnnotation, flowAnimationEnabled, setFlowAnimationEnabled: setFlowAnimationOverride, setEdges,
         interconnectionLegendOpen, setInterconnectionLegendOpen,
-        showIbdPortText, showIbdConnectionText, showActionFlowItems,
+        showIbdPortText, setShowIbdPortText: setShowIbdPortTextOverride,
+        showIbdConnectionText, setShowIbdConnectionText: setShowIbdConnectionTextOverride, showActionFlowItems,
         setCollapsedStateNodes, compositeStateIds, statePath, setFocusedStateId,
         useCaseDisplayLevel, setUseCaseDisplayLevel, useCaseDepth,
         useCaseEdgeStyle, setUseCaseEdgeStyle, autoArrangeUseCase,
@@ -5097,27 +5120,39 @@ function DiagramCanvasInner() {
                     </div>
                 )}
 
-                {floatingActions.length > 0 && !isLayouting && actionFlowMode === 'flow' && (
+                {floatingActions.length > 0 && !isLayouting && !walking && !floatingActionsDismissed && actionFlowMode === 'flow' && (
                     <div
                         role="alert"
-                        className="absolute top-16 left-1/2 -translate-x-1/2 z-20 px-3 py-2"
+                        className="absolute top-16 left-1/2 -translate-x-1/2 z-20 px-3 py-2 flex items-start gap-2"
                         style={{
                             maxWidth: 720, background: '#FEF2F2', color: '#991B1B',
                             border: '1px solid #FCA5A5', borderRadius: 4,
                             boxShadow: '0 2px 8px rgba(31,41,55,0.10)', fontSize: FONT.xs,
                         }}
                     >
-                        <span style={{ fontWeight: 700 }}>Diagram error:</span>{' '}
-                        {floatingActions.length} floating {floatingActions.length === 1 ? 'action has' : 'actions have'} no flow or succession connection:{' '}
-                        {floatingActions.map((action, index) => (
-                            <span key={action.id}>
-                                {index > 0 && ', '}
-                                <button onClick={() => inspectElement(action.id)}
-                                    style={{ color: '#991B1B', textDecoration: 'underline', fontWeight: 700 }}>
-                                    {action.name}
-                                </button>
-                            </span>
-                        ))}
+                        <div style={{ flex: 1 }}>
+                            <span style={{ fontWeight: 700 }}>Diagram error:</span>{' '}
+                            {floatingActions.length} floating {floatingActions.length === 1 ? 'action has' : 'actions have'} no flow or succession connection:{' '}
+                            {floatingActions.map((action, index) => (
+                                <span key={action.id}>
+                                    {index > 0 && ', '}
+                                    <button onClick={() => inspectElement(action.id)}
+                                        style={{ color: '#991B1B', textDecoration: 'underline', fontWeight: 700 }}>
+                                        {action.name}
+                                    </button>
+                                </span>
+                            ))}
+                        </div>
+                        <button
+                            type="button"
+                            aria-label="Dismiss diagram error"
+                            title="Dismiss"
+                            onClick={() => setFloatingActionsDismissed(true)}
+                            style={{
+                                border: 'none', background: 'none', cursor: 'pointer',
+                                color: '#991B1B', fontWeight: 700, fontSize: 14, lineHeight: 1, padding: '0 2px',
+                            }}
+                        >×</button>
                     </div>
                 )}
 

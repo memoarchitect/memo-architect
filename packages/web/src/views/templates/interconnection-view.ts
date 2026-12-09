@@ -1194,7 +1194,10 @@ export async function computeInterconnectionLayout(
         tree.elements.has(id) && (!visibleParts || visibleParts.has(id)) && !hiddenDelegateParts.has(id);
 
     const frameIds = new Set(focusId ? [focusId] : tree.roots);
-    const childrenOf = (id: string) => (options?.collapsedNodes?.has(id) && !frameIds.has(id))
+    // Only a drilled-in focus frame is locked expanded; top-level root parts
+    // can be collapsed by the user (Collapse all / individual − button).
+    const lockedFrameIds = new Set(focusId ? [focusId] : []);
+    const childrenOf = (id: string) => (options?.collapsedNodes?.has(id) && !lockedFrameIds.has(id))
         ? []
         : (tree.childrenMap.get(id) ?? []).filter(partVisible);
 
@@ -1265,7 +1268,7 @@ export async function computeInterconnectionLayout(
     }
     // A part inside a folded box is not drawn. A connector to it lands on the outermost folded box around
     // it, so a link between two hidden parts reads as a link between the boxes the reader can see.
-    const shownBox = shownBoxOf(tree.childrenMap, options?.collapsedNodes, frameIds);
+    const shownBox = shownBoxOf(tree.childrenMap, options?.collapsedNodes, lockedFrameIds);
     /** The part box a connector endpoint anchors to (port → its owner). */
     const liftToPart = (id: string): string => portOwner.get(id) ?? id;
     /**

@@ -144,11 +144,14 @@ export interface DiagramToolbarContext {
     setFocusedInterconnectionId: (id: string | null) => void;
     addAnnotation: (kind: AnnotationKind) => void;
     flowAnimationEnabled: boolean;
+    setFlowAnimationEnabled?: (value: boolean) => void;
     setEdges: Dispatch<SetStateAction<FlowEdge[]>>;
     interconnectionLegendOpen: boolean;
     setInterconnectionLegendOpen: Dispatch<SetStateAction<boolean>>;
     showIbdPortText: boolean;
+    setShowIbdPortText?: (value: boolean) => void;
     showIbdConnectionText: boolean;
+    setShowIbdConnectionText?: (value: boolean) => void;
     /** An action flow labels each flow with its item (the view's `showConnectionText`, off by default there). */
     showActionFlowItems: boolean;
 
@@ -760,19 +763,29 @@ export class InterconnectionToolbar extends BaseDiagramToolbar {
                     title="Add an editable note" ariaLabel="Add note" />
                 <IconToggle icon={<Icon.arrowRight />} active={ctx.flowAnimationEnabled}
                     onClick={() => {
-                        void saveViewDisplay(ctx.selectedDiagramId!, { flowAnimation: !ctx.flowAnimationEnabled }).catch(() => undefined);
+                        const next = !ctx.flowAnimationEnabled;
+                        ctx.setFlowAnimationEnabled?.(next);
+                        void saveViewDisplay(ctx.selectedDiagramId!, { flowAnimation: next }).catch(() => undefined);
                         ctx.setEdges(current => current.map(edge => ({
                             ...edge,
-                            data: { ...edge.data, flowAnimation: !ctx.flowAnimationEnabled },
+                            data: { ...edge.data, flowAnimation: next },
                         })));
                     }} title="Toggle animated source-to-target flow" />
                 <IconToggle icon={<Icon.library />} active={ctx.interconnectionLegendOpen}
                     onClick={() => ctx.setInterconnectionLegendOpen(open => !open)} title="Show or hide the IBD notation legend" />
                 <IconToggle icon={<Icon.elements />} active={ctx.showIbdPortText}
-                    onClick={() => { void saveViewDisplay(ctx.selectedDiagramId!, { showPortText: !ctx.showIbdPortText }).catch(() => undefined); }}
+                    onClick={() => {
+                        const next = !ctx.showIbdPortText;
+                        ctx.setShowIbdPortText?.(next);
+                        void saveViewDisplay(ctx.selectedDiagramId!, { showPortText: next }).catch(() => undefined);
+                    }}
                     title="Show or hide port captions" />
                 <IconToggle icon={<Icon.code />} active={ctx.showIbdConnectionText}
-                    onClick={() => { void saveViewDisplay(ctx.selectedDiagramId!, { showConnectionText: !ctx.showIbdConnectionText }).catch(() => undefined); }}
+                    onClick={() => {
+                        const next = !ctx.showIbdConnectionText;
+                        ctx.setShowIbdConnectionText?.(next);
+                        void saveViewDisplay(ctx.selectedDiagramId!, { showConnectionText: next }).catch(() => undefined);
+                    }}
                     title="Show or hide connector labels" />
             </>
         );

@@ -64,6 +64,8 @@ export function walkEmphasis(trail: readonly string[], edges: readonly WalkEdge[
         walked.filter(edge => edge.source === trail[index] && edge.target === target).map(edge => edge.id)));
     return {
         node: (id: string) => (!steps.has(id) || taken.has(id) ? 1 : next.has(id) ? 0.75 : 0.15),
+        /** Emphasis for an action/step node: dims unconnected floating actions to 0.15 instead of leaving them lit. */
+        stepNode: (id: string) => (taken.has(id) ? 1 : next.has(id) ? 0.75 : 0.15),
         edge: (edge: WalkEdge) => {
             if (!walkedIds.has(edge.id)) return edge.source === current || edge.target === current ? 1 : 0.15;
             return edge.source === current || takenEdges.has(edge.id) ? 1 : 0.15;

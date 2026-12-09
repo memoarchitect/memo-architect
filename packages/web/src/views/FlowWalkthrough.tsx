@@ -219,7 +219,11 @@ export function FlowWalkthrough({ diagramId, nodes, edges, model, onStep, title 
     }, [title, stopRecording, start]);
 
     const copyLink = useCallback(() => {
-        void navigator.clipboard?.writeText(window.location.href).then(
+        if (!navigator.clipboard?.writeText) {
+            setNotice('Could not copy the link.');
+            return;
+        }
+        void navigator.clipboard.writeText(window.location.href).then(
             () => setNotice('Link copied.'),
             () => setNotice('Could not copy the link.'),
         );
