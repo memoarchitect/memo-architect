@@ -251,6 +251,20 @@ export function InterfacesPage() {
                                     title="A document with your own write-up around this section, exportable to Word and PDF">
                                     Create interface document
                                 </ActionButton>
+                                <DocumentExportButton
+                                    doc={{
+                                        id: 'interfaces-preview',
+                                        title: defaultInterfacesTitle(model, query),
+                                        group: INTERFACE_GROUP,
+                                        templateId: INTERFACE_TEMPLATE,
+                                        content: interfaceDocumentContent(model, query, 'interfaces-preview', defaultInterfacesTitle(model, query)),
+                                        createdAt: Date.now(),
+                                        authors: '',
+                                        approvers: '',
+                                    }}
+                                    model={model}
+                                    settings={dhfSettings}
+                                />
                                 <ActionButton icon={ControlIcon.list} onClick={copyBlock}
                                     title="A memo-query block that puts this section in any document">
                                     {copied ? 'Copied' : 'Copy as memo-query'}

@@ -16,9 +16,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { confirmDialog } from '../components/AppDialogs';
+import { DocumentExportButton } from '../components/DocumentExportButton';
+import { dashboardToDhfDoc, nextDashboardDocumentId } from '../dhf/dashboard-to-doc';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DashboardScope } from '@memoarchitect/tools/browser';
-import { useModelStore } from '../store/model-store';
+import type { DashboardScope, MemoModelDTO } from '@memoarchitect/tools/browser';
+import { useModelStore, type DhfDoc, type DhfSettings } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { saveDashboard, deleteDashboard, moveDashboard } from '../store/ws-client';
 import { renderDashboardHtml } from '../dhf/document-renderer';
@@ -88,6 +90,8 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
     const dashboards = useModelStore(s => s.dashboards);
     const dashboardsLoaded = useModelStore(s => s.dashboardsLoaded);
     const dhfSettings = useModelStore(s => s.dhfSettings);
+    const dhfDocuments = useModelStore(s => s.dhfDocuments);
+    const addDhfDocument = useModelStore(s => s.addDhfDocument);
     const setActiveView = useModelStore(s => s.setActiveView);
 
     const hiddenSections = useModelStore(s => s.hiddenSections);
@@ -123,6 +127,18 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
     const content = editing ? draft : resolved?.content ?? '';
     const html = useMemo(() => renderDashboardHtml(content, model, dhfSettings), [content, model, dhfSettings]);
     const css = useMemo(() => documentThemeCss(dhfSettings) + DASHBOARD_CSS, [dhfSettings]);
+    const exportDoc = useMemo<DhfDoc>(() => dashboardToDhfDoc({
+        id: resolved?.id ?? dashboardId,
+        title: resolved?.title ?? dashboardId,
+        content,
+    }), [resolved?.id, resolved?.title, dashboardId, content]);
+    const createDocFromDashboard = useCallback(() => {
+        if (!resolved) return;
+        const id = nextDashboardDocumentId(dhfDocuments, dhfSettings.documentNumberingPrefix);
+        const doc = dashboardToDhfDoc({ id, title: resolved.title, content });
+        addDhfDocument(doc);
+        setActiveView({ type: 'dhf-document', docId: id });
+    }, [resolved, dhfDocuments, dhfSettings.documentNumberingPrefix, content, addDhfDocument, setActiveView]);
 
     const run = async (action: () => Promise<void>) => {
         setBusy(true);
@@ -177,6 +193,10 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
                 onTargetScope={setTargetScope}
                 onEdit={startEdit}
                 onArrange={resolved.scope === 'builtin' && dashboardId === HOME_DASHBOARD_ID ? () => setArranging(true) : undefined}
+                onCreateDoc={createDocFromDashboard}
+                exportDoc={exportDoc}
+                model={model}
+                dhfSettings={dhfSettings}
                 onSave={save}
                 onCancel={() => { setEditing(false); setError(null); }}
                 onAll={() => setActiveView({ type: 'dashboards' })}
@@ -275,7 +295,7 @@ function CenteredNote({ children }: { children: React.ReactNode }) {
 
 function DashboardToolbar({
     resolved, editing, busy, targetScope, onTargetScope,
-    onEdit, onArrange, onSave, onCancel, onAll, onMove, onDelete,
+    onEdit, onArrange, onCreateDoc, exportDoc, model, dhfSettings, onSave, onCancel, onAll, onMove, onDelete,
 }: {
     resolved: ResolvedDashboard;
     editing: boolean;
@@ -285,6 +305,10 @@ function DashboardToolbar({
     onEdit: (into?: DashboardScope) => void;
     /** Set on the built-in Home: open the sheet that hides and orders its sections. */
     onArrange?: () => void;
+    onCreateDoc: () => void;
+    exportDoc: DhfDoc;
+    model: MemoModelDTO | null;
+    dhfSettings: DhfSettings;
     onSave: () => void;
     onCancel: () => void;
     onAll: () => void;
@@ -319,6 +343,11 @@ function DashboardToolbar({
             )}
 
             <div style={{ flex: 1 }} />
+
+            <DocumentExportButton doc={exportDoc} model={model} settings={dhfSettings} />
+            <ToolbarButton onClick={onCreateDoc} disabled={busy} title="Create a DHF document from this dashboard's markdown">
+                Create document
+            </ToolbarButton>
 
             {editing ? (
                 <>
