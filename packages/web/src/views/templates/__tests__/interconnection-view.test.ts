@@ -15,6 +15,7 @@ import {
     ibdLabelWidth, applyPortOrder, portIdFromHandle, INNER_HANDLE_SUFFIX, summarizeConnectors, type PortSide,
     PORT_LABEL_STACKED_WIDTH, parsePortSide,
     SIDE_GUTTER, PORT_LABEL_MAX, PORT_LABEL_OFFSET, portCaptionWidth, ibdEdgeLabel, connectorLabelText,
+    bypassBindingDelegates, computeInterconnectionLayout,
 } from '../interconnection-view';
 import { backFacingPorts, READABLE_BOARD_WIDTH, compactnessScore, balancedGridColumns, connectivityOrder, resolvedLayoutScore, resolveGraphLayout, routeOrthogonalEdges } from '../../layout';
 
@@ -856,5 +857,136 @@ describe('portIdFromHandle', () => {
         expect(portIdFromHandle(null)).toBeUndefined();
         expect(portIdFromHandle(undefined)).toBeUndefined();
         expect(portIdFromHandle('')).toBeUndefined();
+    });
+});
+
+describe('bypassBindingDelegates (IBD toggle for binding/delegate nodes)', () => {
+    const mkPart = (id: string, kind = 'SoftwareComponent'): MemoElement => ({
+        id, name: id, kind, construct: 'part',
+        layer: 'implementation', file: 'test.sysml', attributes: {},
+    });
+    const mkPort = (id: string, owner: string, direction: 'in' | 'out'): MemoElement => ({
+        id, name: id, kind: 'RosPublisher', construct: 'port', owner,
+        layer: 'implementation', file: 'test.sysml', attributes: {},
+        portSpec: { direction } as never,
+    });
+    const mkRel = (id: string, type: string, sourceId: string, targetId: string, flowItem?: string) => ({
+        id, type, sourceId, targetId, sourceEnd: '', targetEnd: '', file: 'test.sysml', attributes: {},
+        ...(flowItem ? { flowItem } : {}),
+    });
+
+    it('hides the System intermediary and connects the ROS node directly to the subscriber when enabled, and restores it when disabled', async () => {
+        const model = {
+            elements: {
+                rosNode: mkPart('rosNode', 'RosNode'),
+                'rosNode.pub': mkPort('rosNode.pub', 'rosNode', 'out'),
+                robotSystem: mkPart('robotSystem', 'System'),
+                'robotSystem.pub': mkPort('robotSystem.pub', 'robotSystem', 'out'),
+                subscriberNode: mkPart('subscriberNode', 'RosNode'),
+                'subscriberNode.sub': mkPort('subscriberNode.sub', 'subscriberNode', 'in'),
+            },
+            relationships: [
+                mkRel('rBind', 'bind', 'robotSystem.pub', 'rosNode.pub'),
+                mkRel('rTopic', 'RosTopicInterface', 'robotSystem.pub', 'subscriberNode.sub', 'TelemetryMsg'),
+            ],
+        } as never;
+
+        const withIntermediary = await computeInterconnectionLayout(model, { bypassBindings: false, connectionDisplay: 'all' });
+        expect(withIntermediary.nodes.map(n => n.id)).toContain('robotSystem');
+        expect(withIntermediary.nodes.map(n => n.id)).toContain('rosNode');
+        expect(withIntermediary.nodes.map(n => n.id)).toContain('subscriberNode');
+        expect(withIntermediary.edges).toHaveLength(2);
+
+        const bypassed = await computeInterconnectionLayout(model, { bypassBindings: true, connectionDisplay: 'all' });
+        expect(bypassed.nodes.map(n => n.id)).not.toContain('robotSystem');
+        expect(bypassed.nodes.map(n => n.id)).toContain('rosNode');
+        expect(bypassed.nodes.map(n => n.id)).toContain('subscriberNode');
+        expect(bypassed.edges).toHaveLength(1);
+        expect(bypassed.edges[0].source).toBe('rosNode');
+        expect(bypassed.edges[0].target).toBe('subscriberNode');
+        expect(bypassed.edges[0].sourceHandle).toBe('rosNode.pub');
+        expect(bypassed.edges[0].targetHandle).toBe('subscriberNode.sub');
+    });
+
+    it('preserves internal ROS connections while bypassing external System delegation using RealizedBy', () => {
+        const portOwner = new Map([
+            ['rosNode.pub', 'rosNode'],
+            ['robotSystem.pub', 'robotSystem'],
+            ['navNode.sub', 'navNode'],
+            ['extMonitor.sub', 'extMonitor'],
+        ]);
+        const rawConnectors = [
+            mkRel('rInternal', 'RosTopicInterface', 'rosNode.pub', 'navNode.sub'),
+            mkRel('rBind', 'bind', 'robotSystem.pub', 'rosNode.pub'),
+            mkRel('rExternal', 'RosTopicInterface', 'robotSystem.pub', 'extMonitor.sub'),
+        ];
+        const allRelationships = [
+            ...rawConnectors,
+            mkRel('rRealize', 'RealizedBy', 'robotSystem', 'rosNode'),
+        ];
+        const result = bypassBindingDelegates(rawConnectors, allRelationships, new Map(), portOwner, () => true);
+
+        expect(result.hiddenPartIds).toEqual(new Set(['robotSystem']));
+        expect(result.connectors.map(r => `${r.id}:${r.sourceId}->${r.targetId}`)).toEqual([
+            'rInternal:rosNode.pub->navNode.sub',
+            'rExternal:rosNode.pub->extMonitor.sub',
+        ]);
+    });
+
+    it('bypasses a nested subsystem boundary bind directly to its inner part while keeping the parent container', () => {
+        const portOwner = new Map([
+            ['subsys.out', 'subsys'],
+            ['inner.out', 'inner'],
+            ['peer.in', 'peer'],
+        ]);
+        const childrenMap = new Map([['subsys', ['inner']]]);
+        const rawConnectors = [
+            mkRel('rBind', 'bind', 'subsys.out', 'inner.out'),
+            mkRel('rIf', 'ComponentExchange', 'subsys.out', 'peer.in'),
+        ];
+        const result = bypassBindingDelegates(rawConnectors, rawConnectors, childrenMap, portOwner, () => true);
+
+        expect(result.hiddenPartIds.has('subsys')).toBe(false);
+        expect(result.connectors.map(r => `${r.sourceId}->${r.targetId}`)).toEqual(['inner.out->peer.in']);
+    });
+
+    it('resolves two-sided delegation and hides both pure intermediaries', () => {
+        const portOwner = new Map([
+            ['nodeA.out', 'nodeA'],
+            ['sysA.out', 'sysA'],
+            ['sysB.in', 'sysB'],
+            ['nodeB.in', 'nodeB'],
+        ]);
+        const rawConnectors = [
+            mkRel('b1', 'bind', 'sysA.out', 'nodeA.out'),
+            mkRel('if1', 'RosTopicInterface', 'sysA.out', 'sysB.in'),
+            mkRel('b2', 'bind', 'sysB.in', 'nodeB.in'),
+        ];
+        const result = bypassBindingDelegates(rawConnectors, rawConnectors, new Map(), portOwner, () => true);
+
+        expect(result.hiddenPartIds).toEqual(new Set(['sysA', 'sysB']));
+        expect(result.connectors.map(r => `${r.sourceId}->${r.targetId}`)).toEqual(['nodeA.out->nodeB.in']);
+    });
+
+    it('keeps a delegate part visible when it still has another direct non-delegated connection', () => {
+        const portOwner = new Map([
+            ['rosNode.pub', 'rosNode'],
+            ['robotSystem.pub', 'robotSystem'],
+            ['robotSystem.powerIn', 'robotSystem'],
+            ['psu.powerOut', 'psu'],
+            ['subscriber.sub', 'subscriber'],
+        ]);
+        const rawConnectors = [
+            mkRel('b1', 'bind', 'robotSystem.pub', 'rosNode.pub'),
+            mkRel('if1', 'RosTopicInterface', 'robotSystem.pub', 'subscriber.sub'),
+            mkRel('pwr', 'PhysicalInterface', 'psu.powerOut', 'robotSystem.powerIn'),
+        ];
+        const result = bypassBindingDelegates(rawConnectors, rawConnectors, new Map(), portOwner, () => true);
+
+        expect(result.hiddenPartIds.has('robotSystem')).toBe(false);
+        expect(result.connectors.map(r => `${r.sourceId}->${r.targetId}`)).toEqual([
+            'rosNode.pub->subscriber.sub',
+            'psu.powerOut->robotSystem.powerIn',
+        ]);
     });
 });

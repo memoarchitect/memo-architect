@@ -56,6 +56,7 @@ function makeContext(overrides: Partial<DiagramToolbarContext> = {}): DiagramToo
         interconnectionContainerIds: ['p1'], setCollapsedInterconnectionNodes: noop,
         interconnectionPortDisplay: 'all', setInterconnectionPortDisplay: noop,
         interconnectionConnectionDisplay: 'summary', setInterconnectionConnectionDisplay: noop,
+        interconnectionBypassBindings: false, setInterconnectionBypassBindings: noop,
         saveIbdDisplay: noop, interconnectionPath: ['p1', 'p2'], setFocusedInterconnectionId: noop,
         addAnnotation: noop, flowAnimationEnabled: true, setEdges: noop,
         interconnectionLegendOpen: true, setInterconnectionLegendOpen: noop,
@@ -144,6 +145,20 @@ describe('toolbar smoke render — every profile renders without throwing', () =
         // Trailing segment (annotations/legend/caption toggles) still renders
         // when interleaved with a separate slot, exactly as DiagramCanvas does.
         expect(el.querySelector('[title="Add an editable note"]')).toBeTruthy();
+    });
+
+    it('interconnection toolbar toggles binding/delegate bypass', () => {
+        let bypass = false;
+        const setBypass = (updater: boolean | ((prev: boolean) => boolean)) => {
+            bypass = typeof updater === 'function' ? updater(bypass) : updater;
+        };
+        const el = renderToolbar(createElement('div', null, new InterconnectionToolbar().renderProfileControls(
+            makeContext({ viewKind: 'interconnection', interconnectionBypassBindings: bypass, setInterconnectionBypassBindings: setBypass as never }),
+        )));
+        const btn = el.querySelector('button[title*="Bypass binding/delegate nodes"]') as HTMLButtonElement;
+        expect(btn).toBeTruthy();
+        act(() => { btn.click(); });
+        expect(bypass).toBe(true);
     });
 
     it('state transition toolbar renders expand/collapse and the breadcrumb', () => {

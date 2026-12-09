@@ -137,6 +137,8 @@ export interface DiagramToolbarContext {
     setInterconnectionPortDisplay: Dispatch<SetStateAction<PortDisplay>>;
     interconnectionConnectionDisplay: 'summary' | 'all' | 'none';
     setInterconnectionConnectionDisplay: Dispatch<SetStateAction<'summary' | 'all' | 'none'>>;
+    interconnectionBypassBindings: boolean;
+    setInterconnectionBypassBindings: Dispatch<SetStateAction<boolean>>;
     saveIbdDisplay: (patch: { portDisplay?: PortDisplay; connectionDisplay?: 'summary' | 'all' | 'none' }) => void;
     interconnectionPath: string[];
     setFocusedInterconnectionId: (id: string | null) => void;
@@ -690,6 +692,14 @@ export class InterconnectionToolbar extends BaseDiagramToolbar {
                                             ? 'Connections: all. Click to hide them.'
                                             : 'Connections: hidden. Click for summary.'}
                                 />
+                                <IconToggle
+                                    icon={<Icon.split />}
+                                    active={ctx.interconnectionBypassBindings}
+                                    onClick={() => ctx.setInterconnectionBypassBindings(current => !current)}
+                                    title={ctx.interconnectionBypassBindings
+                                        ? 'Delegates bypassed: connecting directly to underlying parts. Click to show delegate intermediaries.'
+                                        : 'Bypass binding/delegate nodes: connect directly to underlying parts and hide pure intermediaries.'}
+                                />
                             </>
                         ) : (
                             <>
@@ -712,6 +722,15 @@ export class InterconnectionToolbar extends BaseDiagramToolbar {
                                         { value: 'all', label: 'All', title: 'Show every model connector' },
                                         { value: 'none', label: 'Off', title: 'Hide connectors while inspecting block structure' },
                                     ]}
+                                />
+                                <IconToggle
+                                    icon={<Icon.split />}
+                                    label={ctx.interconnectionBypassBindings ? 'Direct' : 'Delegates'}
+                                    active={ctx.interconnectionBypassBindings}
+                                    onClick={() => ctx.setInterconnectionBypassBindings(current => !current)}
+                                    title={ctx.interconnectionBypassBindings
+                                        ? 'Delegates bypassed: connecting directly to underlying parts. Click to show delegate intermediaries.'
+                                        : 'Bypass binding/delegate nodes: connect directly to underlying parts and hide pure intermediaries.'}
                                 />
                             </>
                         )}

@@ -1870,6 +1870,7 @@ function DiagramCanvasInner() {
     const [focusedInterconnectionId, setFocusedInterconnectionId] = useState<string | null>(null);
     const [interconnectionPortDisplay, setInterconnectionPortDisplay] = useState<PortDisplay>('all');
     const [interconnectionConnectionDisplay, setInterconnectionConnectionDisplay] = useState<'summary' | 'all' | 'none'>('summary');
+    const [interconnectionBypassBindings, setInterconnectionBypassBindings] = useState(false);
     const [interconnectionLegendOpen, setInterconnectionLegendOpen] = useState(false);
     const [expandedActionNodes, setExpandedActionNodes] = useState<Set<string>>(new Set());
     const saveIbdDisplay = useCallback((patch: { portDisplay?: PortDisplay; connectionDisplay?: 'summary' | 'all' | 'none' }) => {
@@ -2008,6 +2009,7 @@ function DiagramCanvasInner() {
         setActionTrail([]);
         setInterconnectionPortDisplay((declaredEnum('portDisplay') as 'all' | 'ports' | 'none') ?? 'all');
         setInterconnectionConnectionDisplay((declaredEnum('connectionDisplay') as 'summary' | 'all' | 'none') ?? 'summary');
+        setInterconnectionBypassBindings(false);
         setInterconnectionLegendOpen(false);
         setExpandedActionNodes(new Set());
         // A child action-flow view exposes a composite action's descendants
@@ -3460,6 +3462,7 @@ function DiagramCanvasInner() {
                     focusId: focusedInterconnectionId ?? undefined,
                     portDisplay: interconnectionPortDisplay,
                     connectionDisplay: interconnectionConnectionDisplay,
+                    bypassBindings: interconnectionBypassBindings,
                     showPortText: showIbdPortText,
                     showConnectionText: showIbdConnectionText,
                     forcedPortSize: activeRenderer.forcedPortSize,
@@ -3568,7 +3571,7 @@ function DiagramCanvasInner() {
         viewKind, isGeneralTemplate, generalMode, diagramProfile, swimlanesOn, relayoutNonce,
         selectedDiagram?.relationshipTypes, selectedDiagram?.diagramType, selectedDiagram?.name, useCaseDisplayLevel, useCaseEdgeStyle, hiddenUseCaseActorIds,
         layoutProviderId,
-        expandedNodes, collapsedInterconnectionNodes, nodeBadges, embed?.nesting, focusedInterconnectionId, interconnectionPortDisplay, interconnectionConnectionDisplay, showIbdPortText, showIbdConnectionText, showActionFlowItems, activeRenderer, portWalls, activeLegend, expandedActionNodes, focusedActionId, useCaseSubject, visibleActionFlowKinds, actionFlowDirection, actionFlowLaneGrouping, actionFlowLaneStyle, actionFlowDisplayLevel, actionFlowNesting, nodeDirections,
+        expandedNodes, collapsedInterconnectionNodes, nodeBadges, embed?.nesting, focusedInterconnectionId, interconnectionPortDisplay, interconnectionConnectionDisplay, interconnectionBypassBindings, showIbdPortText, showIbdConnectionText, showActionFlowItems, activeRenderer, portWalls, activeLegend, expandedActionNodes, focusedActionId, useCaseSubject, visibleActionFlowKinds, actionFlowDirection, actionFlowLaneGrouping, actionFlowLaneStyle, actionFlowDisplayLevel, actionFlowNesting, nodeDirections,
         collapsedStateNodes, focusedStateId, toggleStateCollapse, drillIntoState, drillIntoAction,
         toggleExpand, toggleInterconnectionCollapse, toggleActionExpand, toggleDirection, selectedDiagramId,
         drillIntoInterconnection,
@@ -4817,6 +4820,7 @@ function DiagramCanvasInner() {
         interconnectionContainerIds, setCollapsedInterconnectionNodes,
         interconnectionPortDisplay, setInterconnectionPortDisplay,
         interconnectionConnectionDisplay, setInterconnectionConnectionDisplay,
+        interconnectionBypassBindings, setInterconnectionBypassBindings,
         saveIbdDisplay, interconnectionPath, setFocusedInterconnectionId: focusInterconnection,
         addAnnotation, flowAnimationEnabled, setEdges,
         interconnectionLegendOpen, setInterconnectionLegendOpen,

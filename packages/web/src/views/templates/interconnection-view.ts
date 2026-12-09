@@ -878,6 +878,9 @@ export interface InterconnectionOptions {
     /** Deliberate density control: bundle repeated rendered endpoint pairs,
      * show every connector, or suppress wiring while inspecting structure. */
     connectionDisplay?: 'summary' | 'all' | 'none';
+    /** Bypass binding/delegation intermediaries: route connectors through `bind`
+     * directly to the underlying endpoints and hide pure delegate parts. */
+    bypassBindings?: boolean;
     /** Counts a page puts in a box's header, by element id: the header is widened to hold them beside the name. */
     badges?: ReadonlyMap<string, readonly DiagramBadge[]>;
     /**
@@ -917,6 +920,215 @@ export function changeMarkLegend(badges: ReadonlyMap<string, readonly DiagramBad
     ];
 }
 
+
+/**
+ * Collapse `bind` delegation chains for the IBD "bypass delegate nodes" toggle.
+ *
+ * Each `bind` between two endpoints is oriented from delegate → origin using:
+ *   1. composition containment (parent port delegates to nested child port),
+ *   2. cross-layer `RealizedBy` allocation (System/Logical delegates to Software/Hardware),
+ *   3. relay vs. terminal role (an endpoint that also carries non-bind connectors
+ *      delegates to a pure-bind endpoint), propagated across multi-hop chains.
+ *
+ * Non-bind connectors touching a delegated endpoint are rewritten to connect the
+ * terminal endpoints directly (preserving connector metadata/labels). Any part
+ * whose endpoints were bypassed and that has no remaining connectors and no
+ * remaining visible children (and is not the drilled-in `focusId`) is returned
+ * in `hiddenPartIds` so the layout omits the intermediary box.
+ */
+export function bypassBindingDelegates(
+    rawConnectors: MemoRelationship[],
+    allRelationships: readonly MemoRelationship[],
+    childrenMap: ReadonlyMap<string, string[]>,
+    portOwner: ReadonlyMap<string, string>,
+    partVisible: (id: string) => boolean,
+    focusId?: string,
+    bindTypeNames?: ReadonlySet<string>,
+): { connectors: MemoRelationship[]; hiddenPartIds: Set<string> } {
+    const isBind = (rel: MemoRelationship): boolean => {
+        const modelType = toModelType(rel.type);
+        return modelType === 'bind' || (bindTypeNames?.has(modelType) ?? false);
+    };
+    const bindRels: MemoRelationship[] = [];
+    const nonBindRels: MemoRelationship[] = [];
+    for (const rel of rawConnectors) {
+        if (isBind(rel)) bindRels.push(rel);
+        else nonBindRels.push(rel);
+    }
+    if (bindRels.length === 0) return { connectors: rawConnectors, hiddenPartIds: new Set() };
+
+    const ownerOf = (id: string): string => portOwner.get(id) ?? id;
+    const parentOf = new Map<string, string>();
+    for (const [parent, children] of childrenMap) {
+        for (const child of children) {
+            if (partVisible(child)) parentOf.set(child, parent);
+        }
+    }
+    const isAncestor = (ancestor: string, descendant: string): boolean => {
+        for (let at = parentOf.get(descendant); at; at = parentOf.get(at)) {
+            if (at === ancestor) return true;
+        }
+        return false;
+    };
+
+    // RealizedBy allocations: source (logical/system) → target (realizing software/hardware).
+    const realizedTargets = new Map<string, Set<string>>();
+    for (const rel of allRelationships) {
+        const t = toModelType(rel.type).toLowerCase();
+        const k = rel.kind ? toModelType(rel.kind).toLowerCase() : '';
+        if (t !== 'realizedby' && k !== 'realizedby') continue;
+        if (!realizedTargets.has(rel.sourceId)) realizedTargets.set(rel.sourceId, new Set());
+        realizedTargets.get(rel.sourceId)!.add(rel.targetId);
+    }
+    const isRealizedBy = (higher: string, lower: string): boolean => {
+        // Check `higher` (or its ancestors) having a RealizedBy to `lower` (or its ancestors).
+        for (let h: string | undefined = higher; h; h = parentOf.get(h)) {
+            const targets = realizedTargets.get(h);
+            if (!targets) continue;
+            for (let l: string | undefined = lower; l; l = parentOf.get(l)) {
+                if (targets.has(l)) return true;
+            }
+        }
+        return false;
+    };
+
+    const hasNonBind = new Set<string>();
+    for (const rel of nonBindRels) {
+        hasNonBind.add(rel.sourceId);
+        hasNonBind.add(rel.targetId);
+    }
+
+    const delegatesTo = new Map<string, Set<string>>();
+    const delegatedFrom = new Map<string, Set<string>>();
+    const addDelegation = (from: string, to: string) => {
+        if (!delegatesTo.has(from)) delegatesTo.set(from, new Set());
+        delegatesTo.get(from)!.add(to);
+        if (!delegatedFrom.has(to)) delegatedFrom.set(to, new Set());
+        delegatedFrom.get(to)!.add(from);
+    };
+
+    let undecided: MemoRelationship[] = [];
+    for (const rel of bindRels) {
+        const a = rel.sourceId;
+        const b = rel.targetId;
+        const ownerA = ownerOf(a);
+        const ownerB = ownerOf(b);
+        if (ownerA !== ownerB && isAncestor(ownerA, ownerB)) addDelegation(a, b);
+        else if (ownerA !== ownerB && isAncestor(ownerB, ownerA)) addDelegation(b, a);
+        else if (ownerA !== ownerB && isRealizedBy(ownerA, ownerB)) addDelegation(a, b);
+        else if (ownerA !== ownerB && isRealizedBy(ownerB, ownerA)) addDelegation(b, a);
+        else if (hasNonBind.has(a) && !hasNonBind.has(b)) addDelegation(a, b);
+        else if (hasNonBind.has(b) && !hasNonBind.has(a)) addDelegation(b, a);
+        else undecided.push(rel);
+    }
+
+    // Propagate orientation along multi-hop bind chains.
+    let progress = true;
+    while (progress && undecided.length > 0) {
+        progress = false;
+        const nextUndecided: MemoRelationship[] = [];
+        for (const rel of undecided) {
+            const a = rel.sourceId;
+            const b = rel.targetId;
+            const aIn = (delegatedFrom.get(a)?.size ?? 0) > 0;
+            const bIn = (delegatedFrom.get(b)?.size ?? 0) > 0;
+            const aOut = (delegatesTo.get(a)?.size ?? 0) > 0;
+            const bOut = (delegatesTo.get(b)?.size ?? 0) > 0;
+            if ((aIn && !bIn && !aOut) || (bOut && !aOut && !bIn)) {
+                addDelegation(a, b);
+                progress = true;
+            } else if ((bIn && !aIn && !bOut) || (aOut && !bOut && !aIn)) {
+                addDelegation(b, a);
+                progress = true;
+            } else {
+                nextUndecided.push(rel);
+            }
+        }
+        undecided = nextUndecided;
+    }
+
+    const bypassedEndpoints = new Set<string>();
+    const resolveEndpoint = (start: string): string[] => {
+        if (!delegatesTo.has(start)) return [start];
+        const terminals = new Set<string>();
+        const visited = new Set<string>([start]);
+        const queue: string[] = [start];
+        while (queue.length > 0) {
+            const cur = queue.shift()!;
+            const nexts = delegatesTo.get(cur);
+            if (!nexts || nexts.size === 0) {
+                terminals.add(cur);
+                continue;
+            }
+            bypassedEndpoints.add(cur);
+            for (const nxt of nexts) {
+                if (visited.has(nxt)) continue;
+                visited.add(nxt);
+                queue.push(nxt);
+            }
+        }
+        return terminals.size > 0 ? [...terminals] : [start];
+    };
+
+    const rewritten: MemoRelationship[] = [];
+    const seenEdgeKeys = new Set<string>();
+    for (const rel of nonBindRels) {
+        const sources = resolveEndpoint(rel.sourceId);
+        const targets = resolveEndpoint(rel.targetId);
+        const multi = sources.length * targets.length > 1;
+        for (const sourceId of sources) {
+            for (const targetId of targets) {
+                if (sourceId === targetId) continue;
+                const key = `${rel.id}\u0000${sourceId}\u0000${targetId}`;
+                if (seenEdgeKeys.has(key)) continue;
+                seenEdgeKeys.add(key);
+                rewritten.push(
+                    sourceId === rel.sourceId && targetId === rel.targetId
+                        ? rel
+                        : { ...rel, id: multi ? `${rel.id}__${sourceId}__${targetId}` : rel.id, sourceId, targetId },
+                );
+            }
+        }
+    }
+
+    // Keep any standalone undirected bind that was not part of a resolved delegation.
+    for (const rel of undecided) {
+        if (!delegatesTo.has(rel.sourceId) && !delegatesTo.has(rel.targetId)) {
+            rewritten.push(rel);
+        }
+    }
+
+    // Hide parts that only existed as bypassed delegate intermediaries (no remaining
+    // connectors and no remaining visible children; never hide the drilled-in focusId).
+    const bypassedParts = new Set<string>();
+    for (const ep of bypassedEndpoints) bypassedParts.add(ownerOf(ep));
+    for (const [from] of delegatesTo) bypassedParts.add(ownerOf(from));
+
+    const remainingConnectedParts = new Set<string>();
+    for (const rel of rewritten) {
+        remainingConnectedParts.add(ownerOf(rel.sourceId));
+        remainingConnectedParts.add(ownerOf(rel.targetId));
+    }
+
+    const hiddenPartIds = new Set<string>();
+    let hiddenProgress = true;
+    while (hiddenProgress) {
+        hiddenProgress = false;
+        for (const partId of bypassedParts) {
+            if (hiddenPartIds.has(partId) || partId === focusId) continue;
+            if (remainingConnectedParts.has(partId)) continue;
+            const visibleChildren = (childrenMap.get(partId) ?? []).filter(
+                c => partVisible(c) && !hiddenPartIds.has(c),
+            );
+            if (visibleChildren.length === 0) {
+                hiddenPartIds.add(partId);
+                hiddenProgress = true;
+            }
+        }
+    }
+
+    return { connectors: rewritten, hiddenPartIds };
+}
 
 /** Bundle repeated connectors after endpoint projection. The representative
  * keeps one real connector's ports and carries a count for honest labelling. */
@@ -977,15 +1189,14 @@ export async function computeInterconnectionLayout(
     const visibleParts = focusId
         ? focusSubtree(tree.childrenMap, id => tree.elements.has(id), focusId)
         : null;
-    const partVisible = (id: string) => tree.elements.has(id) && (!visibleParts || visibleParts.has(id));
+    const hiddenDelegateParts = new Set<string>();
+    const partVisible = (id: string) =>
+        tree.elements.has(id) && (!visibleParts || visibleParts.has(id)) && !hiddenDelegateParts.has(id);
 
     const frameIds = new Set(focusId ? [focusId] : tree.roots);
     const childrenOf = (id: string) => (options?.collapsedNodes?.has(id) && !frameIds.has(id))
         ? []
         : (tree.childrenMap.get(id) ?? []).filter(partVisible);
-    // A part inside a folded box is not drawn. A connector to it lands on the outermost folded box around
-    // it, so a link between two hidden parts reads as a link between the boxes the reader can see.
-    const shownBox = shownBoxOf(tree.childrenMap, options?.collapsedNodes, frameIds);
 
     // ── Port ownership: builder-set owner wins, else a composition edge; a
     // port owned by another port is a SysML nested port anchored to the same
@@ -1024,13 +1235,37 @@ export async function computeInterconnectionLayout(
         ? new Set(options.relationshipTypes.map(t => t.toLowerCase()))
         : undefined;
     const endpointVisible = (id: string) => portEls.has(id) || partVisible(id);
-    const rawConnectors = model.relationships.filter(rel =>
+    let rawConnectors = model.relationships.filter(rel =>
         !COMPOSITION_REL_TYPES.has(rel.type)
         && !(nesting && (nesting.get(rel.sourceId) === rel.targetId || nesting.get(rel.targetId) === rel.sourceId))
         && (!declaredRelTypes || declaredRelTypes.has(rel.type.toLowerCase()))
         && endpointVisible(rel.sourceId) && endpointVisible(rel.targetId)
         && rel.sourceId !== rel.targetId
     );
+    if (options?.bypassBindings) {
+        const bindTypeNames = new Set(
+            (model.registries?.relationships ?? [])
+                .filter(definition => definition.nativeKeyword === 'bind')
+                .map(definition => toModelType(definition.name)),
+        );
+        const bypassed = bypassBindingDelegates(
+            rawConnectors,
+            model.relationships,
+            tree.childrenMap,
+            portOwner,
+            partVisible,
+            focusId,
+            bindTypeNames,
+        );
+        rawConnectors = bypassed.connectors;
+        for (const id of bypassed.hiddenPartIds) {
+            hiddenDelegateParts.add(id);
+            frameIds.delete(id);
+        }
+    }
+    // A part inside a folded box is not drawn. A connector to it lands on the outermost folded box around
+    // it, so a link between two hidden parts reads as a link between the boxes the reader can see.
+    const shownBox = shownBoxOf(tree.childrenMap, options?.collapsedNodes, frameIds);
     /** The part box a connector endpoint anchors to (port → its owner). */
     const liftToPart = (id: string): string => portOwner.get(id) ?? id;
     /**
@@ -1050,15 +1285,6 @@ export async function computeInterconnectionLayout(
         return (portEls.has(id) ? projectPortForDisplay(id, portDisplay, parentPort) : undefined) ?? part;
     };
     const connectionDisplay = options?.connectionDisplay ?? 'summary';
-    const focusedBoundaryPorts = new Set(
-        [...portOwner].filter(([, owner]) => owner === options?.focusId).map(([portId]) => portId),
-    );
-    const summaryConnectors = focusedBoundaryPorts.size > 0
-        ? rawConnectors.filter(rel => focusedBoundaryPorts.has(rel.sourceId) || focusedBoundaryPorts.has(rel.targetId))
-        : rawConnectors;
-    const connectors = connectionDisplay === 'none' ? [] : connectionDisplay === 'all'
-        ? rawConnectors
-        : summarizeConnectors(summaryConnectors, summaryEndpoint);
     // Render only ports that participate in the visible topology. A connected
     // nested port keeps its ancestor proxy port visible as the group boundary.
     const connectedPortIds = new Set<string>();
@@ -1072,6 +1298,17 @@ export async function computeInterconnectionLayout(
             }
         }
     }
+    const focusedBoundaryPorts = new Set(
+        [...portOwner]
+            .filter(([portId, owner]) => owner === options?.focusId && connectedPortIds.has(portId))
+            .map(([portId]) => portId),
+    );
+    const summaryConnectors = focusedBoundaryPorts.size > 0
+        ? rawConnectors.filter(rel => focusedBoundaryPorts.has(rel.sourceId) || focusedBoundaryPorts.has(rel.targetId))
+        : rawConnectors;
+    const connectors = connectionDisplay === 'none' ? [] : connectionDisplay === 'all'
+        ? rawConnectors
+        : summarizeConnectors(summaryConnectors, summaryEndpoint);
     for (const [owner, ids] of portsByOwner) {
         portsByOwner.set(owner, ids.filter(id => connectedPortIds.has(id)));
     }
