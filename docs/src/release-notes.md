@@ -2,6 +2,25 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## 0.26.2
+
+### Added
+
+- Dashboards and markdown previews export to Word, PDF, HTML or Markdown, with their diagrams drawn in, and **Create document** saves a dashboard as a document in the DHF Documents workbench.
+- IBD: a **Bypass delegates** toggle draws connections straight to inner endpoints instead of through binding and delegate ports.
+- IBD: parts and ports take their colours and line styles from a model's `ColorStyle` (through `@MemoStyle`), parts can show an image, and a legend explains the connector styles.
+- IBD: a manually dragged port or part within 10px of making a connector straight snaps onto it.
+- IBD: a connector that crosses a container boundary without a delegate port is flagged (rule AR-IBD-002, from the 0.26.2 ontology).
+
+### Changed
+
+- IBD connectors are solid by default; they are dashed only for `bind` or with flow animation on.
+- IBD parts never overlap a sibling, dense containers wrap their parts, and routing avoids container header bars.
+
+### Fixed
+
+- IBD collapse and toggles, and the walkthrough overlay.
+
 ## 0.26.1
 
 ### Added
