@@ -53,6 +53,78 @@ export function straightenRoute(points: RoutePoint[], type: IbdRoutingType): Rou
     return compact.length >= 2 && compact.length < points.length ? compact : points;
 }
 
+/** Default magnetic gravity radius (in board px) that nudges a manually dragged
+ *  port or part onto an exact straight-line alignment with a connected partner. */
+export const STRAIGHT_CONNECTOR_GRAVITY = 10;
+
+/**
+ * Magnetic straight-line gravity for a manually dragged port.
+ *
+ * When a port slides along its wall within `tolerance` of a connected partner's
+ * anchor on the same axis, nudge `along` to make the connector perfectly straight.
+ */
+export function snapPortToStraightConnector(
+    along: number,
+    side: 'left' | 'right' | 'top' | 'bottom',
+    ownerAbs: RoutePoint,
+    portSize: number,
+    partnerAnchors: readonly RoutePoint[],
+    tolerance = STRAIGHT_CONNECTOR_GRAVITY,
+): { along: number; snapped: boolean; guide?: SnapGuide } {
+    if (partnerAnchors.length === 0) return { along, snapped: false };
+    const vertical = side === 'left' || side === 'right';
+    const axis: SnapAxis = vertical ? 'y' : 'x';
+    const half = portSize / 2;
+    const portCenter = (vertical ? ownerAbs.y : ownerAbs.x) + along + half;
+    let bestTarget: number | undefined;
+    let bestDist = tolerance;
+    for (const partner of partnerAnchors) {
+        const target = partner[axis];
+        const d = Math.abs(target - portCenter);
+        if (d <= bestDist) {
+            bestDist = d;
+            bestTarget = target;
+        }
+    }
+    if (bestTarget === undefined) return { along, snapped: false };
+    const snappedAlong = bestTarget - (vertical ? ownerAbs.y : ownerAbs.x) - half;
+    return { along: snappedAlong, snapped: true, guide: { axis, value: bestTarget } };
+}
+
+/**
+ * Magnetic straight-line gravity for a manually dragged part box.
+ *
+ * Checks every connected connector's `(localOffset, partnerAbs)` pair and nudges
+ * `pos.x` and/or `pos.y` (independently) when within `tolerance` of making a
+ * connector perfectly horizontal or vertical.
+ */
+export function snapPartToStraightConnector(
+    pos: RoutePoint,
+    parentAbs: RoutePoint,
+    connections: readonly { localOffset: RoutePoint; partnerAbs: RoutePoint }[],
+    tolerance = STRAIGHT_CONNECTOR_GRAVITY,
+): { x: number; y: number; snappedX: boolean; snappedY: boolean } {
+    if (connections.length === 0) return { x: pos.x, y: pos.y, snappedX: false, snappedY: false };
+    let bestDx: number | undefined;
+    let bestDistX = tolerance;
+    let bestDy: number | undefined;
+    let bestDistY = tolerance;
+    for (const { localOffset, partnerAbs } of connections) {
+        const anchorX = parentAbs.x + pos.x + localOffset.x;
+        const anchorY = parentAbs.y + pos.y + localOffset.y;
+        const dx = partnerAbs.x - anchorX;
+        const dy = partnerAbs.y - anchorY;
+        if (Math.abs(dx) <= bestDistX) { bestDistX = Math.abs(dx); bestDx = dx; }
+        if (Math.abs(dy) <= bestDistY) { bestDistY = Math.abs(dy); bestDy = dy; }
+    }
+    return {
+        x: bestDx !== undefined ? pos.x + bestDx : pos.x,
+        y: bestDy !== undefined ? pos.y + bestDy : pos.y,
+        snappedX: bestDx !== undefined,
+        snappedY: bestDy !== undefined,
+    };
+}
+
 /**
  * An interior orthogonal segment moved by `delta` along its drag axis, for a
  * keyboard nudge. Undefined for the first and last segments, which end on a

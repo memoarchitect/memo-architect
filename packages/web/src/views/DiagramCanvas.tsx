@@ -5,6 +5,7 @@ import { answerOf, heldAnswer, holdAnswer, type AnswerOptions } from '../diagram
 import { planOffThread } from '../diagram/route-off-thread';
 import { routeClearOfPorts, type RouteQuality } from '../diagram/route-planning';
 import { nearestFreePosition } from '../diagram/nearest-free-position';
+import { snapPartToStraightConnector, snapPortToStraightConnector } from '../diagram/route-snapping';
 import { spaceParts, spacePorts, type SpacingPart, type SpacingSide } from '../diagram/ibd-spacing';
 import { placementRouteConflicts } from '../diagram/ibd-placement-score';
 import { draggedPortSlot, legalPortSlot, measuredPortBounds, measurePortEnvelopes, type PortConstraintRect } from '../diagram/ibd-port-constraints';
@@ -2709,6 +2710,32 @@ function DiagramCanvasInner() {
         const owner = nodesRef.current.find(node => node.id === ownerId);
         const target = ((owner?.data.ports ?? []) as PortInfo[]).find(port => port.id === portId);
         if (!owner || !target) return;
+        // Straight-connector magnetic gravity: nudge a dragged port to line up
+        // with its connected partner's anchor so the connector becomes straight.
+        if (snapEnabled && !target.nested) {
+            const byId = new Map(nodesRef.current.map(n => [n.id, n]));
+            const absOf = (id: string): { x: number; y: number } => {
+                let ax = 0, ay = 0, cur = byId.get(id);
+                while (cur) { ax += cur.position.x; ay += cur.position.y; cur = cur.parentId ? byId.get(cur.parentId) : undefined; }
+                return { x: ax, y: ay };
+            };
+            const partnerAnchors: Array<{ x: number; y: number }> = [];
+            for (const edge of edgesRef.current) {
+                const pts = (edge.data as { points?: Array<{ x: number; y: number }> } | undefined)?.points;
+                if (!pts || pts.length < 2) continue;
+                const d = edge.data as { sourcePortId?: string; targetPortId?: string } | undefined;
+                if (d?.sourcePortId === portId) partnerAnchors.push(pts[pts.length - 1]);
+                else if (d?.targetPortId === portId) partnerAnchors.push(pts[0]);
+            }
+            const gravity = snapPortToStraightConnector(
+                y,
+                side ?? target.side,
+                absOf(ownerId),
+                target.size ?? INTERCONNECTION_PORT_SIZE,
+                partnerAnchors,
+            );
+            if (gravity.snapped) y = gravity.along;
+        }
         if (!target.nested && activeRendererRef.current.multiWallPortDrag) {
             const requestedSide = side ?? target.side;
             const width = Number(owner.width ?? owner.style?.width), height = Number(owner.height ?? owner.style?.height);
@@ -4191,10 +4218,40 @@ function DiagramCanvasInner() {
 
         if (node.type === 'annotationNode') { setLayoutEditVersion(version => version + 1); return; }
 
+        // Straight-connector magnetic gravity for manually dragged IBD parts:
+        // if dropping within 10px of making a connected edge straight, nudge onto it.
+        let snappedX = x, snappedY = y;
+        if (snapEnabled && viewKind === 'interconnection') {
+            const byId = new Map(nodesRef.current.map(n => [n.id, n]));
+            const absOf = (id: string | undefined): { x: number; y: number } => {
+                let ax = 0, ay = 0, cur = id ? byId.get(id) : undefined;
+                while (cur) { ax += cur.position.x; ay += cur.position.y; cur = cur.parentId ? byId.get(cur.parentId) : undefined; }
+                return { x: ax, y: ay };
+            };
+            const parentAbs = absOf(node.parentId);
+            const connections: Array<{ localOffset: { x: number; y: number }; partnerAbs: { x: number; y: number } }> = [];
+            for (const edge of edgesRef.current) {
+                const d = edge.data as {
+                    points?: Array<{ x: number; y: number }>;
+                    sourceOffset?: { x: number; y: number };
+                    targetOffset?: { x: number; y: number };
+                } | undefined;
+                if (!d?.points || d.points.length < 2) continue;
+                if (edge.source === node.id && edge.target !== node.id && d.sourceOffset) {
+                    connections.push({ localOffset: d.sourceOffset, partnerAbs: d.points[d.points.length - 1] });
+                } else if (edge.target === node.id && edge.source !== node.id && d.targetOffset) {
+                    connections.push({ localOffset: d.targetOffset, partnerAbs: d.points[0] });
+                }
+            }
+            const gravity = snapPartToStraightConnector({ x, y }, parentAbs, connections);
+            snappedX = gravity.x;
+            snappedY = gravity.y;
+        }
+
         // A part may not be dropped overlapping a sibling — only a parent may
         // contain a child. An overlapping drop lands at the nearest free spot
         // beside the sibling, and reverts only when the parent has no room.
-        let landing: { x: number; y: number } | null = null;
+        let landing: { x: number; y: number } | null = (snappedX !== x || snappedY !== y) ? { x: snappedX, y: snappedY } : null;
         if (activeRendererRef.current.preventPartOverlap && start) {
             const sizeOf = (n: FlowNode) => ({
                 width: Number(n.width ?? (n.style as { width?: number })?.width ?? n.measured?.width ?? 0),
@@ -4208,7 +4265,7 @@ function DiagramCanvasInner() {
             const parent = node.parentId ? nodesRef.current.find(other => other.id === node.parentId) : undefined;
             const parentSize = parent && sizeOf(parent);
             if (self.width > 0 && self.height > 0) {
-                landing = nearestFreePosition({ x, y }, self, siblings, 4,
+                landing = nearestFreePosition({ x: snappedX, y: snappedY }, self, siblings, 4,
                     parentSize && parentSize.width > 0 ? { x: 0, y: 0, ...parentSize } : undefined);
                 if (!landing) {
                     restoreMovementSnapshot(start.geometry,
