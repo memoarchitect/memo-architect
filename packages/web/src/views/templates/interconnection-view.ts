@@ -866,6 +866,8 @@ export interface InterconnectionOptions {
      * resolves it; this file only asks what colour a part is.
      */
     legendColorOf?: (element: MemoElement) => string | undefined;
+    /** The colour a SysML legend gives a connector/relationship, or undefined when it says nothing. */
+    legendColorOfRelationship?: (relationship: MemoRelationship) => string | undefined;
     /** Interactive per-diagram port repositioning. */
     onPortMove?: (ownerId: string, portId: string, y: number, side?: PortSide) => void;
     onPortResize?: (ownerId: string, portId: string, size: number, axis: 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw') => void;
@@ -1128,6 +1130,90 @@ export function bypassBindingDelegates(
     }
 
     return { connectors: rewritten, hiddenPartIds };
+}
+
+/**
+ * Hard non-overlap invariant for sibling parts (inside a container or at root).
+ *
+ * Ensures no two boxes intersect and every pair maintains at least `(minGapX, minGapY)`
+ * clearance along whichever axis separates them. Deterministic and order-preserving.
+ */
+export function resolveSiblingOverlaps(
+    rects: readonly { id: string; x: number; y: number; width: number; height: number }[],
+    minGapX = 48,
+    minGapY = 56,
+): Map<string, { x: number; y: number }> {
+    const placed = rects
+        .map(r => ({ ...r }))
+        .sort((a, b) => (a.y - b.y) || (a.x - b.x) || a.id.localeCompare(b.id));
+    for (let pass = 0; pass < placed.length * 4; pass++) {
+        let moved = false;
+        for (let i = 0; i < placed.length; i++) {
+            const a = placed[i];
+            for (let j = i + 1; j < placed.length; j++) {
+                const b = placed[j];
+                const overlapX = (a.x + a.width + minGapX) - b.x;
+                const overlapXRev = (b.x + b.width + minGapX) - a.x;
+                const overlapY = (a.y + a.height + minGapY) - b.y;
+                const overlapYRev = (b.y + b.height + minGapY) - a.y;
+                if (overlapX > 0 && overlapXRev > 0 && overlapY > 0 && overlapYRev > 0) {
+                    // Push `b` along the axis requiring the smallest shift to clear `a`.
+                    if (overlapX <= overlapY) {
+                        b.x = a.x + a.width + minGapX;
+                    } else {
+                        b.y = a.y + a.height + minGapY;
+                    }
+                    moved = true;
+                }
+            }
+        }
+        if (!moved) break;
+    }
+    return new Map(placed.map(r => [r.id, { x: r.x, y: r.y }]));
+}
+
+/** Resolved `@MemoStyle` appearance from an element or relationship's SysML attributes. */
+export interface ResolvedMemoStyle {
+    fillColor?: string;
+    borderColor?: string;
+    lineColor?: string;
+    textColor?: string;
+    lineStyle?: 'solid' | 'dashed' | 'dotted';
+    image?: string;
+    imagePlacement?: 'icon' | 'header' | 'cover';
+}
+
+/**
+ * Resolve `@MemoStyle` fields (`style` → `ColorStyle` element, plus optional `image`
+ * and `imagePlacement`) from a part or connector's SysML attributes.
+ */
+export function resolveMemoStyle(
+    attributes: Record<string, string> | undefined,
+    model: MemoModelDTO,
+): ResolvedMemoStyle {
+    if (!attributes) return {};
+    const result: ResolvedMemoStyle = {};
+    const styleRef = attributes.style?.trim();
+    if (styleRef) {
+        const short = styleRef.split('::').pop()!.trim();
+        const styleEl = model.elements[styleRef]
+            ?? model.elements[short]
+            ?? Object.values(model.elements).find(e => e.name === short || e.shortName === short);
+        if (styleEl) {
+            if (styleEl.attributes.fillColor) result.fillColor = styleEl.attributes.fillColor.trim();
+            if (styleEl.attributes.borderColor) result.borderColor = styleEl.attributes.borderColor.trim();
+            if (styleEl.attributes.lineColor) result.lineColor = styleEl.attributes.lineColor.trim();
+            if (styleEl.attributes.textColor) result.textColor = styleEl.attributes.textColor.trim();
+            const ls = styleEl.attributes.lineStyle?.split('::').pop()?.trim();
+            if (ls === 'solid' || ls === 'dashed' || ls === 'dotted') result.lineStyle = ls;
+        }
+    }
+    if (attributes.image?.trim()) result.image = attributes.image.trim();
+    const placement = attributes.imagePlacement?.split('::').pop()?.trim();
+    if (placement === 'icon' || placement === 'header' || placement === 'cover') {
+        result.imagePlacement = placement;
+    }
+    return result;
 }
 
 /** Bundle repeated connectors after endpoint projection. The representative
@@ -1473,6 +1559,20 @@ export async function computeInterconnectionLayout(
             if (ports.some(portId => !Number.isFinite(entry.ports?.[portId]?.x) || !Number.isFinite(entry.ports?.[portId]?.y))) return undefined;
             placed.set(id, { x: entry.x, y: entry.y });
         }
+        // Reject stale saved placements that overlap two sibling parts — parts must never overlap.
+        const savedBoxes = ids.map(id => {
+            const p = placed.get(id)!;
+            const s = layouts.get(id);
+            return { id, x: p.x, y: p.y, w: s?.width ?? 0, h: s?.height ?? 0 };
+        });
+        for (let i = 0; i < savedBoxes.length; i++) {
+            for (let j = i + 1; j < savedBoxes.length; j++) {
+                const a = savedBoxes[i], b = savedBoxes[j];
+                if (a.w > 0 && b.w > 0 && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) {
+                    return undefined;
+                }
+            }
+        }
         return placed;
     };
 
@@ -1603,9 +1703,10 @@ export async function computeInterconnectionLayout(
                 // internal wiring instead of being placed blind.
                 graphPorts: ownPorts.map(portId => ({ id: portId, side: portSideOf(portId) })),
                 // Wide enough for the label of a link between neighbours to sit in the gap, clear of the port
-                // squares and captions on either side.
+                // squares and captions on either side. Scale vertical gap with internal sibling edge density
+                // so parallel tracks have clean horizontal routing corridors.
                 gapX: Math.max(54, widestLabel + PORT_SIZE + 16),
-                gapY: 58,
+                gapY: Math.max(64, Math.min(120, 58 + Math.ceil(elkEdges.filter(e => kidSet.has(e.source) && kidSet.has(e.target)).length / 4) * 10)),
                 // IBDs are boards, not process lanes. Compare horizontal,
                 // vertical and compact candidates, favouring a square-ish
                 // footprint when routing costs are comparable.
@@ -1722,6 +1823,66 @@ export async function computeInterconnectionLayout(
                 if (col >= cols) { col = 0; rowTop += rowH + ORPHAN_GAP; rowH = 0; }
             }
             contentBottom = Math.max(contentBottom, rowStart);
+        }
+
+        // Hard non-overlap invariant + dense single-row wrapping:
+        // 1. If ELK laid out 6+ siblings in a single ultra-wide horizontal strip
+        //    (e.g. an 8-module software chain), wrap them into a balanced 2-row
+        //    grid with a generous central horizontal bus corridor and wider column
+        //    gaps so orthogonal connectors never run out of track space.
+        // 2. Run `resolveSiblingOverlaps` so no two siblings can ever overlap.
+        if (!fromPrevious && childPos.size > 1) {
+            const internalEdgeCount = elkEdges.filter(e => kidSet.has(e.source) && kidSet.has(e.target)).length;
+            const corridorPad = internalEdgeCount > 0 ? Math.min(72, Math.max(24, Math.ceil(internalEdgeCount / 4) * 10)) : 0;
+            const minGapX = Math.max(76, widestLabel + PORT_SIZE + 16);
+            const minGapY = Math.max(64, 56 + Math.min(64, Math.ceil(internalEdgeCount / 4) * 10));
+
+            let rawRects = [...childPos.entries()].map(([id, at]) => ({
+                id,
+                x: at.x,
+                y: at.y,
+                width: kidLayouts.get(id)!.width,
+                height: kidLayouts.get(id)!.height,
+            }));
+
+            // Detect an ultra-wide single-row strip of >= 6 siblings and wrap into 2 balanced rows.
+            if (!savedPlacement(kids, partId) && rawRects.length >= 6) {
+                const xs = rawRects.map(r => r.x);
+                const ys = rawRects.map(r => r.y);
+                const spanW = Math.max(...rawRects.map(r => r.x + r.width)) - Math.min(...xs);
+                const spanH = Math.max(...rawRects.map(r => r.y + r.height)) - Math.min(...ys);
+                const rowBand = Math.max(...rawRects.map(r => r.height)) * 1.3;
+                if (spanW > 1000 && spanH <= rowBand && spanW / Math.max(1, spanH) > 3.2) {
+                    const ordered = [...rawRects].sort((a, b) => a.x - b.x);
+                    const cols = Math.ceil(ordered.length / 2);
+                    const row1H = Math.max(...ordered.slice(0, cols).map(r => r.height));
+                    const busGapY = Math.max(110, minGapY);
+                    const wrapped: typeof rawRects = [];
+                    for (let row = 0; row < 2; row++) {
+                        let cx = g.left;
+                        const cy = HEADER_BAND + (row === 0 ? 0 : row1H + busGapY);
+                        const slice = ordered.slice(row * cols, (row + 1) * cols);
+                        for (const item of slice) {
+                            wrapped.push({ ...item, x: cx, y: cy });
+                            cx += item.width + minGapX;
+                        }
+                    }
+                    rawRects = wrapped;
+                }
+            }
+
+            const resolvedPos = resolveSiblingOverlaps(
+                rawRects.map(r => ({ ...r, y: r.y + corridorPad })),
+                minGapX,
+                minGapY,
+            );
+            contentW = 0;
+            contentBottom = 0;
+            for (const [id, at] of resolvedPos) {
+                childPos.set(id, at);
+                contentW = Math.max(contentW, at.x - g.left + kidLayouts.get(id)!.width);
+                contentBottom = Math.max(contentBottom, at.y + kidLayouts.get(id)!.height + corridorPad);
+            }
         }
 
         // The frame bar sets name and type on one row after the IBD badge, so it needs both widths side by side.
@@ -1842,15 +2003,35 @@ export async function computeInterconnectionLayout(
                 });
             }
         });
+        // When cross-root edges flow primarily right-wall → left-wall (the standard
+        // IBD left-to-right dataflow between containers, e.g. Hardware → Software),
+        // lay roots out HORIZONTALLY so connectors cross a clean central corridor
+        // instead of looping over the top and down the far-left edge.
+        let horizontalCrossFlow = 0;
+        for (const rel of connectors) {
+            const sr = rootOf(rel.sourceId), tr = rootOf(rel.targetId);
+            if (!sr || !tr || sr === tr) continue;
+            const sSide = portEls.has(rel.sourceId) ? portSideOf(topPortOf(rel.sourceId)) : 'right';
+            const tSide = portEls.has(rel.targetId) ? portSideOf(topPortOf(rel.targetId)) : 'left';
+            if ((sSide === 'right' && tSide === 'left') || (sSide === 'left' && tSide === 'right')) {
+                horizontalCrossFlow++;
+            }
+        }
+        const rootGapX = Math.max(ROOT_GAP, horizontalCrossFlow > 0 ? 110 : ROOT_GAP);
         const resolved = await arrange({
             id: 'interconnection-roots',
-            nodes: roots.map(id => ({ id, width: layouts.get(id)!.width, height: layouts.get(id)!.height })),
+            nodes: roots.map(id => ({
+                id,
+                width: layouts.get(id)!.width,
+                height: layouts.get(id)!.height,
+                ports: (portsByOwner.get(id) ?? []).map(portId => ({ id: portId, side: portSideOf(portId) })),
+            })),
             edges: rootEdges,
-            gapX: ROOT_GAP,
+            gapX: rootGapX,
             gapY: ROOT_GAP,
-            targetAspect: 1.3,
-            directedFlowAxis: 'AUTO',
-            preferBalancedLayout: true,
+            targetAspect: horizontalCrossFlow > 0 ? 2.2 : 1.3,
+            directedFlowAxis: horizontalCrossFlow > 0 ? 'RIGHT' : 'AUTO',
+            preferBalancedLayout: horizontalCrossFlow === 0,
             layoutProviderId: options?.layoutProviderId,
         });
         for (const c of resolved.children) rootPos.set(c.id, { x: c.x, y: c.y });
@@ -1858,6 +2039,19 @@ export async function computeInterconnectionLayout(
         let cursorX = 0;
         for (const id of roots) {
             if (!rootPos.has(id)) { rootPos.set(id, { x: cursorX, y: 0 }); cursorX += layouts.get(id)!.width + ROOT_GAP; }
+        }
+        // Hard non-overlap invariant across root parts / frames.
+        if (rootPos.size > 1) {
+            const separatedRoots = resolveSiblingOverlaps(
+                [...rootPos.entries()].map(([id, at]) => ({
+                    id, x: at.x, y: at.y,
+                    width: layouts.get(id)!.width,
+                    height: layouts.get(id)!.height,
+                })),
+                ROOT_GAP,
+                ROOT_GAP,
+            );
+            for (const [id, at] of separatedRoots) rootPos.set(id, at);
         }
     }
 
@@ -1925,10 +2119,13 @@ export async function computeInterconnectionLayout(
     ) => {
         const el = tree.elements.get(partId)!;
         const l = layouts.get(partId)!;
+        const memoStyle = resolveMemoStyle(el.attributes, model);
         // Must stay 6-digit hex: the renderer composes alpha suffixes onto it
         // (`color + 'B0'`), and a 3-digit fallback would silently produce an
         // invalid colour that CSSOM drops — border-less, fill-less boxes.
         const color = options?.legendColorOf?.(el)
+            || memoStyle.borderColor
+            || memoStyle.fillColor
             || elementColors.elementColor(el, model);
         const pos = relPos ?? rootPos.get(partId)!;
         const abs = parentId
@@ -1958,6 +2155,10 @@ export async function computeInterconnectionLayout(
                 kind: el.kind,
                 layer: el.layer,
                 color,
+                ...(memoStyle.fillColor ? { bgColor: memoStyle.fillColor } : {}),
+                ...(memoStyle.borderColor ? { borderColor: memoStyle.borderColor } : {}),
+                ...(memoStyle.textColor ? { textColor: memoStyle.textColor } : {}),
+                ...(memoStyle.image ? { image: memoStyle.image, imagePlacement: memoStyle.imagePlacement ?? 'icon' } : {}),
                 isContainer,
                 isFrame: !parentId && isContainer,
                 hasChildren,
@@ -2080,9 +2281,12 @@ export async function computeInterconnectionLayout(
         // the connector would otherwise land on the connector's body instead of on the pin it was drawn to.
         const sourcePort = renderedPort(pinNamed(rel.sourceId, rel.sourceEnd) ?? rel.sourceId) ?? visiblePortForPart(source, target, 'source');
         const targetPort = renderedPort(pinNamed(rel.targetId, rel.targetEnd) ?? rel.targetId) ?? visiblePortForPart(target, source, 'target');
-        // Colour by transported item; the legend explains the categories.
+        // Colour precedence: SysML view legend → linked @MemoStyle ColorStyle → default flow-category palette.
+        const relMemoStyle = resolveMemoStyle(rel.attributes, model);
         const flowKind = classifyIbdFlow(rel.flowItem, rel.type);
-        const flowColor = IBD_FLOW_COLORS[flowKind];
+        const flowColor = options?.legendColorOfRelationship?.(rel)
+            || relMemoStyle.lineColor
+            || IBD_FLOW_COLORS[flowKind];
         // `ibdEdgeLabel` falls back to the flow's TYPE REFERENCE, printed
         // verbatim and never resolved — for a ROS topic flow that is
         // `rosTopicCommandChannels`, the SysML declaration, which is the name
@@ -2131,6 +2335,14 @@ export async function computeInterconnectionLayout(
         const targetPoint = endpointPoint(target, targetPort, false, targetSide);
         const sourceAbs = absolutePos.get(source)!;
         const targetAbs = absolutePos.get(target)!;
+        const sourceParent = parentOf.get(source);
+        const targetParent = parentOf.get(target);
+        const isBindEdge = toModelType(rel.type) === 'bind';
+        const crossesBoundaryWithoutDelegate = !options?.bypassBindings
+            && !isBindEdge
+            && sourceParent !== targetParent
+            && sourceParent !== target
+            && targetParent !== source;
         const edge: Edge = {
             id,
             source,
@@ -2143,8 +2355,14 @@ export async function computeInterconnectionLayout(
             // ports remain their exact endpoints, not hidden under a card.
             zIndex: 5,
             label,
-            animated: rel.type === 'flow',
-            style: { stroke: flowColor, strokeWidth: Math.max(2, EDGE.defaultWidth) },
+            // Solid crisp lines by default (flow animation is controlled by the
+            // view's `flowAnimation` toggle). `bind` delegations stay dashed.
+            animated: false,
+            style: {
+                stroke: flowColor,
+                strokeWidth: Math.max(2, EDGE.defaultWidth),
+                ...(isBindEdge ? { strokeDasharray: '5 4' } : {}),
+            },
             labelStyle: { fontSize: FONT.badge, fill: '#4B5563', fontWeight: 600 },
             labelBgPadding: EDGE.labelBgPadding,
             labelBgBorderRadius: EDGE.labelBgRadius,
@@ -2169,6 +2387,7 @@ export async function computeInterconnectionLayout(
                 targetPortId: targetPort,
                 sourceSide,
                 targetSide,
+                ...(crossesBoundaryWithoutDelegate ? { crossesBoundaryWithoutDelegate: true } : {}),
             },
         };
         return [{
@@ -2187,13 +2406,67 @@ export async function computeInterconnectionLayout(
         }];
     });
 
-    const obstacles = nodes
-        .filter(n => !(n.data as { isFrame?: boolean }).isFrame)
-        .map(n => {
-            const abs = absolutePos.get(n.id)!;
-            const l = layouts.get(n.id)!;
-            return { id: n.id, x: abs.x, y: abs.y, width: l.width, height: l.height };
+    // Spread portless connector anchors along each part's left/right wall so
+    // multiple edges on a portless module (e.g. SoftwareModule) don't stack on
+    // one single pixel at midY and choke the orthogonal router.
+    const portlessSlots = new Map<string, Array<{ draft: EdgeDraft; end: 'source' | 'target'; otherY: number }>>();
+    for (const draft of edgeDrafts) {
+        const d = draft.edge.data as { sourcePortId?: string; targetPortId?: string };
+        if (!d.sourcePortId && (draft.route.sourceSide === 'left' || draft.route.sourceSide === 'right')) {
+            const key = `${draft.route.sourceNodeId}\u0000${draft.route.sourceSide}`;
+            if (!portlessSlots.has(key)) portlessSlots.set(key, []);
+            portlessSlots.get(key)!.push({ draft, end: 'source', otherY: draft.route.target.y });
+        }
+        if (!d.targetPortId && (draft.route.targetSide === 'left' || draft.route.targetSide === 'right')) {
+            const key = `${draft.route.targetNodeId}\u0000${draft.route.targetSide}`;
+            if (!portlessSlots.has(key)) portlessSlots.set(key, []);
+            portlessSlots.get(key)!.push({ draft, end: 'target', otherY: draft.route.source.y });
+        }
+    }
+    for (const [key, items] of portlessSlots) {
+        if (items.length <= 1) continue;
+        const [partId] = key.split('\u0000');
+        const abs = absolutePos.get(partId);
+        const l = layouts.get(partId);
+        if (!abs || !l) continue;
+        items.sort((a, b) => a.otherY - b.otherY || a.draft.route.id.localeCompare(b.draft.route.id));
+        const margin = Math.min(18, l.height * 0.2);
+        const span = Math.max(0, l.height - margin * 2);
+        items.forEach((item, idx) => {
+            const y = abs.y + margin + ((idx + 0.5) / items.length) * span;
+            if (item.end === 'source') {
+                item.draft.route.source = { ...item.draft.route.source, y };
+                (item.draft.edge.data as { sourceOffset: { x: number; y: number } }).sourceOffset.y = y - abs.y;
+            } else {
+                item.draft.route.target = { ...item.draft.route.target, y };
+                (item.draft.edge.data as { targetOffset: { x: number; y: number } }).targetOffset.y = y - abs.y;
+            }
         });
+    }
+
+    // Only exclude a frame when it is the SOLE enclosing root on the board.
+    // When multiple root containers exist (e.g. gpcaDevice + gpcaSoftware), each
+    // container MUST remain an obstacle for edges outside it (the router already
+    // ignores each edge's own `sourceAncestorIds` / `targetAncestorIds`).
+    // Also add every container's header bar as a dedicated obstacle so no connector
+    // ever crosses a container's title/IBD header band.
+    const rootCount = nodes.filter(n => !n.parentId).length;
+    const obstacles = [
+        ...nodes
+            .filter(n => !(rootCount === 1 && (n.data as { isFrame?: boolean }).isFrame))
+            .map(n => {
+                const abs = absolutePos.get(n.id)!;
+                const l = layouts.get(n.id)!;
+                return { id: n.id, x: abs.x, y: abs.y, width: l.width, height: l.height };
+            }),
+        ...nodes
+            .filter(n => (n.data as { isContainer?: boolean }).isContainer)
+            .map(n => {
+                const abs = absolutePos.get(n.id)!;
+                const l = layouts.get(n.id)!;
+                return { id: `${n.id}__header`, x: abs.x, y: abs.y, width: l.width, height: INTERCONNECTION_HEADER_HEIGHT };
+            }),
+    ];
     // IBDs often have a few long boundary flows alongside many local sibling
     // exchanges.  Claiming local corridors first keeps the readable wiring
     // near its parts; long flows then use distinct outer channels instead of

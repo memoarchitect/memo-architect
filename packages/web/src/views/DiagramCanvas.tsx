@@ -454,12 +454,15 @@ function reroutePositionedEdges(
         // moved since the connector was drawn. Prefer the port's own side, and
         // fall back to the edge's when the port carries none.
         //
-        // A frame is drawn from the inside: its ports face into the diagram, so
-        // a port on the frame's `left` presents a `right` face to everything it
-        // connects to. Invert the side for frames or every frame connector
-        // leaves from the wrong face and doubles back across the drawing.
+        // A container port faces INWARD (`OPPOSITE_SIDE[port.side]`) ONLY when
+        // the other end of this connector is a descendant inside that container
+        // (e.g. a delegation `bind` to an inner part). When connecting to an
+        // external peer outside the container, it MUST face OUTWARD (`port.side`)
+        // so the connector leaves into the inter-container corridor instead of
+        // piercing back into the container's own interior.
         const effectiveSide = (
             nodeId: string,
+            otherNodeId: string,
             portId: unknown,
             fallback: unknown,
         ): PortSide | undefined => {
@@ -468,11 +471,11 @@ function reroutePositionedEdges(
             const port = ((node.data as { ports?: Array<{ id: string; side?: PortSide }> })?.ports ?? [])
                 .find(candidate => candidate.id === portId);
             if (!port?.side) return fallback as PortSide | undefined;
-            if ((node.data as { isFrame?: boolean })?.isFrame) return OPPOSITE_SIDE[port.side];
+            if (ancestorsOf(otherNodeId).includes(nodeId)) return OPPOSITE_SIDE[port.side];
             return port.side;
         };
-        const sourceSide = effectiveSide(edge.source, edge.data?.sourcePortId, edge.data?.sourceSide);
-        const targetSide = effectiveSide(edge.target, edge.data?.targetPortId, edge.data?.targetSide);
+        const sourceSide = effectiveSide(edge.source, edge.target, edge.data?.sourcePortId, edge.data?.sourceSide);
+        const targetSide = effectiveSide(edge.target, edge.source, edge.data?.targetPortId, edge.data?.targetSide);
         const sourceOffset = liveOffset(edge.source, edge.data?.sourcePortId, edge.data?.sourceOffset, sourceSide);
         const targetOffset = liveOffset(edge.target, edge.data?.targetPortId, edge.data?.targetOffset, targetSide);
         if (!sourceOffset || !targetOffset || !byId.has(edge.source) || !byId.has(edge.target)) return [];
@@ -507,11 +510,12 @@ function reroutePositionedEdges(
     // a formal IBD is read by. Containers and boards are obstacles too: the router
     // (planOne) already drops any obstacle that ENCLOSES one of the connector's
     // endpoints, so a route to a child still leaves its own parent freely while
-    // being kept out of every unrelated board. The diagram FRAME is the drawing
-    // surface itself and encloses everything, so it is never an obstacle.
+    // being kept out of every unrelated board. Only a SOLE enclosing root frame
+    // is omitted; when multiple root containers exist, each must block peer edges.
+    const rootCount = nodes.filter(node => !node.parentId && node.type !== 'annotationNode').length;
     const bodies = nodes.filter(node => {
         const data = node.data as { isFrame?: boolean };
-        return !data.isFrame && node.type !== 'annotationNode';
+        return !(rootCount === 1 && data.isFrame) && node.type !== 'annotationNode';
     });
     const partObstacles = bodies.map(node => ({ id: node.id, ...absOf(node.id), ...sizeOf(node) }))
         .filter(o => o.width > 0 && o.height > 0);
@@ -1879,7 +1883,19 @@ function DiagramCanvasInner() {
     const [focusedInterconnectionId, setFocusedInterconnectionId] = useState<string | null>(null);
     const [interconnectionPortDisplay, setInterconnectionPortDisplay] = useState<PortDisplay>('all');
     const [interconnectionConnectionDisplay, setInterconnectionConnectionDisplay] = useState<'summary' | 'all' | 'none'>('summary');
-    const [interconnectionBypassBindings, setInterconnectionBypassBindings] = useState(false);
+    const declaredBypassBindings = declaredBool('bypassBindings') === true;
+    const [interconnectionBypassOverride, setInterconnectionBypassOverride] = useState<boolean | null>(null);
+    const interconnectionBypassBindings = interconnectionBypassOverride ?? declaredBypassBindings;
+    const setInterconnectionBypassBindings = useCallback((updater: boolean | ((prev: boolean) => boolean)) => {
+        setInterconnectionBypassOverride(prev => {
+            const current = prev ?? declaredBypassBindings;
+            const next = typeof updater === 'function' ? updater(current) : updater;
+            if (selectedDiagramId) {
+                void saveViewDisplay(selectedDiagramId, { bypassBindings: next }).catch(() => undefined);
+            }
+            return next;
+        });
+    }, [declaredBypassBindings, selectedDiagramId]);
     const [interconnectionLegendOpen, setInterconnectionLegendOpen] = useState(false);
     const [expandedActionNodes, setExpandedActionNodes] = useState<Set<string>>(new Set());
     const saveIbdDisplay = useCallback((patch: { portDisplay?: PortDisplay; connectionDisplay?: 'summary' | 'all' | 'none' }) => {
@@ -2032,7 +2048,7 @@ function DiagramCanvasInner() {
     // Reset purely ephemeral UI toggles only when switching to a different diagram,
     // not when an async display save refreshes `selectedDiagram.properties`.
     useEffect(() => {
-        setInterconnectionBypassBindings(false);
+        setInterconnectionBypassOverride(null);
         setInterconnectionLegendOpen(false);
         setFlowAnimationOverride(null);
         setShowIbdPortTextOverride(null);
@@ -3393,12 +3409,17 @@ function DiagramCanvasInner() {
             const sameDiagram = laidOutDiagramRef.current === (selectedDiagramId ?? null);
             laidOutDiagramRef.current = selectedDiagramId ?? null;
             setIsLayouting(false);
-            // A view keeps the geometry it is drawn with. What this drawing shows that the view has not saved is
-            // written by the same lazy save as an edit, so the next opening draws it and computes nothing.
-            if (!readOnly && geometryOwner && drawsUnsavedGeometry(toNodes, toEdges, savedLayout)) {
-                setLayoutEditVersion(version => version + 1);
-            }
-            const moves = viewKind === 'actionflow' || viewKind === 'statetransition' || viewKind === 'interconnection';
+            const saveIfUnsaved = () => {
+                // A view keeps the geometry it is drawn with. What this drawing shows that the view has not saved is
+                // written by the same lazy save as an edit, so the next opening draws it and computes nothing.
+                if (!readOnly && geometryOwner && drawsUnsavedGeometry(toNodes, toEdges, savedLayout)) {
+                    setLayoutEditVersion(version => version + 1);
+                }
+            };
+            // Orthogonal IBD connectors cannot interpolate around obstacles mid-tween,
+            // and interrupting a tween leaves boxes frozen overlapping. Commit IBD
+            // layouts atomically so boxes and routed edges always match with 0 overlap.
+            const moves = viewKind === 'actionflow' || viewKind === 'statetransition';
             if (moves && sameDiagram && !embed && !prefersReducedMotion() && layoutsDiffer(nodesRef.current, toNodes)) {
                 layoutAnimatingRef.current = true;
                 setLayoutAnimating(true);
@@ -3409,12 +3430,14 @@ function DiagramCanvasInner() {
                         cancelLayoutAnimationRef.current = null;
                         layoutAnimatingRef.current = false;
                         setLayoutAnimating(false);
+                        saveIfUnsaved();
                         // Framing reads where the boxes are, so it waits until they have arrived.
                         setLayoutVersion(v => v + 1);
                     },
                 });
                 return;
             }
+            saveIfUnsaved();
             setNodes(toNodes);
             setEdges(toEdges);
             setLayoutVersion(v => v + 1);
@@ -3498,6 +3521,7 @@ function DiagramCanvasInner() {
                     // boxes sit — and left the SysML legend drawing a key that
                     // coloured nothing.
                     legendColorOf: (element: MemoElement) => activeLegend?.colorFor(element),
+                    legendColorOfRelationship: relationship => activeLegend?.colorForRelationship(relationship),
                     onPortMove: readOnly ? undefined : moveInterconnectionPort,
                     onPortCommit: readOnly ? undefined : commitInterconnectionPort,
                     onPortCancel: readOnly ? undefined : cancelInterconnectionPort,
@@ -5262,10 +5286,10 @@ function DiagramCanvasInner() {
                 {viewKind === 'interconnection' && nodes.length > 0 && interconnectionLegendOpen && (
                     <div
                         aria-label="Interconnection legend"
-                        className="absolute right-3 bottom-3 z-10 flex flex-col gap-1.5 px-3 py-2"
+                        className="absolute left-3 bottom-12 z-10 flex flex-col gap-1.5 px-3 py-2"
                         style={{
                             background: 'rgba(255,255,255,0.96)', border: '1px solid #D1D5DB',
-                            borderRadius: 4, color: '#374151', fontSize: FONT.xs,
+                            borderRadius: 6, boxShadow: '0 2px 8px rgba(15,23,42,0.10)', color: '#374151', fontSize: FONT.xs,
                         }}
                     >
                         <div className="flex items-center gap-3">
@@ -5475,12 +5499,17 @@ function DiagramCanvasInner() {
                         const owner = nodes.find(node => ((node.data.ports ?? []) as PortInfo[]).some(port => port.id === canvasPortSelection));
                         const port = ((owner?.data.ports ?? []) as PortInfo[]).find(port => port.id === canvasPortSelection);
                         if (!owner || !port) return null;
-                        return <div className="nodrag nopan nowheel" style={{ position: 'absolute', right: 12, top: 12, zIndex: 10000, padding: 8, background: 'white', border: '1px solid #CBD5E1', borderRadius: 6 }}>
-                            <strong>{port.name}</strong>{' '}
-                            <button style={{ padding: '3px 6px', border: '1px solid #CBD5E1', borderRadius: 4 }} onClick={() => inspectElement(port.id)}>Port Properties</button>{' '}
-                            {!activeRenderer.forcedPortSize && <label>Port size{' '}
+                        return <div className="nodrag nopan nowheel" style={{
+                            position: 'absolute', left: '50%', transform: 'translateX(-50%)', top: 12, zIndex: 10000,
+                            display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px',
+                            background: 'rgba(255,255,255,0.98)', border: '1px solid #CBD5E1', borderRadius: 999,
+                            boxShadow: '0 4px 12px rgba(15,23,42,0.12)', fontSize: FONT.xs,
+                        }}>
+                            <strong>{port.name}</strong>
+                            <button style={{ padding: '3px 8px', border: '1px solid #CBD5E1', borderRadius: 6, background: '#F8FAFC', cursor: 'pointer' }} onClick={() => inspectElement(port.id)}>Port Properties</button>
+                            {!activeRenderer.forcedPortSize && <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>Size
                                 <input key={`${port.id}:${port.size}`} aria-label="Port size" type="number" min={10} max={48} defaultValue={port.size ?? INTERCONNECTION_PORT_SIZE}
-                                    style={{ width: 52, border: '1px solid #CBD5E1', borderRadius: 4, padding: '2px 4px' }} title="Size in diagram units (10–48). Enter or leave the field to apply; Escape restores the current size." onKeyDown={event => {
+                                    style={{ width: 52, border: '1px solid #CBD5E1', borderRadius: 6, padding: '2px 4px' }} title="Size in diagram units (10–48). Enter or leave the field to apply; Escape restores the current size." onKeyDown={event => {
                                         if (event.key === 'Escape') event.currentTarget.value = String(port.size ?? INTERCONNECTION_PORT_SIZE);
                                         if (event.key === 'Enter') { resizeInterconnectionPort(owner.id, port.id, event.currentTarget.valueAsNumber, 'se'); event.currentTarget.blur(); }
                                     }} onBlur={event => {
@@ -5489,6 +5518,8 @@ function DiagramCanvasInner() {
                                         event.currentTarget.value = String(current?.size ?? INTERCONNECTION_PORT_SIZE);
                                     }} />
                             </label>}
+                            <button type="button" aria-label="Close port toolbar" title="Close" onClick={() => useModelStore.setState({ canvasPortSelection: null })}
+                                style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#64748B', fontWeight: 700, fontSize: 14, lineHeight: 1, padding: '0 2px' }}>×</button>
                         </div>;
                     })()}
                     {readOnly && <Controls position="bottom-right" showFitView={false} showInteractive={false} style={{ zIndex: 6 }}>

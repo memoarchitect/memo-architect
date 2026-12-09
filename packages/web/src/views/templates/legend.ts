@@ -11,7 +11,7 @@
 // a single channel and two legends competing for it leave both unreadable.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
 import { COMPOSITION_REL_TYPES } from './composition-tree';
 
 export interface LegendSwatch {
@@ -41,6 +41,8 @@ export interface ResolvedLegend {
      * only the layout knows — the root is 0.
      */
     colorFor(element: MemoElement, context?: { depth?: number }): string | undefined;
+    /** The colour for a connector/relationship, or undefined when the legend says nothing. */
+    colorForRelationship(relationship: MemoRelationship): string | undefined;
 }
 
 /** An enum value is written `EnumName::value`; a plain value has no prefix. */
@@ -135,6 +137,25 @@ export function resolveLegend(
                 // wherever a model chose to put it.
                 const prefix = `${enumerationName}::`;
                 for (const raw of Object.values(element.attributes)) {
+                    if (!raw.includes(prefix)) continue;
+                    const hit = byValue.get(unqualified(raw));
+                    if (hit) return hit;
+                }
+            }
+            return undefined;
+        },
+        colorForRelationship(relationship) {
+            if (appliesTo.size > 0 && !appliesTo.has('connection')) return undefined;
+            if (derivedFrom === 'elementKind') {
+                return byValue.get(relationship.kind ?? relationship.type) ?? byValue.get(relationship.type);
+            }
+            if (attributeName) {
+                const raw = relationship.attributes?.[attributeName];
+                return raw ? byValue.get(unqualified(raw)) : undefined;
+            }
+            if (enumerationName) {
+                const prefix = `${enumerationName}::`;
+                for (const raw of Object.values(relationship.attributes ?? {})) {
                     if (!raw.includes(prefix)) continue;
                     const hit = byValue.get(unqualified(raw));
                     if (hit) return hit;

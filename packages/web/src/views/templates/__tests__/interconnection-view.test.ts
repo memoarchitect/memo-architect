@@ -15,7 +15,7 @@ import {
     ibdLabelWidth, applyPortOrder, portIdFromHandle, INNER_HANDLE_SUFFIX, summarizeConnectors, type PortSide,
     PORT_LABEL_STACKED_WIDTH, parsePortSide,
     SIDE_GUTTER, PORT_LABEL_MAX, PORT_LABEL_OFFSET, portCaptionWidth, ibdEdgeLabel, connectorLabelText,
-    bypassBindingDelegates, computeInterconnectionLayout,
+    bypassBindingDelegates, computeInterconnectionLayout, resolveMemoStyle, resolveSiblingOverlaps,
 } from '../interconnection-view';
 import { backFacingPorts, READABLE_BOARD_WIDTH, compactnessScore, balancedGridColumns, connectivityOrder, resolvedLayoutScore, resolveGraphLayout, routeOrthogonalEdges } from '../../layout';
 
@@ -1012,5 +1012,108 @@ describe('bypassBindingDelegates (IBD toggle for binding/delegate nodes)', () =>
         expect(collapsed.nodes.map(n => n.id)).toContain('device');
         expect(collapsed.nodes.map(n => n.id)).not.toContain('sensor');
         expect(collapsed.nodes.map(n => n.id)).not.toContain('actuator');
+    });
+
+    it('resolves @MemoStyle ColorStyle colors, optional part image, and SysML connector legend colors', async () => {
+        const model = {
+            elements: {
+                safetyStyle: {
+                    id: 'safetyStyle', name: 'safetyStyle', kind: 'ColorStyle', construct: 'part',
+                    layer: 'viewpoints', file: 'styles.sysml',
+                    attributes: { fillColor: '#FEE2E2', borderColor: '#DC2626', lineColor: '#B91C1C', textColor: '#7F1D1D', lineStyle: 'MemoLayoutLineStyle::dashed' },
+                },
+                motor: {
+                    ...mkPart('motor', 'RosNode'),
+                    attributes: { style: 'safetyStyle', image: 'assets/motor.svg', imagePlacement: 'ImagePlacementKind::cover' },
+                },
+                controller: mkPart('controller', 'RosNode'),
+            },
+            relationships: [
+                { ...mkRel('link1', 'RosTopicInterface', 'controller', 'motor'), attributes: { style: 'safetyStyle' } },
+            ],
+        } as never;
+
+        expect(resolveMemoStyle((model as { elements: Record<string, MemoElement> }).elements.motor.attributes, model)).toEqual({
+            fillColor: '#FEE2E2',
+            borderColor: '#DC2626',
+            lineColor: '#B91C1C',
+            textColor: '#7F1D1D',
+            lineStyle: 'dashed',
+            image: 'assets/motor.svg',
+            imagePlacement: 'cover',
+        });
+
+        // Without legend override, @MemoStyle supplies part colors/image and connector lineColor.
+        const styled = await computeInterconnectionLayout(model, {
+            viewpointFilter: el => el.kind !== 'ColorStyle',
+            connectionDisplay: 'all',
+        });
+        const motorNode = styled.nodes.find(n => n.id === 'motor')!;
+        expect(motorNode.data.bgColor).toBe('#FEE2E2');
+        expect(motorNode.data.borderColor).toBe('#DC2626');
+        expect(motorNode.data.image).toBe('assets/motor.svg');
+        expect(motorNode.data.imagePlacement).toBe('cover');
+        expect(styled.edges[0].style?.stroke).toBe('#B91C1C');
+
+        // View legend color overrides @MemoStyle on connectors.
+        const withLegend = await computeInterconnectionLayout(model, {
+            viewpointFilter: el => el.kind !== 'ColorStyle',
+            connectionDisplay: 'all',
+            legendColorOfRelationship: () => '#0F766E',
+        });
+        expect(withLegend.edges[0].style?.stroke).toBe('#0F766E');
+    });
+
+    it('enforces zero sibling part overlap (resolveSiblingOverlaps & multi-container IBD)', async () => {
+        const separated = resolveSiblingOverlaps([
+            { id: 'sensors', x: 100, y: 100, width: 200, height: 150 },
+            { id: 'actuators', x: 100, y: 100, width: 200, height: 150 },
+        ], 48, 56);
+        const s = separated.get('sensors')!;
+        const a = separated.get('actuators')!;
+        const separatedHoriz = a.x >= s.x + 200 + 48 || s.x >= a.x + 200 + 48;
+        const separatedVert = a.y >= s.y + 150 + 56 || s.y >= a.y + 150 + 56;
+        expect(separatedHoriz || separatedVert).toBe(true);
+
+        // Two root containers (gpcaDevice + gpcaSoftware), each with nested children and a cross-container link:
+        const model = {
+            elements: {
+                device: mkPart('device', 'PhysicalAssembly'),
+                sensors: mkPart('sensors', 'PhysicalAssembly'),
+                actuators: mkPart('actuators', 'PhysicalAssembly'),
+                'device.out': mkPort('device.out', 'device', 'out'),
+                'sensors.out': mkPort('sensors.out', 'sensors', 'out'),
+                sw: mkPart('sw', 'SoftwareSystem'),
+                modA: mkPart('modA', 'SoftwareModule'),
+                modB: mkPart('modB', 'SoftwareModule'),
+                'sw.in': mkPort('sw.in', 'sw', 'in'),
+            },
+            relationships: [
+                mkRel('c1', 'composes', 'device', 'sensors'),
+                mkRel('c2', 'composes', 'device', 'actuators'),
+                mkRel('c3', 'composes', 'sw', 'modA'),
+                mkRel('c4', 'composes', 'sw', 'modB'),
+                mkRel('b1', 'bind', 'sensors.out', 'device.out'),
+                mkRel('e1', 'ComponentExchange', 'device.out', 'sw.in'),
+                mkRel('e2', 'ComponentExchange', 'modA', 'modB'),
+            ],
+        } as never;
+
+        const layout = await computeInterconnectionLayout(model, { connectionDisplay: 'all', routes: 'planned' });
+        const box = (id: string) => {
+            const n = layout.nodes.find(node => node.id === id)!;
+            return { x: n.position.x, y: n.position.y, w: Number(n.style?.width ?? 0), h: Number(n.style?.height ?? 0) };
+        };
+        const overlaps = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
+            a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+        expect(overlaps(box('sensors'), box('actuators'))).toBe(false);
+        expect(overlaps(box('modA'), box('modB'))).toBe(false);
+        expect(overlaps(box('device'), box('sw'))).toBe(false);
+
+        const bindEdge = layout.edges.find(e => e.id === 'b1')!;
+        const ifaceEdge = layout.edges.find(e => e.id === 'e1')!;
+        expect(bindEdge.style?.strokeDasharray).toBeTruthy();
+        expect(ifaceEdge.style?.strokeDasharray).toBeUndefined();
     });
 });

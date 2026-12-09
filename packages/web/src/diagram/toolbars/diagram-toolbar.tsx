@@ -676,7 +676,7 @@ export class InterconnectionToolbar extends BaseDiagramToolbar {
                         {ctx.supportsToolbarOperation('interconnectionPorts') && ctx.supportsToolbarOperation('interconnectionConnections') && ctx.actionFlowToolbarPlacement === 'left' ? (
                             <>
                                 <IconToggle
-                                    icon={ctx.interconnectionPortDisplay === 'all' ? <Icon.library /> : ctx.interconnectionPortDisplay === 'ports' ? <Icon.rectangle /> : <Icon.minus />}
+                                    icon={ctx.interconnectionPortDisplay === 'all' ? <Icon.ports /> : ctx.interconnectionPortDisplay === 'ports' ? <Icon.rectangle /> : <Icon.minus />}
                                     active={ctx.interconnectionPortDisplay !== 'none'}
                                     onClick={() => ctx.setInterconnectionPortDisplay(current => { const next = current === 'all' ? 'ports' : current === 'ports' ? 'none' : 'all'; ctx.saveIbdDisplay({ portDisplay: next }); return next; })}
                                     title={ctx.interconnectionPortDisplay === 'all'
@@ -696,7 +696,7 @@ export class InterconnectionToolbar extends BaseDiagramToolbar {
                                             : 'Connections: hidden. Click for summary.'}
                                 />
                                 <IconToggle
-                                    icon={<Icon.split />}
+                                    icon={<Icon.bypass />}
                                     active={ctx.interconnectionBypassBindings}
                                     onClick={() => ctx.setInterconnectionBypassBindings(current => !current)}
                                     title={ctx.interconnectionBypassBindings
@@ -727,7 +727,7 @@ export class InterconnectionToolbar extends BaseDiagramToolbar {
                                     ]}
                                 />
                                 <IconToggle
-                                    icon={<Icon.split />}
+                                    icon={<Icon.bypass />}
                                     label={ctx.interconnectionBypassBindings ? 'Direct' : 'Delegates'}
                                     active={ctx.interconnectionBypassBindings}
                                     onClick={() => ctx.setInterconnectionBypassBindings(current => !current)}
@@ -761,7 +761,7 @@ export class InterconnectionToolbar extends BaseDiagramToolbar {
                 {ctx.actionFlowToolbarPlacement !== 'left' && <span style={{ color: '#E5E5E0' }}>|</span>}
                 <IconButton icon={<Icon.plus />} onClick={() => ctx.addAnnotation('note')}
                     title="Add an editable note" ariaLabel="Add note" />
-                <IconToggle icon={<Icon.arrowRight />} active={ctx.flowAnimationEnabled}
+                <IconToggle icon={<Icon.flowAnim />} active={ctx.flowAnimationEnabled}
                     onClick={() => {
                         const next = !ctx.flowAnimationEnabled;
                         ctx.setFlowAnimationEnabled?.(next);
@@ -771,16 +771,16 @@ export class InterconnectionToolbar extends BaseDiagramToolbar {
                             data: { ...edge.data, flowAnimation: next },
                         })));
                     }} title="Toggle animated source-to-target flow" />
-                <IconToggle icon={<Icon.library />} active={ctx.interconnectionLegendOpen}
+                <IconToggle icon={<Icon.legend />} active={ctx.interconnectionLegendOpen}
                     onClick={() => ctx.setInterconnectionLegendOpen(open => !open)} title="Show or hide the IBD notation legend" />
-                <IconToggle icon={<Icon.elements />} active={ctx.showIbdPortText}
+                <IconToggle icon={<Icon.portLabel />} active={ctx.showIbdPortText}
                     onClick={() => {
                         const next = !ctx.showIbdPortText;
                         ctx.setShowIbdPortText?.(next);
                         void saveViewDisplay(ctx.selectedDiagramId!, { showPortText: next }).catch(() => undefined);
                     }}
                     title="Show or hide port captions" />
-                <IconToggle icon={<Icon.code />} active={ctx.showIbdConnectionText}
+                <IconToggle icon={<Icon.edgeLabel />} active={ctx.showIbdConnectionText}
                     onClick={() => {
                         const next = !ctx.showIbdConnectionText;
                         ctx.setShowIbdConnectionText?.(next);

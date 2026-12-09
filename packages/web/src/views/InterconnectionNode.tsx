@@ -70,6 +70,9 @@ export interface InterconnectionNodeData extends Record<string, unknown> {
     /** Per-diagram notation overrides; omitted values retain the automatic look. */
     borderColor?: string;
     textColor?: string;
+    /** Optional image from `@MemoStyle` or `@MemoLayoutNode`. */
+    image?: string;
+    imagePlacement?: 'icon' | 'header' | 'cover';
     fontSize?: number;
     fontWeight?: number;
     textAlign?: 'left' | 'center' | 'right';
@@ -578,7 +581,7 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
     const {
         label, kind, color, isContainer, isFrame, ports, implicitIn, implicitOut,
         onPortMove, onPortCommit, onPortCancel, onPortResize, onPortSelect, showPortText, hasChildren, isCollapsed, onToggleCollapse, onDrillIn, onNavigateToView,
-        bgColor, fillOpacity, borderColor, textColor, fontSize, fontWeight, textAlign, verticalAlign, textOrientation, badges,
+        bgColor, fillOpacity, borderColor, textColor, image, imagePlacement, fontSize, fontWeight, textAlign, verticalAlign, textOrientation, badges,
     } = d;
     const [hovered, setHovered] = useState(false);
     const showsParts = isContainer && !!hasChildren && !isCollapsed;
@@ -751,6 +754,11 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                     overflow: 'hidden',
                 }}>
                     {isPersonKind(kind) && <PersonGlyph size={24} color={color} />}
+                    {image && (!imagePlacement || imagePlacement === 'icon') && (
+                        <img src={image} alt="" data-ibd-part-image="icon" style={{
+                            width: 24, height: 24, objectFit: 'contain', borderRadius: 4, flexShrink: 0,
+                        }} />
+                    )}
                     <ElementHeading name={label} kind={kind} color={color} singleLine={showsParts} style={headingStyle} />
                     {badges?.length ? <NodeBadges badges={badges} color={color} /> : null}
                     {/* The drill button is the template's decision: it sets onDrillIn only for a part that opens a level. Both controls sit on a part that owns parts, folded or
@@ -764,6 +772,23 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                     {hasChildren && onToggleCollapse && (
                         <CollapseButton label={label} isCollapsed={isCollapsed} onToggle={onToggleCollapse} color={color} />
                     )}
+                </div>
+            )}
+            {!isFrame && image && imagePlacement === 'header' && (
+                <div style={{ padding: '4px 10px 6px', display: 'flex', justifyContent: 'center' }}>
+                    <img src={image} alt="" data-ibd-part-image="header" style={{
+                        maxWidth: '100%', maxHeight: 48, objectFit: 'contain', borderRadius: 4,
+                    }} />
+                </div>
+            )}
+            {!isFrame && !showsParts && image && imagePlacement === 'cover' && (
+                <div style={{
+                    position: 'absolute', left: 10, right: 10, top: 62, bottom: 10,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
+                }}>
+                    <img src={image} alt="" data-ibd-part-image="cover" style={{
+                        maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 6,
+                    }} />
                 </div>
             )}
 

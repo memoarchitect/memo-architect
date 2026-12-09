@@ -83,6 +83,16 @@ export const Icon = {
     automatic: ({ size = 16 }: IconProps) => svg(size, <><path d="M5 19 16 8" /><path d="m14 6 1-3 1 3 3 1-3 1-1 3-1-3-3-1z" /></>),
     shorten: ({ size = 16 }: IconProps) => svg(size, <><path d="M4 12h6" /><path d="M20 12h-6" /><path d="m8 8 4 4-4 4" transform="translate(-0 0)" /><path d="m16 8-4 4 4 4" /></>),
     ports: ({ size = 16 }: IconProps) => svg(size, <><rect x="6" y="6" width="12" height="12" rx="1.5" /><rect x="2.5" y="9.5" width="3" height="5" rx=".8" /><rect x="18.5" y="9.5" width="3" height="5" rx=".8" /></>),
+    /** Direct bypass arc skipping a dashed intermediary node (binding/delegate bypass). */
+    bypass: ({ size = 16 }: IconProps) => svg(size, <><circle cx="4.5" cy="14" r="2" /><circle cx="19.5" cy="14" r="2" /><rect x="9.5" y="11.5" width="5" height="5" rx="1" strokeDasharray="2 1.5" /><path d="M5.5 12C7 6 17 6 18.5 12" /><path d="m16.5 9.5 2 2.5 1.8-2.5" /></>),
+    /** Key / swatch list for the diagram notation legend. */
+    legend: ({ size = 16 }: IconProps) => svg(size, <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="7.5" cy="9" r="1.4" fill="currentColor" stroke="none" /><path d="M11 9h6.5" /><circle cx="7.5" cy="15" r="1.4" fill="currentColor" stroke="none" /><path d="M11 15h6.5" /></>),
+    /** Port square beside a short caption line. */
+    portLabel: ({ size = 16 }: IconProps) => svg(size, <><rect x="3.5" y="8" width="6" height="8" rx="1" /><path d="M12.5 10h8M12.5 14h5.5" /></>),
+    /** Connector line carrying a centered label pill. */
+    edgeLabel: ({ size = 16 }: IconProps) => svg(size, <><path d="M3 16h18" /><rect x="6.5" y="6" width="11" height="6" rx="1.5" /><path d="M9.5 9h5" /></>),
+    /** Animated flow chevrons along a connector. */
+    flowAnim: ({ size = 16 }: IconProps) => svg(size, <><path d="M3 12h3" /><path d="m8 8 4 4-4 4" /><path d="m14 8 4 4-4 4" /></>),
     clock: ({ size = 16 }: IconProps) => svg(size, <><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></>),
 };
 

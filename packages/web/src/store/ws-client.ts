@@ -1463,6 +1463,7 @@ export function saveViewDisplay(diagramId: string, patch: {
     portDisplay?: 'all' | 'ports' | 'none';
     connectionDisplay?: 'summary' | 'all' | 'none';
     flowAnimation?: boolean;
+    bypassBindings?: boolean;
     showPortText?: boolean;
     showConnectionText?: boolean;
     /** A view hint, written whole: `edge=orthogonal`, say, beside whatever else the hint says. */
@@ -1473,7 +1474,7 @@ export function saveViewDisplay(diagramId: string, patch: {
     const display: Record<string, string> = {};
     if (patch.portDisplay) display.portDisplay = `PortDisplayKind::${literal[patch.portDisplay] ?? patch.portDisplay}`;
     if (patch.connectionDisplay) display.connectionDisplay = `ConnectionDisplayKind::${patch.connectionDisplay === 'all' ? 'everything' : patch.connectionDisplay === 'none' ? 'hidden' : patch.connectionDisplay}`;
-    for (const key of ['flowAnimation', 'showPortText', 'showConnectionText'] as const) {
+    for (const key of ['flowAnimation', 'bypassBindings', 'showPortText', 'showConnectionText'] as const) {
         if (patch[key] !== undefined) display[key] = String(patch[key]);
     }
     for (const key of ['styleHint', 'layoutHint'] as const) {
