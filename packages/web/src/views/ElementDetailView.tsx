@@ -24,7 +24,7 @@ import { elementRef } from '../lib/trace-labels';
 import {
     EditabilityLegend, EditableValue, ProfileField, ProfileSection, ReadOnlyValue,
 } from '../components/element-profile/ProfileValue';
-import { RelationGroups } from '../components/element-profile/RelationGroups';
+import { ElementRelationships } from '../components/element-profile/ElementRelationships';
 import { AnnotationPanel } from '../components/UnifiedPropertiesPanel';
 import { ElementUsage } from '../components/element-profile/ElementUsage';
 import { fieldEditability } from '../components/element-profile/editability';
@@ -39,7 +39,8 @@ const DENSITY = 'page' as const;
 
 /** The tabs of an element's page, the same for every kind. */
 const ELEMENT_TABS = [
-    { id: 'attributes', label: 'Attributes' }, { id: 'relations', label: 'Relations' }, { id: 'views', label: 'Views' }, { id: 'sysml', label: 'SysML' },
+    { id: 'attributes', label: 'Attributes' }, { id: 'relations', label: 'Relations' }, { id: 'violations', label: 'Violations' },
+    { id: 'views', label: 'Views' }, { id: 'sysml', label: 'SysML' },
 ] as const;
 type ElementTab = typeof ELEMENT_TABS[number]['id'];
 
@@ -341,34 +342,16 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                     </div>
                 </header>
 
-                {/* ── Violations ── */}
-                {violations.length > 0 && (
-                    <div
-                        className="rounded-xl overflow-hidden"
-                        style={{ border: '1px solid #FEE2E2', background: '#FEF2F2', marginBottom: 20 }}
-                    >
-                        <div
-                            className="px-4 py-2 font-semibold"
-                            style={{ color: '#DC2626', fontSize: FONT.sm, borderBottom: '1px solid #FEE2E2' }}
-                        >
-                            {violations.length} violation{violations.length !== 1 ? 's' : ''}
-                        </div>
-                        {violations.map((v, i) => (
-                            <div key={i} className="px-4 py-2 flex items-center gap-2" style={{ fontSize: FONT.xs }}>
-                                <span style={{ color: '#DC2626' }}>✖</span>
-                                <span style={{ color: COLOR.faint }}>[{v.ruleId}]</span>
-                                <span style={{ color: '#991B1B' }}>{v.description}</span>
-                            </div>
-                        ))}
-                    </div>
-                )}
-
                 {/* ── Tabs: the same three for every kind, read from the ontology (mockup tab 3) ── */}
                 <nav role="tablist" aria-label="Element" style={{ display: 'flex', gap: 4, marginBottom: 12, borderBottom: `1px solid ${COLOR.border}` }}>
                     {ELEMENT_TABS.map(entry => <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} onClick={() => chooseTab(entry.id)}
                         style={{ padding: '7px 14px', border: 0, borderBottom: tab === entry.id ? `2px solid ${COLOR.primary}` : '2px solid transparent', background: 'none',
                             color: tab === entry.id ? COLOR.primary : COLOR.muted, fontWeight: tab === entry.id ? 600 : 400, fontSize: FONT.sm, cursor: 'pointer' }}>
-                        {entry.label}{entry.id === 'relations' && relationCount ? ` ${relationCount}` : ''}{entry.id === 'views' && views.length ? ` ${views.length}` : ''}</button>)}
+                        {entry.label}{entry.id === 'relations' && relationCount ? ` ${relationCount}` : ''}{entry.id === 'views' && views.length ? ` ${views.length}` : ''}
+                        {entry.id === 'violations' && violations.length > 0 && <span style={{
+                            marginLeft: 6, padding: '0 7px', borderRadius: 999, fontSize: 11, fontWeight: 650, color: '#fff',
+                            background: violations.some(v => v.severity === 'error') ? '#DC2626' : '#D97706',
+                        }}>{violations.length}</span>}</button>)}
                 </nav>
 
                 {tab === 'attributes' && <>
@@ -403,17 +386,20 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                     {/* Comments, rationales, and notes are model content, so the
                         full element profile must offer the same authoring surface
                         as the diagram-side Properties panel. */}
-                    <div style={{ background: COLOR.surface, borderRadius: 12, marginBottom: 16 }}>
-                        <AnnotationPanel subject={element} />
+                    <div style={{ marginBottom: 16 }}>
+                        <AnnotationPanel subject={element} flush />
                     </div>
                 </>}
 
                 {tab === 'relations' && <>
-                    <ProfileSection title="Relations" density={DENSITY} collapsible={false}>
-                        <RelationGroups element={element} model={model!} writable={writable} />
-                    </ProfileSection>
+                    {/* The same block as the Properties panel: links by the type of item at the other end. */}
+                    <ElementRelationships element={element} outgoing={relationships.outgoing} incoming={relationships.incoming} density={DENSITY} />
                     <ElementUsage element={element} />
                 </>}
+
+                {tab === 'violations' && <ProfileSection title="Violations" count={violations.length} density={DENSITY} collapsible={false}>
+                    <ElementViolations violations={violations} onOpenRelations={() => chooseTab('relations')} />
+                </ProfileSection>}
 
                 {tab === 'views' && <ProfileSection title="Views that show it" density={DENSITY} collapsible={false}>
                     {views.length ? <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{views.map(view => <li key={view.id} style={{ padding: '5px 0' }}>
@@ -452,5 +438,54 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                 </>}
             </div>
         </div>
+    );
+}
+
+const SEVERITY_LOOK = {
+    error: { mark: '✖', color: '#DC2626', tint: '#FEF2F2', edge: '#FEE2E2', label: 'Error' },
+    warning: { mark: '▲', color: '#D97706', tint: '#FFFBEB', edge: '#FDE68A', label: 'Warning' },
+    info: { mark: '●', color: '#2563EB', tint: '#EFF6FF', edge: '#DBEAFE', label: 'Info' },
+} as const;
+
+/** The rules this element breaks, worst first: each with its rule id, what it asks, and where to fix it. */
+function ElementViolations({ violations, onOpenRelations }: {
+    violations: readonly { ruleId: string; description: string; severity: 'error' | 'warning' | 'info'; relations?: string[]; attributes?: string[] }[];
+    onOpenRelations: () => void;
+}) {
+    if (!violations.length) return <p style={{ color: COLOR.faint, fontSize: FONT.sm, margin: 0 }}>This element breaks no rule.</p>;
+    const order = { error: 0, warning: 1, info: 2 };
+    const sorted = [...violations].sort((a, b) => order[a.severity] - order[b.severity] || a.ruleId.localeCompare(b.ruleId, undefined, { numeric: true }));
+    return (
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+            {sorted.map((v, i) => {
+                const look = SEVERITY_LOOK[v.severity] ?? SEVERITY_LOOK.info;
+                return (
+                    <li key={`${v.ruleId}-${i}`} style={{
+                        display: 'flex', gap: 12, alignItems: 'flex-start', padding: '10px 14px', borderRadius: 10,
+                        background: look.tint, border: `1px solid ${look.edge}`, boxShadow: `inset 3px 0 0 ${look.color}`,
+                    }}>
+                        <span aria-label={look.label} title={look.label} style={{ color: look.color, fontSize: 12, lineHeight: '20px', flexShrink: 0 }}>{look.mark}</span>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+                                <span className="font-mono" style={{ fontSize: 11, fontWeight: 600, color: look.color, background: '#fff', border: `1px solid ${look.edge}`, borderRadius: 5, padding: '0 6px' }}>{v.ruleId}</span>
+                                <span style={{ fontSize: 11, fontWeight: 600, color: look.color, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{look.label}</span>
+                            </div>
+                            <div style={{ fontSize: FONT.sm, color: COLOR.secondary, lineHeight: 1.5 }}>{v.description}</div>
+                            {(v.relations?.length || v.attributes?.length) ? (
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6, fontSize: FONT.xs, color: COLOR.muted }}>
+                                    {v.relations?.length ? (
+                                        <button type="button" onClick={onOpenRelations}
+                                            style={{ border: `1px solid ${COLOR.border}`, background: COLOR.surface, borderRadius: 999, padding: '2px 10px', cursor: 'pointer', color: '#0F5FB8', fontSize: FONT.xs }}>
+                                            Fix in Relations: {v.relations.join(', ')}
+                                        </button>
+                                    ) : null}
+                                    {v.attributes?.length ? <span>Reads: {v.attributes.join(', ')}</span> : null}
+                                </div>
+                            ) : null}
+                        </div>
+                    </li>
+                );
+            })}
+        </ul>
     );
 }

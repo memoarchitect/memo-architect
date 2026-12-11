@@ -29,25 +29,37 @@ export interface ElementPresentation {
 const projectDefinitions = new WeakMap<object, Set<string>>();
 
 /**
- * The ontology kind an element is shown as. A usage typed by one of the project's own definitions
- * (`part nurse : NurseActor`) is shown by the ontology kind that definition specializes («User»), found by
- * walking the kind registry's supertypes past the project's definitions.
+ * The ontology kind (its name, `System`) an element of this kind is, past the project's own definitions: a usage typed
+ * by one (`part pump : InfusionPumpSystem`) is the ontology kind that definition specializes, found by walking the
+ * kind registry's supertypes. What groups and filters by stereotype go by.
  */
-export function stereotypeOf(model: MemoModelDTO, element: Pick<Element, 'kind'>): string {
+export function ontologyKindOf(
+    model: Pick<MemoModelDTO, 'elements'>,
+    registries: Pick<NonNullable<MemoModelDTO['registries']>, 'kinds'> | undefined,
+    elementKind: string,
+): string {
     let names = projectDefinitions.get(model);
     if (!names) {
         names = new Set(Object.values(model.elements).filter(item => item.isDefinition).flatMap(item => [item.shortName, item.id.split('::').pop()].filter((name): name is string => !!name)));
         projectDefinitions.set(model, names);
     }
-    const kinds = new Map((model.registries?.kinds ?? []).map(kind => [kind.name, kind]));
-    let kind = element.kind.split('::').pop() ?? element.kind;
+    const kinds = new Map((registries?.kinds ?? []).map(kind => [kind.name, kind]));
+    let kind = elementKind.split('::').pop() ?? elementKind;
     for (const seen = new Set<string>(); names.has(kind) && !seen.has(kind);) {
         seen.add(kind);
         const parent = kinds.get(kind)?.superType?.split('::').pop();
         if (!parent) break;
         kind = parent;
     }
-    return typeLabel(model, kind);
+    return kind;
+}
+
+/**
+ * The ontology kind an element is shown as, by label. A usage typed by one of the project's own definitions
+ * (`part nurse : NurseActor`) is shown by the ontology kind that definition specializes («User»).
+ */
+export function stereotypeOf(model: MemoModelDTO, element: Pick<Element, 'kind'>): string {
+    return typeLabel(model, ontologyKindOf(model, model.registries, element.kind));
 }
 
 /** An element's name, stereotype, declared type and colour. */

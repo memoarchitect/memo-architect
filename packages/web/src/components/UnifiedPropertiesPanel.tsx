@@ -28,8 +28,10 @@ const PANEL_DENSITY: Density = 'panel';
 
 // ─── Collapsible Section (mirrors ModelExplorer layer header) ──────────────
 
-function Section({ title, count, defaultOpen = true, actions, children }: {
+function Section({ title, count, defaultOpen = true, actions, children, flush = false }: {
     title: string;
+    /** Fill the width it is given, for the element page, instead of sitting inset in the narrow panel. */
+    flush?: boolean;
     count?: number;
     defaultOpen?: boolean;
     actions?: React.ReactNode;
@@ -37,7 +39,7 @@ function Section({ title, count, defaultOpen = true, actions, children }: {
 }) {
     const [open, setOpen] = useState(defaultOpen);
     return (
-        <div className="mb-3 mx-3 bg-white border border-gray-200/60 rounded-xl shadow-sm overflow-hidden">
+        <div className={`${flush ? '' : 'mb-3 mx-3 '}bg-white border border-gray-200/60 rounded-xl shadow-sm overflow-hidden`}>
             <div
                 className="flex items-center gap-2 px-3 py-2 cursor-pointer transition-colors hover:bg-gray-50"
                 onClick={() => setOpen(o => !o)}
@@ -622,7 +624,7 @@ const ANNOTATION_TYPES: Record<AnnotationType, {
     note: { kind: 'ModelNote', relation: 'NotesOn', label: 'note', placeholder: 'Note' },
 };
 
-export function AnnotationPanel({ subject }: { subject: MemoElement }) {
+export function AnnotationPanel({ subject, flush = false }: { subject: MemoElement; flush?: boolean }) {
     const model = useModelStore(s => s.model);
     const createModelElement = useModelStore(s => s.createModelElement);
     const createRelationship = useModelStore(s => s.createRelationship);
@@ -729,7 +731,7 @@ export function AnnotationPanel({ subject }: { subject: MemoElement }) {
     };
 
     return (
-        <Section title="Annotations" count={annotations.length} defaultOpen>
+        <Section title="Annotations" count={annotations.length} defaultOpen flush={flush}>
             <div className="flex items-center gap-2 mb-3">
                 <button onClick={() => setAnnotationType('note')} title="Add Note" className={`p-1.5 rounded flex items-center justify-center transition-colors ${annotationType === 'note' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>

@@ -2,24 +2,30 @@
 //
 // The relationships block shared by the profile page and the properties panel.
 //
-// Links are listed by the kind of the element at the other end (software
-// requirements, risks, tests…), each as just its id, a link to that element.
-// The one "+" opens the dialog, where links are added and removed.
+// Links are filed by the type of the item at the other end (software
+// requirements, risks, tests…), one card per type, each link read by its ids
+// (the provided id the model shows, and the short id beside it when they
+// differ), its name and the relationship with its direction. One search narrows
+// the links and lists elements to add by id or name, each with the
+// relationships the ontology allows; "+" opens the full dialog to browse.
+// The arrangement is lib/relationship-board.ts'; this only draws it.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-    findRelationshipDefinition,
-    type MemoElement, type MemoModelDTO, type MemoRelationship,
+    type LegalRelationshipOption, type MemoElement, type MemoModelDTO, type MemoRelationship,
     type RelationshipDirection,
 } from '@memoarchitect/tools/browser';
 import { useModelStore, getDiagram, getRegistries } from '../../store/model-store';
 import type { PendingRelationship } from '../../store/model-store';
 import { ontologyLabel } from '../../lib/ontology-labels';
 import { COLOR, FONT } from '../../styles/tokens';
-import { AddRelationshipDialog, type ExistingLink } from '../AddRelationshipDialog';
+import { AddRelationshipDialog } from '../AddRelationshipDialog';
 import { ProfileSection } from './ProfileValue';
-import { elementIdTitle } from '../../lib/trace-labels';
+import { addCandidates, ADD_SEARCH_MIN, filterLinkCards, linkCards, type AddCandidate, type ItemIds, type LinkRow } from '../../lib/relationship-board';
+import { elementColor } from '../../lib/element-colors';
+import { IdChip, RelationTag } from './LinkChips';
+import { SearchField } from '../ui/Controls';
 import { densityTokens, type Density } from './density';
 import { isRemovable } from '../../lib/relationship-removable';
 
@@ -60,12 +66,14 @@ export function ElementRelationships({ element, outgoing, incoming, density }: {
 
     const [adding, setAdding] = useState(false);
     const [status, setStatus] = useState<RelationshipStatus | null>(null);
+    const [query, setQuery] = useState('');
+    const [busy, setBusy] = useState<string>();
 
     const registries = useMemo(() => getRegistries(model), [model]);
 
     // Reset transient state whenever the inspected element changes.
     useEffect(() => {
-        setStatus(null); setAdding(false);
+        setStatus(null); setAdding(false); setQuery('');
     }, [element.id]);
 
     const mine = pendingRelationships.filter(p =>
@@ -76,20 +84,13 @@ export function ElementRelationships({ element, outgoing, incoming, density }: {
         ...incoming.map(rel => ({ rel, direction: 'incoming' as const, otherId: rel.sourceId })),
     ], [outgoing, incoming]);
 
-    /** The links by the kind of the element at the other end, the biggest category first. */
-    const categories = useMemo(() => {
-        const byKind = new Map<string, Link[]>();
-        for (const link of links) {
-            const kind = model?.elements[link.otherId]?.kind ?? 'Unknown';
-            byKind.set(kind, [...(byKind.get(kind) ?? []), link]);
-        }
-        return [...byKind.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-    }, [links, model]);
-
-    const existing = useMemo<ExistingLink[]>(() => links.map(l => ({
-        type: l.rel.type, direction: l.direction, otherId: l.otherId,
-        relationshipId: connected && isRemovable(l.rel) ? l.rel.id : undefined,
-    })), [links, connected]);
+    const all = useMemo(() => [...outgoing, ...incoming], [outgoing, incoming]);
+    const cards = useMemo(() => model ? linkCards(element, all, model, registries) : [], [element, all, model, registries]);
+    const shownCards = useMemo(() => model ? filterLinkCards(cards, model, query) : [], [cards, model, query]);
+    const candidates = useMemo(
+        () => model && connected ? addCandidates(element, all, model, registries, query) : [],
+        [element, all, model, registries, query, connected],
+    );
 
     const handleConfirm = useCallback(async (request: {
         type: string; sourceId: string; targetId: string; direction: RelationshipDirection;
@@ -166,29 +167,57 @@ export function ElementRelationships({ element, outgoing, incoming, density }: {
                 <AddRelationshipDialog
                     element={element} model={model} registries={registries}
                     diagramId={selectedDiagramId ?? undefined}
-                    existing={existing}
+                    relationships={all}
                     onCancel={() => setAdding(false)}
                     onConfirm={handleConfirm}
                     onRemove={handleDelete}
                 />
             )}
 
-            {links.length === 0 && mine.length === 0 && (
+            <div style={{ margin: '2px 0 10px' }}>
+                <SearchField value={query} onChange={setQuery}
+                    placeholder={connected ? 'Search links, or add by id or name…' : 'Search links by id or name…'}
+                    label="Search this element's links, or find an element to link by id, provided id or name" />
+            </div>
+
+            {links.length === 0 && mine.length === 0 && !query.trim() && (
                 <div style={{ fontSize: t.meta, color: COLOR.faint, padding: '2px 0 6px' }}>
-                    No relationships yet. Use + to add one.
+                    No relationships yet. Search above by id or name to add one, or use + to browse.
                 </div>
             )}
 
-            {categories.map(([kind, items]) => (
-                <Category
-                    key={kind}
-                    kind={kind}
-                    items={items}
-                    model={model}
-                    registries={registries}
-                    onNavigate={selectElement}
-                />
-            ))}
+            {query.trim() && links.length > 0 && shownCards.length === 0 && (
+                <div style={{ fontSize: t.meta, color: COLOR.faint, padding: '2px 0 6px' }}>No link matches “{query.trim()}”.</div>
+            )}
+
+            {shownCards.length > 0 && (
+                <div style={{
+                    display: 'grid', gap: 10,
+                    gridTemplateColumns: density === 'panel' ? '1fr' : 'repeat(auto-fill, minmax(300px, 1fr))',
+                }}>
+                    {shownCards.map(card => (
+                        <KindCard key={card.kind} kind={card.kind} rows={card.rows} model={model}
+                            open={query.trim() !== ''}
+                            onNavigate={selectElement}
+                            onRemove={connected ? async id => { setBusy(id); await handleDelete(id); setBusy(undefined); } : undefined}
+                            busy={busy} />
+                    ))}
+                </div>
+            )}
+
+            {connected && query.trim().length >= ADD_SEARCH_MIN && (
+                <AddResults query={query.trim()} candidates={candidates} model={model} busy={busy}
+                    onAdd={async (candidate, option) => {
+                        const key = `${candidate.element.id}|${option.definition.name}|${option.direction}`;
+                        setBusy(key);
+                        const outcome = await handleConfirm({
+                            type: option.definition.name, sourceId: option.sourceId, targetId: option.targetId,
+                            direction: option.direction,
+                        });
+                        setBusy(undefined);
+                        if (!outcome.success) setStatus({ kind: 'error', message: outcome.error ?? 'The link could not be added.' });
+                    }} />
+            )}
 
             {mine.map(pending => (
                 <PendingRelationshipRow
@@ -223,53 +252,128 @@ function iconButton(enabled: boolean): React.CSSProperties {
     };
 }
 
-/** One category of links: the other end's kind, then each linked element as its id. */
-function Category({ kind, items, model, registries, onNavigate }: {
+/** One card: the type of the items at the other end, then each link to one of them. */
+function KindCard({ kind, rows, model, open, onNavigate, onRemove, busy }: {
     kind: string;
-    items: Link[];
+    rows: LinkRow[];
     model: MemoModelDTO;
-    registries: ReturnType<typeof getRegistries>;
+    /** Show every row (a search is narrowing them). */
+    open: boolean;
     onNavigate: (id: string) => void;
+    onRemove?: (relationshipId: string) => void;
+    busy?: string;
 }) {
     const [all, setAll] = useState(false);
-    const shown = all ? items : items.slice(0, FOLD_AT);
+    const shown = all || open ? rows : rows.slice(0, FOLD_AT);
+    const color = kind ? elementColor({ kind }, model) : COLOR.faint;
     return (
-        <div data-testid={`links-${kind}`} style={{ marginTop: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 4 }}>
-                <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.muted }}>{ontologyLabel(useModelStore.getState().model?.registries, kind)}</span>
-                <span style={{ fontSize: FONT.xs, color: COLOR.faint }}>{items.length}</span>
+        <section data-testid={`links-${kind}`} aria-label={kind ? ontologyLabel(model.registries, kind) : 'Not in the model'} style={{
+            background: COLOR.surface, border: `1px solid ${COLOR.borderLight}`, borderRadius: 12,
+            boxShadow: '0 1px 2px rgba(8,39,68,0.04)', overflow: 'hidden', minWidth: 0,
+        }}>
+            <header style={{
+                display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
+                borderBottom: `1px solid ${COLOR.borderLight}`, background: `linear-gradient(90deg, ${color}12, transparent 70%)`,
+            }}>
+                <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0 }} />
+                <span style={{ fontSize: FONT.sm, fontWeight: 650, color: COLOR.primary, flex: 1, minWidth: 0 }} className="truncate">
+                    {kind ? ontologyLabel(model.registries, kind) : 'Not in the model'}
+                </span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, background: COLOR.surfaceAlt, borderRadius: 999, padding: '1px 8px' }}>{rows.length}</span>
+            </header>
+            <ul style={{ listStyle: 'none', margin: 0, padding: '4px 0' }}>
+                {shown.map(row => (
+                    <li key={row.relationshipId} className="group" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 12px', minWidth: 0 }}>
+                        <button type="button" onClick={() => onNavigate(row.otherId)} title={`Open ${row.name}`}
+                            style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}>
+                            <IdChip ids={row.ids} color={color} />
+                            <span className="truncate" style={{ fontSize: FONT.sm, color: '#0F6FDE', minWidth: 0 }}>{row.name}</span>
+                        </button>
+                        <RelationTag label={row.relationshipLabel} direction={row.direction} />
+                        {onRemove && isRemovable(row.relationshipRef) && (
+                            <button type="button" onClick={() => onRemove(row.relationshipId)} disabled={busy === row.relationshipId}
+                                aria-label={`Remove ${row.relationshipLabel} with ${row.name}`} title="Remove this link"
+                                className="opacity-0 group-hover:opacity-100 focus:opacity-100"
+                                style={{ flexShrink: 0, width: 20, height: 20, lineHeight: '18px', borderRadius: 6, border: `1px solid ${COLOR.border}`, background: COLOR.surface, color: COLOR.muted, cursor: 'pointer', padding: 0 }}>
+                                ×
+                            </button>
+                        )}
+                    </li>
+                ))}
+            </ul>
+            {!open && rows.length > FOLD_AT && (
+                <button type="button" onClick={() => setAll(v => !v)}
+                    style={{ display: 'block', width: '100%', padding: '6px 12px', border: 0, borderTop: `1px solid ${COLOR.borderLight}`, background: COLOR.surfaceAlt, cursor: 'pointer', fontSize: FONT.xs, color: COLOR.muted, textAlign: 'left' }}>
+                    {all ? 'Show fewer' : `Show ${rows.length - FOLD_AT} more`}
+                </button>
+            )}
+        </section>
+    );
+}
+
+/** Elements the search found that can be linked, each with the relationships the ontology allows. */
+function AddResults({ query, candidates, model, busy, onAdd }: {
+    query: string;
+    candidates: AddCandidate[];
+    model: MemoModelDTO;
+    busy?: string;
+    onAdd: (candidate: AddCandidate, option: LegalRelationshipOption) => void;
+}) {
+    return (
+        <section aria-label="Add a link" style={{ marginTop: 12, border: `1px dashed ${COLOR.border}`, borderRadius: 12, background: COLOR.surfaceAlt, padding: '8px 0' }}>
+            <div style={{ padding: '0 12px 6px', fontSize: FONT.xs, fontWeight: 600, color: COLOR.muted, letterSpacing: 0.3, textTransform: 'uppercase' }}>
+                Add a link
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
-                {shown.map(link => {
-                    const other = model.elements[link.otherId];
-                    const { id, title } = elementIdTitle(other, link.otherId);
-                    const label = findRelationshipDefinition(link.rel.type, registries)?.label ?? link.rel.type;
-                    return (
-                        <a
-                            key={link.rel.id}
-                            href="#"
-                            onClick={event => { event.preventDefault(); onNavigate(link.otherId); }}
-                            title={`${title} · ${link.direction === 'outgoing' ? `${label} →` : `← ${label}`}`}
-                            style={{
-                                fontSize: FONT.sm, color: '#0F6FDE', textDecoration: 'none', maxWidth: '100%',
-                                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                            }}
-                        >
-                            {link.direction === 'incoming' ? '← ' : ''}
-                            {id && <span className="font-mono" style={{ fontSize: 12 }}>{id} </span>}{title}
-                        </a>
-                    );
-                })}
-                {items.length > FOLD_AT && (
-                    <button
-                        onClick={() => setAll(v => !v)}
-                        style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', fontSize: FONT.xs, color: COLOR.muted }}
-                    >
-                        {all ? 'Show fewer' : `+${items.length - FOLD_AT} more`}
-                    </button>
-                )}
-            </div>
-        </div>
+            {candidates.length === 0 && (
+                <div style={{ padding: '2px 12px 4px', fontSize: FONT.xs, color: COLOR.faint }}>
+                    Nothing matching “{query}” can be linked to this element.
+                </div>
+            )}
+            {candidates.map(candidate => {
+                const color = elementColor(candidate.element, model);
+                return (
+                    <div key={candidate.element.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 12px', flexWrap: 'wrap' }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 220px', minWidth: 0 }}>
+                            <IdChip ids={candidate.ids} color={color} />
+                            <span className="truncate" style={{ fontSize: FONT.sm, color: COLOR.primary, minWidth: 0 }}>{candidate.element.name}</span>
+                            <span style={{ fontSize: 10, color: COLOR.faint, flexShrink: 0 }}>{ontologyLabel(model.registries, candidate.element.kind)}</span>
+                        </span>
+                        <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                            {candidate.options.map(option => {
+                                const key = `${candidate.element.id}|${option.definition.name}|${option.direction}`;
+                                const label = option.definition.label ?? option.definition.name;
+                                return (
+                                    <button key={key} type="button" disabled={busy === key} onClick={() => onAdd(candidate, option)}
+                                        title={option.direction === 'outgoing' ? `This element ${label.toLowerCase()} ${candidate.element.name}` : `${candidate.element.name} ${label.toLowerCase()} this element`}
+                                        style={{
+                                            fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 999, cursor: 'pointer',
+                                            border: `1px solid ${COLOR.border}`, background: COLOR.surface, color: COLOR.primary,
+                                        }}>
+                                        {busy === key ? 'Adding…' : `+ ${option.direction === 'outgoing' ? `${label} →` : `← ${label}`}`}
+                                    </button>
+                                );
+                            })}
+                            {candidate.more.length > 0 && (
+                                <select aria-label={`More relationships with ${candidate.element.name}`} value=""
+                                    onChange={event => {
+                                        const option = candidate.more[Number(event.target.value)];
+                                        if (option) onAdd(candidate, option);
+                                    }}
+                                    style={{ fontSize: 11, padding: '2px 6px', borderRadius: 999, border: `1px solid ${COLOR.border}`, background: COLOR.surface, color: COLOR.muted, cursor: 'pointer' }}>
+                                    <option value="">{candidate.options.length ? 'More…' : 'Link as…'}</option>
+                                    {candidate.more.map((option, at) => {
+                                        const label = option.definition.label ?? option.definition.name;
+                                        return <option key={`${option.definition.name}|${option.direction}`} value={at}>
+                                            {option.direction === 'outgoing' ? `${label} →` : `← ${label}`}
+                                        </option>;
+                                    })}
+                                </select>
+                            )}
+                        </span>
+                    </div>
+                );
+            })}
+        </section>
     );
 }
 
