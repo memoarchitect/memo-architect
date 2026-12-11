@@ -7,10 +7,14 @@ import { requestScreenCaptureUpload } from '../store/ws-client';
 import { ScreenLayoutView } from './ScreenLayoutView';
 import { captureForScreen, captureForSelectionContext, computeScreenLayout, listCaptures, type Rect } from './templates/geometry-view';
 import { Icon, IconButton, IconToggle, ToolbarCluster, ToolbarSep } from './DiagramToolbarControls';
-import { FONT } from '../styles/tokens';
+import { COLOR, FONT } from '../styles/tokens';
 import { detectBoundariesFromImage } from './templates/boundary-detection';
 import type { ScreenRegionProposal } from './ScreenLayoutView';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
+import { filterScreenGroups, groupScreensBySoftware, screenSystemOptions, UNCATEGORIZED_SCREENS_NOTE } from '../lib/ui-screen-groups';
+import { SearchField } from '../components/ui/Controls';
+import { FilterRow, FilterSection } from '../components/ui/FilterSection';
 import { TypeFilterSelect } from '../components/TypeFilterSelect';
 import { MemoBrandMark } from '../components/MemoBrandMark';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
@@ -213,6 +217,8 @@ export function UiScreensWorkspace() {
      * see what screens exist without scrolling past the first one's contents.
      */
     const [expandedTree, setExpandedTree] = useState<Set<string>>(new Set());
+    /** Software groups the person folded; every group starts open. */
+    const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
     const proposalElementIds = useRef(new Map<string, string>());
     // One save per proposal, however many clicks or children ask for it.
     const proposalSaves = useRef(new Map<string, Promise<string | undefined>>());
@@ -233,6 +239,30 @@ export function UiScreensWorkspace() {
         () => selected ? screenForLayout(selected, screens) : undefined,
         [selected, screens],
     );
+    /** Each layout paired with the root screen it shows, in layout order: the rows the left tree lists. */
+    const screenRows = useMemo(() => !model ? [] : layouts.flatMap(layout => {
+        const screen = screenForLayout(layout, screens)
+            ?? screens.find(candidate => captureForScreen(model, candidate.id)?.attributes.captureContext === layout.name);
+        return screen ? [{ layout, screen }] : [];
+    }), [layouts, model, screens]);
+    const allScreenGroups = useMemo(
+        () => model ? groupScreensBySoftware(model, screenRows, row => row.screen) : { groups: [], uncategorized: [] },
+        [model, screenRows],
+    );
+    const [screenQuery, setScreenQuery] = useState('');
+    const [screenSystems, setScreenSystems] = useState<string[]>([]);
+    const systemOptions = useMemo(() => screenSystemOptions(allScreenGroups), [allScreenGroups]);
+    const screenGroups = useMemo(
+        () => filterScreenGroups(allScreenGroups, row => row.screen, { systems: screenSystems, query: screenQuery }),
+        [allScreenGroups, screenSystems, screenQuery],
+    );
+    const filtering = screenQuery.trim() !== '' || screenSystems.length > 0;
+    /** As the Explorer's system filter: with nothing chosen all show, so the first click picks that system alone. */
+    const toggleScreenSystem = (value: string) => setScreenSystems(current => {
+        if (current.length === 0) return [value];
+        const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value];
+        return next.length === systemOptions.length ? [] : next;
+    });
     const captureOwner = useMemo(() => {
         const owners = new Map<string, string>();
         for (const relationship of model ? relationshipsOfType(model, 'capturesScreen') : []) {
@@ -377,6 +407,62 @@ export function UiScreensWorkspace() {
             })}
             {rendered}
         </>;
+    };
+
+    /** One root screen row and, when open, its regions. */
+    const renderScreenRow = ({ layout, screen: screenElement }: { layout: { id: string }; screen: MemoElement }, depth: number): React.ReactNode => {
+        const screenKey = `screen:${screenElement.id}`;
+        const regions = composedChildren.get(screenElement.id) ?? [];
+        return (
+            <div key={screenKey} role="none" style={{ marginBottom: 4 }}>
+                <ExplorerTreeRow
+                    id={screenKey}
+                    label={<ExplorerElementIdentity element={screenElement} />}
+                    depth={depth}
+                    hasChildren={regions.length > 0}
+                    expanded={expandedTree.has(screenKey)}
+                    selected={screenElement.id === selectedElementId}
+                    badge="UIE"
+                    badgeColor="#0F766E"
+                    title="Root UIElement screen"
+                    onClick={() => { if (regions.length) toggleTree(screenKey); selectLayout(layout.id, screenElement, screenElement); }}
+                    onDelete={() => deleteModelElement(screenElement.id)}
+                />
+                {expandedTree.has(screenKey) && (
+                    <div role="group">
+                        {renderChildren(regions, layout.id, screenElement, depth + 1)}
+                    </div>
+                )}
+            </div>
+        );
+    };
+
+    /**
+     * A software system's screens under its heading, as the part picker heads a system; "Uncategorized" for screens
+     * no software composes. Groups start open, so every screen is in sight.
+     */
+    const renderScreenGroup = (
+        key: string, label: React.ReactNode, rows: { layout: { id: string }; screen: MemoElement }[], title: string, uncategorized = false,
+    ): React.ReactNode => {
+        const open = !collapsedGroups.has(key);
+        return (
+            <div key={key} role="none" style={{ marginBottom: 6 }}>
+                <ExplorerFolderRow
+                    id={key} label={label} expanded={open} heading={!uncategorized}
+                    tint={uncategorized ? COLOR.muted : undefined} color={uncategorized ? COLOR.faint : COLOR.muted}
+                    title={title} count={rows.length} countColor={COLOR.muted}
+                    onToggle={() => setCollapsedGroups(current => {
+                        const next = new Set(current);
+                        if (next.has(key)) next.delete(key); else next.add(key);
+                        return next;
+                    })}
+                />
+                {open && uncategorized && (
+                    <p style={{ margin: '2px 12px 6px 28px', fontSize: FONT.xs, color: COLOR.muted, lineHeight: 1.45 }}>{title}</p>
+                )}
+                {open && <div role="group">{rows.map(row => renderScreenRow(row, 1))}</div>}
+            </div>
+        );
     };
 
     const renderRegionBranch = (element: MemoElement, layoutId: string, screenElement: MemoElement, depth: number): React.ReactNode => (
@@ -715,6 +801,19 @@ export function UiScreensWorkspace() {
                 actions={<NewButton label="Add UI element" title="Create a root UIElement screen"
                     onClick={() => setCreateScreenOpen(open => !open)} pressed={createScreenOpen} />}
             >
+                <div className="px-3 py-2">
+                    <div className="flex items-center gap-1">
+                        <SearchField value={screenQuery} onChange={setScreenQuery} placeholder="Search screens" label="Search screens by name or id" />
+                    </div>
+                </div>
+                {systemOptions.length > 0 && (
+                    <FilterSection things="systems" chosen={screenSystems.length} onShowAll={() => setScreenSystems([])}>
+                        {systemOptions.map(option => (
+                            <FilterRow key={option.value} label={option.label} count={option.count}
+                                checked={screenSystems.includes(option.value)} onToggle={() => toggleScreenSystem(option.value)} />
+                        ))}
+                    </FilterSection>
+                )}
                 <div style={{ padding: '4px 12px 16px' }}>
                 {createScreenOpen && (
                     <div style={{ margin: '0 4px 12px', padding: 10, background: '#F7F7F5', border: '1px solid #E5E5E0', borderRadius: 8 }}>
@@ -732,36 +831,15 @@ export function UiScreensWorkspace() {
                         </div>
                     </div>
                 )}
+                {filtering && screenGroups.groups.length === 0 && screenGroups.uncategorized.length === 0 && (
+                    <p style={{ margin: '4px 8px', fontSize: FONT.xs, color: COLOR.muted }}>No screen matches this filter.</p>
+                )}
                 <div role="tree" aria-label="UI screen hierarchy">
-                {layouts.map(layout => {
-                    const screenElement = screenForLayout(layout, screens)
-                        ?? screens.find(candidate => captureForScreen(model, candidate.id)?.attributes.captureContext === layout.name);
-                    if (!screenElement) return null;
-                    const screenKey = `screen:${screenElement.id}`;
-                    const regions = composedChildren.get(screenElement.id) ?? [];
-                    return (
-                        <div key={screenKey} role="none" style={{ marginBottom: 4 }}>
-                            <ExplorerTreeRow 
-                                id={screenKey} 
-                                label={<ExplorerElementIdentity element={screenElement} />} 
-                                depth={0} 
-                                hasChildren={regions.length > 0} 
-                                expanded={expandedTree.has(screenKey)}
-                                selected={screenElement.id === selectedElementId} 
-                                badge="UIE" 
-                                badgeColor="#0F766E" 
-                                title="Root UIElement screen"
-                                onClick={() => { if (regions.length) toggleTree(screenKey); selectLayout(layout.id, screenElement, screenElement); }}
-                                onDelete={() => deleteModelElement(screenElement.id)} 
-                            />
-                            {expandedTree.has(screenKey) && (
-                                <div role="group">
-                                    {renderChildren(regions, layout.id, screenElement, 1)}
-                                </div>
-                            )}
-                        </div>
-                    );
-                })}
+                {screenGroups.groups.map(group => renderScreenGroup(
+                    `software:${group.owner.id}`, <ExplorerElementIdentity element={group.owner} />, group.items,
+                    `${group.owner.name} — the software these screens belong to`))}
+                {screenGroups.uncategorized.length > 0 && renderScreenGroup(
+                    'software:__uncategorized__', 'Uncategorized', screenGroups.uncategorized, UNCATEGORIZED_SCREENS_NOTE, true)}
                 </div>
                 
                 </div>
