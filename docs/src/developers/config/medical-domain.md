@@ -11,7 +11,6 @@ modeling rules, viewpoints, archetypes, and project templates.
 | `@memoarchitect/ontology` | Element definitions, relationship definitions, shared semantics, native constraints, and reusable viewpoints |
 | `@memoarchitect/medical-modeling-profile` | Medical-device project defaults, archetypes, templates, and profile selection |
 | `@memoarchitect/methodology-default` | General modeling workflow and review gates |
-| `@memoarchitect/methodology-gpca` | Methodology content used by the GPCA reference project |
 
 Projects normally select the medical profile natively, in
 `model/methodology/project.sysml` — by importing it and binding it as the

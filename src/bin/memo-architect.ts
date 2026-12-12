@@ -50,7 +50,7 @@ program
     .name('memo-architect')
     .description('MEMO Architect — interactive and distributable model workbench')
     .version(version)
-    .option('--example <name>', 'Open a bundled example project (e.g. gpca, standard-sysml-diagrams). A local checkout is opened in place; an installed package is opened read-only in a disposable copy')
+    .option('--example <name>', 'Open an example project (e.g. gpca, standard-sysml-diagrams). A local checkout is opened in place; an installed package is opened read-only in a disposable copy')
     .option('--list', 'List the bundled examples and how to run each')
     .option('--read-only', 'Always open the example in a disposable copy, even from a local checkout')
     .option('-p, --port <port>', 'Server port', '3000')
