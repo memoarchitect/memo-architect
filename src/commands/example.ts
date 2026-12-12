@@ -26,6 +26,37 @@ function isBundledExample(examplesRoot: string, candidate: string): boolean {
 }
 
 /**
+ * End-to-end examples that moved out of `@memoarchitect/ontology` into
+ * repositories of their own. Older ontology releases still bundle some of them,
+ * so the bundled copy is tried first; otherwise a local checkout is used.
+ */
+const EXTERNAL_EXAMPLES: Record<string, string> = {
+    gpca: 'memo-gpca-example',
+    'gpca-pump': 'memo-gpca-example',
+};
+
+/**
+ * Find a local checkout of an external example repository: under
+ * MEMO_EXAMPLES_ROOT, beside the ontology checkout (the memo-meta layout), or
+ * in or beside the current directory.
+ */
+function resolveExternalExample(ontologyRoot: string, name: string): string | undefined {
+    const repo = EXTERNAL_EXAMPLES[name];
+    if (!repo) return undefined;
+    const roots = [
+        process.env.MEMO_EXAMPLES_ROOT,
+        dirname(realpathSync(ontologyRoot)),
+        process.cwd(),
+        dirname(process.cwd()),
+    ].filter((root): root is string => Boolean(root));
+    const candidates = [
+        ...(process.cwd().split(sep).pop() === repo ? [process.cwd()] : []),
+        ...roots.map(root => resolve(root, repo)),
+    ];
+    return candidates.find(dir => existsSync(resolve(dir, 'memo.package.yaml')));
+}
+
+/**
  * Resolve an example by name. Accepts a manifest example key
  * (`gpca`, `standard-sysml-diagrams`) or a direct examples/<dir> name
  * (`gpca-pump`). Returns the source directory to copy from.
@@ -48,6 +79,16 @@ function resolveExampleDir(ontologyRoot: string, name: string): string {
     }
     const direct = resolve(examplesRoot, name);
     if (existsSync(direct)) return direct;
+    const external = resolveExternalExample(ontologyRoot, name);
+    if (external) return external;
+    if (EXTERNAL_EXAMPLES[name]) {
+        const repo = EXTERNAL_EXAMPLES[name];
+        throw new Error(
+            `Example '${name}' lives in its own repository. Clone ` +
+            `https://github.com/memoarchitect/${repo} beside this directory, or set ` +
+            `MEMO_EXAMPLES_ROOT to the folder that holds it, then run this again.`,
+        );
+    }
     throw new Error(
         `Example '${name}' not found. Expected a manifest example key or an examples/<dir> ` +
         `under @memoarchitect/ontology (looked in ${ontologyRoot}).`,

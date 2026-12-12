@@ -1,16 +1,23 @@
 # Worked GPCA Example
 
-The bundled Generic Patient-Controlled Analgesia (GPCA) pump is the complete
-MEMO reference model. It is a research example, not a reusable device design:
+The Generic Patient-Controlled Analgesia (GPCA) pump is the complete MEMO
+reference model. It lives in its own repository,
+[memo-gpca-example](https://github.com/memoarchitect/memo-gpca-example). It is a research example, not a reusable device design:
 use its organization, traceability patterns and review views, but never copy
 its requirements, risk estimates, acceptance criteria or evidence as a claim
 about another product.
 
-Open it with:
+Clone it beside the folder you work in, then open it:
 
 ```bash
+git clone https://github.com/memoarchitect/memo-gpca-example.git
 memo-architect --example gpca
 ```
+
+`--example gpca` finds the checkout in, or beside, the current directory, or
+under the folder named by `MEMO_EXAMPLES_ROOT`, and opens it in place, so edits
+are saved to your checkout. You can also run `memo-architect dev` from inside
+the checkout.
 
 ## What the example shows
 
@@ -72,10 +79,11 @@ which are scenario-specific.
 
 ## Source and scope
 
-Architect runs the example from its installed `@memoarchitect/ontology`
-dependency, in `node_modules/@memoarchitect/ontology/examples/gpca-pump`
-(opened as a disposable copy, so edits last only for the session). The
-`catalog` directory owns the
+The model sits under `model/` in the memo-gpca-example checkout, and the GPCA
+methodology it selects under `methodology/`. `@memoarchitect/ontology` 0.26.2
+and earlier also bundle a copy at `examples/gpca-pump`; when that copy is
+present, `--example gpca` opens it as a disposable copy instead, so edits last
+only for the session. The `catalog` directory owns the
 elements, `gpca_trace.sysml` owns cross-layer connections, and
 `catalog/viewpoints` holds the purpose-built views, including document views so
 review artifacts come from the same source rather than a second record system.
