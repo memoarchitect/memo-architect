@@ -47,11 +47,50 @@ memo-architect dev
 | `--no-open` | off | Start the server without opening a browser. |
 | `--keep-alive` | off | Keep running after the last browser tab closes. |
 | `--experimental` | off | Enable every experimental surface (Ontology, Import, Model Tools). |
+| `--read-only` | off | Open the working model read-only: everything can be browsed, nothing changed. It still reloads as files change. |
 | `--at <ref>` | — | Open the model as it was at a commit, tag or branch, read-only. |
 | `--release <record>` | — | Open the version a release record names, read-only. |
 
 Architect requires a project. Running it with no command, `--example` or
 `--list` prints help instead of starting an empty workbench.
+
+## Read a project in the viewer
+
+```bash
+memo-architect view
+memo-architect view --output review-book
+```
+
+The viewer is a book of the model for someone who reads it rather than edits
+it: chapters from the project's viewpoints, a page per view with its diagram,
+and every element written out in plain words. Without `--output` it exports the
+project to a temporary folder and serves it; it shows the model as it was when
+it started, so run it again after editing. With `--output` it writes the viewer
+and the exported models to that folder and stops; exporting more projects into
+the same folder adds them to its model list.
+
+| Option | Default | Meaning |
+|---|---:|---|
+| `[projects...]` | the current folder | Project folders to export. |
+| `-o, --output <dir>` | — | Write the viewer to this folder instead of serving it. |
+| `-p, --port <port>` | `3000` | HTTP port. |
+| `--no-open` | off | Start the server without opening a browser. |
+
+The viewer is not `build`: `build` ships the Architect workbench itself with the
+model in it.
+
+## Choose how to open a project
+
+```bash
+memo-architect open
+memo-architect open --mode read-only
+```
+
+`open` asks whether to open Architect to edit (`dev`), Architect read-only
+(`dev --read-only`) or the viewer (`view`), then does exactly what that command
+does. Without a terminal, in a script or a launch configuration, there is no
+one to ask: pass `--mode dev`, `--mode read-only` or `--mode viewer`, or it
+stops with an error. It takes the options of `dev`.
 
 ## Open a bundled example
 

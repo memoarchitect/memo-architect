@@ -6,6 +6,8 @@ import { architectBuildCommand } from '../commands/build.js';
 import { ConfigSettingError, configGetCommand, configSetCommand, configUnsetCommand } from '../commands/config.js';
 import { architectDevCommand } from '../commands/dev.js';
 import { architectJupyterCommand } from '../commands/jupyter.js';
+import { askOnTerminal, chooseOpenMode, OPEN_MODES, OpenModeError } from '../commands/open.js';
+import { architectViewCommand } from '../commands/view.js';
 import { printPdfWithChromium, renderDiagramsWithChromium } from '../commands/render-diagrams.js';
 import {
     architectExampleCommand, listArchitectExamples,
@@ -101,16 +103,23 @@ applyToolchainCliOptions(
         .option('-p, --port <port>', 'Server port', '3000')
         .option('--no-open', 'Do not open a browser')
 .option('--keep-alive', 'Keep running after the last browser disconnects')
+        .option('--read-only', 'Open the working model read-only: everything can be browsed, nothing changed; it still reloads when files change')
         .option('--at <ref>', 'Open the model as it was at this commit, tag or branch, read-only')
         .option('--release <record>', 'Open the SoS version a release record names, read-only')
         .option('--pinned-dir <dir>', 'Internal: the directory a pinned server opened by another server serves')
 .option('--experimental', EXPERIMENTAL_FLAG_DESCRIPTION),
 defaultRegistry,
 ).action(async function (this: Command, options: Record<string, unknown>) {
-    const port = resolveOption(this, 'port', options.port as string);
-    const open = resolveOption(this, 'open', options.open as boolean);
-    const experimental = resolveOption(this, 'experimental', options.experimental as boolean | undefined);
-    const keepAlive = resolveOption(this, 'keepAlive', options.keepAlive as boolean | undefined);
+    // `--read-only` is declared on the program too (for `--example`): same trap as `--port`.
+    await runDev(this, options, resolveOption(this, 'readOnly', options.readOnly as boolean | undefined) === true);
+});
+
+/** `dev`, and `open` when it chooses dev or read-only: the same options, the same start. */
+async function runDev(command: Command, options: Record<string, unknown>, readOnly: boolean): Promise<void> {
+    const port = resolveOption(command, 'port', options.port as string);
+    const open = resolveOption(command, 'open', options.open as boolean);
+    const experimental = resolveOption(command, 'experimental', options.experimental as boolean | undefined);
+    const keepAlive = resolveOption(command, 'keepAlive', options.keepAlive as boolean | undefined);
     // Exactly what the caller passed. The compiler is the project's setting;
     // Architect chooses none for a project that does not.
     const toolchainOptions = toolchainOptionsFrom(options);
@@ -120,7 +129,10 @@ defaultRegistry,
         ? { dir: String(options.pinnedDir), info: JSON.parse(process.env.MEMO_PINNED_INFO ?? '{"kind":"read-only","label":"read-only"}'), preferencesRoot: process.env.MEMO_PINNED_PREFERENCES ?? String(options.pinnedDir) }
         : await pinnedTarget(process.cwd(), { ...options, ...toolchainOptions }).then(target => target
             ? { dir: target.dir, info: target.info, preferencesRoot: process.cwd() }
-            : undefined);
+            // `--read-only` with no ref or release: the working tree itself, still watched.
+            : readOnly
+                ? { dir: process.cwd(), info: { kind: 'read-only' as const, label: 'read-only' }, preferencesRoot: process.cwd(), live: true }
+                : undefined);
     await architectDevCommand({
         pinned,
         port: Number.parseInt(String(port), 10),
@@ -130,6 +142,48 @@ defaultRegistry,
         toolchainOptions,
         toolchainArgv,
     });
+}
+
+program
+    .command('view')
+    .description('Open the model in the viewer: a book of chapters, pages and figures to read, not edit')
+    .argument('[projects...]', 'Project folders (the current one when omitted)')
+    .option('-o, --output <dir>', 'Write the viewer to this folder and stop, instead of serving it')
+    .option('-p, --port <port>', 'Server port', '3000')
+    .option('--no-open', 'Do not open a browser')
+    .action(async function (this: Command, projects: string[], options: { output?: string; port: string; open: boolean }) {
+        await architectViewCommand({
+            projects,
+            output: options.output,
+            port: Number.parseInt(resolveOption(this, 'port', options.port), 10),
+            open: resolveOption(this, 'open', options.open),
+        });
+    });
+
+applyToolchainCliOptions(
+    program
+        .command('open')
+        .description('Ask how to open the project: Architect to edit, Architect read-only, or the viewer')
+        .option('--mode <mode>', `Answer instead of being asked: ${OPEN_MODES.join(', ')} (required without a terminal)`)
+        .option('-p, --port <port>', 'Server port', '3000')
+        .option('--no-open', 'Do not open a browser')
+        .option('--keep-alive', 'Keep running after the last browser disconnects')
+        .option('--experimental', EXPERIMENTAL_FLAG_DESCRIPTION),
+    defaultRegistry,
+).action(async function (this: Command, options: Record<string, unknown>) {
+    const given = options.mode as string | undefined;
+    const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY);
+    const mode = given === undefined && interactive
+        ? await askOnTerminal(ask => chooseOpenMode(undefined, { interactive, ask }))
+        : await chooseOpenMode(given, { interactive, ask: async () => '' });
+    if (mode === 'viewer') {
+        await architectViewCommand({
+            port: Number.parseInt(String(resolveOption(this, 'port', options.port as string)), 10),
+            open: resolveOption(this, 'open', options.open as boolean),
+        });
+        return;
+    }
+    await runDev(this, options, mode === 'read-only');
 });
 
 // ─── The project commands, and settings ────────────────────────────────────
@@ -208,7 +262,7 @@ const nodeWarning = nodeSecurityWarning();
 if (nodeWarning) console.warn(`⚠️  ${nodeWarning}`);
 
 program.parseAsync().catch((error: unknown) => {
-    if (error instanceof ToolchainNotConfiguredError || error instanceof UnknownProviderError || error instanceof ProjectNamesUserSettingError || error instanceof ConfigSettingError) {
+    if (error instanceof OpenModeError || error instanceof ToolchainNotConfiguredError || error instanceof UnknownProviderError || error instanceof ProjectNamesUserSettingError || error instanceof ConfigSettingError) {
         console.error(`\n❌ ${error.message}\n`);
         process.exit(1);
     }

@@ -25,6 +25,21 @@ read-only at a commit, tag or branch:
 memo-architect dev --at v1.2.0
 ```
 
+To browse the working model without being able to change it, for a review
+or a demonstration, open it read-only. It still reloads as the files change:
+
+```bash
+memo-architect dev --read-only
+```
+
+To read the model as a book rather than work in it, open it in the viewer, or
+let `memo-architect open` ask which of the three you want (see
+[Command Line Usage](cli-usage.md#choose-how-to-open-a-project)):
+
+```bash
+memo-architect view
+```
+
 The server watches project SysML files. After saving a change, confirm that the
 model reloads and review any new validation findings.
 

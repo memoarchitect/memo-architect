@@ -6,6 +6,17 @@ export function PinnedBanner() {
     const pinned = useModelStore(s => s.pinned);
     if (!pinned) return null;
     const commits = (pinned.commits ?? []).map(c => `${c.name} ${c.commit.slice(0, 7)}`).join(' · ');
+    // The working model served read-only (`dev --read-only`): no release, no ref, still current.
+    if (pinned.kind === 'read-only') {
+        return (
+            <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 16px', fontSize: 12, background: '#1E3A5F', color: '#fff' }}>
+                <strong>Read-only.</strong>
+                <span>
+                    The working model, shown as its files change; nothing can be changed here. Role and workspace changes last for this session only.
+                </span>
+            </div>
+        );
+    }
     return (
         <div
             role="status"

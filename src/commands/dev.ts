@@ -86,7 +86,9 @@ export interface ArchitectDevOptions {
      * person's role and workspace live. A pinned server is never supervised: it has no watcher to
      * ask for a relaunch, and a parent that opened it owns its life.
      */
-    pinned?: { dir: string; info: PinnedInfo; preferencesRoot: string };
+    pinned?: { dir: string; info: PinnedInfo; preferencesRoot: string;
+        /** Keep watching `dir` and rebuild on change: the working tree served read-only, not a pinned commit. */
+        live?: boolean };
 }
 
 /**
@@ -139,6 +141,7 @@ export async function architectDevCommand(options: ArchitectDevOptions): Promise
             exitWhenIdle: !options.keepAlive,
             toolchainOptions: options.toolchainOptions,
             readOnly: true,
+            watchReadOnly: options.pinned.live === true,
             pinned: options.pinned.info,
             preferencesRoot: options.pinned.preferencesRoot,
             transformClientHtml: options.featureGrants

@@ -84,6 +84,14 @@ describe('the pinned banner', () => {
         expect(text).toContain('Open the working version');
     });
 
+    it('says the working model served read-only is read-only, not a pinned release', () => {
+        useModelStore.setState({ pinned: { kind: 'read-only', label: 'read-only' } });
+        const text = render(() => createElement(PinnedBanner)).textContent ?? '';
+        expect(text).toContain('Read-only.');
+        expect(text).toContain('as its files change');
+        expect(text).not.toContain('Pinned release.');
+    });
+
     it('says an unreleased ref is not a release, and that its content can change', () => {
         useModelStore.setState({ pinned: { kind: 'ref', label: 'main', notARelease: true } });
         const text = render(() => createElement(PinnedBanner)).textContent ?? '';

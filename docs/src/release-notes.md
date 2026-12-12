@@ -2,6 +2,14 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## Unreleased
+
+### Added
+
+- `memo-architect view` opens a project in the viewer: a book of the model, with chapters from its viewpoints, a page per view with its diagram (each one can be maximized), and every element in plain words. `--output` writes it to a folder instead.
+- `memo-architect dev --read-only` opens the working model read-only; it still reloads as files change, and the server refuses every change.
+- `memo-architect open` asks whether to open Architect to edit, Architect read-only, or the viewer; `--mode` answers for a script.
+
 ## 0.26.2
 
 ### Added
