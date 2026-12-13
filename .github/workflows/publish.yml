@@ -1,0 +1,46 @@
+# Publish this package to npm when a GitHub Release is published.
+# npm trusts this workflow by its file name (trusted publishing, set on npmjs.com), so no npm token is stored
+# here and nobody approves the publish by hand. A release marked as a pre-release is published under the `next` tag.
+name: Publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - name: The release is the version in VERSION and package.json
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          [ "$TAG" = "v$version" ] || { echo "The release is $TAG but VERSION says $version."; exit 1; }
+          [ "$(node -p 'require("./package.json").version')" = "$version" ] || { echo "package.json is not $version."; exit 1; }
+          node scripts/sync-version.mjs --check
+      # The release commit pins its MEMO siblings at their new version, which its lockfile cannot name yet:
+      # they are published first, and the lockfiles are updated after (docs/releasing.md in memo-meta).
+      - name: Wait for the MEMO packages this one pins to be on npm
+        run: |
+          for dep in $(node -p 'Object.entries(require("./package.json").dependencies).filter(([n]) => n.startsWith("@memoarchitect/")).map(([n, v]) => n + "@" + v).join(" ")'); do
+            for i in $(seq 60); do npm view "$dep" version >/dev/null 2>&1 && break; [ "$i" = 60 ] && { echo "$dep is not on npm."; exit 1; }; sleep 10; done
+            echo "$dep is on npm."
+          done
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --no-frozen-lockfile
+      - name: Publish
+        env:
+          NEXT: ${{ github.event.release.prerelease && '--tag next' || '' }}
+        run: npm publish --access public $NEXT
