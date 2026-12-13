@@ -12,9 +12,12 @@ import './diagram/headless-render';
 // app for a directory listing. The hash keeps every route inside the one
 // document, which is what makes the standalone build usable at all.
 //
-// Chosen by protocol rather than by build flag so a served viewer keeps clean
-// URLs and the same file still works when someone saves it and double-clicks it.
-const Router = window.location.protocol === 'file:' ? HashRouter : BrowserRouter;
+// A built viewer (`memo-architect build`, which embeds the model as
+// `window.__MEMO_DATA__`) uses the hash too when it is served: a static host
+// such as GitHub Pages answers a path it has no file for with its own 404, and
+// the viewer may sit in any folder of the site. The hash makes a link to any
+// page of it work wherever it is put. The live server keeps clean paths.
+const Router = window.location.protocol === 'file:' || window.__MEMO_DATA__ ? HashRouter : BrowserRouter;
 
 createRoot(document.getElementById('root')!).render(
     <StrictMode>
