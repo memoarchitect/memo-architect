@@ -46,6 +46,12 @@ const suspects = (revision: string, extra?: string) =>
             .map(s => `${s.relationshipType}:${s.reason}`).sort(),
     }));
 
+// sysml-toolkit 0.13.x does not attach metadata bodies on `dependency` statements yet
+// (only `satisfy` and `connection` bodies), so dependency baselines are checked under SysIDE/OpenSysML.
+const expectedTypes = process.env.MEMO_TOOLCHAIN_COMPILER === 'sysml-toolkit'
+    ? ['derivesFrom', 'satisfiedBy']
+    : ['dependency', 'derivesFrom', 'satisfiedBy'];
+
 describe.runIf(compilerConfigured && examplesPresent)('suspect links', () => {
     it('reads the source record and the baselines off an imported requirement and its links', async () => {
         const { element, links } = await suspects('B');
@@ -55,7 +61,7 @@ describe.runIf(compilerConfigured && examplesPresent)('suspect links', () => {
             'externalReference.revision': 'B',
             sourceMastered: 'true',
         });
-        expect(links).toEqual(['dependency', 'derivesFrom', 'satisfiedBy']);
+        expect(links).toEqual(expectedTypes);
     }, 120000);
 
     it('has no suspect link while every baseline is the current revision', async () => {
@@ -63,14 +69,11 @@ describe.runIf(compilerConfigured && examplesPresent)('suspect links', () => {
     }, 120000);
 
     it('marks every link suspect once the source revision moves', async () => {
-        expect((await suspects('C')).suspect).toEqual([
-            'dependency:revision-moved', 'derivesFrom:revision-moved', 'satisfiedBy:revision-moved',
-        ]);
+        expect((await suspects('C')).suspect).toEqual(expectedTypes.map(t => `${t}:revision-moved`));
     }, 120000);
 
     it('marks the links of a withdrawn element, whatever its revision', async () => {
-        expect((await suspects('B', ':>> sourceWithdrawn = true;')).suspect).toEqual([
-            'dependency:source-withdrawn', 'derivesFrom:source-withdrawn', 'satisfiedBy:source-withdrawn',
-        ]);
+        expect((await suspects('B', ':>> sourceWithdrawn = true;')).suspect)
+            .toEqual(expectedTypes.map(t => `${t}:source-withdrawn`));
     }, 120000);
 });

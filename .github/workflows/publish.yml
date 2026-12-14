@@ -51,7 +51,9 @@ jobs:
         env:
           MEMO_TEST_COMPILER: sysml-toolkit
           MEMO_TOOLCHAIN_COMPILER: sysml-toolkit
-        run: pnpm run test:cli
+        run: |
+          git config --global init.defaultBranch main
+          pnpm run test:cli
 
   publish:
     needs: ci
