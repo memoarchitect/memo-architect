@@ -1,9 +1,11 @@
 /**
  * Single-page HTML UI for `memo-architect dashboard`.
  *
- * Self-contained (no external CDN, no build step) so it works offline and in
- * any installed `@memoarchitect/architect` package. Mutating API calls carry
- * the per-session CSRF token injected into the page by the local server.
+ * Uses MEMO Architect's visual language directly — deep navy chrome (#0b1e2d),
+ * electric mint accent (#2dd4a8), warm light ground (#f5f7fa), elevated
+ * borderless stat cards (.hd-stat), tinted-top ArtCards (.ui-art-card),
+ * mint-edged feature cards (.hd-next), and inset grouped lists (.hd-list).
+ * Self-contained with zero external network dependencies.
  */
 export function renderDashboardHtml(token: string): string {
     const safeToken = JSON.stringify(token);
@@ -12,213 +14,551 @@ export function renderDashboardHtml(token: string): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MEMO Architect — Launcher Dashboard</title>
+<title>MEMO Architect — Launcher</title>
 <style>
   :root {
-    --bg: #f8fafc;
-    --surface: #ffffff;
-    --border: #e2e8f0;
-    --border-hover: #0d9488;
-    --text: #0f172a;
-    --muted: #475569;
-    --subtle: #64748b;
-    --accent: #0d9488;
-    --accent-dark: #0f766e;
-    --accent-soft: #f0fdfa;
-    --danger: #dc2626;
-    --danger-soft: #fef2f2;
-    --warn: #b45309;
-    --warn-soft: #fffbeb;
-    --ok: #15803d;
-    --ok-soft: #f0fdf4;
-    --radius: 12px;
+    --ink: #0b1e2d;
+    --ink-2: #12324a;
+    --mint: #2dd4a8;
+    --mint-deep: #0b9e78;
+    --mint-soft: #e6f8f2;
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --border: #ebeef2;
+    --rule: #eef1f4;
+    --muted: #5c7188;
+    --faint: #8ca0b1;
+    --danger: #c44343;
+    --danger-soft: #fdecec;
+    --warn: #c77a12;
+    --warn-soft: #fff3e3;
+    --shadow: 0 1px 2px rgba(11, 30, 45, 0.05), 0 4px 14px rgba(11, 30, 45, 0.04);
+    --shadow-hover: 0 14px 30px -12px rgba(11, 30, 45, 0.24);
     --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
+
   * { box-sizing: border-box; }
+
   body {
     margin: 0;
-    font: 14px/1.5 Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
     background: var(--bg);
+    -webkit-font-smoothing: antialiased;
   }
-  header {
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    padding: 18px 24px;
+
+  /* ── Top navy bar (matches MEMO Architect workbench chrome) ── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: var(--ink);
+    color: #fff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   }
-  .header-inner {
-    max-width: 1040px;
+  .topbar-inner {
+    max-width: 1120px;
     margin: 0 auto;
+    height: 56px;
+    padding: 0 24px;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 16px;
   }
-  .brand {
+  .brand-lockup {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .brand-kicker {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--accent-dark);
-  }
-  .brand h1 {
-    margin: 0;
-    font-size: 22px;
-    line-height: 1.2;
-  }
-  .brand-path {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--subtle);
-    word-break: break-all;
-  }
-  .meta-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
     align-items: center;
+    gap: 11px;
+    min-width: 0;
   }
-  .pill {
+  .brand-logo {
+    width: 30px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+  .brand-wordmark {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .brand-wordmark strong {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #fff;
+  }
+  .brand-wordmark span {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mint);
+    opacity: 0.92;
+  }
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .nav-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
+    gap: 7px;
+    padding: 5px 11px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 500;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    color: var(--muted);
+    color: #c5d1db;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
   }
-  .pill code { font-family: var(--mono); font-size: 11px; color: var(--text); }
-  .pill.running { background: var(--ok-soft); border-color: #bbf7d0; color: var(--ok); }
-  .pill.starting { background: var(--warn-soft); border-color: #fde68a; color: var(--warn); }
-  .pill.error { background: var(--danger-soft); border-color: #fecaca; color: var(--danger); }
+  .nav-pill code {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: #fff;
+  }
+  .nav-pill--live {
+    background: rgba(45, 212, 168, 0.14);
+    border-color: rgba(45, 212, 168, 0.35);
+    color: #bff6e6;
+  }
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--mint);
+    box-shadow: 0 0 0 0 rgba(45, 212, 168, 0.65);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(45, 212, 168, 0.65); }
+    70% { box-shadow: 0 0 0 7px rgba(45, 212, 168, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(45, 212, 168, 0); }
+  }
+  .topbar-btn {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #e2eaf0;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .topbar-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(45, 212, 168, 0.5);
+    color: #fff;
+  }
+
+  /* ── Page container & Hero (.hd-hero / .hd-stats) ── */
   main {
-    max-width: 1040px;
+    max-width: 1120px;
     margin: 0 auto;
-    padding: 28px 24px 56px;
+    padding: 28px 24px 64px;
     display: flex;
     flex-direction: column;
     gap: 28px;
   }
-  section h2 {
-    margin: 0 0 12px;
-    font-size: 15px;
+
+  .hd-hero { margin: 0; }
+  .hd-eyebrow {
+    font-size: 11.5px;
     font-weight: 700;
-    color: var(--text);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mint-deep);
+    margin: 0 0 4px;
+  }
+  .hd-title {
+    font-size: 32px;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--ink);
+    margin: 0;
+  }
+  .hd-subtitle {
+    margin: 6px 0 0;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+    word-break: break-all;
+  }
+
+  .hd-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .hd-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 16px 18px 15px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+  .hd-stat-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
-  .grid {
+  .hd-stat-value {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hd-stat-value--mint { color: var(--mint-deep); }
+  .hd-stat-note {
+    font-size: 11.5px;
+    color: var(--faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── Section headers (Shelf style) ── */
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 12px;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .section-note {
+    font-size: 12.5px;
+    color: var(--faint);
+    font-weight: 500;
+  }
+
+  /* ── Tinted-top ArtCards (matches packages/web/src/components/ui/cards.css) ── */
+  .art-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 14px;
   }
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 18px;
+  .ui-tone-0 { background: #e6f8f2; color: #0b9e78; }
+  .ui-tone-1 { background: #eaf2ff; color: #3b7dd8; }
+  .ui-tone-2 { background: #f2eeff; color: #7c5cd6; }
+  .ui-tone-3 { background: #fff3e3; color: #c77a12; }
+
+  .ui-art-card {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    transition: border-color 0.15s ease;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
   }
-  .card:hover { border-color: #cbd5e1; }
-  .card.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(13,148,136,0.12); }
-  .card-head {
+  .ui-art-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-hover);
+  }
+  .ui-art-card--active {
+    border-color: var(--mint);
+    box-shadow: 0 0 0 1px rgba(45, 212, 168, 0.35), var(--shadow);
+  }
+  .ui-art-top {
+    height: 86px;
     display: flex;
-    align-items: flex-start;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 8px;
+    padding: 12px 14px;
+    background-image: linear-gradient(135deg, transparent 0%, rgba(255, 255, 255, 0.82) 92%);
   }
-  .card-title { font-size: 16px; font-weight: 700; margin: 0; }
-  .card-cmd { font-family: var(--mono); font-size: 11px; color: var(--subtle); }
-  .card-desc { margin: 0; color: var(--muted); font-size: 13px; flex: 1; }
-  .card-actions {
+  .ui-art-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+    box-shadow: 0 3px 10px rgba(11, 30, 45, 0.10);
+  }
+  .ui-art-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px 16px;
+  }
+  .ui-art-kicker {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--faint);
+  }
+  .ui-art-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .ui-art-desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+    flex: 1;
+  }
+  .ui-art-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 4px;
+    margin-top: 10px;
   }
-  button, a.btn {
+
+  /* ── Buttons & Status Pills (matches .hd-action & .ui-pill) ── */
+  .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 7px 13px;
-    border-radius: 8px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--ink);
     font: inherit;
     font-size: 13px;
     font-weight: 600;
-    cursor: pointer;
     text-decoration: none;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
   }
-  button:hover:not(:disabled), a.btn:hover { border-color: var(--border-hover); color: var(--accent-dark); }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-  button.primary, a.btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
+  .btn:hover:not(:disabled) {
+    background: #f3f6f9;
+    border-color: #d3dce6;
+  }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn--primary {
+    background: var(--ink);
+    border-color: var(--ink);
     color: #fff;
   }
-  button.primary:hover:not(:disabled), a.btn.primary:hover {
-    background: var(--accent-dark);
-    border-color: var(--accent-dark);
+  .btn--primary:hover:not(:disabled) {
+    background: var(--ink-2);
+    border-color: var(--ink-2);
     color: #fff;
   }
-  button.danger {
-    color: var(--danger);
-    border-color: #fecaca;
+  .btn--mint {
+    background: var(--mint-deep);
+    border-color: var(--mint-deep);
+    color: #fff;
+  }
+  .btn--mint:hover:not(:disabled) {
+    background: #098564;
+    border-color: #098564;
+    color: #fff;
+  }
+  .btn--danger {
     background: var(--danger-soft);
+    border-color: transparent;
+    color: var(--danger);
   }
-  button.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
-  .panel {
-    background: var(--surface);
+  .btn--danger:hover:not(:disabled) {
+    background: #fad8d8;
+    border-color: transparent;
+  }
+  .btn--sm {
+    height: 29px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 650;
+    background: #eef2f5;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .status-pill--running { background: var(--mint-soft); color: var(--mint-deep); }
+  .status-pill--starting { background: var(--warn-soft); color: var(--warn); }
+  .status-pill--error { background: var(--danger-soft); color: var(--danger); }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* ── Mint-edged Git SHA Card (.hd-next) ── */
+  .hd-next {
+    position: relative;
+    padding: 20px 22px 20px 26px;
+    border-radius: 16px;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 18px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
-  .row {
+  .hd-next::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--mint);
+  }
+  .hd-next-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .hd-next-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mint-deep);
+    margin: 0 0 2px;
+  }
+  .hd-next-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .hd-next-desc {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .git-controls {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
     align-items: center;
   }
   select, input[type="text"] {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid #dce3eb;
+    background: #f8fafc;
+    color: var(--ink);
     font: inherit;
     font-size: 13px;
-    padding: 7px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-    min-width: 200px;
+    min-width: 220px;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
   }
-  input[type="text"].mono { font-family: var(--mono); }
-  .session-list {
+  select:focus, input[type="text"]:focus {
+    background: #fff;
+    border-color: var(--mint-deep);
+    box-shadow: 0 0 0 3px rgba(45, 212, 168, 0.18);
+  }
+  input[type="text"].mono { font-family: var(--mono); font-size: 12.5px; }
+  .quick-refs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .quick-ref-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--faint);
+    margin-right: 2px;
+  }
+  .ref-chip {
+    border: 1px solid var(--border);
+    background: #f5f7fa;
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 260px;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .ref-chip:hover {
+    background: var(--mint-soft);
+    border-color: rgba(11, 158, 120, 0.35);
+    color: var(--mint-deep);
+  }
+  .ref-chip code {
+    font-family: var(--mono);
+    font-weight: 650;
+    font-size: 11px;
+  }
+  .ref-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+
+  /* ── Inset grouped list (.hd-list) for Running Sessions ── */
+  .hd-list {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .hd-list-row {
+    padding: 14px 18px;
     display: flex;
     flex-direction: column;
     gap: 10px;
+    position: relative;
   }
-  .session-item {
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 14px;
-    background: var(--bg);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  .hd-list-row + .hd-list-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 18px;
+    right: 18px;
+    border-top: 1px solid var(--rule);
   }
   .session-top {
     display: flex;
@@ -227,102 +567,270 @@ export function renderDashboardHtml(token: string): string {
     justify-content: space-between;
     gap: 10px;
   }
-  .session-info { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .session-label { font-weight: 700; }
-  .session-url { font-family: var(--mono); font-size: 12px; color: var(--accent-dark); text-decoration: none; }
+  .session-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .session-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .session-url {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--mint-deep);
+    text-decoration: none;
+  }
   .session-url:hover { text-decoration: underline; }
+  .session-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hd-empty {
+    margin: 0;
+    padding: 20px 18px;
+    font-size: 13px;
+    color: var(--faint);
+  }
+
+  /* ── Wide Action Cards (.ui-wide-card) for Validate & Export ── */
+  .wide-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+  .ui-wide-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    color: var(--ink);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+  .ui-wide-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+    border-color: #d6e0ea;
+  }
+  .ui-icon-tile {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ui-wide-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .ui-wide-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .ui-wide-desc { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+
+  .export-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .export-bar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .export-bar input { min-width: 170px; height: 32px; }
+
+  /* ── Console Log Drawer ── */
   pre.log-box {
     margin: 0;
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: #0f172a;
-    color: #e2e8f0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #0b1e2d;
+    color: #d6e4ee;
     font-family: var(--mono);
     font-size: 11.5px;
-    line-height: 1.45;
-    max-height: 220px;
+    line-height: 1.5;
+    max-height: 240px;
     overflow: auto;
     white-space: pre-wrap;
     word-break: break-word;
   }
-  .hint { font-size: 12px; color: var(--subtle); margin: 4px 0 0; }
+  .output-card {
+    margin-top: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+  .output-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
   .error-banner {
-    padding: 10px 14px;
-    border-radius: 8px;
+    padding: 12px 16px;
+    border-radius: 12px;
     background: var(--danger-soft);
-    border: 1px solid #fecaca;
+    border: 1px solid #f7caca;
     color: var(--danger);
     font-size: 13px;
+    font-weight: 500;
     display: none;
   }
   .error-banner.visible { display: block; }
-  .empty { color: var(--subtle); font-size: 13px; margin: 0; }
+  .hint { font-size: 12px; color: var(--faint); margin: 4px 0 0; }
 </style>
 </head>
 <body>
-<header>
-  <div class="header-inner">
-    <div class="brand">
-      <span class="brand-kicker">MEMO Architect · Launcher Dashboard</span>
-      <h1 id="project-name">Loading project…</h1>
-      <span class="brand-path" id="project-path"></span>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-lockup">
+      <svg class="brand-logo" viewBox="0 0 44 40" fill="none" aria-hidden="true">
+        <rect x="3" y="3" width="38" height="26" rx="13" ry="13" fill="#2DD4A8" fill-opacity="0.15" stroke="#2DD4A8" stroke-width="2.8"/>
+        <path d="M12 29 Q10 37 8 38 Q14 35 18 29" fill="#2DD4A8" fill-opacity="0.15" stroke="#2DD4A8" stroke-width="2.8" stroke-linejoin="round"/>
+        <circle cx="15" cy="16" r="2.4" fill="#2DD4A8"/>
+        <circle cx="22" cy="16" r="2.4" fill="#2DD4A8"/>
+        <circle cx="29" cy="16" r="2.4" fill="#2DD4A8"/>
+      </svg>
+      <div class="brand-wordmark">
+        <strong>MEMO Architect</strong>
+        <span>Launcher</span>
+      </div>
     </div>
-    <div class="meta-pills" id="meta-pills"></div>
+    <div class="topbar-right">
+      <div id="topbar-pills" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"></div>
+      <button id="refresh-btn" class="topbar-btn" type="button" title="Refresh project state">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        Refresh
+      </button>
+    </div>
   </div>
 </header>
 
 <main>
   <div id="error-banner" class="error-banner" role="alert"></div>
 
-  <section>
-    <h2>Launch a view or workspace</h2>
-    <div class="grid" id="launch-grid"></div>
+  <section class="hd-hero">
+    <p class="hd-eyebrow">Project Workspace</p>
+    <h1 class="hd-title" id="project-name">Loading project…</h1>
+    <p class="hd-subtitle" id="project-path"></p>
+    <div class="hd-stats" id="hero-stats"></div>
   </section>
 
   <section>
-    <h2>Open at a Git SHA, tag, or branch (read-only)</h2>
-    <div class="panel">
-      <div class="row">
+    <div class="section-head">
+      <h2>Launch a workspace</h2>
+      <span class="section-note">Each mode runs on its own local port so you can keep them open side-by-side</span>
+    </div>
+    <div class="art-grid" id="launch-grid"></div>
+  </section>
+
+  <section>
+    <div class="hd-next">
+      <div class="hd-next-head">
+        <div>
+          <p class="hd-next-eyebrow">Time Travel · Read-only</p>
+          <h2 class="hd-next-title">Open at a Git SHA, tag, or branch</h2>
+        </div>
+        <span class="section-note" id="git-hint">Spawns an isolated read-only Architect instance without touching your working tree</span>
+      </div>
+      <div class="git-controls">
         <select id="git-ref-select" aria-label="Choose a git ref">
           <option value="">Select a recent commit, tag, or branch…</option>
         </select>
         <input id="git-ref-input" class="mono" type="text" placeholder="Or type any SHA, tag, or branch" aria-label="Git ref or SHA">
-        <button id="launch-ref-btn" class="primary">Launch read-only at ref</button>
+        <button id="launch-ref-btn" class="btn btn--primary" type="button">Launch read-only at ref</button>
       </div>
-      <p class="hint" id="git-hint">Opens a separate read-only Architect instance at that commit without touching your working tree.</p>
+      <div class="quick-refs" id="quick-refs"></div>
     </div>
   </section>
 
   <section>
-    <h2>
-      <span>Running &amp; recent sessions</span>
-      <button id="refresh-btn" type="button">Refresh</button>
-    </h2>
-    <div class="panel">
-      <div class="session-list" id="session-list">
-        <p class="empty">No sessions launched yet.</p>
-      </div>
+    <div class="section-head">
+      <h2>Active &amp; recent sessions</h2>
+      <span class="section-note" id="session-count-note">0 running</span>
+    </div>
+    <div class="hd-list" id="session-list">
+      <p class="hd-empty">No sessions launched yet. Pick any workspace above to get started.</p>
     </div>
   </section>
 
   <section>
-    <h2>Validate &amp; export static bundles</h2>
-    <div class="panel" style="display:flex;flex-direction:column;gap:14px;">
-      <div class="row">
-        <button id="action-validate" type="button">Run validation</button>
-        <input id="build-output-dir" class="mono" type="text" value="_site" placeholder="Output folder" aria-label="Output folder">
-        <button id="action-build-site" type="button">Build combined site (Architect + Viewer)</button>
-        <button id="action-build-architect" type="button">Build static Architect</button>
-        <button id="action-build-viewer" type="button">Export static Viewer</button>
+    <div class="export-bar">
+      <div class="section-head" style="margin:0;">
+        <h2>Validate &amp; static exports</h2>
       </div>
-      <p class="hint">Combined site writes <code>architect/</code>, <code>viewer/</code>, and an <code>index.html</code> launcher page into the chosen folder.</p>
-      <div id="action-output-wrap" style="display:none;">
-        <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-          <strong id="action-output-title"></strong>
-          <span class="pill" id="action-output-status"></span>
-        </div>
-        <pre class="log-box" id="action-output-log"></pre>
+      <label>
+        Export folder
+        <input id="build-output-dir" class="mono" type="text" value="_site" placeholder="_site" aria-label="Output folder">
+      </label>
+    </div>
+    <div class="wide-grid">
+      <button id="action-validate" class="ui-wide-card" type="button">
+        <span class="ui-icon-tile ui-tone-0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </span>
+        <span class="ui-wide-text">
+          <span class="ui-wide-title">Validate model</span>
+          <span class="ui-wide-desc">Run stage-1 compilation and closure rules against the current project.</span>
+        </span>
+      </button>
+
+      <button id="action-build-site" class="ui-wide-card" type="button">
+        <span class="ui-icon-tile ui-tone-1">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+        </span>
+        <span class="ui-wide-text">
+          <span class="ui-wide-title">Build combined site</span>
+          <span class="ui-wide-desc">Write <code>architect/</code>, <code>viewer/</code>, and a landing page ready for GitHub Pages.</span>
+        </span>
+      </button>
+
+      <button id="action-build-architect" class="ui-wide-card" type="button">
+        <span class="ui-icon-tile ui-tone-2">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        </span>
+        <span class="ui-wide-text">
+          <span class="ui-wide-title">Build static Architect</span>
+          <span class="ui-wide-desc">Single-file standalone read-only workbench with embedded model data.</span>
+        </span>
+      </button>
+
+      <button id="action-build-viewer" class="ui-wide-card" type="button">
+        <span class="ui-icon-tile ui-tone-3">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        </span>
+        <span class="ui-wide-text">
+          <span class="ui-wide-title">Export static Viewer</span>
+          <span class="ui-wide-desc">Write the plain-page model book and diagrams into a distributable folder.</span>
+        </span>
+      </button>
+    </div>
+
+    <div id="action-output-wrap" class="output-card" style="display:none;">
+      <div class="output-head">
+        <strong id="action-output-title"></strong>
+        <span class="status-pill" id="action-output-status"></span>
       </div>
+      <pre class="log-box" id="action-output-log"></pre>
     </div>
   </section>
 </main>
@@ -331,6 +839,48 @@ export function renderDashboardHtml(token: string): string {
 const TOKEN = ${safeToken};
 let state = { project: null, sessions: [] };
 const openLogs = new Set();
+
+const ICONS = {
+  dev: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+  'read-only': '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+  viewer: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
+  jupyter: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+};
+
+const PRIMARY_CARDS = [
+  {
+    kind: 'dev',
+    tone: 'ui-tone-0',
+    title: 'Architect (Dev)',
+    cmd: 'memo-architect dev',
+    desc: 'Full interactive workbench to edit the SysML model, diagrams, traceability, and DHF documents with live reload.',
+  },
+  {
+    kind: 'read-only',
+    tone: 'ui-tone-1',
+    title: 'Architect (Read-only)',
+    cmd: 'memo-architect dev --read-only',
+    desc: 'Browse the live working model for reviews or demos with all mutations locked; reloads as files change.',
+  },
+  {
+    kind: 'viewer',
+    tone: 'ui-tone-2',
+    title: 'Dedicated Viewer',
+    cmd: 'memo-architect view',
+    desc: 'A reader\\u2019s book of the model: chapters from viewpoints, a page per view with its diagram, and plain text.',
+  },
+  {
+    kind: 'jupyter',
+    tone: 'ui-tone-3',
+    title: 'JupyterLab',
+    cmd: 'memo-architect jupyter',
+    desc: 'Launch JupyterLab for interactive Python analysis notebooks in this project\\u2019s analysis/ folder.',
+  },
+];
+
+function escapeHtml(text) {
+  return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
 function showError(msg) {
   const el = document.getElementById('error-banner');
@@ -353,51 +903,38 @@ async function api(method, path, body) {
   return data;
 }
 
-const PRIMARY_CARDS = [
-  {
-    kind: 'dev',
-    title: 'Architect (Dev)',
-    cmd: 'memo-architect dev',
-    desc: 'Interactive workbench to edit the model, diagrams, traceability, and DHF documents with live reload.',
-  },
-  {
-    kind: 'read-only',
-    title: 'Architect (Read-only)',
-    cmd: 'memo-architect dev --read-only',
-    desc: 'Browse the full workbench on the live working model without making edits; reloads as files change.',
-  },
-  {
-    kind: 'viewer',
-    title: 'Dedicated Viewer',
-    cmd: 'memo-architect view',
-    desc: 'Plain-page book of the model: chapters from viewpoints, a page per view with its diagram, and plain text.',
-  },
-  {
-    kind: 'jupyter',
-    title: 'JupyterLab',
-    cmd: 'memo-architect jupyter',
-    desc: 'Launch JupyterLab for notebooks in this project\\'s analysis/ folder.',
-  },
-];
-
-function escapeHtml(text) {
-  return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
 function render() {
   const project = state.project;
+  const runningCount = state.sessions.filter(s => s.status === 'running' || s.status === 'starting').length;
+
+  const topPills = [];
+  if (runningCount > 0) {
+    topPills.push('<span class="nav-pill nav-pill--live"><span class="pulse-dot"></span>' + runningCount + ' active</span>');
+  }
+  if (project && project.compiler) {
+    topPills.push('<span class="nav-pill">Compiler <code>' + escapeHtml(project.compiler.split(' ')[0]) + '</code></span>');
+  }
+  document.getElementById('topbar-pills').innerHTML = topPills.join('');
+
   if (project) {
     document.getElementById('project-name').textContent = project.name;
     document.getElementById('project-path').textContent = project.root;
-    const pills = [];
-    if (project.git.isRepo) {
-      const ref = project.git.branch ? project.git.branch + (project.git.headSha ? ' @ ' + project.git.headSha : '') : (project.git.headSha || 'git');
-      pills.push('<span class="pill">Git <code>' + escapeHtml(ref) + '</code></span>');
-    }
-    if (project.compiler) {
-      pills.push('<span class="pill">Compiler <code>' + escapeHtml(project.compiler) + '</code></span>');
-    }
-    document.getElementById('meta-pills').innerHTML = pills.join('');
+
+    const gitBranch = project.git.isRepo ? (project.git.branch || 'detached') : 'Not a git repo';
+    const gitNote = project.git.isRepo
+      ? (project.git.headSha ? 'HEAD ' + project.git.headSha + ' · ' + project.git.commits.length + ' recent commits' : 'Git repository')
+      : 'Initialize git to enable SHA launches';
+    const compilerVal = project.compiler ? project.compiler.split(' ')[0] : 'Not configured';
+    const compilerNote = project.compiler && project.compiler.includes('(')
+      ? project.compiler.slice(project.compiler.indexOf('('))
+      : 'Set with memo-architect config set compiler';
+
+    document.getElementById('hero-stats').innerHTML = [
+      '<div class="hd-stat"><span class="hd-stat-label">Active sessions</span><span class="hd-stat-value' + (runningCount > 0 ? ' hd-stat-value--mint' : '') + '">' + runningCount + '</span><span class="hd-stat-note">' + (runningCount ? 'Managed by this launcher' : 'Ready to launch') + '</span></div>',
+      '<div class="hd-stat"><span class="hd-stat-label">Git branch</span><span class="hd-stat-value">' + escapeHtml(gitBranch) + '</span><span class="hd-stat-note">' + escapeHtml(gitNote) + '</span></div>',
+      '<div class="hd-stat"><span class="hd-stat-label">Compiler</span><span class="hd-stat-value">' + escapeHtml(compilerVal) + '</span><span class="hd-stat-note">' + escapeHtml(compilerNote) + '</span></div>',
+      '<div class="hd-stat"><span class="hd-stat-label">Jupyter notebooks</span><span class="hd-stat-value">' + (project.hasAnalysisDir ? 'Ready' : 'No folder') + '</span><span class="hd-stat-note">' + (project.hasAnalysisDir ? 'analysis/ directory detected' : 'Add analysis/ for notebooks') + '</span></div>',
+    ].join('');
 
     const select = document.getElementById('git-ref-select');
     const prev = select.value;
@@ -417,43 +954,52 @@ function render() {
       select.disabled = false;
       document.getElementById('git-ref-input').disabled = false;
       document.getElementById('launch-ref-btn').disabled = false;
+
+      const quick = project.git.commits.slice(0, 4);
+      document.getElementById('quick-refs').innerHTML = quick.length
+        ? '<span class="quick-ref-label">Recent:</span>' + quick.map(c =>
+            '<button type="button" class="ref-chip" data-pick-ref="' + escapeHtml(c.sha) + '" title="' + escapeHtml(c.subject) + '"><code>' + escapeHtml(c.shortSha) + '</code><span>' + escapeHtml(c.subject) + '</span></button>'
+          ).join('')
+        : '';
     } else {
       select.disabled = true;
       document.getElementById('git-ref-input').disabled = true;
       document.getElementById('launch-ref-btn').disabled = true;
       document.getElementById('git-hint').textContent = 'This folder is not a git repository, so opening by SHA/ref is unavailable.';
+      document.getElementById('quick-refs').innerHTML = '';
     }
   }
 
-  const grid = document.getElementById('launch-grid');
-  grid.innerHTML = PRIMARY_CARDS.map(card => {
+  document.getElementById('launch-grid').innerHTML = PRIMARY_CARDS.map(card => {
     const active = state.sessions.find(s => s.kind === card.kind && (s.status === 'running' || s.status === 'starting'));
-    const statusPill = active
-      ? '<span class="pill ' + active.status + '">' + escapeHtml(active.status) + (active.port ? ' :' + active.port : '') + '</span>'
-      : '';
-    const extraHint = card.kind === 'jupyter' && project && !project.hasAnalysisDir
-      ? '<div class="hint">Note: no <code>analysis/</code> folder found in this project yet.</div>'
+    const corner = active
+      ? '<span class="status-pill status-pill--' + active.status + '"><span class="status-dot"></span>' + escapeHtml(active.status) + (active.port ? ' :' + active.port : '') + '</span>'
       : '';
     let actions = '';
     if (active && active.status === 'running' && active.url) {
-      actions = '<a class="btn primary" href="' + escapeHtml(active.url) + '" target="_blank" rel="noopener">Open</a>'
-        + '<button class="danger" data-stop="' + escapeHtml(active.id) + '">Stop</button>';
+      actions = '<a class="btn btn--mint" href="' + escapeHtml(active.url) + '" target="_blank" rel="noopener">Open</a>'
+        + '<button class="btn btn--danger" type="button" data-stop="' + escapeHtml(active.id) + '">Stop</button>';
     } else if (active && active.status === 'starting') {
-      actions = '<button disabled>Starting…</button>'
-        + '<button class="danger" data-stop="' + escapeHtml(active.id) + '">Cancel</button>';
+      actions = '<button class="btn" type="button" disabled>Starting…</button>'
+        + '<button class="btn btn--danger" type="button" data-stop="' + escapeHtml(active.id) + '">Cancel</button>';
     } else {
-      actions = '<button class="primary" data-launch="' + escapeHtml(card.kind) + '">Launch</button>';
+      actions = '<button class="btn btn--primary" type="button" data-launch="' + escapeHtml(card.kind) + '">Launch</button>';
     }
-    return '<div class="card' + (active ? ' active' : '') + '">'
-      + '<div class="card-head"><div><h3 class="card-title">' + escapeHtml(card.title) + '</h3><div class="card-cmd">' + escapeHtml(card.cmd) + '</div></div>' + statusPill + '</div>'
-      + '<p class="card-desc">' + escapeHtml(card.desc) + extraHint + '</p>'
-      + '<div class="card-actions">' + actions + '</div>'
+    return '<div class="ui-art-card' + (active ? ' ui-art-card--active' : '') + '">'
+      + '<div class="ui-art-top ' + card.tone + '"><span class="ui-art-badge ' + card.tone + '" style="background:#fff;">' + ICONS[card.kind] + '</span>' + corner + '</div>'
+      + '<div class="ui-art-body">'
+      + '<span class="ui-art-kicker">' + escapeHtml(card.cmd) + '</span>'
+      + '<h3 class="ui-art-title">' + escapeHtml(card.title) + '</h3>'
+      + '<p class="ui-art-desc">' + escapeHtml(card.desc) + '</p>'
+      + '<div class="ui-art-actions">' + actions + '</div>'
+      + '</div>'
       + '</div>';
   }).join('');
 
+  document.getElementById('session-count-note').textContent = runningCount + ' running · ' + state.sessions.length + ' total';
   const list = document.getElementById('session-list');
   if (!state.sessions.length) {
-    list.innerHTML = '<p class="empty">No sessions launched yet.</p>';
+    list.innerHTML = '<p class="hd-empty">No sessions launched yet. Pick any workspace above to get started.</p>';
   } else {
     list.innerHTML = state.sessions.map(s => {
       const showLog = openLogs.has(s.id);
@@ -461,19 +1007,19 @@ function render() {
         ? '<a class="session-url" href="' + escapeHtml(s.url) + '" target="_blank" rel="noopener">' + escapeHtml(s.url) + '</a>'
         : '';
       const stopBtn = (s.status === 'running' || s.status === 'starting')
-        ? '<button class="danger" data-stop="' + escapeHtml(s.id) + '">Stop</button>'
+        ? '<button class="btn btn--danger btn--sm" type="button" data-stop="' + escapeHtml(s.id) + '">Stop</button>'
         : '';
       const openBtn = s.url && s.status === 'running'
-        ? '<a class="btn primary" href="' + escapeHtml(s.url) + '" target="_blank" rel="noopener">Open</a>'
+        ? '<a class="btn btn--mint btn--sm" href="' + escapeHtml(s.url) + '" target="_blank" rel="noopener">Open</a>'
         : '';
       const errLine = s.error ? '<div class="hint" style="color:var(--danger)">' + escapeHtml(s.error) + '</div>' : '';
       const logsBlock = showLog
         ? '<pre class="log-box">' + escapeHtml((s.logs || []).join('\\n') || '(no output yet)') + '</pre>'
         : '';
-      return '<div class="session-item">'
+      return '<div class="hd-list-row">'
         + '<div class="session-top">'
-        + '<div class="session-info"><span class="session-label">' + escapeHtml(s.label) + '</span><span class="pill ' + escapeHtml(s.status) + '">' + escapeHtml(s.status) + '</span>' + urlLink + '</div>'
-        + '<div class="row">' + openBtn + '<button data-toggle-log="' + escapeHtml(s.id) + '">' + (showLog ? 'Hide logs' : 'Logs') + '</button>' + stopBtn + '</div>'
+        + '<div class="session-meta"><span class="session-name">' + escapeHtml(s.label) + '</span><span class="status-pill status-pill--' + escapeHtml(s.status) + '"><span class="status-dot"></span>' + escapeHtml(s.status) + '</span>' + urlLink + '</div>'
+        + '<div class="session-actions">' + openBtn + '<button class="btn btn--sm" type="button" data-toggle-log="' + escapeHtml(s.id) + '">' + (showLog ? 'Hide logs' : 'Logs') + '</button>' + stopBtn + '</div>'
         + '</div>'
         + errLine
         + logsBlock
@@ -522,17 +1068,17 @@ async function runAction(action, title) {
   const logEl = document.getElementById('action-output-log');
   wrap.style.display = 'block';
   titleEl.textContent = title;
-  statusEl.className = 'pill starting';
+  statusEl.className = 'status-pill status-pill--starting';
   statusEl.textContent = 'running…';
   logEl.textContent = 'Running…';
   try {
     const outputDir = document.getElementById('build-output-dir').value.trim() || '_site';
     const res = await api('POST', '/api/actions/' + action, { outputDir });
-    statusEl.className = 'pill ' + (res.ok ? 'running' : 'error');
+    statusEl.className = 'status-pill ' + (res.ok ? 'status-pill--running' : 'status-pill--error');
     statusEl.textContent = res.ok ? 'done' : ('failed (exit ' + res.exitCode + ')');
     logEl.textContent = res.output || '(no output)';
   } catch (err) {
-    statusEl.className = 'pill error';
+    statusEl.className = 'status-pill status-pill--error';
     statusEl.textContent = 'error';
     logEl.textContent = err.message;
   }
@@ -543,7 +1089,10 @@ document.addEventListener('click', ev => {
   if (!t) return;
   if (t.dataset.launch) launch(t.dataset.launch);
   else if (t.dataset.stop) stopSession(t.dataset.stop);
-  else if (t.dataset.toggleLog) {
+  else if (t.dataset.pickRef) {
+    document.getElementById('git-ref-input').value = t.dataset.pickRef;
+    document.getElementById('git-ref-select').value = t.dataset.pickRef;
+  } else if (t.dataset.toggleLog) {
     const id = t.dataset.toggleLog;
     if (openLogs.has(id)) openLogs.delete(id); else openLogs.add(id);
     render();
