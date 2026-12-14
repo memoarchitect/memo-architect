@@ -218,15 +218,19 @@ function defaultSpawnChild(cliEntry: string, args: string[], cwd: string, env: N
     });
 }
 
-function defaultPickFolder(initialDir: string): Promise<string | undefined> {
+function defaultPickFolder(initialDir: string): Promise<{ path?: string; unavailable?: boolean }> {
     const startDir = existsSync(initialDir) ? initialDir : process.cwd();
     return new Promise(resolvePick => {
         if (process.platform === 'darwin') {
             const script = `POSIX path of (choose folder with prompt "Choose export folder" default location (POSIX file ${JSON.stringify(startDir)}))`;
-            execFile('osascript', ['-e', script], { encoding: 'utf-8' }, (err, stdout) => {
-                if (err) { resolvePick(undefined); return; }
+            execFile('osascript', ['-e', script], { encoding: 'utf-8' }, (err, stdout, stderr) => {
+                if (err) {
+                    const userCancelled = /cancel/i.test(stderr || err.message);
+                    resolvePick(userCancelled ? {} : { unavailable: true });
+                    return;
+                }
                 const picked = stdout.trim().replace(/\/+$/, '');
-                resolvePick(picked || undefined);
+                resolvePick(picked ? { path: picked } : {});
             });
             return;
         }
@@ -238,14 +242,20 @@ function defaultPickFolder(initialDir: string): Promise<string | undefined> {
                 'if ($d.ShowDialog() -eq "OK") { Write-Output $d.SelectedPath }',
             ].join(' ');
             execFile('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf-8' }, (err, stdout) => {
-                if (err) { resolvePick(undefined); return; }
-                resolvePick(stdout.trim() || undefined);
+                if (err) { resolvePick({ unavailable: true }); return; }
+                const picked = stdout.trim();
+                resolvePick(picked ? { path: picked } : {});
             });
             return;
         }
         execFile('zenity', ['--file-selection', '--directory', `--filename=${startDir}/`], { encoding: 'utf-8' }, (err, stdout) => {
-            if (err) { resolvePick(undefined); return; }
-            resolvePick(stdout.trim() || undefined);
+            if (err) {
+                const code = (err as NodeJS.ErrnoException).code;
+                resolvePick(code === 'ENOENT' ? { unavailable: true } : {});
+                return;
+            }
+            const picked = stdout.trim();
+            resolvePick(picked ? { path: picked } : {});
         });
     });
 }
@@ -573,15 +583,19 @@ export class DashboardController {
         };
     }
 
-    async pickExportFolder(current?: string): Promise<{ path?: string; display?: string; cancelled: boolean }> {
+    async pickExportFolder(current?: string): Promise<{ path?: string; display?: string; cancelled: boolean; unavailable?: boolean }> {
         const initial = current?.trim() ? resolve(this.options.projectRoot, current.trim()) : this.options.projectRoot;
-        const picked = await (this.options.pickFolder ?? defaultPickFolder)(existsSync(initial) ? initial : this.options.projectRoot);
-        if (!picked) return { cancelled: true };
-        const rel = relative(this.options.projectRoot, picked);
+        const startDir = existsSync(initial) ? initial : this.options.projectRoot;
+        const result = this.options.pickFolder
+            ? { path: await this.options.pickFolder(startDir) }
+            : await defaultPickFolder(startDir);
+        if (result.unavailable) return { cancelled: true, unavailable: true };
+        if (!result.path) return { cancelled: true };
+        const rel = relative(this.options.projectRoot, result.path);
         const insideProject = rel && !rel.startsWith('..') && !rel.startsWith('/');
         return {
-            path: picked,
-            display: insideProject ? rel : picked,
+            path: result.path,
+            display: insideProject ? rel : result.path,
             cancelled: false,
         };
     }

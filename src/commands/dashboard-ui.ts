@@ -1006,8 +1006,7 @@ export function renderDashboardHtml(token: string): string {
           Export folder
         </span>
         <input id="build-output-dir" class="mono" type="text" value="_site" placeholder="_site" aria-label="Output folder">
-        <button id="choose-folder-btn" class="btn btn--sm" type="button" title="Open native OS folder picker">Choose…</button>
-        <button id="browse-folder-btn" class="btn btn--sm" type="button" title="Browse folders in page">Browse</button>
+        <button id="choose-folder-btn" class="btn btn--sm" type="button" title="Choose export folder">Choose…</button>
       </div>
     </div>
     <div class="wide-grid">
@@ -1457,7 +1456,9 @@ document.getElementById('choose-folder-btn').addEventListener('click', async () 
   try {
     const current = document.getElementById('build-output-dir').value.trim();
     const res = await api('POST', '/api/dialog/pick-folder', { current });
-    if (!res.cancelled && res.display) {
+    if (res.unavailable) {
+      openFolderBrowser();
+    } else if (!res.cancelled && res.display) {
       document.getElementById('build-output-dir').value = res.display;
     }
   } catch (err) {
@@ -1465,7 +1466,6 @@ document.getElementById('choose-folder-btn').addEventListener('click', async () 
   }
 });
 
-document.getElementById('browse-folder-btn').addEventListener('click', () => openFolderBrowser());
 document.getElementById('folder-modal-close').addEventListener('click', () => document.getElementById('folder-modal').classList.remove('open'));
 document.getElementById('folder-modal-cancel').addEventListener('click', () => document.getElementById('folder-modal').classList.remove('open'));
 document.getElementById('folder-modal-select').addEventListener('click', () => {
