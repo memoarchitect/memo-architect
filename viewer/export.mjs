@@ -1,7 +1,7 @@
 // The companion viewer's export: any MEMO model, written for the viewer.
 //
 // `memo-architect view` calls exportViewer(). It reads each model the way
-// Architect does (buildProjectSnapshot from @memoarchitect/tools), writes
+// Architect does (buildProjectSnapshot from ../lib/engine/index.js), writes
 // <out>/models/<name>.js, rewrites <out>/models/index.js so the viewer lists
 // every model exported there, and puts the viewer page beside them. The export
 // knows nothing about a particular model: it keeps the elements, their
@@ -15,7 +15,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildProjectSnapshot, loadViewLayouts, portKeyCodec, savedNodeIdResolver } from '@memoarchitect/tools';
+import { buildProjectSnapshot, loadViewLayouts, portKeyCodec, savedNodeIdResolver } from '../lib/engine/index.js';
 import { viewDiagram } from './diagram.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
