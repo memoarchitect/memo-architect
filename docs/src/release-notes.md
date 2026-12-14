@@ -10,6 +10,10 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 - `memo-architect dev --read-only` opens the working model read-only; it still reloads as files change, and the server refuses every change.
 - `memo-architect open` asks whether to open Architect to edit, Architect read-only, or the viewer; `--mode` answers for a script.
 
+### Changed
+
+- The project commands (`init`, `import`, `export`, `dhf`, `rules`, `new`, `mcp`, `upgrade` and the rest) live in Architect (`src/commands/project/`), over MEMO Tools' engine; MEMO Tools no longer names Architect. Every command keeps its name, options and help. Messages that come from MEMO Tools' engine (a stale lock, a missing project, choosing a compiler) name the command without the program now. Architect supplies the `memo-architect mcp` entry that `init`, `mcp init` and Settings › Jupyter and AI tools write for AI coding tools.
+
 ## 0.26.2
 
 ### Added

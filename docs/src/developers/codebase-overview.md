@@ -24,7 +24,8 @@ Architect pins Tools exactly.
 | `packages/web/src/store/` | Zustand state and the WebSocket client |
 | `packages/web/src/dhf/`, `analysis/`, `diagram/` | DHF review, analysis, and diagram feature areas |
 | `src/bin/memo-architect.ts` | The `memo-architect` bin entry |
-| `src/commands/` | `dev` and `build` composition commands |
+| `src/commands/` | `dev`, `view`, `open`, `build`, `config` and the other workbench commands |
+| `src/commands/project/` | The project commands (`init`, `import`, `export`, `dhf`, `rules`, `new`, `mcp`, `upgrade`, …): options, wiring and output, over MEMO Tools' engine |
 | `dist/` | Prebuilt web assets bundled into the published package |
 | `lib/` | Compiled CLI output |
 

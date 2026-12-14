@@ -1,3 +1,7 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { RECOMMENDED_COMPILER } from '@memoarchitect/tools';
 import { defineConfig } from 'vitest/config';
 
 // The web app has its own config rooted at packages/web. This one covers the
@@ -6,5 +10,17 @@ export default defineConfig({
     test: {
         include: ['src/**/*.{test,spec}.ts'],
         exclude: ['dist/**', 'lib/**', 'node_modules/**'],
+        // A project command test compiles its model with the selected compiler.
+        testTimeout: 60_000,
+        hookTimeout: 60_000,
+        // The examples and templates name no compiler; the suite says which one it runs
+        // under, as a user's own settings would, and the commands it spawns inherit it.
+        // It never reads or writes the developer's own settings file: it gets a folder of
+        // its own. A pinned build does not reach the npm registry.
+        env: {
+            MEMO_TOOLCHAIN_COMPILER: process.env.MEMO_TEST_COMPILER ?? RECOMMENDED_COMPILER,
+            MEMO_CONFIG_DIR: mkdtempSync(join(tmpdir(), 'memo-test-config-')),
+            MEMO_PINNED_INSTALL: 'off',
+        },
     },
 });

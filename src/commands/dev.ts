@@ -6,6 +6,7 @@ import { once } from 'node:events';
 import { promisify } from 'node:util';
 import { setUserSetting, startProjectServer, userSetting, type PinnedInfo } from '@memoarchitect/tools';
 import { injectFeatureGrants, type FeatureGrants } from '../feature-grants.js';
+import { MCP_SERVER_ENTRY } from './project/mcp.js';
 import { JupyterManager } from '../jupyter.js';
 import {
     injectJupyterControl, JUPYTER_CONTROL_ENV, startJupyterControl, type JupyterControlInfo,
@@ -228,5 +229,7 @@ export async function architectDevCommand(options: ArchitectDevOptions): Promise
         },
         // Tools serves the shell; Architect decides what goes into it.
         transformClientHtml: clientHtmlTransform(options),
+        // Settings › Jupyter and AI tools connects a tool to this program's `mcp` command.
+        aiClientServer: MCP_SERVER_ENTRY,
     });
 }

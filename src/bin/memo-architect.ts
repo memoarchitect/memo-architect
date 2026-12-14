@@ -13,8 +13,9 @@ import {
     architectExampleCommand, listArchitectExamples,
 } from '../commands/example.js';
 import { EXPERIMENTAL_FLAG_DESCRIPTION, resolveFeatureGrants } from '../feature-grants.js';
+import { registerProjectCommands } from '../commands/project/register.js';
 import {
-    applyToolchainCliOptions, defaultRegistry, pinnedTarget, ProjectNamesUserSettingError, registerProjectCommands, toolchainOptionName, ToolchainNotConfiguredError, UnknownProviderError,
+    applyToolchainCliOptions, defaultRegistry, pinnedTarget, ProjectNamesUserSettingError, toolchainOptionName, ToolchainNotConfiguredError, UnknownProviderError,
 } from '@memoarchitect/tools';
 import { nodeSecurityWarning } from '@memoarchitect/tools';
 
@@ -189,7 +190,7 @@ applyToolchainCliOptions(
 // ─── The project commands, and settings ────────────────────────────────────
 // MEMO Tools' program compiles and validates; everything else a person does with a
 // project (create it, author, package, export, the AI helpers, the regulatory
-// workbench) is registered from MEMO Tools' implementations here. Choosing the
+// workbench) is a command of this program, over MEMO Tools' engine. Choosing the
 // compiler is Architect's own.
 registerProjectCommands(program, { diagramRenderer: renderDiagramsWithChromium, pdfRenderer: printPdfWithChromium });
 
