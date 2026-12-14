@@ -1,6 +1,6 @@
 <p align="center">
-  <strong>meMO Architect</strong><br>
-  <em>Visual workbench for the Medical Engineering Modelling Ontology</em>
+  <strong>MEMO Architect</strong><br>
+  <em>Interactive workbench, diagram viewer, and project CLI for MEMO SysML v2 models</em>
 </p>
 
 <p align="center">
@@ -13,8 +13,6 @@
   ISO 14971 &middot; IEC 62304 &middot; ISO/IEC/IEEE 42010
 </p>
 
-> **0.15.0 is an experimental release.** It adds support for the OpenSysML compiler alongside SysIDE; the OpenSysML path is new and has had less use. The next version will be more stable. Pin an exact version.
-
 <p align="center">
   <a href="https://memoarchitect.com/memo-architect.html">Product website</a> &middot;
   <a href="https://memoarchitect.com/memo-architect/">Documentation</a> &middot;
@@ -24,25 +22,21 @@
 
 ---
 
-> **Status: published preview.** `@memoarchitect/architect` is available on npm.
-> APIs, views, and model semantics remain pre-stable and may change before 1.0.
+> **Pre-1.0 notice:** APIs, views, and model semantics may still change before 1.0.
+> Pin an exact version for reproducible project work.
 
 ## Adopt only what you need
 
-| Layer | Capability | Repository |
+| Package | Capability | Repository |
 |---|---|---|
-| 01–02 | Portable ontology and methodology for any SysML v2 editor | [Docs](https://memoarchitect.com/memo/) · [Repository](https://github.com/memoarchitect/memo) |
-| 03 | Reusable engine libraries and the `memo` CLI | [Docs](https://memoarchitect.com/memo-tools/) · [Repository](https://github.com/memoarchitect/memo-tools) |
-| 04 | Complete visual workbench | [Docs](https://memoarchitect.com/memo-architect/) · [Repository](https://github.com/memoarchitect/memo-architect) |
-
-All three products share a `MAJOR.MINOR` compatibility line. Any `0.6.x`
-release is intended to work with the other `0.6.x` products; patch versions
-may advance independently for fixes and additive changes.
+| [`@memoarchitect/ontology`](https://www.npmjs.com/package/@memoarchitect/ontology) | Portable SysML v2 ontology, rules, viewpoints, and templates | [Docs](https://memoarchitect.com/memo/) · [Repository](https://github.com/memoarchitect/memo) |
+| [`@memoarchitect/tools`](https://www.npmjs.com/package/@memoarchitect/tools) | SysML v2 compilation, semantic model, rule validation, and `memo` CLI | [Docs](https://memoarchitect.com/memo-tools/) · [Repository](https://github.com/memoarchitect/memo/tree/main/packages/tools) |
+| [`@memoarchitect/architect`](https://www.npmjs.com/package/@memoarchitect/architect) | Interactive workbench, diagram viewer, and `memo-architect` CLI | [Docs](https://memoarchitect.com/memo-architect/) · [Repository](https://github.com/memoarchitect/memo-architect) |
 
 `VERSION` is the sole release-version source for this repository. Run
-`pnpm version:sync` after changing it; CI rejects unsynchronized generated
-version fields and automatically creates the matching `v<version>` tag when
-the change reaches `main`.
+`pnpm version:sync` after changing it; CI validates pull requests with
+`sysml-toolkit` and publishes new versions to npm automatically when merged to
+`main`.
 
 Architect reuses the parser, semantic model, validation, document, and project
 operations from Memo Tools. The React application provides presentation and user

@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  SYSML_TOOLKIT_VERSION: 0.13.1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Download sysml-toolkit wasm runtime
+        run: |
+          mkdir -p "$RUNNER_TEMP/sysml-wasm"
+          curl -fsSL "https://github.com/Open-MBEE/sysml-toolkit/releases/download/v$SYSML_TOOLKIT_VERSION/sysml-wasm-$SYSML_TOOLKIT_VERSION.tgz" | tar -xz -C "$RUNNER_TEMP/sysml-wasm"
+          echo "MEMO_SYSML_TOOLKIT_WASM=$RUNNER_TEMP/sysml-wasm/package" >> "$GITHUB_ENV"
+      - run: pnpm install --no-frozen-lockfile
+      - name: Check synchronized version
+        run: node scripts/sync-version.mjs --check
+      - name: Build and type-check
+        run: |
+          pnpm run build
+          pnpm run type-check
+      - name: Run web tests
+        run: pnpm run test:web
+      - name: Run CLI tests with sysml-toolkit
+        env:
+          MEMO_TEST_COMPILER: sysml-toolkit
+          MEMO_TOOLCHAIN_COMPILER: sysml-toolkit
+        run: pnpm run test:cli
