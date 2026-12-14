@@ -61,7 +61,11 @@ function integration(name: string, flags: string[]): void {
     });
 }
 
+const sysmlToolkit = process.env.MEMO_TEST_COMPILER === 'sysml-toolkit' || Boolean(process.env.MEMO_SYSML_TOOLKIT_WASM);
 if (clisBuilt && python && existsSync(example)) integration('SysIDE', ['--toolchain.compiler=syside', `--toolchain.syside.python=${python}`]);
 if (clisBuilt && opensysml && existsSync(example)) {
     integration('OpenSysML', openSysMLFlags(opensysml));
+}
+if (clisBuilt && !python && !opensysml && sysmlToolkit && existsSync(example)) {
+    integration('sysml-toolkit', ['--toolchain.compiler=sysml-toolkit']);
 }

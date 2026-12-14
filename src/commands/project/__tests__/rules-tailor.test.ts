@@ -61,7 +61,11 @@ function tailorStandard(name: string, flags: string[]): void {
     });
 }
 
+const sysmlToolkit = process.env.MEMO_TEST_COMPILER === 'sysml-toolkit' || Boolean(process.env.MEMO_SYSML_TOOLKIT_WASM);
 if (clisBuilt && python && existsSync(example)) tailorStandard('SysIDE', ['--toolchain.compiler=syside', `--toolchain.syside.python=${python}`]);
 if (clisBuilt && opensysml && existsSync(example)) {
     tailorStandard('OpenSysML', openSysMLFlags(opensysml));
+}
+if (clisBuilt && !python && !opensysml && sysmlToolkit && existsSync(example)) {
+    tailorStandard('sysml-toolkit', ['--toolchain.compiler=sysml-toolkit']);
 }
