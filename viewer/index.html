@@ -9,11 +9,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#f4f7fb,#0b111b);--card:light-dark(#fff,#121b29);--soft:light-dark(#eef4fd,#17243a);
---ink:light-dark(#0f1b2d,#e9eef6);--mute:light-dark(#4f5d70,#a3b0c2);--line:light-dark(#e2e8f1,#24324a);
---blue:light-dark(#1666e0,#4d8ff5);--blueSoft:light-dark(#e3eefe,#1a2d4d);--teal:light-dark(#0e9f95,#2cc5b8);--tealSoft:light-dark(#dff5f2,#12302f);
---red:light-dark(#c8341f,#ff7a66);--redSoft:light-dark(#fde8e4,#3a1a16);--amb:light-dark(#9a6200,#f2b84b);--ambSoft:light-dark(#fff2d6,#33270f);
---grn:light-dark(#137a43,#4fd18b);--grnSoft:light-dark(#e1f5ea,#123222);--shade:light-dark(#b9c3cf,#3a4658)}
+--navy:#0b1e2d;--navy2:#12324a;--mint:#2dd4a8;
+--bg:light-dark(#f5f7fa,#07131d);--card:light-dark(#ffffff,#0e2233);--soft:light-dark(#eef4f7,#152e44);
+--ink:light-dark(#0b1e2d,#e9f0f5);--mute:light-dark(#5c7188,#9bb0c2);--line:light-dark(#ebeef2,#1e374d);
+--blue:light-dark(#0b9e78,#2dd4a8);--blueSoft:light-dark(#e6f8f2,#103830);--teal:light-dark(#0b9e78,#2dd4a8);--tealSoft:light-dark(#e6f8f2,#103830);
+--red:light-dark(#c44343,#ff7a7a);--redSoft:light-dark(#fdecec,#3a1a1a);--amb:light-dark(#c77a12,#f5b041);--ambSoft:light-dark(#fff3e3,#33270f);
+--grn:light-dark(#0b9e78,#2dd4a8);--grnSoft:light-dark(#e6f8f2,#103830);--shade:light-dark(#b9c5d1,#3a4c5e);
+--shadow:0 1px 2px rgba(11,30,45,.05),0 4px 14px rgba(11,30,45,.04)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -27,22 +29,23 @@ a{color:var(--blue)}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:8px}
 svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px max(16px,2vw);background:var(--card);border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px max(16px,2vw);background:var(--navy);color:#fff;border-bottom:1px solid rgba(255,255,255,.08)}
 .brand{display:flex;align-items:center;gap:12px;flex:none}
-.logo{width:44px;height:44px;border-radius:12px;background:var(--blue);display:grid;place-items:center}
-.brand b{display:block;font:700 19px/1.1 "Inter Tight",sans-serif}.brand small{color:var(--mute);font-size:13px}
+.logo{width:40px;height:40px;border-radius:12px;background:rgba(45,212,168,.12);border:1px solid rgba(45,212,168,.32);display:grid;place-items:center}
+.brand b{display:block;font:700 18px/1.1 "Inter Tight",sans-serif;color:#fff}.brand small{color:var(--mint);font-size:12px;font-weight:500;opacity:.92}
 nav.top{display:flex;gap:4px;margin-inline:auto}
-nav.top button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;font-weight:500}
-nav.top button[aria-current=true]{background:var(--blueSoft);color:var(--blue)}
-nav.top button:hover{background:var(--soft)}
-.hbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
-.hbtn:hover{background:var(--soft)}
+nav.top button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 15px;border-radius:999px;font-weight:500;color:#c5d1db}
+nav.top button[aria-current=true]{background:rgba(45,212,168,.16);color:var(--mint);font-weight:600}
+nav.top button:hover{background:rgba(255,255,255,.08);color:#fff}
+.hbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;color:#c5d1db}
+.hbtn:hover{background:rgba(255,255,255,.1);color:#fff}
 #menu{display:none}
 .pick{display:flex;align-items:center;gap:8px}
-.pick select{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;max-width:240px;font-size:16px}
+.pick .note{color:#9bb0c2}
+.pick select{min-height:38px;border:1px solid rgba(255,255,255,.16);border-radius:10px;background:var(--navy2);color:#fff;padding:0 12px;max-width:240px;font-size:14.5px}
 
 .shell{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;padding:20px max(16px,2vw);max-width:1500px;margin:0 auto}
-aside{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;align-self:start;position:sticky;top:86px;max-height:calc(100vh - 106px);overflow:auto}
+aside{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;align-self:start;position:sticky;top:86px;max-height:calc(100vh - 106px);overflow:auto;box-shadow:var(--shadow)}
 .sys{display:flex;align-items:center;gap:10px;padding:8px 8px 14px;border-bottom:1px solid var(--line);margin-bottom:8px;font:700 17px "Inter Tight",sans-serif}
 .grp{font-size:13px;font-weight:600;color:var(--mute);padding:14px 10px 4px}
 .tree{list-style:none;margin:0;padding:0}
@@ -58,7 +61,7 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:18px;pad
 .item .i{color:var(--mute);width:20px;height:20px}.item[aria-current=true] .i{color:var(--blue)}
 .item .ct{margin-left:auto;color:var(--mute);font-size:13px}
 
-main{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,40px);min-height:70vh}
+main{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,40px);min-height:70vh;box-shadow:var(--shadow)}
 .eyebrow{color:var(--mute);font-size:14px;font-weight:600;margin-bottom:8px}
 .lede{color:var(--mute);font-size:17px;margin-top:10px;max-width:70ch}
 .crumbs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--mute);margin-bottom:14px}
@@ -66,7 +69,7 @@ main{background:var(--card);border:1px solid var(--line);border-radius:18px;padd
 .sec{margin-top:34px}.sec>h2{margin-bottom:14px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .card{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card);min-height:76px;transition:border-color .15s,box-shadow .15s}
-button.card:hover{border-color:var(--blue);box-shadow:0 4px 14px light-dark(#1666e01a,#0006)}
+button.card:hover{border-color:var(--blue);box-shadow:0 6px 18px light-dark(rgba(11,30,45,.08),#0006)}
 .card .i{color:var(--blue);width:26px;height:26px}
 .card b{display:block;font-size:16px}.card span{display:block;color:var(--mute);font-size:14px;line-height:1.4}
 .card .n{font:700 30px/1 "Inter Tight",sans-serif;color:var(--ink);margin-bottom:4px}
@@ -104,12 +107,13 @@ button.li:hover{border-color:var(--blue)}
 .empty{display:grid;justify-items:start;gap:14px;max-width:60ch}
 .askbox{display:flex;gap:10px;margin-top:22px}
 .askbox input{flex:1;min-height:52px;border:1px solid var(--line);border-radius:14px;padding:0 16px;background:var(--card);font-size:17px}
-.cta{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:12px;background:var(--blue);color:#fff;font-weight:600}
-.ghost{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);font-weight:500}
+.cta{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:999px;background:light-dark(var(--navy),var(--mint));color:light-dark(#fff,var(--navy));font-weight:600}
+.cta:hover{background:light-dark(var(--navy2),#52e0ba)}
+.ghost{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);font-weight:500}
 .ghost:hover{border-color:var(--blue);color:var(--blue)}
 .sugg{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .thread{display:grid;gap:14px;margin-top:24px}
-.q{justify-self:end;background:var(--blue);color:#fff;padding:10px 16px;border-radius:16px 16px 4px 16px;max-width:80%}
+.q{justify-self:end;background:light-dark(var(--navy),var(--mint));color:light-dark(#fff,var(--navy));padding:10px 16px;border-radius:16px 16px 4px 16px;max-width:80%}
 .a{background:var(--soft);padding:16px 18px;border-radius:16px 16px 16px 4px;max-width:92%;display:grid;gap:10px}
 .note{font-size:13px;color:var(--mute)}
 dialog{border:0;border-radius:18px;padding:0;width:min(640px,calc(100vw - 32px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0005}
@@ -132,7 +136,7 @@ dialog::backdrop{background:#0b111b88}
 .doc h2{font-size:23px;margin:40px 0 4px;padding-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;scroll-margin-top:90px}
 .doc ul,.doc ol{padding-left:24px;line-height:1.7;font-size:16.5px}
 .doc li{margin:4px 0}
-.xl{color:var(--blue);text-decoration:none;border-bottom:1px solid light-dark(#1666e033,#4d8ff555)}
+.xl{color:var(--blue);text-decoration:none;border-bottom:1px solid light-dark(rgba(11,158,120,.28),rgba(45,212,168,.35))}
 .xl:hover{border-bottom-color:var(--blue)}
 .doc .crumbs{margin-bottom:10px}
 /* context diagram */
@@ -282,7 +286,7 @@ aside .sn{color:var(--mute);min-width:30px;font-size:13px;flex:none}
 .vps{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
 .dd b{flex:1;font-size:15px}.dd .note:empty{display:none}
 .vp,.dd{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);border-radius:14px;padding:14px 14px;background:var(--card);transition:border-color .15s,box-shadow .15s}
-.vp:hover,.dd:hover{border-color:var(--blue);box-shadow:0 4px 14px light-dark(#1666e01a,#0006)}
+.vp:hover,.dd:hover{border-color:var(--blue);box-shadow:0 6px 18px light-dark(rgba(11,30,45,.08),#0006)}
 .vp>.i:first-child{width:30px;height:30px;color:var(--blue)}
 .vp div{flex:1}.vp b{display:block}.vp span{display:block;color:var(--mute);font-size:13px;line-height:1.35}
 .i.ch{width:18px;height:18px;color:var(--blue);margin-left:auto}
@@ -358,8 +362,8 @@ details.extra[open]>summary{margin-bottom:12px}
 <header>
  <button class="hbtn" id="menu" aria-label="Open navigation"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
  <div class="brand">
-  <span class="logo"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#fff"/></svg></span>
-  <div><b>Medical Device Companion</b><small>Understand · Explore · Ask</small></div>
+  <span class="logo"><svg viewBox="0 0 44 40" width="26" height="24" fill="none"><rect x="3" y="3" width="38" height="26" rx="13" ry="13" fill="#2DD4A8" fill-opacity="0.16" stroke="#2DD4A8" stroke-width="3"/><path d="M12 29 Q10 37 8 38 Q14 35 18 29" fill="#2DD4A8" fill-opacity="0.16" stroke="#2DD4A8" stroke-width="3" stroke-linejoin="round"/><circle cx="15" cy="16" r="2.5" fill="#2DD4A8"/><circle cx="22" cy="16" r="2.5" fill="#2DD4A8"/><circle cx="29" cy="16" r="2.5" fill="#2DD4A8"/></svg></span>
+  <div><b>MEMO Model Viewer</b><small>Understand · Explore · Ask</small></div>
  </div>
  <nav class="top" id="topnav"></nav>
  <div class="pick"><label for="model" class="note">Model</label><select id="model"></select></div>
