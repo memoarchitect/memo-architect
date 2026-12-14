@@ -38,11 +38,23 @@ export async function validateGeneratedSysml(projectRoot: string, sysml: string)
     await writeFile(candidatePath, sysml, 'utf8');
     try {
         const options = { config, projectDir: projectRoot, files: [candidatePath] };
-        const validator = await runValidator(options);
+        let validatorDiagnostics: Diagnostic[] = [];
+        try {
+            const validator = await runValidator(options);
+            validatorDiagnostics = validator.diagnostics;
+        } catch (error) {
+            validatorDiagnostics = [{
+                domain: 'sysml',
+                provider: config.toolchain?.validator ?? 'sysml-toolkit',
+                severity: 'error',
+                message: error instanceof Error ? error.message : String(error),
+                file: candidatePath,
+            }];
+        }
         const lowering = await runLowering(options);
         // Only what the candidate declares, as below: a warning in a library the project imports is not the
         // candidate's to repair, and sending it back asks the model to fix a file it cannot touch.
-        const diagnostics = mergeDiagnostics(validator.diagnostics, lowering.diagnostics)
+        const diagnostics = mergeDiagnostics(validatorDiagnostics, lowering.diagnostics)
             .filter(diagnostic => !diagnostic.file || basename(diagnostic.file) === basename(candidatePath));
         if (lowering.accepted) {
             const model = dtoToModel(lowering.ir.model);
