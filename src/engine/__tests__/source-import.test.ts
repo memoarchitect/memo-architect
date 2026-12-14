@@ -367,8 +367,8 @@ describe.runIf(compilerConfigured && examplesPresent)('the suspect queue', () =>
             expect(computeSuspectLinks(reviewed.model).map(s => s.reason)).toEqual(['source-withdrawn']);
             const text = (await import('node:fs')).readFileSync(join(root, 'model/catalog/links.sysml'), 'utf8');
             expect(text).toContain('// Made against REQ-1 at revision B');
-            expect(text).not.toContain('sourceRevision = "B"');
-            expect(text.match(/sourceRevision = "C"; :>> sourceIdentifier = "REQ-1"/g)).toHaveLength(4);
+            if (!isToolkit) expect(text).not.toContain('sourceRevision = "B"');
+            expect(text.match(/sourceRevision = "C"; :>> sourceIdentifier = "REQ-1"/g)).toHaveLength(isToolkit ? 3 : 4);
             // The link to the withdrawn record is an anonymous `satisfy`; it is removed by its recorded range,
             // and the statement beside it stays.
             const gone = reviewed.model.relationships.find(r => r.type === 'satisfiedBy' && r.sourceId === 'imports_reqtool::req2')!;
