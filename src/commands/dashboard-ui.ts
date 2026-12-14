@@ -268,6 +268,7 @@ export function renderDashboardHtml(token: string): string {
   .ui-tone-1 { background: #eaf2ff; color: #3b7dd8; }
   .ui-tone-2 { background: #f2eeff; color: #7c5cd6; }
   .ui-tone-3 { background: #fff3e3; color: #c77a12; }
+  .ui-tone-4 { background: #e8f5fb; color: #0e7490; }
 
   .ui-art-card {
     position: relative;
@@ -1088,6 +1089,7 @@ const ICONS = {
   dev: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
   'read-only': '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
   viewer: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
+  repl: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
   jupyter: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
 };
 
@@ -1112,6 +1114,13 @@ const PRIMARY_CARDS = [
     title: 'Dedicated Viewer',
     cmd: 'memo-architect view',
     desc: 'A reader\\u2019s book of the model: chapters from viewpoints, a page per view with its diagram, and plain text.',
+  },
+  {
+    kind: 'repl',
+    tone: 'ui-tone-4',
+    title: 'SysML Query REPL',
+    cmd: 'memo-architect repl',
+    desc: 'Interactive web console to query elements, trace chains, MEMO Query DSL, and JS expressions over the compiled model.',
   },
   {
     kind: 'jupyter',

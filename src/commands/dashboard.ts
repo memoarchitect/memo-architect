@@ -21,7 +21,7 @@ import { defaultRegistry, loadProjectSettings, userSettingReports } from '../eng
 import { JupyterManager, type JupyterStatus } from '../jupyter.js';
 import { renderDashboardHtml } from './dashboard-ui.js';
 
-export type DashboardSessionKind = 'dev' | 'read-only' | 'viewer' | 'jupyter' | 'pinned';
+export type DashboardSessionKind = 'dev' | 'read-only' | 'viewer' | 'repl' | 'jupyter' | 'pinned';
 export type DashboardSessionStatus = 'starting' | 'running' | 'stopped' | 'error';
 
 export interface DashboardSession {
@@ -427,7 +427,8 @@ export class DashboardController {
         const label = kind === 'dev' ? 'Architect (Dev)'
             : kind === 'read-only' ? 'Architect (Read-only)'
                 : kind === 'viewer' ? 'Dedicated Viewer'
-                    : `Architect @ ${ref}`;
+                    : kind === 'repl' ? 'SysML Query REPL'
+                        : `Architect @ ${ref}`;
 
         const extra = [
             ...(this.options.toolchainArgv ?? []),
@@ -439,7 +440,9 @@ export class DashboardController {
                 ? ['dev', '--read-only', '--port', String(port), '--no-open', '--keep-alive', ...extra]
                 : kind === 'viewer'
                     ? ['view', '--port', String(port), '--no-open']
-                    : ['dev', '--at', ref!, '--port', String(port), '--no-open', '--keep-alive', ...extra];
+                    : kind === 'repl'
+                        ? ['repl', '--port', String(port), '--no-open', ...(this.options.toolchainArgv ?? [])]
+                        : ['dev', '--at', ref!, '--port', String(port), '--no-open', '--keep-alive', ...extra];
 
         const session: DashboardSession = {
             id,
@@ -628,7 +631,7 @@ function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
     });
 }
 
-const VALID_KINDS: ReadonlySet<string> = new Set(['dev', 'read-only', 'viewer', 'jupyter', 'pinned']);
+const VALID_KINDS: ReadonlySet<string> = new Set(['dev', 'read-only', 'viewer', 'repl', 'jupyter', 'pinned']);
 
 export interface StartedDashboardServer {
     url: string;

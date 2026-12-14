@@ -8,6 +8,7 @@ import { architectDashboardCommand } from '../commands/dashboard.js';
 import { architectDevCommand } from '../commands/dev.js';
 import { architectJupyterCommand } from '../commands/jupyter.js';
 import { askOnTerminal, chooseOpenMode, OPEN_MODES, OpenModeError } from '../commands/open.js';
+import { architectReplCommand } from '../commands/repl.js';
 import { architectViewCommand } from '../commands/view.js';
 import { printPdfWithChromium, renderDiagramsWithChromium } from '../commands/render-diagrams.js';
 import {
@@ -192,6 +193,22 @@ applyToolchainCliOptions(
         open,
         experimental: experimental === true,
         toolchainArgv,
+    });
+});
+
+applyToolchainCliOptions(
+    program
+        .command('repl')
+        .description('Open an interactive web REPL to query the compiled SysML v2 model')
+        .option('-p, --port <port>', 'REPL server port', '3000')
+        .option('--no-open', 'Do not open a browser'),
+    defaultRegistry,
+).action(async function (this: Command, options: Record<string, unknown>) {
+    const port = resolveOption(this, 'port', options.port as string);
+    const open = resolveOption(this, 'open', options.open as boolean);
+    await architectReplCommand({
+        port: Number.parseInt(String(port), 10),
+        open,
     });
 });
 
