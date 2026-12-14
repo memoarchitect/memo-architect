@@ -523,12 +523,56 @@ export function renderDashboardHtml(token: string): string {
     min-width: 220px;
     max-width: 380px;
   }
-  .ref-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-    gap: 10px;
+  .rail-wrap {
+    position: relative;
+    margin: 0 -4px;
   }
+  .ref-grid {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    padding: 4px 4px 10px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(11, 30, 45, 0.16) transparent;
+  }
+  .ref-grid::-webkit-scrollbar { height: 6px; }
+  .ref-grid::-webkit-scrollbar-track { background: transparent; }
+  .ref-grid::-webkit-scrollbar-thumb { background: rgba(11, 30, 45, 0.16); border-radius: 999px; }
+  .rail-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-56%);
+    z-index: 4;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.96);
+    color: var(--ink);
+    box-shadow: 0 4px 14px rgba(11, 30, 45, 0.16);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    transition: transform 0.14s ease, background 0.14s ease, opacity 0.15s ease;
+  }
+  .rail-arrow:hover {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+    transform: translateY(-56%) scale(1.06);
+  }
+  .rail-arrow--left { left: -12px; }
+  .rail-arrow--right { right: -12px; }
+  .rail-arrow[hidden] { display: none; }
   .ref-card {
+    flex: 0 0 280px;
+    scroll-snap-align: start;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -933,7 +977,11 @@ export function renderDashboardHtml(token: string): string {
           <button id="launch-ref-btn" class="btn btn--primary" type="button">Launch at ref</button>
         </div>
       </div>
-      <div class="ref-grid" id="ref-grid"></div>
+      <div class="rail-wrap">
+        <button id="rail-prev" class="rail-arrow rail-arrow--left" type="button" aria-label="Scroll left" hidden>&lsaquo;</button>
+        <div class="ref-grid" id="ref-grid"></div>
+        <button id="rail-next" class="rail-arrow rail-arrow--right" type="button" aria-label="Scroll right" hidden>&rsaquo;</button>
+      </div>
     </div>
   </section>
 
@@ -1272,9 +1320,10 @@ function renderRefGrid() {
   if (activeRefTab === 'commits') {
     const items = project.git.commits.filter(c =>
       !query || c.shortSha.toLowerCase().includes(query) || c.sha.toLowerCase().includes(query) || c.subject.toLowerCase().includes(query) || (c.author || '').toLowerCase().includes(query)
-    ).slice(0, 9);
+    );
     if (!items.length) {
       grid.innerHTML = '<p class="hint">No matching recent commits. Click <strong>Launch at ref</strong> to open the typed SHA directly.</p>';
+      updateRailArrows();
       return;
     }
     grid.innerHTML = items.map(c => {
@@ -1285,13 +1334,15 @@ function renderRefGrid() {
         + '<div class="ref-card-foot"><span class="ref-author">' + escapeHtml(c.author || '') + '</span><button type="button" class="btn btn--sm btn--primary" data-launch-ref="' + escapeHtml(c.sha) + '">Open</button></div>'
         + '</div>';
     }).join('');
+    updateRailArrows();
     return;
   }
 
   if (activeRefTab === 'tags') {
-    const items = project.git.tags.filter(t => !query || t.toLowerCase().includes(query)).slice(0, 12);
+    const items = project.git.tags.filter(t => !query || t.toLowerCase().includes(query));
     if (!items.length) {
       grid.innerHTML = '<p class="hint">No git tags found in this repository.</p>';
+      updateRailArrows();
       return;
     }
     grid.innerHTML = items.map(t => {
@@ -1301,12 +1352,14 @@ function renderRefGrid() {
         + '<span class="ref-author">Tagged snapshot (read-only)</span>'
         + '</div>';
     }).join('');
+    updateRailArrows();
     return;
   }
 
-  const items = project.git.branches.filter(b => !query || b.toLowerCase().includes(query)).slice(0, 12);
+  const items = project.git.branches.filter(b => !query || b.toLowerCase().includes(query));
   if (!items.length) {
     grid.innerHTML = '<p class="hint">No matching local branches.</p>';
+    updateRailArrows();
     return;
   }
   grid.innerHTML = items.map(b => {
@@ -1317,6 +1370,17 @@ function renderRefGrid() {
       + '<span class="ref-author">' + (isCurrent ? 'Current branch' : 'Local branch') + '</span>'
       + '</div>';
   }).join('');
+  updateRailArrows();
+}
+
+function updateRailArrows() {
+  const rail = document.getElementById('ref-grid');
+  const prev = document.getElementById('rail-prev');
+  const next = document.getElementById('rail-next');
+  if (!rail || !prev || !next) return;
+  const maxScroll = rail.scrollWidth - rail.clientWidth;
+  prev.hidden = rail.scrollLeft <= 4;
+  next.hidden = maxScroll <= 4 || rail.scrollLeft >= maxScroll - 4;
 }
 
 async function openFolderBrowser(startPath) {
@@ -1414,6 +1478,15 @@ document.getElementById('folder-modal-select').addEventListener('click', () => {
   }
   document.getElementById('folder-modal').classList.remove('open');
 });
+
+document.getElementById('rail-prev').addEventListener('click', () => {
+  document.getElementById('ref-grid').scrollBy({ left: -580, behavior: 'smooth' });
+});
+document.getElementById('rail-next').addEventListener('click', () => {
+  document.getElementById('ref-grid').scrollBy({ left: 580, behavior: 'smooth' });
+});
+document.getElementById('ref-grid').addEventListener('scroll', updateRailArrows, { passive: true });
+window.addEventListener('resize', updateRailArrows);
 
 document.getElementById('refresh-btn').addEventListener('click', refresh);
 document.getElementById('action-validate').addEventListener('click', () => runAction('validate', 'Validate model'));
