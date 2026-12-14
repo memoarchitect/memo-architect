@@ -468,73 +468,243 @@ export function renderDashboardHtml(token: string): string {
     font-size: 13px;
     color: var(--muted);
   }
-  .git-controls {
+  .git-toolbar {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
-  select, input[type="text"] {
-    height: 36px;
-    padding: 0 12px;
+  .segmented {
+    display: inline-flex;
+    padding: 3px;
     border-radius: 10px;
-    border: 1px solid #dce3eb;
-    background: #f8fafc;
-    color: var(--ink);
+    background: #eef2f6;
+    gap: 2px;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
     font: inherit;
-    font-size: 13px;
-    min-width: 220px;
-    outline: none;
-    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-  }
-  select:focus, input[type="text"]:focus {
-    background: #fff;
-    border-color: var(--mint-deep);
-    box-shadow: 0 0 0 3px rgba(45, 212, 168, 0.18);
-  }
-  input[type="text"].mono { font-family: var(--mono); font-size: 12.5px; }
-  .quick-refs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-  }
-  .quick-ref-label {
-    font-size: 11.5px;
+    font-size: 12.5px;
     font-weight: 600;
-    color: var(--faint);
-    margin-right: 2px;
-  }
-  .ref-chip {
-    border: 1px solid var(--border);
-    background: #f5f7fa;
-    color: var(--ink);
-    border-radius: 999px;
-    padding: 3px 10px;
-    font: inherit;
-    font-size: 11.5px;
+    padding: 5px 12px;
+    border-radius: 8px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    max-width: 260px;
-    transition: background 0.12s ease, border-color 0.12s ease;
+    transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
   }
-  .ref-chip:hover {
+  .seg-btn.active {
+    background: #fff;
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(11, 30, 45, 0.10);
+  }
+  .seg-count {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(11, 30, 45, 0.06);
+    color: var(--muted);
+  }
+  .git-search-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    flex: 1;
+    justify-content: flex-end;
+    min-width: 260px;
+  }
+  .git-search-row input[type="text"] {
+    flex: 1;
+    min-width: 220px;
+    max-width: 380px;
+  }
+  .ref-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 10px;
+  }
+  .ref-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 13px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: #fafcfe;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .ref-card:hover {
+    background: #fff;
+    border-color: #cbd8e6;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px -12px rgba(11, 30, 45, 0.25);
+  }
+  .ref-card--selected {
+    background: #fff;
+    border-color: var(--mint-deep);
+    box-shadow: 0 0 0 2px rgba(45, 212, 168, 0.20);
+  }
+  .ref-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ref-sha {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 7px;
     background: var(--mint-soft);
-    border-color: rgba(11, 158, 120, 0.35);
     color: var(--mint-deep);
   }
-  .ref-chip code {
-    font-family: var(--mono);
-    font-weight: 650;
-    font-size: 11px;
+  .ref-sha--tag { background: #f2eeff; color: #7c5cd6; }
+  .ref-sha--branch { background: #eaf2ff; color: #3b7dd8; }
+  .ref-date {
+    font-size: 11.5px;
+    color: var(--faint);
+    white-space: nowrap;
   }
-  .ref-chip span {
+  .ref-subject {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .ref-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 2px;
+  }
+  .ref-author {
+    font-size: 11.5px;
+    color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* ── Folder chooser control + browser modal ── */
+  .folder-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px 4px 12px;
+    border-radius: 12px;
+    border: 1px solid #dce3eb;
+    background: #fff;
+    box-shadow: var(--shadow);
+  }
+  .folder-picker:focus-within {
+    border-color: var(--mint-deep);
+    box-shadow: 0 0 0 3px rgba(45, 212, 168, 0.18);
+  }
+  .folder-picker-label {
+    font-size: 12px;
+    font-weight: 650;
     color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .folder-picker input[type="text"] {
+    border: none;
+    background: transparent;
+    box-shadow: none !important;
+    height: 28px;
+    padding: 0 6px;
+    min-width: 150px;
+    width: 190px;
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(11, 30, 45, 0.42);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-sheet {
+    width: 100%;
+    max-width: 520px;
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 24px 48px rgba(11, 30, 45, 0.28);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    max-height: 75vh;
+  }
+  .modal-head {
+    padding: 16px 20px;
+    background: var(--ink);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+  .modal-path {
+    padding: 10px 20px;
+    background: #f5f7fa;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    word-break: break-all;
+  }
+  .modal-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .dir-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border: none;
+    background: transparent;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    cursor: pointer;
+    text-align: left;
+  }
+  .dir-row:hover { background: #f0f4f8; }
+  .modal-foot {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
   }
 
   /* ── Inset grouped list (.hd-list) for Running Sessions ── */
@@ -752,14 +922,18 @@ export function renderDashboardHtml(token: string): string {
         </div>
         <span class="section-note" id="git-hint">Spawns an isolated read-only Architect instance without touching your working tree</span>
       </div>
-      <div class="git-controls">
-        <select id="git-ref-select" aria-label="Choose a git ref">
-          <option value="">Select a recent commit, tag, or branch…</option>
-        </select>
-        <input id="git-ref-input" class="mono" type="text" placeholder="Or type any SHA, tag, or branch" aria-label="Git ref or SHA">
-        <button id="launch-ref-btn" class="btn btn--primary" type="button">Launch read-only at ref</button>
+      <div class="git-toolbar">
+        <div class="segmented" role="tablist" aria-label="Git ref type">
+          <button type="button" class="seg-btn active" data-ref-tab="commits">Commits <span class="seg-count" id="count-commits">0</span></button>
+          <button type="button" class="seg-btn" data-ref-tab="tags">Tags <span class="seg-count" id="count-tags">0</span></button>
+          <button type="button" class="seg-btn" data-ref-tab="branches">Branches <span class="seg-count" id="count-branches">0</span></button>
+        </div>
+        <div class="git-search-row">
+          <input id="git-ref-input" class="mono" type="text" placeholder="Filter commits or paste any SHA / ref…" aria-label="Git ref or SHA">
+          <button id="launch-ref-btn" class="btn btn--primary" type="button">Launch at ref</button>
+        </div>
       </div>
-      <div class="quick-refs" id="quick-refs"></div>
+      <div class="ref-grid" id="ref-grid"></div>
     </div>
   </section>
 
@@ -778,10 +952,15 @@ export function renderDashboardHtml(token: string): string {
       <div class="section-head" style="margin:0;">
         <h2>Validate &amp; static exports</h2>
       </div>
-      <label>
-        Export folder
+      <div class="folder-picker">
+        <span class="folder-picker-label">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          Export folder
+        </span>
         <input id="build-output-dir" class="mono" type="text" value="_site" placeholder="_site" aria-label="Output folder">
-      </label>
+        <button id="choose-folder-btn" class="btn btn--sm" type="button" title="Open native OS folder picker">Choose…</button>
+        <button id="browse-folder-btn" class="btn btn--sm" type="button" title="Browse folders in page">Browse</button>
+      </div>
     </div>
     <div class="wide-grid">
       <button id="action-validate" class="ui-wide-card" type="button">
@@ -835,10 +1014,28 @@ export function renderDashboardHtml(token: string): string {
   </section>
 </main>
 
+<div id="folder-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="folder-modal-title">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <h3 id="folder-modal-title">Choose export folder</h3>
+      <button id="folder-modal-close" class="topbar-btn" type="button">Close</button>
+    </div>
+    <div class="modal-path" id="folder-modal-path"></div>
+    <div class="modal-list" id="folder-modal-list"></div>
+    <div class="modal-foot">
+      <button id="folder-modal-cancel" class="btn" type="button">Cancel</button>
+      <button id="folder-modal-select" class="btn btn--primary" type="button">Use this folder</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const TOKEN = ${safeToken};
 let state = { project: null, sessions: [] };
 const openLogs = new Set();
+let activeRefTab = 'commits';
+let selectedRef = '';
+let browseCurrentPath = '';
 
 const ICONS = {
   dev: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
@@ -936,37 +1133,19 @@ function render() {
       '<div class="hd-stat"><span class="hd-stat-label">Jupyter notebooks</span><span class="hd-stat-value">' + (project.hasAnalysisDir ? 'Ready' : 'No folder') + '</span><span class="hd-stat-note">' + (project.hasAnalysisDir ? 'analysis/ directory detected' : 'Add analysis/ for notebooks') + '</span></div>',
     ].join('');
 
-    const select = document.getElementById('git-ref-select');
-    const prev = select.value;
+    document.getElementById('count-commits').textContent = String(project.git.commits.length);
+    document.getElementById('count-tags').textContent = String(project.git.tags.length);
+    document.getElementById('count-branches').textContent = String(project.git.branches.length);
+
     if (project.git.isRepo) {
-      const opts = ['<option value="">Select a recent commit, tag, or branch…</option>'];
-      if (project.git.tags.length) {
-        opts.push('<optgroup label="Tags">' + project.git.tags.map(t => '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>').join('') + '</optgroup>');
-      }
-      if (project.git.branches.length) {
-        opts.push('<optgroup label="Branches">' + project.git.branches.map(b => '<option value="' + escapeHtml(b) + '">' + escapeHtml(b) + '</option>').join('') + '</optgroup>');
-      }
-      if (project.git.commits.length) {
-        opts.push('<optgroup label="Recent commits">' + project.git.commits.map(c => '<option value="' + escapeHtml(c.sha) + '">' + escapeHtml(c.shortSha + ' — ' + c.subject) + '</option>').join('') + '</optgroup>');
-      }
-      select.innerHTML = opts.join('');
-      select.value = prev;
-      select.disabled = false;
       document.getElementById('git-ref-input').disabled = false;
       document.getElementById('launch-ref-btn').disabled = false;
-
-      const quick = project.git.commits.slice(0, 4);
-      document.getElementById('quick-refs').innerHTML = quick.length
-        ? '<span class="quick-ref-label">Recent:</span>' + quick.map(c =>
-            '<button type="button" class="ref-chip" data-pick-ref="' + escapeHtml(c.sha) + '" title="' + escapeHtml(c.subject) + '"><code>' + escapeHtml(c.shortSha) + '</code><span>' + escapeHtml(c.subject) + '</span></button>'
-          ).join('')
-        : '';
+      renderRefGrid();
     } else {
-      select.disabled = true;
       document.getElementById('git-ref-input').disabled = true;
       document.getElementById('launch-ref-btn').disabled = true;
       document.getElementById('git-hint').textContent = 'This folder is not a git repository, so opening by SHA/ref is unavailable.';
-      document.getElementById('quick-refs').innerHTML = '';
+      document.getElementById('ref-grid').innerHTML = '<p class="hint">Initialize git in this project to browse commits, tags, and branches.</p>';
     }
   }
 
@@ -1084,29 +1263,156 @@ async function runAction(action, title) {
   }
 }
 
+function renderRefGrid() {
+  const project = state.project;
+  const grid = document.getElementById('ref-grid');
+  if (!project || !project.git.isRepo) return;
+  const query = (document.getElementById('git-ref-input').value || '').trim().toLowerCase();
+
+  if (activeRefTab === 'commits') {
+    const items = project.git.commits.filter(c =>
+      !query || c.shortSha.toLowerCase().includes(query) || c.sha.toLowerCase().includes(query) || c.subject.toLowerCase().includes(query) || (c.author || '').toLowerCase().includes(query)
+    ).slice(0, 9);
+    if (!items.length) {
+      grid.innerHTML = '<p class="hint">No matching recent commits. Click <strong>Launch at ref</strong> to open the typed SHA directly.</p>';
+      return;
+    }
+    grid.innerHTML = items.map(c => {
+      const sel = selectedRef === c.sha ? ' ref-card--selected' : '';
+      return '<div class="ref-card' + sel + '" data-select-ref="' + escapeHtml(c.sha) + '">'
+        + '<div class="ref-card-top"><span class="ref-sha">' + escapeHtml(c.shortSha) + '</span>' + (c.date ? '<span class="ref-date">' + escapeHtml(c.date) + '</span>' : '') + '</div>'
+        + '<p class="ref-subject">' + escapeHtml(c.subject) + '</p>'
+        + '<div class="ref-card-foot"><span class="ref-author">' + escapeHtml(c.author || '') + '</span><button type="button" class="btn btn--sm btn--primary" data-launch-ref="' + escapeHtml(c.sha) + '">Open</button></div>'
+        + '</div>';
+    }).join('');
+    return;
+  }
+
+  if (activeRefTab === 'tags') {
+    const items = project.git.tags.filter(t => !query || t.toLowerCase().includes(query)).slice(0, 12);
+    if (!items.length) {
+      grid.innerHTML = '<p class="hint">No git tags found in this repository.</p>';
+      return;
+    }
+    grid.innerHTML = items.map(t => {
+      const sel = selectedRef === t ? ' ref-card--selected' : '';
+      return '<div class="ref-card' + sel + '" data-select-ref="' + escapeHtml(t) + '">'
+        + '<div class="ref-card-top"><span class="ref-sha ref-sha--tag">' + escapeHtml(t) + '</span><button type="button" class="btn btn--sm btn--primary" data-launch-ref="' + escapeHtml(t) + '">Open</button></div>'
+        + '<span class="ref-author">Tagged snapshot (read-only)</span>'
+        + '</div>';
+    }).join('');
+    return;
+  }
+
+  const items = project.git.branches.filter(b => !query || b.toLowerCase().includes(query)).slice(0, 12);
+  if (!items.length) {
+    grid.innerHTML = '<p class="hint">No matching local branches.</p>';
+    return;
+  }
+  grid.innerHTML = items.map(b => {
+    const sel = selectedRef === b ? ' ref-card--selected' : '';
+    const isCurrent = project.git.branch === b;
+    return '<div class="ref-card' + sel + '" data-select-ref="' + escapeHtml(b) + '">'
+      + '<div class="ref-card-top"><span class="ref-sha ref-sha--branch">' + escapeHtml(b) + '</span><button type="button" class="btn btn--sm btn--primary" data-launch-ref="' + escapeHtml(b) + '">Open</button></div>'
+      + '<span class="ref-author">' + (isCurrent ? 'Current branch' : 'Local branch') + '</span>'
+      + '</div>';
+  }).join('');
+}
+
+async function openFolderBrowser(startPath) {
+  const modal = document.getElementById('folder-modal');
+  modal.classList.add('open');
+  await loadFolderBrowser(startPath || (state.project ? state.project.root : ''));
+}
+
+async function loadFolderBrowser(targetPath) {
+  const res = await api('GET', '/api/fs/dirs?path=' + encodeURIComponent(targetPath));
+  browseCurrentPath = res.path;
+  document.getElementById('folder-modal-path').textContent = res.path;
+  const rows = [];
+  if (res.parent) {
+    rows.push('<button type="button" class="dir-row" data-browse-dir="' + escapeHtml(res.parent) + '"><strong>↑ ..</strong><span style="color:var(--faint)">Parent folder</span></button>');
+  }
+  for (const name of res.folders) {
+    const next = res.path.replace(/\\/$/, '') + '/' + name;
+    rows.push('<button type="button" class="dir-row" data-browse-dir="' + escapeHtml(next) + '"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--mint-deep)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>' + escapeHtml(name) + '</span></button>');
+  }
+  if (!res.folders.length) {
+    rows.push('<p class="hint" style="padding:10px 12px;">No subfolders here.</p>');
+  }
+  document.getElementById('folder-modal-list').innerHTML = rows.join('');
+}
+
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('button');
-  if (!t) return;
-  if (t.dataset.launch) launch(t.dataset.launch);
-  else if (t.dataset.stop) stopSession(t.dataset.stop);
-  else if (t.dataset.pickRef) {
-    document.getElementById('git-ref-input').value = t.dataset.pickRef;
-    document.getElementById('git-ref-select').value = t.dataset.pickRef;
-  } else if (t.dataset.toggleLog) {
-    const id = t.dataset.toggleLog;
-    if (openLogs.has(id)) openLogs.delete(id); else openLogs.add(id);
-    render();
+  const btn = ev.target.closest('button');
+  if (btn) {
+    if (btn.dataset.launch) { launch(btn.dataset.launch); return; }
+    if (btn.dataset.stop) { stopSession(btn.dataset.stop); return; }
+    if (btn.dataset.launchRef) {
+      ev.stopPropagation();
+      selectedRef = btn.dataset.launchRef;
+      document.getElementById('git-ref-input').value = selectedRef;
+      launch('pinned', selectedRef);
+      return;
+    }
+    if (btn.dataset.refTab) {
+      activeRefTab = btn.dataset.refTab;
+      document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.refTab === activeRefTab));
+      renderRefGrid();
+      return;
+    }
+    if (btn.dataset.browseDir) { loadFolderBrowser(btn.dataset.browseDir); return; }
+    if (btn.dataset.toggleLog) {
+      const id = btn.dataset.toggleLog;
+      if (openLogs.has(id)) openLogs.delete(id); else openLogs.add(id);
+      render();
+      return;
+    }
+  }
+  const card = ev.target.closest('.ref-card[data-select-ref]');
+  if (card) {
+    selectedRef = card.dataset.selectRef;
+    document.getElementById('git-ref-input').value = selectedRef;
+    renderRefGrid();
   }
 });
 
-document.getElementById('git-ref-select').addEventListener('change', ev => {
-  if (ev.target.value) document.getElementById('git-ref-input').value = ev.target.value;
+document.getElementById('git-ref-input').addEventListener('input', () => {
+  selectedRef = document.getElementById('git-ref-input').value.trim();
+  renderRefGrid();
 });
 
 document.getElementById('launch-ref-btn').addEventListener('click', () => {
-  const ref = document.getElementById('git-ref-input').value.trim() || document.getElementById('git-ref-select').value.trim();
-  if (!ref) { showError('Choose or enter a git SHA, tag, or branch first.'); return; }
+  const ref = document.getElementById('git-ref-input').value.trim() || selectedRef;
+  if (!ref) { showError('Choose a commit, tag, or branch card — or enter a SHA first.'); return; }
   launch('pinned', ref);
+});
+
+document.getElementById('choose-folder-btn').addEventListener('click', async () => {
+  showError('');
+  try {
+    const current = document.getElementById('build-output-dir').value.trim();
+    const res = await api('POST', '/api/dialog/pick-folder', { current });
+    if (!res.cancelled && res.display) {
+      document.getElementById('build-output-dir').value = res.display;
+    }
+  } catch (err) {
+    openFolderBrowser();
+  }
+});
+
+document.getElementById('browse-folder-btn').addEventListener('click', () => openFolderBrowser());
+document.getElementById('folder-modal-close').addEventListener('click', () => document.getElementById('folder-modal').classList.remove('open'));
+document.getElementById('folder-modal-cancel').addEventListener('click', () => document.getElementById('folder-modal').classList.remove('open'));
+document.getElementById('folder-modal-select').addEventListener('click', () => {
+  if (browseCurrentPath) {
+    const root = state.project ? state.project.root : '';
+    const display = root && browseCurrentPath.startsWith(root + '/')
+      ? browseCurrentPath.slice(root.length + 1)
+      : browseCurrentPath;
+    document.getElementById('build-output-dir').value = display;
+  }
+  document.getElementById('folder-modal').classList.remove('open');
 });
 
 document.getElementById('refresh-btn').addEventListener('click', refresh);

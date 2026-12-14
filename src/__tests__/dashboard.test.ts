@@ -209,8 +209,27 @@ describe('dashboard HTTP server', () => {
             });
             expect(stopped.status).toBe(200);
             expect(children[0].killedWith).toBe('SIGTERM');
+
+            // Directory browser endpoint lists project root cleanly.
+            const dirsRes = await fetch(`${started.url}/api/fs/dirs?path=${encodeURIComponent(root)}`);
+            expect(dirsRes.status).toBe(200);
+            const dirsJson = await dirsRes.json() as { path: string; folders: string[] };
+            expect(dirsJson.path).toBe(root);
+            expect(Array.isArray(dirsJson.folders)).toBe(true);
         } finally {
             await started.close();
         }
+    });
+
+    it('returns relative path when picked export folder is inside the project', async () => {
+        const root = makeTempProject('PickerModel');
+        const controller = new DashboardController({
+            projectRoot: root,
+            cliEntry: '/fake/memo-architect.js',
+            pickFolder: async () => join(root, 'exports', 'review'),
+        });
+        const picked = await controller.pickExportFolder('_site');
+        expect(picked.cancelled).toBe(false);
+        expect(picked.display).toBe(join('exports', 'review'));
     });
 });

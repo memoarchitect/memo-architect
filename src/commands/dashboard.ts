@@ -10,12 +10,12 @@
 // as well as run model validation and export static bundles (Architect,
 // Viewer, or a combined site with a landing page for both).
 
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createConnection, createServer as createNetServer } from 'node:net';
-import { basename, resolve } from 'node:path';
+import { basename, dirname, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { defaultRegistry, loadProjectSettings, userSettingReports } from '../engine/index.js';
 import { JupyterManager, type JupyterStatus } from '../jupyter.js';
@@ -42,6 +42,8 @@ export interface GitCommitSummary {
     sha: string;
     shortSha: string;
     subject: string;
+    date?: string;
+    author?: string;
 }
 
 export interface DashboardProjectInfo {
@@ -90,6 +92,7 @@ export interface DashboardControllerOptions {
         stopSync(): void;
     };
     runCli?: (args: string[], cwd: string, env: NodeJS.ProcessEnv) => Promise<DashboardActionResult>;
+    pickFolder?: (initialDir: string) => Promise<string | undefined>;
 }
 
 const MAX_LOG_LINES = 80;
@@ -150,11 +153,11 @@ export function collectProjectInfo(projectRoot: string, env: NodeJS.ProcessEnv =
         tags = rawTags ? rawTags.split(/\r?\n/).filter(Boolean).slice(0, 20) : [];
         const rawBranches = runGit(projectRoot, ['for-each-ref', '--sort=-committerdate', '--format=%(refname:short)', 'refs/heads']);
         branches = rawBranches ? rawBranches.split(/\r?\n/).filter(Boolean).slice(0, 20) : [];
-        const rawCommits = runGit(projectRoot, ['log', '-n', '15', '--format=%H%x1f%h%x1f%s']);
+        const rawCommits = runGit(projectRoot, ['log', '-n', '15', '--format=%H%x1f%h%x1f%s%x1f%cr%x1f%an']);
         commits = rawCommits
             ? rawCommits.split(/\r?\n/).filter(Boolean).map(line => {
-                const [sha = '', shortSha = '', subject = ''] = line.split('\x1f');
-                return { sha, shortSha, subject };
+                const [sha = '', shortSha = '', subject = '', date = '', author = ''] = line.split('\x1f');
+                return { sha, shortSha, subject, date: date || undefined, author: author || undefined };
             }).filter(c => c.sha)
             : [];
     }
@@ -213,6 +216,54 @@ function defaultSpawnChild(cliEntry: string, args: string[], cwd: string, env: N
         env,
         stdio: ['ignore', 'pipe', 'pipe'],
     });
+}
+
+function defaultPickFolder(initialDir: string): Promise<string | undefined> {
+    const startDir = existsSync(initialDir) ? initialDir : process.cwd();
+    return new Promise(resolvePick => {
+        if (process.platform === 'darwin') {
+            const script = `POSIX path of (choose folder with prompt "Choose export folder" default location (POSIX file ${JSON.stringify(startDir)}))`;
+            execFile('osascript', ['-e', script], { encoding: 'utf-8' }, (err, stdout) => {
+                if (err) { resolvePick(undefined); return; }
+                const picked = stdout.trim().replace(/\/+$/, '');
+                resolvePick(picked || undefined);
+            });
+            return;
+        }
+        if (process.platform === 'win32') {
+            const ps = [
+                'Add-Type -AssemblyName System.Windows.Forms;',
+                '$d = New-Object System.Windows.Forms.FolderBrowserDialog;',
+                `$d.SelectedPath = ${JSON.stringify(startDir)};`,
+                'if ($d.ShowDialog() -eq "OK") { Write-Output $d.SelectedPath }',
+            ].join(' ');
+            execFile('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf-8' }, (err, stdout) => {
+                if (err) { resolvePick(undefined); return; }
+                resolvePick(stdout.trim() || undefined);
+            });
+            return;
+        }
+        execFile('zenity', ['--file-selection', '--directory', `--filename=${startDir}/`], { encoding: 'utf-8' }, (err, stdout) => {
+            if (err) { resolvePick(undefined); return; }
+            resolvePick(stdout.trim() || undefined);
+        });
+    });
+}
+
+export function listDirectories(dirPath: string): { path: string; parent?: string; folders: string[] } {
+    const resolved = resolve(dirPath);
+    const parentDir = dirname(resolved);
+    const parent = parentDir !== resolved ? parentDir : undefined;
+    let folders: string[] = [];
+    try {
+        folders = readdirSync(resolved, { withFileTypes: true })
+            .filter(entry => entry.isDirectory() && !entry.name.startsWith('.'))
+            .map(entry => entry.name)
+            .sort((a, b) => a.localeCompare(b));
+    } catch {
+        folders = [];
+    }
+    return { path: resolved, parent, folders };
 }
 
 function defaultRunCli(cliEntry: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<DashboardActionResult> {
@@ -521,6 +572,19 @@ export class DashboardController {
             output: [arch.output, viewer.output, `Combined site written to ${out} (index.html, architect/, viewer/)`].filter(Boolean).join('\n'),
         };
     }
+
+    async pickExportFolder(current?: string): Promise<{ path?: string; display?: string; cancelled: boolean }> {
+        const initial = current?.trim() ? resolve(this.options.projectRoot, current.trim()) : this.options.projectRoot;
+        const picked = await (this.options.pickFolder ?? defaultPickFolder)(existsSync(initial) ? initial : this.options.projectRoot);
+        if (!picked) return { cancelled: true };
+        const rel = relative(this.options.projectRoot, picked);
+        const insideProject = rel && !rel.startsWith('..') && !rel.startsWith('/');
+        return {
+            path: picked,
+            display: insideProject ? rel : picked,
+            cancelled: false,
+        };
+    }
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -583,6 +647,12 @@ export async function startDashboardServer(options: DashboardControllerOptions &
             return;
         }
 
+        if (method === 'GET' && url.pathname === '/api/fs/dirs') {
+            const target = url.searchParams.get('path') || options.projectRoot;
+            sendJson(res, 200, listDirectories(target));
+            return;
+        }
+
         if (method === 'POST') {
             if (req.headers['x-dashboard-token'] !== token) {
                 sendJson(res, 403, { error: 'Forbidden: missing or invalid dashboard token.' });
@@ -627,6 +697,11 @@ export async function startDashboardServer(options: DashboardControllerOptions &
                 if (url.pathname === '/api/actions/build-viewer') {
                     const body = await readJsonBody(req);
                     sendJson(res, 200, await controller.runBuildViewer(typeof body.outputDir === 'string' ? body.outputDir : undefined));
+                    return;
+                }
+                if (url.pathname === '/api/dialog/pick-folder') {
+                    const body = await readJsonBody(req);
+                    sendJson(res, 200, await controller.pickExportFolder(typeof body.current === 'string' ? body.current : undefined));
                     return;
                 }
             } catch (err) {
