@@ -13,6 +13,7 @@ import {
     type DiagramRenderer,
 } from '../../engine/index.js';
 import { exportJsonCommand, exportDotCommand } from './export.js';
+import { resolveOption } from '../resolve-option.js';
 import {
     exportDhfCommand,
     dhfStatusCommand,
@@ -184,7 +185,13 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         .addOption(new Option('--example <id>').hideHelp())
         .option('--list', 'List installed ontology packages')
         .option('--no-install', 'Create the model without running npm install')
-        .action(async (name: string | undefined, options: { ontology?: string; example?: string; list?: boolean; install?: boolean }) => {
+        .action(async function (this: Command, name: string | undefined, local: { ontology?: string; example?: string; list?: boolean; install?: boolean }) {
+            // The program declares `--example` and `--list` too, and Commander gives them to it.
+            const options = {
+                ...local,
+                example: resolveOption(this, 'example', local.example),
+                list: resolveOption(this, 'list', local.list),
+            };
             // An example is run, not created: `init` makes a new project.
             if (options.example) {
                 console.error(`✖ \`init --example\` was removed: \`init\` creates a new project. Run an example with \`memo-architect --example ${options.example}\`; \`memo-architect --list\` lists them.`);
