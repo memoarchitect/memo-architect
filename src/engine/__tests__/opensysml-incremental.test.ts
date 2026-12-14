@@ -21,7 +21,8 @@ import {
 import type { CompileModelOptions } from '../index.js';
 
 const opensysml = openSysMLUnderTest;
-const example = resolve(__dirname, `../../../../memo/examples/${process.env.MEMO_INCREMENTAL_EXAMPLE ?? 'temperature-alarm'}`);
+import { EXAMPLES } from '@memoarchitect/tools/testing';
+const example = join(EXAMPLES, process.env.MEMO_INCREMENTAL_EXAMPLE ?? 'temperature-alarm');
 const FILE = process.env.MEMO_INCREMENTAL_FILE ?? 'model/catalog/temperature_alarm.sysml';
 
 describe.runIf(Boolean(opensysml) && existsSync(example))('OpenSysML stage 1, converting the project only', () => {

@@ -91,8 +91,9 @@ const USER = `package tmp_uses_platform {
 }
 `;
 
+import { EXAMPLES } from '@memoarchitect/tools/testing';
 async function withPlatform<T>(range: string, use: (root: string) => Promise<T>): Promise<T> {
-    const source = resolve(__dirname, '../../../../memo/examples/temperature-alarm');
+    const source = join(EXAMPLES, 'temperature-alarm');
     return withExample({}, async (_host, root) => {
         const manifest = readFileSync(join(source, 'memo.package.yaml'), 'utf8');
         const files: Record<string, string> = {

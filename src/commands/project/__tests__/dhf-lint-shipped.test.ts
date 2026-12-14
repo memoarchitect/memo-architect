@@ -23,7 +23,7 @@ describe.runIf(compilerConfigured && examplesPresent)('the shipped DHF templates
             });
             expect(report.ontologyAware).toBe(true);
             expect(report.findings.map(f => `${f.template}: ${f.rule}: ${f.message}`)).toEqual([]);
-        }, 'gpca-pump');
+        });
     }, 300_000);
 });
 

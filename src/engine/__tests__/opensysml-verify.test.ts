@@ -14,7 +14,8 @@ import { loadProjectSettings } from '../index.js';
 import { recompileProject } from '../operations/authoring.js';
 import { saveElementToFile } from '../server/persistor.js';
 
-const example = resolve(__dirname, '../../../../memo/examples/temperature-alarm');
+import { EXAMPLES } from '@memoarchitect/tools/testing';
+const example = join(EXAMPLES, 'temperature-alarm');
 const binary = process.env.OPENSYSML_BINARY;
 const FILE = 'model/catalog/temperature_alarm.sysml';
 

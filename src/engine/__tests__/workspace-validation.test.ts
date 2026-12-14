@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { computeWorkspaceMembership, selectWorkspace, validateModel, collectApiConstraints } from '../index.js';
 import { createQueryContext } from '../dhf/query-engine.js';
 import type { ProjectModel } from '../index.js';
-import { compiledExample, compilerConfigured, examplesPresent, withExample } from '@memoarchitect/tools/testing';
+import { compiledExample, compilerConfigured, examplesPresent, MULTI_SYSTEM_FILES, withExample } from '@memoarchitect/tools/testing';
 import { MEMO_BIN } from '../../commands/project/__tests__/helpers/cli.js';
 
 // T3: `memo validate --workspace`. Rules run on a workspace's elements over the WHOLE model.
@@ -13,12 +13,11 @@ import { MEMO_BIN } from '../../commands/project/__tests__/helpers/cli.js';
 // the perception system verifies its own critical function and the manipulator's critical
 // function has no test. The perception system's test must not stand in for the manipulator's.
 
-const E0 = resolve(__dirname, '../../../../memo/examples/robot-cell-family');
 const CLI_PATH = MEMO_BIN;
 const RULE = 'CR-ONT-040';
 
 const seeded = (): Record<string, string> => {
-    const perception = readFileSync(join(E0, 'model/catalog/systems/perception/perception_system.sysml'), 'utf8')
+    const perception = MULTI_SYSTEM_FILES['model/catalog/systems/perception/perception_system.sysml']
         .replace('private import memo_architecture_operational_use_cases::*;',
             'private import memo_architecture_operational_use_cases::*;\n    private import memo_assurance_verification_validation::*;')
         .replace('attribute :>> outputDescription = "Filtered, timestamped point clouds";',
@@ -30,7 +29,7 @@ const seeded = (): Record<string, string> => {
         attribute :>> methodKind = MemoVerificationMethodKind::test;
         attribute :>> acceptanceCriteria = "matches the injected reference signal";
         subject verified : Base::Anything[*] = (fnAcquirePointClouds);`);
-    const manipulation = readFileSync(join(E0, 'model/catalog/systems/manipulation/manipulation_system.sysml'), 'utf8')
+    const manipulation = MULTI_SYSTEM_FILES['model/catalog/systems/manipulation/manipulation_system.sysml']
         .replace('and the event that records it";', 'and the event that records it";\n        attribute :>> criticality = CriticalityKind::high;');
     return {
         'model/catalog/systems/perception/perception_system.sysml': perception,
@@ -62,7 +61,7 @@ describe.runIf(compilerConfigured && examplesPresent)('memo validate --workspace
             // The perception system's own critical function is verified, and the manipulator's gap is not its finding.
             expect(flagged(project, 'PerceptionSystem')).toEqual([]);
             expect(flagged(project, 'NavigationSystem')).toEqual([]);
-        }, 'robot-cell-family');
+        }, 'multi-system');
     }, 180_000);
 
     it("does not count another system's test as evidence", async () => {
@@ -83,11 +82,11 @@ describe.runIf(compilerConfigured && examplesPresent)('memo validate --workspace
             expect(flagged(withEdgeProject, 'ManipulatorSystem', { foreign: new Set() })).toEqual([]);
             // The same workspace with the test foreign: the edge is not evidence, so the gap is found.
             expect(flagged(withEdgeProject, 'ManipulatorSystem', { foreign: new Set([sharedTest.id]) })).toEqual(['fnExecuteGrasp']);
-        }, 'robot-cell-family');
+        }, 'multi-system');
     }, 180_000);
 
     it('names the choices for an unknown workspace, and refuses a model without a System', async () => {
-        const e0 = await compiledExample('robot-cell-family');
+        const e0 = await compiledExample('multi-system');
         const membership = computeWorkspaceMembership(e0.model, e0.registries!);
         const unknown = selectWorkspace(e0.model, membership, 'nope');
         expect(unknown).toMatchObject({ ok: false });
@@ -103,7 +102,7 @@ describe.runIf(compilerConfigured && examplesPresent)('memo validate --workspace
         const fires = (project: ProjectModel) =>
             validateModel(project.model, collectApiConstraints(project.api), project.registries!.kindRegistry)
                 .violations.some(v => v.ruleId === 'CR-ONT-084');
-        expect(fires(await compiledExample('robot-cell-family'))).toBe(false);
+        expect(fires(await compiledExample('multi-system'))).toBe(false);
         expect(fires(await compiledExample('nested-architecture-dsm'))).toBe(false);
         // Without its System definition the same model fires the rule.
         expect(await withExample({ 'model/catalog/nested_architecture_dsm_system.sysml': 'package memo_examples_nested_architecture_dsm_system {}' },
@@ -111,7 +110,7 @@ describe.runIf(compilerConfigured && examplesPresent)('memo validate --workspace
     }, 180_000);
 
     it('scopes the DHF query context to the workspace', async () => {
-        const project = await compiledExample('robot-cell-family');
+        const project = await compiledExample('multi-system');
         const membership = computeWorkspaceMembership(project.model, project.registries!);
         const selection = selectWorkspace(project.model, membership, 'PerceptionSystem');
         if (!selection.ok) throw new Error(selection.message);
@@ -138,7 +137,7 @@ describe.runIf(compilerConfigured && examplesPresent)('memo validate --workspace
             expect(bad.stderr).toContain('no workspace is named "nope"');
             const good = run('--workspace', 'PerceptionSystem');
             expect(good.stdout + good.stderr).toContain('Workspace: Perception System (system)');
-        }, 'robot-cell-family');
+        }, 'multi-system');
     }, 240_000);
 
     it("judges the elements no workspace holds in the system of systems' workspace", async () => {
@@ -151,6 +150,6 @@ describe.runIf(compilerConfigured && examplesPresent)('memo validate --workspace
             if (!lab.ok || !manipulation.ok) throw new Error('workspace not found');
             expect(lab.scope.subjects.has(stray)).toBe(true);
             expect(manipulation.scope.subjects.has(stray)).toBe(false);
-        }, 'robot-cell-family');
+        }, 'multi-system');
     }, 180_000);
 });

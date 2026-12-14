@@ -34,7 +34,8 @@ describe('conditionExpression', () => {
     });
 });
 
-const example = resolve(__dirname, '../../../../memo/examples/temperature-alarm');
+import { EXAMPLES } from '@memoarchitect/tools/testing';
+const example = join(EXAMPLES, 'temperature-alarm');
 const python = process.env.MEMO_SYSIDE_PYTHON;
 const opensysml = openSysMLUnderTest;
 const FILE = 'model/catalog/temperature_alarm.sysml';

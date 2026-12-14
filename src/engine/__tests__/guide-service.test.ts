@@ -4,12 +4,11 @@ import { join, resolve } from 'node:path';
 import { readGuideSources, checkSelectorVocabulary, collectApiConstraints } from '../index.js';
 import { evaluateWorkspaceGuide } from '../methodology/guide-service.js';
 import type { ProjectModel } from '../index.js';
-import { compilerConfigured, examplesPresent, withExample, FAMILY_METHOD } from '@memoarchitect/tools/testing';
+import { compilerConfigured, examplesPresent, MULTI_SYSTEM_FILES, withExample, FAMILY_METHOD } from '@memoarchitect/tools/testing';
 
 // The Guide on E0 (the reference family) with the default method: what its systems of systems and
 // systems have, step by step, and a family method that adds a step and is judged by an existing rule.
 
-const E0 = resolve(__dirname, '../../../../memo/examples/robot-cell-family');
 const evaluate = (project: ProjectModel, workspace: string | undefined, packages = ['memo_methodology_profiles']) =>
     evaluateWorkspaceGuide({
         api: project.api, model: project.model, registries: project.registries!, constraints: collectApiConstraints(project.api),
@@ -58,7 +57,7 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
             expect(result.steps.find(s => s.name === 'stepSosContext')!.reasons).toEqual(['SystemUsageHasDefinitionRule: 1 finding(s)']);
             expect(result.next).toBe('memo_methodology_profiles::stepSosContext');
             expect(result.steps.find(s => s.name === 'stepSosFunctions')!.reasons).toEqual(['no FunctionalFlow yet']);
-        }, 'robot-cell-family');
+        }, 'multi-system');
     }, 180_000);
 
     it('reads one system\'s steps against its own elements, not the family\'s', async () => {
@@ -70,18 +69,18 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
             // Navigation has no software of its own in E0, so its software step is open with nothing there; the arm has.
             expect(states(navigation).SysSoftware).toBe('open');
             expect(states(evaluate(project, 'ManipulatorSystem')).SysSoftware).toBe('done');
-        }, 'robot-cell-family');
+        }, 'multi-system');
     }, 180_000);
 
     it('says why when the workspace does not exist, and when the method has no steps', async () => {
         await withExample({}, project => {
             expect(evaluate(project, 'Nowhere').error).toMatch(/no workspace is named "Nowhere"/);
             expect(evaluate(project, undefined, ['no_such_package']).error).toMatch(/no steps/);
-        }, 'robot-cell-family');
+        }, 'multi-system');
     }, 180_000);
 
     it('adds a family step through baseMethodology and judges it by an existing rule, per system', async () => {
-        const perception = readFileSync(join(E0, 'model/catalog/systems/perception/perception_system.sysml'), 'utf8')
+        const perception = MULTI_SYSTEM_FILES['model/catalog/systems/perception/perception_system.sysml']
             .replace('private import memo_architecture_operational_use_cases::*;', 'private import memo_architecture_operational_use_cases::*;\n    private import memo_assurance_verification_validation::*;')
             .replace('attribute :>> outputDescription = "Filtered, timestamped point clouds";',
                 `attribute :>> outputDescription = "Filtered, timestamped point clouds";
@@ -92,7 +91,7 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
         attribute :>> methodKind = MemoVerificationMethodKind::test;
         attribute :>> acceptanceCriteria = "matches the injected reference signal";
         subject verified : Base::Anything[*] = (fnAcquirePointClouds);`);
-        const manipulation = readFileSync(join(E0, 'model/catalog/systems/manipulation/manipulation_system.sysml'), 'utf8')
+        const manipulation = MULTI_SYSTEM_FILES['model/catalog/systems/manipulation/manipulation_system.sysml']
             .replace('and the event that records it";', 'and the event that records it";\n        attribute :>> criticality = CriticalityKind::high;');
         const method = FAMILY_METHOD
             .replace('#DoneWhen dependency from stepFamilyReview to NestedPartConnectedRule;', '#DoneWhen dependency from stepFamilyReview to SafetyCriticalFunctionVerifiedRule;')
@@ -110,7 +109,7 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
                 state: 'open', reasons: ['SafetyCriticalFunctionVerifiedRule: 1 finding(s)'],
                 predecessors: ['memo_methodology_profiles::stepSysRelease'],
             });
-        }, 'robot-cell-family');
+        }, 'multi-system');
     }, 180_000);
 
     it('names only kinds the ontology declares in the default method, and reports a family step that names one it does not', async () => {
@@ -121,6 +120,6 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
             expect(defaults.flatMap(s => [...s.inputKinds, ...s.outputKinds]).filter(kind => !kinds.has(kind))).toEqual([]);
             const found = checkSelectorVocabulary(project.model, { kindRegistry: kinds, relationshipRegistry: project.registries!.relationshipRegistry });
             expect(found.map(d => `${d.selector}: ${d.name}`)).toEqual(['outputKinds: Hazrd']);
-        }, 'robot-cell-family');
+        }, 'multi-system');
     }, 180_000);
 });

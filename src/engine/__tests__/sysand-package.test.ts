@@ -173,7 +173,8 @@ describe('sysand publish reports what pack stages', () => {
 
 const sysand = spawnSync('sysand', ['--version'], { encoding: 'utf8' }).status === 0;
 const unzip = spawnSync('unzip', ['-v'], { encoding: 'utf8' }).status === 0;
-const example = resolve(__dirname, '../../../../memo/examples/temperature-alarm');
+import { EXAMPLES } from '@memoarchitect/tools/testing';
+const example = join(EXAMPLES, 'temperature-alarm');
 
 describe.runIf(sysand && unzip && Boolean(openSysMLUnderTest) && existsSync(example))('packing with the sysand packager', () => {
     it('builds a real KPAR with the project\'s sources, .project.json and an indexed, checksummed .meta.json, and leaves the project alone', async () => {

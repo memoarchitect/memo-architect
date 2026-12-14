@@ -9,7 +9,8 @@ import type { LLMProvider } from '../llm/llm-provider.js';
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
 
-const EXAMPLE = resolve(__dirname, '../../../../memo/examples/temperature-alarm');
+import { EXAMPLES } from '@memoarchitect/tools/testing';
+const EXAMPLE = join(EXAMPLES, 'temperature-alarm');
 
 /** A real project, so the compiler that validates the candidate has a model to resolve it in. */
 function project(): string {

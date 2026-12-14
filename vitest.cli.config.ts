@@ -8,6 +8,7 @@ import { defineConfig } from 'vitest/config';
 // CLI in src/ — the commands, and the feature grants they inject.
 export default defineConfig({
     test: {
+        globalSetup: ['./vitest.cli.global-setup.ts'],
         include: ['src/**/*.{test,spec}.ts'],
         exclude: ['dist/**', 'lib/**', 'node_modules/**'],
         // A project command test compiles its model with the selected compiler.

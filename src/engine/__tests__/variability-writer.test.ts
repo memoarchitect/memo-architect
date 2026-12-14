@@ -44,7 +44,7 @@ describe.runIf(compilerConfigured && examplesPresent)('typed dependencies throug
             expect(removed.success).toBe(true);
             const finalModel = await loadProjectModel({ projectRoot: root, config, cache: false });
             expect(finalModel.model.relationships.some(r => r.type === 'selectsFeature' && r.targetId === targetId)).toBe(false);
-        }, 'robot-cell-family');
+        });
     }, 180_000);
 
     it('refuses to cut one link out of a statement that declares several', async () => {
@@ -56,7 +56,7 @@ describe.runIf(compilerConfigured && examplesPresent)('typed dependencies throug
             expect(removed.success).toBe(false);
             expect(removed.error).toContain('several links');
             expect(readFileSync(file, 'utf8')).toBe(before);
-        }, 'robot-cell-family');
+        });
     }, 180_000);
 });
 
@@ -90,7 +90,7 @@ describe.runIf(compilerConfigured && examplesPresent)('requires and excludes thr
                 expect(removed.success).toBe(true);
                 const finalModel = await loadProjectModel({ projectRoot: root, config, cache: false });
                 expect(finalModel.model.relationships.some(r => r.type === type && r.sourceId === sourceId && r.targetId === targetId)).toBe(false);
-            }, 'robot-cell-family');
+            });
         }, 240_000);
     }
 });
@@ -114,7 +114,7 @@ describe.runIf(compilerConfigured && examplesPresent)('what the relationship pic
                 expect(targets.map(t => t.element.id), type).toContain(other);
                 expect(targets.map(t => t.element.id), type).not.toContain(feature.id);
             }
-        }, 'robot-cell-family');
+        });
     }, 180_000);
 });
 

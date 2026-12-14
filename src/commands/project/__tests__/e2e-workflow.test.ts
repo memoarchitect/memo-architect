@@ -9,6 +9,7 @@ import { execSync } from 'node:child_process';
 import { mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { tmpdir } from 'node:os';
+import { copyExample } from '@memoarchitect/tools/testing';
 import { resolveContentPackageRoot } from '../../../engine/index.js';
 import { parse as parseYaml } from 'yaml';
 import { ARCHITECT_BIN, MEMO_BIN, TOOLS_ROOT } from './helpers/cli.js';
@@ -543,12 +544,13 @@ description: "Another fake ontology"
     });
 });
 
-describe('DD-3: kpar round-trip (GPCA pump)', () => {
-    const GPCA_DIR = join(resolveContentPackageRoot(), 'examples', 'gpca-pump');
+describe('DD-3: kpar round-trip (temperature-alarm)', () => {
+    let projectDir: string;
     let extractDir: string;
 
     function collectSysmlFiles(dir: string): string[] {
         const files: string[] = [];
+        if (!existsSync(dir)) return files;
         for (const entry of readdirSync(dir, { withFileTypes: true })) {
             const full = join(dir, entry.name);
             if (entry.isDirectory()) {
@@ -561,23 +563,24 @@ describe('DD-3: kpar round-trip (GPCA pump)', () => {
     }
 
     beforeAll(() => {
+        projectDir = copyExample('temperature-alarm', 'memo-kpar-src-');
         extractDir = mkdtempSync(join(tmpdir(), 'memo-kpar-roundtrip-'));
-        run('pack', GPCA_DIR);
+        run('pack', projectDir);
     });
 
     afterAll(() => {
         rmSync(extractDir, { recursive: true, force: true });
-        rmSync(join(GPCA_DIR, 'gpca-pump.memo-bundle'), { force: true });
+        rmSync(projectDir, { recursive: true, force: true });
     });
 
     it('produces a private .memo-bundle file, never a KPAR', () => {
-        expect(existsSync(join(GPCA_DIR, 'gpca-pump.memo-bundle'))).toBe(true);
-        expect(existsSync(join(GPCA_DIR, 'gpca-pump.kpar'))).toBe(false);
+        expect(existsSync(join(projectDir, 'temperature-alarm.memo-bundle'))).toBe(true);
+        expect(existsSync(join(projectDir, 'temperature-alarm.kpar'))).toBe(false);
     });
 
     it('the MEMO bundle extracts without errors', () => {
         execSync(
-            `gunzip -c "${join(GPCA_DIR, 'gpca-pump.memo-bundle')}" | tar xf -`,
+            `gunzip -c "${join(projectDir, 'temperature-alarm.memo-bundle')}" | tar xf -`,
             { cwd: extractDir },
         );
         expect(existsSync(join(extractDir, 'manifest.json'))).toBe(true);
@@ -585,28 +588,24 @@ describe('DD-3: kpar round-trip (GPCA pump)', () => {
 
     it('manifest lists all source SysML files', () => {
         const manifest = JSON.parse(readFileSync(join(extractDir, 'manifest.json'), 'utf-8'));
-        // The MEMO bundle packs every source dir of the project (model/ + methodology/).
-        const sourceFiles = [
-            ...collectSysmlFiles(join(GPCA_DIR, 'model')),
-            ...collectSysmlFiles(join(GPCA_DIR, 'methodology')),
-        ];
+        const sourceFiles = collectSysmlFiles(join(projectDir, 'model'));
         const manifestSysml = (manifest.files as string[]).filter((f: string) => f.endsWith('.sysml'));
 
         expect(manifest.format).toBe('memo-bundle');
         expect(manifestSysml.length).toBe(sourceFiles.length);
         for (const src of sourceFiles) {
-            const rel = relative(GPCA_DIR, src);
+            const rel = relative(projectDir, src);
             expect(manifestSysml).toContain(rel);
         }
     });
 
     it('extracted SysML files are byte-identical to source', () => {
-        const sourceFiles = collectSysmlFiles(join(GPCA_DIR, 'model'));
-        expect(sourceFiles.length).toBeGreaterThanOrEqual(10);
+        const sourceFiles = collectSysmlFiles(join(projectDir, 'model'));
+        expect(sourceFiles.length).toBeGreaterThanOrEqual(2);
 
         const diffs: string[] = [];
         for (const src of sourceFiles) {
-            const rel = relative(GPCA_DIR, src);
+            const rel = relative(projectDir, src);
             const extracted = join(extractDir, rel);
             if (!existsSync(extracted)) {
                 diffs.push(`MISSING: ${rel}`);
@@ -626,7 +625,7 @@ describe('DD-3: kpar round-trip (GPCA pump)', () => {
     });
 
     it('config file survives round-trip', () => {
-        const srcConfig = readFileSync(join(GPCA_DIR, 'model', 'methodology', 'project.sysml'), 'utf-8');
+        const srcConfig = readFileSync(join(projectDir, 'model', 'methodology', 'project.sysml'), 'utf-8');
         const extConfig = readFileSync(join(extractDir, 'model', 'methodology', 'project.sysml'), 'utf-8');
         expect(extConfig).toBe(srcConfig);
     });
