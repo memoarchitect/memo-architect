@@ -33,6 +33,7 @@ function isBundledExample(examplesRoot: string, candidate: string): boolean {
 const EXTERNAL_EXAMPLES: Record<string, string> = {
     gpca: 'memo-gpca-example',
     'gpca-pump': 'memo-gpca-example',
+    'surgical-robotics': 'memo-surgical-robotics-example',
 };
 
 /**

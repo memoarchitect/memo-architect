@@ -92,13 +92,43 @@ does. Without a terminal, in a script or a launch configuration, there is no
 one to ask: pass `--mode dev`, `--mode read-only` or `--mode viewer`, or it
 stops with an error. It takes the options of `dev`.
 
-## Open a bundled example
+## Launch from a browser dashboard
 
 ```bash
-memo-architect --example gpca
-memo-architect --example ros-mobile-robot
+memo-architect dashboard
+memo-architect dashboard --port 4000 --no-open
+```
+
+`dashboard` starts a local web launcher for the current project. From one
+browser page you can start, open, inspect logs for, and stop:
+
+- **Architect (Dev)** — `memo-architect dev`
+- **Architect (Read-only)** — `memo-architect dev --read-only`
+- **Dedicated Viewer** — `memo-architect view`
+- **JupyterLab** — `memo-architect jupyter`
+- **A Git SHA, tag, or branch** — `memo-architect dev --at <ref>`
+
+It also runs model validation and builds static bundles (standalone Architect,
+static Viewer, or a combined site with a landing page linking both). Stopping
+the dashboard (`Ctrl-C`) stops every session it started.
+
+| Option | Default | Meaning |
+|---|---:|---|
+| `-p, --port <port>` | `3000` | Dashboard HTTP port. |
+| `--no-open` | off | Start the dashboard without opening a browser. |
+| `--experimental` | off | Forward `--experimental` to launched Architect instances. |
+
+## Open an example
+
+```bash
 memo-architect --example standard-sysml-diagrams --read-only
 ```
+
+Complete reference models such as GPCA (`memo-gpca-example`) and surgical
+robotics (`memo-surgical-robotics-example`) live in their own repositories
+rather than being embedded in `@memoarchitect/ontology`. Clone the repository
+and run `memo-architect dashboard` (or `dev` / `view`) inside it, or set
+`MEMO_EXAMPLES_ROOT` to the parent folder containing the clone.
 
 An example from an installed package opens in a disposable copy, so the
 dependency is never modified. A writable local ontology checkout opens in

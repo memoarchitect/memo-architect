@@ -1,0 +1,216 @@
+import { EventEmitter } from 'node:events';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+    DashboardController,
+    startDashboardServer,
+    type DashboardActionResult,
+    type DashboardSpawnedProcess,
+} from '../commands/dashboard.js';
+
+class FakeChild extends EventEmitter implements DashboardSpawnedProcess {
+    pid = 4242;
+    stdout = new PassThrough();
+    stderr = new PassThrough();
+    killedWith: NodeJS.Signals | undefined;
+
+    kill(signal: NodeJS.Signals = 'SIGTERM'): boolean {
+        this.killedWith = signal;
+        this.emit('exit', 0, signal);
+        return true;
+    }
+}
+
+const tempDirs: string[] = [];
+
+function makeTempProject(name = 'InfusionPumpSystem'): string {
+    const dir = mkdtempSync(join(tmpdir(), 'memo-dashboard-test-'));
+    tempDirs.push(dir);
+    writeFileSync(join(dir, 'memo.config.yaml'), `modelName: ${name}\n`, 'utf-8');
+    return dir;
+}
+
+afterEach(() => {
+    while (tempDirs.length) {
+        const dir = tempDirs.pop()!;
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+describe('DashboardController', () => {
+    it('launches dev, read-only, viewer, pinned SHA, and jupyter with expected arguments', async () => {
+        const root = makeTempProject('TestDeviceModel');
+        const spawned: Array<{ args: string[]; child: FakeChild }> = [];
+        let nextPort = 4100;
+        let jupyterStopped = false;
+
+        const controller = new DashboardController({
+            projectRoot: root,
+            cliEntry: '/fake/memo-architect.js',
+            toolchainArgv: ['--toolchain.compiler', 'sysml-toolkit'],
+            experimental: true,
+            findPort: async () => nextPort++,
+            spawnChild: args => {
+                const child = new FakeChild();
+                spawned.push({ args, child });
+                return child;
+            },
+            probeReady: async () => true,
+            createJupyter: () => ({
+                start: async () => ({
+                    state: 'ready' as const,
+                    url: 'http://127.0.0.1:8899',
+                    token: 'abc123',
+                    owned: true,
+                }),
+                stop: async () => { jupyterStopped = true; },
+                stopSync: () => { jupyterStopped = true; },
+            }),
+        });
+
+        const dev = await controller.launch('dev');
+        expect(dev.port).toBe(4100);
+        expect(dev.url).toBe('http://127.0.0.1:4100');
+        expect(spawned[0].args).toEqual([
+            'dev', '--port', '4100', '--no-open', '--keep-alive',
+            '--toolchain.compiler', 'sysml-toolkit', '--experimental',
+        ]);
+
+        // Re-launching dev while active reuses the same session.
+        const devAgain = await controller.launch('dev');
+        expect(devAgain.id).toBe(dev.id);
+        expect(spawned).toHaveLength(1);
+
+        const ro = await controller.launch('read-only');
+        expect(ro.port).toBe(4101);
+        expect(spawned[1].args).toEqual([
+            'dev', '--read-only', '--port', '4101', '--no-open', '--keep-alive',
+            '--toolchain.compiler', 'sysml-toolkit', '--experimental',
+        ]);
+
+        const viewer = await controller.launch('viewer');
+        expect(viewer.port).toBe(4102);
+        expect(spawned[2].args).toEqual(['view', '--port', '4102', '--no-open']);
+
+        const pinnedA = await controller.launch('pinned', 'v1.0.0');
+        const pinnedB = await controller.launch('pinned', 'abc1234');
+        expect(pinnedA.id).not.toBe(pinnedB.id);
+        expect(spawned[3].args).toContain('--at');
+        expect(spawned[3].args).toContain('v1.0.0');
+        expect(spawned[4].args).toContain('abc1234');
+
+        const jupyter = await controller.launch('jupyter');
+        expect(jupyter.status).toBe('running');
+        expect(jupyter.url).toBe('http://127.0.0.1:8899/lab?token=abc123');
+
+        await controller.stopAll();
+        expect(jupyterStopped).toBe(true);
+        expect(spawned.every(s => s.child.killedWith === 'SIGTERM')).toBe(true);
+    });
+
+    it('rejects pinned launch when no git ref is provided', async () => {
+        const root = makeTempProject();
+        const controller = new DashboardController({
+            projectRoot: root,
+            cliEntry: '/fake/memo-architect.js',
+        });
+        await expect(controller.launch('pinned', '   ')).rejects.toThrow(/git SHA, tag, or branch/i);
+    });
+
+    it('runs validate and builds combined static site with landing page', async () => {
+        const root = makeTempProject('CombinedModel');
+        const calls: string[][] = [];
+        const controller = new DashboardController({
+            projectRoot: root,
+            cliEntry: '/fake/memo-architect.js',
+            toolchainArgv: ['--toolchain.compiler', 'sysml-toolkit'],
+            runCli: async (args): Promise<DashboardActionResult> => {
+                calls.push(args);
+                return { ok: true, exitCode: 0, output: `ok: ${args[0]}` };
+            },
+        });
+
+        const val = await controller.runValidate();
+        expect(val.ok).toBe(true);
+        expect(calls[0]).toEqual(['validate', '--toolchain.compiler', 'sysml-toolkit']);
+
+        const site = await controller.runBuildCombinedSite('_site');
+        expect(site.ok).toBe(true);
+        expect(calls[1][0]).toBe('build');
+        expect(calls[1]).toContain('--standalone');
+        expect(calls[2][0]).toBe('view');
+        const indexPath = join(root, '_site', 'index.html');
+        expect(existsSync(indexPath)).toBe(true);
+        const html = readFileSync(indexPath, 'utf-8');
+        expect(html).toContain('CombinedModel');
+        expect(html).toContain('href="architect/"');
+        expect(html).toContain('href="viewer/"');
+    });
+});
+
+describe('dashboard HTTP server', () => {
+    it('serves UI, enforces CSRF token on POST, and launches/stops sessions', async () => {
+        const root = makeTempProject('ServerModel');
+        const children: FakeChild[] = [];
+        const started = await startDashboardServer({
+            projectRoot: root,
+            cliEntry: '/fake/memo-architect.js',
+            port: 0,
+            findPort: async () => 4555,
+            spawnChild: () => {
+                const c = new FakeChild();
+                children.push(c);
+                return c;
+            },
+            probeReady: async () => true,
+        });
+
+        try {
+            const page = await fetch(started.url);
+            expect(page.status).toBe(200);
+            const html = await page.text();
+            expect(html).toContain('MEMO Architect');
+            expect(html).toContain(started.token);
+
+            const stateRes = await fetch(`${started.url}/api/state`);
+            expect(stateRes.status).toBe(200);
+            const stateJson = await stateRes.json() as { project: { name: string }; sessions: unknown[] };
+            expect(stateJson.project.name).toBe('ServerModel');
+            expect(stateJson.sessions).toEqual([]);
+
+            // POST without token must be rejected.
+            const forbidden = await fetch(`${started.url}/api/sessions/launch`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ kind: 'viewer' }),
+            });
+            expect(forbidden.status).toBe(403);
+
+            // POST with valid token launches the viewer.
+            const launched = await fetch(`${started.url}/api/sessions/launch`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Dashboard-Token': started.token,
+                },
+                body: JSON.stringify({ kind: 'viewer' }),
+            });
+            expect(launched.status).toBe(200);
+            const { session } = await launched.json() as { session: { id: string; port: number } };
+            expect(session.port).toBe(4555);
+
+            // Stop the session via API.
+            const stopped = await fetch(`${started.url}/api/sessions/${encodeURIComponent(session.id)}/stop`, {
+                method: 'POST',
+                headers: { 'X-Dashboard-Token': started.token },
+            });
+            expect(stopped.status).toBe(200);
+            expect(children[0].killedWith).toBe('SIGTERM');
+        } finally {
+            await started.close();
+        }
+    });
+});
