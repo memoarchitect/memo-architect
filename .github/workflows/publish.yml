@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: publish-memo-architect
@@ -58,6 +57,9 @@ jobs:
   publish:
     needs: ci
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -75,4 +77,25 @@ jobs:
             echo "@memoarchitect/architect@$version is already published; skipping."
           else
             npm publish --access public $tag
+          fi
+      - name: Create git tag and GitHub Release if missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag $tag already exists; skipping."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$tag" -m "Release $tag"
+            git push origin "refs/tags/$tag"
+            notes_args=(--generate-notes)
+            if [ -f "docs/release-notes/$version.md" ]; then
+              notes_args=(--notes-file "docs/release-notes/$version.md")
+            fi
+            prerelease_args=()
+            case "$version" in *-*) prerelease_args=(--prerelease) ;; esac
+            gh release create "$tag" --title "$tag" "${notes_args[@]}" "${prerelease_args[@]}"
           fi
