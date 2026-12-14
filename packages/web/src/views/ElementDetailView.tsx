@@ -28,7 +28,7 @@ import { ElementRelationships } from '../components/element-profile/ElementRelat
 import { AnnotationPanel } from '../components/UnifiedPropertiesPanel';
 import { ElementUsage } from '../components/element-profile/ElementUsage';
 import { fieldEditability } from '../components/element-profile/editability';
-import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoRelationship } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 import { ElementAttributes } from './ElementAttributes';

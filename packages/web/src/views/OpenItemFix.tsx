@@ -20,7 +20,7 @@ import { useState, type ReactNode } from 'react';
 import {
     findRelationshipDefinition, isAuthorableRelationship, kindConformsTo, indexKinds, legalRelationshipDirections,
     type MemoModelDTO, type RelationshipDefinitionDTO, type RelationshipDirection, type Violation,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { NewElementForm } from './NewElementForm';
 

@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { describe, it, expect } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { computeDecompositionLayout } from '../layout';
 
 const el = (id: string): MemoElement => ({

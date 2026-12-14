@@ -6,7 +6,7 @@
 // A viewpoint that admits no kind in particular admits all, so a role with one sees everything.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { indexKinds, kindConformsTo, type MemoModelDTO, type ModelDiffSummary } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, type MemoModelDTO, type ModelDiffSummary } from '@engine/browser';
 import { viewpointsVisibleToRole } from './role-viewpoints';
 
 export interface RoleDiff {

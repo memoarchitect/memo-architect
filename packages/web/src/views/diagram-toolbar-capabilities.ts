@@ -4,7 +4,7 @@
 // common operations once and asks this registry before rendering a contextual
 // operation, rather than allowing every view to grow its own toolbar branch.
 
-import type { ViewKind } from '@memoarchitect/tools/browser';
+import type { ViewKind } from '@engine/browser';
 
 export type DiagramToolbarOperation =
     | 'grid'

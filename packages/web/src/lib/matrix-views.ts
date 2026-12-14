@@ -6,7 +6,7 @@
 // views typed by its own definition, and nothing here lists kinds: the
 // elements an axis holds come from a query or from hand-picked ids.
 
-import type { DiagramDTO, MatrixAxisDTO, MatrixDefinitionDTO, MatrixGroupDTO } from '@memoarchitect/tools/browser';
+import type { DiagramDTO, MatrixAxisDTO, MatrixDefinitionDTO, MatrixGroupDTO } from '@engine/browser';
 
 export type MatrixScreen = 'traceability' | 'dsm';
 

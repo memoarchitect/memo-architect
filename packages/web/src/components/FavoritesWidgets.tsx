@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState } from 'react';
-import type { FavoriteDTO, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { FavoriteDTO, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { describeFavorite, favoriteMembers, type FavoriteEntry } from '../lib/favorites';
 import { elementIdTitle } from '../lib/trace-labels';

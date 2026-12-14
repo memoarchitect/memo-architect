@@ -7,7 +7,7 @@
 // renderer that needs something else adds it beside these, never instead.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { elementColor } from './element-colors';
 import { typeLabel } from './ontology-labels';
 import { useModelStore } from '../store/model-store';

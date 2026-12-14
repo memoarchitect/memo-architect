@@ -14,7 +14,7 @@ import { requestImpact } from '../store/ws-client';
 import { projectRows } from '../lib/projects-view';
 import { releaseRecords } from '../lib/releases-view';
 import { words } from '../lib/guide-view';
-import { CONTRACT_LIMITS } from '@memoarchitect/tools/browser';
+import { CONTRACT_LIMITS } from '@engine/browser';
 import { ContractChanges } from '../components/ContractChanges';
 import { COLOR, FONT } from '../styles/tokens';
 

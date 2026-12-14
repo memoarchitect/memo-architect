@@ -11,7 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import type { ChatMessage, ProposedChange } from '@memoarchitect/tools/browser';
+import type { ChatMessage, ProposedChange } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { sendLlmChat, sendLlmApply } from '../store/ws-client';
 import { LlmSettings } from './LlmSettings';

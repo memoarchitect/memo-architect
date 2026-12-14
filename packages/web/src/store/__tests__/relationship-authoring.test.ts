@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type {
     MemoElement, MemoModelDTO, OntologyRegistriesDTO,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import {
     isRelationshipVisibleInView,
     legalRelationshipTypes,
     legalRelationshipsForElement,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 
 // ─── ws-client stub ─────────────────────────────────────────────────────────
 //

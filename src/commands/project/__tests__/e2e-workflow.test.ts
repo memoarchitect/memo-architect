@@ -9,13 +9,13 @@ import { execSync } from 'node:child_process';
 import { mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { tmpdir } from 'node:os';
-import { resolveContentPackageRoot } from '@memoarchitect/tools';
+import { resolveContentPackageRoot } from '../../../engine/index.js';
 import { parse as parseYaml } from 'yaml';
 import { ARCHITECT_BIN, MEMO_BIN, TOOLS_ROOT } from './helpers/cli.js';
 
 // `memo` compiles, validates and packs; the project commands (init, install, lock, new, import, …)
 // are memo-architect's. Both are run built.
-const MEMO_COMMANDS = new Set(['compile', 'validate', 'pack', 'publish', 'toolchain', 'ship-library']);
+const MEMO_COMMANDS = new Set(['compile', 'validate', 'toolchain', 'ship-library', 'prune']);
 const cliFor = (cmd: string): string => (MEMO_COMMANDS.has(cmd.trim().split(/\s+/)[0]) ? MEMO_BIN : ARCHITECT_BIN);
 // The MEMO Tools workspace, where the ontology package resolves, as it did when these ran there.
 const REPO_ROOT = TOOLS_ROOT;
@@ -633,7 +633,7 @@ describe('DD-3: kpar round-trip (GPCA pump)', () => {
 });
 
 describe('DD-5: publish (a dry run)', () => {
-    it('memo publish succeeds for ontology', () => {
+    it('memo-architect publish succeeds for ontology', () => {
         const pkgDir = join(resolveContentPackageRoot(), 'ontology');
         const output = run('publish --package @memoarchitect/ontology --toolchain.packager=sysand', pkgDir);
         expect(output).toContain('PASS');
@@ -641,7 +641,7 @@ describe('DD-5: publish (a dry run)', () => {
         expect(output).toContain('All packages pass dry-run');
     });
 
-    it('memo publish fails gracefully outside a project', () => {
+    it('memo-architect publish fails gracefully outside a project', () => {
         const tmpDir = mkdtempSync(join(tmpdir(), 'memo-publish-'));
         const { exitCode } = runMayFail('publish', tmpDir);
         rmSync(tmpDir, { recursive: true, force: true });

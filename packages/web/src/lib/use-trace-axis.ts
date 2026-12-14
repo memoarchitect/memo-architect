@@ -5,7 +5,7 @@
 // is counting; the count is what the screen shows beside it and what Build waits for.
 
 import { useEffect, useMemo, useState } from 'react';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import type { KindParents } from '../analysis/kind-hierarchy';
 import { evaluateAxis } from './axis-evaluation';
 import { selectAxis, type AxisSelection } from './trace-axis';

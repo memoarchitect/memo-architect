@@ -19,7 +19,7 @@
 //
 // Arrangement only: which parts can have an interface, their parents, families and systems are memo-tools'.
 
-import type { InterfaceParts } from '@memoarchitect/tools/browser';
+import type { InterfaceParts } from '@engine/browser';
 import type { WorkspaceNode } from './workspace-scope';
 
 export type PickerNode =

@@ -12,12 +12,12 @@ import { resolve, join, extname, relative, dirname } from 'node:path';
 import chalk from 'chalk';
 import {
     findConfigFile, validateModel, computeCompleteness, createQueryContext,
-} from '@memoarchitect/tools';
-import { compileMarkdownDocument } from '@memoarchitect/tools';
-import { loadDhfConfigV2, extractProjectMeta } from '@memoarchitect/tools';
-import { loadAndResolveConfig } from '@memoarchitect/tools';
-import type { MemoModel, MEMOConfig, ValidationResult, CompletenessReport } from '@memoarchitect/tools';
-import { loadProjectModel } from '@memoarchitect/tools';
+} from '../../engine/index.js';
+import { compileMarkdownDocument } from '../../engine/index.js';
+import { loadDhfConfigV2, extractProjectMeta } from '../../engine/index.js';
+import { loadAndResolveConfig } from '../../engine/index.js';
+import type { MemoModel, MEMOConfig, ValidationResult, CompletenessReport } from '../../engine/index.js';
+import { loadProjectModel } from '../../engine/index.js';
 
 const PREVIEW_PORT_DEFAULT = 3001;
 

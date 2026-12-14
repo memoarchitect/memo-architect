@@ -6,7 +6,7 @@ import {
     flattenAxis,
     layersInModel,
 } from './dsm-hierarchy';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 
 const element = (id: string, kind: string, layer: string, pkg?: string) => ({
     id, name: id, kind, layer, construct: 'part' as const, file: 'model.sysml',

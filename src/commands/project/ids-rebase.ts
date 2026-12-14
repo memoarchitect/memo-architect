@@ -14,10 +14,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import chalk from 'chalk';
-import { IDENTITY_FILENAME, parseIdentityRegistry, serializeIdentityRegistry } from '@memoarchitect/tools';
-import { rebaseProvidedIds, rebaseRegistry, type IdChange } from '@memoarchitect/tools';
-import { findProjectRoot } from '@memoarchitect/tools';
-import { findSysmlFiles } from '@memoarchitect/tools';
+import { IDENTITY_FILENAME, parseIdentityRegistry, serializeIdentityRegistry } from '../../engine/index.js';
+import { rebaseProvidedIds, rebaseRegistry, type IdChange } from '../../engine/index.js';
+import { findProjectRoot } from '../../engine/index.js';
+import { findSysmlFiles } from '../../engine/index.js';
 
 const git = (cwd: string, args: string[]): string =>
     execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });

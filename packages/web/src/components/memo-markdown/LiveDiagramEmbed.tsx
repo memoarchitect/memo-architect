@@ -10,10 +10,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../../store/model-store';
 import { DiagramEmbedContext } from '../../diagram/diagram-embed-context';
-import { resolveDiagramRef } from '@memoarchitect/tools/browser';
+import { resolveDiagramRef } from '@engine/browser';
 
 // The ReactFlow canvas directly, not DiagramSurface: it is the renderer with a
 // read-only mode, and a page is not the place to choose a rendering engine.

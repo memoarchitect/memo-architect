@@ -8,7 +8,7 @@
 // parts the way any read-view box does.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { indexKinds, kindConformsTo, toModelType, type KindDefinitionDTO, type MemoElement, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, toModelType, type KindDefinitionDTO, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../../store/model-store';
 import { awaitModelAfter, awaitSavedElement } from '../../store/await-element';
 import { declaredNameFor } from './table-authoring';

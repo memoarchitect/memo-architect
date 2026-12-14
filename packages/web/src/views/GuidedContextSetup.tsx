@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { NewElementForm } from './NewElementForm';
 import { ScopedContextDiagram } from './ScopedContextDiagram';
 import type { DiagramEmbed } from '../diagram/diagram-embed-context';
-import { operationalCatalog, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { operationalCatalog, type MemoModelDTO } from '@engine/browser';
 import { scopePath, scopeTree } from '../lib/pathways';
 import { elementUrl } from '../router';
 import { confirmDialog } from '../components/AppDialogs';

@@ -3,7 +3,7 @@
 // each crumb goes back to that level. The rule for what drilling opens is lib/system-navigator.ts.
 
 import { useEffect, useMemo, useState } from 'react';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { childrenOf, navigatorRoots, type NavigatorNode } from '../lib/system-navigator';
 import { COLOR, FONT } from '../styles/tokens';
 import { ontologyLabel } from '../lib/ontology-labels';

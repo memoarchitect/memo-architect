@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import { columnCell, columnLabel, parseColumns } from '../query-columns';
 
 const table = {

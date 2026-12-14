@@ -16,7 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import { computeActionFlowViewLayout } from '../../views/templates/actionflow-view';
 import { notationSceneToSvg, projectLayoutToNotationScene } from '../notation-scene';
 

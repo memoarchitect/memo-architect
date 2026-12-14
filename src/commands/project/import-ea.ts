@@ -13,11 +13,11 @@ import chalk from 'chalk';
 import {
     findConfigFile, importEaJson, eaResultToSysml, importCameoXml, importCameoJson,
     cameoResultToSysml,
-} from '@memoarchitect/tools';
-import type { EaJsonExport, CameoJsonExport } from '@memoarchitect/tools';
+} from '../../engine/index.js';
+import type { EaJsonExport, CameoJsonExport } from '../../engine/index.js';
 import { dirname } from 'node:path';
-import { loadProjectSettings } from '@memoarchitect/tools';
-import { loadProjectOntology } from '@memoarchitect/tools';
+import { loadProjectSettings } from '../../engine/index.js';
+import { loadProjectOntology } from '../../engine/index.js';
 
 /**
  * memo-architect import ea <file> — Import from Sparx EA JSON export.

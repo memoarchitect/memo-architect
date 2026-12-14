@@ -11,14 +11,14 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { createHash } from 'node:crypto';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import chalk from 'chalk';
-import type { MEMOConfig } from '@memoarchitect/tools';
+import type { MEMOConfig } from '../../engine/index.js';
 import {
     findConfigFile, ontologyViewFrom, exportToOwlTurtle, exportToOwlXml,
     type LibraryRoot,
-} from '@memoarchitect/tools';
-import { loadAndResolveConfig } from '@memoarchitect/tools';
-import { loadProjectModel, loadProjectOntology } from '@memoarchitect/tools';
-import { apiPackageMetadata } from '@memoarchitect/tools';
+} from '../../engine/index.js';
+import { loadAndResolveConfig } from '../../engine/index.js';
+import { loadProjectModel, loadProjectOntology } from '../../engine/index.js';
+import { apiPackageMetadata } from '../../engine/index.js';
 
 // ─── memo-architect new kind ──────────────────────────────────────────────────
 

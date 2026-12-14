@@ -23,7 +23,7 @@ import {
     type OntologyRegistriesDTO,
     type RelationshipDefinitionDTO,
     type RelationshipDirection,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import { COLOR, FONT } from '../styles/tokens';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { elementColor } from '../lib/element-colors';

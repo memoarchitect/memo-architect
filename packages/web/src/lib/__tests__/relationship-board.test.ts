@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship, OntologyRegistriesDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship, OntologyRegistriesDTO } from '@engine/browser';
 import { addCandidates, filterLinkCards, itemIds, linkCards, linkTypes } from '../relationship-board';
 
 const kinds = [

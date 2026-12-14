@@ -1,6 +1,6 @@
 // The two small marks every link list draws: an item's ids, and the relationship a link is and which way it points.
 // Shared by the Relations cards and the add-relationship dialog, so both read alike.
-import type { RelationshipDirection } from '@memoarchitect/tools/browser';
+import type { RelationshipDirection } from '@engine/browser';
 import type { ItemIds } from '../../lib/relationship-board';
 import { COLOR } from '../../styles/tokens';
 

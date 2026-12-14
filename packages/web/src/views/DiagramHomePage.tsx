@@ -8,7 +8,7 @@
 
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { DiagramDTO, ViewKind } from '@memoarchitect/tools/browser';
+import type { DiagramDTO, ViewKind } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { viewNaming } from '../constants';

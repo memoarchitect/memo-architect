@@ -8,7 +8,7 @@
 // (plans/memo-rules-domain-trace-and-editor.md)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { layersWithRules, type ClauseFact, type ConditionSpec, type RuleFormPayload } from '@memoarchitect/tools/browser';
+import { layersWithRules, type ClauseFact, type ConditionSpec, type RuleFormPayload } from '@engine/browser';
 
 export type RuleDomain = 'modelling' | 'medicalDevice' | 'organisation';
 export type DomainFilter = 'all' | RuleDomain;

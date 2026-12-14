@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { DashboardDTO, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { DashboardDTO, MemoModelDTO } from '@engine/browser';
 import {
     BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, HOME_SECTIONS, homeMarkdown, dashboardFirstLine, viewpointGroups, viewpointsInCategory, builtinDashboards, dashboardChoices, dashboardIdFromTitle, viewpointDashboardId, resolveDashboard, uniqueDashboardId,
 } from '../dashboards';

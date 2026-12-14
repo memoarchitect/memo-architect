@@ -1,4 +1,4 @@
-import { functionalFlowSteps, type MemoModelDTO, type OperationalWriteContext } from '@memoarchitect/tools/browser';
+import { functionalFlowSteps, type MemoModelDTO, type OperationalWriteContext } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { sendElementCreate } from '../store/ws-client';
 

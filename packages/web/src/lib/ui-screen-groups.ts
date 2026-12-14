@@ -9,7 +9,7 @@
 // screen nested in a panel files under the software that owns the panel.
 //
 // Arrangement only: the page renders what this returns and decides nothing about grouping itself.
-import { relationshipsOfType, type MemoElement, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
 
 export interface UiScreenGroup<T> {
     /** The software system or subsystem that composes these screens. */

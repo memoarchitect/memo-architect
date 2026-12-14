@@ -1,4 +1,4 @@
-import { formatQuantity } from '@memoarchitect/tools/browser';
+import { formatQuantity } from '@engine/browser';
 import { useModelStore } from '../../store/model-store';
 
 /**

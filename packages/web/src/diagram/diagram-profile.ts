@@ -22,7 +22,7 @@
 // instead of keeping its own copy, so they cannot disagree.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { ViewKind } from '@memoarchitect/tools/browser';
+import type { ViewKind } from '@engine/browser';
 import type { GeneralViewMode } from '../views/templates/general-view';
 
 /**

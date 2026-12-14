@@ -6,7 +6,7 @@
 // screen hands it a request and reads back the result; how it is computed is not the screen's concern.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { computeHierarchicalDSM, type HierarchicalDsmResult } from '../analysis/dsm-hierarchy';
 import type { ProgressState } from '../components/ProgressBar';
 import { elementLabel } from './trace-labels';

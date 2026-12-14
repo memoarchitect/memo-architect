@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
-import { relationshipsOfType } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
+import { relationshipsOfType } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 

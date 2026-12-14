@@ -6,7 +6,7 @@
 // a read view's "+ <kind>" both go through here; the dialogs are the caller's.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { KindDefinitionDTO, MemoElement } from '@memoarchitect/tools/browser';
+import type { KindDefinitionDTO, MemoElement } from '@engine/browser';
 import { awaitSavedElement } from '../../store/await-element';
 import { useModelStore } from '../../store/model-store';
 import { childKinds, declaredNameFor } from './table-authoring';

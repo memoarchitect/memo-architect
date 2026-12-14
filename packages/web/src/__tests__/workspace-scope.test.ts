@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship, WorkspaceMembershipDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship, WorkspaceMembershipDTO } from '@engine/browser';
 import { explorerTaxonomy } from '../components/ExplorerPanel';
 import { guideWorkspaceName, idsInWorkspace, scopeModel, validationForWorkspace, workspaceOptions } from '../lib/workspace-scope';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import type { HierarchicalDsmResult } from '../../analysis/dsm-hierarchy';
 import {
     DEFAULT_TRACE_VIEW, EMPTY_AXIS, TRACE_MAX_CELLS, applyLineFilter, axisFromQuery, axisToQuery, builtMatrix, keepMatrix, loadDisplay,

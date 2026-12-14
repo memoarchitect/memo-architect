@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { docxToBlob } from '@memoarchitect/tools/browser';
+import { docxToBlob } from '@engine/browser';
 import { renderDhfDocumentHtml } from '../document-renderer';
 import { htmlToDhfDocument } from '../html-to-ir';
 

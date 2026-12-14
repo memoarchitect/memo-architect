@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO, Violation } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO, Violation } from '@engine/browser';
 import { createAndLinkFor } from '../OpenItemFix';
 
 // Phase 13: an open item whose rule asks for a relation offers to create what its other end accepts, and link it.

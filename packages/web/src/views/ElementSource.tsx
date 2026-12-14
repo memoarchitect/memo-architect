@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useRef, useState } from 'react';
-import type { ElementSourceResultMessage, MemoElement } from '@memoarchitect/tools/browser';
+import type { ElementSourceResultMessage, MemoElement } from '@engine/browser';
 import { requestElementSource, saveElementSource, sendOpenFile } from '../store/ws-client';
 import { WritePreviewBlock } from '../components/WritePreviewBlock';
 import type { PreviewAnswer } from '../lib/write-preview';

@@ -12,7 +12,10 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 
 ### Changed
 
-- The project commands (`init`, `import`, `export`, `dhf`, `rules`, `new`, `mcp`, `upgrade` and the rest) live in Architect (`src/commands/project/`), over MEMO Tools' engine; MEMO Tools no longer names Architect. Every command keeps its name, options and help. Messages that come from MEMO Tools' engine (a stale lock, a missing project, choosing a compiler) name the command without the program now. Architect supplies the `memo-architect mcp` entry that `init`, `mcp init` and Settings › Jupyter and AI tools write for AI coding tools.
+- The project commands (`init`, `import`, `export`, `dhf`, `rules`, `new`, `mcp`, `upgrade` and the rest) live in Architect (`src/commands/project/`), and so does the engine they and the workbench run on (`src/engine/`): the workbench's server and protocol, authoring, import and export, packaging, calculation evaluation, the design history file and its documents, plugins, the AI tools and the MCP server. MEMO Tools compiles and validates, and Architect builds on it. Every command keeps its name, options and help. The messages that came from MEMO Tools no longer name a program: a lock is updated with "the lock command", a missing project is scaffolded by "the `init` command", and a document's unrendered diagram reads "open the project in the workbench to view".
+- `memo-architect evaluate`, `memo-architect pack` and `memo-architect publish` replace `memo evaluate`, `memo pack` and `memo publish`, with the same options. `memo-architect publish` and `memo-architect import kpar` name `memo-architect pack` in their help.
+- `memo-architect validate` is `memo validate` with the same options; its `--standards` counts the clauses the project's documents cite (their front matter, or their template's) beside the model's `ConformsTo` claims. `memo validate --standards` now counts only the model's claims, so a clause only a document cites shows as unclaimed there. Every report Architect shows (`memo-architect export dhf`, a document's `memo-standards` block, the device DHF) counts both, as before.
+- `check:budgets`, the gate on the server's runtime budgets, runs here (`scripts/runtime-budgets.mjs`).
 
 ## 0.26.2
 

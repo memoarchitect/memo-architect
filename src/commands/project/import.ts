@@ -16,15 +16,15 @@ import chalk from 'chalk';
 import {
     findConfigFile, parseElementsCsv, parseRelationshipsCsv, generateFile,
     generateElementTemplate, generateRelationshipTemplate, computeImportDiff, formatDiffSummary,
-} from '@memoarchitect/tools';
-import { loadAndResolveConfig } from '@memoarchitect/tools';
-import { ontologyViewFrom } from '@memoarchitect/tools';
-import { loadProjectModel, loadProjectOntology } from '@memoarchitect/tools';
+} from '../../engine/index.js';
+import { loadAndResolveConfig } from '../../engine/index.js';
+import { ontologyViewFrom } from '../../engine/index.js';
+import { loadProjectModel, loadProjectOntology } from '../../engine/index.js';
 import { mkdirSync } from 'node:fs';
 import {
     SOURCE_FORMATS, prepareSourceImport,
     type SourceFormat, type SourceImportContext,
-} from '@memoarchitect/tools';
+} from '../../engine/index.js';
 
 
 /**

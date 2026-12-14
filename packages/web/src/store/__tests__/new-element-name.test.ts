@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 
 const sendElementCreate = vi.fn(() => Promise.resolve({ success: true }));
 

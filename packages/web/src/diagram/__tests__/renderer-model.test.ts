@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { rendererModel, retainRendererModel } from '../renderer-model';
 const model = (hash = 'semantic'): MemoModelDTO => ({ elements: {}, relationships: [], errors: [], sourceHashes: { 'model/views.sysml': hash } });
 describe('native renderer ownership across settled layout publications', () => {

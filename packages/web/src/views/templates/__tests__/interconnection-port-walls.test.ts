@@ -10,7 +10,7 @@
 // direction.
 
 import { describe, it, expect } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import {
     computeInterconnectionLayout, INTERCONNECTION_PORT_SIZE,
     type PortInfo, type PortSide,

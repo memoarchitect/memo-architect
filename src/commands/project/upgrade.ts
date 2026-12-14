@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import chalk from 'chalk';
-import { findConfigFile } from '@memoarchitect/tools';
+import { findConfigFile } from '../../engine/index.js';
 
 const SCOPE = '@memoarchitect';
 const PACKAGES = ['architect', 'tools', 'ontology'] as const;

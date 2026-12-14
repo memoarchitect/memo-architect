@@ -7,7 +7,7 @@
 // a filter on the explorer and a tag on each kind's folder. The registry already gives a project's own
 // subtypes their supertype's extension, so `PumpEdgePublisher` counts as ROS 2.
 
-import type { KindDefinitionDTO, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { KindDefinitionDTO, MemoModelDTO } from '@engine/browser';
 
 export interface ModelExtension {
     name: string;

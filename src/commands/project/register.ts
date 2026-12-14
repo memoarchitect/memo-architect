@@ -3,15 +3,15 @@
 // MEMO Tools' own program (`memo`) compiles and validates. Everything else a
 // person does with a project (creating one, authoring, packaging, exporting,
 // the AI helpers, the regulatory workbench) is a memo-architect command,
-// registered here. The engine each command calls is MEMO Tools'.
+// registered here, over Architect's engine (src/engine).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Command, Option } from 'commander';
 import {
     applyToolchainCliOptions, defaultRegistry, importKpar, initializeProject, inspectKpar, offerNpmInstall,
-    setCommandLineToolchain, toolchainOverridesFromCliOptions, warnOnPinMismatch,
+    projectDocumentClaims, registerValidateCommand, setCommandLineToolchain, toolchainOverridesFromCliOptions, warnOnPinMismatch,
     type DiagramRenderer,
-} from '@memoarchitect/tools';
+} from '../../engine/index.js';
 import { exportJsonCommand, exportDotCommand } from './export.js';
 import {
     exportDhfCommand,
@@ -63,6 +63,9 @@ import { convertCommand } from './convert.js';
 import { migrateLayoutCommand } from './migrate-layout.js';
 import { idsRebaseCommand } from './ids-rebase.js';
 import { anatomyGenerateCommand } from './anatomy.js';
+import { evaluateCommand } from '../../engine/commands/evaluate.js';
+import { packCommand } from '../../engine/commands/pack.js';
+import { sysandPublishCommand } from '../../engine/commands/sysand-publish.js';
 
 /** What the program adds to the project commands: the browser that draws and prints documents. */
 export interface ProjectCommandHooks {
@@ -326,7 +329,7 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
 
     importCmd
         .command('kpar')
-        .description('Add a KPAR archive (as `memo pack` writes) to the project as a library, under .memo/libraries/kpar; --inspect only reads it')
+        .description('Add a KPAR archive (as `memo-architect pack` writes) to the project as a library, under .memo/libraries/kpar; --inspect only reads it')
         .argument('<archive>', 'KPAR archive path')
         .option('-C, --project <dir>', 'Model directory', '.')
         .option('--inspect', 'Print the archive\'s name, version, checksum and files, and import nothing')
@@ -716,8 +719,38 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         });
 
 
+    // ─── memo-architect validate, evaluate, pack, publish ─────────────────────────
 
+    // MEMO Tools' validate, with the clauses the project's documents claim counted in `--standards`.
+    registerValidateCommand(program, { documentClauses: projectDocumentClaims });
 
+    withToolchainOptions(
+        program
+            .command('evaluate')
+            .description('Evaluate the project\'s calculations (the roll-ups of time, cost and success) and score its trade studies')
+            .argument('[dir]', 'Model directory', '.')
+            .option('--format <format>', 'Output format: text, json', 'text'),
+    ).action(async (dir: string, opts: Record<string, unknown>) => {
+        await evaluateCommand(dir, opts);
+    });
+
+    withToolchainOptions(
+        program
+            .command('pack')
+            .description('Package the model or package you are in, with toolchain.packager: a KPAR (sysand) or MEMO\'s own bundle (internal)')
+            .option('-o, --output <file>', 'Output file (default: <name>-<version>.kpar for sysand, <name>.memo-bundle otherwise)'),
+    ).action(async (options: Record<string, unknown>) => {
+        await packCommand({ ...options, output: options.output as string | undefined });
+    });
+
+    withToolchainOptions(
+        program
+            .command('publish')
+            .description('Dry run of publishing the package or model you are in: stages what `memo-architect pack` stages and reports the artifact; writes and uploads nothing')
+            .option('-p, --package <name>', 'Check that this is the package named (by name or directory)'),
+    ).action(async (options: Record<string, unknown>) => {
+        await sysandPublishCommand({ ...options, dryRun: true });
+    });
 
     // Every command registered here takes the `--toolchain.*` flags, and the running
     // command's flags apply to whatever settings it loads (model/config-loader.ts).

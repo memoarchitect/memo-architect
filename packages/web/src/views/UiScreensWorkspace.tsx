@@ -1,7 +1,7 @@
 import { awaitSavedElement } from '../store/await-element';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { alertDialog, askConfirm, askText } from '../components/AppDialogs';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { requestScreenCaptureUpload } from '../store/ws-client';
 import { ScreenLayoutView } from './ScreenLayoutView';
@@ -19,7 +19,7 @@ import { TypeFilterSelect } from '../components/TypeFilterSelect';
 import { MemoBrandMark } from '../components/MemoBrandMark';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { groupParentPath, siblingGroups, waitForPackage } from '../lib/element-package';
-import { relationshipsOfType } from '@memoarchitect/tools/browser';
+import { relationshipsOfType } from '@engine/browser';
 import { ExplorerShell, NewButton } from '../components/ExplorerShell';
 import { usePlaceName } from '../navigation/place-name';
 

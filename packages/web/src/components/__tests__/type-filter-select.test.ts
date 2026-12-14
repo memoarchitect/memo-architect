@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { filterOptions, type TypeFilterOption } from '../TypeFilterSelect';
 import { elementFilterOptions } from '../element-options';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 
 // ─── Axis picking ───────────────────────────────────────────────────────────
 //

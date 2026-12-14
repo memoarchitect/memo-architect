@@ -6,13 +6,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { resolve } from 'node:path';
-import { findProjectRoot, loadProjectSettings, modelToDTO } from '@memoarchitect/tools';
-import { ownProjectFiles } from '@memoarchitect/tools';
-import { withToolchainOverrides } from '@memoarchitect/tools';
-import { defaultRegistry } from '@memoarchitect/tools';
-import { loadProjectModel } from '@memoarchitect/tools';
-import { interfacesBetween } from '@memoarchitect/tools';
-import type { KindRegistry } from '@memoarchitect/tools';
+import { findProjectRoot, loadProjectSettings, modelToDTO } from '../../engine/index.js';
+import { ownProjectFiles } from '../../engine/index.js';
+import { withToolchainOverrides } from '../../engine/index.js';
+import { defaultRegistry } from '../../engine/index.js';
+import { loadProjectModel } from '../../engine/index.js';
+import { interfacesBetween } from '../../engine/index.js';
+import type { KindRegistry } from '../../engine/index.js';
 
 export interface InterfacesOptions {
     kind?: string;

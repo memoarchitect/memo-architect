@@ -5,7 +5,7 @@
 // either end. So the declared directions decide, and the drag only settles the
 // case they leave open.
 
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 
 /**
  * The two ports of a connector in the order it is written: from the port that sends to the port that receives,

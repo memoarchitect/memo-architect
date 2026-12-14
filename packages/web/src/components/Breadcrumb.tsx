@@ -1,6 +1,6 @@
 import { elementRef } from '../lib/trace-labels';
 import { useModelStore, getDiagram } from '../store/model-store';
-import type { ViewKind } from '@memoarchitect/tools/browser';
+import type { ViewKind } from '@engine/browser';
 import { viewNaming } from '../constants';
 import { useNavigate } from 'react-router-dom';
 import { placeOf } from '../navigation/nav-sections';

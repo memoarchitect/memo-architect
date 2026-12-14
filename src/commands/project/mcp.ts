@@ -10,8 +10,8 @@
 
 import { resolve } from 'node:path';
 import chalk from 'chalk';
-import { findConfigFile, findProjectRoot } from '@memoarchitect/tools';
-import { AI_CLIENTS, connectAiClient, startMcpServer, type AiClientServer } from '@memoarchitect/tools/mcp';
+import { findConfigFile, findProjectRoot } from '../../engine/index.js';
+import { AI_CLIENTS, connectAiClient, startMcpServer, type AiClientServer } from '../../engine/mcp/index.js';
 
 /**
  * How an AI coding tool starts this server. npx resolves the project's own installed Architect first,

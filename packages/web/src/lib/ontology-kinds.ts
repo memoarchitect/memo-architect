@@ -8,7 +8,7 @@
 // What it needs from the outside is narrow and passed in: the registry's kinds, the element counts, and a
 // fallback for a registry that does not say where a kind comes from. Nothing here knows a kind by name.
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import type { TypeFilterOption } from '../components/TypeFilterSelect';
 import { kindsUnder, type KindParents } from '../analysis/kind-hierarchy';
 

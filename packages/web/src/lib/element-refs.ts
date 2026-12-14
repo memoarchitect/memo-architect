@@ -6,7 +6,7 @@
 // crossing between them, one on save and one on load.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 
 /** The short id to save for an element, or the id itself when the element has none (or is not loaded). */
 export function savedRef(model: MemoModelDTO | null | undefined, id: string): string {

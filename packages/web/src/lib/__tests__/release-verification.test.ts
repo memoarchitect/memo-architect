@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { inferVerification } from '../release-verification';
 
 const el = (id: string, kind: string) => ({ id, name: id, kind, layer: 'x', construct: 'part', file: 'f', attributes: {} });

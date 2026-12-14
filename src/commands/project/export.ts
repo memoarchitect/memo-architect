@@ -11,7 +11,7 @@ import chalk from 'chalk';
 import {
     findProjectRoot, loadModelForExport, modelExportDocument, modelToDTO,
     type ArchLayerDTO, type ModelForExport,
-} from '@memoarchitect/tools';
+} from '../../engine/index.js';
 
 /** The project the working directory is in, loaded for export; a project that does not load exports nothing. */
 async function resolveForExport(cwd: string, options: Record<string, unknown> = {}): Promise<ModelForExport> {

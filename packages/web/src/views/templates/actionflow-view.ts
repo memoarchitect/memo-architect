@@ -8,8 +8,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
-import type { ActivityNodeType, DiagramLayout, MemoElement, MemoModelDTO, MemoRelationship, OntologyRegistriesDTO } from '@memoarchitect/tools/browser';
-import { activityNodeType, carriedItem, isControlNode } from '@memoarchitect/tools/browser';
+import type { ActivityNodeType, DiagramLayout, MemoElement, MemoModelDTO, MemoRelationship, OntologyRegistriesDTO } from '@engine/browser';
+import { activityNodeType, carriedItem, isControlNode } from '@engine/browser';
 
 import { EDGE, FONT } from '../../styles/tokens';
 import { elk, type LayoutResult } from '../layout';
@@ -17,7 +17,7 @@ import { savedBoxes } from './layout-rules';
 import type { ActionFlowNodeData } from '../ActionFlowNode';
 import { CONTROL_IN, CONTROL_OUT } from '../ActionFlowNode';
 import { COMPOSITION_REL_TYPES, definitionIndex, resolveDefinition } from './composition-tree';
-import { relationshipsOfType, variantOverlay } from '@memoarchitect/tools/browser';
+import { relationshipsOfType, variantOverlay } from '@engine/browser';
 import * as elementColors from '../../lib/element-colors';
 
 /**

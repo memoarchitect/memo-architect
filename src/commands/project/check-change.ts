@@ -8,12 +8,12 @@
 
 import { resolve } from 'node:path';
 import chalk from 'chalk';
-import { findProjectRoot, loadProjectSettings } from '@memoarchitect/tools';
-import { loadProjectModel, projectConstraints } from '@memoarchitect/tools';
-import { validateProjectModel } from '@memoarchitect/tools';
-import { loadMethodologyDescriptor } from '@memoarchitect/tools';
-import { computeChangeImpact, type ImpactReport } from '@memoarchitect/tools';
-import type { Violation } from '@memoarchitect/tools';
+import { findProjectRoot, loadProjectSettings } from '../../engine/index.js';
+import { loadProjectModel, projectConstraints } from '../../engine/index.js';
+import { validateProject } from '../../engine/index.js';
+import { loadMethodologyDescriptor } from '../../engine/index.js';
+import { computeChangeImpact, type ImpactReport } from '../../engine/index.js';
+import type { Violation } from '../../engine/index.js';
 
 export const FAIL_ON = ['breaking', 'errors', 'warnings', 'release'] as const;
 export type FailOn = typeof FAIL_ON[number];
@@ -51,13 +51,13 @@ export async function runChangeCheck(projectRoot: string, base: string, failOn: 
     }
     const descriptor = await loadMethodologyDescriptor(projectRoot, head.resolution, head.api);
     const packages = (descriptor.effective?.chain ?? []).map(m => m.packageQualifiedName).filter((p): p is string => !!p);
-    const headFindings = (await validateProjectModel(projectRoot, head)).validation.violations;
+    const headFindings = (await validateProject(projectRoot, head)).validation.violations;
     let baseFindings: Violation[] = [];
     const impact = await computeChangeImpact({
         projectRoot, target: base,
         head: { model: head.model, registries: head.registries, api: head.api, constraints: projectConstraints(head), packages },
         build: { config: { toolchain: config.toolchain } },
-        withBase: async (baseProject, projectDir) => { baseFindings = (await validateProjectModel(projectDir, baseProject)).validation.violations; },
+        withBase: async (baseProject, projectDir) => { baseFindings = (await validateProject(projectDir, baseProject)).validation.violations; },
     });
     const before = new Set(baseFindings.map(key));
     const after = new Set(headFindings.map(key));

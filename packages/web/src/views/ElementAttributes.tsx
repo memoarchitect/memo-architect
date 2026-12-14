@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { kindAttributes, type MemoElement, type MemoModelDTO, type OfferedAttribute, type Violation } from '@memoarchitect/tools/browser';
+import { kindAttributes, type MemoElement, type MemoModelDTO, type OfferedAttribute, type Violation } from '@engine/browser';
 import { AttributeField } from '../components/element-profile/AttributeField';
 import { WritePreviewBlock } from '../components/WritePreviewBlock';
 import { previewElementUpdate, type PreviewAnswer } from '../lib/write-preview';

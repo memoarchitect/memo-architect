@@ -20,7 +20,7 @@ import type { InterfaceOption, PortChoice } from '../../lib/layer-read-view';
 import { declareInPart } from './declare-in-part';
 import { declaredNameFor } from './table-authoring';
 import { awaitSavedElement } from '../../store/await-element';
-import { definitionNameFor, relationshipsOfType, type MemoElement, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { definitionNameFor, relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
 
 /** A project definition to type by: one the model has, by id, or a new one named here. */
 export type DefinitionChoice = { id: string } | { newLabel: string };

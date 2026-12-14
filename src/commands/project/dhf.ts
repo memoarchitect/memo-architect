@@ -4,12 +4,12 @@
 // Replaces the M58 stub with Phase 13 implementation.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { computeWorkspaceMembership, selectWorkspace, type WorkspaceScope } from '@memoarchitect/tools';
-import type { MemoModelDTO } from '@memoarchitect/tools';
-import { narrowModel } from '@memoarchitect/tools';
-import { compileDeviceDhf } from '@memoarchitect/tools';
-import { documentModelView, viewerModel } from '@memoarchitect/tools';
-import type { BuilderRegistries } from '@memoarchitect/tools';
+import { computeWorkspaceMembership, selectWorkspace, type WorkspaceScope } from '../../engine/index.js';
+import type { MemoModelDTO } from '../../engine/index.js';
+import { narrowModel } from '../../engine/index.js';
+import { compileDeviceDhf } from '../../engine/index.js';
+import { documentModelView, viewerModel } from '../../engine/index.js';
+import type { BuilderRegistries } from '../../engine/index.js';
 import { resolve, dirname } from 'node:path';
 import { writeFileSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import chalk from 'chalk';
@@ -20,15 +20,15 @@ import {
     loadLatestSnapshot, diffSnapshots, generateRedlineDocument, createQueryContext,
     loadDhfConfigV2, isDhfConfigV2, resolveManifestDocuments, compileMarkdownDocument,
     compileMarkdownContent, markdownToDhfDocument, DiagramPictures, attachImageData, type DiagramRenderer,
-} from '@memoarchitect/tools';
+} from '../../engine/index.js';
 import { readFileSync } from 'node:fs';
-import { loadDhfDocs, loadDhfSettings } from '@memoarchitect/tools';
-import { buildStandardsReport } from '@memoarchitect/tools';
-import type { DhfExportFormat, DhfDocument, MemoModel, MEMOConfig, DhfConfig } from '@memoarchitect/tools';
-import type { ValidationResult, CompletenessReport } from '@memoarchitect/tools';
-import { loadAndResolveConfig } from '@memoarchitect/tools';
-import { loadProjectModel } from '@memoarchitect/tools';
-import { validateProjectModel } from '@memoarchitect/tools';
+import { loadDhfDocs, loadDhfSettings } from '../../engine/index.js';
+import { projectStandardsReport } from '../../engine/index.js';
+import type { DhfExportFormat, DhfDocument, MemoModel, MEMOConfig, DhfConfig } from '../../engine/index.js';
+import type { ValidationResult, CompletenessReport } from '../../engine/index.js';
+import { loadAndResolveConfig } from '../../engine/index.js';
+import { loadProjectModel } from '../../engine/index.js';
+import { validateProject } from '../../engine/index.js';
 
 // ─── Shared: find SysML files ────────────────────────────────────────────────
 
@@ -73,7 +73,7 @@ async function loadModel(workspaceName?: string): Promise<LoadedModel> {
         workspace = selection.scope;
         console.log(chalk.gray(`Workspace: ${workspace.name} (${workspace.scope}), ${workspace.subjects.size} elements`));
     }
-    const { validation } = await validateProjectModel(dirname(configPath), project, { workspace });
+    const { validation } = await validateProject(dirname(configPath), project, { workspace });
     const completeness = computeCompleteness(
         workspace ? narrowModel(model, new Map([...model.elements].filter(([id]) => workspace!.subjects.has(id)))) : model,
         validation);
@@ -82,7 +82,7 @@ async function loadModel(workspaceName?: string): Promise<LoadedModel> {
     // in an exported document is the same computation `memo validate --standards`
     // prints. It cannot be derived from the model here: an unclaimed clause is
     // not in the model, which is exactly what makes it worth reporting.
-    const standardsReport = buildStandardsReport({ model, registries: ontologyRegistries, projectRoot: cwd });
+    const standardsReport = projectStandardsReport({ model, registries: ontologyRegistries, projectRoot: cwd });
     const queryCtx = createQueryContext(model, validation, completeness, config, standardsReport, workspace);
     // The model as the Architect reads it, with its views, the ontology's kinds and the workspaces: what a diagram
     // reference and an interfaces section render from, so the exported document says what the preview says. Built

@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
-import type { MemoElement, MemoModelDTO, Violation } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, Violation } from '@engine/browser';
 
 const sendElementUpdate = vi.fn();
 vi.mock('../../store/ws-client', () => ({ sendElementUpdate: (...args: unknown[]) => sendElementUpdate(...args) }));

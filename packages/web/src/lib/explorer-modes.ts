@@ -16,7 +16,7 @@
 // a system on its own.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, WorkspaceMembershipDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, WorkspaceMembershipDTO } from '@engine/browser';
 
 export type ExplorerMode = 'layer' | 'system' | 'definitionUsage' | 'package' | 'navigator';
 

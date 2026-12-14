@@ -10,7 +10,7 @@
 // so are the parts designed elsewhere: those typed by a definition from a dependency package.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { functionalDisplayIds, indexKinds, kindConformsTo, relationshipsOfType, type DiagramDTO, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { functionalDisplayIds, indexKinds, kindConformsTo, relationshipsOfType, type DiagramDTO, type MemoModelDTO } from '@engine/browser';
 import type { GuideResult, GuideStepStatus } from './guide-view';
 import { regulatedDevices, type DeviceRow } from './devices-view';
 import { idsInWorkspace, workspaceOptions, workspaceTree, type WorkspaceNode } from './workspace-scope';

@@ -1,4 +1,4 @@
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 
 /**
  * An element's attributes as a page lists them. A conjugated port's type reads `~Type`, as its declaration writes it:

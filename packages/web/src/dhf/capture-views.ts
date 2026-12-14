@@ -7,13 +7,13 @@
 
 import { Suspense, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { captureSvgDataUrl, rasterize } from '../diagram/export-diagram';
 import { settled } from '../diagram/headless-render';
 import { useModelStore } from '../store/model-store';
 import type { DrawnView } from './html-to-ir';
-import { resolveDiagramRef } from '@memoarchitect/tools/browser';
+import { resolveDiagramRef } from '@engine/browser';
 
 const HOST_WIDTH = 1400;
 const HOST_HEIGHT = 900;

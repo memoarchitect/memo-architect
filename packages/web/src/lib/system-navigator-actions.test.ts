@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { actionDrillSource, childrenOf, definitionSubtree, drillPath, enterLevel } from './system-navigator';
 
 const el = (id: string, patch: Partial<MemoElement> = {}): MemoElement => ({

@@ -4,7 +4,7 @@
 // which side has to change for it, and who that is today. A change that could not be judged is listed and counted
 // like any other. Nothing here decides a verdict.
 
-import type { ContractChange, ContractReport, ContractVerdict } from '@memoarchitect/tools/browser';
+import type { ContractChange, ContractReport, ContractVerdict } from '@engine/browser';
 import { COLOR, FONT } from '../styles/tokens';
 
 const VERDICT: Record<ContractVerdict, { label: string; color: string }> = {

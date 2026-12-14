@@ -10,9 +10,9 @@
 //   - Markdown  → the raw document source
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { DhfLogoImage, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { DhfLogoImage, MemoModelDTO } from '@engine/browser';
 import type { DhfDoc, DhfSettings } from '../store/model-store';
-import { docxToBlob, resolveDiagramRef } from '@memoarchitect/tools/browser';
+import { docxToBlob, resolveDiagramRef } from '@engine/browser';
 import { captureViews } from './capture-views';
 import { htmlToDhfDocument } from './html-to-ir';
 import { EMBED_MARKER_RE, parseEmbedSpec, renderDhfDocumentHtml } from './document-renderer';

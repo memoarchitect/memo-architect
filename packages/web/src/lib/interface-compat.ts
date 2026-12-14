@@ -9,7 +9,7 @@
 //
 // A part that owns no port says nothing either way, so it is never ruled out; the page says it has no ports.
 
-import { portFamiliesByOwner, portFamily, portFamilyByKind, typedPortFamilies, type InterfaceBetween, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { portFamiliesByOwner, portFamily, portFamilyByKind, typedPortFamilies, type InterfaceBetween, type MemoModelDTO } from '@engine/browser';
 
 /** For each part, the port families of the ports it owns, nested parts' ports included (memo-tools reads them). */
 export const portFamiliesByPart = portFamiliesByOwner;

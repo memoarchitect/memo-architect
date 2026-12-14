@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { elementIdentitiesCommand, elementWriteCommand } from '../element.js';
-import { compilerConfigured, EXAMPLES, examplesPresent } from './helpers/examples.js';
+import { compilerConfigured, EXAMPLES, examplesPresent } from '@memoarchitect/tools/testing';
 
 const EXAMPLE = join(EXAMPLES, 'temperature-alarm');
 

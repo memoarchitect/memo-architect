@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createRoot } from 'react-dom/client';
 import { act } from 'react';
 import { buildTree, RecursiveTree, type TreeNode } from '../ExplorerPanel';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 
 function model(packages: number, perPackage: number): MemoElement[] {
     const elements: MemoElement[] = [];

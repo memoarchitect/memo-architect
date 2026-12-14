@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { InterfaceParts } from '@memoarchitect/tools/browser';
+import type { InterfaceParts } from '@engine/browser';
 import { GROUP_OVER, defaultLayer, keysToReveal, pathOf, pickerTree, searchParts, type PickerNode } from '../interface-picker';
 import type { WorkspaceNode } from '../workspace-scope';
 

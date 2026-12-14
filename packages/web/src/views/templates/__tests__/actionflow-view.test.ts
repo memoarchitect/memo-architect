@@ -1,7 +1,7 @@
 // ─── Action Flow template tests (KK-4 structure logic) ──────────────────────
 
 import { describe, it, expect } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import {
     collectActionFlowActions, collectNestedActionFlowActions,
     actionPortNames, parameterOfHandle, assignLanes, UNALLOCATED_LANE, UNSTAGED_LANE,

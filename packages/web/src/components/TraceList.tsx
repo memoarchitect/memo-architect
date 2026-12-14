@@ -4,7 +4,7 @@
 // only when it scrolls into view, so a long list stays light.
 
 import { useMemo, useState } from 'react';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { elementIdTitle } from '../lib/trace-labels';
 import type { TraceLinks } from '../lib/trace-axis';
 import { NO_TABLE_FILTER, filterTraceRows, linkedKinds, type TraceTableFilter } from '../lib/trace-table';

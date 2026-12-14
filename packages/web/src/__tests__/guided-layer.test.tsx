@@ -4,7 +4,7 @@ import { act } from 'react-dom/test-utils';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useDiagramDisplayModel } from '../diagram/display-scope';
 import { GuidedLayer } from '../views/GuidedLayer';

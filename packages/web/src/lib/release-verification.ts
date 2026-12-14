@@ -7,7 +7,7 @@
 // A requirement no case verifies is reported, because that is the gap a release
 // record would otherwise hide.
 
-import { relationshipsOfType, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { relationshipsOfType, type MemoModelDTO } from '@engine/browser';
 import { idsInWorkspace } from './workspace-scope';
 
 export interface InferredVerification {

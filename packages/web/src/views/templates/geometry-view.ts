@@ -13,8 +13,8 @@
 // resolved by the properties panel, the same as for any other part.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
-import { relationshipsOfType } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
+import { relationshipsOfType } from '@engine/browser';
 
 /** A rectangle in frame coordinates: 0..1 of the capture, origin top-left. */
 export interface Rect {

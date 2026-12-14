@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { operationalConforms, operationalWorkLevel, type MemoModelDTO, type OperationalWorkLevel } from '@memoarchitect/tools/browser';
+import { operationalConforms, operationalWorkLevel, type MemoModelDTO, type OperationalWorkLevel } from '@engine/browser';
 import { ControlIcon } from '../components/TraceControls';
 import { COLOR } from '../styles/tokens';
 import { ElementChip } from '../components/ElementChip';

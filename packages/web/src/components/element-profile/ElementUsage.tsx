@@ -6,7 +6,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { relationshipsOfType, whereUsed, type DefinitionVersion, type MemoElement, type UsedElement, type UsedLink } from '@memoarchitect/tools/browser';
+import { relationshipsOfType, whereUsed, type DefinitionVersion, type MemoElement, type UsedElement, type UsedLink } from '@engine/browser';
 import { requestDefinitionHistory } from '../../store/ws-client';
 import { useModelStore } from '../../store/model-store';
 import { COLOR, FONT } from '../../styles/tokens';

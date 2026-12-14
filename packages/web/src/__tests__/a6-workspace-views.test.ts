@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO, WorkspaceMembershipDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, WorkspaceMembershipDTO } from '@engine/browser';
 import { allocationFilter, nextAllocationFilter, partitionsOf, sharedIds } from '../lib/explorer-modes';
 import { childrenOf, definitionSubtree, drillTarget, navigatorRoots } from '../lib/system-navigator';
 

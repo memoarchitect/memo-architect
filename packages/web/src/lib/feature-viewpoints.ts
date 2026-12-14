@@ -15,7 +15,7 @@
 // prose), the analysis written on it, the views it shows, and what realizes and selects it.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { indexKinds, kindConformsTo, relationshipsOfType, type DiagramDTO, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, relationshipsOfType, type DiagramDTO, type MemoModelDTO } from '@engine/browser';
 import { FEATURE_KIND } from './variability-view';
 
 export interface FeatureViewpoint {

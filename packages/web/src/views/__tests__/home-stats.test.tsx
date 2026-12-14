@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
-import type { HealthHistory, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { HealthHistory, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../../store/model-store';
 import { DASHBOARD_WIDGETS } from '../Dashboard';
 

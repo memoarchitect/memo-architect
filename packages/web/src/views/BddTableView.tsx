@@ -13,7 +13,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useCallback, useMemo, useState } from 'react';
-import { relationshipsOfType, type MemoElement, type MemoModelDTO, type RelationshipDefinitionDTO, type RelationshipDirection } from '@memoarchitect/tools/browser';
+import { relationshipsOfType, type MemoElement, type MemoModelDTO, type RelationshipDefinitionDTO, type RelationshipDirection } from '@engine/browser';
 import { AddRelationshipDialog } from '../components/AddRelationshipDialog';
 import { awaitModelAfter, awaitSavedElement } from '../store/await-element';
 import { requestRelationshipUpdate } from '../store/ws-client';

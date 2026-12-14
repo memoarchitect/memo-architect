@@ -12,7 +12,7 @@ import {
     findRelationshipDefinition, isAuthorableRelationship, legalRelationshipTypes,
     type LegalRelationshipOption, type MemoElement, type MemoModelDTO, type MemoRelationship,
     type OntologyRegistriesDTO, type RelationshipDirection,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import { elementRef } from './trace-labels';
 import { ontologyKindOf } from './element-presentation';
 

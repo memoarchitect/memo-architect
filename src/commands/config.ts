@@ -11,7 +11,7 @@
 import {
     applyProjectSetting, applyUserSetting, ConfigSettingError, defaultRegistry, loadProjectSettings,
     userLeaf, userSettingReports, userSettingsPath, USER_COMPILER_ENV,
-} from '@memoarchitect/tools';
+} from '../engine/index.js';
 
 export { ConfigSettingError };
 

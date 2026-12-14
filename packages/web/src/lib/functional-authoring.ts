@@ -1,4 +1,4 @@
-import { functionalStructure, functionalFlowSteps, indexKinds, kindConformsTo, type FunctionalWriteContext, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { functionalStructure, functionalFlowSteps, indexKinds, kindConformsTo, type FunctionalWriteContext, type MemoModelDTO } from '@engine/browser';
 import { askText, alertDialog } from '../components/AppDialogs';
 import { useModelStore } from '../store/model-store';
 import { sendElementCreate } from '../store/ws-client';

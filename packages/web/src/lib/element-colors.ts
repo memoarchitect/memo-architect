@@ -9,7 +9,7 @@
 // the view's statement, not a palette.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 
 /** What anything with no colour of its own is drawn in. */

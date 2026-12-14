@@ -7,7 +7,7 @@
 // add category frontmatter to project templates under `dhf/templates/`.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { DhfRepoTemplateInfo } from '@memoarchitect/tools/browser';
+import type { DhfRepoTemplateInfo } from '@engine/browser';
 import { listBuiltInTemplates } from './built-in-templates';
 
 export interface DhfTemplate {

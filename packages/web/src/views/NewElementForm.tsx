@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { findRelationshipDefinition, kindAttributes, usageNameFor, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { findRelationshipDefinition, kindAttributes, usageNameFor, type MemoModelDTO } from '@engine/browser';
 import { buildOwnershipTest } from './templates/composition-tree';
 import { awaitSavedElement } from '../store/await-element';
 import { useModelStore } from '../store/model-store';

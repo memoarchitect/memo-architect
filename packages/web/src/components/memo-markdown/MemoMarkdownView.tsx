@@ -15,7 +15,7 @@
 
 import { Fragment, useMemo, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { EMBED_MARKER_RE, parseEmbedSpec } from '../../dhf/document-renderer';
 import { LiveDiagramEmbed } from './LiveDiagramEmbed';
 import { Shelf } from '../ui/Shelf';

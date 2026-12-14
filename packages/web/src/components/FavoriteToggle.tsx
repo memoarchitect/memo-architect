@@ -1,4 +1,4 @@
-import type { FavoriteDTO } from '@memoarchitect/tools/browser';
+import type { FavoriteDTO } from '@engine/browser';
 import { sameFavorite, useModelStore } from '../store/model-store';
 
 /** Whether this is one of the person's favorites. */

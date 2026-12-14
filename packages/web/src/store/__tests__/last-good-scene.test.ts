@@ -8,7 +8,7 @@
 // operation without a restart.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 
 vi.mock('../ws-client', () => ({
     requestRelationshipCreate: vi.fn(),

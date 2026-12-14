@@ -4,7 +4,7 @@
 // two boxes under the pointer. The canvas hands the previous pass's positions back as `previous`.
 
 import { describe, it, expect } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { computeInterconnectionLayout, placeFromPrevious, type PreviousPlacement } from '../interconnection-view';
 import { forgetLayoutAnswers } from '../../../diagram/layout-answers';
 

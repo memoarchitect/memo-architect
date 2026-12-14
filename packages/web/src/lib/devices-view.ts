@@ -5,7 +5,7 @@
 // A device's kind is matched through the kind registry, so a specialization counts.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { indexKinds, kindConformsTo, relationshipsOfType, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, relationshipsOfType, type MemoModelDTO } from '@engine/browser';
 import { idsInWorkspace } from './workspace-scope';
 
 export const DEVICE_KIND = 'RegulatedDevice';

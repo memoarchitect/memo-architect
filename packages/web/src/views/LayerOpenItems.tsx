@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo, useState } from 'react';
-import type { MemoModelDTO, ValidationResult, Violation } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO, ValidationResult, Violation } from '@engine/browser';
 import { layerOpenItems, type LayerRulePlacement } from '../lib/layer-read-view';
 import { OpenItemFix, type FixDestination } from './OpenItemFix';
 import { COLOR, FONT } from '../styles/tokens';

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { layersWithRules, rulesSelectedBy, standardsWithRules } from '@memoarchitect/tools/browser';
+import { layersWithRules, rulesSelectedBy, standardsWithRules } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { methodologySource, writeRulePolicy } from '../store/ws-client';
 import { COLOR, FONT } from '../styles/tokens';

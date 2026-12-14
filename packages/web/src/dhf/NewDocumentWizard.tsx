@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useModelStore } from '../store/model-store';
 import type { DhfDoc } from '../store/model-store';
 import { sendDhfTemplatesList, sendDhfTemplateRead, sendDhfTemplateSave } from '../store/ws-client';
-import type { DhfRepoTemplateInfo } from '@memoarchitect/tools/browser';
+import type { DhfRepoTemplateInfo } from '@engine/browser';
 import {
     DHF_GROUPS, OTHER_GROUP_COLOR,
     buildCategoriesForWizard, groupColorForLabel, prefixFromTitle,

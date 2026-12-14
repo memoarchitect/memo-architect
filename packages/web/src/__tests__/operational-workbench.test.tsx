@@ -3,7 +3,7 @@ import { StrictMode, useContext } from 'react';
 import { act } from 'react-dom/test-utils';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { confirmDialog } from '../components/AppDialogs';
 import { MemoryRouter } from 'react-router-dom';
 import { GuidedContextSetup } from '../views/GuidedContextSetup';

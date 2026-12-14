@@ -16,8 +16,8 @@ import { EXPERIMENTAL_FLAG_DESCRIPTION, resolveFeatureGrants } from '../feature-
 import { registerProjectCommands } from '../commands/project/register.js';
 import {
     applyToolchainCliOptions, defaultRegistry, pinnedTarget, ProjectNamesUserSettingError, toolchainOptionName, ToolchainNotConfiguredError, UnknownProviderError,
-} from '@memoarchitect/tools';
-import { nodeSecurityWarning } from '@memoarchitect/tools';
+} from '../engine/index.js';
+import { nodeSecurityWarning } from '../engine/index.js';
 
 // The version is the package's own, which scripts/sync-version.mjs stamps from VERSION.
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string };

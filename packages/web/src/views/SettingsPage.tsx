@@ -16,7 +16,7 @@ import { WorkspaceSelector } from '../components/WorkspaceSelector';
 import { RulesEditor } from '../components/RulesEditor';
 import { sendAiClientsCheck, sendAiClientsSet, sendOntologySelection } from '../store/ws-client';
 import { jupyterAction, jupyterIsManaged, jupyterStatus, saveJupyterBin, type JupyterReport } from '../analysis/jupyter-client';
-import type { AiClientCheck } from '@memoarchitect/tools/browser';
+import type { AiClientCheck } from '@engine/browser';
 import { modelPlaceholder, ORIGIN_LABEL, useLlmSettingsForm } from './LlmSettings';
 import { EXPLORER_MODES, groupableAttributes } from '../lib/explorer-modes';
 import { experimentalGrantedByCli, FEATURE_FLAGS, isFeatureEnabled } from '../config/feature-flags';

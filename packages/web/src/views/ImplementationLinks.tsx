@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { DisciplineMode } from '../lib/discipline-guides';
-import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { NewElementForm } from './NewElementForm';
 import { PathwayRelationship } from './PathwayRelationship';
 import './pathway-workbench.css';

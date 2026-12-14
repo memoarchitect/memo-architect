@@ -7,9 +7,9 @@
 import { useState, useMemo } from 'react';
 import { useModelStore } from '../store/model-store';
 import { RegulatedDevices } from '../components/RegulatedDevices';
-import type { MemoModelDTO, MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
-import type { ValidationResult, CompletenessReport, Violation } from '@memoarchitect/tools/browser';
-import type { StandardsReport } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO, MemoElement, MemoRelationship } from '@engine/browser';
+import type { ValidationResult, CompletenessReport, Violation } from '@engine/browser';
+import type { StandardsReport } from '@engine/browser';
 
 // ─── Inline document registry (lightweight, no core DHF dep for web) ────────
 

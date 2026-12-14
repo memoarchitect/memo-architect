@@ -1,4 +1,4 @@
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 
 // The server republishes after in-source layout writes settle. The document
 // still receives that fresh DTO; native canvases retain their semantic input

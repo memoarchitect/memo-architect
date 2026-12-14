@@ -23,7 +23,7 @@
 import { useState, useMemo, useRef, useCallback, useDeferredValue, lazy, Suspense } from 'react';
 import { useModelStore } from '../store/model-store';
 import { sendLlmDraft } from '../store/ws-client';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 import { INTERFACES_PREVIEW_LIMIT, renderDhfDocumentHtml } from '../dhf/document-renderer';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';

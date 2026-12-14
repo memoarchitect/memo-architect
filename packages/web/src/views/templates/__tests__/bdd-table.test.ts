@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoRelationship } from '@engine/browser';
 import { buildCompositionTree } from '../composition-tree';
 import { flattenBddRows, allBranchIds, branchIdsToLevel, treeDepth } from '../bdd-table';
 

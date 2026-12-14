@@ -5,8 +5,8 @@
 // so a gap is in the download as it is on the screen. Both files are written with the writers the DSM and the
 // document downloads already use.
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
-import { docxToBlob } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
+import { docxToBlob } from '@engine/browser';
 import { elementIdTitle } from './trace-labels';
 import type { TraceLinks } from './trace-axis';
 

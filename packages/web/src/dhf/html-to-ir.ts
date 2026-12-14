@@ -7,7 +7,7 @@
 // captured from the live canvas) or, when it could not be drawn, a note naming it.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { DhfBlock, DhfCell, DhfDocument, DhfDocumentSection, DhfInline, DhfLogoImage, DhfRow } from '@memoarchitect/tools/browser';
+import type { DhfBlock, DhfCell, DhfDocument, DhfDocumentSection, DhfInline, DhfLogoImage, DhfRow } from '@engine/browser';
 import { parseEmbedSpec } from './document-renderer';
 
 /** A view drawn for the document: its PNG, and the pixel size of that PNG. */

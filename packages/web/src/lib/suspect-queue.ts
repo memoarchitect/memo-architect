@@ -11,7 +11,7 @@
 // narrowed model once hid.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { computeSuspectLinks, type MemoModelDTO, type SuspectLink } from '@memoarchitect/tools/browser';
+import { computeSuspectLinks, type MemoModelDTO, type SuspectLink } from '@engine/browser';
 import { idsInWorkspace } from './workspace-scope';
 
 export interface SuspectRow {

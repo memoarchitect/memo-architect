@@ -6,7 +6,7 @@
 // shown as gone, never dropped quietly, because the person may want to know.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { FavoriteDTO, MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { FavoriteDTO, MemoElement, MemoModelDTO } from '@engine/browser';
 import { elementIdTitle } from './trace-labels';
 
 /** A favorite as the person reads it. */

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { dhfLintCommand } from '../dhf-lint.js';
-import { lintTemplates } from '@memoarchitect/tools';
-import { compilerConfigured, examplesPresent, withExample } from './helpers/examples.js';
+import { lintTemplates } from '../../../engine/index.js';
+import { compilerConfigured, examplesPresent, withExample } from '@memoarchitect/tools/testing';
 
 // ─── The shipped DHF templates agree with the ontology they query ────────────
 //

@@ -10,7 +10,7 @@
 // `model:update` and `diagram:layout` pushes the store receives.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { DiagramDTO } from '@memoarchitect/tools/browser';
+import type { DiagramDTO } from '@engine/browser';
 import { createContext, useContext } from 'react';
 import type { DiagramBadge } from '../views/templates/interconnection-view';
 

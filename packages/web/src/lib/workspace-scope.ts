@@ -14,7 +14,7 @@
 // A relationship is kept when both of its ends are.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { idsInWorkspace, validationForWorkspace, workspaceElementIds, type MemoModelDTO, type WorkspaceMembershipDTO } from '@memoarchitect/tools/browser';
+import { idsInWorkspace, validationForWorkspace, workspaceElementIds, type MemoModelDTO, type WorkspaceMembershipDTO } from '@engine/browser';
 
 /** What a workspace is rooted at: a system, a system of systems, or a virtual system (a boundary around systems). */
 export type WorkspaceScope = 'system' | 'sos' | 'virtual';

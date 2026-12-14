@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { agentIndex, agentModelMarkdown, buildProjectSnapshot, serializeForInlineScript } from '@memoarchitect/tools';
+import { agentIndex, agentModelMarkdown, buildProjectSnapshot, serializeForInlineScript } from '../engine/index.js';
 import { injectFeatureGrants, type FeatureGrants } from '../feature-grants.js';
 
 function architectPackageRoot(): string {

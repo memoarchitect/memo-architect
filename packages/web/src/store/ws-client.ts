@@ -10,16 +10,16 @@ import { LayoutSaveObservation } from '../diagram/layout-save-observation';
 
 import { useModelStore } from './model-store';
 import type { DhfDoc, DhfSettings } from './model-store';
-import { isReadOnlyMessage } from '@memoarchitect/tools/browser';
-import type { DefinitionVersion } from '@memoarchitect/tools/browser';
-import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@memoarchitect/tools/browser';
+import { isReadOnlyMessage } from '@engine/browser';
+import type { DefinitionVersion } from '@engine/browser';
+import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@engine/browser';
 import type {
     RelationshipCreateRequest, RelationshipCreateResultMessage,
     RelationshipDeleteRequest, RelationshipDeleteResultMessage,
     RelationshipUpdateRequest, RelationshipUpdateResultMessage,
     ElementDeleteResultMessage,
-} from '@memoarchitect/tools/browser';
-import type { ChatMessage, ProposedChange, UserPreferencesDTO } from '@memoarchitect/tools/browser';
+} from '@engine/browser';
+import type { ChatMessage, ProposedChange, UserPreferencesDTO } from '@engine/browser';
 
 type ExtendedServerMessage = ServerMessage | {
     type: 'dhf:template:save:result';

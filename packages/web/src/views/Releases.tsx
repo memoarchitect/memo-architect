@@ -10,7 +10,7 @@
 
 import { inferVerification } from '../lib/release-verification';
 import { useMemo, useState } from 'react';
-import { defaultReleaseFile, indexKinds, kindConformsTo, type ModelDiffSummary } from '@memoarchitect/tools/browser';
+import { defaultReleaseFile, indexKinds, kindConformsTo, type ModelDiffSummary } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { requestReleaseCreate, requestReleaseDiff, sendVersionOpen } from '../store/ws-client';
 import { releaseRecords, releasesByItem, type ReleaseRecordRow } from '../lib/releases-view';

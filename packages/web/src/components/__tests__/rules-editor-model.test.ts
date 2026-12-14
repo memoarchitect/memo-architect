@@ -1,7 +1,7 @@
 // ─── The rule editor's logic ─────────────────────────────────────────────────
 
 import { describe, expect, it } from 'vitest';
-import type { ClauseFact } from '@memoarchitect/tools/browser';
+import type { ClauseFact } from '@engine/browser';
 import {
     EMPTY_FORM, clauseLabel, conditionOf, domainCounts, formGaps, ruleRows, ruleState, searchClauses, severityForObligation, suggestTypeName, toPayload, traceStatement,
     type EditorRule, type RuleFormState,

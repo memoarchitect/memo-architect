@@ -1,7 +1,7 @@
 // ─── Legend resolution ───────────────────────────────────────────────────────
 
 import { describe, it, expect } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import { resolveLegend } from '../legend';
 
 const el = (id: string, attributes: Record<string, string> = {}, construct = 'part'): MemoElement => ({

@@ -8,7 +8,7 @@ import { requestGuide } from '../store/ws-client';
 import { nextStep, stepsForRole } from '../lib/guide-view';
 import { useScopedModel, useScopedValidation } from '../store/scoped-model';
 import { LAYER_LABELS } from '../constants';
-import { healthNumbers, healthTrend, type DashboardScope, type HealthNumbers, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { healthNumbers, healthTrend, type DashboardScope, type HealthNumbers, type MemoModelDTO } from '@engine/browser';
 import { DashboardPage } from './DashboardPage';
 import { HOME_DASHBOARD_ID, SCOPE_HINT, dashboardChoices, dashboardFirstLine, listedViewpoints, viewpointsInCategory, viewpointsWithoutCategory, viewFor, viewpointDashboardId } from '../dashboard/dashboards';
 import { AddTile, PageTile, PageTileForm, PageTiles } from '../components/ui/PageTiles';

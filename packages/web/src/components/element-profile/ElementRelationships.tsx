@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     type LegalRelationshipOption, type MemoElement, type MemoModelDTO, type MemoRelationship,
     type RelationshipDirection,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import { useModelStore, getDiagram, getRegistries } from '../../store/model-store';
 import type { PendingRelationship } from '../../store/model-store';
 import { ontologyLabel } from '../../lib/ontology-labels';

@@ -19,7 +19,7 @@ import { confirmDialog } from '../components/AppDialogs';
 import { DocumentExportButton } from '../components/DocumentExportButton';
 import { dashboardToDhfDoc, nextDashboardDocumentId } from '../dhf/dashboard-to-doc';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DashboardScope, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { DashboardScope, MemoModelDTO } from '@engine/browser';
 import { useModelStore, type DhfDoc, type DhfSettings } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { saveDashboard, deleteDashboard, moveDashboard } from '../store/ws-client';

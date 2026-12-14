@@ -30,7 +30,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Panel, ViewportPortal, useInternalNode } from '@xyflow/react';
 import { useSearchParams } from 'react-router-dom';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import {
     autoStep, canStopHere, conditionStates, holdMs, itemsAt, stepConditions, walkFromParam, walkLength, walkStart, walkToParam, waysOn,
     type WalkConditionState, type WalkEdge, type WalkNode, type WalkStop,

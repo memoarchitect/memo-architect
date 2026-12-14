@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { operationalCatalog, operationalConforms, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { operationalCatalog, operationalConforms, type MemoModelDTO } from '@engine/browser';
 import { sendElementCreate } from '../store/ws-client';
 import { sysmlIdentifier } from '../authoring';
 import { useModelStore } from '../store/model-store';

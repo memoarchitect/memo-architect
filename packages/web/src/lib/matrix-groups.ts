@@ -4,7 +4,7 @@
 // the clusters the dependencies themselves form. This turns each declaration
 // into the element ids it holds, among the elements on the axis.
 
-import type { MatrixGroupDTO } from '@memoarchitect/tools/browser';
+import type { MatrixGroupDTO } from '@engine/browser';
 import type { DsmNamedGroup } from '../analysis/dsm-hierarchy';
 
 interface Edge { sourceId: string; targetId: string }

@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo, useState } from 'react';
-import type { DashboardScope } from '@memoarchitect/tools/browser';
+import type { DashboardScope } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useCreateDashboard } from '../store/create-dashboard';
 import {

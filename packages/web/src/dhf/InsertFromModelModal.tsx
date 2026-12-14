@@ -21,7 +21,7 @@ import {
     type DiagramInclude,
     type InterfacesSection,
     type MemoModelDTO,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 
 type PickerTab = 'diagram' | 'interface';
 type DiagramPreset = 'diagram-only' | 'diagram-caption' | 'diagram-both' | 'description-only' | 'diagram-full';

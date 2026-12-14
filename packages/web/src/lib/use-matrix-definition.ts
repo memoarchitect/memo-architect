@@ -13,7 +13,7 @@
 //   save       — writes the draft into the definition's own declaration.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DiagramDTO } from '@memoarchitect/tools/browser';
+import type { DiagramDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { scopeModel } from './workspace-scope';
 import { evaluateAxis, limitFor, type AxisEvaluation } from './axis-evaluation';

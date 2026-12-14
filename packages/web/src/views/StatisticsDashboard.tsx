@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel, useScopedValidation } from '../store/scoped-model';
 import { LAYER_LABELS, LAYER_ORDER } from '../constants';
-import type { MemoModelDTO, MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO, MemoElement } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 

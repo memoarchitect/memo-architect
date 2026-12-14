@@ -5,7 +5,7 @@
 // only sorts what the method allows into the system's own targets and the rest.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { findRelationshipDefinition, indexKinds, kindConformsTo, legalRelationshipTypes, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { findRelationshipDefinition, indexKinds, kindConformsTo, legalRelationshipTypes, type MemoModelDTO } from '@engine/browser';
 
 type Element = MemoModelDTO['elements'][string];
 

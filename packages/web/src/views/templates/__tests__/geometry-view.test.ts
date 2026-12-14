@@ -3,7 +3,7 @@ import {
     computeScreenLayout, readBounds, toFrame, isOverlay, captureForScreen,
     captureForSelectionContext,
 } from '../geometry-view';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 
 // ─── Fixture: the ui-screen-regions example, reduced ─────────────────────────
 //

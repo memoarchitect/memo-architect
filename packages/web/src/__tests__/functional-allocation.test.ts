@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { allocationSummary, allocationTargets } from '../lib/functional-allocation';
 
 const element = (id: string, kind: string, extra: Record<string, unknown> = {}) =>

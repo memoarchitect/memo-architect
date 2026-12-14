@@ -1,5 +1,5 @@
 import type { Node, Edge } from '@xyflow/react';
-import type { DiagramLayout } from '@memoarchitect/tools/browser';
+import type { DiagramLayout } from '@engine/browser';
 import { legalPortSlot } from './ibd-port-constraints';
 import type { PortInfo, PortSide } from '../views/templates/interconnection-view';
 

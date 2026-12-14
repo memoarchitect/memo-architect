@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DiagramLayout } from '@memoarchitect/tools/browser';
+import type { DiagramLayout } from '@engine/browser';
 import { withIbdRouting, mergeRenderedLayout, ibdRouting } from '../ibd-routing';
 import { LayoutSaveObservation } from '../layout-save-observation';
 

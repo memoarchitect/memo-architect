@@ -13,7 +13,7 @@
 
 import {
     interfacesQueryBlock, parseInterfacesDirective, type InterfacesSection, portTypesPhrase, type DashboardDTO, type InterfacesQuery, type MemoModelDTO,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import type { DhfDoc } from '../store/model-store';
 
 export type { InterfacesQuery };

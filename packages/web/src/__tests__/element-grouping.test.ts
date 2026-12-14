@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO, ViewpointDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, ViewpointDTO } from '@engine/browser';
 import { declarationPath, groupParentPath, siblingGroups } from '../lib/element-package';
 import { groupUiChildren } from '../views/UiScreensWorkspace';
 import { buildViewpointTree } from '../components/ExplorerPanel';

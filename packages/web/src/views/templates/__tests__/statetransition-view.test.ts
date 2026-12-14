@@ -1,7 +1,7 @@
 // ─── State Transition template tests (KK-5 structure logic) ─────────────────
 
 import { describe, it, expect } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import {
     classifyStateTransitionElements, resolveTransitions, transitionLabel,
     isTransitionElement, isStateElement,

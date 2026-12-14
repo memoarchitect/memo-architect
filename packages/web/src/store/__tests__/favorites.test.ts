@@ -3,7 +3,7 @@
 // choices have arrived, or the first navigation after loading would wipe them.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 
 const sendUserPreferencesSave = vi.fn();
 vi.mock('../ws-client', () => ({ sendUserPreferencesSave }));

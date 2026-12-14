@@ -15,7 +15,7 @@ import {
     type MemoElement,
     type OntologyRegistriesDTO,
     type RelationshipDirection,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import { REL_COLORS } from '../constants';
 import { FONT } from '../styles/tokens';
 import { ontologyLabel } from '../lib/ontology-labels';

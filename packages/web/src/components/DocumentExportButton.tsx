@@ -4,7 +4,7 @@
 // PDF (the print dialog), HTML and the markdown source, each drawn from the model as it is now.
 
 import { useState } from 'react';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import type { DhfDoc, DhfSettings } from '../store/model-store';
 import { exportDocumentWord, exportDocumentPdf, exportDocumentHtml, exportDocumentMarkdown } from '../dhf/document-export';
 import { alertDialog } from './AppDialogs';

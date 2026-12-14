@@ -7,7 +7,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { diagramUrl } from '../router';
 import { actionMembers, useCaseMembers } from '../lib/operational-presentation';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { canonicalFunctionId, functionalCatalog, functionalFlowsInScope, functionalFlowSteps, includedUseCases, operationalCatalog, operationalChildren, operationalConforms, operationalTree, operationalWorkLevel, workflowCases, wouldIncludeCycle, type MemoModelDTO, type OperationalWriteContext, type OperationalWorkLevel } from '@memoarchitect/tools/browser';
+import { canonicalFunctionId, functionalCatalog, functionalFlowsInScope, functionalFlowSteps, includedUseCases, operationalCatalog, operationalChildren, operationalConforms, operationalTree, operationalWorkLevel, workflowCases, wouldIncludeCycle, type MemoModelDTO, type OperationalWriteContext, type OperationalWorkLevel } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { operationalHome, writeOperational } from '../lib/operational-authoring';
 import { diagramTypeFor, kindsOfLayer, type GuideLayer } from '../lib/pathways';

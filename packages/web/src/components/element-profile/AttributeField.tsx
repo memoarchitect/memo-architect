@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo } from 'react';
-import { enumLiteralOf, enumLiteralValue, type KindAttributeDTO, type MemoModelDTO, type UnitTableDTO } from '@memoarchitect/tools/browser';
+import { enumLiteralOf, enumLiteralValue, type KindAttributeDTO, type MemoModelDTO, type UnitTableDTO } from '@engine/browser';
 import { COLOR, FONT } from '../../styles/tokens';
 
 const QUANTITY = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*\[([^\]]+)\]\s*$/;

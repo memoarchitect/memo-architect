@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { interfacesDocument, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { interfacesDocument, type MemoModelDTO } from '@engine/browser';
 import {
     defaultInterfacesTitle, documentSystemFor, interfaceDocumentContent, interfaceDocuments, interfacesQueryIn, nextInterfaceDocumentId,
     savedInterfaces, sameQuery, INTERFACE_GROUP, INTERFACE_TEMPLATE,

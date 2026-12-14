@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
     loadViewLayouts, savedNodeIdResolver, portKeyCodec, serializeForInlineScript,
     type DiagramImage, type DiagramRenderer,
-} from '@memoarchitect/tools';
+} from '../engine/index.js';
 import { chromium, type Browser } from 'playwright-core';
 
 /** The function `diagram/headless-render.ts` installs in the page; this program has no DOM types. */

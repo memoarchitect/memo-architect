@@ -4,7 +4,7 @@
 // reference the import authored (a Matrix user need `REQ-156`, a requirement `SPEC-1059`), else the short id. It is
 // the same one the explorer shows, so the same element is never two things on two screens.
 
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 
 /** The Matrix reference a failure mode was imported from (`RISK-738`), kept in its source reference. */
 const matrixRef = (element: { attributes?: Record<string, unknown> }): string | undefined => {

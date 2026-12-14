@@ -2,7 +2,7 @@
 // dashboards share (docs/design/frontend-architecture.md). It writes the file and opens the new page.
 
 import { useState } from 'react';
-import type { DashboardScope } from '@memoarchitect/tools/browser';
+import type { DashboardScope } from '@engine/browser';
 import { dashboardIdFromTitle, newDashboardMarkdown, uniqueDashboardId, viewFor } from '../dashboard/dashboards';
 import { useModelStore } from './model-store';
 import { saveDashboard } from './ws-client';

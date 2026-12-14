@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { functionTrees, functionalFlowSteps, indexKinds, kindConformsTo, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { functionTrees, functionalFlowSteps, indexKinds, kindConformsTo, type MemoModelDTO } from '@engine/browser';
 import { readableId, type AllocationSummary } from '../lib/functional-allocation';
 import type { FunctionRow } from './FunctionalAllocation';
 import './pathway-workbench.css';

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { MemoModelDTO, InterfaceBetween } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO, InterfaceBetween } from '@engine/browser';
 import { crossFamilyInterfaces, interfaceCompatibility, portFamiliesByPart } from '../interface-compat';
 
 const el = (id: string, construct: string, kind: string, owner?: string) =>

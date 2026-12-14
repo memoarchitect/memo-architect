@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { currentStep, diagramTypeFor, elementsOfKinds, layerViews, type GuideLayer } from '../lib/pathways';
 import type { GuideStepStatus } from '../lib/guide-view';
 

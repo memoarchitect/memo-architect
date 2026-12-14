@@ -17,25 +17,25 @@ import type {
     SourceCoherenceMessage,
     EditConflictMessage,
     PackageMutationResultMessage,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import { elementIdOf, savedRef } from '../lib/element-refs';
-import type { ValidationResult, CompletenessReport, HealthHistory, LlmSettingsStatus, UserToolchainStatus, QueuedProposal, AiClientStatus, DashboardDTO, DashboardScope, ClauseFact, FavoriteDTO, UserPreferencesDTO } from '@memoarchitect/tools/browser';
+import type { ValidationResult, CompletenessReport, HealthHistory, LlmSettingsStatus, UserToolchainStatus, QueuedProposal, AiClientStatus, DashboardDTO, DashboardScope, ClauseFact, FavoriteDTO, UserPreferencesDTO } from '@engine/browser';
 import type {
     OntologyRegistriesDTO,
     RelationshipCreateRequest,
     RelationshipDefinitionDTO,
     RelationshipDiagnostic,
     RelationshipDirection,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import { FEATURE_FLAGS, setUserFeatures } from '../config/feature-flags';
-import { affectingFiles, changeAffects, definitionNameFor, findRelationshipDefinition, usageNameFor, type RelationshipEndScopes } from '@memoarchitect/tools/browser';
+import { affectingFiles, changeAffects, definitionNameFor, findRelationshipDefinition, usageNameFor, type RelationshipEndScopes } from '@engine/browser';
 import {
     sendElementUpdate, sendElementCreate, sendDiagramCreate, sendDiagramUpdate, sendDiagramDelete,
     requestRelationshipCreate, requestRelationshipDelete, requestElementDelete, sendPackageMutation,
     sendUserPreferencesSave, sendProjectPreferencesSave, requestDiagramCreate, requestDiagramUpdate,
 } from './ws-client';
 import type { OntologyPackageInfo, OntologySaveResult, OrphanedElement } from '../types/ontology';
-import type { ViewpointDTO, PinnedInfo, MatrixDefinitionDTO } from '@memoarchitect/tools/browser';
+import type { ViewpointDTO, PinnedInfo, MatrixDefinitionDTO } from '@engine/browser';
 
 const USER_VPS_KEY = 'memo:userViewpoints';
 const ACTIVE_VIEW_KEY = 'memo:activeView';
@@ -302,7 +302,7 @@ export interface ModelState {
      */
     sourceCoherence: SourceCoherenceMessage['payload'] | null;
     editConflict: EditConflictMessage['payload'] | null;
-    methodology: import('@memoarchitect/tools/browser').MethodologyDescriptor | null;
+    methodology: import('@engine/browser').MethodologyDescriptor | null;
     /**
      * The effective rule set: identity, disposition, severity, policy chain.
      *
@@ -438,7 +438,7 @@ export interface ModelState {
     setEditConflict: (conflict: EditConflictMessage['payload'] | null) => void;
     /** Record which source files the server just rebuilt from. */
     applySourceChange: (change: Omit<SourceChange, 'seq'>) => void;
-    setMethodology: (m: import('@memoarchitect/tools/browser').MethodologyDescriptor | null) => void;
+    setMethodology: (m: import('@engine/browser').MethodologyDescriptor | null) => void;
     /** The kinds the rules refuse at each end of a relation; an authoring surface leaves them out. */
     relationshipEndScopes?: RelationshipEndScopes;
     setEffectiveRules: (rules: any[], diagnostics: any[], clauses?: ClauseFact[], projectFiles?: string[], endScopes?: RelationshipEndScopes) => void;

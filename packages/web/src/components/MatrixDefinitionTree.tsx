@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo, useState } from 'react';
-import type { DiagramDTO, MatrixDefinitionDTO } from '@memoarchitect/tools/browser';
+import type { DiagramDTO, MatrixDefinitionDTO } from '@engine/browser';
 import { MATRIX_VIEW_DEFINITIONS, groupBySystem, type MatrixScreen } from '../lib/matrix-views';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';

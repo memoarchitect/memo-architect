@@ -7,7 +7,7 @@
 // Interconnection view derives its hierarchy from its own selection.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { KindDefinitionDTO, MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { KindDefinitionDTO, MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 
 /**
  * Relationship types that express whole→part composition.

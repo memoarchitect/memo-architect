@@ -14,7 +14,7 @@
 // Design: plans/memo-custom-dashboards.md.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { DashboardDTO, DashboardScope, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { DashboardDTO, DashboardScope, MemoModelDTO } from '@engine/browser';
 import { viewpointDashboardId, viewpointDashboardMarkdown } from './viewpoint-dashboard';
 import { sectionKey } from '../components/memo-markdown/sections';
 

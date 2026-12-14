@@ -10,7 +10,7 @@
 
 import { createContext, memo, useContext, useState } from 'react';
 import { Handle, Position, useStore, type NodeProps } from '@xyflow/react';
-import { formatQuantity, type MemoElement, type ActionParameter } from '@memoarchitect/tools/browser';
+import { formatQuantity, type MemoElement, type ActionParameter } from '@engine/browser';
 import { SHADOW, RADIUS, FONT } from '../styles/tokens';
 import { useModelStore } from '../store/model-store';
 

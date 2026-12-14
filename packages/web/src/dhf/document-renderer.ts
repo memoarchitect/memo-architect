@@ -28,14 +28,14 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { columnCell, columnLabel, parseColumns } from './query-columns';
-import { interfacesDocument, interfacesLayout, parseInterfacesDirective, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { interfacesDocument, interfacesLayout, parseInterfacesDirective, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 import { effectiveProductName, resolveDocumentSystem } from './document-chrome';
 import { extractFrontmatterScalar } from './template-utils';
 import {
     diagramDrawsPicture, diagramEmbedFromDirective, diagramTextMarkdown, parseDiagramQuery, resolveDiagramRef, splitDirectiveOptions,
     type DiagramEmbed, type DiagramEmbedReading,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 
 export interface RenderOptions {
     /** Replace {{toc}} with a generated table of contents (export) instead of a placeholder (preview) */

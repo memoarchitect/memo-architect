@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import type { pathwayRelationship } from '../lib/pathway-relationship';
 
 export interface LinkCoverageRow {

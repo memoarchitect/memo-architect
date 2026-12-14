@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useCallback } from 'react';
-import type { LlmSettingsStatus, LlmSettingsOrigin } from '@memoarchitect/tools/browser';
+import type { LlmSettingsStatus, LlmSettingsOrigin } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { sendLlmSettingsSave } from '../store/ws-client';
 

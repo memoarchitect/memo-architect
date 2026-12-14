@@ -6,7 +6,7 @@
 // remember it is called DriveActuator.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { kindsUnder, type KindParents } from '../analysis/kind-hierarchy';
 import type { AxisScope } from './AxisScopeSelect';
 import type { TypeFilterOption } from './TypeFilterSelect';

@@ -1,4 +1,4 @@
-import type { DiagramLayout } from '@memoarchitect/tools/browser';
+import type { DiagramLayout } from '@engine/browser';
 
 /**
  * React Flow stores a child node in its parent's coordinate system. Context

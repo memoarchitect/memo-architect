@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo } from 'react';
-import { functionalDisplayIds, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { functionalDisplayIds, type MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { idsInWorkspace, scopeModel } from '../lib/workspace-scope';
 import { rendererModel } from './renderer-model';

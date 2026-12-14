@@ -61,6 +61,6 @@ according to your project process rather than creating a false trace.
 ## External portability checks
 
 The compiler's own diagnostics (stage 1) are the portability check: a model
-that compiles under OpenSysML or SysIDE is standard SysML v2. `memo pack` can
+that compiles under OpenSysML or SysIDE is standard SysML v2. `memo-architect pack` can
 delegate packaging to SysAnd and produce a KPAR archive. These checks complement
 MEMO's rules; they do not replace them.

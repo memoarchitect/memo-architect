@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { filterScreenGroups, groupScreensBySoftware, screenSystemOptions, UNCATEGORIZED_SYSTEM } from '../ui-screen-groups';
 
 const el = (id: string, kind: string, name = id): MemoElement => ({

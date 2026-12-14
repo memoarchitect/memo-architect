@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship, OntologyRegistriesDTO, RelationshipDefinitionDTO, RelationshipEndScopes } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship, OntologyRegistriesDTO, RelationshipDefinitionDTO, RelationshipEndScopes } from '@engine/browser';
 import { buildFlowTableTree } from '../bdd-table';
 import {
     childKindOptions, declaredNameFor, defaultPlacement, linkCategory, placementWrites, linksByRow, rowLinkCategories, rowMayHold, targetMayHold, viewInsertionPoint,

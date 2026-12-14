@@ -6,7 +6,7 @@ import {
     resolveDocumentChrome,
 } from '../document-chrome';
 import type { DhfDoc, DhfSettings } from '../../store/model-store';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 
 const makeSettings = (over: Partial<DhfSettings> = {}): DhfSettings => ({
     company: 'Acme Medical',

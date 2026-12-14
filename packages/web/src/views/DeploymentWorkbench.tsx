@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LinkCoverageTable, type LinkCoverageRow } from './LinkCoverage';
-import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO, type RelationshipDirection } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO, type RelationshipDirection } from '@engine/browser';
 import type { DisciplineMode } from '../lib/discipline-guides';
 import { pathwayRelationship } from '../lib/pathway-relationship';
 import { PathwayRelationship } from './PathwayRelationship';

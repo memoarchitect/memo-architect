@@ -21,7 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { legalRelationshipTypes } from '@memoarchitect/tools/browser';
+import { legalRelationshipTypes } from '@engine/browser';
 import { getRegistries, useModelStore } from '../store/model-store';
 import {
     collectNodeIds,

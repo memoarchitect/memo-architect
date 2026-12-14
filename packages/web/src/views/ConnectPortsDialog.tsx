@@ -7,7 +7,7 @@
 // in the relationship picker, except a port the user asked to create.
 
 import { useMemo, useState } from 'react';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import { COLOR, FONT } from '../styles/tokens';
 
 /** One end of the connection: an existing port, or the name of a port to declare on the part. */

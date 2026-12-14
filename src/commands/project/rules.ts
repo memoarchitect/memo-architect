@@ -11,7 +11,7 @@ import {
     bulkDecisions, checkNewRule, checkRulePolicy, commitSource, dryRunRule, insertRule, insertRulePolicy,
     loadRulesContext, renderRulePolicy, resolveClauseReference, resolveStandardReference, rulesSelectedBy,
     selectedOutlineSource, tailoringRecord, type NewRuleRequest, type RulePolicyRequest,
-} from '@memoarchitect/tools';
+} from '../../engine/index.js';
 
 const RULE_OBLIGATIONS = ['required', 'recommended', 'bestPractice'];
 

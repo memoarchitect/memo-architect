@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import { nextUiAssetId, nextUiElementId, screenForLayout, usageIdentifier } from '../UiScreensWorkspace';
 
 const element = (id: string, shortId?: string): MemoElement => ({

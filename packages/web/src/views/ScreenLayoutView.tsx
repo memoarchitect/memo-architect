@@ -15,7 +15,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo, useState, useCallback, useEffect, useRef, type CSSProperties } from 'react';
-import type { DiagramDTO, MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { DiagramDTO, MemoElement, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { FONT } from '../styles/tokens';
 import {

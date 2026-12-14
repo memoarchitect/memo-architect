@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildViewPackageTree, partitionViewsByViewpoint, sortViewpointsByOntologyLayer } from '../ExplorerPanel';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 
 // ─── Views organised by viewpoint ───────────────────────────────────────────
 //

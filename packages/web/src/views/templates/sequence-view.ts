@@ -11,11 +11,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { EDGE, FONT } from '../../styles/tokens';
 import type { LayoutResult } from '../layout';
 import { COMPOSITION_REL_TYPES } from './composition-tree';
-import { relationshipsOfType } from '@memoarchitect/tools/browser';
+import { relationshipsOfType } from '@engine/browser';
 
 // ─── Structure derivation ────────────────────────────────────────────────────
 

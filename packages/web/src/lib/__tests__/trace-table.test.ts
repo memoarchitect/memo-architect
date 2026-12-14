@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { NO_TABLE_FILTER, filterTraceRows, isFiltering, linkedKinds } from '../trace-table';
 import type { TraceLinks } from '../trace-axis';
 

@@ -12,7 +12,7 @@ import { useScopedModel } from '../store/scoped-model';
 import { FONT, COLOR } from '../styles/tokens';
 import { elementUrl } from '../router';
 import { buildPackageTree, countIn, type PackageNode } from '../lib/package-tree';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 

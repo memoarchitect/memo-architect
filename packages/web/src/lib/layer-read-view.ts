@@ -12,7 +12,7 @@
 import {
     functionalLinks, indexKinds, isAuthorableRelationship, kindConformsTo, legalRelationshipTypes, notationFor, type RelationshipDefinitionDTO, relationshipSpecificity, relationshipsOfType, ruleStatus, toModelType, whereUsed,
     type KindDefinitionDTO, type MemoElement, type MemoModelDTO, type RuleResult, type RuleStatus, type ValidationResult, type Violation,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import { definitionIndex, resolveDefinition } from '../views/templates/composition-tree';
 import { ontologyLabel, typeLabel } from './ontology-labels';
 import { CHANGE_MARKS, type ChangeMark, type DiagramBadge } from '../views/templates/interconnection-view';

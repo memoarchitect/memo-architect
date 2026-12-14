@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo, useState } from 'react';
-import { relationshipsOfType } from '@memoarchitect/tools/browser';
+import { relationshipsOfType } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { requestRelationshipCreate, requestRelationshipDelete } from '../store/ws-client';
 import { variabilityView } from '../lib/variability-view';

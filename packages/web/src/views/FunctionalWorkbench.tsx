@@ -5,7 +5,7 @@ import { elementColor } from '../lib/element-colors';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { ExplorerTextModeButton, explorerTextClass, useExplorerTextMode } from '../components/ExplorerTextMode';
 import { lazy, Suspense, useEffect, useMemo, useState, useRef, type CSSProperties, type FormEvent } from 'react';
-import { canonicalFunctionId, exchangeItemDefinitions, functionTrees, functionalCatalog, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalScopes, functionalStructure, realizingFunctions, operationalWorkLevel, indexKinds, kindConformsTo, type MemoModelDTO, type FunctionalStepInput } from '@memoarchitect/tools/browser';
+import { canonicalFunctionId, exchangeItemDefinitions, functionTrees, functionalCatalog, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalScopes, functionalStructure, realizingFunctions, operationalWorkLevel, indexKinds, kindConformsTo, type MemoModelDTO, type FunctionalStepInput } from '@engine/browser';
 import type { GuideLayer } from '../lib/pathways';
 import { kindsOfLayer, diagramTypeFor, taskPageId } from '../lib/pathways';
 import { useModelStore } from '../store/model-store';

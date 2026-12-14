@@ -12,12 +12,12 @@ import {
     findConfigFile, computeCompleteness, createQueryContext, getDocumentType,
     getAllDocumentIds, compileDocument, loadDhfConfig, getPlugin, resolveLLMConfig,
     createProvider, draftDocument,
-} from '@memoarchitect/tools';
-import type { DhfExportFormat, MemoModel, MEMOConfig, DhfConfig } from '@memoarchitect/tools';
-import type { ValidationResult, CompletenessReport } from '@memoarchitect/tools';
-import { loadAndResolveConfig } from '@memoarchitect/tools';
-import { loadProjectModel } from '@memoarchitect/tools';
-import { validateProjectModel } from '@memoarchitect/tools';
+} from '../../engine/index.js';
+import type { DhfExportFormat, MemoModel, MEMOConfig, DhfConfig } from '../../engine/index.js';
+import type { ValidationResult, CompletenessReport } from '../../engine/index.js';
+import { loadAndResolveConfig } from '../../engine/index.js';
+import { loadProjectModel } from '../../engine/index.js';
+import { validateProject } from '../../engine/index.js';
 
 
 export interface DhfDraftCommandOptions {
@@ -61,7 +61,7 @@ export async function dhfDraftCommand(options: DhfDraftCommandOptions): Promise<
     const config = loadAndResolveConfig(configPath);
     const project = await loadProjectModel({ projectRoot: dirname(configPath), config });
     const { model, registries: ontologyRegistries } = project;
-    const { validation } = await validateProjectModel(dirname(configPath), project);
+    const { validation } = await validateProject(dirname(configPath), project);
     const completeness = computeCompleteness(model, validation);
     const ctx = createQueryContext(model, validation, completeness, config);
     const dhfConfig = loadDhfConfig(cwd);

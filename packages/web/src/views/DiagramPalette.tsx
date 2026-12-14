@@ -7,7 +7,7 @@ import { useDiagramDisplayModel } from '../diagram/display-scope';
 // selection and canvas highlight.
 
 import { createContext, useContext, useMemo, useState } from 'react';
-import { indexKinds, kindConformsTo, type MemoElement } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, type MemoElement } from '@engine/browser';
 import { getRegistries, useModelStore } from '../store/model-store';
 import { usageConstruct } from '../authoring';
 

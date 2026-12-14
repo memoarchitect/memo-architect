@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Background, Controls, ReactFlow, useReactFlow, type Edge, type Node } from '@xyflow/react';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import type { DiagramEmbed } from '../diagram/diagram-embed-context';
 import { ContextBoundaryNode, ContextExternalNode, ContextSystemNode } from './ContextNodes';
 import { DiagramViewControls } from './DiagramViewControls';

@@ -12,9 +12,9 @@ import { resolve, dirname } from 'node:path';
 import chalk from 'chalk';
 import {
     findConfigFile, resolveLLMConfig, createProvider, generateSysml, ontologyViewFrom,
-} from '@memoarchitect/tools';
-import { loadAndResolveConfig } from '@memoarchitect/tools';
-import { loadProjectOntology } from '@memoarchitect/tools';
+} from '../../engine/index.js';
+import { loadAndResolveConfig } from '../../engine/index.js';
+import { loadProjectOntology } from '../../engine/index.js';
 
 export interface GenerateCommandOptions {
     output?: string;

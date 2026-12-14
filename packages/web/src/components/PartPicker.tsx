@@ -12,7 +12,7 @@
 // is chosen, and why one cannot be, are the caller's.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { portTypeList, portTypesOfPart, type InterfaceParts, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { portTypeList, portTypesOfPart, type InterfaceParts, type MemoModelDTO } from '@engine/browser';
 import { SearchField, Segmented } from './ui/Controls';
 import { TypeFilterSelect, type TypeFilterOption } from './TypeFilterSelect';
 import { ExplorerTreeRow } from './ExplorerTreeRow';

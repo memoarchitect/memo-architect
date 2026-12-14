@@ -19,7 +19,7 @@
 // declares. That keeps the matrix honest when the ontology changes underneath.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 
 // ─── Tree ────────────────────────────────────────────────────────────────────
 

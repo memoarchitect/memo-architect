@@ -24,8 +24,8 @@ import {
     findConfigFile,
     findMemoManifests,
     installContentPackage,
-} from '@memoarchitect/tools';
-import { detectInstallMode, readLockFile, type InstallMode } from '@memoarchitect/tools';
+} from '../../engine/index.js';
+import { detectInstallMode, readLockFile, type InstallMode } from '../../engine/index.js';
 
 
 /** Read package name from a memo.package.yaml in a directory */

@@ -18,7 +18,7 @@ import {
     RubberBandHandler, SelectionHandler, getDefaultPlugins,
     type Cell, type CellStyle,
 } from '@maxgraph/core';
-import type { DiagramLayout, MemoElement } from '@memoarchitect/tools/browser';
+import type { DiagramLayout, MemoElement } from '@engine/browser';
 import { useModelStore, getDiagram, getRegistries } from '../../../store/model-store';
 import { sendDiagramLayoutUpdate } from '../../../store/ws-client';
 import { RelationshipPicker, type RelationshipChoice } from '../../../views/RelationshipPicker';

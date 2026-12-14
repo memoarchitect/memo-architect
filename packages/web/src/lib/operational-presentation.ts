@@ -1,4 +1,4 @@
-import { includedUseCases, operationalChildren, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { includedUseCases, operationalChildren, type MemoModelDTO } from '@engine/browser';
 
 /** Only the selected goal's include closure and explicitly bound actor/subject context. */
 export function useCaseMembers(model: MemoModelDTO, ids: string | readonly string[]): string[] {

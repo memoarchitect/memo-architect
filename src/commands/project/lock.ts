@@ -5,10 +5,10 @@
 
 import { dirname } from 'node:path';
 import chalk from 'chalk';
-import { findConfigFile } from '@memoarchitect/tools';
-import { createLockFile, lockableDependencies } from '@memoarchitect/tools';
-import { loadProjectOntology } from '@memoarchitect/tools';
-import { loadProjectSettings } from '@memoarchitect/tools';
+import { findConfigFile } from '../../engine/index.js';
+import { createLockFile, lockableDependencies } from '../../engine/index.js';
+import { loadProjectOntology } from '../../engine/index.js';
+import { loadProjectSettings } from '../../engine/index.js';
 
 export async function lockCommand(): Promise<void> {
     const cwd = process.cwd();

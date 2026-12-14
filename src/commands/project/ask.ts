@@ -12,10 +12,10 @@ import chalk from 'chalk';
 import {
     findConfigFile, computeCompleteness, createQueryContext, resolveLLMConfig,
     createProvider, askModel,
-} from '@memoarchitect/tools';
-import { loadAndResolveConfig } from '@memoarchitect/tools';
-import { loadProjectModel } from '@memoarchitect/tools';
-import { validateProjectModel } from '@memoarchitect/tools';
+} from '../../engine/index.js';
+import { loadAndResolveConfig } from '../../engine/index.js';
+import { loadProjectModel } from '../../engine/index.js';
+import { validateProject } from '../../engine/index.js';
 
 
 export interface AskCommandOptions {
@@ -48,7 +48,7 @@ export async function askCommand(question: string, options: AskCommandOptions): 
     const config = loadAndResolveConfig(configPath);
     const project = await loadProjectModel({ projectRoot: dirname(configPath), config });
     const { model, registries: ontologyRegistries } = project;
-    const { validation } = await validateProjectModel(dirname(configPath), project);
+    const { validation } = await validateProject(dirname(configPath), project);
     const completeness = computeCompleteness(model, validation);
     const ctx = createQueryContext(model, validation, completeness, config);
 

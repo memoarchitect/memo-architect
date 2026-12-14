@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { type MemoElement, type MemoModelDTO, type RelationshipDirection } from '@memoarchitect/tools/browser';
+import { type MemoElement, type MemoModelDTO, type RelationshipDirection } from '@engine/browser';
 import { pathwayRelationship } from '../lib/pathway-relationship';
 import { useModelStore } from '../store/model-store';
 

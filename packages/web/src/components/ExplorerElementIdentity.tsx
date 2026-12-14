@@ -1,4 +1,4 @@
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import { COLOR, FONT } from '../styles/tokens';
 
 /**

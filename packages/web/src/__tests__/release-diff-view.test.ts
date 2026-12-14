@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO, ModelDiffSummary } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO, ModelDiffSummary } from '@engine/browser';
 import { diffForRole } from '../lib/release-diff-view';
 
 // A release's changes, for a role: the kinds the role's viewpoints admit, read from the model's viewpoints

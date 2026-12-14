@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { reusablePort } from '../make-precise';
 
 const servo = { kind: { name: 'p::ServoDrivePort' }, conjugated: false } as never;

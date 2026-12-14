@@ -1,4 +1,4 @@
-import { operationalConforms, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { operationalConforms, type MemoModelDTO } from '@engine/browser';
 
 export function authoredBoundaryContext(model: MemoModelDTO, boundaryId: string) {
     const definitionOf = model.workspaceMembership?.definitionOf ?? {};

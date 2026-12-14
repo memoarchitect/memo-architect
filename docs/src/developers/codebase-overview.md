@@ -1,10 +1,12 @@
 # Codebase Overview
 
-MEMO Architect is the **presentation layer** of the MEMO stack: a React
-workbench plus a thin composition CLI. It renders and navigates the model; all
-model behavior — parsing, validation, operations, the project server — lives
-in `@memoarchitect/tools` so the workbench can never become a second source of
-truth.
+MEMO Architect is everything a person does with a MEMO model: the React
+workbench, the viewer, the project server, authoring, import and export,
+packaging, the design history file and the AI tools, and the `memo-architect`
+command. What a model *is* (compiling it with the selected SysML compiler,
+MEMO's semantic model, the rules and the standards report) lives in
+`@memoarchitect/tools`, so the workbench can never become a second source of
+truth about whether a model is valid.
 
 ## Where Architect sits
 
@@ -25,32 +27,34 @@ Architect pins Tools exactly.
 | `packages/web/src/dhf/`, `analysis/`, `diagram/` | DHF review, analysis, and diagram feature areas |
 | `src/bin/memo-architect.ts` | The `memo-architect` bin entry |
 | `src/commands/` | `dev`, `view`, `open`, `build`, `config` and the other workbench commands |
-| `src/commands/project/` | The project commands (`init`, `import`, `export`, `dhf`, `rules`, `new`, `mcp`, `upgrade`, …): options, wiring and output, over MEMO Tools' engine |
+| `src/commands/project/` | The project commands (`init`, `import`, `export`, `dhf`, `rules`, `new`, `mcp`, `upgrade`, `validate`, `evaluate`, `pack`, `publish`, …): options, wiring and output, over the engine |
+| `src/engine/` | The engine the commands and the workbench run on: the project server and its protocol (`server/`, `protocol/`), authoring, import and export, packaging, `dhf/`, `analysis/`, plugins, `llm/` and `mcp/`. `index.ts` re-exports MEMO Tools beside it; `browser/` is what the web app reads |
 | `dist/` | Prebuilt web assets bundled into the published package |
 | `lib/` | Compiled CLI output |
 
 ## How the runtime fits together
 
-`memo-architect dev` does not implement a server. It calls
-`startProjectServer` from `@memoarchitect/tools` (the same operations the
-`memo` CLI uses) and points it at the web client:
+`memo-architect dev` calls `startProjectServer` (`src/engine/commands/dev.ts`),
+which compiles and validates through MEMO Tools, as `memo` does, and points it
+at the web client:
 
 ![How the runtime fits together](../images/modeling/dev-runtime.svg)
 
-- The server parses and validates the project and pushes model state over a
-  WebSocket protocol whose event schemas live in `@memoarchitect/tools/types`.
+- The server compiles and validates the project and pushes model state over a
+  WebSocket protocol whose messages are `src/engine/protocol/messages.ts`.
 - The frontend derives diagrams and views with the pure functions in
-  `@memoarchitect/tools/browser`.
+  `@engine/browser` (`src/engine/browser/index.ts`), which re-exports
+  `@memoarchitect/tools/browser` beside Architect's own.
 - Edits flow back as operations; the `.sysml` files remain the source of
   truth.
 
 ## The import boundary
 
-The web app imports **only** `@memoarchitect/tools/browser` and
-`@memoarchitect/tools/types` — never the root export, which contains Langium
-and `node:*` code that must not reach the Vite bundle. Keep it that way: if a
-function you need is Node-only, the feature belongs on the server side in
-memo-tools, exposed through the protocol.
+The web app imports **only** `@engine/browser` — never `src/engine/index.ts`
+or the root export of `@memoarchitect/tools`, which contain `node:*` code that
+must not reach the Vite bundle. Keep it that way: if a function you need is
+Node-only, the feature belongs on the server side in `src/engine/`, exposed
+through the protocol.
 
 ## Packaging
 

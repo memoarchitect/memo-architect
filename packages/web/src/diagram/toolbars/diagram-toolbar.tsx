@@ -27,7 +27,7 @@
 import { confirmDialog } from '../../components/AppDialogs';
 import { Fragment, isValidElement, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { Edge as RFEdge } from '@xyflow/react';
-import type { MemoModelDTO, DiagramLayout } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO, DiagramLayout } from '@engine/browser';
 import type { DiagramExportFormat } from '../export-diagram';
 import { LanePicker } from './LanePicker';
 import type { ActionFlowDisplayLevel, ActionFlowLaneGrouping, ActionFlowLaneStyle, ActionFlowNesting } from '../../views/templates/actionflow-view';

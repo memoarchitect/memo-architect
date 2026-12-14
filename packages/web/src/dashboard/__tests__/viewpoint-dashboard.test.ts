@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { viewpointDashboardId, viewpointDashboardMarkdown } from '../viewpoint-dashboard';
 import { builtinDashboards, resolveDashboard } from '../dashboards';
 

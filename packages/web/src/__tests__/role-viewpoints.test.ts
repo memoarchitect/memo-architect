@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ViewpointDTO } from '@memoarchitect/tools/browser';
+import type { ViewpointDTO } from '@engine/browser';
 import { roleLabel, viewpointsVisibleToRole } from '../lib/role-viewpoints';
 
 const vp = (id: string, stakeholders: string[], parentId?: string): ViewpointDTO => ({

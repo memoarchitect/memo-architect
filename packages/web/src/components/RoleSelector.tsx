@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo } from 'react';
-import { viewpointRoles } from '@memoarchitect/tools/browser';
+import { viewpointRoles } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { roleLabel } from '../lib/role-viewpoints';
 

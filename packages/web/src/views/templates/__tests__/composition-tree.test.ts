@@ -1,7 +1,7 @@
 // ─── Composition tree tests (KK-2/KK-3 template structure logic) ────────────
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoRelationship } from '@engine/browser';
 import {
     buildCompositionTree, collectTreeIds, containersBelowDepth, pickCompartmentEntries,
     COMPOSITION_REL_TYPES, validateSingleTree, isPortUsage, portCompartmentEntries,

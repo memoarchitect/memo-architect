@@ -1,7 +1,7 @@
 // The strip above an open matrix: which definition it is, where it lives, and
 // the actions that write it. Shared by the traceability and DSM screens.
 
-import type { DiagramDTO } from '@memoarchitect/tools/browser';
+import type { DiagramDTO } from '@engine/browser';
 import type { Notice } from '../lib/use-matrix-definition';
 import { COLOR, FONT } from '../styles/tokens';
 

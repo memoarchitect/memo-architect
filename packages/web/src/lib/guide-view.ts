@@ -5,7 +5,7 @@
 // Nothing here names a kind or a stage.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { GuideResultMessage } from '@memoarchitect/tools/browser';
+import type { GuideResultMessage } from '@engine/browser';
 
 export type GuideResult = GuideResultMessage['payload'];
 export type GuideStepStatus = GuideResult['steps'][number];

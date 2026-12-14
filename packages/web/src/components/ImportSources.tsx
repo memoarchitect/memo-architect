@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo, useState } from 'react';
-import { listImportSources, type SourceImportResultMessage } from '@memoarchitect/tools/browser';
+import { listImportSources, type SourceImportResultMessage } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { requestSourceImport } from '../store/ws-client';
 import { COLOR, FONT } from '../styles/tokens';

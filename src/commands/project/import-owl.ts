@@ -13,7 +13,7 @@ import {
     importJsonLd,
     owlResultToSysml,
     owlResultToPackage,
-} from '@memoarchitect/tools';
+} from '../../engine/index.js';
 
 /**
  * memo-architect import owl <file> — Import an OWL/Turtle or JSON-LD file.

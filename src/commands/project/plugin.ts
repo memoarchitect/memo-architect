@@ -12,11 +12,11 @@ import chalk from 'chalk';
 import {
     findConfigFile, computeCompleteness, createQueryContext, PluginRegistry,
     loadPlugins, loadPluginConfig, scaffoldPlugin,
-} from '@memoarchitect/tools';
-import type { PluginType, PluginContext, MemoPlugin } from '@memoarchitect/tools';
-import { loadAndResolveConfig } from '@memoarchitect/tools';
-import { loadProjectModel } from '@memoarchitect/tools';
-import { validateProjectModel } from '@memoarchitect/tools';
+} from '../../engine/index.js';
+import type { PluginType, PluginContext, MemoPlugin } from '../../engine/index.js';
+import { loadAndResolveConfig } from '../../engine/index.js';
+import { loadProjectModel } from '../../engine/index.js';
+import { validateProject } from '../../engine/index.js';
 
 
 // ─── memo-architect plugin list ───────────────────────────────────────────────────────
@@ -129,7 +129,7 @@ export async function pluginRunCommand(
     const config = loadAndResolveConfig(configPath);
     const project = await loadProjectModel({ projectRoot: dirname(configPath), config });
     const { model, registries: ontologyRegistries } = project;
-    const { validation } = await validateProjectModel(dirname(configPath), project);
+    const { validation } = await validateProject(dirname(configPath), project);
     const completeness = computeCompleteness(model, validation);
     const query = createQueryContext(model, validation, completeness, config);
 

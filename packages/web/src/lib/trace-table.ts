@@ -4,7 +4,7 @@
 // but one requirement. These are the filters for that, kept apart from drawing so they can be tested and reused:
 // a text search, a coverage test against one kind of linked item, and an order.
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { elementLabel } from './trace-labels';
 import type { TraceLinks } from './trace-axis';
 

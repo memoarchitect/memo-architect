@@ -1,4 +1,4 @@
-import { compatibleRelationshipTargets, type MemoElement, type MemoModelDTO, type RelationshipDirection } from '@memoarchitect/tools/browser';
+import { compatibleRelationshipTargets, type MemoElement, type MemoModelDTO, type RelationshipDirection } from '@engine/browser';
 
 export function pathwayRelationship(model: MemoModelDTO, selected: MemoElement, type: string, direction: RelationshipDirection,
     peerAllowed: (element: MemoElement) => boolean) {

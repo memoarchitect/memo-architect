@@ -9,7 +9,7 @@
 // own: the page runs no rule of its own.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { indexKinds, kindConformsTo, relationshipsOfType, selectRelease, type MemoModelDTO, type ValidationResult } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, relationshipsOfType, selectRelease, type MemoModelDTO, type ValidationResult } from '@engine/browser';
 import { idsInWorkspace } from './workspace-scope';
 import { introducingProject } from './projects-view';
 

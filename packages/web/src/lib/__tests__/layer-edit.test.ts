@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { deletionScope, layerTree, moveTargets, ownedPorts, siblingParts } from '../layer-read-view';
 import { tracesItself } from '../use-trace-link-editing';
 import { renamedId } from '../../views/templates/rename-element';

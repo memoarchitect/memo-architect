@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { changesWhatUsagesInherit, definitionUseSummary, definitionUsers } from '../definition-change';
 
 const el = (id: string, fields: Partial<MemoElement> = {}): MemoElement =>

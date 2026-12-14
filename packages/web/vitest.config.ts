@@ -13,6 +13,9 @@ export default defineConfig({
     // The built-in DHF templates are `?raw` imports from the ontology package. When the
     // ontology is a link to a checkout beside this repository, its real path is outside the
     // workspace root, and Vite serves only allowed paths.
+    resolve: {
+        alias: { '@engine': fileURLToPath(new URL('../../src/engine', import.meta.url)) },
+    },
     server: {
         fs: {
             allow: [

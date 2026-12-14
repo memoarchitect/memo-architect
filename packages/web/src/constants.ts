@@ -3,7 +3,7 @@
 // Single source of truth for architecture layer colors and design tokens.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { ViewKind } from '@memoarchitect/tools/browser';
+import type { ViewKind } from '@engine/browser';
 
 // Colours are not kept here: an element's is its kind's and a layer's is the ontology's (lib/element-colors.ts).
 

@@ -13,7 +13,7 @@
 // hidden viewpoint is not "uncategorized".
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { viewpointsForRole, type RoleViewDTO, type ViewpointDTO } from '@memoarchitect/tools/browser';
+import { viewpointsForRole, type RoleViewDTO, type ViewpointDTO } from '@engine/browser';
 
 export function viewpointsVisibleToRole<T extends ViewpointDTO>(
     viewpoints: readonly T[], role: string | null,

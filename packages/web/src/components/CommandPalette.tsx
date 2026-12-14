@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { DIAGRAM_TYPE_META } from '../constants';
 import { FONT } from '../styles/tokens';
-import type { MemoElement, DiagramDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, DiagramDTO } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 

@@ -7,7 +7,7 @@
 // older revision succeeds against whatever now shares that name.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 
 const sent: Array<{ type: string; payload: any }> = [];
 

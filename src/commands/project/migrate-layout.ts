@@ -9,14 +9,14 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import chalk from 'chalk';
-import { loadProjectSettings } from '@memoarchitect/tools';
-import { findProjectRoot } from '@memoarchitect/tools';
-import { deriveModelViews } from '@memoarchitect/tools';
-import { planLayoutMigration, readLegacyLayouts } from '@memoarchitect/tools';
-import { stage1CacheDir } from '@memoarchitect/tools';
-import { defaultRegistry } from '@memoarchitect/tools';
-import { compileResolvedProject } from '@memoarchitect/tools';
-import { withToolchainOverrides } from '@memoarchitect/tools';
+import { loadProjectSettings } from '../../engine/index.js';
+import { findProjectRoot } from '../../engine/index.js';
+import { deriveModelViews } from '../../engine/index.js';
+import { planLayoutMigration, readLegacyLayouts } from '../../engine/index.js';
+import { stage1CacheDir } from '../../engine/index.js';
+import { defaultRegistry } from '../../engine/index.js';
+import { compileResolvedProject } from '../../engine/index.js';
+import { withToolchainOverrides } from '../../engine/index.js';
 
 export async function migrateLayoutCommand(
     projectDir: string | undefined, options: Record<string, unknown> & { dryRun?: boolean; map?: string[] } = {},

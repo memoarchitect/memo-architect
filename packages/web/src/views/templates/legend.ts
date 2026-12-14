@@ -11,7 +11,7 @@
 // a single channel and two legends competing for it leave both unreadable.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import { COMPOSITION_REL_TYPES } from './composition-tree';
 
 export interface LegendSwatch {

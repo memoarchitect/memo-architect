@@ -4,7 +4,7 @@
 
 import { useMemo } from 'react';
 import { NodeToolbar, Position } from '@xyflow/react';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { neighbourGroups, type NeighbourEdge } from '../lib/node-neighbours';
 import { COLOR, FONT } from '../styles/tokens';
 import { typeLabel } from '../lib/ontology-labels';

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { indexKinds, kindConformsTo, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, type MemoModelDTO } from '@engine/browser';
 import { disciplineModes, disciplineTasks, loadPersonalGuides, rosTasks, type DisciplineMode, type EngineeringLayer, type GuideTask, type PersonalGuide } from '../lib/discipline-guides';
 import './pathway-workbench.css';
 

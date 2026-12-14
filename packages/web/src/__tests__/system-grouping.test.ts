@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoRelationship } from '@engine/browser';
 import { GLOBAL_SYSTEM, groupBySystem, isSystemKind } from '../lib/system-grouping';
 
 const parents = new Map([

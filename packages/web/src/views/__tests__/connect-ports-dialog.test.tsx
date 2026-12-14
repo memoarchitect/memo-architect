@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react-dom/test-utils';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import { ConnectPortsDialog } from '../ConnectPortsDialog';
 
 const element = (id: string, name: string, construct: 'part' | 'port', owner?: string): MemoElement => ({

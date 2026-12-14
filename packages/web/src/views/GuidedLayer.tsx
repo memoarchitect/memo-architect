@@ -11,7 +11,7 @@ import { LayerElementBrowser } from './LayerElementBrowser';
 import { NewElementForm } from './NewElementForm';
 import { LayerOpenItems } from './LayerOpenItems';
 import { LayerReadView } from './LayerReadView';
-import { indexKinds, kindConformsTo, type Violation, functionalDisplayIds, functionalScope, functionalStructure, functionalScopes, operationalConforms, operationalWorkLevel, functionalCatalog, functionalFlowsInScope } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, type Violation, functionalDisplayIds, functionalScope, functionalStructure, functionalScopes, operationalConforms, operationalWorkLevel, functionalCatalog, functionalFlowsInScope } from '@engine/browser';
 import { createNativeFunction } from '../lib/functional-authoring';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';

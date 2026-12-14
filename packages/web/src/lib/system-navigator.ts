@@ -7,7 +7,7 @@
 // model is a leaf, and a definition with no part usages is a leaf.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 
 export interface NavigatorNode {
     id: string;

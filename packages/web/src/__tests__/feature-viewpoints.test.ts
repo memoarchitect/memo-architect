@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DiagramDTO, MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { DiagramDTO, MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import { featurePage, featureViewpoints } from '../lib/feature-viewpoints';
 
 const el = (id: string, kind: string, extra: Partial<MemoElement> = {}): MemoElement =>

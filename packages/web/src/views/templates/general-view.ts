@@ -18,7 +18,7 @@
 // not just structural ones — gets the interactive modes.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import {
     computeLayout, computeDecompositionLayout, computeContainmentLayout,
     type LayoutResult,
@@ -28,7 +28,7 @@ import {
     definitionLevelComposition, declaredSubject, subtreeOf, dominantRoot, warnIfMixedKindFamilies,
     COMPOSITION_REL_TYPES, type CompositionTree,
 } from './composition-tree';
-import { toModelTypeSet } from '@memoarchitect/tools/browser';
+import { toModelTypeSet } from '@engine/browser';
 import { resolveLegend } from './legend';
 
 export type GeneralViewMode = 'graph' | 'tree' | 'containment' | 'table';

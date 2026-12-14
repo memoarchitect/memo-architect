@@ -6,7 +6,7 @@
 // accepted it, which the page shows as "Your change" beside Save.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, RelationshipCreateRequest, WritePreview } from '@memoarchitect/tools/browser';
+import type { MemoElement, RelationshipCreateRequest, WritePreview } from '@engine/browser';
 import { requestRelationshipCreate, sendElementUpdate } from '../store/ws-client';
 
 /** A change to an element as the page edits it: a new label, doc, or attribute values (`''` leaves one unstated). */

@@ -4,7 +4,7 @@
 // the server (`query:run`, the DHF query executor); this module only joins its
 // answer with the picked ids and decides whether the result may be drawn.
 
-import type { AxisQueryResult } from '@memoarchitect/tools/browser';
+import type { AxisQueryResult } from '@engine/browser';
 import { requestAxisQuery } from '../store/ws-client';
 import { AXIS_ID_LIMIT, MATRIX_LIMITS, type AxisDraft, type MatrixLimits, type MatrixScreen } from './matrix-views';
 

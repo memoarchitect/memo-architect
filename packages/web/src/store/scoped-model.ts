@@ -3,7 +3,7 @@
 // whole model.
 
 import { useMemo } from 'react';
-import type { MemoModelDTO, ValidationResult } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO, ValidationResult } from '@engine/browser';
 import { computeExplorerGroupTree, explorerDomainIds } from '../components/ExplorerPanel';
 import type { OntologyPackageInfo } from '../types/ontology';
 import { scopeModel, validationForWorkspace } from '../lib/workspace-scope';

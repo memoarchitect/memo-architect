@@ -5,7 +5,7 @@
 // view out; and a drawing that shows anything unsaved is what gets written.
 
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import { elk } from '../../layout';
 import { computeActionFlowViewLayout } from '../actionflow-view';
 import { computeStateTransitionLayout } from '../statetransition-view';

@@ -7,7 +7,7 @@
 // and a view that leaves a port unplaced is still laid out.
 
 import { describe, it, expect, vi } from 'vitest';
-import { edgeAttachment, type DiagramLayout, type MemoElement, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { edgeAttachment, type DiagramLayout, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { computeInterconnectionLayout } from '../interconnection-view';
 import { forgetLayoutAnswers } from '../../../diagram/layout-answers';
 

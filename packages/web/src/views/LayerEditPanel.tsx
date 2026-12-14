@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState } from 'react';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { promptDialog } from '../components/AppDialogs';
 import { deletionScope, moveTargets, ownedPorts, type DeletionScope, type LayerTree } from '../lib/layer-read-view';

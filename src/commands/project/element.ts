@@ -21,10 +21,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import chalk from 'chalk';
-import { loadProjectSettings } from '@memoarchitect/tools';
-import { recompileProject, writeElement, type AuthoringContext } from '@memoarchitect/tools';
-import type { ElementWriteRequest } from '@memoarchitect/tools';
-import { shortNameOf } from '@memoarchitect/tools';
+import { loadProjectSettings } from '../../engine/index.js';
+import { recompileProject, writeElement, type AuthoringContext } from '../../engine/index.js';
+import type { ElementWriteRequest } from '../../engine/index.js';
+import { shortNameOf } from '../../engine/index.js';
 
 export interface ElementCliOptions extends Record<string, unknown> {
     format?: 'text' | 'json';

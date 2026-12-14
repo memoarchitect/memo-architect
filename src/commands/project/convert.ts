@@ -14,7 +14,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import chalk from 'chalk';
-import { applyConversion, conversionPlanReport, planProjectConversion, renderPlan } from '@memoarchitect/tools';
+import { applyConversion, conversionPlanReport, planProjectConversion, renderPlan } from '../../engine/index.js';
 
 export interface ConvertOptions {
     /** Apply the plan. Without it the command only reports. */

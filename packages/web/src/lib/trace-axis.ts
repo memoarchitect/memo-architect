@@ -4,7 +4,7 @@
 // browser from the model it already holds, so choosing them is instant; a query is run by the server.
 // A built matrix is kept per model so coming back to the screen does not compute it again.
 
-import type { MatrixDefinitionDTO, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MatrixDefinitionDTO, MemoModelDTO } from '@engine/browser';
 import { filterFromQuery, queryFromFilter } from './matrix-views';
 import { kindsUnder, type KindParents } from '../analysis/kind-hierarchy';
 import { defaultContainmentTypes, type HierarchicalDsmResult } from '../analysis/dsm-hierarchy';

@@ -9,7 +9,7 @@
 // suppresses that element for the document.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import type { DhfDoc, DhfSettings } from '../store/model-store';
 import { extractFrontmatterScalar } from './template-utils';
 

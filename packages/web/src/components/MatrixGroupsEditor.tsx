@@ -1,7 +1,7 @@
 // The named groups of a DSM: each is a package, a memo-query, or the clusters the
 // dependencies form. Rows a group names sit under one line carrying its name.
 
-import type { MatrixGroupDTO } from '@memoarchitect/tools/browser';
+import type { MatrixGroupDTO } from '@engine/browser';
 import { COLOR, FONT } from '../styles/tokens';
 
 interface Props {

@@ -12,7 +12,7 @@
 // inventing any.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 
 type Viewpoint = NonNullable<MemoModelDTO['viewpoints']>[number];
 type Element = MemoModelDTO['elements'][string];

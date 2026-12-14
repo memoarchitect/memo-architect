@@ -5,8 +5,8 @@
 // cross-component flows that imply interface needs.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoModelDTO, MemoElement, MemoRelationship } from '@memoarchitect/tools/browser';
-import { relationshipsOfType } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO, MemoElement, MemoRelationship } from '@engine/browser';
+import { relationshipsOfType } from '@engine/browser';
 
 const FUNCTIONAL_KINDS = new Set(['Function', 'Function', 'UserActivity']);
 const STRUCTURAL_KINDS = new Set([

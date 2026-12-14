@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { promisify } from 'node:util';
-import { setUserSetting, startProjectServer, userSetting, type PinnedInfo } from '@memoarchitect/tools';
+import { setUserSetting, startProjectServer, userSetting, type PinnedInfo } from '../engine/index.js';
 import { injectFeatureGrants, type FeatureGrants } from '../feature-grants.js';
 import { MCP_SERVER_ENTRY } from './project/mcp.js';
 import { JupyterManager } from '../jupyter.js';

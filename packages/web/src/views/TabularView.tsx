@@ -3,7 +3,7 @@ import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { LAYER_LABELS } from '../constants';
 import { FONT } from '../styles/tokens';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import * as elementColors from '../lib/element-colors';
 
 // ─── Types ─────────────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@
 // that actually depend on the changed file — directly or through an import.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 
 vi.mock('../ws-client', () => ({
     requestRelationshipCreate: vi.fn(),

@@ -234,7 +234,7 @@ The Consistency Panel provides real-time feedback on logical gaps in your model 
 ### Usage
 - The **Problems** panel at the bottom lists consistency violations.
 - Click any violation to navigate to the offending element in the **Model Explorer**.
-- Conformance to a standard is the standards report, not this panel: `memo validate --standards` prints it, and the Documents dashboard shows its checklist.
+- Conformance to a standard is the standards report, not this panel: `memo-architect validate --standards` prints it with the clauses the documents claim, and the Documents dashboard shows its checklist.
 
 ---
 

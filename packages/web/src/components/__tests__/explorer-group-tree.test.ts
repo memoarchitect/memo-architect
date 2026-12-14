@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { artifactCategory, buildOwnerThenPackageTree, buildOwnershipTree, buildTree, computeExplorerGroupTree, explorerRowCounts } from '../ExplorerPanel';
-import type { KindDefinitionDTO, MemoElement } from '@memoarchitect/tools/browser';
+import type { KindDefinitionDTO, MemoElement } from '@engine/browser';
 import type { OntologyPackageInfo } from '../../types/ontology';
 
 // Mirrors the vendored @memoarchitect/ontology package shape: layer ids are the

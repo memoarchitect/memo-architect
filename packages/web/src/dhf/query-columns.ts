@@ -6,7 +6,7 @@
 // same number.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { convertQuantity, unitTableFromDTO, type MemoElement, type UnitTableDTO } from '@memoarchitect/tools/browser';
+import { convertQuantity, unitTableFromDTO, type MemoElement, type UnitTableDTO } from '@engine/browser';
 
 export interface PreviewColumn { field: string; unit?: string }
 

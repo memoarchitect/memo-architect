@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { functionalScope, indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { functionalScope, indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { componentFunctionWorkspace, createComponentFunction } from '../lib/functional-authoring';
 import { COLOR, FONT } from '../styles/tokens';
 

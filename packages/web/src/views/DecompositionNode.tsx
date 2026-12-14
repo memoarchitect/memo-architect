@@ -7,7 +7,7 @@
 
 import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import { FONT } from '../styles/tokens';
 import { isPersonKind, PersonGlyph } from './PersonGlyph';
 import { useModelStore } from '../store/model-store';

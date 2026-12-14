@@ -1,4 +1,4 @@
-import type { DiagramLayout } from '@memoarchitect/tools/browser';
+import type { DiagramLayout } from '@engine/browser';
 
 // Wire JSON is the boundary: native graph instances never enter this tracker.
 function key(value: unknown): string {

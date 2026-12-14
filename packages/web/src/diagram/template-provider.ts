@@ -17,7 +17,7 @@
 // truth and the hosting canvas assembles one slice bag for all providers.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import type { LayoutResult, computeLayout } from '../views/layout';
 import type { computeGeneralViewLayout } from '../views/templates/general-view';
 import type { computeInterconnectionLayout } from '../views/templates/interconnection-view';

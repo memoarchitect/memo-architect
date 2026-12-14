@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createContext, useContext, type CSSProperties } from 'react';
-import type { DiagramLabelStyle, DiagramLayout } from '@memoarchitect/tools/browser';
+import type { DiagramLabelStyle, DiagramLayout } from '@engine/browser';
 
 /** A connector label's style, and whether the view shows it at all. */
 export interface ConnectorLabelStyle extends DiagramLabelStyle {

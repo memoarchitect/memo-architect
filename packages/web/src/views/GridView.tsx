@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo, useState } from 'react';
-import type { DiagramDTO, MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { DiagramDTO, MemoElement, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { REL_COLORS, VIEW_KIND_META } from '../constants';
 import { FONT } from '../styles/tokens';

@@ -7,10 +7,10 @@
 
 import chalk from 'chalk';
 import { dirname } from 'node:path';
-import { lintTemplates, type LintFinding } from '@memoarchitect/tools';
-import { findConfigFile } from '@memoarchitect/tools';
-import { loadProjectOntology } from '@memoarchitect/tools';
-import { loadProjectSettings } from '@memoarchitect/tools';
+import { lintTemplates, type LintFinding } from '../../engine/index.js';
+import { findConfigFile } from '../../engine/index.js';
+import { loadProjectOntology } from '../../engine/index.js';
+import { loadProjectSettings } from '../../engine/index.js';
 
 export interface DhfLintOptions {
     /** Only lint templates whose id starts with this prefix, e.g. "iso-14971". */

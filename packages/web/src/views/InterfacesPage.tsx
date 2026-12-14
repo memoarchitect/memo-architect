@@ -18,7 +18,7 @@
 // workspace chosen in the header.
 
 import { useCallback, useMemo, useState } from 'react';
-import { interfaceParts, interfacesDocument, interfacesFor, interfacesQueryBlock, portTypeList, portTypesOfPart } from '@memoarchitect/tools/browser';
+import { interfaceParts, interfacesDocument, interfacesFor, interfacesQueryBlock, portTypeList, portTypesOfPart } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useWorkspaceTree } from '../store/system-choices';
 import {

@@ -5,7 +5,7 @@
 // This owns the focused cell and the writes; the inspector panel only shows what it is given.
 
 import { useCallback, useMemo, useState } from 'react';
-import { legalRelationshipTypes, type LegalRelationshipOption, type MemoModelDTO, type MemoRelationship } from '@memoarchitect/tools/browser';
+import { legalRelationshipTypes, type LegalRelationshipOption, type MemoModelDTO, type MemoRelationship } from '@engine/browser';
 import { getRegistries, useModelStore } from '../store/model-store';
 import type { DsmAggregateCell, DsmAxisEntry } from '../analysis/dsm-hierarchy';
 import { isRemovable } from './relationship-removable';

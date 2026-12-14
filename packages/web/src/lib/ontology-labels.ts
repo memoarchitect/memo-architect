@@ -1,4 +1,4 @@
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 
 /**
  * What an ontology definition is called on screen: the `@MemoIdentity` label the

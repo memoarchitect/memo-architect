@@ -11,7 +11,7 @@ import {
     endAllowedByRules, findRelationshipDefinition, isAuthorableRelationship, legalRelationshipsForElement,
     type KindDefinitionDTO, type MemoElement, type MemoModelDTO, type MemoRelationship, type OntologyRegistriesDTO,
     type RelationshipDefinitionDTO, type RelationshipDirection, type RelationshipEndScopes,
-} from '@memoarchitect/tools/browser';
+} from '@engine/browser';
 import { buildOwnershipTest, type CompositionTree } from './composition-tree';
 
 export type TableLinkCategory = 'allocation' | 'trace';
@@ -124,7 +124,7 @@ export function childKindOptions(
 }
 
 /** The name a new usage declares from what the user typed: memo-tools' one label-to-name function. */
-export { usageNameFor as declaredNameFor } from '@memoarchitect/tools/browser';
+export { usageNameFor as declaredNameFor } from '@engine/browser';
 
 /** Where a new row goes when it is not added under a particular row. */
 export function viewInsertionPoint(tree: CompositionTree, model: MemoModelDTO): { parent?: MemoElement; packageName?: string; file?: string } {

@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { presentElement } from '../lib/element-presentation';
 import { ControlIcon } from './TraceControls';
 import './element-chip.css';

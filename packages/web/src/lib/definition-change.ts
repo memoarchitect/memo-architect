@@ -7,7 +7,7 @@
 // changing them asks nothing. A definition nothing uses, or an element that is no definition, saves as before.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { kindAttributes, whereUsed, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { kindAttributes, whereUsed, type MemoModelDTO } from '@engine/browser';
 import { confirmDialog, type DialogItem } from '../components/AppDialogs';
 import { elementUrl } from '../router';
 

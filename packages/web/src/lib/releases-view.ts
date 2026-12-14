@@ -7,7 +7,7 @@
 // record's own, matched through the kind registry so a specialization counts.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { indexKinds, kindConformsTo, relationshipsOfType, type MemoModelDTO, type ValidationResult } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, relationshipsOfType, type MemoModelDTO, type ValidationResult } from '@engine/browser';
 import { idsInWorkspace } from './workspace-scope';
 import { RELEASE_KIND } from './variability-view';
 

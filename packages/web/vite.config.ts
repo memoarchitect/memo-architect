@@ -43,6 +43,8 @@ export default defineConfig({
         dedupe: ['react', 'react-dom'],
         alias: {
             '@': fileURLToPath(new URL('./src', import.meta.url)),
+            // Architect's engine, beside the web app in this package: what the pages read of MEMO Tools and the workbench.
+            '@engine': fileURLToPath(new URL('../../src/engine', import.meta.url)),
         },
     },
     server: {

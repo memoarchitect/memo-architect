@@ -4,7 +4,7 @@
 // the drawing nests the boxes by it, and the allocation it stands for is not drawn a second time as a line.
 
 import { describe, it, expect } from 'vitest';
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { computeInterconnectionLayout } from '../interconnection-view';
 import { forgetLayoutAnswers } from '../../../diagram/layout-answers';
 

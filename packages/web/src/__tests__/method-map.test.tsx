@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { act, Simulate } from 'react-dom/test-utils';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { MethodMap } from '../views/MethodMap';
 import type { GuideResult, GuideStepStatus } from '../lib/guide-view';
 import { approvalsOf, continuePoint, layerRows, scopeTree, suppliedParts, type GuideLayer } from '../lib/pathways';

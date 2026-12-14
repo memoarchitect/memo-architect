@@ -7,10 +7,10 @@
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import chalk from 'chalk';
-import { importSysandProject, findConfigFile, findProjectRoot, verifySysandRoundTrip } from '@memoarchitect/tools';
+import { importSysandProject, findConfigFile, findProjectRoot, verifySysandRoundTrip } from '../../engine/index.js';
 import { dirname } from 'node:path';
-import { loadProjectSettings } from '@memoarchitect/tools';
-import { loadProjectOntology } from '@memoarchitect/tools';
+import { loadProjectSettings } from '../../engine/index.js';
+import { loadProjectOntology } from '../../engine/index.js';
 
 /**
  * memo-architect import sysand <project-dir> — Import a SysAnd project.

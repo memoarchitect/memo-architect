@@ -18,7 +18,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { canonicalFunctionId, itemDefinitionId, type MemoElement, type MemoModelDTO, type RelationshipDefinitionDTO, type Violation } from '@memoarchitect/tools/browser';
+import { canonicalFunctionId, itemDefinitionId, type MemoElement, type MemoModelDTO, type RelationshipDefinitionDTO, type Violation } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { ElementChip } from '../components/ElementChip';

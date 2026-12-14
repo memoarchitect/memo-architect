@@ -24,7 +24,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
-import type { DiagramLayout, MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { DiagramLayout, MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 
 import { EDGE, FONT } from '../../styles/tokens';
 import {
@@ -35,7 +35,7 @@ import {
 import { answerOfAsync } from '../../diagram/layout-answers';
 import { planOffThread } from '../../diagram/route-off-thread';
 import { buildCompositionTree, COMPOSITION_REL_TYPES, nestedTree } from './composition-tree';
-import { edgeAttachment, toModelType } from '@memoarchitect/tools/browser';
+import { edgeAttachment, toModelType } from '@engine/browser';
 import * as elementColors from '../../lib/element-colors';
 import { typeLabel } from '../../lib/ontology-labels';
 

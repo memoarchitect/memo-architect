@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { functionalCatalog, functionalStructure, indexKinds, kindConformsTo, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { functionalCatalog, functionalStructure, indexKinds, kindConformsTo, type MemoModelDTO } from '@engine/browser';
 import { componentAllocationSource, writeFunctionalWork } from '../lib/functional-authoring';
 import { useModelStore } from '../store/model-store';
 import './pathway-workbench.css';

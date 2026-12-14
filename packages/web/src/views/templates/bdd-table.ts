@@ -8,7 +8,7 @@
 // the tree is open in the table.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { activityNodeType, isControlNode, relationshipsOfType, type MemoElement, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { activityNodeType, isControlNode, relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { displayNameOf, type CompositionTree } from './composition-tree';
 
 export interface BddTableRow {

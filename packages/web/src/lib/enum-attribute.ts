@@ -4,7 +4,7 @@
 // that enum's literals instead of free text keeps an edit from writing a literal the enum does not have, which the
 // compiler then refuses as invalid SysML. The literals come from the model's enumerations, never from a list here.
 
-import { enumLiteralValue, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { enumLiteralValue, type MemoModelDTO } from '@engine/browser';
 
 /**
  * The values an attribute may take when its current value is a literal of a known enum, each fully qualified and a

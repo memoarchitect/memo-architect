@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import { releaseRecords, releasesByItem } from '../lib/releases-view';
 
 // Two systems, a firmware, and records of them at three levels: the page reads each record's item, what

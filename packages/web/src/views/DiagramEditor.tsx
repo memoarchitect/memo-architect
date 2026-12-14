@@ -27,7 +27,7 @@ import {
     getDiagramSourceFiles, sourceChangeAffects,
 } from '../store/model-store';
 import { loadDiagramSource, saveDiagramSource, sendDiagramParse, sendOpenFile } from '../store/ws-client';
-import type { DiagramDTO, MemoElement } from '@memoarchitect/tools/browser';
+import type { DiagramDTO, MemoElement } from '@engine/browser';
 import { LAYER_LABELS, LAYER_ORDER } from '../constants';
 import { COLOR, FONT } from '../styles/tokens';
 import { DiagramSurface } from './DiagramSurface';

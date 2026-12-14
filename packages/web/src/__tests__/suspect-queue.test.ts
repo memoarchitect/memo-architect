@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship, WorkspaceMembershipDTO } from '@memoarchitect/tools/browser';
-import { listImportSources } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship, WorkspaceMembershipDTO } from '@engine/browser';
+import { listImportSources } from '@engine/browser';
 import { suspectRows } from '../lib/suspect-queue';
 
 // A requirement imported from a source (outside every workspace), a part in the pump's workspace

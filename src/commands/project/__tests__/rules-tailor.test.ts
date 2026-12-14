@@ -12,11 +12,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ARCHITECT_BIN, clisBuilt, MEMO_BIN } from './helpers/cli.js';
-import { EXAMPLES, openSysMLFlags } from './helpers/examples.js';
+import { EXAMPLES, openSysMLFlags, openSysMLUnderTest } from '@memoarchitect/tools/testing';
 
 const example = join(EXAMPLES, 'temperature-alarm');
 const python = process.env.MEMO_SYSIDE_PYTHON;
-const opensysml = process.env.OPENSYSML_BINARY;
+const opensysml = openSysMLUnderTest;
 
 function run(root: string, args: string[], flags: string[]): string {
     try {

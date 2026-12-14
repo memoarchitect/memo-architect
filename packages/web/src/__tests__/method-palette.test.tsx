@@ -2,7 +2,7 @@
 import { act } from 'react-dom/test-utils';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { DiagramPalette, PaletteKindsContext } from '../views/DiagramPalette';
 vi.mock('../store/ws-client', () => ({ sendUserPreferencesSave: vi.fn() }));

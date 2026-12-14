@@ -111,7 +111,7 @@ for a project.
 ```bash
 memo-architect ontology show
 memo validate .
-memo validate --standards
+memo-architect validate --standards
 ```
 
 Validation identifies unresolved source, unsupported kinds, relationship gaps,

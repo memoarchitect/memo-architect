@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { kindAttributes } from '@memoarchitect/tools/browser';
+import { kindAttributes } from '@engine/browser';
 import { AttributeField } from './element-profile/AttributeField';
 import { confirmDefinitionChange } from '../lib/definition-change';
 import { alertDialog } from './AppDialogs';
@@ -7,7 +7,7 @@ import {
     useModelStore, getRelationshipsForElement, getDiagram, getRegistries,
     getElementSourceFiles, sourceChangeAffects,
 } from '../store/model-store';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import { DIAGRAM_TYPE_META } from '../constants';
 import { FONT } from '../styles/tokens';
 import { ElementRelationships } from './element-profile/ElementRelationships';
@@ -17,7 +17,7 @@ import { EditableValue, ReadOnlyValue } from './element-profile/ProfileValue';
 import { attributeEditability, isEditable } from './element-profile/editability';
 import { QuantityHint } from './element-profile/QuantityHint';
 import type { Density } from './element-profile/density';
-import { relationshipsOfType } from '@memoarchitect/tools/browser';
+import { relationshipsOfType } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { enumChoices } from '../lib/enum-attribute';
 import * as elementColors from '../lib/element-colors';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoModelDTO } from '@memoarchitect/tools/browser';
+import type { MemoModelDTO } from '@engine/browser';
 import { mergeScopedMembers, projectDiagramModel } from '../diagram/display-scope';
 
 const model = {

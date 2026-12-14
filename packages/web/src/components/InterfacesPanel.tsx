@@ -5,7 +5,7 @@
 // `select: interfaces`); pages saved before documents held them, dashboards with an `{{interfaces:…}}` directive,
 // are listed below them as Older pages, by who sees them. A long list is filtered by the search box.
 
-import type { DashboardScope } from '@memoarchitect/tools/browser';
+import type { DashboardScope } from '@engine/browser';
 import { SCOPE_LABEL } from '../dashboard/dashboards';
 import { sameQuery, type InterfacesQuery, type SavedInterfaces } from '../lib/interfaces-page';
 import { useMemo, useState } from 'react';

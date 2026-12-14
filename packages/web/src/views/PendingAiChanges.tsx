@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useCallback, useEffect, useState } from 'react';
-import type { ProposedChange, QueuedProposal } from '@memoarchitect/tools/browser';
+import type { ProposedChange, QueuedProposal } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { sendAiProposals } from '../store/ws-client';
 import { ProposedChanges } from './ChatPanel';

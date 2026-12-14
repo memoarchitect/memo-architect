@@ -4,7 +4,7 @@
 // ontology allows between the two kinds. It shows what it is given and calls back for every change: the state
 // and the writes belong to `useTraceLinkEditing`.
 
-import type { LegalRelationshipOption, MemoModelDTO, MemoRelationship } from '@memoarchitect/tools/browser';
+import type { LegalRelationshipOption, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import type { CellFocus } from '../lib/use-trace-link-editing';
 import { relationshipColor } from '../constants';
 import { COLOR, FONT } from '../styles/tokens';

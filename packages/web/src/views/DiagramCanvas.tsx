@@ -64,8 +64,8 @@ import '@xyflow/react/dist/style.css';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type RFAny = any;
 
-import type { MemoElement, MemoModelDTO, DiagramLayout, ViewKind } from '@memoarchitect/tools/browser';
-import { computeImpact } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, DiagramLayout, ViewKind } from '@engine/browser';
+import { computeImpact } from '@engine/browser';
 import { useModelStore, getDiagram, getRegistries, type SelectionStylePatch } from '../store/model-store';
 import { DiagramLabelStyleContext, labelStylesOf } from './label-style';
 import { requestRelationshipUpdate, saveViewDisplay, sendElementCreate, sendDiagramLayoutUpdate as sendDiagramLayoutUpdateToServer, sendElementUpdate } from '../store/ws-client';

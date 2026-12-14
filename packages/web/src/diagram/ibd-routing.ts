@@ -1,4 +1,4 @@
-import type { DiagramLayout } from '@memoarchitect/tools/browser';
+import type { DiagramLayout } from '@engine/browser';
 
 export const IBD_ROUTING_TYPES = ['manhattan', 'orthogonal', 'straight', 'elbow', 'rounded', 'curved', 'arc'] as const;
 export type IbdRoutingType = typeof IBD_ROUTING_TYPES[number];

@@ -1,4 +1,4 @@
-import type { MemoRelationship } from '@memoarchitect/tools/browser';
+import type { MemoRelationship } from '@engine/browser';
 
 /**
  * Whether the server can remove this relationship from source: a named declaration is found by its name,

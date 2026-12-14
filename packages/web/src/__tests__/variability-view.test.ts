@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship, ValidationResult } from '@memoarchitect/tools/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship, ValidationResult } from '@engine/browser';
 import { variabilityView } from '../lib/variability-view';
 
 // A generator with a variation point (an EU and a US variant), two market features, an irrigated

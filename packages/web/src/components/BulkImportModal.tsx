@@ -12,8 +12,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useModelStore } from '../store/model-store';
 import { sendCsvImport } from '../store/ws-client';
-import type { ColumnMapping, ImportRecipe } from '@memoarchitect/tools/browser';
-import { BUILTIN_RECIPES, inferColumnMappings, applyColumnMappings } from '@memoarchitect/tools/browser';
+import type { ColumnMapping, ImportRecipe } from '@engine/browser';
+import { BUILTIN_RECIPES, inferColumnMappings, applyColumnMappings } from '@engine/browser';
 import { FONT } from '../styles/tokens';
 
 // ─── Types ───────────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 // ─── A connector is written from the port that sends to the one that receives ─
 
 import { describe, expect, it } from 'vitest';
-import type { MemoElement } from '@memoarchitect/tools/browser';
+import type { MemoElement } from '@engine/browser';
 import { connectorEnds } from '../connector-ends';
 
 const port = (id: string, direction?: 'in' | 'out' | 'inout'): MemoElement => ({
