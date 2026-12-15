@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { artifactCategory, buildOwnerThenPackageTree, buildOwnershipTree, buildTree, computeExplorerGroupTree, explorerRowCounts } from '../ExplorerPanel';
+import { artifactCategory, buildOwnerThenPackageTree, buildOwnershipTree, buildTree, computeExplorerGroupTree, explorerDomains } from '../ExplorerPanel';
 import type { KindDefinitionDTO, MemoElement } from '@engine/browser';
 import type { OntologyPackageInfo } from '../../types/ontology';
 
@@ -203,22 +203,6 @@ describe('computeExplorerGroupTree', () => {
         expect(artifactCategory('DesignReview', 'ModelOwnedArtifact')).toBe('reviews');
     });
 
-    it('counts per domain and group exactly what the explorer badges show', () => {
-        // The dashboard's coverage tiles read these; they used to count raw
-        // `el.layer` ids (`risk`, `assurance`) and showed 0 for Risk and
-        // Verification beside a full explorer.
-        const { byDomain, byGroup } = explorerRowCounts(computeExplorerGroupTree([
-            elc('ii1', 'InterfaceItem', 'logical', 'item'),
-            elc('h1', 'Hazard', 'safety_risk', 'item'),
-            elc('h2', 'Hazard', 'safety_risk', 'item'),
-            elc('r1', 'Requirement', 'requirements', 'requirement'),
-        ], '', registryFromOntology(ONTOLOGY), [ONTOLOGY]));
-        expect(byGroup.get('safety-risk')).toBe(2);
-        expect(byGroup.get('requirements')).toBe(1);
-        expect(byDomain.get('architecture')).toBe(1);
-        expect(byDomain.get('assurance')).toBe(3);
-    });
-
     // ─── Rule 1 ─────────────────────────────────────────────────────────────
 
     it('splits architecture from assurance before anything else', () => {
@@ -228,6 +212,17 @@ describe('computeExplorerGroupTree', () => {
         ], '', registryFromOntology(ONTOLOGY), [ONTOLOGY]);
         expect(groups.map(g => g.group.id)).toEqual(['domain:architecture', 'domain:assurance']);
         expect(groups.map(g => g.group.label)).toEqual(['Architecture', 'Assurance']);
+    });
+
+    it('offers the domains to switch between whatever the tree is grouped by', () => {
+        const elements = [elc('h1', 'Hazard', 'safety_risk', 'item'), elc('ii1', 'InterfaceItem', 'logical', 'item')];
+        const bySystem = computeExplorerGroupTree(elements, '', registryFromOntology(ONTOLOGY), [ONTOLOGY], [], undefined, [], [],
+            { partition: () => ({ id: 'ws:pump', label: 'Pump', color: '#000', rank: 1 }) });
+        expect(bySystem.map(g => g.group.id)).toEqual(['mode:ws:pump']);
+        const model = { elements: Object.fromEntries(elements.map(element => [element.id, element])), relationships: [], registries: { kinds: registryFromOntology(ONTOLOGY) } };
+        expect(explorerDomains(model as never, [ONTOLOGY])).toEqual([
+            { id: 'architecture', label: 'Architecture' }, { id: 'assurance', label: 'Assurance' },
+        ]);
     });
 
     it('reads the domain from the layer when the ontology declares no kind', () => {

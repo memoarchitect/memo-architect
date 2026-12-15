@@ -19,6 +19,7 @@ defect even when each one looks fine on its own.
 | A count beside a row | `ExplorerCountBadge` (explorer), `.sb-count` (sidebar) | a new pill |
 | An extension's tag beside a kind | `components/ui/KindTag.tsx` | a faint span written by hand |
 | A choice of system (workspace) | `components/ui/SystemSelect.tsx` with `useSystemChoices()` (`store/system-choices.ts`) | a `<select>` with its own `<optgroup>`s or origin groups |
+| A list by system (any explorer) | `systemSections()` (`lib/system-sections.ts`) drawn with `components/SystemSectionRow.tsx` | a `groupBySystem` of its own, or a heading per system written by hand |
 | Pages to open as cards (viewpoint pages, dashboards), a "new" card | `components/ui/PageTiles.tsx` (`PageTiles`, `PageTile`, `AddTile`, `PageTileForm`), on a `Rail` | a grid of buttons styled inline, or a dropdown of pages |
 | An element in a list | `ElementChip` | name + kind spans written by hand |
 | An element heading | `ElementHeading` | a new heading layout |
@@ -158,6 +159,16 @@ it never draws its own row with a chevron, a folder icon or `role="treeitem"`. A
 on the shared piece, or rarely a component built on it, never a copy. `explorer-one-row.test.ts` fails
 on a hand-made row; the few controls that fold but are not lists (property sections, the palette) are
 listed there with the reason.
+
+## Listing by system
+
+- **A model with several systems lists by system first**: the system of systems, the systems by name, then
+  "Uncategorized". A model with one system has no system level.
+- **A thing is listed once, at its home**, which memo-tools computes (`home`, `homeOfView`). What several systems
+  use is the system of systems'. Workspace membership answers another question, what a system needs, and is
+  never used to group a list.
+- **The domain tabs (All, Architecture, Assurance) stay above the tree** however it is grouped. A domain narrows
+  the systems' contents, it does not replace them.
 
 ## Choosing a system
 

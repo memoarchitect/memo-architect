@@ -15,7 +15,7 @@ import { viewNaming } from '../constants';
 import { FONT, COLOR } from '../styles/tokens';
 import { diagramUrl } from '../router';
 import { UNCATEGORIZED_ID, buildViewPackageTree, buildViewpointTree, sortViewpointsByOntologyLayer, stripSharedLabelPrefix } from '../components/ExplorerPanel';
-import { featureViewpoints } from '../lib/feature-viewpoints';
+import { featureViewpoints, featureViewpointsAmong } from '../lib/feature-viewpoints';
 import { useModelStore as useStore } from '../store/model-store';
 import { MemoBrandMark } from '../components/MemoBrandMark';
 import { viewpointsVisibleToRole } from '../lib/role-viewpoints';
@@ -30,7 +30,11 @@ export function DiagramHomePage() {
 
     /** Model views grouped by the viewpoint they conform to, Uncategorized last. */
     // Each feature is a viewpoint of its own; a view a feature lists is shown there, not under a global viewpoint.
-    const { features, featureSpecific } = useMemo(() => featureViewpoints(model), [model]);
+    const wholeModel = useModelStore(s => s.model);
+    const { features, featureSpecific } = useMemo(
+        () => featureViewpointsAmong(featureViewpoints(wholeModel), model?.diagrams ?? [], id => Boolean(model?.elements[id])),
+        [wholeModel, model],
+    );
 
     const groups = useMemo(() => {
         const diagrams = (model?.diagrams ?? []).filter(diagram => !featureSpecific.has(diagram.id));

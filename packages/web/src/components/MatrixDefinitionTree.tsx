@@ -14,16 +14,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo, useState } from 'react';
-import type { DiagramDTO, MatrixDefinitionDTO } from '@engine/browser';
-import { MATRIX_VIEW_DEFINITIONS, groupBySystem, type MatrixScreen } from '../lib/matrix-views';
+import { homeOfView, type DiagramDTO, type MatrixDefinitionDTO } from '@engine/browser';
+import { MATRIX_VIEW_DEFINITIONS, type MatrixScreen } from '../lib/matrix-views';
+import { listsBySystem, systemSections } from '../lib/system-sections';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { ExplorerTreeRow } from './ExplorerTreeRow';
-import { ExplorerFolderRow } from './ExplorerFolderRow';
 import { ExplorerShell, NewButton } from './ExplorerShell';
 import { usePlaceName } from '../navigation/place-name';
 import { confirmViewDelete } from './confirm-destructive';
-import { useSystemOptions } from './MatrixSystemSelect';
+import { SystemSectionRow } from './SystemSectionRow';
 import { MatrixDefinitionDialog, type MatrixDialogMode } from './MatrixDefinitionDialog';
 import { COLOR, FONT } from '../styles/tokens';
 
@@ -53,9 +53,6 @@ export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, 
     const deleteModelElement = useModelStore(s => s.deleteModelElement);
     const moveElementToPackage = useModelStore(s => s.moveElementToPackage);
     const createPackage = useModelStore(s => s.createPackage);
-    const systemOptions = useSystemOptions();
-    const wholeElements = useModelStore(s => s.model?.elements);
-    const systemNameOf = (root: string) => systemOptions.find(option => option.root === root)?.name ?? root.split('::').pop() ?? root;
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -64,12 +61,13 @@ export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, 
         () => (model?.diagrams ?? []).filter(d => d.viewDefinition === viewDefinition && d.elementId),
         [model?.diagrams, viewDefinition],
     );
-    // Under the system each matrix traces, by name.
+    // Under the system each matrix traces; one that names none is filed by what it shows, as any view is.
+    const membership = model?.workspaceMembership;
     const systems = useMemo(
-        () => groupBySystem(definitions, systemNameOf).map(group => ({
-            ...group, definitions: [...group.definitions].sort((a, b) => a.name.localeCompare(b.name)),
-        })),
-        [definitions, systemOptions], // eslint-disable-line react-hooks/exhaustive-deps
+        () => systemSections(
+            [...definitions].sort((a, b) => a.name.localeCompare(b.name)),
+            d => d.matrix?.system ?? (listsBySystem(membership) ? homeOfView(d, membership) : undefined), membership, 'Whole model'),
+        [definitions, membership],
     );
     // The dialog offers the packages the project keeps views in, not the thousands that hold other things.
     const packageChoices = useMemo(
@@ -219,34 +217,22 @@ export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, 
                     </div>
                 )}
                 {systems.map(group => {
-                    const key = `system:${group.system}`;
-                    const open = !collapsed.has(key);
+                    const open = !collapsed.has(group.key);
                     return (
-                        <div key={key} role="group" aria-label={group.name}>
-                            <ExplorerFolderRow
-                                id={key}
-                                heading
-                                ariaLabel={group.name}
-                                title={group.system || 'Matrices over the whole model'}
-                                label={<>
-                                    {group.system && wholeElements?.[group.system]?.displayId && (
-                                        <span className="font-mono" style={{ flexShrink: 0, color: COLOR.muted, background: COLOR.surfaceAlt, padding: '0 5px', borderRadius: 5, fontSize: FONT.xs, fontWeight: 400, marginRight: 6 }}>
-                                            {wholeElements[group.system].displayId}
-                                        </span>
-                                    )}
-                                    {group.name}
-                                </>}
-                                count={group.definitions.length}
-                                countColor={COLOR.muted}
+                        <div key={group.key} role="group" aria-label={group.label}>
+                            <SystemSectionRow
+                                section={group}
+                                id={group.key}
+                                restTitle="Matrices over the whole model"
                                 expanded={open}
-                                onToggle={() => toggle(key)}
+                                onToggle={() => toggle(group.key)}
                                 tools={connected ? (
                                     <button type="button" className="ex-row-tool" disabled={busy} style={{ fontWeight: 700, color: COLOR.accentDark }}
-                                        title={`New ${noun} for ${group.name}`} aria-label={`New ${noun} for ${group.name}`}
-                                        onClick={() => create(group.system || undefined)}>+ New</button>
+                                        title={`New ${noun} for ${group.label}`} aria-label={`New ${noun} for ${group.label}`}
+                                        onClick={() => create(group.root)}>+ New</button>
                                 ) : undefined}
                             />
-                            {open && <div style={{ marginLeft: '8px' }}>{group.definitions.map(renderDefinition)}</div>}
+                            {open && <div style={{ marginLeft: '8px' }}>{group.items.map(renderDefinition)}</div>}
                         </div>
                     );
                 })}

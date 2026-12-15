@@ -128,6 +128,42 @@ export function Bar({ label, count, share, color, onOpen }: { label: string; cou
     );
 }
 
+/** The same bars as a table: a row per thing, a column per measure, each bar a share of the widest in its column. */
+export function BarTable<K extends string>({ title, unit, rowsAre, columns, rows }: {
+    title: string; unit?: string;
+    /** What a row is, for a screen reader. */
+    rowsAre: string;
+    columns: { key: K; label: string; color: string; onOpen?: () => void }[];
+    rows: { key: string; label: string; counts: Record<K, number> }[];
+}) {
+    return (
+        <div className="ui-bars">
+            <div className="ui-bars-head"><span className="ui-bars-title">{title}</span>{unit && <span className="ui-list-caption">{unit}</span>}</div>
+            <table className="ui-bar-table">
+                <thead><tr>
+                    <th scope="col" aria-label={rowsAre} />
+                    {columns.map(column => <th key={column.key} scope="col"><button type="button" onClick={column.onOpen} disabled={!column.onOpen}>{column.label}</button></th>)}
+                </tr></thead>
+                <tbody>{rows.map(row => (
+                    <tr key={row.key}>
+                        <th scope="row">{row.label}</th>
+                        {columns.map(column => {
+                            const count = row.counts[column.key];
+                            const most = Math.max(1, ...rows.map(other => other.counts[column.key]));
+                            return (
+                                <td key={column.key} className={count === 0 ? 'ui-bar-none' : undefined}>
+                                    <span className="ui-bar-count">{count.toLocaleString()}</span>
+                                    <span className="ui-bar-track"><span className="ui-bar-fill" style={{ width: `${(count / most) * 100}%`, background: column.color }} /></span>
+                                </td>
+                            );
+                        })}
+                    </tr>
+                ))}</tbody>
+            </table>
+        </div>
+    );
+}
+
 export function NextCard({ eyebrow, title, text, action, onAction }: {
     eyebrow: string; title: string; text?: string; action: string; onAction: () => void;
 }) {

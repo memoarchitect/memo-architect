@@ -12,7 +12,7 @@
 // Pages saved before this, as dashboards with an `{{interfaces:…}}` directive, are still found and still render.
 
 import {
-    interfacesQueryBlock, parseInterfacesDirective, type InterfacesSection, portTypesPhrase, type DashboardDTO, type InterfacesQuery, type MemoModelDTO,
+    interfacesQueryBlock, parseInterfacesDirective, type InterfacesSection, portTypesPhrase, type DashboardDTO, type InterfacesQuery, type MemoModelDTO, type WorkspaceMembershipDTO, homeOfView,
 } from '@engine/browser';
 import type { DhfDoc } from '../store/model-store';
 
@@ -105,6 +105,15 @@ export function interfacesQueryIn(content: string): InterfacesQuery | null {
 export type SavedInterfaces =
     | { source: 'document'; doc: DhfDoc; query: InterfacesQuery }
     | { source: 'dashboard'; dashboard: DashboardDTO; query: InterfacesQuery };
+
+/**
+ * The system a kept question is listed under: the one its document names, else that of the parts it asks about. An
+ * interface between two systems is the system of systems'.
+ */
+export function interfaceHome(page: SavedInterfaces, membership: WorkspaceMembershipDTO | undefined): string | undefined {
+    if (page.source === 'document' && page.doc.systemId) return page.doc.systemId;
+    return homeOfView({ elementIds: [page.query.of, ...(page.query.with ? [page.query.with] : [])] }, membership);
+}
 
 /** The documents that are interface documents: their template says so, or they ask an interfaces question. */
 export function interfaceDocuments(docs: readonly DhfDoc[]): SavedInterfaces[] {

@@ -7,17 +7,19 @@ import { guideWorkspaceName } from '../lib/workspace-scope';
 import { requestGuide } from '../store/ws-client';
 import { nextStep, stepsForRole } from '../lib/guide-view';
 import { useScopedModel, useScopedValidation } from '../store/scoped-model';
-import { LAYER_LABELS } from '../constants';
-import { healthNumbers, healthTrend, type DashboardScope, type HealthNumbers, type MemoModelDTO } from '@engine/browser';
+import { LAYER_LABELS, normalizeLayerId } from '../constants';
+import { healthNumbers, healthTrend, type DashboardScope, type HealthNumbers, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { DashboardPage } from './DashboardPage';
 import { HOME_DASHBOARD_ID, SCOPE_HINT, dashboardChoices, dashboardFirstLine, listedViewpoints, viewpointsInCategory, viewpointsWithoutCategory, viewFor, viewpointDashboardId } from '../dashboard/dashboards';
 import { AddTile, PageTile, PageTileForm, PageTiles } from '../components/ui/PageTiles';
 import { Segmented } from '../components/ui/Controls';
-import { ArtCard, Bar, Bars, GLYPHS, NextCard, PreviewCard, WideCard, toneOf } from '../components/ui/Cards';
+import { ArtCard, Bar, BarTable, Bars, GLYPHS, NextCard, PreviewCard, WideCard, toneOf } from '../components/ui/Cards';
 import { Rail } from '../components/ui/Rail';
 import { useShelfNote } from '../components/ui/Shelf';
 import { useCreateDashboard } from '../store/create-dashboard';
-import { computeExplorerGroupTree, explorerRowCounts } from '../components/ExplorerPanel';
+import { explorerTaxonomy } from '../components/ExplorerPanel';
+import { coverageBySystem, coverageOf, type Coverage, type Placement } from '../lib/system-coverage';
+import { listsBySystem } from '../lib/system-sections';
 import { useOpenDomain } from '../lib/open-domain';
 import { NAV_ENTRIES, NAV_SECTIONS } from '../navigation/nav-sections';
 import { useNavigation } from '../navigation/use-navigation';
@@ -75,11 +77,8 @@ interface DashboardStats {
     modelName: string;
 }
 
-/** What the explorer counts per domain and per group; see `explorerRowCounts`. */
-type ExplorerCounts = ReturnType<typeof explorerRowCounts>;
-
 function computeDashboardStats(
-    model: MemoModelDTO, violations: number, completenessPercent: number, explorer: ExplorerCounts,
+    model: MemoModelDTO, violations: number, completenessPercent: number, coverage: Coverage,
 ): DashboardStats {
     const elements = Object.values(model.elements);
 
@@ -98,15 +97,13 @@ function computeDashboardStats(
         totalRelationships: model.relationships.length,
         violations,
         completenessPercent,
-        // The coverage tiles read the explorer's own placement (the ontology's
-        // ExplorerClassification), so a tile and the explorer branch it names
-        // agree. Reading `el.layer` here counted layer ids the ontology no
+        // Placed as the explorer places them, by the ontology's ExplorerClassification. Reading `el.layer` here counted layer ids the ontology no
         // longer declares (`risk`, `assurance`), and Risk and Verification
         // showed 0 beside an explorer listing hundreds.
-        riskCount: explorer.byGroup.get('safety-risk') ?? 0,
-        requirementsCount: explorer.byGroup.get('requirements') ?? 0,
-        architectureCount: explorer.byDomain.get('architecture') ?? 0,
-        verificationCount: explorer.byGroup.get('verification-validation') ?? 0,
+        riskCount: coverage.risk,
+        requirementsCount: coverage.requirements,
+        architectureCount: coverage.architecture,
+        verificationCount: coverage.verification,
         hazardCount: kindLower['hazard'] || 0,
         // All ontology requirement defs: Requirement (requirementType:
         // system/software/hardware/…), SecurityRequirement
@@ -228,22 +225,13 @@ function useDashboardData() {
         return Math.round(avg);
     }, [completeness]);
 
-    const explorer = useMemo(
-        () => explorerRowCounts(model ? computeExplorerGroupTree(
-            Object.values(model.elements),
-            '',
-            model.registries?.kinds ?? [],
-            availableOntologies,
-            model.packages ?? [],
-            undefined,
-            model.relationships ?? [],
-            model.viewpoints ?? [],
-        ) : []),
+    const coverage = useMemo(
+        () => coverageOf(Object.values(model?.elements ?? {}), placementBy(availableOntologies)),
         [model, availableOntologies],
     );
     const stats = useMemo(
-        () => model ? computeDashboardStats(model, violationCount, completenessPercent, explorer) : null,
-        [model, violationCount, completenessPercent, explorer]
+        () => model ? computeDashboardStats(model, violationCount, completenessPercent, coverage) : null,
+        [model, violationCount, completenessPercent, coverage]
     );
     return { stats, violationCount, completenessPercent };
 }
@@ -309,7 +297,41 @@ function StatsWidget() {
     return <div className="memo-widget"><StatRow /></div>;
 }
 
+/** Where the ontology places an element: by its kind, else by the layer it reports. */
+function placementBy(ontologies: Parameters<typeof explorerTaxonomy>[0]): (element: MemoElement) => Placement {
+    const taxonomy = explorerTaxonomy(ontologies);
+    return element => {
+        const layer = normalizeLayerId(element.layer ?? '');
+        const domain = taxonomy.groupDomain.get(layer);
+        return taxonomy.byKind.get(element.kind) ?? (domain ? { domain, group: layer } : taxonomy.placement.get(layer));
+    };
+}
+
+/** Each system's elements by layer. Always every system, whichever is open: the table is there to compare them. */
+function SystemCoverageTable() {
+    const model = useModelStore(s => s.model);
+    const ontologies = useModelStore(s => s.availableOntologies);
+    const openDomain = useOpenDomain();
+    const membership = model?.workspaceMembership;
+    const rows = useMemo(
+        () => (model && listsBySystem(membership) ? coverageBySystem(Object.values(model.elements), placementBy(ontologies), membership) : []),
+        [model, membership, ontologies],
+    );
+    return (
+        <BarTable title="Coverage by system" unit="elements" rowsAre="System"
+            columns={[
+                { key: 'requirements', label: 'Requirements', color: elementColors.kindColor('MemoRequirementElement'), onOpen: () => openDomain('assurance') },
+                { key: 'risk', label: 'Risk', color: elementColors.kindColor('RiskItem'), onOpen: () => openDomain('assurance') },
+                { key: 'architecture', label: 'Architecture', color: elementColors.kindColor('LogicalComponent'), onOpen: () => openDomain('architecture') },
+                { key: 'verification', label: 'Verification', color: elementColors.kindColor('MemoVerificationCase'), onOpen: () => openDomain('assurance') },
+            ]}
+            rows={rows.map(row => ({ key: row.key, label: row.label, counts: row.coverage }))}
+        />
+    );
+}
+
 function CoverageWidget() {
+    const bySystem = useModelStore(s => listsBySystem(s.model?.workspaceMembership));
     const { stats } = useDashboardData();
     const setActiveView = useModelStore(s => s.setActiveView);
     const setExplorerTab = useModelStore(s => s.setExplorerTab);
@@ -322,6 +344,7 @@ function CoverageWidget() {
         { label: 'Architecture', count: stats.architectureCount, color: elementColors.kindColor('LogicalComponent'), open: () => { setExplorerTab('views'); navigate('/viewpoints'); } },
         { label: 'Verification', count: stats.verificationCount, color: elementColors.kindColor('MemoVerificationCase'), open: () => setActiveView({ type: 'traceability' }) },
     ];
+    if (bySystem) return <div className="memo-widget hd-coverage-card"><SystemCoverageTable /></div>;
     const most = Math.max(1, ...layers.map(layer => layer.count));
     return (
         <div className="memo-widget hd-coverage-card">

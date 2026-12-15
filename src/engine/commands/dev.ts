@@ -9,7 +9,7 @@
 
 import {
     relationshipEndScopes, libraryUnitTable, buildSourceGraphFromPackages, operationalLevels,
-    computeWorkspaceMembership, selectWorkspace, workspaceMembershipToDTO, checkLockFile, lockableDependencies,
+    computeWorkspaceMembership, computeSystemHomes, type HomePackage, selectWorkspace, workspaceMembershipToDTO, checkLockFile, lockableDependencies,
     findSysmlFiles, withToolchainOverrides, compileResolvedProject, resolveToolchain, defaultRegistry,
     computeStandardsReport, readDeclaredRegimes, loadStandardsLibrary, loadProjectModel, stage1CacheDir,
     type ProjectModel, apiEnumerations, apiProjectSourcePackages, persistIdentities, persistRekeyedIdentities,
@@ -260,7 +260,7 @@ export async function devCommand(options: {
     let lastAccepted: {
         model: MemoModel; irIdentities: Record<string, string>;
         constraints: ReturnType<typeof collectApiConstraints>; registries?: BuilderRegistries;
-        sourceGraph: ReturnType<typeof buildSourceGraphFromPackages>; enumerations: EnumDefinitionDTO[];
+        sourceGraph: ReturnType<typeof buildSourceGraphFromPackages>; packages: readonly HomePackage[]; enumerations: EnumDefinitionDTO[];
         /** The handoff the model was built from, which the Guide reads the method's steps from. */
         api?: import('@memoarchitect/tools').ApiModel;
     } | undefined;
@@ -400,19 +400,16 @@ export async function devCommand(options: {
         // rebuild so every client can answer "does this change affect me?"
         // locally, without a round trip per changed file.
         // From the handoff stage 1 built the model from.
-        const sourceGraph = accepted
-            ? (() => {
-                const { packages, files } = apiProjectSourcePackages(stage1.api!, resolve(cwd));
-                return buildSourceGraphFromPackages(packages, files);
-            })()
-            : kept!.sourceGraph;
+        const sources = accepted ? apiProjectSourcePackages(stage1.api!, resolve(cwd)) : undefined;
+        const sourceGraph = sources ? buildSourceGraphFromPackages(sources.packages, sources.files) : kept!.sourceGraph;
+        const sourcePackages: readonly HomePackage[] = sources?.packages ?? kept!.packages;
         const enumerations = accepted ? apiEnumerations(stage1.api!) : kept!.enumerations;
         if (accepted) {
             // The first build under a new version records the ids it computes, so an old project is migrated by
             // opening it; later builds read them back, so a number once handed out is never moved.
             // A read-only server (a pinned view) writes nothing into the directory it shows.
             if (!options.readOnly) config.priorIdentities = persistIdentities(cwd, model.elements.values(), config.priorIdentities ?? {});
-            lastAccepted = { model, irIdentities, constraints: nativeConstraints, registries: stage2Registries, sourceGraph, enumerations, api: stage1.api };
+            lastAccepted = { model, irIdentities, constraints: nativeConstraints, registries: stage2Registries, sourceGraph, packages: sourcePackages, enumerations, api: stage1.api };
         }
         for (const diagram of diagrams) {
             diagram.sourceFiles = viewSourceFiles(diagram, model.elements, sourceGraph);
@@ -422,6 +419,13 @@ export async function devCommand(options: {
             relative(cwd, file).replaceAll('\\', '/'),
             layoutBlindRevision(readFileSync(file, 'utf8')),
         ]));
+        // The one system each element is listed under; `systemPackages` in the settings says which packages are whose.
+        const homes = membership
+            ? computeSystemHomes(model, membership, {
+                systemPackages: config.systemPackages, systemLayers: config.systemLayers, packages: sourcePackages, kinds: stage2Registries?.kindRegistry,
+            })
+            : undefined;
+        for (const warning of homes?.warnings ?? []) console.warn(chalk.yellow(`  ⚠ ${warning}`));
         const dto = modelToDTO(model, {
             viewpoints, architectureLayers, diagrams, registries: registriesDTO,
             revision: buildCount,
@@ -429,7 +433,7 @@ export async function devCommand(options: {
             irIdentities,
             sourceHashes: lastSourceHashes,
             enumerations,
-            workspaceMembership: membership ? workspaceMembershipToDTO(membership, model) : undefined,
+            workspaceMembership: membership ? workspaceMembershipToDTO(membership, model, homes) : undefined,
             operationalLevels: stage2Registries?.kindRegistry ? operationalLevels(model, stage2Registries.kindRegistry) : undefined,
         });
         // Compute the clause coverage report and attach it to the model DTO

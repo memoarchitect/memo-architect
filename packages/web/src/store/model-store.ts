@@ -324,7 +324,8 @@ export interface ModelState {
     activeView: ActiveView;
     explorerTab: ExplorerTab;
     /** How the Model explorer groups its rows (plan A6). */
-    explorerMode: ExplorerMode;
+    /** The grouping the person picked; null until they do, when the model decides (store/explorer-mode.ts). */
+    explorerMode: ExplorerMode | null;
     setExplorerMode: (mode: ExplorerMode) => void;
     /** Transient canvas port selection; never serialized into a diagram layout. */
     canvasPortSelection: string | null;
@@ -815,7 +816,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     activeMode: restoredActiveView.type === 'diagram' ? 'diagram' : 'catalog' as AppMode,
     activeView: restoredActiveView,
     explorerTab: 'model' as ExplorerTab,
-    explorerMode: 'layer' as ExplorerMode,
+    explorerMode: null as ExplorerMode | null,
     canvasPortSelection: null,
     selectedElementId: null,
     selectedRelationshipId: null,
