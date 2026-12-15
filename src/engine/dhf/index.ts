@@ -15,6 +15,8 @@ export * from './snapshot.js';
 // ─── V2: Markdown-first DHF pipeline ─────────────────────────────────────────
 export * from './directive-parser.js';
 export * from './query-executor.js';
+export * from './release-dhf.js';
+export * from './design-history.js';
 export * from './script-runner.js';
 export * from './template-resolver.js';
 export * from './document-compiler.js';

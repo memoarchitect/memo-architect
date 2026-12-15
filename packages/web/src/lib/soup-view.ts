@@ -4,12 +4,12 @@
 // record of that item, a product release contains the versions it ships, and software points at the item
 // it uses, never at a version. So "which version does this software use" is answered per product release.
 //
-// `isSoupVersion` is the one test that tells such a record from a release of the product's own items: a
-// supplier's release has no commit to open and is not a system-of-systems version. The kinds are matched
-// through the kind registry, so a project's own specialization counts, and its added attributes are shown.
+// The kinds are matched through the kind registry, so a project's own specialization counts, and the attributes
+// it adds are shown.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { indexKinds, kindConformsTo, relationshipsOfType, type MemoModelDTO, type ValidationResult } from '@engine/browser';
+import { idsInWorkspace, indexKinds, kindConformsTo, relationshipsOfType, type MemoModelDTO, type ValidationResult } from '@engine/browser';
+import { attributeLabel } from './ontology-labels';
 
 export const SOUP_KIND = 'SOUPSoftwareModule';
 const MODULE_KIND = 'SoftwareModule';
@@ -38,23 +38,9 @@ export interface SoupItemRow {
     modules: SoupLink[];
     findings: SoupFinding[];
 }
-export interface SoupReleaseColumn extends SoupLink {
-    /** SOUP item id → the revisions of it this release contains. */
-    revisions: Map<string, string[]>;
-}
-
 const nameOf = (model: MemoModelDTO, id: string): string => model.elements[id]?.name || id.slice(id.lastIndexOf('::') + 2);
 const byName = (a: SoupLink, b: SoupLink) => a.name.localeCompare(b.name);
 const numeric = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
-
-/** Tells whether a release record is a version of a SOUP item. */
-export function soupVersionTest(model: MemoModelDTO): (recordId: string) => boolean {
-    const kinds = indexKinds(model.registries?.kinds ?? []);
-    const versions = new Set(relationshipsOfType(model, 'releaseOf')
-        .filter(r => { const kind = model.elements[r.targetId]?.kind; return kind !== undefined && kindConformsTo(kind, SOUP_KIND, kinds); })
-        .map(r => r.sourceId));
-    return id => versions.has(id);
-}
 
 /** Attributes the page already shows another way: the name, the type, and the ones named in `shown`. */
 const NOT_FACTS = ['label', 'usageType', 'providedId'];
@@ -63,10 +49,7 @@ const NOT_FACTS = ['label', 'usageType', 'providedId'];
 function facts(model: MemoModelDTO, id: string, shown: readonly string[] = []): SoupFact[] {
     return Object.entries(model.elements[id]?.attributes ?? {})
         .filter(([key, value]) => value && !NOT_FACTS.includes(key) && !shown.includes(key))
-        .map(([key, value]) => {
-            const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-            return { label: words.charAt(0).toUpperCase() + words.slice(1), value: value.replace(/^\w+Kind::/, '') };
-        });
+        .map(([key, value]) => ({ label: attributeLabel(key), value: value.replace(/^\w+Kind::/, '') }));
 }
 
 /** Every SOUP item the model lists, by name. The list is the project's, so a workspace does not narrow it. */
@@ -99,13 +82,27 @@ export function soupItems(model: MemoModelDTO, validation: ValidationResult | nu
         .sort(byName);
 }
 
-/** The product releases that contain a SOUP version, each with the versions it ships. */
-export function soupByRelease(items: readonly SoupItemRow[]): SoupReleaseColumn[] {
-    const columns = new Map<string, SoupReleaseColumn>();
-    for (const item of items) for (const version of item.versions) for (const release of version.releases) {
-        const column = columns.get(release.id) ?? { ...release, revisions: new Map<string, string[]>() };
-        column.revisions.set(item.id, [...(column.revisions.get(item.id) ?? []), version.revision]);
-        columns.set(release.id, column);
-    }
-    return [...columns.values()].sort((a, b) => numeric(a.name, b.name));
+export interface ReleaseSoupRow {
+    item: SoupItemRow;
+    /** The versions of it the release contains: one, or none when the release does not say which. */
+    versions: SoupVersionRow[];
+    /** Software and modules that use it and that no system holds, so whether this release ships them is not known. */
+    unplaced: { software: SoupLink[]; modules: SoupLink[] };
+}
+
+/**
+ * The SOUP of one release of `systemId`: what it contains, and what its software uses without the release naming a
+ * version. The list of items serves every product, so what another system uses is left out.
+ */
+export function soupOfRelease(model: MemoModelDTO, items: readonly SoupItemRow[], releaseId: string, systemId: string | undefined): ReleaseSoupRow[] {
+    const membership = model.workspaceMembership;
+    const inSystem = idsInWorkspace(membership, systemId ?? null);
+    const unassigned = new Set(membership?.unassigned ?? []);
+    const own = (links: SoupLink[]) => inSystem ? links.filter(link => inSystem.has(link.id)) : links;
+    const unplaced = (links: SoupLink[]) => inSystem ? links.filter(link => !inSystem.has(link.id) && unassigned.has(link.id)) : [];
+    return items.map(item => ({
+        item: { ...item, software: own(item.software), modules: own(item.modules) },
+        versions: item.versions.filter(v => v.releases.some(r => r.id === releaseId)),
+        unplaced: { software: unplaced(item.software), modules: unplaced(item.modules) },
+    })).filter(row => row.versions.length > 0 || row.item.software.length > 0);
 }

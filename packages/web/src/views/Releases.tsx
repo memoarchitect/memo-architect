@@ -1,12 +1,10 @@
-// ─── Releases ────────────────────────────────────────────────────────────────
+// ─── Design History ──────────────────────────────────────────────────────────
 //
-// A release record is one release of one item, with its own part number and revision. This page lists them
-// by item through their status, shows what each contains, implements, selects and is verified by, the
-// system-of-systems versions with the releases they pin, which features each release selects, what changed
-// since the previous release (found by ancestry), and creates a release as one write. A release or a
-// ref opens as a pinned, read-only view through the Version selector or the Open button. The
-// SOUP versions a product release contains are their own sections (ReleaseSoup.tsx). The markets a
-// feature is offered in are read from the regulated devices: a device covers releases, and a release selects features.
+// The releases of each system, and the design history of the chosen one: its list of documents
+// (ReleaseDocuments.tsx), the SOUP it contains (ReleaseSoup.tsx) and the releases, features and evidence it
+// records. A release can be created, opened as a pinned read-only view, and compared with the one before it.
+// Below: which features each release selects, and the markets a feature is offered in, read from the regulated
+// devices: a device covers releases, and a release selects features.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { inferVerification } from '../lib/release-verification';
@@ -15,15 +13,21 @@ import { defaultReleaseFile, indexKinds, kindConformsTo, type ModelDiffSummary }
 import { useModelStore } from '../store/model-store';
 import { requestReleaseCreate, requestReleaseDiff, sendVersionOpen } from '../store/ws-client';
 import { releaseRecords, releasesByItem, type ReleaseRecordRow } from '../lib/releases-view';
-import { soupByRelease, soupItems } from '../lib/soup-view';
+import { soupItems, soupOfRelease } from '../lib/soup-view';
+import { ReleaseDocuments } from './ReleaseDocuments';
 import { ReleaseSoup } from './ReleaseSoup';
+import { Segmented } from '../components/ui/Controls';
 import { variabilityView } from '../lib/variability-view';
 import { diffForRole } from '../lib/release-diff-view';
 import { featuresByMarket, regulatedDevices } from '../lib/devices-view';
+import './design-history.css';
 import { COLOR, FONT } from '../styles/tokens';
 import { ontologyLabel } from '../lib/ontology-labels';
 
 const STATUS_FALLBACK = ['proposed', 'draft', 'inReview', 'approved', 'released', 'deprecated', 'retired'];
+
+type ReleaseTab = 'documents' | 'soup' | 'contents';
+const TABS: readonly { value: ReleaseTab; label: string }[] = [{ value: 'documents', label: 'Documents' }, { value: 'soup', label: 'SOUP' }, { value: 'contents', label: 'Contents' }];
 
 export function Releases() {
     const model = useModelStore(s => s.model);
@@ -37,15 +41,17 @@ export function Releases() {
     const groups = useMemo(() => releasesByItem(rows), [rows]);
     const features = useMemo(() => (model ? variabilityView(model, validation, workspace).features : []), [model, validation, workspace]);
     const soup = useMemo(() => (model ? soupItems(model, validation) : []), [model, validation]);
-    const soupReleases = useMemo(() => soupByRelease(soup), [soup]);
     const devices = useMemo(() => (model ? regulatedDevices(model, workspace) : []), [model, workspace]);
     const [diff, setDiff] = useState<{ title: string; summary?: ModelDiffSummary; error?: string; busy?: boolean } | null>(null);
     const [creating, setCreating] = useState(false);
+    const [chosen, setChosen] = useState<string | null>(null);
+    const [tab, setTab] = useState<ReleaseTab>('documents');
     if (!model) return <div style={{ padding: 40, color: COLOR.muted }}>Loading the model…</div>;
 
     const label = (id: string) => model.elements[id]?.name || id.slice(id.lastIndexOf('::') + 2);
     const names = (ids: string[]) => (ids.length === 0 ? '—' : ids.map(label).join(', '));
-    const sosVersions = rows.filter(r => r.contains.length > 0);
+    // The newest release of the first system until one is chosen.
+    const selected = rows.find(r => r.id === chosen) ?? groups[0]?.records[groups[0].records.length - 1];
     const byId = new Map(rows.map(r => [r.id, r]));
 
     const compare = async (record: ReleaseRecordRow, against: string) => {
@@ -67,33 +73,30 @@ export function Releases() {
     return (
         <div data-testid="releases" style={{ flex: 1, overflow: 'auto', padding: '32px 40px', color: COLOR.primary, minHeight: 0 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 16 }}>
-                <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Releases</h1>
+                <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Design History</h1>
                 {!pinned && <button style={button} data-testid="create-release" disabled={!connected} onClick={() => setCreating(c => !c)}>{creating ? 'Close' : 'Create a release'}</button>}
             </div>
             <p style={{ fontSize: FONT.sm, color: COLOR.muted, margin: '0 0 6px', maxWidth: 780 }}>
-                A release record is one release of one item, with its own part number and revision. The definition of the item is held once;
-                its releases are separate records. A system-of-systems version is a record that contains the system releases it pins.
+                Each release of a system has a design history: the list of its documents, and the document it has for each. A document
+                can be built by MEMO from the model, or written and held elsewhere and recorded here by its revision and link.
             </p>
             {creating && !pinned && <CreateRelease rows={rows} features={features.map(f => ({ id: f.id, label: f.label }))} onDone={() => setCreating(false)} />}
 
-            <h2 style={section}>Release records</h2>
-            {groups.length === 0 && <p style={{ fontSize: FONT.sm, color: COLOR.muted }}>No release records yet.</p>}
+            {groups.length === 0 && <p style={{ fontSize: FONT.sm, color: COLOR.muted }}>No release yet. Create one to start its design history.</p>}
             {groups.map(group => (
                 <div key={group.itemId || 'none'} data-testid="release-group" style={{ marginBottom: 18 }}>
-                    <h3 style={{ fontSize: FONT.md, margin: '0 0 4px' }}>{group.itemName}</h3>
+                    <h2 style={{ fontSize: 16, fontWeight: 700, margin: '18px 0 4px' }}>{group.itemName}</h2>
                     <table style={{ borderCollapse: 'collapse', width: '100%', maxWidth: 1100 }}>
-                        <thead><tr>{['Record', 'Part number', 'Revision', 'Software', 'Status', 'Commit', 'Selects', 'Implements', ''].map(h => <th key={h} style={head}>{h}</th>)}</tr></thead>
+                        <thead><tr>{['Release', 'Part number', 'Revision', 'Software', 'Status', 'Commit', ''].map(h => <th key={h} style={head}>{h}</th>)}</tr></thead>
                         <tbody>
                             {group.records.map(record => (
-                                <tr key={record.id} data-testid="release-row">
-                                    <td style={cell}>{record.label}{record.findings.length > 0 && <span title={record.findings.map(f => `${f.ruleId} ${f.description}`).join('\n')} style={{ color: '#B42318', marginLeft: 6 }}>●</span>}</td>
+                                <tr key={record.id} data-testid="release-row" style={record.id === selected?.id ? { background: COLOR.surfaceAlt } : undefined}>
+                                    <td style={cell}><button type="button" className="dh-select" aria-pressed={record.id === selected?.id} data-testid={`select-${record.label}`} onClick={() => setChosen(record.id)}>{record.label}</button>{record.findings.length > 0 && <span title={record.findings.map(f => `${f.ruleId} ${f.description}`).join('\n')} style={{ color: '#B42318', marginLeft: 6 }}>●</span>}</td>
                                     <td style={cell}>{record.partNumber || '—'}</td>
                                     <td style={cell}>{record.revision || '—'}</td>
                                     <td style={cell}>{[record.softwareVersion, record.codeTag].filter(Boolean).join(' · ') || '—'}</td>
                                     <td style={cell}>{record.status || 'no status'}</td>
                                     <td style={{ ...cell, fontFamily: 'ui-monospace, Menlo, monospace' }}>{record.modelCommit.slice(0, 7) || '—'}</td>
-                                    <td style={cell}>{names(record.features)}</td>
-                                    <td style={cell}>{names(record.implements)}</td>
                                     <td style={{ ...cell, whiteSpace: 'nowrap' }}>
                                         {!pinned && record.modelCommit && <button style={button} data-testid={`open-${record.label}`} onClick={() => sendVersionOpen({ release: record.id })}>Open</button>}{' '}
                                         {!pinned && record.modelCommit && <button style={button} data-testid={`changes-${record.label}`} onClick={() => compare(record, 'previous')}>Changes</button>}
@@ -102,6 +105,26 @@ export function Releases() {
                             ))}
                         </tbody>
                     </table>
+                    {selected && group.records.includes(selected) && (
+                        <section className="dh-release" data-testid="release-history" aria-label={`Design history of ${selected.label}`}>
+                            <h3>{selected.label}</h3>
+                            <p className="dh-muted">{[group.itemName, selected.partNumber, selected.revision && `revision ${selected.revision}`, selected.status || 'no status', selected.modelCommit ? `commit ${selected.modelCommit.slice(0, 7)}` : 'no commit yet'].filter(Boolean).join(' · ')}</p>
+                            <Segmented label="What to show of this release" options={TABS} value={tab} onChange={setTab} />
+                            {tab === 'documents' && <ReleaseDocuments record={selected} />}
+                            {tab === 'soup' && <ReleaseSoup rows={soupOfRelease(model, soup, selected.id, selected.item?.id)} />}
+                            {tab === 'contents' && (
+                                <dl className="dh-contents" data-testid="release-contents">
+                                    <dt>Contains</dt><dd>{selected.contains.length === 0 ? '—' : selected.contains.map(id => {
+                                        const pin = byId.get(id);
+                                        return `${pin?.label ?? label(id)}${pin?.revision ? ` rev ${pin.revision}` : ''}${pin?.modelCommit ? ` @ ${pin.modelCommit.slice(0, 7)}` : ''}`;
+                                    }).join('; ')}</dd>
+                                    <dt>Selects</dt><dd>{names(selected.features)}</dd>
+                                    <dt>Implements</dt><dd>{names(selected.implements)}</dd>
+                                    <dt>Verified by</dt><dd>{names(selected.verifiedBy)}</dd>
+                                </dl>
+                            )}
+                        </section>
+                    )}
                 </div>
             ))}
 
@@ -113,22 +136,6 @@ export function Releases() {
                     {diff.summary && <DiffBody diff={diffForRole(diff.summary, model, role, roleViews)} />}
                 </div>
             )}
-
-            <h2 style={section}>System-of-systems versions</h2>
-            {sosVersions.length === 0 ? <p style={{ fontSize: FONT.sm, color: COLOR.muted }}>No record contains other releases.</p> : sosVersions.map(version => (
-                <div key={version.id} data-testid="sos-version" style={{ border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: '10px 16px', marginBottom: 10, maxWidth: 900 }}>
-                    <strong>{version.label}</strong> <span style={{ fontSize: FONT.xs, color: COLOR.muted }}>{version.item?.name} · {version.status || 'no status'} · {version.modelCommit.slice(0, 7)}</span>
-                    <div style={{ fontSize: FONT.sm, margin: '6px 0' }}>
-                        Pins: {version.contains.map(id => {
-                            const pin = byId.get(id);
-                            return `${pin?.label ?? label(id)}${pin?.revision ? ` rev ${pin.revision}` : ''}${pin ? ` @ ${pin.modelCommit.slice(0, 7)}` : ''}`;
-                        }).join('; ')}
-                    </div>
-                    <div style={{ fontSize: FONT.xs, color: COLOR.muted }}>Evidence (verified by): {names(version.verifiedBy)}</div>
-                </div>
-            ))}
-
-            <ReleaseSoup items={soup} releases={soupReleases} styles={{ section, head, cell }} />
 
             <h2 style={section}>Features by release</h2>
             {features.length === 0 || rows.length === 0 ? <p style={{ fontSize: FONT.sm, color: COLOR.muted }}>No features or no releases.</p> : (

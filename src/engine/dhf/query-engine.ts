@@ -6,8 +6,9 @@
 
 import type {
     WorkspaceScope, MemoModel, MemoElement, MemoRelationship, ValidationResult, CompletenessReport, Violation,
-    MEMOConfig, StandardsReport,
+    MEMOConfig, StandardsReport, KindRegistry,
 } from '@memoarchitect/tools';
+import { indexKinds, kindConformsTo } from '@memoarchitect/tools';
 
 /** Query context — the interface templates use to access model data */
 export interface QueryContext {
@@ -36,6 +37,12 @@ export interface QueryContext {
     outgoing(elementId: string): MemoRelationship[];
     /** Get all incoming relationships for an element */
     incoming(elementId: string): MemoRelationship[];
+
+    /**
+     * Whether `kind` is `base` or specializes it, a project's own kinds included. Absent when the caller has no
+     * kind registry; a query that needs it then fails rather than matching the one name.
+     */
+    kindConforms?: (kind: string, base: string) => boolean;
 
     // ─── Gap & coverage queries ──────────────────────────────────────────
     /** Violations for a specific element */
@@ -108,7 +115,10 @@ export function createQueryContext(
      * validation (`WorkspaceScope`); `validation` and `completeness` are the caller's, scoped the same way.
      */
     workspace?: Pick<WorkspaceScope, 'subjects' | 'foreign'>,
+    /** The kinds the model was built with: what `where: kind is X` asks. */
+    kindRegistry?: Pick<KindRegistry, 'toDefinitionDTOs'>,
 ): QueryContext {
+    let kinds: ReturnType<typeof indexKinds> | undefined;
     const member = (e: MemoElement) => !workspace || workspace.subjects.has(e.id);
     const kept = (rel: MemoRelationship) => !workspace || (!workspace.foreign.has(rel.sourceId) && !workspace.foreign.has(rel.targetId));
     const extent = (kind: string) => (model.elementsByKind.get(kind) || []).filter(member);
@@ -148,6 +158,7 @@ export function createQueryContext(
         },
         outgoing: (elementId: string) => edgesFrom(elementId),
         incoming: (elementId: string) => edgesTo(elementId),
+        ...(kindRegistry ? { kindConforms: (kind: string, base: string) => kindConformsTo(kind, base, kinds ??= indexKinds(kindRegistry.toDefinitionDTOs())) } : {}),
 
         // ─── Gap & coverage queries ──────────────────────────────────────
         violationsFor: (elementId: string) => violationsByElement.get(elementId) || [],

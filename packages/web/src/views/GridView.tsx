@@ -14,9 +14,9 @@ import { REL_COLORS, VIEW_KIND_META } from '../constants';
 import { FONT } from '../styles/tokens';
 import {
     buildGridTable, buildGridMatrix, sortSection, GRID_CELL_MAX,
-    type GridSection,
+    type GridRelatedColumn, type GridSection,
 } from './templates/grid-view';
-import { ontologyLabel } from '../lib/ontology-labels';
+import { attributeLabel, inSentence, ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 
 interface GridViewProps {
@@ -50,6 +50,12 @@ const BODY_CELL: React.CSSProperties = {
     verticalAlign: 'top',
 };
 
+/** "Release of", or for the other end "SOUP version (release of)": MEMO names a relationship one way only. */
+function relatedLabel(registries: MemoModelDTO['registries'], column: GridRelatedColumn): string {
+    const label = ontologyLabel(registries, column.type);
+    return column.direction === 'out' ? label : `${column.kind ? ontologyLabel(registries, column.kind) : 'From'} (${inSentence(label)})`;
+}
+
 function clip(v: string): string {
     return v.length > GRID_CELL_MAX ? `${v.slice(0, GRID_CELL_MAX - 1)}…` : v;
 }
@@ -58,6 +64,7 @@ function clip(v: string): string {
 
 function TableSection({ section, search }: { section: GridSection; search: string }) {
     const selectElement = useModelStore(s => s.selectElement);
+    const registries = useModelStore(s => s.model?.registries);
     // Sort key: -1 = element name column
     const [sortCol, setSortCol] = useState(-1);
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
@@ -85,15 +92,15 @@ function TableSection({ section, search }: { section: GridSection; search: strin
         <div style={{ marginBottom: 28 }}>
             <div className="flex items-center gap-2 mb-1">
                 <span style={{ width: 8, height: 8, borderRadius: 2, background: color, display: 'inline-block' }} />
-                <span style={{ fontSize: FONT.sm, fontWeight: 700, color: '#1B3A4B' }}>{ontologyLabel(useModelStore.getState().model?.registries, section.kind)}</span>
+                <span style={{ fontSize: FONT.sm, fontWeight: 700, color: '#1B3A4B' }}>{ontologyLabel(registries, section.kind)}</span>
                 <span style={{ fontSize: FONT.xs, color: '#9CA3AF' }}>{rows.length}</span>
             </div>
             <table style={{ borderCollapse: 'collapse', width: '100%', background: '#FFFFFF', borderRadius: 8, overflow: 'hidden', border: '1px solid #E5E5E0' }}>
                 <thead>
                     <tr>
                         <th style={HEADER_CELL} onClick={() => toggleSort(-1)}>Element{arrow(-1)}</th>
-                        {section.columns.map((c, ci) => (
-                            <th key={c} style={HEADER_CELL} onClick={() => toggleSort(ci)}>
+                        {[...section.columns.map(attributeLabel), ...section.related.map(c => relatedLabel(registries, c))].map((c, ci) => (
+                            <th key={ci} style={HEADER_CELL} onClick={() => toggleSort(ci)}>
                                 {c}{arrow(ci)}
                             </th>
                         ))}
@@ -224,7 +231,9 @@ export function GridView({ diagram, model, viewpointFilter }: GridViewProps) {
         return viewpointFilter ? all.filter(viewpointFilter) : all;
     }, [model, viewpointFilter]);
 
-    const sections = useMemo(() => buildGridTable(elements), [elements]);
+    const sections = useMemo(() => buildGridTable(elements, {
+        relationships: model.relationships, element: id => model.elements[id], declared: diagram.relationshipTypes,
+    }), [elements, model, diagram.relationshipTypes]);
     const kindMeta = VIEW_KIND_META.grid;
 
     return (

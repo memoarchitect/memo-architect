@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { selectedOutlineSource } from '../authoring/outline-source.js';
-import { writeRelease, type ReleaseCreateRequest } from '../server/release-writer.js';
+import { withImports, writeRelease, type ReleaseCreateRequest } from '../server/release-writer.js';
 import { defaultReleaseFile, loadProjectModel, type ProjectModel } from '../index.js';
 import { compilerConfigured, examplesPresent, createFamilyRepo, type FamilyRepo } from '@memoarchitect/tools/testing';
 
@@ -13,6 +13,14 @@ import { compilerConfigured, examplesPresent, createFamilyRepo, type FamilyRepo 
 
 const config = { toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER } } as never;
 const RECORDS = 'model/catalog/sos/release_records.sysml';
+
+describe('the imports a written declaration needs', () => {
+    it('adds the ones a file lacks, and none to a file that imports all of MEMO', () => {
+        expect(withImports('package p {\n}\n', ['memo_core_common'])).toBe('package p {\n    private import memo_core_common::*;\n}\n');
+        const all = 'package p {\n    private import memo::*;\n}\n';
+        expect(withImports(all, ['memo_core_common'])).toBe(all);
+    });
+});
 
 describe.runIf(compilerConfigured && examplesPresent)('creating a release record (A11)', () => {
     let repo: FamilyRepo;

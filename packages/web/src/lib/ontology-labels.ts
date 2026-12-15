@@ -66,3 +66,9 @@ export function withArticle(phrase: string): string {
         : /^[aeio]/i.test(word) || /^u(?!s|ni|ti|r)/i.test(word);
     return `${vowelSound ? 'an' : 'a'} ${phrase}`;
 }
+
+/** An attribute's declared name as words: `endOfSupport` as "End of support". Attributes have no label of their own. */
+export function attributeLabel(key: string): string {
+    const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+}

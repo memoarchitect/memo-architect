@@ -7,7 +7,7 @@
 import { computeWorkspaceMembership, selectWorkspace, type WorkspaceScope } from '../../engine/index.js';
 import type { MemoModelDTO } from '../../engine/index.js';
 import { narrowModel } from '../../engine/index.js';
-import { compileDeviceDhf } from '../../engine/index.js';
+import { compileDeviceDhf, writeReleaseDhf } from '../../engine/index.js';
 import { documentModelView, viewerModel } from '../../engine/index.js';
 import type { BuilderRegistries } from '../../engine/index.js';
 import { resolve, dirname } from 'node:path';
@@ -83,7 +83,7 @@ async function loadModel(workspaceName?: string): Promise<LoadedModel> {
     // prints. It cannot be derived from the model here: an unclaimed clause is
     // not in the model, which is exactly what makes it worth reporting.
     const standardsReport = projectStandardsReport({ model, registries: ontologyRegistries, projectRoot: cwd });
-    const queryCtx = createQueryContext(model, validation, completeness, config, standardsReport, workspace);
+    const queryCtx = createQueryContext(model, validation, completeness, config, standardsReport, workspace, ontologyRegistries?.kindRegistry);
     // The model as the Architect reads it, with its views, the ontology's kinds and the workspaces: what a diagram
     // reference and an interfaces section render from, so the exported document says what the preview says. Built
     // on first use.
@@ -153,6 +153,8 @@ export async function exportDhfCommand(options: {
     workspace?: string;
     /** One regulated device: its documents are built from the releases it covers (T14). */
     device?: string;
+    /** One release record: the design history of its system at that release. */
+    release?: string;
     output?: string;
     target?: string;
     format?: string;
@@ -166,15 +168,17 @@ export async function exportDhfCommand(options: {
     const cwd = process.cwd();
     console.log(chalk.bold('\nMEMO DHF Export\n'));
 
-    if (options.device !== undefined) {
-        // A device is a scope of its own: it covers releases, each built at its commit, so it is neither the
+    if (options.device !== undefined || options.release !== undefined) {
+        // A device and a release are scopes of their own: each is built at a release's commit, so neither is the
         // working model nor a workspace of it.
-        if (options.workspace !== undefined) {
-            console.error(chalk.red('--device and --workspace are two ways to scope the documents; give one.'));
+        const flag = options.device !== undefined ? '--device' : '--release';
+        const scopes = [options.device, options.release, options.workspace].filter(scope => scope !== undefined);
+        if (scopes.length > 1) {
+            console.error(chalk.red('--device, --release and --workspace are three ways to scope the documents; give one.'));
             process.exit(1);
         }
-        if (options.format && options.format !== 'md' && options.format !== 'html') {
-            console.error(chalk.red('--device writes Markdown.'));
+        if (options.format && options.format !== 'md' && !(options.device !== undefined && options.format === 'html')) {
+            console.error(chalk.red(`${flag} writes Markdown.`));
             process.exit(1);
         }
         const configPath = findConfigFile(cwd);
@@ -186,10 +190,19 @@ export async function exportDhfCommand(options: {
         try {
             const config = loadAndResolveConfig(configPath);
             const working = await loadProjectModel({ projectRoot, config });
-            const result = await compileDeviceDhf({
-                projectRoot, working, device: options.device, outputDir: resolve(cwd, options.output || 'dhf-output'),
+            const common = {
+                projectRoot, working, outputDir: resolve(cwd, options.output || 'dhf-output'),
                 config: { toolchain: config.toolchain }, diagramRenderer: hooks.diagramRenderer,
-            });
+            };
+            if (options.release !== undefined) {
+                const history = await writeReleaseDhf({ ...common, release: options.release });
+                for (const document of history.documents) console.log(chalk.cyan(`  ${document.title}`));
+                for (const note of history.notes) console.log(chalk.yellow(`  ${note}`));
+                if (history.failed.length > 0) throw new Error(`not written: ${history.failed.map(f => `${f.id} (${f.reason})`).join('; ')}`);
+                console.log(chalk.green(`\nExported the design history of ${history.system ?? 'no system'}, ${history.release}, to ${common.outputDir}\n`));
+                return;
+            }
+            const result = await compileDeviceDhf({ ...common, device: options.device! });
             for (const release of result.releases) {
                 console.log(chalk.cyan(`  ${result.device.name} / ${release.record} (${release.commit.slice(0, 7)}): ${release.documents.length} documents`));
             }

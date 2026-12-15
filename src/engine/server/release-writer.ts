@@ -18,6 +18,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { OutlineSource } from '../authoring/outline-source.js';
 import { isAncestor, isInSystemFolder } from '@memoarchitect/tools';
+import { importsOntology } from './package-source.js';
 import { appendToLastPackage, commitSource } from './persistor.js';
 
 const git = promisify(execFile);
@@ -64,11 +65,11 @@ export interface ReleaseCreateResult {
     error?: string;
 }
 
-const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const QUALIFIED = /^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$/;
-const STATUS = /^[a-z][A-Za-z]*$/;
+export const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export const QUALIFIED = /^[A-Za-z_][A-Za-z0-9_]*(::[A-Za-z_][A-Za-z0-9_]*)*$/;
+export const STATUS = /^[a-z][A-Za-z]*$/;
 
-const quote = (text: string) => `"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+export const quote = (text: string) => `"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 
 async function run(cwd: string, args: string[]): Promise<string> {
     return (await git('git', ['-C', cwd, ...args])).stdout.trim();
@@ -82,8 +83,12 @@ export function releaseImports(request: ReleaseCreateRequest): string[] {
     ];
 }
 
-/** `source` with an import of each package it does not already import, at the top of its last package. */
-function withImports(source: string, packages: readonly string[]): string {
+/** Declarations written for the body of a package, without the indent `appendToLastPackage` gives them. */
+export const dedent = (text: string) => text.replace(/^ {4}/gm, '');
+
+/** `source` with an import of each package it does not already import, at the top of its last package. `import memo::*` is all of them. */
+export function withImports(source: string, packages: readonly string[]): string {
+    if (importsOntology(source)) return source;
     const open = [...source.matchAll(/\bpackage\s+[A-Za-z_][\w:]*\s*\{[ \t]*\r?\n/g)].pop();
     if (!open) return source;
     const missing = packages.filter(name => !new RegExp(`\\bimport\\s+${name}::`).test(source));
@@ -161,7 +166,7 @@ export async function writeRelease(request: ReleaseCreateRequest, context: Relea
     const packageName = file.replace(/[^a-zA-Z0-9]/g, '_').replace(/^_/, '').replace(/_sysml$/, '');
     const updated = existing === undefined
         ? `package ${packageName} {\n${releaseImports(request).map(name => `    private import ${name}::*;\n`).join('')}${text}\n}\n`
-        : appendToLastPackage(withImports(existing, releaseImports(request)), text);
+        : appendToLastPackage(withImports(existing, releaseImports(request)), dedent(text));
     // A new file is verified as a new file: the outline source reads it from the text, not from disk.
     const committed = await commitSource(absolute, file, updated, context.outlines);
     if (!committed.success) return fail(committed.error ?? 'The release could not be written.');

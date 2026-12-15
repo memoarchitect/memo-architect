@@ -12,7 +12,7 @@ import { useModelStore } from './model-store';
 import type { DhfDoc, DhfSettings } from './model-store';
 import { isReadOnlyMessage } from '@engine/browser';
 import type { DefinitionVersion } from '@engine/browser';
-import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@engine/browser';
+import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, ReleaseDhfResultMessage, DocumentAddResultMessage, DocumentAddRequest, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@engine/browser';
 import type {
     RelationshipCreateRequest, RelationshipCreateResultMessage,
     RelationshipDeleteRequest, RelationshipDeleteResultMessage,
@@ -132,10 +132,12 @@ const screenCaptureUploadRequests = new Map<string, PendingRequest<ScreenCapture
 const sourceImportRequests = new Map<string, PendingRequest<SourceImportResultMessage['payload']>>();
 const suspectReviewRequests = new Map<string, PendingRequest<SuspectReviewResultMessage['payload']>>();
 const releaseCreateRequests = new Map<string, PendingRequest<ReleaseCreateResultMessage['payload'] & { requestId: string }>>();
+const documentAddRequests = new Map<string, PendingRequest<DocumentAddResultMessage['payload'] & { requestId: string }>>();
 const guideRequests = new Map<string, PendingRequest<GuideResultMessage['payload'] & { requestId: string }>>();
 const impactRequests = new Map<string, PendingRequest<ImpactResultMessage['payload'] & { requestId: string }>>();
 const diagramRequests = new Map<string, PendingRequest<DiagramResultMessage['payload'] & { requestId: string }>>();
 const queryRequests = new Map<string, PendingRequest<QueryResultMessage['payload'] & { requestId: string }>>();
+const releaseDhfRequests = new Map<string, PendingRequest<ReleaseDhfResultMessage['payload'] & { requestId: string }>>();
 const deviceDhfRequests = new Map<string, PendingRequest<DeviceDhfResultMessage['payload'] & { requestId: string }>>();
 type DefinitionHistoryResult = { requestId: string; error?: string; versions?: DefinitionVersion[] };
 const releaseDiffRequests = new Map<string, PendingRequest<ReleaseDiffResultMessage['payload'] & { requestId: string }>>();
@@ -178,7 +180,7 @@ const WRITE_REQUEST_TIMEOUT_MS = 120_000;
 
 /** Fail every in-flight mutation, so no pending row is left waiting forever. */
 function rejectRelationshipRequests(message: string): void {
-    for (const map of [definitionHistoryRequests, elementSourceRequests, relationshipCreateRequests, relationshipDeleteRequests, relationshipUpdateRequests, elementDeleteRequests, screenCaptureUploadRequests, packageMutationRequests, sourceImportRequests, suspectReviewRequests, releaseCreateRequests, releaseDiffRequests, deviceDhfRequests, guideRequests, impactRequests, diagramRequests, queryRequests] as Map<string, PendingRequest<any>>[]) {
+    for (const map of [definitionHistoryRequests, elementSourceRequests, relationshipCreateRequests, relationshipDeleteRequests, relationshipUpdateRequests, elementDeleteRequests, screenCaptureUploadRequests, packageMutationRequests, sourceImportRequests, suspectReviewRequests, releaseCreateRequests, documentAddRequests, releaseDiffRequests, deviceDhfRequests, releaseDhfRequests, guideRequests, impactRequests, diagramRequests, queryRequests] as Map<string, PendingRequest<any>>[]) {
         for (const pending of map.values()) {
             clearTimeout(pending.timer);
             pending.reject(new Error(message));
@@ -211,7 +213,7 @@ function rejectRelationshipRequests(message: string): void {
 
 function sendRelationshipRequest<T extends { requestId: string }>(
     type: 'relationship:create' | 'relationship:delete' | 'relationship:update' | 'element:delete'
-        | 'import:preview' | 'import:apply' | 'suspect:review' | 'release:create' | 'release:diff' | 'definition:history' | 'dhf:device:generate' | 'guide:evaluate' | 'impact:compute'
+        | 'import:preview' | 'import:apply' | 'suspect:review' | 'release:create' | 'dhf:document:add' | 'release:diff' | 'definition:history' | 'dhf:device:generate' | 'dhf:release:generate' | 'dhf:release:read' | 'guide:evaluate' | 'impact:compute'
         | 'diagram:create' | 'diagram:update' | 'query:run' | 'element:source:request' | 'element:source:save',
     request: Record<string, unknown>,
     pending: Map<string, PendingRequest<T>>,
@@ -427,6 +429,9 @@ function handleMessage(msg: ExtendedServerMessage): void {
         case 'release:create:result':
             settleRelationshipRequest(msg.payload as ReleaseCreateResultMessage['payload'] & { requestId: string }, releaseCreateRequests);
             break;
+        case 'dhf:document:add:result':
+            settleRelationshipRequest(msg.payload as DocumentAddResultMessage['payload'] & { requestId: string }, documentAddRequests);
+            break;
         case 'diagram:result':
             settleRelationshipRequest(msg.payload as DiagramResultMessage['payload'] & { requestId: string }, diagramRequests);
             break;
@@ -441,6 +446,9 @@ function handleMessage(msg: ExtendedServerMessage): void {
             break;
         case 'dhf:device:result':
             settleRelationshipRequest(msg.payload as DeviceDhfResultMessage['payload'] & { requestId: string }, deviceDhfRequests);
+            break;
+        case 'dhf:release:result':
+            settleRelationshipRequest(msg.payload as ReleaseDhfResultMessage['payload'] & { requestId: string }, releaseDhfRequests);
             break;
         case 'release:diff:result':
             settleRelationshipRequest(msg.payload as ReleaseDiffResultMessage['payload'] & { requestId: string }, releaseDiffRequests);
@@ -982,6 +990,11 @@ export function requestReleaseCreate(request: ReleaseCreateInput): Promise<Relea
     return sendRelationshipRequest('release:create', { ...request, precondition: sourcePrecondition(request.file, [request.itemId]) }, releaseCreateRequests);
 }
 
+/** Put a document on a system's design history, with the revision a release contains when one is given. */
+export function requestDocumentAdd(request: DocumentAddRequest): Promise<DocumentAddResultMessage['payload'] & { requestId: string }> {
+    return sendRelationshipRequest('dhf:document:add', { ...request, precondition: sourcePrecondition(request.file, [request.systemId]) }, documentAddRequests);
+}
+
 /**
  * What the working tree's change reaches, measured from where it branched from `target` (a ref or commit; HEAD by
  * default). The server computes all of it; the page shows it as returned.
@@ -1006,6 +1019,16 @@ export async function requestGuide(workspace?: string | null): Promise<GuideResu
  */
 export function requestDeviceDhf(device: string): Promise<DeviceDhfResultMessage['payload'] & { requestId: string }> {
     return sendRelationshipRequest('dhf:device:generate', { device }, deviceDhfRequests);
+}
+
+/** Build and write the design history of one release, from the model at its commit. */
+export function requestReleaseDhf(release: string): Promise<ReleaseDhfResultMessage['payload'] & { requestId: string }> {
+    return sendRelationshipRequest('dhf:release:generate', { release }, releaseDhfRequests);
+}
+
+/** The design history last written for a release, or with `document` the text of one of its documents. */
+export function readReleaseDhf(release: string, document?: string): Promise<ReleaseDhfResultMessage['payload'] & { requestId: string }> {
+    return sendRelationshipRequest('dhf:release:read', { release, ...(document ? { document } : {}) }, releaseDhfRequests);
 }
 
 /** What changed in `release` since `against` (another record's id, or 'previous'). */

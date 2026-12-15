@@ -173,10 +173,10 @@ export async function dhfPreviewCommand(options: { port?: number }): Promise<voi
     async function refreshModel(): Promise<void> {
         try {
             const config = loadAndResolveConfig(configPath!);
-            const { model } = await loadProjectModel({ projectRoot: dirname(configPath!), config });
+            const { model, registries } = await loadProjectModel({ projectRoot: dirname(configPath!), config });
             const validation = validateModel(model);
             const completeness = computeCompleteness(model, validation);
-            queryCtx = createQueryContext(model, validation, completeness, config);
+            queryCtx = createQueryContext(model, validation, completeness, config, undefined, undefined, registries?.kindRegistry);
             dhfConfig = loadDhfConfigV2(cwd) ?? {};
             reloadHash = Date.now().toString();
             console.log(chalk.gray(`  Model refreshed: ${model.elements.size} elements`));

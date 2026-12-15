@@ -259,11 +259,11 @@ describe('the method map page', () => {
         expect(view.querySelector('[data-testid="history-untied"]')!.textContent).toContain('fda (FDA_510k)');
     });
 
-    it('gives a system of systems no design history of its own', async () => {
+    it('sends a system of systems to the design history of its releases', async () => {
         useModelStore.setState({ workspace: 'c::Cell' });
         const view = render();
         await settle();
         click(view, 'map-tab-history');
-        expect(view.querySelector('[data-testid="history-sos"]')!.textContent).toContain('Cell, the system of systems, has no design history of its own');
+        expect(view.querySelector('[data-testid="history-sos"]')!.textContent).toContain('A release of Cell, the system of systems, has a design history');
     });
 });

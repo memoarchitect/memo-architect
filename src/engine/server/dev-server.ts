@@ -39,6 +39,7 @@ import {
     type PackageWriteResult,
 } from './package-writer.js';
 import { writeRelease, type ReleaseCreateRequest } from './release-writer.js';
+import { writeDocument, type DocumentAddRequest } from './document-writer.js';
 import { assertSingleDomainMutation, isReadOnlyMessage, MixedMutationDomainError } from './mutation-domain.js';
 import { classifyConflict } from './conflict-policy.js';
 import type { SemanticOrigin } from '@memoarchitect/tools';
@@ -77,6 +78,12 @@ export interface DevServerOptions {
     /** A kind's definition by qualified name (`pkg::Kind`), so a created element can import the kind it is typed by. */
     kindDefinition?(kind: string): string | undefined;
     /** Generating the design history of a regulated device from the releases it covers. */
+    /** The design history of one release: written from the model at its commit, and read back (release-dhf.ts). */
+    releaseDhf?: {
+        generate(release: string): Promise<import('../dhf/release-dhf.js').ReleaseDhfManifest>;
+        read(release: string): import('../dhf/release-dhf.js').ReleaseDhfManifest | undefined;
+        document(release: string, id: string): string;
+    };
     devices?: { generate(device: string): Promise<import('../dhf/device-dhf.js').DeviceDhfResult> };
     /** Opening another version: the refs on offer, and a read-only server for a chosen one. */
     versions?: import('./version-servers.js').VersionServers;
@@ -166,7 +173,7 @@ export interface DevServer {
 const MODEL_MUTATION_MESSAGES = new Set([
     'element:update', 'element:create', 'element:delete', 'element:remap-kinds', 'element:move-package',
     'package:create', 'package:rename', 'package:delete', 'package:move',
-    'relationship:create', 'relationship:delete', 'relationship:update', 'release:create',
+    'relationship:create', 'relationship:delete', 'relationship:update', 'release:create', 'dhf:document:add',
     'diagram:create', 'diagram:update', 'diagram:display:update', 'diagram:delete', 'diagram:layout:update', 'diagram:source:save', 'element:source:save',
     'methodology:source:save', 'csv:import', 'import:apply', 'suspect:review', 'screen-capture:upload',
     'ontology:install', 'ontology:remove', 'ontology:save-selection',
@@ -823,7 +830,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             model,
             validMsg?.payload ?? { violations: [] },
             compMsg?.payload ?? { overall: 0, layers: [] },
-            config, undefined, scope,
+            config, undefined, scope, options.currentRegistries?.()?.kindRegistry ?? options.ontologyRegistries?.kindRegistry,
         );
     }
 
@@ -1154,6 +1161,21 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         recordWriteTransaction(result.filePath!, readFileSync(resolve(options.projectRoot, result.filePath!), 'utf8'));
         await recompileAfterWrite();
         return { type: 'release:create:result', payload: { requestId, ...result } };
+    }
+
+    /** Put a document on a system's design history, with the revision a release contains when one is given. */
+    async function handleDocumentAdd(
+        payload: DocumentAddRequest & { precondition?: ModelMutationPrecondition },
+    ): Promise<import('../protocol/messages.js').DocumentAddResultMessage> {
+        const requestId = payload?.requestId ?? '';
+        const reject = (error: string) => ({ type: 'dhf:document:add:result' as const, payload: { requestId, success: false, error } });
+        const conflict = checkMutationPrecondition(payload.precondition, requestId, payload);
+        if (conflict) return reject(conflict);
+        const result = await writeDocument(payload, { projectRoot: options.projectRoot, outlines: (await authoringContext()).outlines });
+        if (!result.success) return reject(result.error ?? 'The document could not be written.');
+        recordWriteTransaction(result.filePath!, readFileSync(resolve(options.projectRoot, result.filePath!), 'utf8'));
+        await recompileAfterWrite();
+        return { type: 'dhf:document:add:result', payload: { requestId, ...result } };
     }
 
     /** Delete one relationship usage, leaving both endpoint elements in place. */
@@ -2137,6 +2159,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                     } else ws.send(JSON.stringify(await handleRelationshipCreate(msg.payload)));
                 } else if (msg.type === 'release:create') {
                     ws.send(JSON.stringify(await handleReleaseCreate(msg.payload)));
+                } else if (msg.type === 'dhf:document:add') {
+                    ws.send(JSON.stringify(await handleDocumentAdd(msg.payload)));
                 } else if (msg.type === 'relationship:delete') {
                     ws.send(JSON.stringify(await handleRelationshipDelete(msg.payload)));
                 } else if (msg.type === 'relationship:update') {
@@ -2968,6 +2992,18 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                         ws.send(JSON.stringify({ type: 'dhf:device:result', payload: { requestId, success: true, ...result } }));
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'dhf:device:result', payload: { requestId, success: false, error: e?.message ?? String(e) } }));
+                    }
+                } else if (msg.type === 'dhf:release:generate' || msg.type === 'dhf:release:read') {
+                    const requestId = msg.payload?.requestId;
+                    const reply = (payload: object) => ws.send(JSON.stringify({ type: 'dhf:release:result', payload: { requestId, ...payload } }));
+                    try {
+                        if (!options.releaseDhf) throw new Error('The design history is kept with the working version.');
+                        const release = String(msg.payload?.release ?? '');
+                        if (msg.type === 'dhf:release:generate') reply({ success: true, dhf: await options.releaseDhf.generate(release) });
+                        else if (msg.payload?.document) reply({ success: true, content: options.releaseDhf.document(release, String(msg.payload.document)) });
+                        else reply({ success: true, dhf: options.releaseDhf.read(release) });
+                    } catch (e: any) {
+                        reply({ success: false, error: e?.message ?? String(e) });
                     }
                 } else if (msg.type === 'release:diff') {
                     const requestId = msg.payload?.requestId;

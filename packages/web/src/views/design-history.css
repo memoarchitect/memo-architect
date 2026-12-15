@@ -1,0 +1,56 @@
+/* The SOUP of a release (ReleaseSoup.tsx). */
+.release-soup-version + .release-soup-version { margin-top: 8px; }
+.release-soup-facts { margin: 2px 0 0; }
+.release-soup-facts dt, .release-soup-facts dd { display: inline; margin: 0; overflow-wrap: anywhere; }
+.release-soup-facts dt::after { content: ': '; }
+.release-soup-names { margin: 0; padding: 0; list-style: none; }
+.release-soup-fold { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: none; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.release-soup-fold:hover { text-decoration: underline; }
+.release-soup-fold:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.release-soup-fold + .release-soup-names { margin: 4px 0 0 18px; }
+
+/* The Design History page: one release, and its documents (Releases.tsx, ReleaseDocuments.tsx). */
+.dh-release { border: 1px solid var(--color-border); border-radius: 12px; padding: 14px 18px 18px; margin: 10px 0 18px; max-width: 1100px; background: var(--color-surface); }
+.dh-release h3 { font-size: 16px; font-weight: 700; margin: 0 0 2px; }
+.dh-select { padding: 0; border: none; background: none; font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.dh-select[aria-pressed='true'] { text-decoration: none; }
+.dh-select:focus-visible, .dh-button:focus-visible, .dh-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.dh-bar { display: flex; align-items: center; gap: 8px; margin: 12px 0 6px; }
+.dh-bar > :first-child { flex: 1; }
+.dh-muted { color: var(--color-text-muted); font-size: 13px; margin: 4px 0; }
+.dh-problem { color: var(--color-danger); font-size: 13px; white-space: pre-wrap; }
+.dh-heading { font-size: 13px; font-weight: 700; margin: 16px 0 4px; }
+.dh-button { display: inline-block; font-size: 12px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); cursor: pointer; text-decoration: none; white-space: nowrap; }
+.dh-button:hover:not(:disabled) { background: rgba(118, 118, 128, 0.12); }
+.dh-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.dh-button--main { font-size: 13px; padding: 4px 16px; font-weight: 600; }
+.dh-link { padding: 0; border: none; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.dh-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.dh-table th { text-align: left; padding: 6px 10px; font-size: 12px; font-weight: 600; color: var(--color-text-muted); border-bottom: 1px solid var(--color-border); }
+.dh-table td { padding: 6px 10px; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+.dh-actions { white-space: nowrap; text-align: right; }
+.dh-actions > * + * { margin-left: 6px; }
+.dh-state { white-space: nowrap; }
+.dh-state--missing { font-weight: 600; color: var(--color-danger); }
+.dh-state--buildable { color: var(--color-text-muted); }
+.dh-others { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+.dh-form { border: 1px solid var(--color-border); border-radius: 8px; padding: 12px 16px; margin: 10px 0; max-width: 640px; font-size: 13px; }
+.dh-form label { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.dh-form label > span { width: 80px; color: var(--color-text-muted); }
+.dh-form input, .dh-form select { flex: 1; min-width: 0; font: inherit; padding: 4px 8px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-text); }
+.dh-reader { border-top: 1px solid var(--color-border); margin-top: 16px; }
+.dh-document { max-width: 900px; font-size: 13.5px; line-height: 1.55; overflow-x: auto; }
+.dh-document table { border-collapse: collapse; }
+.dh-document th, .dh-document td { border: 1px solid var(--color-border); padding: 4px 8px; text-align: left; vertical-align: top; }
+.dh-contents { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 14px 0 0; font-size: 13px; }
+.dh-contents dt { color: var(--color-text-muted); }
+.dh-contents dd { margin: 0; overflow-wrap: anywhere; }
+.dh-notes { margin: 4px 0; padding-left: 18px; font-size: 13px; color: var(--color-text-muted); }
+.dh-document h1 { font-size: 20px; font-weight: 700; margin: 18px 0 8px; }
+.dh-document h2 { font-size: 17px; font-weight: 700; margin: 18px 0 6px; }
+.dh-document h3 { font-size: 15px; font-weight: 600; margin: 14px 0 4px; }
+.dh-document p { margin: 6px 0; }
+.dh-document ul { list-style: disc; padding-left: 20px; }
+.dh-document ol { list-style: decimal; padding-left: 20px; }
+.dh-document hr { margin: 14px 0; border: none; border-top: 1px solid var(--color-border); }
+.dh-document table { margin: 8px 0; }

@@ -9,7 +9,7 @@
 
 import { indexKinds, kindConformsTo, relationshipsOfType, type MemoModelDTO, type ValidationResult } from '@engine/browser';
 import { idsInWorkspace } from './workspace-scope';
-import { soupVersionTest } from './soup-view';
+import { SOUP_KIND } from './soup-view';
 import { RELEASE_KIND } from './variability-view';
 
 export interface ReleaseRecordRow {
@@ -42,9 +42,17 @@ export interface ItemReleases {
 const nameOf = (model: MemoModelDTO, id: string): string => model.elements[id]?.name || id.slice(id.lastIndexOf('::') + 2);
 const attr = (model: MemoModelDTO, id: string, key: string): string => model.elements[id]?.attributes?.[key] ?? '';
 
+/** The records that are not a release of something the product is made of: a supplier's SOUP version, a document's revision. */
+function supportingRecords(model: MemoModelDTO): Set<string> {
+    const kinds = indexKinds(model.registries?.kinds ?? []);
+    const is = (id: string, kind: string) => { const actual = model.elements[id]?.kind; return actual !== undefined && kindConformsTo(actual, kind, kinds); };
+    return new Set(relationshipsOfType(model, 'releaseOf')
+        .filter(r => is(r.targetId, SOUP_KIND) || is(r.targetId, 'DocumentDefinition')).map(r => r.sourceId));
+}
+
 /**
- * Every release record of the product's own items, optionally narrowed to a workspace. A version of a SOUP
- * item is a supplier's release: it is neither listed here nor among what a release contains (soup-view.ts).
+ * Every release record of the product's own items, optionally narrowed to a workspace. SOUP versions and document
+ * revisions are records a release contains, shown on its SOUP and Documents tabs, and are not rows here.
  */
 export function releaseRecords(model: MemoModelDTO, validation: ValidationResult | null, workspace: string | null): ReleaseRecordRow[] {
     const kinds = indexKinds(model.registries?.kinds ?? []);
@@ -52,11 +60,11 @@ export function releaseRecords(model: MemoModelDTO, validation: ValidationResult
         const actual = model.elements[id]?.kind;
         return actual !== undefined && kindConformsTo(actual, RELEASE_KIND, kinds);
     };
-    const isSoupVersion = soupVersionTest(model);
+    const supporting = supportingRecords(model);
     const inWorkspace = idsInWorkspace(model.workspaceMembership, workspace);
     const out = (id: string, type: string) => relationshipsOfType(model, type).filter(r => r.sourceId === id).map(r => r.targetId);
     const into = (id: string, type: string) => relationshipsOfType(model, type).filter(r => r.targetId === id).map(r => r.sourceId);
-    return Object.keys(model.elements).filter(id => isRecord(id) && !isSoupVersion(id) && (!inWorkspace || inWorkspace.has(id))).map(id => {
+    return Object.keys(model.elements).filter(id => isRecord(id) && !supporting.has(id) && (!inWorkspace || inWorkspace.has(id))).map(id => {
         const itemId = out(id, 'releaseOf')[0];
         return {
             id, label: nameOf(model, id),
@@ -65,7 +73,7 @@ export function releaseRecords(model: MemoModelDTO, validation: ValidationResult
             modelCommit: attr(model, id, 'modelCommit'),
             status: attr(model, id, 'status').replace(/^.*::/, ''),
             item: itemId ? { id: itemId, name: nameOf(model, itemId) } : undefined,
-            contains: out(id, 'contains').filter(contained => !isSoupVersion(contained)), implements: out(id, 'implements'), verifiedBy: out(id, 'verifiedByCase'),
+            contains: out(id, 'contains').filter(contained => !supporting.has(contained)), implements: out(id, 'implements'), verifiedBy: out(id, 'verifiedByCase'),
             features: out(id, 'selectsFeature'), containedBy: into(id, 'contains'),
             findings: (validation?.violations ?? []).filter(v => v.elementId === id)
                 .map(v => ({ ruleId: v.ruleId, description: v.description, severity: v.severity })),

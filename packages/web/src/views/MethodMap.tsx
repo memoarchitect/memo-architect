@@ -303,8 +303,9 @@ function DesignHistory({ system, approvals, onRelease }: {
         return (
             <div style={{ padding: 18, fontSize: FONT.sm }}>
                 <p data-testid="history-sos" style={{ margin: 0, color: COLOR.secondary }}>
-                    {system.name}, the system of systems, has no design history of its own: each of its systems has one. Its configuration is validated and listed in each covered release. Choose a system on the left.
+                    A release of {system.name}, the system of systems, has a design history when it is released as one product. Its systems have their own when they are released separately.
                 </p>
+                <button data-testid="record-release" onClick={onRelease} style={{ ...lightButton, marginTop: 10 }}>Open its design history</button>
             </div>
         );
     }
@@ -312,7 +313,7 @@ function DesignHistory({ system, approvals, onRelease }: {
     return (
         <div style={{ padding: 18 }}>
             <p style={{ margin: '0 0 12px', fontSize: FONT.sm, color: COLOR.secondary, background: SOFT_BLUE, padding: '8px 12px', borderRadius: 6 }}>
-                A design history belongs to one regulated device: an approval of this system in one jurisdiction, covering its releases. Documents are built from this system at those releases.
+                Each release of this system has a design history: the list of its documents, and the document it has for each. An approval is this system in one jurisdiction, and covers releases.
             </p>
             {approvals.own.length === 0 ? (
                 <div data-testid="history-empty">
@@ -341,7 +342,7 @@ function DesignHistory({ system, approvals, onRelease }: {
                     An approval reaches its system through the releases it covers, and these cover none.
                 </p>
             )}
-            <button data-testid="record-release" onClick={onRelease} style={lightButton}>Record a release</button>
+            <button data-testid="record-release" onClick={onRelease} style={lightButton}>Open the design history</button>
         </div>
     );
 }

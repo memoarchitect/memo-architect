@@ -20,6 +20,7 @@ export * from '../import/import-sources.js';
 export * from '../import/recipes.js';
 export * from '../import/column-mapper.js';
 export type * from '../protocol/messages.js';
+export type { DocumentAddRequest } from '../server/document-writer.js';
 export type { ConditionSpec } from '../server/rule-writer.js';
 
 // LLM types only. These modules reach for node:fs and fetch, but `export type`
@@ -38,6 +39,12 @@ export type { AiClientCheck, AiClientId, AiClientStatus } from '../mcp/clients.j
 
 // A diagram referenced from a document: read, checked, resolved and described the same way everywhere.
 export * from '../dhf/diagram-embed.js';
+
+// The rows a document's query block selects: the preview shows what the export writes.
+export * from '../dhf/query-rows.js';
+
+// The list of documents a release's design history has, and where each is held.
+export * from '../dhf/design-history.js';
 
 // The Word document built from a DHF document (a real .docx; the `docx` package runs in a browser).
 export { docxToBlob, buildDocxDocument, fitToPage, WORD_TEXT_WIDTH_PX } from '../dhf/exporters/docx-document.js';

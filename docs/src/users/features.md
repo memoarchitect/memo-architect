@@ -12,9 +12,9 @@ Open the navigation with **☰** in the top-left corner. It has five sections:
 | Section | Pages |
 |---|---|
 | **Home** | Dashboard (custom dashboards are tiles on it); Guided Pathways |
-| **Views** | Viewpoints, Use Cases, UI Screens, Interfaces |
+| **Views** | Viewpoints, Use Cases, UI Screens, Interfaces, Design History |
 | **Model** | Architecture and Assurance explorers, Traceability Matrix, Documents, AI Tools; Model Diff when switched on |
-| **Advanced** | Variability, Projects and Impact, Release Records, Suspect Links, Design Structure Matrix, Analysis Notebooks; Design Review and Statistics when switched on |
+| **Advanced** | Variability, Projects and Impact, Suspect Links, Design Structure Matrix, Analysis Notebooks; Design Review and Statistics when switched on |
 | **Settings** | Settings (including Rules and Methodology); Import Model and Ontology Explorer when switched on |
 
 Every page has its own URL, so you can bookmark or share any view, element or
@@ -164,13 +164,15 @@ Download as HTML, PDF or Word.
 Generated documents are reviewed and approved through your organization's
 quality process. See [DHF Workbench](dhf-workbench.md).
 
+**Design History** lists the documents and the SOUP of each release of a system.
+See [Design History](design-history.md).
+
 ## Advanced
 
 | Page | Purpose | Read more |
 |---|---|---|
 | Variability | Features, variation points, variants and release selections | [Features and Design Options](variability.md) |
 | Projects and Impact | Change projects and the elements they affect | — |
-| Release Records | What each release contains | [Features and Design Options](variability.md) |
 | Suspect Links | Links whose imported record changed revision | [Analysis Tools](analysis-tools.md#1c-suspect-links) |
 | Design Structure Matrix | Dependencies and coupled clusters | [Analysis Tools](analysis-tools.md#1-design-structure-matrix-dsm) |
 | Analysis Notebooks | Live JupyterLab on the project's `analysis` folder | [Analysis Tools](analysis-tools.md#jupyter-notebooks) |

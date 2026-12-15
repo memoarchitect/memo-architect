@@ -36,6 +36,7 @@ import { readLegacyLayouts } from '../model/view-layout-migration.js';
 import { enforceRuntimeBudget } from '../server/runtime-budget.js';
 import { createVersionServers } from '../server/version-servers.js';
 import { compileDeviceDhf } from '../dhf/device-dhf.js';
+import { readReleaseDhf, readReleaseDocument, writeReleaseDhf } from '../dhf/release-dhf.js';
 import { evaluateWorkspaceGuide } from '../methodology/guide-service.js';
 
 /** The SysML metaclasses a MEMO kind can be declared as. Language metaclasses, not a list of MEMO kinds. */
@@ -560,6 +561,16 @@ export async function devCommand(options: {
             });
         },
     };
+    const dhfOutput = resolve(cwd, 'dhf-output');
+    const accepted = () => {
+        if (!lastAccepted) throw new Error('the working model is not built yet');
+        return { model: lastAccepted.model, registries: lastAccepted.registries };
+    };
+    const releaseDhf = options.readOnly ? undefined : {
+        generate: (release: string) => writeReleaseDhf({ projectRoot: cwd, working: accepted(), release, outputDir: dhfOutput, config: { toolchain: config.toolchain } }),
+        read: (release: string) => readReleaseDhf(accepted().model, dhfOutput, release),
+        document: (release: string, id: string) => readReleaseDocument(accepted().model, dhfOutput, release, id),
+    };
     // Where the model stands against its method, for one workspace. Read-only: it writes nothing.
     const guide = {
         evaluate: (workspace?: string) => {
@@ -609,6 +620,7 @@ export async function devCommand(options: {
         impact,
         guide,
         devices,
+        releaseDhf,
         versions,
         readOnly: options.readOnly,
         pinned: options.pinned,

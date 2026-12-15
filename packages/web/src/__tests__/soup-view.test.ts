@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, MemoRelationship, ValidationResult } from '@engine/browser';
 import { releaseRecords } from '../lib/releases-view';
-import { soupByRelease, soupItems } from '../lib/soup-view';
+import { soupOfRelease, soupItems } from '../lib/soup-view';
 
 // A pump whose two releases ship different versions of one library, a project's own kind of SOUP with an
 // attribute MEMO does not have, and a lab release that pins the pump's: the list, the versions and the
@@ -62,8 +62,21 @@ describe('SOUP on the Releases page', () => {
         expect(maths.modules.map(m => m.id)).toEqual(['mathModule']);
     });
 
-    it('says which version each product release ships', () => {
-        expect(soupByRelease(items).map(r => [r.id, r.revisions.get('maths')])).toEqual([['pump1', ['1.9']], ['pump2', ['1.10']]]);
+    it('lists the SOUP of one release: the version it contains, and what is used with no version named', () => {
+        const of = (release: string) => soupOfRelease(model, items, release, undefined).map(r => [r.item.id, r.versions.map(v => v.revision)]);
+        expect(of('pump1')).toEqual([['maths', ['1.9']]]);
+        expect(of('pump2')).toEqual([['maths', ['1.10']]]);
+        expect(of('lab1')).toEqual([['maths', []]]);
+    });
+
+    it('leaves out another system\'s use of an item, and keeps apart what no system holds', () => {
+        const held = { workspaces: [{ root: 'Pump', scope: 'system', name: 'Pump' }, { root: 'Lab', scope: 'system', name: 'Lab' }], membership: { pumpSoftware: ['Lab'] }, unassigned: ['mathModule'] };
+        const scoped = { ...model, workspaceMembership: held } as unknown as MemoModelDTO;
+        const [row] = soupOfRelease(scoped, items, 'pump1', 'Pump');
+        expect([row.item.software, row.item.modules]).toEqual([[], []]);
+        expect([row.unplaced.software, row.unplaced.modules.map(m => m.id)]).toEqual([[], ['mathModule']]);
+        expect(soupOfRelease(scoped, items, 'other', 'Pump')).toEqual([]);
+        expect(soupOfRelease(scoped, items, 'pump1', 'Lab')[0].item.software.map(s => s.id)).toEqual(['pumpSoftware']);
     });
 
     it('never takes a SOUP version for a product release, nor for a release another contains', () => {

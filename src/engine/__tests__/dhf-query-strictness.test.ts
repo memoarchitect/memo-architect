@@ -521,3 +521,34 @@ describe('select: diagram', () => {
         expect(() => processMemoQueryBlocks(md, makeDtoCtx())).toThrow(/diagram "VIEW-MISSING" not found/);
     });
 });
+
+// ─── `is` and a chained traverse ─────────────────────────────────────────────
+
+describe('a kind with its specializations, and a path of relationships', () => {
+    const link = (type: string, sourceId: string, targetId: string): MemoRelationship =>
+        ({ id: `${type}:${sourceId}:${targetId}`, type, sourceId, targetId, sourceEnd: '', targetEnd: '', file: 'm.sysml' });
+    const elements = [
+        makeElement({ id: 'lib', name: 'Library', kind: 'OTSSoftwareModule' }), makeElement({ id: 'own', name: 'Own module', kind: 'SoftwareModule' }),
+        makeElement({ id: 'req', name: 'Requirement' }), makeElement({ id: 'case', name: 'Case', kind: 'VerificationCase' }), makeElement({ id: 'run', name: 'Run', kind: 'TestRun' }),
+    ];
+    const links = [link('satisfiedBy', 'req', 'lib'), link('satisfiedBy', 'req', 'own'), link('verifiedBy', 'req', 'case'), link('producesEvidence', 'case', 'run')];
+    const ctx = () => Object.assign(makeCtx(elements, links), {
+        kindConforms: (actual: string, wanted: string) => actual === wanted || (actual === 'OTSSoftwareModule' && wanted === 'SOUPSoftwareModule'),
+    });
+    const satisfied = { select: 'relationships', kind: 'satisfiedBy', where: 'target.kind is SOUPSoftwareModule' } as MemoQuerySpec;
+
+    it('keeps the rows whose end is of the kind or a specialization of it', () => {
+        expect(executeQuery(satisfied, ctx()).map(row => (row as MemoRelationship).targetId)).toEqual(['lib']);
+    });
+
+    it('refuses `is` where the kinds are not known, rather than matching the exact name only', () => {
+        expect(() => executeQuery(satisfied, makeCtx(elements, links))).toThrow();
+    });
+
+    it('follows each step from what the step before reached', () => {
+        const spec = { kind: 'OTSSoftwareModule', traverse: 'incoming satisfiedBy then outgoing verifiedBy then outgoing producesEvidence' } as MemoQuerySpec;
+        expect(validateQuerySpec(spec)).toEqual([]);
+        expect(executeQuery(spec, ctx()).map(row => (row as MemoElement).id)).toEqual(['run']);
+        expect(validateQuerySpec({ ...spec, traverse: 'incoming satisfiedBy then sideways verifiedBy' } as MemoQuerySpec)).not.toEqual([]);
+    });
+});

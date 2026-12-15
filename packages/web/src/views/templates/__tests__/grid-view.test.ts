@@ -76,6 +76,25 @@ describe('buildGridTable', () => {
     });
 });
 
+describe('relationship columns', () => {
+    const elements = [el('v1', { kind: 'Version' }), el('v2', { kind: 'Version' }), el('lib', { kind: 'Library' }), el('r1', { kind: 'Release' }), el('p', { kind: 'Project' })];
+    const relationships = [rel('releaseOf', 'v1', 'lib'), rel('releaseOf', 'v2', 'lib'), rel('contains', 'r1', 'v1'), rel('contains', 'p', 'r1')];
+    const relations = (declared?: string[]) => ({ relationships, declared, element: (id: string) => elements.find(e => e.id === id) });
+
+    it('adds one per declared relationship and direction, naming elements outside the view', () => {
+        const [versions] = buildGridTable(elements.slice(0, 2), relations(['ReleaseOf', 'contains']));
+        expect(versions.related).toEqual([{ type: 'releaseOf', direction: 'out', kind: undefined }, { type: 'contains', direction: 'in', kind: 'Release' }]);
+        expect(versions.rows.map(r => r.values)).toEqual([['lib', 'r1'], ['lib', undefined]]);
+        const [library] = buildGridTable([elements[2]], relations(['releaseOf', 'contains']));
+        expect(library.related).toEqual([{ type: 'releaseOf', direction: 'in', kind: 'Version' }]);
+        expect(library.rows[0].values).toEqual(['v1, v2']);
+    });
+
+    it('adds none when the view declares no relationship', () => {
+        expect(buildGridTable(elements, relations())[0].related).toEqual([]);
+    });
+});
+
 describe('pickColumns', () => {
     it('caps at 7 frequency-ranked columns', () => {
         const attrs: Record<string, string> = {};

@@ -593,7 +593,7 @@ const FEATURE_CAPTIONS: Record<string, string> = {
     statistics: 'Counts across the model',
     'suspect-links': 'Links to check after a change',
     interfaces: 'Ports and what flows through them',
-    releases: 'What each release recorded',
+    releases: 'The documents and SOUP of each release',
     change: 'Projects and their impact',
     dsm: 'Who depends on whom',
 };

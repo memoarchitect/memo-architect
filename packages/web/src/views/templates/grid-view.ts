@@ -5,7 +5,8 @@
 // and risk-matrix renderings.
 //
 //   table   per-kind sections; columns auto-derived from the attributes the
-//           section's rows actually carry (frequency-ranked, prose skipped)
+//           section's rows actually carry (frequency-ranked, prose skipped),
+//           then one per relationship the view declares and direction its rows have
 //   matrix  rows × columns from the relationships among the view's elements
 //
 // Rendering lives in views/GridView.tsx; everything here is pure.
@@ -20,6 +21,8 @@ const GRID_SKIP = new Set([
     'name', 'title', 'description', 'shortDescription', 'longDescription',
     'sourceReference', 'rationaleText', 'semantics', 'queryDescription',
     'dataSourceDescription', 'doc',
+    // Shown as the row's name already, or the builder's own.
+    'label', 'usageType', 'providedId',
 ]);
 
 const MAX_COLUMNS = 7;
@@ -32,9 +35,20 @@ export interface GridRow {
     values: (string | undefined)[];
 }
 
+export interface GridRelatedColumn {
+    /** The relationship type. */
+    type: string;
+    /** `out`: the row is its source, and the cell names the targets. */
+    direction: 'out' | 'in';
+    /** For `in`, the kind the other ends have, when they share one. */
+    kind?: string;
+}
+
 export interface GridSection {
     kind: string;
     columns: string[];
+    /** The columns after the attributes: what each row is related to, by a relationship the view declares. */
+    related: GridRelatedColumn[];
     /** Per-column: true when every non-empty value parses as a number */
     numeric: boolean[];
     rows: GridRow[];
@@ -62,11 +76,62 @@ export function pickColumns(rows: MemoElement[]): string[] {
         .map(([key]) => key);
 }
 
+/** What a table reads relationship columns from: the model's, and the types the view declares, in its order. */
+export interface GridRelations {
+    relationships: readonly MemoRelationship[];
+    /** An element of the model, in the view or not: a cell names what a row is related to wherever that is. */
+    element(id: string): MemoElement | undefined;
+    declared?: readonly string[];
+}
+
+/** row id → its related elements, with the type and direction. */
+type RelatedLinks = Map<string, { type: string; direction: 'out' | 'in'; other: MemoElement }[]>;
+
+function relatedLinks(elements: readonly MemoElement[], relations: GridRelations | undefined): RelatedLinks {
+    const links: RelatedLinks = new Map();
+    if (!relations?.declared?.length) return links;
+    const order = relations.declared.map(type => type.toLowerCase());
+    const rows = new Set(elements.map(e => e.id));
+    const add = (row: string, other: string, type: string, direction: 'out' | 'in') => {
+        const element = rows.has(row) ? relations.element(other) : undefined;
+        if (!element) return;
+        if (!links.has(row)) links.set(row, []);
+        links.get(row)!.push({ type, direction, other: element });
+    };
+    for (const type of order) {
+        for (const r of relations.relationships) {
+            if (r.type.toLowerCase() !== type || r.sourceId === r.targetId) continue;
+            add(r.sourceId, r.targetId, r.type, 'out');
+            add(r.targetId, r.sourceId, r.type, 'in');
+        }
+    }
+    return links;
+}
+
+/** One column per declared relationship and direction that any of the rows has. */
+function relatedColumns(rows: readonly MemoElement[], links: RelatedLinks): GridRelatedColumn[] {
+    const columns = new Map<string, { type: string; direction: 'out' | 'in'; kinds: Set<string> }>();
+    for (const row of rows) {
+        for (const { type, direction, other } of links.get(row.id) ?? []) {
+            const key = `${type} ${direction}`;
+            if (!columns.has(key)) columns.set(key, { type, direction, kinds: new Set() });
+            columns.get(key)!.kinds.add(other.kind);
+        }
+    }
+    return [...columns.values()].map(({ type, direction, kinds }) =>
+        ({ type, direction, kind: direction === 'in' && kinds.size === 1 ? [...kinds][0] : undefined }));
+}
+
+const namesOf = (links: RelatedLinks, id: string, column: GridRelatedColumn): string | undefined =>
+    [...new Set((links.get(id) ?? []).filter(l => l.type === column.type && l.direction === column.direction).map(l => l.other.name))]
+        .sort((a, b) => a.localeCompare(b)).join(', ') || undefined;
+
 /**
  * Build per-kind table sections over the view's visible elements.
  * Sections are ordered by row count (dominant kind first).
  */
-export function buildGridTable(elements: MemoElement[]): GridSection[] {
+export function buildGridTable(elements: MemoElement[], relations?: GridRelations): GridSection[] {
+    const links = relatedLinks(elements, relations);
     const byKind = new Map<string, MemoElement[]>();
     for (const el of elements) {
         if (!byKind.has(el.kind)) byKind.set(el.kind, []);
@@ -76,15 +141,16 @@ export function buildGridTable(elements: MemoElement[]): GridSection[] {
     const sections: GridSection[] = [];
     for (const [kind, rows] of byKind) {
         const columns = pickColumns(rows);
+        const related = relatedColumns(rows, links);
         const gridRows: GridRow[] = rows.map(el => ({
             element: el,
-            values: columns.map(c => cellValue(el, c)),
+            values: [...columns.map(c => cellValue(el, c)), ...related.map(c => namesOf(links, el.id, c))],
         }));
-        const numeric = columns.map((_, ci) => {
+        const numeric = [...columns, ...related].map((_, ci) => {
             const present = gridRows.map(r => r.values[ci]).filter((v): v is string => v !== undefined);
             return present.length > 0 && present.every(v => Number.isFinite(Number(v)));
         });
-        sections.push({ kind, columns, numeric, rows: gridRows });
+        sections.push({ kind, columns, related, numeric, rows: gridRows });
     }
     return sections.sort((a, b) => b.rows.length - a.rows.length);
 }

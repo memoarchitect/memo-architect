@@ -181,7 +181,7 @@ export type ActiveView =
     | { type: 'ui-screens' }
     | { type: 'rules' }                // the rules the project is checked against, and the means to change them
     | { type: 'change' }               // projects and their impact (placeholder until A10)
-    | { type: 'releases' }             // release records (placeholder until A11)
+    | { type: 'releases' }             // the design history of each release
     | { type: 'settings'; section?: string }  // the choices about how Architect shows the model; `section` is the tab
     | { type: 'welcome' };
 

@@ -27,8 +27,9 @@
 // output survives. Styling lives in document-theme.ts, not here.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { columnCell, columnLabel, parseColumns } from './query-columns';
-import { interfacesDocument, interfacesLayout, parseInterfacesDirective, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
+import { columnCell, columnLabel } from './query-columns';
+import { documentRows } from './query-context';
+import { executeQuery, interfacesDocument, interfacesLayout, parseColumn, parseInterfacesDirective, parseMemoQuery, resolveColumns, rowField, type QueryRow, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 import { effectiveProductName, resolveDocumentSystem } from './document-chrome';
 import { extractFrontmatterScalar } from './template-utils';
@@ -53,6 +54,9 @@ export interface RenderOptions {
      */
     previewLimit?: number;
 }
+
+/** The rows of a query table shown on screen; the export writes them all. */
+const PREVIEW_ROWS = 10;
 
 /** The on-screen cap on an interfaces section (`RenderOptions.previewLimit`), for the Interfaces page and the workbench. */
 export const INTERFACES_PREVIEW_LIMIT = 150;
@@ -355,51 +359,29 @@ function resolveDirectives(
             return `\n\n${result.count === 0 && get('empty:') ? `_${emptyMsg}_` : result.markdown}\n\n`;
         }
 
-        const kinds = kindStr.startsWith('[') || kindStr.startsWith('-')
-            ? kindStr.replace(/[\[\]]/g, '').split(/[,\n]/).map((s: string) => s.replace('-', '').trim()).filter(Boolean)
-            : [kindStr];
-
-        // `select: relationships` — rows are links, and `kind:` names a
-        // relationship type. The preview has to follow the executor here: a
-        // relationship query run against the element index matches nothing and
-        // would render the `empty:` message, which reads as "this project
-        // claims no clauses" rather than "the preview cannot do this yet".
-        if (get('select:') === 'relationships') {
-            const rels = (model.relationships ?? []).filter(r => kindStr === '?' || kinds.includes(r.type));
-            if (rels.length === 0) return `<div class="query-preview empty"><em>${escapeHtml(emptyMsg)}</em></div>`;
-            if (displayStr === 'count') {
-                return `<div class="query-preview count"><strong>${rels.length}</strong><span>${escapeHtml(labelStr)}</span></div>`;
-            }
-            const relCols = ['source', 'type', 'target'];
-            const relHeader = relCols.map(c => `<th>${c}</th>`).join('');
-            const name = (id: string) => model.elements[id]?.name ?? id;
-            const relRows = rels.slice(0, 10).map(r => {
-                const cells = [name(r.sourceId), r.type, name(r.targetId)]
-                    .map(v => `<td>${escapeHtml(String(v))}</td>`).join('');
-                return `<tr>${cells}</tr>`;
-            }).join('');
-            const relMore = rels.length > 10
-                ? `<tr><td colspan="${relCols.length}" style="color:#9CA3AF;font-size:11px">…and ${rels.length - 10} more</td></tr>`
-                : '';
-            return `<div class="query-preview"><table><thead><tr>${relHeader}</tr></thead><tbody>${relRows}${relMore}</tbody></table></div>`;
+        // The rows are the export's own (query-rows.ts), so the two cannot disagree on what a document contains.
+        const spec = parseMemoQuery(block);
+        if (!spec) return '<span class="directive-error">⚠ memo-query — this block is not a list of `key: value` lines</span>';
+        const ctx = documentRows(model);
+        let rows: QueryRow[];
+        try {
+            rows = executeQuery(spec, ctx);
+        } catch (e) {
+            return `<span class="directive-error">⚠ memo-query — ${escapeHtml(e instanceof Error ? e.message : String(e))}</span>`;
         }
-
-        const els = Object.values(model.elements).filter(el => kinds.includes(el.kind));
-        if (els.length === 0) return `<div class="query-preview empty"><em>${escapeHtml(emptyMsg)}</em></div>`;
-
+        if (rows.length === 0) return `<div class="query-preview empty"><em>${escapeHtml(emptyMsg)}</em></div>`;
         if (displayStr === 'count') {
-            return `<div class="query-preview count"><strong>${els.length}</strong><span>${escapeHtml(labelStr)}</span></div>`;
+            return `<div class="query-preview count"><strong>${rows.length}</strong><span>${escapeHtml(labelStr)}</span></div>`;
         }
-
-        // The columns the block names, each optionally `in <unit>`; name, kind and layer when it names none.
-        const cols = parseColumns(get('columns:')) ?? [{ field: 'name' }, { field: 'kind' }, { field: 'layer' }];
+        const cols = resolveColumns(spec).map(parseColumn);
         const header = cols.map(c => `<th>${escapeHtml(columnLabel(c))}</th>`).join('');
-        const rows = els.slice(0, 10).map(el => {
-            const cells = cols.map(c => `<td>${escapeHtml(columnCell(el, c, model.registries?.unitTable))}</td>`).join('');
+        const body = rows.slice(0, PREVIEW_ROWS).map(row => {
+            const cells = cols.map(c => `<td>${escapeHtml(columnCell(rowField(row, c.field, ctx), c, model.registries?.unitTable))}</td>`).join('');
             return `<tr>${cells}</tr>`;
         }).join('');
-        const more = els.length > 10 ? `<tr><td colspan="${cols.length}" style="color:#9CA3AF;font-size:11px">…and ${els.length - 10} more</td></tr>` : '';
-        return `<div class="query-preview"><table><thead><tr>${header}</tr></thead><tbody>${rows}${more}</tbody></table></div>`;
+        const more = rows.length > PREVIEW_ROWS
+            ? `<tr><td colspan="${cols.length}" style="color:#9CA3AF;font-size:11px">…and ${rows.length - PREVIEW_ROWS} more</td></tr>` : '';
+        return `<div class="query-preview"><table><thead><tr>${header}</tr></thead><tbody>${body}${more}</tbody></table></div>`;
     });
 
     // ```memo-script``` — placeholder
