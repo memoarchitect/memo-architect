@@ -2865,12 +2865,8 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
                     return globalDiagramsFor(node.id).length
                         + (viewpointChildren.get(node.id) ?? []).reduce((sum, child) => sum + total(child), 0);
                 })(vp);
-                // A viewpoint whose every view a feature claimed has nothing global left to list.
-                const hadViews = (function had(node: ViewpointDTO): number {
-                    return getDiagramsForViewpoint(model, node.id).length
-                        + (viewpointChildren.get(node.id) ?? []).reduce((sum, child) => sum + had(child), 0);
-                })(vp);
-                if (hadViews > 0 && familyCount === 0) return null;
+                // Hide viewpoints with no views under them (directly or in nested viewpoints).
+                if (familyCount === 0) return null;
 
                 return (
                     <div key={vp.id} className="mb-0.5" style={{ marginLeft: depth ? '14px' : 0 }}>
