@@ -2,6 +2,8 @@
 # npm trusts this workflow by its file name (trusted publishing, configured on npmjs.com), so no npm token is stored here.
 name: Publish
 
+# The tests run on every merge. The publish job starts only when VERSION has changed since the last release, which is
+# when npm does not have it yet, so a release whose tests failed is published by the merge that fixes them.
 on:
   push:
     branches: [main]
@@ -20,6 +22,8 @@ env:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    outputs:
+      new_version: ${{ steps.version.outputs.new }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -53,9 +57,20 @@ jobs:
         run: |
           git config --global init.defaultBranch main
           pnpm run test:cli
+      - name: Is this version new to npm?
+        id: version
+        run: |
+          version="$(cat VERSION)"
+          new=false
+          for name in architect; do
+            npm view "@memoarchitect/$name@$version" version >/dev/null 2>&1 || new=true
+          done
+          echo "$version is new to npm: $new"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
 
   publish:
     needs: ci
+    if: needs.ci.outputs.new_version == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
