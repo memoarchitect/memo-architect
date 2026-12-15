@@ -4,9 +4,12 @@ import { createRequire } from 'node:module';
 import { Command } from 'commander';
 import { architectBuildCommand } from '../commands/build.js';
 import { ConfigSettingError, configGetCommand, configSetCommand, configUnsetCommand } from '../commands/config.js';
+import { architectDashboardCommand } from '../commands/dashboard.js';
 import { architectDevCommand } from '../commands/dev.js';
 import { architectJupyterCommand } from '../commands/jupyter.js';
 import { askOnTerminal, chooseOpenMode, OPEN_MODES, OpenModeError } from '../commands/open.js';
+import { architectReplCommand } from '../commands/repl.js';
+import { architectSiteCommand } from '../commands/site.js';
 import { architectViewCommand } from '../commands/view.js';
 import { printPdfWithChromium, renderDiagramsWithChromium } from '../commands/render-diagrams.js';
 import {
@@ -170,6 +173,71 @@ applyToolchainCliOptions(
         return;
     }
     await runDev(this, options, mode === 'read-only');
+});
+
+applyToolchainCliOptions(
+    program
+        .command('dashboard')
+        .description('Open the local launcher dashboard to start Dev, Read-only, Viewer, JupyterLab, or a Git SHA')
+        .option('-p, --port <port>', 'Dashboard server port', '3000')
+        .option('--no-open', 'Do not open a browser')
+        .option('--experimental', EXPERIMENTAL_FLAG_DESCRIPTION),
+    defaultRegistry,
+).action(async function (this: Command, options: Record<string, unknown>) {
+    const port = resolveOption(this, 'port', options.port as string);
+    const open = resolveOption(this, 'open', options.open as boolean);
+    const experimental = resolveOption(this, 'experimental', options.experimental as boolean | undefined);
+    const toolchainOptions = toolchainOptionsFrom(options);
+    const toolchainArgv = Object.entries(toolchainOptions).flatMap(([name, value]) => [`--${name}`, String(value)]);
+    await architectDashboardCommand({
+        port: Number.parseInt(String(port), 10),
+        open,
+        experimental: experimental === true,
+        toolchainArgv,
+    });
+});
+
+applyToolchainCliOptions(
+    program
+        .command('repl')
+        .description('Open an interactive web REPL to query the compiled SysML v2 model (or export a static REPL with --output)')
+        .option('-o, --output <dir>', 'Write a static browser-only REPL to this folder and stop')
+        .option('-p, --port <port>', 'REPL server port', '3000')
+        .option('--no-open', 'Do not open a browser'),
+    defaultRegistry,
+).action(async function (this: Command, options: Record<string, unknown>) {
+    const port = resolveOption(this, 'port', options.port as string);
+    const open = resolveOption(this, 'open', options.open as boolean);
+    await architectReplCommand({
+        output: typeof options.output === 'string' ? options.output : undefined,
+        port: Number.parseInt(String(port), 10),
+        open,
+    });
+});
+
+applyToolchainCliOptions(
+    program
+        .command('site')
+        .description('Build a static MEMO dashboard site (index.html + Architect + Viewer + REPL) for GitHub Pages or S3')
+        .argument('[projects...]', 'Project folders (the current folder when omitted)')
+        .option('--examples', 'Build a catalog site for all bundled examples in @memoarchitect/ontology')
+        .option('-o, --output <dir>', 'Output folder', '_site')
+        .option('--title <title>', 'Dashboard page title')
+        .option('--subtitle <text>', 'Dashboard subtitle')
+        .option('--repo <url>', 'Source repository URL shown in the footer')
+        .option('--experimental', EXPERIMENTAL_FLAG_DESCRIPTION),
+    defaultRegistry,
+).action(async function (this: Command, projects: string[], options: Record<string, unknown>) {
+    const experimental = resolveOption(this, 'experimental', options.experimental as boolean | undefined);
+    await architectSiteCommand({
+        projects,
+        examples: options.examples === true,
+        output: typeof options.output === 'string' ? options.output : '_site',
+        title: typeof options.title === 'string' ? options.title : undefined,
+        subtitle: typeof options.subtitle === 'string' ? options.subtitle : undefined,
+        repoUrl: typeof options.repo === 'string' ? options.repo : undefined,
+        featureGrants: resolveFeatureGrants({ experimental }),
+    });
 });
 
 // ─── The project commands, and settings ────────────────────────────────────

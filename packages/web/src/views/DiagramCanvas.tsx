@@ -1025,7 +1025,10 @@ function DiagramCanvasInner() {
     // layout and model writers below are swapped for no-ops, so no effect or
     // stray handler inside the canvas can persist anything from a read-only view.
     const embed = useDiagramEmbed();
-    const readOnly = embed?.readOnly === true;
+    const embedReadOnly = embed?.readOnly === true;
+    const pinned = useModelStore(s => s.pinned);
+    const isStaticViewer = typeof window !== 'undefined' && Boolean((window as { __MEMO_DATA__?: unknown }).__MEMO_DATA__);
+    const readOnly = embedReadOnly || Boolean(pinned) || isStaticViewer;
     const highlightIds = embed?.highlightIds;
     const updateNodeInternals = useUpdateNodeInternals();
     const model = useDiagramDisplayModel(true);
@@ -1317,7 +1320,7 @@ function DiagramCanvasInner() {
     // aimed at stays under the pointer.
     useEffect(() => {
         const surface = canvasRef.current;
-        if (!readOnly || !surface || typeof ResizeObserver === 'undefined') return;
+        if (!embedReadOnly || !surface || typeof ResizeObserver === 'undefined') return;
         let timer: ReturnType<typeof setTimeout> | undefined;
         let first = true;
         const fullscreen = () => Boolean(document.fullscreenElement && surface.contains(document.fullscreenElement)
@@ -1334,7 +1337,7 @@ function DiagramCanvasInner() {
         });
         observer.observe(surface);
         return () => { clearTimeout(timer); observer.disconnect(); };
-    }, [readOnly]);
+    }, [embedReadOnly]);
 
     useEffect(() => {
         const surface = canvasRef.current;
@@ -1740,7 +1743,7 @@ function DiagramCanvasInner() {
     // can zoom, but cannot guess what is out there.
     // An embed is the opposite trade: it is a fixed-height figure on a page
     // with an "Open diagram" link beside it, so whole beats legible there.
-    const fitMinZoom = readOnly ? 0.1 : viewKind === 'interconnection' ? 0.72 : viewKind === 'general' ? 0.12 : 0.8;
+    const fitMinZoom = embedReadOnly ? 0.1 : viewKind === 'interconnection' ? 0.72 : viewKind === 'general' ? 0.12 : 0.8;
 
     /**
      * Frame a diagram according to how much of it fits at the readable minimum
@@ -4068,7 +4071,7 @@ function DiagramCanvasInner() {
         }
         if (refused.length) void alertDialog([...new Set(refused)].join('\n'), 'Connector not deleted');
         return refused.length < count;
-    }, [readOnly]);
+    }, [embedReadOnly]);
 
     /**
      * Delete or Backspace on a selected connector deletes its relationship from the model. Without this the key
@@ -5475,25 +5478,25 @@ function DiagramCanvasInner() {
                     edges={markedEdges}
                     nodeTypes={nodeTypes}
                     edgeTypes={edgeTypes}
-                    onNodesChange={readOnly ? onDropOnto ? onEmbedNodesChange : undefined : onNodesChangeWithResize}
+                    onNodesChange={readOnly ? (!pinned && !isStaticViewer && onDropOnto ? onEmbedNodesChange : undefined) : onNodesChangeWithResize}
                     onEdgesChange={readOnly ? undefined : onEdgesChange}
                     onNodeClick={embed?.onExplore ? (_, node) => { if (Date.now() >= suppressInspectUntilRef.current) embed.onExplore?.({ type: 'element', id: node.id }); }
-                        : readOnly ? undefined : onNodeClick}
+                        : embedReadOnly ? undefined : onNodeClick}
                     onNodeDoubleClick={readOnly ? undefined : onNodeDoubleClick}
                     onEdgeClick={embed?.onExplore ? (_, edge) => embed.onExplore?.({ type: 'relationship', id: edge.id, members: edge.data?.members as string[] | undefined })
-                        : readOnly ? undefined : onEdgeClick}
+                        : embedReadOnly ? undefined : onEdgeClick}
                     onEdgeDoubleClick={readOnly ? undefined : onEdgeDoubleClick}
-                    onPaneClick={readOnly ? undefined : onPaneClick}
-                    onNodeDragStart={readOnly ? onDropOnto ? onEmbedDragStart : undefined : onNodeDragStart}
-                    onNodeDragStop={readOnly ? onDropOnto ? onEmbedDragStop : undefined : onNodeDragStop}
+                    onPaneClick={embedReadOnly ? undefined : onPaneClick}
+                    onNodeDragStart={readOnly ? (!pinned && !isStaticViewer && onDropOnto ? onEmbedDragStart : undefined) : onNodeDragStart}
+                    onNodeDragStop={readOnly ? (!pinned && !isStaticViewer && onDropOnto ? onEmbedDragStop : undefined) : onNodeDragStop}
                     onNodeContextMenu={readOnly ? undefined : handleNodeContextMenu}
                     onEdgeContextMenu={readOnly ? undefined : handleEdgeContextMenu}
-                    onNodeMouseEnter={readOnly ? undefined : onNodeMouseEnter}
-                    onNodeMouseLeave={readOnly ? undefined : clearConnectorHover}
-                    onEdgeMouseEnter={readOnly ? undefined : onEdgeMouseEnter}
-                    onEdgeMouseLeave={readOnly ? undefined : clearConnectorHover}
-                    nodesDraggable={!readOnly || !!onDropOnto}
-                    elementsSelectable={!readOnly}
+                    onNodeMouseEnter={embedReadOnly ? undefined : onNodeMouseEnter}
+                    onNodeMouseLeave={embedReadOnly ? undefined : clearConnectorHover}
+                    onEdgeMouseEnter={embedReadOnly ? undefined : onEdgeMouseEnter}
+                    onEdgeMouseLeave={embedReadOnly ? undefined : clearConnectorHover}
+                    nodesDraggable={!readOnly || (!pinned && !isStaticViewer && !!onDropOnto)}
+                    elementsSelectable={!embedReadOnly}
                     edgesReconnectable={!readOnly}
                     nodesConnectable={mayConnect}
                     onConnect={mayConnect ? onConnect : undefined}
@@ -5516,11 +5519,11 @@ function DiagramCanvasInner() {
                     maxZoom={3}
                     // An embed sits in a scrolling page: a wheel over it must
                     // scroll the page, so zoom there is pinch or ⌘/Ctrl-wheel.
-                    zoomOnScroll={viewKind === 'interconnection' ? false : !readOnly || isCanvasFullscreen}
-                    panOnScroll={!readOnly}
+                    zoomOnScroll={viewKind === 'interconnection' ? false : !embedReadOnly || isCanvasFullscreen}
+                    panOnScroll={!embedReadOnly}
                     zoomOnPinch
-                    zoomOnDoubleClick={viewKind === 'interconnection' ? false : !readOnly}
-                    preventScrolling={!readOnly || isCanvasFullscreen}
+                    zoomOnDoubleClick={viewKind === 'interconnection' ? false : !embedReadOnly}
+                    preventScrolling={!embedReadOnly || isCanvasFullscreen}
                     panOnScrollMode={'free' as any}
                     // Board-tool convention: dragging empty canvas rubber-bands a
                     // selection, and panning moves to the middle and right buttons

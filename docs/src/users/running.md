@@ -40,6 +40,14 @@ let `memo-architect open` ask which of the three you want (see
 memo-architect view
 ```
 
+To launch and switch between Dev, Read-only, Viewer, JupyterLab, and pinned
+Git commits from one browser page, start the launcher dashboard (see
+[Command Line Usage](cli-usage.md#launch-from-a-browser-dashboard)):
+
+```bash
+memo-architect dashboard
+```
+
 The server watches project SysML files. After saving a change, confirm that the
 model reloads and review any new validation findings.
 

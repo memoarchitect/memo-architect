@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <code>memo-architect 0.26.4</code> &middot; MIT &middot; SysML v2 &middot;
+  <code>memo-architect 0.26.5</code> &middot; MIT &middot; SysML v2 &middot;
   ISO 14971 &middot; IEC 62304 &middot; ISO/IEC/IEEE 42010
 </p>
 
@@ -56,6 +56,8 @@ interaction; it does not maintain a second engineering model.
 - Explore architecture layers, catalog elements, and typed relationships.
 - Review requirements, risk, software, verification, and assurance traceability.
 - Render BDD, IBD, action-flow, sequence, state, tree, DSM, and tabular views.
+- Read the model as a book in the dedicated companion viewer (`memo-architect view`).
+- Launch and manage Dev, Read-only, Viewer, JupyterLab, and pinned Git commits from one local browser dashboard (`memo-architect dashboard`).
 - Author and export Design History File documents from the versioned model.
 - Open a live JupyterLab workspace with model-independent Syside sample notebooks.
 - Run the same validation and export operations through the CLI or the workbench.
@@ -73,19 +75,42 @@ installed (`pip install jupyterlab`); set `MEMO_JUPYTER_BIN` if `jupyter` is not
 The notebooks use the licensed Syside Python API and automatically locate the
 project's nearest `model/` or `src/` tree.
 
-## Try it on a bundled example
+## Opening a project
 
-The examples ship inside the ontology package, `@memoarchitect/ontology`, so
-they are already present once Architect is installed — there is nothing to
-clone or download. In an installed environment, open one with:
+From any MEMO project directory:
 
 ```bash
-memo-architect --example gpca
+memo-architect dashboard        # Local browser launcher for Dev, Read-only, Viewer, JupyterLab, and Git SHAs
+memo-architect dev              # Interactive workbench with live reload
+memo-architect dev --read-only  # Live workbench, read-only
+memo-architect dev --at v1.2.0  # Read-only workbench at a Git SHA, tag, or branch
+memo-architect view             # Dedicated book viewer (chapters, pages, diagrams)
+memo-architect open             # Terminal menu to choose dev, read-only, or viewer
+memo-architect jupyter          # JupyterLab for the project's analysis/ notebooks
+memo-architect build --output dist --standalone  # Static read-only Architect bundle
 ```
 
+## Examples and reference models
+
+Minimal diagram examples ship inside `@memoarchitect/ontology` (for example
+`standard-sysml-diagrams`). List what is bundled and open one with:
+
 ```bash
+memo-architect examples
 memo-architect --example standard-sysml-diagrams
 ```
+
+Full end-to-end reference models live in their own repositories rather than
+being embedded in `@memoarchitect/ontology`:
+
+| Reference model | Repository |
+|---|---|
+| GPCA infusion pump | [`memoarchitect/memo-gpca-example`](https://github.com/memoarchitect/memo-gpca-example) |
+| Surgical robotics | [`memoarchitect/memo-surgical-robotics-example`](https://github.com/memoarchitect/memo-surgical-robotics-example) |
+
+Clone a reference model repository and run `memo-architect dashboard` (or
+`dev` / `view`) inside it, or set `MEMO_EXAMPLES_ROOT` to the parent folder
+containing the clone.
 
 From an Architect development checkout, use the package script, which runs the
 locally built CLI:
@@ -95,24 +120,18 @@ pnpm architect examples
 pnpm architect --example standard-sysml-diagrams --keep-alive
 ```
 
-`pnpm architect examples` prints every bundled example ID available in the
-resolved ontology package. `--keep-alive` keeps the development server running
-if the browser temporarily disconnects, such as when a tab is backgrounded or
-the computer sleeps. Without it, the server waits 10 seconds for a client to
-reconnect before shutting down. From the `memo-meta` workspace root, run the
-same commands through the Architect package:
+`--keep-alive` keeps the development server running if the browser temporarily
+disconnects, such as when a tab is backgrounded or the computer sleeps. Without
+it, the server waits 10 seconds for a client to reconnect before shutting down.
+From the `memo-meta` workspace root, run the same commands through the
+Architect package:
 
 ```bash
 pnpm --filter @memoarchitect/architect architect examples
 pnpm --filter @memoarchitect/architect architect --example standard-sysml-diagrams --keep-alive
 ```
 
-| Example | What it contains |
-|---|---|
-| `gpca` | GPCA infusion-pump reference model — the full worked device |
-| `standard-sysml-diagrams` | One openable view per standard SysML v2 diagram type |
-
-Where the example is opened from depends on where the ontology resolves:
+Where a bundled example is opened from depends on where the ontology resolves:
 
 - **A local checkout** (a sibling clone or workspace link) is served **in
   place**, so edits are real and can be committed. The path is printed on
@@ -129,16 +148,14 @@ app is running — `/dashboard`, `/ontology`, `/dhf`, `/statistics`,
 `/catalog/<family>/<shortId>` for an element, `/diagrams/<type>/<id>` for a
 diagram. Back and Forward work as expected.
 
-To point Architect at your own project instead, run `memo-architect dev` from
-the project directory.
-
 ## Repository layout
 
 ```text
 package.json                   @memoarchitect/architect — the sole package in this repo
 packages/web/                  internal React workbench source
-src/                           Architect CLI and composition commands
-docs/                          public user, developer, architecture, and design docs
+src/                           Architect CLI, launcher dashboard, and engine commands
+viewer/                        dedicated companion book viewer (`memo-architect view`)
+docs/                          MkDocs documentation source (`docs/src/`) and architecture notes
 ```
 
 ## Development quick start
@@ -155,49 +172,29 @@ pnpm run test
 ```
 
 For coordinated changes across Ontology, Tools, and Architect, use the private
-`memo-meta` workspace. It checks out all three repositories as sibling
+`memo-meta` workspace. It checks out the product repositories as sibling
 submodules and links their matching npm package versions locally.
 
-List the available bundled examples, then run one in the local development
-server:
+Run Architect commands from a project checkout:
 
 ```bash
-pnpm architect examples
-pnpm architect --example gpca --keep-alive
-# http://localhost:3000
-```
-
-Run headless Tools commands:
-
-```bash
-pnpm memo -- validate
-pnpm memo -- export json
-```
-
-Run Architect commands:
-
-```bash
+pnpm architect -- dashboard
 pnpm architect -- dev
-pnpm architect -- build --output dist
+pnpm architect -- view
+pnpm architect -- build --output dist --standalone
 ```
-
-To open a bundled example, see [Try it on a bundled example](#try-it-on-a-bundled-example).
 
 ## Documentation
 
-- [Published documentation](https://memoarchitect.com/memo-architect/)
-- [Product website](https://memoarchitect.com/memo-architect.html)
-- [Start here in the documentation source](docs/src/index.md)
-- [Feature tour](docs/src/users/features.md)
-- [Layers and their questions](docs/src/users/layers.md)
-- [Choosing elements](docs/src/users/elements.md)
-- [Connecting elements](docs/src/users/relationships.md)
-- [Worked GPCA example](docs/src/users/gpca-example.md)
-- [Documentation source index](docs/README.md)
-- [Platform architecture](docs/architecture/platform.md)
-- [SysML v2 authoring rules](docs/design/sysmlv2-rulebook.md)
-- [Architecture decisions](docs/decisions/index.md)
-- [Contributing](CONTRIBUTING.md)
+The MkDocs documentation is published at **[memoarchitect.com/memo-architect](https://memoarchitect.com/memo-architect/)**:
+
+- [Documentation home](https://memoarchitect.com/memo-architect/)
+- [Installation](https://memoarchitect.com/memo-architect/users/installation/) · [Running a project](https://memoarchitect.com/memo-architect/users/running/) · [Command line usage](https://memoarchitect.com/memo-architect/users/cli-usage/)
+- [Feature tour](https://memoarchitect.com/memo-architect/users/features/) · [Workbench UI](https://memoarchitect.com/memo-architect/users/ui-usage/) · [Viewpoints and diagrams](https://memoarchitect.com/memo-architect/users/viewpoints-diagrams/)
+- [Layers and their questions](https://memoarchitect.com/memo-architect/users/layers/) · [Choosing elements](https://memoarchitect.com/memo-architect/users/elements/) · [Connecting elements](https://memoarchitect.com/memo-architect/users/relationships/)
+- [Worked GPCA example](https://memoarchitect.com/memo-architect/users/gpca-example/)
+- [How Architect works](https://memoarchitect.com/memo-architect/concepts/architect/) · [Release notes](https://memoarchitect.com/memo-architect/release-notes/)
+- [Contributing](https://memoarchitect.com/memo-architect/developers/development/contributing/) · [Product website](https://memoarchitect.com/memo-architect.html)
 
 ## License
 
