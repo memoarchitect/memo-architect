@@ -90,6 +90,16 @@ describe('relationship columns', () => {
         expect(library.rows[0].values).toEqual(['v1, v2']);
     });
 
+    it('nests what a row is composed of, names a release by its revision there, and keeps the order by name', () => {
+        const rows = [el('zlib', { kind: 'Library', attributes: { supplier: 'z', libraryName: 'z' } }), el('lib', { kind: 'Library' }), el('lib.b', { kind: 'Library' }), el('lib.a', { kind: 'Library' }), el('v1', { kind: 'Version', attributes: { revision: '1.10' } })];
+        const links = [rel('composes', 'lib', 'lib.b'), rel('composes', 'lib', 'lib.a'), rel('releaseOf', 'v1', 'lib')];
+        const [table] = buildGridTable(rows.slice(0, 4), { relationships: links, declared: ['Composes', 'ReleaseOf'], element: id => rows.find(e => e.id === id) });
+        expect(table.columns).toEqual(['libraryName', 'supplier']);
+        expect(table.related.map(c => c.type)).toEqual(['releaseOf']);
+        expect(sortSection(table, -1, 'desc').map(r => [r.element.id, r.depth])).toEqual([['zlib', 0], ['lib', 0], ['lib.b', 1], ['lib.a', 1]]);
+        expect(table.rows[1].values[2]).toBe('1.10');
+    });
+
     it('adds none when the view declares no relationship', () => {
         expect(buildGridTable(elements, relations())[0].related).toEqual([]);
     });

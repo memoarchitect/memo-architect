@@ -21,7 +21,8 @@ export function ReleaseSoup({ rows }: { rows: readonly ReleaseSoupRow[] }) {
             <tbody>
                 {rows.map(({ item, versions, unplaced }) => (
                     <tr key={item.id} data-testid="soup-row">
-                        <td style={{ maxWidth: 320 }}>{item.name}<Findings findings={item.findings} /><Facts facts={item.facts} /></td>
+                        <td style={{ maxWidth: 320 }}>{item.name}<Findings findings={item.findings} />{item.libraryName && <div><code>{item.libraryName}</code></div>}<Facts facts={item.facts} />
+                            {item.components.length > 0 && <div className="release-soup-components"><Names links={item.components} noun={item.components.length === 1 ? 'component' : 'components'} of={item.name} fold /></div>}</td>
                         <td>
                             {versions.length === 0 ? <span className="dh-state--missing">No version in this release</span> : versions.map(version => (
                                 <div key={version.id} className="release-soup-version">
@@ -56,7 +57,7 @@ function Names({ links, noun, of, fold = links.length > FOLD_OVER }: { links: So
     if (!fold) return list;
     return (
         <>
-            <button type="button" className="release-soup-fold" aria-expanded={open} aria-label={`${links.length} ${noun} that use ${of}`} onClick={() => setOpen(o => !o)}>
+            <button type="button" className="release-soup-fold" aria-expanded={open} aria-label={`${links.length} ${noun}: ${of}`} onClick={() => setOpen(o => !o)}>
                 <ChevronIcon expanded={open} />{links.length} {noun}
             </button>
             {open && list}

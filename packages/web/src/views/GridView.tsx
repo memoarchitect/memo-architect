@@ -98,7 +98,7 @@ function TableSection({ section, search }: { section: GridSection; search: strin
             <table style={{ borderCollapse: 'collapse', width: '100%', background: '#FFFFFF', borderRadius: 8, overflow: 'hidden', border: '1px solid #E5E5E0' }}>
                 <thead>
                     <tr>
-                        <th style={HEADER_CELL} onClick={() => toggleSort(-1)}>Element{arrow(-1)}</th>
+                        <th style={HEADER_CELL} onClick={() => toggleSort(-1)}>Name{arrow(-1)}</th>
                         {[...section.columns.map(attributeLabel), ...section.related.map(c => relatedLabel(registries, c))].map((c, ci) => (
                             <th key={ci} style={HEADER_CELL} onClick={() => toggleSort(ci)}>
                                 {c}{arrow(ci)}
@@ -111,7 +111,7 @@ function TableSection({ section, search }: { section: GridSection; search: strin
                         <tr key={r.element.id}
                             onMouseEnter={e => { e.currentTarget.style.background = '#F7F7F5'; }}
                             onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}>
-                            <td style={{ ...BODY_CELL, whiteSpace: 'nowrap' }}>
+                            <td style={{ ...BODY_CELL, whiteSpace: 'nowrap', paddingLeft: 10 + r.depth * 18 }}>
                                 <button
                                     onClick={() => selectElement(r.element.id)}
                                     style={{

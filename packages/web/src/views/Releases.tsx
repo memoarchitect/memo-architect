@@ -1,22 +1,24 @@
 // ─── Design History ──────────────────────────────────────────────────────────
 //
-// The releases of each system, and the design history of the chosen one: its list of documents
-// (ReleaseDocuments.tsx), the SOUP it contains (ReleaseSoup.tsx) and the releases, features and evidence it
-// records. A release can be created, opened as a pinned read-only view, and compared with the one before it.
-// Below: which features each release selects, and the markets a feature is offered in, read from the regulated
-// devices: a device covers releases, and a release selects features.
+// Choose a system, then a release: its documents (ReleaseDocuments.tsx) and the SOUP it contains (ReleaseSoup.tsx).
+// Released versions are shown, and are only read. A release is created, given its documents and released under
+// "In preparation". A release can also be opened as a pinned read-only view and compared with the one before it.
+// Below, when the model says so: the features each release selects, and the markets a feature is offered in, read
+// from the regulated devices: a device covers releases, and a release selects features.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { inferVerification } from '../lib/release-verification';
 import { useMemo, useState } from 'react';
 import { defaultReleaseFile, indexKinds, kindConformsTo, type ModelDiffSummary } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
-import { requestReleaseCreate, requestReleaseDiff, sendVersionOpen } from '../store/ws-client';
-import { releaseRecords, releasesByItem, type ReleaseRecordRow } from '../lib/releases-view';
+import { requestReleaseCreate, requestReleaseDiff, sendElementUpdate, sendVersionOpen } from '../store/ws-client';
+import { isReleased, releaseRecords, systemReleases, type ReleaseRecordRow } from '../lib/releases-view';
 import { soupItems, soupOfRelease } from '../lib/soup-view';
 import { ReleaseDocuments } from './ReleaseDocuments';
 import { ReleaseSoup } from './ReleaseSoup';
 import { Segmented } from '../components/ui/Controls';
+import { SystemSelect } from '../components/ui/SystemSelect';
+import { useSystemChoices } from '../store/system-choices';
 import { variabilityView } from '../lib/variability-view';
 import { diffForRole } from '../lib/release-diff-view';
 import { featuresByMarket, regulatedDevices } from '../lib/devices-view';
@@ -26,8 +28,11 @@ import { ontologyLabel } from '../lib/ontology-labels';
 
 const STATUS_FALLBACK = ['proposed', 'draft', 'inReview', 'approved', 'released', 'deprecated', 'retired'];
 
-type ReleaseTab = 'documents' | 'soup' | 'contents';
-const TABS: readonly { value: ReleaseTab; label: string }[] = [{ value: 'documents', label: 'Documents' }, { value: 'soup', label: 'SOUP' }, { value: 'contents', label: 'Contents' }];
+type ReleaseTab = 'documents' | 'soup';
+const TABS: readonly { value: ReleaseTab; label: string }[] = [{ value: 'documents', label: 'Documents' }, { value: 'soup', label: 'SOUP' }];
+type Stage = 'released' | 'preparation';
+const STAGES: readonly { value: Stage; label: string }[] = [{ value: 'released', label: 'Released' }, { value: 'preparation', label: 'In preparation' }];
+const option = (record: ReleaseRecordRow) => [record.label, record.revision && `revision ${record.revision}`, record.status !== 'released' && (record.status || 'no status')].filter(Boolean).join(' · ');
 
 export function Releases() {
     const model = useModelStore(s => s.model);
@@ -37,22 +42,59 @@ export function Releases() {
     const roleViews = useModelStore(s => s.methodology?.roleViews);
     const pinned = useModelStore(s => s.pinned);
     const connected = useModelStore(s => s.connected);
-    const rows = useMemo(() => (model ? releaseRecords(model, validation, workspace) : []), [model, validation, workspace]);
-    const groups = useMemo(() => releasesByItem(rows), [rows]);
+    const rows = useMemo(() => (model ? releaseRecords(model, validation, null) : []), [model, validation]);
+    const systems = useMemo(() => (model ? systemReleases(model, rows) : []), [model, rows]);
+    const workspaces = useSystemChoices();
     const features = useMemo(() => (model ? variabilityView(model, validation, workspace).features : []), [model, validation, workspace]);
     const soup = useMemo(() => (model ? soupItems(model, validation) : []), [model, validation]);
     const devices = useMemo(() => (model ? regulatedDevices(model, workspace) : []), [model, workspace]);
     const [diff, setDiff] = useState<{ title: string; summary?: ModelDiffSummary; error?: string; busy?: boolean } | null>(null);
     const [creating, setCreating] = useState(false);
+    const [systemId, setSystemId] = useState<string | null>(null);
+    const [stage, setStage] = useState<Stage>('released');
+    /** A release by id, or by the name it was just written under, before the model has it. */
     const [chosen, setChosen] = useState<string | null>(null);
+    const [written, setWritten] = useState<string | null>(null);
+    const [problem, setProblem] = useState<string | null>(null);
+    const [releasing, setReleasing] = useState(false);
     const [tab, setTab] = useState<ReleaseTab>('documents');
     if (!model) return <div style={{ padding: 40, color: COLOR.muted }}>Loading the model…</div>;
 
     const label = (id: string) => model.elements[id]?.name || id.slice(id.lastIndexOf('::') + 2);
-    const names = (ids: string[]) => (ids.length === 0 ? '—' : ids.map(label).join(', '));
-    // The newest release of the first system until one is chosen.
-    const selected = rows.find(r => r.id === chosen) ?? groups[0]?.records[groups[0].records.length - 1];
+    const names = (ids: string[]) => ids.map(label).join(', ');
+    // The system working on, when it has a design history, until one is chosen here.
+    const system = systems.find(s => s.systemId === systemId) ?? systems.find(s => s.systemId === workspace) ?? systems[0];
+    const choices = [
+        ...workspaces.filter((line, at) => systems.some(s => s.systemId === line.value) && workspaces.findIndex(w => w.value === line.value) === at).map(line => ({ ...line, depth: 0 })),
+        ...systems.filter(s => !workspaces.some(line => line.value === s.systemId)).map(s => ({ key: s.systemId, value: s.systemId, label: s.systemName, depth: 0 })),
+    ];
+    const records = system ? (stage === 'released' ? system.released : system.inPreparation) : [];
+    const wanted = records.find(r => r.id === chosen || r.id.endsWith(`::${chosen}`));
+    const selected = wanted ?? records[0];
     const byId = new Map(rows.map(r => [r.id, r]));
+    const show = (next: Partial<{ system: string; stage: Stage; release: string }>) => {
+        if (next.system !== undefined) setSystemId(next.system);
+        if (next.stage) setStage(next.stage);
+        setChosen(next.release ?? null); setWritten(null); setProblem(null); setDiff(null);
+    };
+    const pin = (id: string) => {
+        const other = byId.get(id);
+        return `${other?.label ?? label(id)}${other?.revision ? ` rev ${other.revision}` : ''}${other?.modelCommit ? ` @ ${other.modelCommit.slice(0, 7)}` : ''}`;
+    };
+
+    const release = async (record: ReleaseRecordRow) => {
+        setProblem(null); setReleasing(true);
+        const element = model.elements[record.id];
+        const status = element.attributes?.status ?? '';
+        const literal = `${status.includes('::') ? status.slice(0, status.lastIndexOf('::') + 2) : 'ElementStatusKind::'}released`;
+        try {
+            const result = await sendElementUpdate({ ...element, attributes: { ...element.attributes, status: literal } });
+            if (!result.success) setProblem(result.error ?? 'The release could not be written.');
+            else { show({ stage: 'released', release: record.id }); setWritten(record.label); }
+        } catch (error) { setProblem(error instanceof Error ? error.message : String(error)); } finally { setReleasing(false); }
+    };
+
+    const market = featuresByMarket(devices, id => byId.get(id)?.features ?? []);
 
     const compare = async (record: ReleaseRecordRow, against: string) => {
         setDiff({ title: `${record.label}: what changed`, busy: true });
@@ -76,57 +118,49 @@ export function Releases() {
                 <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Design History</h1>
                 {!pinned && <button style={button} data-testid="create-release" disabled={!connected} onClick={() => setCreating(c => !c)}>{creating ? 'Close' : 'Create a release'}</button>}
             </div>
-            <p style={{ fontSize: FONT.sm, color: COLOR.muted, margin: '0 0 6px', maxWidth: 780 }}>
-                Each release of a system has a design history: the list of its documents, and the document it has for each. A document
-                can be built by MEMO from the model, or written and held elsewhere and recorded here by its revision and link.
-            </p>
-            {creating && !pinned && <CreateRelease rows={rows} features={features.map(f => ({ id: f.id, label: f.label }))} onDone={() => setCreating(false)} />}
+            <p style={{ fontSize: FONT.sm, color: COLOR.muted, margin: '0 0 6px', maxWidth: 780 }}>The documents of each release of a system, and the SOUP it contains.</p>
+            {creating && !pinned && <CreateRelease rows={rows} systemId={system?.systemId} features={features.map(f => ({ id: f.id, label: f.label }))}
+                onDone={made => { setCreating(false); show({ system: made.itemId, stage: made.released ? 'released' : 'preparation', release: made.name }); setWritten(made.label); }} />}
 
-            {groups.length === 0 && <p style={{ fontSize: FONT.sm, color: COLOR.muted }}>No release yet. Create one to start its design history.</p>}
-            {groups.map(group => (
-                <div key={group.itemId || 'none'} data-testid="release-group" style={{ marginBottom: 18 }}>
-                    <h2 style={{ fontSize: 16, fontWeight: 700, margin: '18px 0 4px' }}>{group.itemName}</h2>
-                    <table style={{ borderCollapse: 'collapse', width: '100%', maxWidth: 1100 }}>
-                        <thead><tr>{['Release', 'Part number', 'Revision', 'Software', 'Status', 'Commit', ''].map(h => <th key={h} style={head}>{h}</th>)}</tr></thead>
-                        <tbody>
-                            {group.records.map(record => (
-                                <tr key={record.id} data-testid="release-row" style={record.id === selected?.id ? { background: COLOR.surfaceAlt } : undefined}>
-                                    <td style={cell}><button type="button" className="dh-select" aria-pressed={record.id === selected?.id} data-testid={`select-${record.label}`} onClick={() => setChosen(record.id)}>{record.label}</button>{record.findings.length > 0 && <span title={record.findings.map(f => `${f.ruleId} ${f.description}`).join('\n')} style={{ color: '#B42318', marginLeft: 6 }}>●</span>}</td>
-                                    <td style={cell}>{record.partNumber || '—'}</td>
-                                    <td style={cell}>{record.revision || '—'}</td>
-                                    <td style={cell}>{[record.softwareVersion, record.codeTag].filter(Boolean).join(' · ') || '—'}</td>
-                                    <td style={cell}>{record.status || 'no status'}</td>
-                                    <td style={{ ...cell, fontFamily: 'ui-monospace, Menlo, monospace' }}>{record.modelCommit.slice(0, 7) || '—'}</td>
-                                    <td style={{ ...cell, whiteSpace: 'nowrap' }}>
-                                        {!pinned && record.modelCommit && <button style={button} data-testid={`open-${record.label}`} onClick={() => sendVersionOpen({ release: record.id })}>Open</button>}{' '}
-                                        {!pinned && record.modelCommit && <button style={button} data-testid={`changes-${record.label}`} onClick={() => compare(record, 'previous')}>Changes</button>}
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                    {selected && group.records.includes(selected) && (
-                        <section className="dh-release" data-testid="release-history" aria-label={`Design history of ${selected.label}`}>
-                            <h3>{selected.label}</h3>
-                            <p className="dh-muted">{[group.itemName, selected.partNumber, selected.revision && `revision ${selected.revision}`, selected.status || 'no status', selected.modelCommit ? `commit ${selected.modelCommit.slice(0, 7)}` : 'no commit yet'].filter(Boolean).join(' · ')}</p>
-                            <Segmented label="What to show of this release" options={TABS} value={tab} onChange={setTab} />
-                            {tab === 'documents' && <ReleaseDocuments record={selected} />}
-                            {tab === 'soup' && <ReleaseSoup rows={soupOfRelease(model, soup, selected.id, selected.item?.id)} />}
-                            {tab === 'contents' && (
-                                <dl className="dh-contents" data-testid="release-contents">
-                                    <dt>Contains</dt><dd>{selected.contains.length === 0 ? '—' : selected.contains.map(id => {
-                                        const pin = byId.get(id);
-                                        return `${pin?.label ?? label(id)}${pin?.revision ? ` rev ${pin.revision}` : ''}${pin?.modelCommit ? ` @ ${pin.modelCommit.slice(0, 7)}` : ''}`;
-                                    }).join('; ')}</dd>
-                                    <dt>Selects</dt><dd>{names(selected.features)}</dd>
-                                    <dt>Implements</dt><dd>{names(selected.implements)}</dd>
-                                    <dt>Verified by</dt><dd>{names(selected.verifiedBy)}</dd>
-                                </dl>
-                            )}
-                        </section>
-                    )}
+            {!system && <p className="dh-muted">No system has a release yet. Create one to start its design history.</p>}
+            {system && (
+                <div className="dh-choose">
+                    <label><span>System</span><SystemSelect label="System" choices={choices} value={system.systemId} onChange={id => show({ system: id })} /></label>
+                    <label><span>Release</span>
+                        <select data-testid="choose-release" value={selected?.id ?? ''} disabled={records.length === 0} onChange={e => show({ release: e.target.value })}>
+                            {records.length === 0 && <option value="">None</option>}
+                            {records.map(r => <option key={r.id} value={r.id}>{option(r)}</option>)}
+                        </select>
+                    </label>
+                    <Segmented label="Which releases" options={STAGES} value={stage} onChange={next => show({ stage: next })} />
                 </div>
-            ))}
+            )}
+            {written && !wanted && <p className="dh-muted" role="status">{written} is written. It is shown here when the model has been rebuilt.</p>}
+            {system && !selected && (
+                <p className="dh-muted" data-testid="no-release">
+                    {stage === 'released'
+                        ? <>{system.systemName} has no released version yet.{system.inPreparation.length > 0 && <> {system.inPreparation.length} {system.inPreparation.length === 1 ? 'is' : 'are'} <button type="button" className="dh-link" onClick={() => show({ stage: 'preparation' })}>in preparation</button>.</>}</>
+                        : <>No release of {system.systemName} is in preparation.{!pinned && ' Create a release to start one.'}</>}
+                </p>
+            )}
+            {system && selected && (
+                <section className="dh-release" data-testid="release-history" aria-label={`Design history of ${selected.label}`}>
+                    <div className="dh-bar dh-bar--title">
+                        <h3>{selected.label}{selected.findings.length > 0 && <span className="dh-finding" title={selected.findings.map(f => `${f.ruleId} ${f.description}`).join('\n')}> ●</span>}</h3>
+                        {!pinned && selected.modelCommit && <button type="button" className="dh-button" data-testid="open-release" title="Show the model as it was at this release, read-only" onClick={() => sendVersionOpen({ release: selected.id })}>Open the model</button>}
+                        {!pinned && selected.modelCommit && <button type="button" className="dh-button" data-testid="release-changes" onClick={() => compare(selected, 'previous')}>Changes</button>}
+                        {!pinned && !isReleased(selected) && <button type="button" className="dh-button" data-testid="mark-released" disabled={!connected || releasing || !selected.modelCommit}
+                            title={selected.modelCommit ? 'Its documents can then only be read' : 'A release names the commit it was made from, and this one names none yet'} onClick={() => release(selected)}>{releasing ? 'Writing…' : 'Mark as released'}</button>}
+                    </div>
+                    <p className="dh-muted" data-testid="release-facts">{[system.systemName, selected.partNumber, selected.revision && `revision ${selected.revision}`, selected.softwareVersion && `software ${selected.softwareVersion}`, selected.codeTag, selected.status || 'no status', selected.modelCommit ? `commit ${selected.modelCommit.slice(0, 7)}` : 'no commit yet'].filter(Boolean).join(' · ')}</p>
+                    {([['Made of', selected.contains.map(pin).join('; ')], ['Features', names(selected.features)], ['Implements', names(selected.implements)], ['Verified by', names(selected.verifiedBy)]] as const)
+                        .filter(([, value]) => value).map(([title, value]) => <p key={title} className="dh-muted" data-testid="release-fact">{title}: {value}</p>)}
+                    {problem && <p className="dh-problem" data-testid="release-problem">{problem}</p>}
+                    <Segmented label="What to show of this release" options={TABS} value={tab} onChange={setTab} />
+                    {tab === 'documents' && <ReleaseDocuments record={selected} editable={!isReleased(selected)} />}
+                    {tab === 'soup' && <ReleaseSoup rows={soupOfRelease(model, soup, selected.id, selected.item?.id)} />}
+                </section>
+            )}
 
             {diff && (
                 <div data-testid="release-diff" style={{ border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: '12px 16px', margin: '12px 0', maxWidth: 900 }}>
@@ -137,41 +171,37 @@ export function Releases() {
                 </div>
             )}
 
-            <h2 style={section}>Features by release</h2>
-            {features.length === 0 || rows.length === 0 ? <p style={{ fontSize: FONT.sm, color: COLOR.muted }}>No features or no releases.</p> : (
+            {records.some(r => r.features.length > 0) && <>
+                <h2 style={section}>Features by release</h2>
                 <table data-testid="feature-matrix" style={{ borderCollapse: 'collapse', maxWidth: 1100 }}>
-                    <thead><tr><th style={head}>Feature</th>{rows.map(r => <th key={r.id} style={head}>{r.label}</th>)}</tr></thead>
+                    <thead><tr><th style={head}>Feature</th>{records.map(r => <th key={r.id} style={head}>{r.label}</th>)}</tr></thead>
                     <tbody>
                         {features.map(feature => (
                             <tr key={feature.id}>
                                 <td style={cell}>{feature.label}</td>
-                                {rows.map(r => <td key={r.id} style={{ ...cell, textAlign: 'center' }}>{r.features.includes(feature.id) ? '✓' : ''}</td>)}
+                                {records.map(r => <td key={r.id} style={{ ...cell, textAlign: 'center' }}>{r.features.includes(feature.id) ? '✓' : ''}</td>)}
                             </tr>
                         ))}
                     </tbody>
                 </table>
-            )}
-            <h2 style={section}>Features by market</h2>
-            {(() => {
-                const market = featuresByMarket(devices, id => byId.get(id)?.features ?? []);
-                if (devices.length === 0 || features.length === 0) return <p style={{ fontSize: FONT.sm, color: COLOR.muted }}>No regulated device covers a release yet, so no feature has a market.</p>;
-                return (
-                    <table data-testid="market-matrix" style={{ borderCollapse: 'collapse', maxWidth: 1100 }}>
-                        <thead><tr><th style={head}>Feature</th>{market.jurisdictions.map(j => <th key={j} style={head}>{j}</th>)}</tr></thead>
-                        <tbody>
-                            {features.map(feature => (
-                                <tr key={feature.id}>
-                                    <td style={cell}>{feature.label}</td>
-                                    {market.jurisdictions.map(j => <td key={j} style={{ ...cell, textAlign: 'center' }}>{market.offered.get(feature.id)?.has(j) ? '✓' : ''}</td>)}
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                );
-            })()}
-            <p style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 18 }}>
-                A feature is offered in a market when a regulated device of that jurisdiction covers a release that selects it.
-            </p>
+            </>}
+            {devices.length > 0 && features.length > 0 && <>
+                <h2 style={section}>Features by market</h2>
+                <table data-testid="market-matrix" style={{ borderCollapse: 'collapse', maxWidth: 1100 }}>
+                    <thead><tr><th style={head}>Feature</th>{market.jurisdictions.map(j => <th key={j} style={head}>{j}</th>)}</tr></thead>
+                    <tbody>
+                        {features.map(feature => (
+                            <tr key={feature.id}>
+                                <td style={cell}>{feature.label}</td>
+                                {market.jurisdictions.map(j => <td key={j} style={{ ...cell, textAlign: 'center' }}>{market.offered.get(feature.id)?.has(j) ? '✓' : ''}</td>)}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+                <p style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 18 }}>
+                    A feature is offered in a market when a regulated device of that jurisdiction covers a release that selects it.
+                </p>
+            </>}
         </div>
     );
 }
@@ -196,13 +226,16 @@ function DiffBody({ diff: { diff, hidden } }: { diff: { diff: ModelDiffSummary; 
     );
 }
 
-function CreateRelease({ rows, features, onDone }: { rows: ReleaseRecordRow[]; features: { id: string; label: string }[]; onDone: () => void }) {
+function CreateRelease({ rows, systemId, features, onDone }: {
+    rows: ReleaseRecordRow[]; /** The system shown, offered first. */ systemId?: string; features: { id: string; label: string }[];
+    onDone: (made: { name: string; label: string; itemId: string; released: boolean }) => void;
+}) {
     const model = useModelStore(s => s.model)!;
     const kinds = useMemo(() => indexKinds(model.registries?.kinds ?? []), [model]);
     const items = useMemo(() => Object.values(model.elements).filter(e => e.isDefinition && !kindConformsTo(e.kind, 'ReleaseRecord', kinds))
         .sort((a, b) => a.name.localeCompare(b.name)), [model, kinds]);
     const statuses = model.enumerations?.find(e => e.name === 'ElementStatusKind')?.literals ?? STATUS_FALLBACK;
-    const [form, setForm] = useState({ name: '', label: '', itemId: '', partNumber: '', revision: '', softwareVersion: '', codeTag: '', status: 'draft', modelCommit: '' });
+    const [form, setForm] = useState({ name: '', label: '', itemId: systemId ?? '', partNumber: '', revision: '', softwareVersion: '', codeTag: '', status: 'draft', modelCommit: '' });
     const [picked, setPicked] = useState<{ contains: string[]; implements: string[]; features: string[]; verifiedBy: string[] }>({ contains: [], implements: [], features: [], verifiedBy: [] });
     // What verifies the release is inferred from the item's requirements, not picked from every case.
     const inferred = useMemo(
@@ -242,7 +275,7 @@ function CreateRelease({ rows, features, onDone }: { rows: ReleaseRecordRow[]; f
                 modelCommit: form.modelCommit.trim() || undefined, ...picked,
                 verifiedBy: (inferred?.caseIds ?? []).filter(id => !excluded.has(id)), file,
             });
-            if (result.success) onDone();
+            if (result.success) onDone({ name: form.name.trim(), label: form.label.trim() || form.name.trim(), itemId: form.itemId, released: form.status === 'released' });
             else setMessage(result.error ?? 'The release could not be written.');
         } catch (error) {
             setMessage(error instanceof Error ? error.message : String(error));

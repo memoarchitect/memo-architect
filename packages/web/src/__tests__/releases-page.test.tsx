@@ -12,6 +12,7 @@ import { useModelStore } from '../store/model-store';
 const diffs: Array<[string, string]> = [];
 const created: Array<Record<string, unknown>> = [];
 const opened: Array<{ release?: string }> = [];
+const updated: Array<{ id: string; attributes: Record<string, string> }> = [];
 let diffAnswer: Record<string, unknown> = {};
 let createAnswer: Record<string, unknown> = { success: true };
 const added: Array<Record<string, unknown>> = [];
@@ -29,6 +30,7 @@ vi.mock('../store/ws-client', () => ({
     requestDocumentAdd: async (request: Record<string, unknown>) => { added.push(request); return { requestId: 'a', ...addAnswer }; },
     requestReleaseDiff: async (release: string, against: string) => { diffs.push([release, against]); return { requestId: 'r', ...diffAnswer }; },
     requestReleaseCreate: async (request: Record<string, unknown>) => { created.push(request); return { requestId: 'c', ...createAnswer }; },
+    sendElementUpdate: async (element: { id: string; attributes: Record<string, string> }) => { updated.push(element); return { requestId: 'u', elementId: element.id, success: true }; },
     sendVersionOpen: (selection: { release?: string }) => { opened.push(selection); },
     sendUserPreferencesSave: () => undefined,
 }));
@@ -71,29 +73,64 @@ const change = (element: Element | null, value: string) => act(() => {
 });
 
 beforeEach(() => {
-    diffs.length = 0; created.length = 0; opened.length = 0; diffAnswer = {}; createAnswer = { success: true }; added.length = 0; addAnswer = { success: true }; history = undefined;
+    diffs.length = 0; created.length = 0; opened.length = 0; updated.length = 0; diffAnswer = {}; createAnswer = { success: true }; added.length = 0; addAnswer = { success: true }; history = undefined;
     useModelStore.setState({ model: model as never, validation: null, pinned: null, workspace: null, role: null, connected: true });
 });
 afterEach(() => { act(() => root?.unmount()); container?.remove(); root = null; container = null; });
 
+/** Chooses a system, the stage and a release, as a person does. */
+const choose = (view: HTMLElement, system: string, stage: 'Released' | 'In preparation' = 'Released', release?: string) => {
+    click(view.querySelector('button[aria-label="System"]'));
+    click(document.querySelector(`[role="option"][data-value="${system}"]`));
+    click([...view.querySelectorAll('[role="radio"]')].find(b => b.textContent === stage)!);
+    if (release) change(view.querySelector('[data-testid="choose-release"]'), release);
+};
+const offered = (view: HTMLElement) => [...view.querySelectorAll('[data-testid="choose-release"] option')].map(o => o.textContent);
+
 describe('the Design History page', () => {
-    it('lists records by item with part number, revision, status and commit', () => {
+    it('offers the released versions of a system, and those in preparation apart', () => {
         const view = render();
-        const groups = [...view.querySelectorAll('[data-testid="release-group"]')].map(g => g.querySelector('h2')!.textContent);
-        expect(groups).toEqual(['Lab', 'Pump']);
-        const rows = [...view.querySelectorAll('[data-testid="release-row"]')].map(r => r.textContent);
-        expect(rows.find(r => r!.startsWith('relPumpB'))).toContain('PN-relPumpBB—draftbbbbbbb');
+        choose(view, 'Pump');
+        expect(offered(view)).toEqual(['relPumpA · revision A']);
+        expect(view.querySelector('[data-testid="release-facts"]')!.textContent).toBe('Pump · PN-relPumpA · revision A · released · commit aaaaaaa');
+        choose(view, 'Pump', 'In preparation');
+        expect(offered(view)).toEqual(['relPumpB · revision B · draft']);
     });
 
-    it('shows an SoS version with the releases it pins and its evidence, and a features by releases matrix', () => {
+    it('opens on the system worked on, and on a system with no released version says what is in preparation', () => {
+        const unreleased = { ...model, elements: { ...model.elements, relPumpA: record('relPumpA', 'approved', 'A', 'aaaaaaa1111') } };
+        useModelStore.setState({ model: unreleased as never, workspace: 'Pump' });
         const view = render();
-        click([...view.querySelectorAll('[role="radio"]')].find(b => b.textContent === 'Contents')!);
-        const contents = view.querySelector('[data-testid="release-contents"]')!.textContent!;
-        expect(contents).toContain('relPumpA rev A @ aaaaaaa');
-        expect(contents).toContain('Verified byvc');
-        const matrix = view.querySelector('[data-testid="feature-matrix"]')!;
-        const row = [...matrix.querySelectorAll('tbody tr')].find(r => r.textContent!.startsWith('featA'))!;
-        expect([...row.querySelectorAll('td')].map(c => c.textContent)).toEqual(['featA', '✓', '', '']);
+        expect(view.querySelector('[data-testid="no-release"]')!.textContent).toBe('Pump has no released version yet. 2 are in preparation.');
+        expect(view.querySelector('[data-testid="document-row"]')).toBeNull();
+        click(view.querySelector('[data-testid="no-release"] button'));
+        expect(offered(view)).toEqual(['relPumpB · revision B · draft', 'relPumpA · revision A · approved']);
+    });
+
+    it('says what a release is made of and what verified it only when it names any, and shows its features', () => {
+        const view = render();
+        choose(view, 'Lab');
+        expect([...view.querySelectorAll('[data-testid="release-fact"]')].map(f => f.textContent)).toEqual(['Made of: relPumpA rev A @ aaaaaaa', 'Verified by: vc']);
+        expect(view.querySelector('[data-testid="feature-matrix"]')).toBeNull();
+        choose(view, 'Pump');
+        expect([...view.querySelectorAll('[data-testid="feature-matrix"] td')].map(c => c.textContent)).toEqual(['featA', '✓']);
+    });
+
+    it('marks a release in preparation as released, and only one that names its commit', async () => {
+        const planned = { ...model, elements: { ...model.elements, relPumpC: record('relPumpC', 'draft', 'C', '') }, relationships: [...model.relationships, edge('releaseOf', 'relPumpC', 'Pump')] };
+        useModelStore.setState({ model: planned as never });
+        const view = render();
+        choose(view, 'Pump', 'In preparation', 'relPumpC');
+        expect((view.querySelector('[data-testid="mark-released"]') as HTMLButtonElement).disabled).toBe(true);
+        expect(view.querySelector('[data-testid="open-release"]')).toBeNull();
+        choose(view, 'Pump', 'In preparation', 'relPumpB');
+        click(view.querySelector('[data-testid="mark-released"]'));
+        await settle();
+        expect(updated).toHaveLength(1);
+        expect(updated[0]).toMatchObject({ id: 'relPumpB', attributes: { status: 'ElementStatusKind::released', revision: 'B' } });
+        expect(view.querySelector('[role="status"]')!.textContent).toContain('relPumpB is written');
+        choose(view, 'Pump');
+        expect(view.querySelector('[data-testid="mark-released"]')).toBeNull();
     });
 
     it('shows which features each market has, from the devices that cover the releases that select them', () => {
@@ -115,7 +152,8 @@ describe('the Design History page', () => {
             diff: { added: [], removed: [], changed: [{ id: 'Pump', name: 'Pump', kind: 'System', changes: ['attributes changed'] }], addedRels: [], removedRels: [], changedRels: [], summary: {} },
         };
         const view = render();
-        click(view.querySelector('[data-testid="changes-relPumpB"]'));
+        choose(view, 'Pump', 'In preparation');
+        click(view.querySelector('[data-testid="release-changes"]'));
         await settle();
         expect(diffs).toEqual([['relPumpB', 'previous']]);
         const text = view.querySelector('[data-testid="release-diff"]')!.textContent!;
@@ -126,14 +164,16 @@ describe('the Design History page', () => {
     it('says why there is no previous release instead of guessing', async () => {
         diffAnswer = { error: 'This release has no previous release: no earlier record of the same item is an ancestor of it.' };
         const view = render();
-        click(view.querySelector('[data-testid="changes-relPumpA"]'));
+        choose(view, 'Pump');
+        click(view.querySelector('[data-testid="release-changes"]'));
         await settle();
         expect(view.querySelector('[data-testid="release-diff-error"]')!.textContent).toContain('no previous release');
     });
 
     it('opens a release as a pinned view', () => {
         const view = render();
-        click(view.querySelector('[data-testid="open-relPumpA"]'));
+        choose(view, 'Pump');
+        click(view.querySelector('[data-testid="open-release"]'));
         expect(opened).toEqual([{ release: 'relPumpA' }]);
     });
 
@@ -149,6 +189,11 @@ describe('the Design History page', () => {
         await settle();
         expect(created).toHaveLength(1);
         expect(created[0]).toMatchObject({ name: 'relPumpC', itemId: 'Pump', partNumber: 'PN-9', revision: 'C', status: 'draft', features: ['featA'], file: 'model/sos/releases.sysml' });
+        // Its documents are next: the page is on the releases in preparation, and waits for the model.
+        expect(view.querySelector('[role="radio"][aria-checked="true"]')!.textContent).toBe('In preparation');
+        expect(view.querySelector('[role="status"]')!.textContent).toContain('relPumpC is written');
+        act(() => useModelStore.setState({ model: { ...model, elements: { ...model.elements, 'r::relPumpC': el('r::relPumpC', 'ReleaseRecord', { name: 'relPumpC' }, { status: 'draft', revision: 'C' }) }, relationships: [...model.relationships, edge('releaseOf', 'r::relPumpC', 'Pump')] } as never }));
+        expect((view.querySelector('[data-testid="choose-release"]') as HTMLSelectElement).value).toBe('r::relPumpC');
     });
 
     it('shows the server\'s refusal when the write is refused', async () => {
@@ -168,17 +213,7 @@ describe('the Design History page', () => {
         useModelStore.setState({ pinned: { kind: 'release', label: 'relLab' } });
         const view = render();
         expect(view.querySelector('[data-testid="create-release"]')).toBeNull();
-        expect(view.querySelector('[data-testid="open-relPumpA"]')).toBeNull();
-        expect(view.querySelector('[data-testid="changes-relPumpA"]')).toBeNull();
-    });
-
-    it('offers nothing to open for a record with no commit yet', () => {
-        const planned = { ...model, elements: { ...model.elements, relPumpC: record('relPumpC', 'draft', 'C', '') } };
-        useModelStore.setState({ model: planned as never });
-        const page = render();
-        expect(page.textContent).toContain('relPumpC');
-        expect(page.querySelector('[data-testid="open-relPumpC"]')).toBeNull();
-        expect(page.querySelector('[data-testid="open-relPumpA"]')).not.toBeNull();
+        for (const id of ['open-release', 'release-changes', 'mark-released']) expect(view.querySelector(`[data-testid="${id}"]`)).toBeNull();
     });
 
     const withList = () => ({
@@ -199,21 +234,22 @@ describe('the Design History page', () => {
     it('lists the documents of a release: recorded, to build, missing; a revision is no release of its own', async () => {
         useModelStore.setState({ model: withList() as never });
         const view = render();
-        click(view.querySelector('[data-testid="select-relPumpB"]'));
+        choose(view, 'Pump', 'In preparation');
         await settle();
         expect(rowsOf(view)).toEqual([['DOC-1', 'recorded'], ['DOC-2', 'buildable'], ['DOC-10', 'missing']]);
         expect(view.querySelector('[data-testid="document-row"] a')!.getAttribute('href')).toBe('https://plm.example/1');
-        expect([...view.querySelectorAll('[data-testid="release-row"]')].some(r => r.textContent!.includes('planA'))).toBe(false);
-        // The same list for the other release, which has no revision of the plan.
-        click(view.querySelector('[data-testid="select-relPumpA"]'));
+        expect(offered(view).some(o => o!.includes('planA'))).toBe(false);
+        // The same list for the other release, which has no revision of the plan and is only read.
+        choose(view, 'Pump');
         await settle();
         expect(rowsOf(view)).toEqual([['DOC-1', 'missing'], ['DOC-2', 'buildable'], ['DOC-10', 'missing']]);
+        for (const id of ['add-document', 'record-docRisk']) expect(view.querySelector(`[data-testid="${id}"]`)).toBeNull();
     });
 
     it('builds the documents, says what was not built, and shows one without running what is in it', async () => {
         useModelStore.setState({ model: withList() as never });
         const view = render();
-        click(view.querySelector('[data-testid="select-relPumpB"]'));
+        choose(view, 'Pump', 'In preparation');
         click(view.querySelector('[data-testid="build-documents"]'));
         await settle();
         expect(rowsOf(view)[1]).toEqual(['DOC-2', 'built']);
@@ -229,7 +265,7 @@ describe('the Design History page', () => {
     it('adds a document with its revision, and records a revision of one on the list', async () => {
         useModelStore.setState({ model: withList() as never });
         const view = render();
-        click(view.querySelector('[data-testid="select-relPumpB"]'));
+        choose(view, 'Pump', 'In preparation');
         click(view.querySelector('[data-testid="add-document"]'));
         change(view.querySelector('[data-testid="document-title"]'), 'Usability report');
         change(view.querySelector('[data-testid="document-number"]'), 'DOC-11');
@@ -248,6 +284,7 @@ describe('the Design History page', () => {
         useModelStore.setState({ model: withList() as never });
         addAnswer = { success: false, error: 'the model would not build' };
         const view = render();
+        choose(view, 'Pump', 'In preparation');
         click(view.querySelector('[data-testid="add-document"]'));
         change(view.querySelector('[data-testid="document-title"]'), 'X');
         click(view.querySelector('[data-testid="document-submit"]'));

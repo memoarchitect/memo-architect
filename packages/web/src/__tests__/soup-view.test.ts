@@ -51,6 +51,16 @@ describe('SOUP on the Releases page', () => {
         expect(maths.versions[0].facts).toEqual([{ label: 'End of support', value: '2030-01-01' }]);
     });
 
+    it('holds components under their item, and what uses one uses the item', () => {
+        const nested = { ...model, elements: { ...model.elements,
+            maths: el('maths', 'OTSSoftwareModule', { libraryName: 'mathlib' }, { name: 'Maths library' }), solver: el('solver', 'OTSSoftwareModule', { libraryName: 'mathlib.solver' }), other: el('other', 'SoftwareSystem') },
+        relationships: [...model.relationships, edge('composes', 'maths', 'solver'), edge('dependsOnSoup', 'other', 'solver')] };
+        const rows = soupItems(nested, null);
+        expect(rows.map(i => i.id)).toEqual(['maths', 'tls']);
+        expect(rows[0]).toMatchObject({ name: 'Maths library', libraryName: 'mathlib', components: [{ id: 'solver', libraryName: 'mathlib.solver' }] });
+        expect(rows[0].software.map(s => s.id)).toEqual(['other', 'pumpSoftware']);
+    });
+
     it('orders versions as numbers, with the releases that ship each and their findings', () => {
         expect(maths.versions.map(v => [v.revision, v.status, v.releases.map(r => r.id), v.findings.map(f => f.ruleId)])).toEqual([
             ['1.9', 'approved', ['pump1'], []], ['1.10', '', ['pump2'], ['R-1']],

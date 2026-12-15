@@ -22,7 +22,8 @@ import './design-history.css';
 const STATE: Record<DocumentState, string> = { recorded: 'Recorded', built: 'Built by MEMO', buildable: 'Not built yet', missing: 'Missing' };
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-export function ReleaseDocuments({ record }: { record: ReleaseRecordRow }) {
+/** `editable` for a release in preparation: documents are added, recorded and built. A released one is only read. */
+export function ReleaseDocuments({ record, editable }: { record: ReleaseRecordRow; editable: boolean }) {
     const model = useModelStore(s => s.model)!;
     const pinned = useModelStore(s => s.pinned);
     const connected = useModelStore(s => s.connected);
@@ -35,14 +36,16 @@ export function ReleaseDocuments({ record }: { record: ReleaseRecordRow }) {
     /** Written, and the model not rebuilt with it yet. */
     const [written, setWritten] = useState(false);
     useEffect(() => setWritten(false), [model]);
-    const canWrite = !pinned && connected;
+    const live = !pinned && connected;
+    const canWrite = live && editable;
 
     useEffect(() => {
         let current = true;
         setDhf(undefined); setOpen(null); setAdding(null); setProblem(null);
-        if (canWrite) readReleaseDhf(record.id).then(r => { if (current) setDhf(r.dhf); }, () => undefined);
+        // A draft built while the release was in preparation is not the document of the released version.
+        if (live) readReleaseDhf(record.id).then(r => { if (current) setDhf(!editable && r.dhf?.draft ? undefined : r.dhf); }, () => undefined);
         return () => { current = false; };
-    }, [record.id, canWrite]);
+    }, [record.id, live, editable]);
 
     const { rows, others } = useMemo(() => releaseDocuments(model, record.item?.id, record.id, dhf), [model, record, dhf]);
     const count = (state: DocumentState) => rows.filter(r => r.state === state).length;
@@ -73,7 +76,7 @@ export function ReleaseDocuments({ record }: { record: ReleaseRecordRow }) {
                             .filter(s => count(s) > 0).map(s => `${count(s)} ${STATE[s].toLowerCase().replace('memo', 'MEMO')}`)].join(' · ')}
                 </span>
                 {canWrite && <button type="button" className="dh-button" data-testid="add-document" disabled={!record.item} onClick={() => setAdding(a => a ? null : 'document')}>{adding ? 'Close' : 'Add a document'}</button>}
-                {canWrite && <button type="button" className="dh-button" data-testid="build-documents" disabled={busy} onClick={build}>{busy ? 'Building…' : dhf ? 'Build again' : 'Build documents'}</button>}
+                {(canWrite || (live && count('buildable') > 0)) && <button type="button" className="dh-button" data-testid="build-documents" disabled={busy} onClick={build}>{busy ? 'Building…' : dhf ? 'Build again' : 'Build documents'}</button>}
             </div>
             {dhf && <p className="dh-muted" data-testid="built-from">Built {new Date(dhf.generated).toLocaleString()} from {dhf.draft ? 'the working model, as a draft: this release names no commit yet' : `commit ${dhf.commit.slice(0, 7)}`}.</p>}
             {dhf && dhf.notes.length > (dhf.draft ? 1 : 0) && <ul className="dh-notes" data-testid="documents-notes">{(dhf.draft ? dhf.notes.slice(1) : dhf.notes).map(note => <li key={note}>{note}</li>)}</ul>}

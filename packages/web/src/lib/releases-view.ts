@@ -94,3 +94,28 @@ export function releasesByItem(rows: ReleaseRecordRow[]): ItemReleases[] {
         .map(group => ({ ...group, records: group.records.sort((a, b) => a.label.localeCompare(b.label)) }))
         .sort((a, b) => (a.itemId === '' ? 1 : b.itemId === '' ? -1 : a.itemName.localeCompare(b.itemName)));
 }
+
+const RELEASED: ReadonlySet<string> = new Set(['released', 'deprecated', 'retired']);
+
+/** Released once, whatever became of it since: its design history no longer changes. Anything else is in preparation. */
+export const isReleased = (record: ReleaseRecordRow): boolean => RELEASED.has(record.status);
+
+export interface SystemReleases {
+    systemId: string;
+    systemName: string;
+    /** Newest first. */
+    released: ReleaseRecordRow[];
+    inPreparation: ReleaseRecordRow[];
+}
+
+/** The systems a design history can be read for: each with a release, or with documents on its list. By name. */
+export function systemReleases(model: MemoModelDTO, rows: ReleaseRecordRow[]): SystemReleases[] {
+    const groups = releasesByItem(rows);
+    const listed = [...new Set(relationshipsOfType(model, 'inDesignHistoryOf').map(r => r.targetId))]
+        .filter(id => model.elements[id] && !groups.some(g => g.itemId === id))
+        .map(id => ({ itemId: id, itemName: nameOf(model, id), records: [] as ReleaseRecordRow[] }));
+    return [...groups, ...listed].map(({ itemId, itemName, records }) => {
+        const newest = [...records].sort((a, b) => b.label.localeCompare(a.label, undefined, { numeric: true }));
+        return { systemId: itemId, systemName: itemName, released: newest.filter(isReleased), inPreparation: newest.filter(r => !isReleased(r)) };
+    }).sort((a, b) => (a.systemId === '' ? 1 : b.systemId === '' ? -1 : a.systemName.localeCompare(b.systemName)));
+}

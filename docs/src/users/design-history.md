@@ -3,8 +3,11 @@
 The design history of a release is its list of documents, and the document the release has for each. It works as a
 bill of materials does: the list says what is expected, and each line says which document this release has.
 
-Open **Sidebar › Views › Design History**. The page lists the releases of each system. Select a release to see its
-design history below the table.
+Open **Sidebar › Views › Design History**, and choose a **system** and a **release**. The page shows the documents of
+that release.
+
+Released versions are shown first, and can only be read. Releases that are not released yet are under **In
+preparation**, where documents are added, recorded and built.
 
 ## Documents
 
@@ -25,7 +28,7 @@ A document is held as two things:
 So a document can be on the list before anyone has written it, and Architect need not hold a document for the design
 history to be complete.
 
-**Add a document** puts a new or an existing document on the system's list. Give a revision to record the approved
+While a release is in preparation, **Add a document** puts a new or an existing document on the system's list. Give a revision to record the approved
 document of this release at the same time. For a document already on the list, use **Record revision**. Architect
 writes both to the model, in the file that already holds the list, or `design_history.sysml` beside the release
 records.
@@ -51,12 +54,16 @@ To read all SOUP items and all versions as two tables, declare a `grid` view for
 `SOUPVersion` in your project. A grid view has a column for each relationship kind its query names, so a table of
 versions can show the item and the releases of each.
 
-## Contents
+## Prepare and release
 
-The releases this one contains, the features it selects, the interface revisions it implements and the verification
-cases that checked it.
+1. **Create a release** writes a new release record for the system, and shows it under **In preparation**.
+2. Add its documents, and record the approved revision of each.
+3. **Mark as released** sets the status of the record to released. It needs the commit the release was made from. The
+   release is then shown under **Released**, and its documents can only be read there. To correct one, change the
+   status of the record first.
 
-## Create, compare and open releases
+A release that is deprecated or retired is still listed under **Released**, with its status.
 
-**Create a release** writes a new release record. **Changes** compares a release with the one before it. **Open**
-shows the model as it was released, read-only.
+**Changes** compares a release with the one before it. **Open the model** shows the model as it was at the release,
+read-only. Above the documents, the page says which releases this one is made of, the features it selects, the
+interface revisions it implements and the verification cases that checked it, when the record names any.

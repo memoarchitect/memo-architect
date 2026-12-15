@@ -29,12 +29,17 @@ export interface SoupVersionRow {
 }
 export interface SoupItemRow {
     id: string;
+    /** The name people read. */
     name: string;
+    /** The name code imports it by. */
+    libraryName?: string;
+    /** What it is made of, to any depth. A component is versioned with the item unless it has versions of its own. */
+    components: (SoupLink & { libraryName?: string })[];
     facts: SoupFact[];
     versions: SoupVersionRow[];
-    /** Software linked to it by `dependsOnSoup`. */
+    /** Software linked by `dependsOnSoup` to it or a component of it. */
     software: SoupLink[];
-    /** Source modules with a plain dependency on it. */
+    /** Source modules with a plain dependency on it or a component of it. */
     modules: SoupLink[];
     findings: SoupFinding[];
 }
@@ -43,7 +48,7 @@ const byName = (a: SoupLink, b: SoupLink) => a.name.localeCompare(b.name);
 const numeric = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 /** Attributes the page already shows another way: the name, the type, and the ones named in `shown`. */
-const NOT_FACTS = ['label', 'usageType', 'providedId'];
+const NOT_FACTS = ['label', 'usageType', 'providedId', 'libraryName'];
 
 /** `endOfSupport` → `End of support`; an enumeration value without its enumeration. */
 function facts(model: MemoModelDTO, id: string, shown: readonly string[] = []): SoupFact[] {
@@ -62,16 +67,23 @@ export function soupItems(model: MemoModelDTO, validation: ValidationResult | nu
     const elements = Object.values(model.elements);
     // A definition other elements are typed by is a project's own kind of SOUP, not a SOUP item.
     const usedAsType = new Set(elements.map(e => e.attributes?.usageType).filter(Boolean));
-    const sources = (type: string, id: string) => [...new Set(relationshipsOfType(model, type).filter(r => r.targetId === id).map(r => r.sourceId))];
+    const sources = (type: string, ...ids: string[]) => [...new Set(relationshipsOfType(model, type).filter(r => ids.includes(r.targetId)).map(r => r.sourceId))];
+    const library = (id: string) => model.elements[id]?.attributes?.libraryName || undefined;
+    const held = relationshipsOfType(model, 'composes').filter(r => isKind(r.sourceId, SOUP_KIND) && isKind(r.targetId, SOUP_KIND));
+    const componentIds = new Set(held.map(r => r.targetId));
+    const within = (id: string): string[] => held.filter(r => r.sourceId === id).flatMap(r => [r.targetId, ...within(r.targetId)]);
     const links = (ids: string[]): SoupLink[] => ids.map(id => ({ id, name: nameOf(model, id) })).sort(byName);
     const findings = (id: string): SoupFinding[] => (validation?.violations ?? []).filter(v => v.elementId === id)
         .map(v => ({ ruleId: v.ruleId, description: v.description, severity: v.severity }));
     return elements
-        .filter(e => isKind(e.id, SOUP_KIND) && !(e.isDefinition && usedAsType.has(e.shortName ?? e.name)))
-        .map(e => ({
-            id: e.id, name: nameOf(model, e.id), facts: facts(model, e.id), findings: findings(e.id),
-            software: links(sources('dependsOnSoup', e.id)),
-            modules: links(sources('dependency', e.id).filter(id => isKind(id, MODULE_KIND))),
+        .filter(e => isKind(e.id, SOUP_KIND) && !componentIds.has(e.id) && !(e.isDefinition && usedAsType.has(e.shortName ?? e.name)))
+        .map(e => ({ element: e, parts: within(e.id) }))
+        .map(({ element: e, parts }) => ({
+            id: e.id, name: nameOf(model, e.id), libraryName: library(e.id),
+            components: parts.map(id => ({ id, name: nameOf(model, id), libraryName: library(id) })).sort(byName),
+            facts: facts(model, e.id), findings: findings(e.id),
+            software: links(sources('dependsOnSoup', e.id, ...parts)),
+            modules: links(sources('dependency', e.id, ...parts).filter(id => isKind(id, MODULE_KIND))),
             versions: sources('releaseOf', e.id).map(id => ({
                 id, revision: model.elements[id]?.attributes?.revision || nameOf(model, id),
                 status: (model.elements[id]?.attributes?.status ?? '').replace(/^.*::/, ''),

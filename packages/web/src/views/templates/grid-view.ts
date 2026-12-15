@@ -33,6 +33,10 @@ export interface GridRow {
     element: MemoElement;
     /** Values aligned with the section's columns (unqualified enums) */
     values: (string | undefined)[];
+    /** The row that holds this one, when the view lists what its rows are composed of. */
+    parentId?: string;
+    /** How deep it is nested: 0 for a row of its own. */
+    depth: number;
 }
 
 export interface GridRelatedColumn {
@@ -73,6 +77,8 @@ export function pickColumns(rows: MemoElement[]): string[] {
     return [...freq.entries()]
         .sort((a, b) => b[1] - a[1])
         .slice(0, MAX_COLUMNS)
+        // Another name of the element stands beside its name.
+        .sort(([a], [b]) => Number(/name$/i.test(b)) - Number(/name$/i.test(a)))
         .map(([key]) => key);
 }
 
@@ -122,16 +128,25 @@ function relatedColumns(rows: readonly MemoElement[], links: RelatedLinks): Grid
         ({ type, direction, kind: direction === 'in' && kinds.size === 1 ? [...kinds][0] : undefined }));
 }
 
+/** The release of an element is named by its revision in that element's own row: the row has the name. */
+const cellName = (link: { type: string; direction: 'out' | 'in'; other: MemoElement }): string =>
+    (link.type === 'releaseOf' && link.direction === 'in' && link.other.attributes.revision) || link.other.name;
+
 const namesOf = (links: RelatedLinks, id: string, column: GridRelatedColumn): string | undefined =>
-    [...new Set((links.get(id) ?? []).filter(l => l.type === column.type && l.direction === column.direction).map(l => l.other.name))]
-        .sort((a, b) => a.localeCompare(b)).join(', ') || undefined;
+    [...new Set((links.get(id) ?? []).filter(l => l.type === column.type && l.direction === column.direction).map(cellName))]
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).join(', ') || undefined;
+
+const COMPOSES = 'composes';
 
 /**
  * Build per-kind table sections over the view's visible elements.
  * Sections are ordered by row count (dominant kind first).
  */
 export function buildGridTable(elements: MemoElement[], relations?: GridRelations): GridSection[] {
-    const links = relatedLinks(elements, relations);
+    // Composition among the rows is shown by nesting them, not by a column.
+    const nested = relations?.declared?.some(type => type.toLowerCase() === COMPOSES) ?? false;
+    const links = relatedLinks(elements, relations && { ...relations, declared: relations.declared?.filter(type => type.toLowerCase() !== COMPOSES) });
+    const parentOf = new Map(nested ? relations!.relationships.filter(r => r.type === COMPOSES).map(r => [r.targetId, r.sourceId]) : []);
     const byKind = new Map<string, MemoElement[]>();
     for (const el of elements) {
         if (!byKind.has(el.kind)) byKind.set(el.kind, []);
@@ -142,8 +157,11 @@ export function buildGridTable(elements: MemoElement[], relations?: GridRelation
     for (const [kind, rows] of byKind) {
         const columns = pickColumns(rows);
         const related = relatedColumns(rows, links);
+        const ids = new Set(rows.map(el => el.id));
+        const parent = (id: string) => { const at = parentOf.get(id); return at !== undefined && ids.has(at) ? at : undefined; };
+        const depth = (id: string): number => { const at = parent(id); return at === undefined ? 0 : 1 + depth(at); };
         const gridRows: GridRow[] = rows.map(el => ({
-            element: el,
+            element: el, parentId: parent(el.id), depth: depth(el.id),
             values: [...columns.map(c => cellValue(el, c)), ...related.map(c => namesOf(links, el.id, c))],
         }));
         const numeric = [...columns, ...related].map((_, ci) => {
@@ -155,7 +173,7 @@ export function buildGridTable(elements: MemoElement[], relations?: GridRelation
     return sections.sort((a, b) => b.rows.length - a.rows.length);
 }
 
-/** Sort a section's rows by column index (numeric-aware); -1 sorts by name. */
+/** Sort a section's rows by column index (numeric-aware); -1 sorts by name. A nested row stays under the one that holds it. */
 export function sortSection(
     section: GridSection,
     columnIndex: number,
@@ -172,7 +190,10 @@ export function sortSection(
         if (section.numeric[columnIndex]) return (Number(av) - Number(bv)) * sign;
         return av.localeCompare(bv) * sign;
     });
-    return sorted;
+    if (!sorted.some(row => row.parentId)) return sorted;
+    const under = (parent: string | undefined): GridRow[] =>
+        sorted.filter(row => row.parentId === parent).flatMap(row => [row, ...under(row.element.id)]);
+    return under(undefined);
 }
 
 // ─── Matrix ──────────────────────────────────────────────────────────────────
