@@ -1,7 +1,11 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoRelationship } from '@memoarchitect/tools';
 import type { QueryContext } from '../engine/index.js';
-import { evaluateReplQuery, startReplServer } from '../commands/repl.js';
+import { evaluateReplQuery, exportStaticRepl, startReplServer } from '../commands/repl.js';
+import { renderStaticSiteHtml } from '../commands/site.js';
 
 function makeFakeContext(): QueryContext {
     const elements: MemoElement[] = [
@@ -134,5 +138,63 @@ describe('REPL HTTP server', () => {
         } finally {
             await started.close();
         }
+    });
+});
+
+describe('static REPL export and site dashboard renderer', () => {
+    it('exports a self-contained static REPL HTML with embedded model data', async () => {
+        const dir = mkdtempSync(join(tmpdir(), 'memo-static-repl-'));
+        try {
+            const res = await exportStaticRepl({
+                outputDir: dir,
+                loadContext: async () => makeFakeContext(),
+            });
+            expect(res.elements).toBe(3);
+            expect(res.relationships).toBe(2);
+            expect(existsSync(res.outputPath)).toBe(true);
+            const html = readFileSync(res.outputPath, 'utf-8');
+            expect(html).toContain('window.__MEMO_REPL_DATA__=');
+            expect(html).toContain('InfusionPumpSystem');
+            expect(html).toContain('Static snapshot');
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('renders single-model and multi-model static MEMO site dashboards', () => {
+        const single = renderStaticSiteHtml({
+            title: 'InfusionPumpSystem',
+            subtitle: 'Reference model',
+            version: '0.26.4',
+            models: [{
+                slug: 'pump',
+                name: 'InfusionPumpSystem',
+                description: 'Reference pump',
+                elements: 10,
+                relationships: 12,
+                errors: 0,
+                warnings: 1,
+                overallCompleteness: 95,
+                architectHref: 'architect/',
+                viewerHref: 'viewer/',
+                replHref: 'repl/',
+            }],
+        });
+        expect(single).toContain('href="architect/"');
+        expect(single).toContain('href="viewer/"');
+        expect(single).toContain('href="repl/"');
+
+        const multi = renderStaticSiteHtml({
+            title: 'MEMO Built-in Examples',
+            subtitle: 'All bundled examples',
+            version: '0.26.4',
+            models: [
+                { slug: 'ex-a', name: 'Example A', description: 'A', elements: 4, relationships: 2, errors: 0, warnings: 0, overallCompleteness: 100, architectHref: 'models/ex-a/architect/', viewerHref: 'viewer/', replHref: 'models/ex-a/repl/' },
+                { slug: 'ex-b', name: 'Example B', description: 'B', elements: 6, relationships: 3, errors: 0, warnings: 0, overallCompleteness: 100, architectHref: 'models/ex-b/architect/', viewerHref: 'viewer/', replHref: 'models/ex-b/repl/' },
+            ],
+        });
+        expect(multi).toContain('models/ex-a/architect/');
+        expect(multi).toContain('models/ex-b/repl/');
+        expect(multi).toContain('Models (2)');
     });
 });

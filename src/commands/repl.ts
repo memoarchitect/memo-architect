@@ -7,8 +7,9 @@
 
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import type { MemoElement, MemoRelationship } from '@memoarchitect/tools';
 import {
@@ -20,6 +21,7 @@ import {
     loadProjectModel,
     MemoQueryError,
     parseMemoQuery,
+    serializeForInlineScript,
     validateProject,
     type QueryContext,
     type TraceDirection,
@@ -368,16 +370,82 @@ export interface StartReplServerOptions {
     loadContext?: () => Promise<QueryContext>;
 }
 
-async function defaultLoadContext(): Promise<QueryContext> {
-    const cwd = process.cwd();
+async function defaultLoadContext(cwd: string = process.cwd()): Promise<QueryContext> {
     const configPath = findConfigFile(cwd);
-    if (!configPath) throw new Error('No MEMO project found in the current directory.');
+    if (!configPath) throw new Error(`No MEMO project found in ${cwd}.`);
     const projectRoot = dirname(configPath);
     const config = await loadAndResolveConfig(configPath);
     const project = await loadProjectModel({ projectRoot, config });
     const { validation } = await validateProject(projectRoot, project);
     const completeness = computeCompleteness(project.model, validation);
     return createQueryContext(project.model, validation, completeness, config);
+}
+
+export interface ExportStaticReplResult {
+    outputPath: string;
+    modelName: string;
+    elements: number;
+    relationships: number;
+    errors: number;
+    warnings: number;
+    overallCompleteness: number;
+}
+
+/** Export a 100% static browser-side SysML Query REPL (no backend server required). */
+export async function exportStaticRepl(options: {
+    outputDir: string;
+    projectRoot?: string;
+    loadContext?: () => Promise<QueryContext>;
+}): Promise<ExportStaticReplResult> {
+    const ctx = options.loadContext
+        ? await options.loadContext()
+        : await defaultLoadContext(options.projectRoot ?? process.cwd());
+    const outDir = resolve(options.outputDir);
+    mkdirSync(outDir, { recursive: true });
+    const violations = [
+        ...ctx.violationsBySeverity('error'),
+        ...ctx.violationsBySeverity('warning'),
+        ...ctx.violationsBySeverity('info'),
+    ].map(v => ({
+        severity: v.severity,
+        ruleId: v.ruleId,
+        elementId: v.elementId ?? '',
+        description: v.description,
+    }));
+    const payload = serializeForInlineScript({
+        modelName: ctx.modelName,
+        overallCompleteness: ctx.overallCompleteness(),
+        errors: ctx.errorCount(),
+        warnings: ctx.warningCount(),
+        unmitigatedCount: ctx.unmitigatedCount(),
+        untracedIds: ctx.untracedRequirements().map(e => e.id),
+        layers: ctx.layerSummary().map(l => ({ id: l.id, label: l.label, count: l.count, completeness: l.completeness })),
+        elements: ctx.allElements().map(e => ({
+            id: e.id,
+            name: e.name,
+            kind: e.kind,
+            layer: e.layer,
+            doc: e.doc ?? '',
+            attributes: e.attributes ?? {},
+        })),
+        relationships: ctx.allRelationships().map(r => ({
+            type: r.type,
+            sourceId: r.sourceId,
+            targetId: r.targetId,
+        })),
+        violations,
+    });
+    const outputPath = resolve(outDir, 'index.html');
+    writeFileSync(outputPath, renderReplHtml({ staticPayload: payload }), 'utf-8');
+    return {
+        outputPath,
+        modelName: ctx.modelName,
+        elements: ctx.totalElements(),
+        relationships: ctx.totalRelationships(),
+        errors: ctx.errorCount(),
+        warnings: ctx.warningCount(),
+        overallCompleteness: ctx.overallCompleteness(),
+    };
 }
 
 export async function startReplServer(options: StartReplServerOptions = {}): Promise<StartedReplServer> {
@@ -464,9 +532,15 @@ function openInBrowser(url: string): void {
 export interface ArchitectReplOptions {
     port?: number;
     open?: boolean;
+    output?: string;
 }
 
 export async function architectReplCommand(options: ArchitectReplOptions = {}): Promise<void> {
+    if (options.output) {
+        const res = await exportStaticRepl({ outputDir: options.output });
+        console.log(`Static SysML Query REPL written to ${res.outputPath} (${res.elements} elements, ${res.relationships} relationships).`);
+        return;
+    }
     const started = await startReplServer({ port: options.port ?? 3000 });
     console.log(`\n  MEMO SysML Query REPL\n  ➜ ${started.url}\n  Press Ctrl-C to stop.\n`);
     if (options.open !== false) openInBrowser(started.url);

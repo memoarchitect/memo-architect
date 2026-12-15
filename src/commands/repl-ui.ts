@@ -4,15 +4,24 @@
  * Uses MEMO Architect's navy (#0b1e2d) and mint (#2dd4a8) palette,
  * self-contained with zero external dependencies.
  */
-export function renderReplHtml(token: string): string {
-    const safeToken = JSON.stringify(token);
+export interface ReplUiOptions {
+    token?: string;
+    /** When provided, embeds the compiled model JSON for 100% static browser-side evaluation (no server). */
+    staticPayload?: string;
+}
+
+export function renderReplHtml(tokenOrOptions: string | ReplUiOptions): string {
+    const opts: ReplUiOptions = typeof tokenOrOptions === 'string' ? { token: tokenOrOptions } : tokenOrOptions;
+    const isStatic = Boolean(opts.staticPayload);
+    const safeToken = JSON.stringify(opts.token ?? '');
+    const dataScript = isStatic ? `<script>window.__MEMO_REPL_DATA__=${opts.staticPayload};</script>\n` : '';
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MEMO SysML Query REPL</title>
-<style>
+${dataScript}<style>
   :root {
     --ink: #0b1e2d;
     --ink-2: #12324a;
@@ -369,7 +378,7 @@ export function renderReplHtml(token: string): string {
   <div class="top-right">
     <div id="top-pills" style="display:flex;gap:8px;align-items:center;"></div>
     <button id="clear-btn" class="top-btn" type="button">Clear</button>
-    <button id="reload-btn" class="top-btn" type="button">Reload model</button>
+    ${isStatic ? '<span class="nav-pill">Static snapshot</span>' : '<button id="reload-btn" class="top-btn" type="button">Reload model</button>'}
   </div>
 </header>
 
@@ -431,6 +440,7 @@ export function renderReplHtml(token: string): string {
 
 <script>
 const TOKEN = ${safeToken};
+const STATIC_DATA = window.__MEMO_REPL_DATA__ || null;
 const historyList = [];
 let historyIdx = -1;
 
@@ -438,7 +448,185 @@ function escapeHtml(text) {
   return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+function evalStaticRepl(input) {
+  const started = performance.now();
+  const trimmed = String(input || '').trim();
+  if (!trimmed) return { ok: false, mode: 'error', error: 'Query is empty.', durationMs: 0 };
+  const D = STATIC_DATA;
+  const byId = new Map(D.elements.map(e => [e.id, e]));
+  const nameOf = id => (byId.get(id) ? byId.get(id).name : id);
+  const summarizeEl = el => ({ id: el.id, name: el.name, kind: el.kind, layer: el.layer, ...(el.doc ? { doc: el.doc.length > 140 ? el.doc.slice(0, 140) + '…' : el.doc } : {}) });
+  const resolveEl = q => {
+    const t = String(q || '').trim();
+    if (!t) return undefined;
+    if (byId.has(t)) return byId.get(t);
+    const l = t.toLowerCase();
+    return D.elements.find(e => e.id.toLowerCase() === l || e.name.toLowerCase() === l)
+      || D.elements.find(e => e.name.toLowerCase().includes(l) || e.id.toLowerCase().includes(l));
+  };
+  const outgoing = id => D.relationships.filter(r => r.sourceId === id);
+  const incoming = id => D.relationships.filter(r => r.targetId === id);
+  const byKind = k => D.elements.filter(e => e.kind.toLowerCase() === String(k).toLowerCase());
+  const byLayer = l => D.elements.filter(e => e.layer.toLowerCase() === String(l).toLowerCase());
+  const trace = (id, maxDepth = 6, direction = 'both') => {
+    const visited = new Set([id]);
+    const queue = [{ id, depth: 0 }];
+    const out = [];
+    while (queue.length) {
+      const cur = queue.shift();
+      if (cur.depth >= maxDepth) continue;
+      if (direction === 'downstream' || direction === 'both') {
+        for (const r of outgoing(cur.id)) {
+          if (visited.has(r.targetId)) continue;
+          const el = byId.get(r.targetId);
+          if (!el) continue;
+          visited.add(r.targetId);
+          out.push({ depth: cur.depth + 1, direction: 'downstream', via: r.type, id: el.id, name: el.name, kind: el.kind, layer: el.layer });
+          queue.push({ id: r.targetId, depth: cur.depth + 1 });
+        }
+      }
+      if (direction === 'upstream' || direction === 'both') {
+        for (const r of incoming(cur.id)) {
+          if (visited.has(r.sourceId)) continue;
+          const el = byId.get(r.sourceId);
+          if (!el) continue;
+          visited.add(r.sourceId);
+          out.push({ depth: cur.depth + 1, direction: 'upstream', via: r.type, id: el.id, name: el.name, kind: el.kind, layer: el.layer });
+          queue.push({ id: r.sourceId, depth: cur.depth + 1 });
+        }
+      }
+    }
+    return out;
+  };
+  const ms = () => Math.round(performance.now() - started);
+
+  if (trimmed.startsWith('/')) {
+    const parts = trimmed.split(/\\s+/);
+    const cmd = parts[0].toLowerCase();
+    const arg = parts.slice(1).join(' ').trim();
+    if (cmd === '/help') {
+      return { ok: true, mode: 'command', durationMs: ms(), summary: 'Available commands, MEMO Query DSL, and JS helpers:', data: [
+        { syntax: '/summary', description: 'Model counts, completeness, and validation summary' },
+        { syntax: '/kinds', description: 'List every element kind and its count' },
+        { syntax: '/layers', description: 'List every architecture layer with count and completeness' },
+        { syntax: '/rels', description: 'List every relationship type and its count' },
+        { syntax: '/find <text>', description: 'Search elements by ID, name, kind, layer, or doc' },
+        { syntax: '/show <id-or-name>', description: 'Inspect an element, attributes, relationships, and violations' },
+        { syntax: '/trace <id-or-name> [downstream|upstream|both]', description: 'Follow traceability chains' },
+        { syntax: '/violations [error|warning|info]', description: 'List validation violations' },
+        { syntax: '/untraced', description: 'List requirements without trace relationships' },
+        { syntax: 'kind: <Kind> / layer: <layer> / select: relationships', description: 'MEMO Query DSL filters' },
+        { syntax: '<js expression>', description: 'JS over elements, relationships, violations, layers, byKind(), byLayer(), find(), outgoing(), incoming(), trace()' },
+      ] };
+    }
+    if (cmd === '/summary') {
+      return { ok: true, mode: 'command', durationMs: ms(), summary: D.modelName + ': ' + D.elements.length + ' elements, ' + D.relationships.length + ' relationships, ' + D.overallCompleteness + '% complete', data: {
+        modelName: D.modelName, elements: D.elements.length, relationships: D.relationships.length,
+        overallCompleteness: D.overallCompleteness + '%', errors: D.errors, warnings: D.warnings,
+        unmitigatedHazards: D.unmitigatedCount, untracedRequirements: D.untracedIds.length,
+        layers: D.layers.map(l => ({ layer: l.id, label: l.label, count: l.count, completeness: l.completeness + '%' })),
+      } };
+    }
+    if (cmd === '/kinds') {
+      const m = new Map();
+      for (const e of D.elements) m.set(e.kind, (m.get(e.kind) || 0) + 1);
+      const rows = [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([kind, count]) => ({ kind, count }));
+      return { ok: true, mode: 'command', durationMs: ms(), summary: rows.length + ' element kinds', data: rows };
+    }
+    if (cmd === '/layers') {
+      const rows = D.layers.map(l => ({ layer: l.id, label: l.label, elements: l.count, completeness: l.completeness + '%' }));
+      return { ok: true, mode: 'command', durationMs: ms(), summary: rows.length + ' layers', data: rows };
+    }
+    if (cmd === '/rels') {
+      const m = new Map();
+      for (const r of D.relationships) m.set(r.type, (m.get(r.type) || 0) + 1);
+      const rows = [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([type, count]) => ({ type, count }));
+      return { ok: true, mode: 'command', durationMs: ms(), summary: rows.length + ' relationship types (' + D.relationships.length + ' total)', data: rows };
+    }
+    if (cmd === '/find') {
+      if (!arg) return { ok: false, mode: 'error', durationMs: ms(), error: 'Usage: /find <text>' };
+      const q = arg.toLowerCase();
+      const rows = D.elements.filter(e => e.id.toLowerCase().includes(q) || e.name.toLowerCase().includes(q) || e.kind.toLowerCase().includes(q) || e.layer.toLowerCase().includes(q) || (e.doc || '').toLowerCase().includes(q)).map(summarizeEl);
+      return { ok: true, mode: 'command', durationMs: ms(), summary: rows.length + ' element(s) matching "' + arg + '"', data: rows };
+    }
+    if (cmd === '/show') {
+      if (!arg) return { ok: false, mode: 'error', durationMs: ms(), error: 'Usage: /show <id-or-name>' };
+      const el = resolveEl(arg);
+      if (!el) return { ok: false, mode: 'error', durationMs: ms(), error: 'No element found matching "' + arg + '".' };
+      return { ok: true, mode: 'command', durationMs: ms(), summary: el.name + ' (' + el.kind + ', ' + el.layer + ')', data: {
+        id: el.id, name: el.name, kind: el.kind, layer: el.layer, doc: el.doc || '', attributes: el.attributes || {},
+        outgoing: outgoing(el.id).map(r => ({ type: r.type, target: nameOf(r.targetId), targetId: r.targetId })),
+        incoming: incoming(el.id).map(r => ({ type: r.type, source: nameOf(r.sourceId), sourceId: r.sourceId })),
+        violations: D.violations.filter(v => v.elementId === el.id),
+      } };
+    }
+    if (cmd === '/trace') {
+      if (!arg) return { ok: false, mode: 'error', durationMs: ms(), error: 'Usage: /trace <id-or-name> [downstream|upstream|both]' };
+      const tparts = arg.split(/\\s+/);
+      const last = (tparts[tparts.length - 1] || '').toLowerCase();
+      const dir = (last === 'downstream' || last === 'upstream' || last === 'both') ? last : 'both';
+      const targetText = dir === last ? tparts.slice(0, -1).join(' ') : arg;
+      const el = resolveEl(targetText);
+      if (!el) return { ok: false, mode: 'error', durationMs: ms(), error: 'No element found matching "' + targetText + '".' };
+      const chain = trace(el.id, 6, dir);
+      return { ok: true, mode: 'command', durationMs: ms(), summary: chain.length + ' reachable element(s) from ' + el.name + ' (' + dir + ')', data: chain };
+    }
+    if (cmd === '/violations') {
+      const sev = arg.toLowerCase();
+      const rows = (sev === 'error' || sev === 'warning' || sev === 'info') ? D.violations.filter(v => v.severity === sev) : D.violations;
+      return { ok: true, mode: 'command', durationMs: ms(), summary: rows.length + ' violation(s)', data: rows };
+    }
+    if (cmd === '/untraced') {
+      const set = new Set(D.untracedIds);
+      const rows = D.elements.filter(e => set.has(e.id)).map(summarizeEl);
+      return { ok: true, mode: 'command', durationMs: ms(), summary: rows.length + ' untraced requirement(s)', data: rows };
+    }
+    return { ok: false, mode: 'error', durationMs: ms(), error: 'Unknown command "' + cmd + '". Run /help to see all commands.' };
+  }
+
+  const firstLine = trimmed.split(/\\r?\\n/)[0].trim();
+  if (/^(kind|kinds|layer|layers|select|limit)\\s*:/i.test(firstLine)) {
+    const lines = trimmed.split(/\\r?\\n/).map(l => l.trim()).filter(Boolean);
+    let selectRels = false;
+    let kinds = null;
+    let layers = null;
+    let limit = null;
+    for (const line of lines) {
+      const idx = line.indexOf(':');
+      if (idx < 0) continue;
+      const k = line.slice(0, idx).trim().toLowerCase();
+      const v = line.slice(idx + 1).trim();
+      if (k === 'select' && v.toLowerCase() === 'relationships') selectRels = true;
+      else if (k === 'kind' || k === 'kinds') kinds = v.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+      else if (k === 'layer' || k === 'layers') layers = v.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+      else if (k === 'limit') limit = Number.parseInt(v, 10) || null;
+    }
+    let rows = selectRels
+      ? D.relationships.map(r => ({ type: r.type, source: nameOf(r.sourceId), sourceId: r.sourceId, target: nameOf(r.targetId), targetId: r.targetId }))
+      : D.elements.filter(e => (!kinds || kinds.includes(e.kind.toLowerCase())) && (!layers || layers.includes(e.layer.toLowerCase()))).map(summarizeEl);
+    if (limit) rows = rows.slice(0, limit);
+    return { ok: true, mode: 'memo-query', durationMs: ms(), summary: rows.length + ' result(s)', data: rows };
+  }
+
+  const expr = trimmed.replace(/^js\\s*:/i, '').trim();
+  try {
+    const fn = new Function('elements', 'relationships', 'violations', 'layers', 'modelName', 'byKind', 'byLayer', 'find', 'outgoing', 'incoming', 'trace', 'return (' + expr + ')');
+    const value = fn(D.elements, D.relationships, D.violations, D.layers, D.modelName, byKind, byLayer, resolveEl, outgoing, incoming, trace);
+    const normalized = Array.isArray(value) ? value.map(item => (item && typeof item === 'object' && 'id' in item && 'kind' in item && 'layer' in item ? summarizeEl(item) : item)) : value;
+    return { ok: true, mode: 'js', durationMs: ms(), summary: Array.isArray(normalized) ? normalized.length + ' item(s)' : undefined, data: normalized ?? null };
+  } catch (err) {
+    return { ok: false, mode: 'error', durationMs: ms(), error: err && err.message ? err.message : String(err) };
+  }
+}
+
 async function api(method, path, body) {
+  if (STATIC_DATA) {
+    if (path === '/api/info') {
+      return { modelName: STATIC_DATA.modelName, elements: STATIC_DATA.elements.length, relationships: STATIC_DATA.relationships.length, errors: STATIC_DATA.errors, warnings: STATIC_DATA.warnings };
+    }
+    if (path === '/api/eval') return evalStaticRepl(body && body.input);
+    throw new Error('Reload is unavailable in a static snapshot.');
+  }
   const res = await fetch(path, {
     method,
     headers: {
@@ -570,7 +758,8 @@ document.getElementById('clear-btn').addEventListener('click', () => {
   if (first) stream.appendChild(first);
 });
 
-document.getElementById('reload-btn').addEventListener('click', async () => {
+const reloadBtn = document.getElementById('reload-btn');
+if (reloadBtn) reloadBtn.addEventListener('click', async () => {
   const btn = document.getElementById('reload-btn');
   btn.disabled = true;
   btn.textContent = 'Reloading…';
