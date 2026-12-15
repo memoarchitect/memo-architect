@@ -289,6 +289,21 @@ describe('Template Engine', () => {
         expect(doc.sections.some(s => s.id === 'requirements-list')).toBe(true);
     });
 
+    it('lists each SOUP module with the versions its release records name', () => {
+        const releaseOf = (sourceId: string): MemoRelationship =>
+            ({ id: sourceId, type: 'releaseOf', sourceId, sourceEnd: 'client', targetId: 'maths', targetEnd: 'supplier', file: 'test.sysml' });
+        const doc = compileDocument({
+            model: makeModel([
+                makeElement({ id: 'maths', name: 'Maths library', kind: 'OTSSoftwareModule', attributes: { supplier: 'Maths Project' } }),
+                makeElement({ id: 'v1', name: 'v1', kind: 'ReleaseRecord', attributes: { revision: '1.9' } }),
+                makeElement({ id: 'v2', name: 'v2', kind: 'ReleaseRecord', attributes: { revision: '2.0' } }),
+            ], [releaseOf('v1'), releaseOf('v2')]),
+            validation, completeness, config, documentType: getDocumentType('soup')!,
+        });
+        const inventory = JSON.stringify(doc.sections.find(s => s.id === 'soup-inventory'));
+        for (const shown of ['Maths library', '1.9, 2.0', 'Maths Project']) expect(inventory).toContain(shown);
+    });
+
     it('empty model produces empty status', () => {
         const emptyModel = makeModel([], []);
         const doc = compileDocument({

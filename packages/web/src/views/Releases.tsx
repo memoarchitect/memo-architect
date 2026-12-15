@@ -4,7 +4,8 @@
 // by item through their status, shows what each contains, implements, selects and is verified by, the
 // system-of-systems versions with the releases they pin, which features each release selects, what changed
 // since the previous release (found by ancestry), and creates a release as one write. A release or a
-// ref opens as a pinned, read-only view through the Version selector or the Open button. The markets a
+// ref opens as a pinned, read-only view through the Version selector or the Open button. The
+// SOUP versions a product release contains are their own sections (ReleaseSoup.tsx). The markets a
 // feature is offered in are read from the regulated devices: a device covers releases, and a release selects features.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -14,6 +15,8 @@ import { defaultReleaseFile, indexKinds, kindConformsTo, type ModelDiffSummary }
 import { useModelStore } from '../store/model-store';
 import { requestReleaseCreate, requestReleaseDiff, sendVersionOpen } from '../store/ws-client';
 import { releaseRecords, releasesByItem, type ReleaseRecordRow } from '../lib/releases-view';
+import { soupByRelease, soupItems } from '../lib/soup-view';
+import { ReleaseSoup } from './ReleaseSoup';
 import { variabilityView } from '../lib/variability-view';
 import { diffForRole } from '../lib/release-diff-view';
 import { featuresByMarket, regulatedDevices } from '../lib/devices-view';
@@ -33,6 +36,8 @@ export function Releases() {
     const rows = useMemo(() => (model ? releaseRecords(model, validation, workspace) : []), [model, validation, workspace]);
     const groups = useMemo(() => releasesByItem(rows), [rows]);
     const features = useMemo(() => (model ? variabilityView(model, validation, workspace).features : []), [model, validation, workspace]);
+    const soup = useMemo(() => (model ? soupItems(model, validation) : []), [model, validation]);
+    const soupReleases = useMemo(() => soupByRelease(soup), [soup]);
     const devices = useMemo(() => (model ? regulatedDevices(model, workspace) : []), [model, workspace]);
     const [diff, setDiff] = useState<{ title: string; summary?: ModelDiffSummary; error?: string; busy?: boolean } | null>(null);
     const [creating, setCreating] = useState(false);
@@ -90,8 +95,8 @@ export function Releases() {
                                     <td style={cell}>{names(record.features)}</td>
                                     <td style={cell}>{names(record.implements)}</td>
                                     <td style={{ ...cell, whiteSpace: 'nowrap' }}>
-                                        {!pinned && <button style={button} data-testid={`open-${record.label}`} onClick={() => sendVersionOpen({ release: record.id })}>Open</button>}{' '}
-                                        {!pinned && <button style={button} data-testid={`changes-${record.label}`} onClick={() => compare(record, 'previous')}>Changes</button>}
+                                        {!pinned && record.modelCommit && <button style={button} data-testid={`open-${record.label}`} onClick={() => sendVersionOpen({ release: record.id })}>Open</button>}{' '}
+                                        {!pinned && record.modelCommit && <button style={button} data-testid={`changes-${record.label}`} onClick={() => compare(record, 'previous')}>Changes</button>}
                                     </td>
                                 </tr>
                             ))}
@@ -122,6 +127,8 @@ export function Releases() {
                     <div style={{ fontSize: FONT.xs, color: COLOR.muted }}>Evidence (verified by): {names(version.verifiedBy)}</div>
                 </div>
             ))}
+
+            <ReleaseSoup items={soup} releases={soupReleases} styles={{ section, head, cell }} />
 
             <h2 style={section}>Features by release</h2>
             {features.length === 0 || rows.length === 0 ? <p style={{ fontSize: FONT.sm, color: COLOR.muted }}>No features or no releases.</p> : (

@@ -158,4 +158,13 @@ describe('the Releases page', () => {
         expect(view.querySelector('[data-testid="open-relPumpA"]')).toBeNull();
         expect(view.querySelector('[data-testid="changes-relPumpA"]')).toBeNull();
     });
+
+    it('offers nothing to open for a record with no commit yet', () => {
+        const planned = { ...model, elements: { ...model.elements, relPumpC: record('relPumpC', 'draft', 'C', '') } };
+        useModelStore.setState({ model: planned as never });
+        const page = render();
+        expect(page.textContent).toContain('relPumpC');
+        expect(page.querySelector('[data-testid="open-relPumpC"]')).toBeNull();
+        expect(page.querySelector('[data-testid="open-relPumpA"]')).not.toBeNull();
+    });
 });

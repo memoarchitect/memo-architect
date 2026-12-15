@@ -349,17 +349,20 @@ function sadOverview(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocu
 // ─── SOUP ────────────────────────────────────────────────────────────────────
 
 function soupInventory(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocumentSection {
-    const soups = ctx.elementsByKind('SOUPComponent');
+    const soups = ctx.elementsByKinds(['SOUPSoftwareModule', 'OTSSoftwareModule']);
+    // A version is a release record of the module; the module itself states none.
+    const versionsOf = (id: string) => ctx.related(id, 'releaseOf', 'incoming')
+        .map(r => ctx.element(r.sourceId)?.attributes['revision']).filter(Boolean).sort().join(', ');
     const blocks: DhfBlock[] = [heading(3, 'SOUP Component Inventory', 'soup-inventory')];
 
     if (soups.length > 0) {
         const rows = soups.map(s => [
             [xref(s.id, s.name, s.kind)],
-            [text(s.attributes['version'] || '—')],
-            [text(s.attributes['manufacturer'] || '—')],
+            [text(versionsOf(s.id) || '—')],
+            [text(s.attributes['supplier'] || '—')],
             [text(s.doc || '—')],
         ]);
-        blocks.push(table(['Component', 'Version', 'Manufacturer', 'Purpose'], rows));
+        blocks.push(table(['Component', 'Versions', 'Supplier', 'Purpose'], rows));
     } else {
         blocks.push(paragraph(text('No SOUP components identified.', { italic: true })));
     }
