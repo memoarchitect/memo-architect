@@ -2073,7 +2073,7 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                     ];
                     return (
                         <div className="px-3 pt-2 pb-1">
-                            <Segmented label="Show domain" value={explorerDomain ?? ALL_DOMAINS}
+                            <Segmented wrap label="Show domain" value={explorerDomain ?? ALL_DOMAINS}
                                 options={choices.map(choice => ({ value: choice.id ?? ALL_DOMAINS, label: choice.label }))}
                                 onChange={value => chooseDomain(value === ALL_DOMAINS ? null : value)} />
                         </div>
