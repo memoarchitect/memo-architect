@@ -12,7 +12,7 @@
 //   package           one group per top-level package.
 //   navigator         not a grouping: the SoS -> system -> subsystem -> component drill-down.
 //
-// Which workspaces hold an element, and its one home, are `workspaceMembership` from memo-tools. Nothing here resolves
+// Which workspaces hold an element is memo-tools' answer and its one home the engine's, both on `workspaceMembership`. Nothing here resolves
 // a system on its own.
 // ─────────────────────────────────────────────────────────────────────────────
 

@@ -2,8 +2,8 @@
 //
 // In a project with several systems each explorer reads: the system of systems, then each system by name, then
 // what has no system. This is the one place that arranges items so; the panels draw what it returns
-// (components/SystemSectionRow). Which system a thing is listed under is its home, which memo-tools computes
-// (`home` on the workspace membership, `homeOfView` for a view). Nothing here resolves a system on its own.
+// (components/SystemSectionRow). Which system a thing is listed under is its home, which Architect's engine
+// computes (engine/model/system-home.ts: `home` beside the workspace membership, `homeOfView` for a view). Nothing here resolves a system on its own.
 //
 // Membership is the other question, "what does this system need?", and has many answers: a shared element is in
 // every system that uses it. It scopes a workspace. A home has one answer, so a thing is listed once.

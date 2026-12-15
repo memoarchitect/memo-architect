@@ -9,7 +9,7 @@
 
 import {
     relationshipEndScopes, libraryUnitTable, buildSourceGraphFromPackages, operationalLevels,
-    computeWorkspaceMembership, computeSystemHomes, type HomePackage, selectWorkspace, workspaceMembershipToDTO, checkLockFile, lockableDependencies,
+    computeWorkspaceMembership, selectWorkspace, workspaceMembershipToDTO, checkLockFile, lockableDependencies,
     findSysmlFiles, withToolchainOverrides, compileResolvedProject, resolveToolchain, defaultRegistry,
     computeStandardsReport, readDeclaredRegimes, loadStandardsLibrary, loadProjectModel, stage1CacheDir,
     type ProjectModel, apiEnumerations, apiProjectSourcePackages, persistIdentities, persistRekeyedIdentities,
@@ -22,7 +22,7 @@ import { execSync } from 'node:child_process';
 import chalk from 'chalk';
 import {
     modelToDTO, apiPackageMetadata, loadMethodologyDescriptor, deriveModelViews, collectApiConstraints,
-    loadProjectSettings, sourceGraphToDTO, viewSourceFiles,
+    loadProjectSettings, readPackageManifest, sourceGraphToDTO, viewSourceFiles,
 } from '../index.js';
 import type {
     BuilderRegistries, RestartRequiredMessage, MethodologyDescriptor, OntologyPackageInfo, ParseError, MemoModel,
@@ -47,6 +47,7 @@ const DEFINITION_METACLASSES = [
     'CalculationDefinition', 'CaseDefinition', 'EnumerationDefinition',
 ] as const;
 import { computeChangeImpact } from '../model/impact.js';
+import { computeSystemHomes, homesToDTO, systemHomeSettings, type HomePackage } from '../model/system-home.js';
 import { outlinesFromHandoff } from '../authoring/outline-source.js';
 import { outlineIdentityTable } from '../authoring/outline-identity.js';
 import type { RuleServiceContext } from '../server/rule-service.js';
@@ -159,6 +160,7 @@ export async function devCommand(options: {
     // The native entrypoint defines the project. Tool settings are optional.
     const config = withToolchainOverrides(
         loadProjectSettings(cwd), options.toolchainOptions ?? {}, defaultRegistry);
+    const homeSettings = systemHomeSettings(readPackageManifest(cwd).manifest.raw);
     const toolchain = resolveToolchain(config, defaultRegistry);
     const gitInfo = getGitInfo(cwd);
     let buildCount = 0;
@@ -402,7 +404,9 @@ export async function devCommand(options: {
         // From the handoff stage 1 built the model from.
         const sources = accepted ? apiProjectSourcePackages(stage1.api!, resolve(cwd)) : undefined;
         const sourceGraph = sources ? buildSourceGraphFromPackages(sources.packages, sources.files) : kept!.sourceGraph;
-        const sourcePackages: readonly HomePackage[] = sources?.packages ?? kept!.packages;
+        const sourcePackages: readonly HomePackage[] = sources
+            ? sources.packages.map(({ qualifiedName }) => ({ qualifiedName, publicImports: resolutionOf.publicImports.get(qualifiedName) }))
+            : kept!.packages;
         const enumerations = accepted ? apiEnumerations(stage1.api!) : kept!.enumerations;
         if (accepted) {
             // The first build under a new version records the ids it computes, so an old project is migrated by
@@ -422,7 +426,7 @@ export async function devCommand(options: {
         // The one system each element is listed under; `systemPackages` in the settings says which packages are whose.
         const homes = membership
             ? computeSystemHomes(model, membership, {
-                systemPackages: config.systemPackages, systemLayers: config.systemLayers, packages: sourcePackages, kinds: stage2Registries?.kindRegistry,
+                ...homeSettings, packages: sourcePackages, kinds: stage2Registries?.kindRegistry,
             })
             : undefined;
         for (const warning of homes?.warnings ?? []) console.warn(chalk.yellow(`  ⚠ ${warning}`));
@@ -433,7 +437,7 @@ export async function devCommand(options: {
             irIdentities,
             sourceHashes: lastSourceHashes,
             enumerations,
-            workspaceMembership: membership ? workspaceMembershipToDTO(membership, model, homes) : undefined,
+            workspaceMembership: membership && homes ? { ...workspaceMembershipToDTO(membership, model), ...homesToDTO(homes) } : undefined,
             operationalLevels: stage2Registries?.kindRegistry ? operationalLevels(model, stage2Registries.kindRegistry) : undefined,
         });
         // Compute the clause coverage report and attach it to the model DTO
