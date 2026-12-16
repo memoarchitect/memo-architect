@@ -13,6 +13,16 @@ describe('one person\'s choices for a model', () => {
         expect(loadUserPreferences(root())).toEqual({});
     });
 
+    it('carry the project\'s own entries in the Views menu, which a person\'s choices do not change', () => {
+        const dir = root();
+        writeFileSync(join(dir, PROJECT_PREFERENCES_FILE), 'preferences:\n  viewsMenu:\n    Software:\n      Libraries: vpLibraries\n      Broken: 3\n    Empty: {}\n', 'utf8');
+        const viewsMenu = { Software: { Libraries: 'vpLibraries' } };
+        expect(loadProjectPreferences(dir)).toEqual({ viewsMenu });
+        saveUserPreferences(dir, { role: 'projectLead', viewsMenu: { Mine: { X: 'y' } } });
+        expect(readFileSync(join(dir, USER_PREFERENCES_FILE), 'utf8')).not.toContain('viewsMenu');
+        expect(loadUserPreferences(dir)).toEqual({ role: 'projectLead', viewsMenu });
+    });
+
     it('round-trip the role through a visible file the .gitignore lists', () => {
         const dir = root();
         writeFileSync(join(dir, '.gitignore'), 'node_modules/', 'utf8');

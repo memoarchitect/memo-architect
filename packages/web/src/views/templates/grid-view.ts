@@ -138,6 +138,12 @@ const namesOf = (links: RelatedLinks, id: string, column: GridRelatedColumn): st
 
 const COMPOSES = 'composes';
 
+/** The elements that are rows: a definition that is the kind of other rows is the project's own kind, not a row. */
+export function gridRows(elements: MemoElement[]): MemoElement[] {
+    const kinds = new Set(elements.map(el => el.kind));
+    return elements.filter(el => !(el.isDefinition && kinds.has(el.shortName ?? el.name)));
+}
+
 /**
  * Build per-kind table sections over the view's visible elements.
  * Sections are ordered by row count (dominant kind first).
@@ -153,11 +159,8 @@ export function buildGridTable(elements: MemoElement[], relations?: GridRelation
         const holder = byId.get(parentOf.get(el.id) ?? '');
         return holder ? sectionKind(holder) : el.kind;
     };
-    // A definition that is the kind of other rows is the project's own kind, not a row.
-    const kinds = new Set(elements.map(el => el.kind));
     const byKind = new Map<string, MemoElement[]>();
-    for (const el of elements) {
-        if (el.isDefinition && kinds.has(el.shortName ?? el.name)) continue;
+    for (const el of gridRows(elements)) {
         const kind = sectionKind(el);
         if (!byKind.has(kind)) byKind.set(kind, []);
         byKind.get(kind)!.push(el);

@@ -70,6 +70,36 @@ your role.
 Press **/** on a diagram to find a box on it, and click a box for a card of what
 it is connected to. An action flow can be walked through step by step.
 
+A table shown for the whole model or the system of systems can be filtered by system: choose one in the list
+above the table to see what it uses, or **Not used by a system** for the rest. SOUP counts as used when
+software of the system depends on it, and a version when a release of the system contains it.
+
+A project can put the viewpoints it opens often in the menu itself, in `memo.package.yaml`:
+
+```yaml
+preferences:
+  viewsMenu:
+    Software:                  # a heading under Views
+      Libraries: vpLibraries   # an entry, and the name or id of its viewpoint
+```
+
+The entry opens the viewpoint's views as tabs on one page.
+
+A view can also select its elements by relation, so that it follows the model without being edited. Write one or
+more `memo-query` selections in its `selectionQuery`, separated by a line `---`:
+
+```sysml
+attribute :>> selectionExpression = "kind: Library\ntraverse: incoming allocatedTo";
+```
+
+Packages the systems share, such as a catalog, are listed under the system of systems, however few systems use
+them, when the project names them:
+
+```yaml
+sharedPackages:
+  - library_catalog            # with all it publicly imports
+```
+
 See [Views and diagrams](../modeling/views/index.md) for what each diagram
 shows, and [Viewpoints and Diagrams](viewpoints-diagrams.md) for how to add and
 edit views.

@@ -98,6 +98,19 @@ describe('the home of an element', () => {
         });
     });
 
+    it('keeps a package the systems share in the system of systems, with all it publicly imports, however few use it', () => {
+        const { elements, packages, warnings } = homes({
+            item: { package: 'catalog_item', in: ['Arm'], allocatedTo: ['Arm'] }, nested: { package: 'catalog_item::inner', layer: 'risk', in: ['Arm'] }, own: { in: ['Arm'] },
+        }, {
+            systemPackages, sharedPackages: ['catalog', 'missing'], systemLayers: { risk: 'system' },
+            kinds: { getKind: () => ({ namespace: ['risk'] }) } as unknown as KindRegistry,
+            packages: [...PACKAGES, { qualifiedName: 'catalog', publicImports: ['catalog_item', 'library_outside'] }, { qualifiedName: 'catalog_item' }],
+        });
+        expect(Object.fromEntries(elements)).toEqual({ item: 'Cell', nested: 'Cell', own: 'Arm' });
+        expect(packages.get('catalog_item')).toBe('Cell');
+        expect(warnings.join('\n')).toMatch(/sharedPackages.*missing/);
+    });
+
     it('puts a layer the project says spans its systems with the system of systems, and never one that is a system\'s', () => {
         const kinds = { getKind: (name: string) => (name === 'risk' ? { namespace: ['assurance', 'risk'] } : undefined) } as unknown as KindRegistry;
         const declared = { systemLayers: { operational: 'sos', assurance: 'system' }, kinds };
@@ -149,6 +162,12 @@ describe('the home of a view', () => {
         expect(homeOfView({ elementIds: ['a'], package: 'arm_parts', matrix: { system: 'Rover' } }, dto)).toBe('Rover');
     });
 
+    it('is the system of systems for a view in a shared package, whatever it shows', () => {
+        const shared = { ...workspaceMembershipToDTO(membership, model), ...homesToDTO(computeSystemHomes(model, membership, { sharedPackages: ['common'], packages: PACKAGES })) };
+        expect(homeOfView({ elementIds: ['a'], package: 'common' }, shared)).toBe('Cell');
+        expect(homeOfView({ elementIds: ['a'], package: 'views' }, shared)).toBe('Arm');
+    });
+
     it('has none when the server sent no homes', () => {
         expect(homeOfView({ elementIds: ['a'] }, workspaceMembershipToDTO(membership, model))).toBeUndefined();
     });
@@ -161,6 +180,7 @@ describe('the settings of a home', () => {
         expect(systemHomeSettings({ systemLayers: { operational: 'sos', assurance: true } }))
             .toEqual({ systemLayers: { operational: 'sos', assurance: 'true' } });
         expect(systemHomeSettings({ systemPackages: ['arm_hub'] })).toEqual({});
+        expect(systemHomeSettings({ sharedPackages: ['catalog', 3] })).toEqual({ sharedPackages: ['catalog'] });
         expect(systemHomeSettings(null)).toEqual({});
     });
 });

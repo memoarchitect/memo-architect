@@ -38,13 +38,25 @@ const SETTING_KEYS = ['role', 'workspace', 'explorerSplit', 'features', 'feature
 
 /**
  * The team's defaults: the `preferences:` block of memo.package.yaml (role,
- * workspace, explorerSplit, features, featuresOff, packageFolders, memoTemplates). Shared and committed.
+ * workspace, explorerSplit, features, featuresOff, packageFolders, memoTemplates), and `viewsMenu`, the
+ * project's own entries in the Views menu, which no person overrides. Shared and committed.
  */
 export function loadProjectPreferences(projectRoot: string): UserPreferencesDTO {
     const block = readYamlMap(resolve(projectRoot, PROJECT_PREFERENCES_FILE))?.preferences;
     if (!block || typeof block !== 'object' || Array.isArray(block)) return {};
     const raw = block as Record<string, unknown>;
-    return clean(Object.fromEntries(SETTING_KEYS.map(key => [key, raw[key]])));
+    const viewsMenu = cleanViewsMenu(raw.viewsMenu);
+    return { ...clean(Object.fromEntries(SETTING_KEYS.map(key => [key, raw[key]]))), ...(viewsMenu ? { viewsMenu } : {}) };
+}
+
+/** The project's entries in the Views menu: `<heading>: { <entry>: <viewpoint> }`. Anything else is left out. */
+function cleanViewsMenu(raw: unknown): UserPreferencesDTO['viewsMenu'] {
+    const map = (value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : []);
+    const menu = map(raw).flatMap(([heading, entries]) => {
+        const kept = map(entries).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim() !== '');
+        return kept.length > 0 ? [[heading, Object.fromEntries(kept.map(([label, viewpoint]) => [label, viewpoint.trim()]))] as const] : [];
+    });
+    return menu.length > 0 ? Object.fromEntries(menu) : undefined;
 }
 
 /**

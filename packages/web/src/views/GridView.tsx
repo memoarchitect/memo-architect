@@ -13,10 +13,11 @@ import { useModelStore } from '../store/model-store';
 import { REL_COLORS, VIEW_KIND_META } from '../constants';
 import { FONT } from '../styles/tokens';
 import {
-    buildGridTable, buildGridMatrix, sortSection, GRID_CELL_MAX,
+    buildGridTable, buildGridMatrix, gridRows, sortSection, GRID_CELL_MAX,
     type GridRelatedColumn, type GridSection,
 } from './templates/grid-view';
 import { attributeLabel, inSentence, ontologyLabel } from '../lib/ontology-labels';
+import { systemChoices, usedBy } from '../lib/system-filter';
 import * as elementColors from '../lib/element-colors';
 
 interface GridViewProps {
@@ -226,10 +227,21 @@ export function GridView({ diagram, model, viewpointFilter }: GridViewProps) {
     const [mode, setMode] = useState<GridMode>('table');
     const [search, setSearch] = useState('');
 
-    const elements = useMemo(() => {
+    const wholeModel = useModelStore(s => s.model);
+    const workspace = useModelStore(s => s.workspace);
+    const tableSystem = useModelStore(s => s.tableSystem);
+    const setTableSystem = useModelStore(s => s.setTableSystem);
+
+    const selected = useMemo(() => {
         const all = Object.values(model.elements);
-        return viewpointFilter ? all.filter(viewpointFilter) : all;
+        return gridRows(viewpointFilter ? all.filter(viewpointFilter) : all);
     }, [model, viewpointFilter]);
+    const systems = useMemo(() => systemChoices(wholeModel, workspace, selected, tableSystem), [wholeModel, workspace, selected, tableSystem]);
+    const system = systems.some(choice => choice.value === tableSystem) ? tableSystem : null;
+    const elements = useMemo(
+        () => (system && wholeModel ? selected.filter(el => usedBy(wholeModel, el.id, system)) : selected),
+        [selected, system, wholeModel],
+    );
 
     const sections = useMemo(() => buildGridTable(elements, {
         relationships: model.relationships, element: id => model.elements[id], declared: diagram.relationshipTypes,
@@ -262,12 +274,25 @@ export function GridView({ diagram, model, viewpointFilter }: GridViewProps) {
                             </button>
                         ))}
                     </div>
+                    {systems.length > 0 && (
+                        <select
+                            value={system ?? ''}
+                            onChange={e => setTableSystem(e.target.value || null)}
+                            aria-label="Used by system"
+                            title="Show what one system uses"
+                            className="px-2 py-1 rounded focus:outline-none ml-auto"
+                            style={{ fontSize: FONT.xs, border: '1px solid #E5E5E0', background: '#FFFFFF', color: '#1a1a1a', maxWidth: 280 }}
+                        >
+                            <option value="">All systems ({selected.length})</option>
+                            {systems.map(choice => <option key={choice.value} value={choice.value}>{choice.label} ({choice.count})</option>)}
+                        </select>
+                    )}
                     {mode === 'table' && (
                         <input
                             value={search}
                             onChange={e => setSearch(e.target.value)}
                             placeholder="Filter rows…"
-                            className="px-2 py-1 rounded focus:outline-none ml-auto"
+                            className={`px-2 py-1 rounded focus:outline-none${systems.length > 0 ? '' : ' ml-auto'}`}
                             style={{ fontSize: FONT.xs, border: '1px solid #E5E5E0', background: '#FFFFFF', color: '#1a1a1a', width: 200 }}
                         />
                     )}
@@ -280,7 +305,7 @@ export function GridView({ diagram, model, viewpointFilter }: GridViewProps) {
 
                 {mode === 'table' && sections.length === 0 && (
                     <div style={{ color: '#9CA3AF', fontSize: FONT.sm, padding: 24 }}>
-                        This view selects no elements.
+                        {system ? 'This system uses nothing in this table.' : 'This view selects no elements.'}
                     </div>
                 )}
             </div>

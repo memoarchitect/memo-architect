@@ -49,6 +49,8 @@ const DEFINITION_METACLASSES = [
     'CalculationDefinition', 'CaseDefinition', 'EnumerationDefinition',
 ] as const;
 import { computeChangeImpact } from '../model/impact.js';
+import { createQueryContext } from '../dhf/query-engine.js';
+import { applySelectionExpressions } from '../model/view-selection.js';
 import { computeSystemHomes, homesToDTO, systemHomeSettings, type HomePackage } from '../model/system-home.js';
 import { outlinesFromHandoff } from '../authoring/outline-source.js';
 import { outlineIdentityTable } from '../authoring/outline-identity.js';
@@ -364,6 +366,10 @@ export async function devCommand(options: {
 
         const diagrams: DiagramDTO[] = [];
         diagrams.push(...derivedViews.diagrams);
+        for (const problem of applySelectionExpressions(
+            diagrams, model, createQueryContext(model, validation, completeness, config, undefined, undefined, stage2Registries?.kindRegistry))) {
+            console.warn(chalk.yellow(`  ⚠ View ${problem}`));
+        }
 
         // Layer presentation comes from the ontology's own `LayerRendering`
         // usages, published with the package metadata.

@@ -64,6 +64,28 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('the sidebar', () => {
+    it('lists the project\'s own viewpoints under a heading in Views, folded, and opens their first view in its system', async () => {
+        useModelStore.setState({
+            viewsMenu: { Software: { Libraries: 'vpLibraries' } }, workspace: 'p::Arm',
+            model: {
+                elements: {}, relationships: [], viewpoints: [{ id: 'VP-1', name: 'vpLibraries', label: 'Libraries' }],
+                diagrams: [{ id: 'GRID-1', name: 'All', diagramType: 'bdd', viewpointId: 'VP-1', auto: false, elementIds: ['p::lib'], package: 'catalog' }],
+                workspaceMembership: {
+                    workspaces: [{ root: 'p::Cell', scope: 'sos', parents: [] }, { root: 'p::Arm', scope: 'system', parents: ['p::Cell'] }],
+                    home: { 'p::lib': 'p::Cell' }, packageHome: { catalog: 'p::Cell' }, sharedPackages: ['catalog'],
+                },
+            } as never,
+        });
+        await render();
+        expect(buttons('Libraries')).toHaveLength(0);
+        await click('Software');
+        await click('Libraries');
+        expect(useModelStore.getState().activeView).toEqual({ type: 'diagram', diagramId: 'GRID-1' });
+        expect(useModelStore.getState().workspace).toBe('p::Cell');
+        expect(location()).toContain('GRID-1');
+        useModelStore.setState({ viewsMenu: {}, model: null, workspace: null });
+    });
+
     it('always starts as the strip: whether the menu is open is not saved', async () => {
         await render({ open: false });
         expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();

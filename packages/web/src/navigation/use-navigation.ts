@@ -5,8 +5,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useNavigate } from 'react-router-dom';
+import { homeOfView, type DiagramDTO } from '@engine/browser';
 import { useModelStore, type ActiveView } from '../store/model-store';
+import { diagramUrl } from '../router';
 import { viewToPath } from '../view-routes';
+import { pageOfView } from '../lib/views-menu';
 import { VIEW_OF_MODE, type NavEntry, type NavModeId } from './nav-sections';
 
 /** Modes that have a left explorer: opening one again folds its explorer (VS Code pattern). */
@@ -108,5 +111,20 @@ export function useNavigation() {
         show({ type: 'pathway', layer, ...(page ? { page } : {}) });
     }
 
-    return { openEntry, openKinds, openLayer, isActiveEntry, show };
+    /**
+     * Open a view on its page, in the system it belongs to: a catalog every system shares is shown whole, not only the
+     * part the chosen system uses. Where the whole model is shown, it stays so.
+     */
+    function openViewPage(view: DiagramDTO) {
+        const { workspace, model, setWorkspace } = useModelStore.getState();
+        const home = homeOfView(view, model?.workspaceMembership);
+        if (workspace && home && home !== workspace) setWorkspace(home);
+        setActiveMode('diagram');
+        const page = pageOfView(view);
+        show(page);
+        // A diagram's address needs its type, which only the view knows.
+        if (page.type === 'diagram') navigate(diagramUrl(view.diagramType, view.shortId ?? view.id));
+    }
+
+    return { openEntry, openKinds, openLayer, openViewPage, isActiveEntry, show };
 }

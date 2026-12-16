@@ -13,6 +13,7 @@ export * from '../analysis/port-reading.js';
 export * from '../analysis/suspect-links.js';
 export * from '../model/contract-changes.js';
 // The model and its workspaces with the homes Architect adds, in place of MEMO Tools' own two types.
+export { systemUse } from '../model/system-use.js';
 export { homeOfView, type MemoModelDTO, type WorkspaceMembershipDTO } from '../model/system-home.js';
 export * from '../analysis/where-used.js';
 export { READ_ONLY_MESSAGES, isReadOnlyMessage } from '../server/mutation-domain.js';

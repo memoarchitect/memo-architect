@@ -20,6 +20,7 @@ import { RestartRequiredBanner } from './components/RestartRequiredBanner';
 import { EditConflictNotice } from './components/EditConflictNotice';
 import { StaleSceneNotice } from './components/StaleSceneNotice';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ViewsMenuTabs } from './components/ViewsMenuTabs';
 import { matrixViewOf } from './lib/matrix-views';
 import { CatalogHomePage } from './views/CatalogHomePage';
 import { DiagramHomePage } from './views/DiagramHomePage';
@@ -493,6 +494,7 @@ export function App() {
                     {/* The page's name heads the page only: the menu strip and a side panel run from the top bar down. */}
                     <Breadcrumb />
                     <DiagramReturnBar />
+                    <ViewsMenuTabs />
                     <ErrorBoundary label="This view" resetKey={resetKey}>
                     <Routes>
                         {/* Catalog routes — new deep-link pages */}

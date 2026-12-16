@@ -1694,6 +1694,11 @@ export interface UserPreferencesDTO {
     hiddenSections?: string[];
     /** The order this person put the built-in Home's sections in, as `home/<section>`; a section not listed keeps its place after them. */
     sectionOrder?: string[];
+    /**
+     * The project's own entries in the Views section of the menu: a heading, its entries, and the viewpoint each
+     * opens (its id, or the name the model gives it). Set by the project only (`preferences.viewsMenu`).
+     */
+    viewsMenu?: Record<string, Record<string, string>>;
 }
 
 /** What a favorite points at: the model's own id for it, never one Architect makes up. */

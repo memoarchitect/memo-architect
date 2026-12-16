@@ -592,6 +592,11 @@ export interface ModelState {
      */
     workspace: string | null;
     /** The server's copy arrived (on connect, or after a save). */
+    /** The project's own entries in the Views menu: heading, entry, and the viewpoint it opens. */
+    viewsMenu: Record<string, Record<string, string>>;
+    /** The system a shared table is filtered by, kept from table to table in this visit; null shows every row (lib/system-filter.ts). */
+    tableSystem: string | null;
+    setTableSystem: (system: string | null) => void;
     applyUserPreferences: (preferences: UserPreferencesDTO, projectDefaults?: UserPreferencesDTO) => void;
     /** The method step this person last opened, by its qualified name, or null: where they continue. */
     lastStep: string | null;
@@ -958,6 +963,9 @@ export const useModelStore = create<ModelState>((set, get) => ({
     favorites: [],
     recentViews: [],
     preferencesLoaded: false,
+    viewsMenu: {},
+    tableSystem: null,
+    setTableSystem: (tableSystem) => set({ tableSystem }),
     toggleFavorite: (favorite) => {
         const favorites = get().favorites;
         set({
@@ -981,6 +989,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
             foldedSections: preferences.foldedSections ?? [],
             hiddenSections: preferences.hiddenSections ?? [],
             sectionOrder: preferences.sectionOrder ?? [],
+            viewsMenu: (projectDefaults ?? preferences).viewsMenu ?? state.viewsMenu,
             preferencesLoaded: true,
             ...savedElements(get().model, {
                 workspace: preferences.workspace ?? null, lastStep: preferences.lastStep ?? null,
