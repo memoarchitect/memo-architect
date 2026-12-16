@@ -10,11 +10,12 @@
 // Computed in lib/soup-page.ts, reusing release and design-history logic.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { useNavigation } from '../navigation/use-navigation';
-import { readReleaseDhf } from '../store/ws-client';
+import { readReleaseDhf, requestReleaseDhf } from '../store/ws-client';
 import { SearchField, Segmented } from '../components/ui/Controls';
+import { escapeHtml, renderMarkdownBody } from '../dhf/document-renderer';
 import { attributeLabel } from '../lib/ontology-labels';
 import type { DocumentRow, DocumentState, ReleaseDhf } from '../lib/design-history-view';
 import { isReleased, type ReleaseRecordRow } from '../lib/releases-view';
@@ -577,7 +578,14 @@ function SoupSystemPane({
                     <SystemByRequirement view={view} search={search} />
                 )}
                 {section === 'dhf' && (
-                    <SystemDhfDocuments systemName={view.system.name} hasRelease={Boolean(view.release)} documents={view.documents} />
+                    <SystemDhfDocuments
+                        systemName={view.system.name}
+                        release={view.release}
+                        live={live}
+                        dhf={dhf}
+                        onDhfChange={setDhf}
+                        documents={view.documents}
+                    />
                 )}
             </div>
         </div>
@@ -798,13 +806,62 @@ function SystemByRequirement({ view, search }: { view: SoupSystemView; search: s
 
 function SystemDhfDocuments({
     systemName,
-    hasRelease,
+    release,
+    live,
+    dhf,
+    onDhfChange,
     documents,
 }: {
     systemName: string;
-    hasRelease: boolean;
+    release?: ReleaseRecordRow;
+    live: boolean;
+    dhf?: ReleaseDhf;
+    onDhfChange: (next: ReleaseDhf | undefined) => void;
     documents: DocumentRow[];
 }) {
+    const writtenDocs = useModelStore(s => s.dhfDocuments);
+    const { show } = useNavigation();
+    const [busy, setBusy] = useState(false);
+    const [problem, setProblem] = useState<string | null>(null);
+    const [openDoc, setOpenDoc] = useState<{ title: string; content?: string } | null>(null);
+
+    useEffect(() => {
+        setOpenDoc(null);
+        setProblem(null);
+    }, [release?.id, systemName]);
+
+    const build = async () => {
+        if (!release) return;
+        setBusy(true);
+        setProblem(null);
+        try {
+            const result = await requestReleaseDhf(release.id);
+            if (result.success) onDhfChange(result.dhf);
+            else setProblem(result.error ?? 'The documents could not be built.');
+        } catch (error) {
+            setProblem(error instanceof Error ? error.message : String(error));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const read = useCallback(async (id: string, title: string) => {
+        if (!release) return;
+        setOpenDoc({ title });
+        setProblem(null);
+        try {
+            const result = await readReleaseDhf(release.id, id);
+            if (result.success) setOpenDoc({ title, content: result.content ?? '' });
+            else {
+                setOpenDoc(null);
+                setProblem(result.error ?? 'The document could not be read.');
+            }
+        } catch (error) {
+            setOpenDoc(null);
+            setProblem(error instanceof Error ? error.message : String(error));
+        }
+    }, [release?.id]);
+
     if (documents.length === 0) {
         return (
             <p className="dh-muted" data-testid="soup-dhf-empty">
@@ -813,48 +870,138 @@ function SystemDhfDocuments({
         );
     }
 
+    const canBuild = live && Boolean(release) && documents.some(d => Boolean(d.templateId));
+    const hasRelease = Boolean(release);
+    const writtenById = new Map(writtenDocs.map(d => [d.id, d]));
+
     return (
-        <table className="dh-table soup-table" data-testid="soup-dhf-documents">
-            <thead>
-                <tr><th>Number</th><th>Document</th><th>Kind</th><th>Revision</th><th>Status</th><th>State</th></tr>
-            </thead>
-            <tbody>
-                {documents.map(doc => {
-                    const rev = doc.revisions[0];
-                    const hasRevision = doc.revisions.length > 0;
-                    return (
-                        <tr key={doc.id} data-testid="soup-dhf-row">
-                            <td>{doc.number ?? <Muted>—</Muted>}</td>
-                            <td>
-                                <Open to={{ id: doc.id, name: doc.title }} strong />
-                                {!doc.listed && <Muted> (not on the system’s list)</Muted>}
-                            </td>
-                            <td>{doc.kind ? attributeLabel(doc.kind) : <Muted>—</Muted>}</td>
-                            <td>
-                                {hasRevision ? (
-                                    doc.revisions.map(r => (
-                                        <span key={r.id}>
-                                            <Open to={{ id: r.id, name: r.revision }} />
-                                            {r.uri && /^https?:\/\//i.test(r.uri) && (
-                                                <> · <a href={r.uri} target="_blank" rel="noreferrer">Open</a></>
-                                            )}
-                                        </span>
-                                    ))
-                                ) : (
-                                    <Muted>{hasRelease ? 'No revision yet' : 'No release yet'}</Muted>
-                                )}
-                            </td>
-                            <td>{rev?.status ? attributeLabel(rev.status) : <Muted>—</Muted>}</td>
-                            <td>
-                                <span className={hasRevision ? 'soup-badge soup-badge--ok' : doc.state === 'built' ? 'soup-badge soup-badge--ok' : 'soup-badge soup-badge--gap'}>
-                                    {hasRevision ? DOC_STATE.recorded : DOC_STATE[doc.state]}
-                                </span>
-                            </td>
-                        </tr>
-                    );
-                })}
-            </tbody>
-        </table>
+        <div data-testid="soup-dhf-documents">
+            <div className="dh-bar" style={{ marginTop: 0 }}>
+                <span className="dh-muted">
+                    {dhf
+                        ? `Built ${new Date(dhf.generated).toLocaleString()} from ${dhf.draft ? 'the working model (draft)' : `commit ${dhf.commit.slice(0, 7)}`}.`
+                        : `${documents.length} SOUP document${documents.length === 1 ? '' : 's'} on the design history list.`}
+                </span>
+                {canBuild && (
+                    <button
+                        type="button"
+                        className="dh-button"
+                        data-testid="soup-build-documents"
+                        disabled={busy}
+                        onClick={() => void build()}
+                    >
+                        {busy ? 'Building…' : dhf ? 'Build again' : 'Build documents'}
+                    </button>
+                )}
+                <button
+                    type="button"
+                    className="dh-button"
+                    onClick={() => show({ type: 'releases' })}
+                >
+                    Design History
+                </button>
+            </div>
+
+            {problem && <p className="dh-problem">{problem}</p>}
+
+            <table className="dh-table soup-table">
+                <thead>
+                    <tr><th>Number</th><th>Document</th><th>Kind</th><th>Revision</th><th>Status</th><th>State</th><th></th></tr>
+                </thead>
+                <tbody>
+                    {documents.map(doc => {
+                        const rev = doc.revisions[0];
+                        const hasRevision = doc.revisions.length > 0;
+                        const written = doc.templateId ? writtenById.get(doc.templateId) : undefined;
+                        return (
+                            <tr key={doc.id} data-testid="soup-dhf-row">
+                                <td>{doc.number ?? <Muted>—</Muted>}</td>
+                                <td>
+                                    <Open to={{ id: doc.id, name: doc.title }} strong />
+                                    {!doc.listed && <Muted> (not on the system’s list)</Muted>}
+                                    {doc.templateId && <div className="soup-code">{doc.templateId}</div>}
+                                </td>
+                                <td>{doc.kind ? attributeLabel(doc.kind) : <Muted>—</Muted>}</td>
+                                <td>
+                                    {hasRevision ? (
+                                        doc.revisions.map(r => (
+                                            <span key={r.id}>
+                                                <Open to={{ id: r.id, name: r.revision }} />
+                                            </span>
+                                        ))
+                                    ) : (
+                                        <Muted>{hasRelease ? 'No revision yet' : 'No release yet'}</Muted>
+                                    )}
+                                </td>
+                                <td>{rev?.status ? attributeLabel(rev.status) : <Muted>—</Muted>}</td>
+                                <td>
+                                    <span className={hasRevision || doc.state === 'built' ? 'soup-badge soup-badge--ok' : doc.state === 'buildable' ? 'soup-badge soup-badge--warn' : 'soup-badge soup-badge--gap'}>
+                                        {hasRevision ? DOC_STATE.recorded : DOC_STATE[doc.state]}
+                                    </span>
+                                </td>
+                                <td className="dh-actions">
+                                    {rev?.uri && /^https?:\/\//i.test(rev.uri) && (
+                                        <a className="dh-button" href={rev.uri} target="_blank" rel="noreferrer">Open</a>
+                                    )}
+                                    {doc.builtId && (
+                                        <button
+                                            type="button"
+                                            className="dh-button"
+                                            data-testid={`soup-read-${doc.name}`}
+                                            onClick={() => void read(doc.builtId!, doc.title)}
+                                        >
+                                            Read
+                                        </button>
+                                    )}
+                                    {written && (
+                                        <button
+                                            type="button"
+                                            className="dh-button"
+                                            onClick={() => show({ type: 'dhf-document', docId: written.id })}
+                                        >
+                                            Edit
+                                        </button>
+                                    )}
+                                </td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+
+            {openDoc && (
+                <SoupDocumentReader title={openDoc.title} content={openDoc.content} onClose={() => setOpenDoc(null)} />
+            )}
+        </div>
+    );
+}
+
+/** One SOUP document MEMO built from its memo-query template. Raw HTML lines are escaped. */
+function SoupDocumentReader({ title, content, onClose }: { title: string; content?: string; onClose: () => void }) {
+    const html = useMemo(
+        () => content === undefined
+            ? ''
+            : renderMarkdownBody(
+                content
+                    .replace(/<!--[\s\S]*?-->/g, '')
+                    .split(/\r?\n/)
+                    .map(line => (line.trim().startsWith('<') ? escapeHtml(line) : line))
+                    .join('\n'),
+            ),
+        [content],
+    );
+    return (
+        <section className="dh-reader" data-testid="soup-document-reader" aria-label={title}>
+            <div className="dh-bar">
+                <strong>{title}</strong>
+                <button type="button" className="dh-button" onClick={onClose}>Close</button>
+            </div>
+            {content === undefined ? (
+                <p className="dh-muted">Reading…</p>
+            ) : (
+                <div className="dh-document" dangerouslySetInnerHTML={{ __html: html }} />
+            )}
+        </section>
     );
 }
 
