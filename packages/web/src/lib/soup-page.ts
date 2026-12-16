@@ -37,7 +37,7 @@ export interface SoupPage { entries: SoupEntry[]; systems: SoupOfSystem[]; requi
 export const DEFAULT_SOUP_COLUMNS: readonly string[] = ['supplier', 'licenseExpression'];
 
 const byName = (a: SoupLink, b: SoupLink) => a.name.localeCompare(b.name);
-const last = (value: string) => value.slice(value.lastIndexOf('::') + (value.includes('::') ? 2 : 0));
+const last = (value: string) => value.slice(value.includes('::') ? value.lastIndexOf('::') + 2 : 0);
 
 export function soupPage(model: MemoModelDTO, columns: readonly string[]): SoupPage {
     const use = systemUse(model);

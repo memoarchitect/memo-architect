@@ -11,7 +11,7 @@ const model = {
         el('maths', 'SOUPSoftwareModule', { licenseExpression: 'MIT' }, { doc: 'Vector maths.' }), el('maths.linear', 'SOUPSoftwareModule'), el('unused', 'SOUPSoftwareModule'),
         el('v1', 'SOUPVersion', { revision: '1.9' }), el('v2', 'SOUPVersion', { revision: '1.10' }), el('rover1', 'ReleaseRecord'),
         el('software', 'SoftwareSystem'), el('fn', 'ComponentFunction'), el('req', 'Requirement', {}, { displayId: 'R-1', doc: 'Sort numbers.' }), el('bare', 'Requirement'),
-        el('test', 'VerificationCase'), el('run', 'TestRun', { verdict: 'VerdictKind::pass', softwareVersion: '1.9' }),
+        el('test', 'VerificationCase'), el('run', 'TestRun', { verdict: 'pass', softwareVersion: '1.9' }),
     ]),
     relationships: ([
         ['composes', 'maths', 'maths.linear'], ['dependsOnSoup', 'software', 'maths.linear'], ['releaseOf', 'v1', 'maths'], ['releaseOf', 'v2', 'maths'],
