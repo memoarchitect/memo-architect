@@ -1,14 +1,534 @@
-/* The SOUP page (SoupPage.tsx). Tables and muted lines are the Design History page's (design-history.css). */
-.soup-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 16px 0 10px; }
-.soup-search { width: 260px; }
-.soup-table { max-width: 1180px; background: var(--color-surface); }
-/* A line above each first row only: the rows of one SOUP, system or requirement read as one block. */
-.soup-table td { border-bottom: 0; border-top: 1px solid var(--color-border); padding: 8px 12px; }
-.soup-table th { padding: 8px 12px; }
-.soup-table .soup-more td { border-top-color: transparent; padding-top: 2px; }
-.soup-open { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.soup-open:hover { text-decoration: underline; }
-.soup-open:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
-.soup-open--strong { font-weight: 600; }
-.soup-muted { color: var(--color-text-muted); font-size: 12px; }
-.soup-text { max-width: 420px; }
+/* ─── The SOUP screen (SoupPage.tsx) ─────────────────────────────────────── */
+/* Two places: SOUP library (master-detail + version cards) and SOUP in a system. */
+
+.soup-shell {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--color-text);
+}
+
+.soup-top {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    padding: 20px 32px 14px;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+}
+.soup-top h1 {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0;
+}
+
+/* ── Library: master-detail layout ───────────────────────────────────────── */
+
+.soup-library {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    overflow: hidden;
+}
+
+.soup-list-pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid var(--color-border);
+    background: var(--color-surface);
+}
+.soup-list-search {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--color-border);
+}
+.soup-list-count {
+    font-size: 11px;
+    color: var(--color-text-muted);
+    margin-top: 6px;
+}
+.soup-list-items {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.soup-list-row {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: background 120ms ease, border-color 120ms ease;
+}
+.soup-list-row:hover {
+    background: rgba(118, 118, 128, 0.08);
+}
+.soup-list-row--active {
+    background: rgba(59, 130, 246, 0.09);
+    border-color: rgba(59, 130, 246, 0.35);
+}
+.soup-list-row:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+.soup-list-row-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+.soup-list-row-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.soup-list-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--color-text-muted);
+}
+
+.soup-detail-pane {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 24px 36px 40px;
+}
+.soup-detail-inner {
+    max-width: 920px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.soup-detail-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--color-border);
+}
+.soup-detail-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.soup-detail-title h2 {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0;
+}
+.soup-detail-desc {
+    margin: 6px 0 0;
+    font-size: 13.5px;
+    color: var(--color-text-muted);
+    max-width: 720px;
+    line-height: 1.5;
+}
+
+.soup-section-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    margin: 0 0 10px;
+}
+
+.soup-facts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px 18px;
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+}
+.soup-fact--wide {
+    grid-column: 1 / -1;
+}
+.soup-facts-grid dt {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    margin: 0 0 2px;
+}
+.soup-facts-grid dd {
+    font-size: 13px;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* ── Version cards ───────────────────────────────────────────────────────── */
+
+.soup-version-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+}
+.soup-version-card {
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: var(--color-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.soup-version-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.soup-version-rev {
+    font-size: 15px;
+    font-weight: 700;
+}
+.soup-version-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12.5px;
+}
+.soup-version-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+
+/* ── Used-by chips ───────────────────────────────────────────────────────── */
+
+.soup-used-by {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.soup-system-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 120ms ease, background 120ms ease;
+}
+.soup-system-chip:hover {
+    border-color: var(--color-accent);
+    background: rgba(59, 130, 246, 0.06);
+}
+.soup-system-chip:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+.soup-system-chip-name {
+    font-size: 13.5px;
+    font-weight: 600;
+}
+.soup-system-chip-meta {
+    font-size: 12px;
+    color: var(--color-text-muted);
+}
+
+/* ── System view ─────────────────────────────────────────────────────────── */
+
+.soup-system-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px 32px 44px;
+}
+.soup-system-inner {
+    max-width: 1120px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.soup-system-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+}
+.soup-system-bar label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+.soup-system-bar label > span {
+    color: var(--color-text-muted);
+    font-weight: 500;
+}
+.soup-system-bar select {
+    font: inherit;
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    max-width: 440px;
+}
+.soup-system-bar select:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+
+.soup-banner {
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid rgba(217, 119, 6, 0.35);
+    background: rgba(217, 119, 6, 0.08);
+    font-size: 13px;
+    line-height: 1.5;
+}
+.soup-banner strong {
+    font-weight: 600;
+}
+
+/* ── Four summary KPI cards ──────────────────────────────────────────────── */
+
+.soup-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+@media (max-width: 860px) {
+    .soup-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .soup-library { display: flex; flex-direction: column; overflow-y: auto; }
+    .soup-list-pane { flex-shrink: 0; max-height: 240px; border-right: 0; border-bottom: 1px solid var(--color-border); }
+    .soup-detail-pane { overflow-y: visible; }
+}
+.soup-kpi {
+    text-align: left;
+    padding: 14px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: border-color 120ms ease;
+}
+.soup-kpi:hover {
+    border-color: var(--color-accent);
+}
+.soup-kpi:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+.soup-kpi-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--color-text-muted);
+}
+.soup-kpi-value {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.soup-kpi-sub {
+    font-size: 12px;
+    color: var(--color-text-muted);
+}
+.soup-kpi-sub--gap {
+    color: var(--color-danger);
+    font-weight: 500;
+}
+.soup-kpi-sub--ok {
+    color: var(--color-success, #15803d);
+    font-weight: 500;
+}
+
+.soup-subbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.soup-search {
+    width: 260px;
+}
+
+/* ── System SOUP cards (By SOUP) ─────────────────────────────────────────── */
+
+.soup-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.soup-card {
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-surface);
+    overflow: hidden;
+}
+.soup-card--focused {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.16);
+}
+.soup-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--color-border);
+}
+.soup-card-head-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+}
+.soup-card-body {
+    padding: 14px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.soup-card-subsection h4 {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    margin: 0 0 8px;
+}
+
+/* ── Tables inside cards & By requirement / DHF ──────────────────────────── */
+
+.soup-table {
+    background: var(--color-surface);
+}
+.soup-table td {
+    border-bottom: 0;
+    border-top: 1px solid var(--color-border);
+    padding: 8px 10px;
+}
+.soup-table th {
+    padding: 7px 10px;
+}
+.soup-table .soup-more td {
+    border-top-color: transparent;
+    padding-top: 2px;
+}
+
+.soup-risk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.soup-risk-row {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.soup-risk-row-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+/* ── Badges, links, muted ────────────────────────────────────────────────── */
+
+.soup-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    border: 1px solid var(--color-border);
+    background: rgba(118, 118, 128, 0.08);
+    color: var(--color-text-muted);
+}
+.soup-badge--ok {
+    border-color: rgba(21, 128, 61, 0.3);
+    background: rgba(21, 128, 61, 0.1);
+    color: #15803d;
+}
+.soup-badge--warn {
+    border-color: rgba(217, 119, 6, 0.35);
+    background: rgba(217, 119, 6, 0.1);
+    color: #b45309;
+}
+.soup-badge--gap {
+    border-color: rgba(220, 38, 38, 0.3);
+    background: rgba(220, 38, 38, 0.08);
+    color: var(--color-danger);
+}
+
+.soup-open {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.soup-open:hover {
+    text-decoration: underline;
+}
+.soup-open:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+.soup-open--strong {
+    font-weight: 600;
+}
+.soup-muted {
+    color: var(--color-text-muted);
+    font-size: 12px;
+}
+.soup-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    color: var(--color-text-muted);
+}
+.soup-text {
+    max-width: 440px;
+}

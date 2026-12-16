@@ -153,7 +153,7 @@ function UnifiedCanvas() {
             case 'releases':
                 return <ReleasesPage />;
             case 'soup':
-                return <SoupPage tab={activeView.tab} />;
+                return <SoupPage tab={activeView.tab} initialSystem={activeView.system} initialItem={activeView.item} initialSection={activeView.section} />;
             case 'settings':
                 return <SettingsPage />;
             case 'welcome':

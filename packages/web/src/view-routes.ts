@@ -121,7 +121,7 @@ export function viewToPath(view: ActiveView): string | null {
         case 'settings':
             return view.section ? `/settings/${encodeURIComponent(view.section)}` : '/settings';
         case 'soup':
-            return view.tab && view.tab !== 'list' ? `/soup/${view.tab}` : '/soup';
+            return view.tab === 'system' ? '/soup/system' : '/soup';
         case 'ontology-detail':
             return view.layerId
                 ? `/ontology/${encodeURIComponent(view.packageName)}/${encodeURIComponent(view.layerId)}`
@@ -213,8 +213,11 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
 
     // /soup/:tab
     if (segments[0] === 'soup' && segments.length === 2) {
-        const tab = (['systems', 'requirements', 'by-requirement'] as const).find(name => name === segments[1]);
-        return { type: 'soup', ...(tab ? { tab } : {}) };
+        const seg = segments[1];
+        if (seg === 'system' || seg === 'systems') return { type: 'soup', tab: 'system' };
+        if (seg === 'requirements') return { type: 'soup', tab: 'system', section: 'by-soup' };
+        if (seg === 'by-requirement') return { type: 'soup', tab: 'system', section: 'by-requirement' };
+        return { type: 'soup' };
     }
 
     // /features/:featureId

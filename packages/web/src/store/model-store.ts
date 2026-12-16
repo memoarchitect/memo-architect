@@ -182,7 +182,7 @@ export type ActiveView =
     | { type: 'rules' }                // the rules the project is checked against, and the means to change them
     | { type: 'change' }               // projects and their impact (placeholder until A10)
     | { type: 'releases' }             // the design history of each release
-    | { type: 'soup'; tab?: 'list' | 'systems' | 'requirements' | 'by-requirement' }   // all SOUP: the list, by system, and traced to requirements either way
+    | { type: 'soup'; tab?: 'library' | 'system'; system?: string; item?: string; section?: 'by-soup' | 'by-requirement' | 'dhf' }   // SOUP library and SOUP in one system's release
     | { type: 'settings'; section?: string }  // the choices about how Architect shows the model; `section` is the tab
     | { type: 'welcome' };
 

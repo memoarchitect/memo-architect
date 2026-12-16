@@ -61,7 +61,7 @@ export function valueText(value: string): string {
 }
 
 /** `endOfSupport` → `End of support`, with the value in words. */
-function facts(model: MemoModelDTO, id: string, shown: readonly string[] = []): SoupFact[] {
+export function facts(model: MemoModelDTO, id: string, shown: readonly string[] = []): SoupFact[] {
     return Object.entries(model.elements[id]?.attributes ?? {})
         .filter(([key, value]) => value && !NOT_FACTS.includes(key) && !shown.includes(key))
         .sort(([a], [b]) => rank(a) - rank(b))
