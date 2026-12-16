@@ -1,0 +1,1449 @@
+// ─── Systems-Centered Hierarchical Exploration Engine ────────────────────────
+//
+// Strictly follows MEMO's ontology layers (CR-ONT-078), single canonical home
+// (`workspaceMembership.home` + `homeOfView`), and same-layer containment:
+//   - Level 1 (SoS): Systems · Operational · Diagrams (by viewpoint) · Traces
+//   - Level 2 (System): Architecture (Logical | Functional | Hardware | Software
+//     [Modules vs Runtime] | Realization) · Operational · Diagrams · Traces ·
+//     Assurance · DHF & Releases
+//   - Level 3+ (Subsystem / Component / HW / SW / Realization):
+//     Same-layer Children · Traces (Functions, Interfaces, Req/Risk/V&V) · Diagrams
+//
+// Never mixes abstraction layers in one list, never lists a node or its own
+// usage as a child of itself, and uses WeakMap caches for O(1) repeated lookups
+// on large (6,000+ element) models.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import {
+    homeOfView,
+    indexKinds,
+    kindConformsTo,
+    operationalChildren,
+    type DiagramDTO,
+    type MemoElement,
+    type MemoModelDTO,
+    type MemoRelationship,
+    type ValidationResult,
+} from '@engine/browser';
+import { allocationIndex } from './functional-allocation';
+import { ontologyLabel } from './ontology-labels';
+import { actionDrillSource, childrenOf, definitionSubtree, drillTarget } from './system-navigator';
+import { workspaceOptions, workspaceTree, type WorkspaceNode } from './workspace-scope';
+import type { DhfDoc } from '../store/model-store';
+
+export type ExploreTier =
+    | 'sos'
+    | 'system'
+    | 'subsystem'
+    | 'component'
+    | 'hardware'
+    | 'software'
+    | 'deployment'
+    | 'function'
+    | 'operational'
+    | 'other';
+
+export type OntologyBucket =
+    | 'sos'
+    | 'system'
+    | 'logical'
+    | 'functional'
+    | 'hardware'
+    | 'software-module'
+    | 'software-runtime'
+    | 'ui'
+    | 'realization'
+    | 'operational'
+    | 'other';
+
+export type ExploreSubDomain = 'hardware' | 'software' | 'deployment';
+
+export interface ExploreCardItem {
+    id: string;
+    name: string;
+    shortId?: string;
+    kind: string;
+    kindLabel: string;
+    tier: ExploreTier;
+    bucket: OntologyBucket;
+    subtitle?: string;
+    doc?: string;
+    childCount: number;
+    hasChildren: boolean;
+    targetId: string;
+    badge?: string;
+    badgeTone?: 'teal' | 'amber' | 'blue' | 'slate';
+    /** Primary category label (e.g. from root VirtualSystem). */
+    categoryLabel?: string;
+    /** Transitive sub-category labels (e.g. nested VirtualSystem memberships). */
+    categories?: string[];
+}
+
+export interface ExploreCrossLink {
+    label: string;
+    targetId: string;
+    relation: string;
+}
+
+export interface ExploreNodeInfo {
+    id: string;
+    definitionId: string | undefined;
+    element: MemoElement;
+    name: string;
+    shortId?: string;
+    eyebrow: string;
+    summary: string;
+    tier: ExploreTier;
+    bucket: OntologyBucket;
+    /** Exact exploration tier: 'sos' (Level 1), 'system' (Level 2), or 'node' (Level 3+). */
+    level: 'sos' | 'system' | 'node';
+    crossLinks: ExploreCrossLink[];
+    workspaceRoot?: string;
+}
+
+export interface ExploreBreadcrumbItem {
+    id: string;
+    name: string;
+    tier: ExploreTier;
+}
+
+export interface ExploreFunctionTreeNode {
+    id: string;
+    name: string;
+    shortId?: string;
+    kindLabel: string;
+    allocatedTo?: string;
+    children: ExploreFunctionTreeNode[];
+}
+
+export interface ExploreInterfaceItem {
+    id: string;
+    name: string;
+    direction?: string;
+    portType?: string;
+    peerId?: string;
+    peerName?: string;
+    flowItem?: string;
+    relationType: string;
+    requirementIds: string[];
+}
+
+export interface ExploreViewItem {
+    id: string;
+    name: string;
+    viewpointId: string;
+    viewpointLabel: string;
+    diagramType: string;
+    kindLabel: 'Diagram' | 'Sequence' | 'Table' | 'Document' | 'Matrix';
+    elementCount: number;
+}
+
+export interface ExploreViewpointGroup {
+    viewpointId: string;
+    viewpointLabel: string;
+    views: ExploreViewItem[];
+}
+
+export interface ExploreTraceRow {
+    id: string;
+    needOrHazard?: { id: string; label: string; kind: string };
+    requirement?: { id: string; label: string; kind: string };
+    verification?: { id: string; label: string; kind: string; status?: string };
+}
+
+export interface ExploreAssuranceSummary {
+    traceRows: ExploreTraceRow[];
+    hazards: MemoElement[];
+    riskControls: MemoElement[];
+    requirements: MemoElement[];
+    verifications: MemoElement[];
+    soupItems: MemoElement[];
+    documents: DhfDoc[];
+    violationCount: number;
+    errorCount: number;
+    warningCount: number;
+}
+
+export interface ExploreSystemArchitecture {
+    logical: ExploreCardItem[];
+    functions: ExploreFunctionTreeNode[];
+    functionCount: number;
+    hardware: ExploreCardItem[];
+    softwareModules: ExploreCardItem[];
+    softwareRuntime: ExploreCardItem[];
+    uiElements: ExploreCardItem[];
+    realization: ExploreCardItem[];
+}
+
+export interface ExploreOperationalStep {
+    id: string;
+    index: number;
+    code: string;
+    name: string;
+    doc?: string;
+    kind: string;
+    scenarioCount: number;
+}
+
+export interface ExploreOperationalScenario {
+    id: string;
+    name: string;
+    shortId?: string;
+    doc?: string;
+    tone: 'routine' | 'exception';
+    steps: { id: string; index: number; name: string }[];
+}
+
+export interface ExploreOperationalData {
+    workflows: MemoElement[];
+    useCases: MemoElement[];
+    activities: ExploreOperationalStep[];
+    scenariosByActivity: Record<string, ExploreOperationalScenario[]>;
+    allScenarios: ExploreOperationalScenario[];
+}
+
+export interface ExploreHierarchyTreeNode {
+    id: string;
+    name: string;
+    kindLabel: string;
+    tier: ExploreTier;
+    children: ExploreHierarchyTreeNode[];
+}
+
+// ─── WeakMap Caches (O(1) per element on 6,000+ element models) ──────────────
+
+const kindIndexCache = new WeakMap<object, ReturnType<typeof indexKinds>>();
+const bucketCache = new WeakMap<MemoModelDTO, Map<string, OntologyBucket>>();
+
+function cachedKindIndex(model: MemoModelDTO): ReturnType<typeof indexKinds> {
+    const kinds = model.registries?.kinds;
+    if (!kinds || kinds.length === 0) return new Map();
+    let cached = kindIndexCache.get(kinds);
+    if (!cached) {
+        cached = indexKinds(kinds);
+        kindIndexCache.set(kinds, cached);
+    }
+    return cached;
+}
+
+function conformsAny(kind: string, targets: readonly string[], model: MemoModelDTO): boolean {
+    const registry = cachedKindIndex(model);
+    const lower = kind.toLowerCase();
+    for (const target of targets) {
+        if (lower === target.toLowerCase()) return true;
+        if (registry.size > 0 && kindConformsTo(kind, target, registry)) return true;
+    }
+    return false;
+}
+
+function isNonArchRecordKind(kind: string): boolean {
+    const kl = kind.toLowerCase();
+    return (
+        kl.includes('binding')
+        || kl.includes('methodology')
+        || kl.includes('risk')
+        || kl.includes('hazard')
+        || kl.includes('harm')
+        || kl.includes('soup')
+        || kl.includes('test')
+        || kl.includes('verification')
+        || kl.includes('validation')
+        || kl.includes('requirement')
+        || kl.includes('document')
+        || kl.includes('release')
+        || kl.includes('anomaly')
+        || kl.includes('review')
+        || kl.includes('virtualsystem')
+    );
+}
+
+/** Strict ontology bucket for an element (never conflates Logical, Hardware, Software Modules, Software Runtime, and Realization). */
+export function classifyBucket(model: MemoModelDTO, element: MemoElement): OntologyBucket {
+    let map = bucketCache.get(model);
+    if (!map) {
+        map = new Map();
+        bucketCache.set(model, map);
+    }
+    const hit = map.get(element.id);
+    if (hit !== undefined) return hit;
+
+    const result = computeBucket(model, element);
+    map.set(element.id, result);
+    return result;
+}
+
+function computeBucket(model: MemoModelDTO, element: MemoElement): OntologyBucket {
+    const ws = model.workspaceMembership?.workspaces.find(w => w.root === element.id);
+    if (ws?.scope === 'sos') return 'sos';
+    if (ws?.scope === 'system') return 'system';
+    if (ws?.scope === 'virtual') return 'other';
+
+    const defId = drillTarget(model, element.id);
+    const defWs = defId ? model.workspaceMembership?.workspaces.find(w => w.root === defId) : undefined;
+    if (defWs?.scope === 'sos') return 'sos';
+    if (defWs?.scope === 'system') return 'system';
+    if (defWs?.scope === 'virtual') return 'other';
+
+    const kind = element.kind;
+    const lower = kind.toLowerCase();
+
+    if (isNonArchRecordKind(kind)) return 'other';
+    if (element.construct === 'port' || lower.includes('port')) return 'other';
+
+    if (conformsAny(kind, ['SystemOfSystems'], model)) return 'sos';
+    if (conformsAny(kind, ['System'], model) && !lower.includes('subsystem') && !lower.includes('software')) return 'system';
+
+    // Operational
+    if (conformsAny(kind, ['Workflow', 'ClinicalWorkflow', 'OperationalWorkflow', 'UseCase', 'OperativeScenario', 'OperativeAction', 'UserActivity', 'IntendedUse'], model)) {
+        return 'operational';
+    }
+
+    // Functional
+    if (
+        conformsAny(kind, ['MemoFunction', 'SystemFunction', 'ComponentFunction', 'FunctionalFlow', 'Function'], model)
+        || element.construct === 'action'
+    ) {
+        return 'functional';
+    }
+
+    // Realization / Deployment (check BEFORE PhysicalElement because ProcessingNode & MemoryDevice specialize PhysicalElement)
+    if (
+        conformsAny(kind, ['ProcessingNode', 'MemoryDevice', 'RuntimeEnvironment', 'OperatingSystem', 'OperatingSystemKernel', 'RTOSPartition', 'Hypervisor', 'Container', 'ContainerRuntime', 'SoftwareDeploymentUnit', 'ContainerImage'], model)
+        || lower.includes('processingnode') || lower.includes('deployment') || lower.includes('executiontarget')
+    ) {
+        return 'realization';
+    }
+
+    // UI
+    if (conformsAny(kind, ['UIElement', 'UIScreen', 'Screen'], model) || lower.includes('screen') || lower.includes('uielement')) {
+        return 'ui';
+    }
+
+    // Software Runtime (C&C: processes, threads, firmware, ROS nodes, cloud services)
+    if (
+        conformsAny(kind, ['SoftwareComponent', 'SoftwareProcess', 'SoftwareThread', 'FirmwareComponent', 'CloudService', 'CloudDataStore', 'ROSNode'], model)
+        || lower.includes('rosnode') || lower.includes('firmware') || lower.includes('process') || lower.includes('thread')
+    ) {
+        return 'software-runtime';
+    }
+
+    // Software Module / Code structure
+    if (
+        conformsAny(kind, ['SoftwareSystem', 'SoftwareModule', 'SoftwareSubprogram', 'SoftwareElement', 'SoftwareItem', 'SoftwareUnit'], model)
+        || lower.includes('software')
+    ) {
+        return 'software-module';
+    }
+
+    // Hardware / Physical
+    if (
+        conformsAny(kind, ['PhysicalElement', 'PhysicalAssembly', 'PhysicalSubassembly', 'HardwareAssembly', 'PhysicalComponent', 'HardwareComponent', 'ElectronicComponent', 'MechanicalPart', 'Actuator', 'Sensor', 'OperatorInterfaceElement', 'PowerSupply', 'Battery', 'Cable', 'NetworkMedium'], model)
+        || lower.includes('hardware') || lower.includes('physical') || lower.includes('board') || lower.includes('circuit')
+        || lower.includes('actuator') || lower.includes('sensor') || lower.includes('mechanical')
+    ) {
+        return 'hardware';
+    }
+
+    // Logical Structure
+    if (conformsAny(kind, ['Subsystem', 'LogicalComponent'], model) || lower.includes('subsystem') || lower.includes('logical')) {
+        return 'logical';
+    }
+
+    return 'other';
+}
+
+export function classifyTier(model: MemoModelDTO, element: MemoElement): ExploreTier {
+    const bucket = classifyBucket(model, element);
+    switch (bucket) {
+        case 'sos': return 'sos';
+        case 'system': return 'system';
+        case 'logical': return element.kind.toLowerCase().includes('subsystem') ? 'subsystem' : 'component';
+        case 'hardware': return 'hardware';
+        case 'software-module':
+        case 'software-runtime':
+        case 'ui':
+            return 'software';
+        case 'realization': return 'deployment';
+        case 'functional': return 'function';
+        case 'operational': return 'operational';
+        default: return 'other';
+    }
+}
+
+function kindDisplayLabel(model: MemoModelDTO, kind: string): string {
+    if (model.registries) {
+        const label = ontologyLabel(model.registries, kind);
+        if (label) return label;
+    }
+    return kind;
+}
+
+function displayNameOf(element: MemoElement): string {
+    const label = element.attributes?.label?.trim();
+    return label || element.name;
+}
+
+function richDescriptionOf(model: MemoModelDTO, element: MemoElement, definitionId?: string): string | undefined {
+    const def = definitionId && definitionId !== element.id ? model.elements[definitionId] : undefined;
+    const candidates = [
+        element.doc,
+        element.attributes?.systemBoundaryDescription,
+        element.attributes?.description,
+        element.attributes?.purpose,
+        element.attributes?.mechanicalFunction,
+        element.attributes?.actuationKind,
+        element.attributes?.diversityBasis ? `Diversity: ${element.attributes.diversityBasis}` : undefined,
+        def?.doc,
+        def?.attributes?.systemBoundaryDescription,
+        def?.attributes?.description,
+    ];
+    return candidates.find(v => typeof v === 'string' && v.trim().length > 0);
+}
+
+function firstSentence(doc: string | undefined, fallback: string): string {
+    if (!doc?.trim()) return fallback;
+    const clean = doc
+        .replace(/^#+\s*/gm, '')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .trim();
+    const firstLine = clean.split(/\r?\n\r?\n/)[0]?.replace(/\s+/g, ' ').trim() ?? '';
+    if (firstLine.length <= 180) return firstLine;
+    const cut = firstLine.slice(0, 177);
+    const lastSpace = cut.lastIndexOf(' ');
+    return `${lastSpace > 80 ? cut.slice(0, lastSpace) : cut}…`;
+}
+
+function isSelfOrSelfUsage(model: MemoModelDTO, candidateId: string, nodeId: string, defId: string): boolean {
+    if (candidateId === nodeId || candidateId === defId) return true;
+    const defOf = model.workspaceMembership?.definitionOf ?? {};
+    const candDef = defOf[candidateId];
+    return candDef === defId || candDef === nodeId;
+}
+
+/** Whether two buckets belong to the same structural family for same-layer nesting. */
+function sameLayerFamily(parent: OntologyBucket, child: OntologyBucket): boolean {
+    if (parent === child) return true;
+    if ((parent === 'sos' || parent === 'system') && child === 'logical') return true;
+    if (parent === 'sos' && child === 'system') return true;
+    if (parent === 'software-module' && child === 'software-module') return true;
+    if (parent === 'software-runtime' && child === 'software-runtime') return true;
+    return false;
+}
+
+// ─── Roots & Tree ────────────────────────────────────────────────────────────
+
+function workspaceTreeRoots(model: MemoModelDTO): WorkspaceNode[] {
+    return workspaceTree(
+        workspaceOptions(model.workspaceMembership),
+        root => model.elements[root]?.attributes?.origin,
+    ).filter(node => node.scope !== 'virtual');
+}
+
+/** Top-level entry nodes: SoS root(s) if present, else constituent System(s), else top-level part definitions. */
+export function exploreRoots(model: MemoModelDTO): ExploreCardItem[] {
+    const wsRoots = workspaceTreeRoots(model);
+    if (wsRoots.length > 0) {
+        const sos = wsRoots.filter(n => n.scope === 'sos');
+        const picked = sos.length > 0 ? sos : wsRoots;
+        return picked
+            .map(node => model.elements[node.root])
+            .filter((el): el is MemoElement => !!el)
+            .map(el => toCardItem(model, el));
+    }
+
+    const all = Object.values(model.elements);
+    const partDefs = all
+        .filter(el => el.construct === 'part' && el.isDefinition && !el.owner && !isNonArchRecordKind(el.kind))
+        .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
+    return partDefs.slice(0, 12).map(el => toCardItem(model, el));
+}
+
+export interface ExploreSystemGroup {
+    key: string;
+    label: string;
+    isExternal: boolean;
+    systems: ExploreCardItem[];
+}
+
+/**
+ * Group all systems under an SoS cleanly:
+ *   1. Internal systems segregated by system type (VirtualSystem group, specialized
+ *      System kind, or `systemType` attribute).
+ *   2. External systems (`origin === 'external'` or `componentRole === 'externalSystem'`)
+ *      segregated into their own dedicated section.
+ */
+export function exploreGroupedSystems(model: MemoModelDTO, sosId: string): {
+    internalGroups: ExploreSystemGroup[];
+    externalGroups: ExploreSystemGroup[];
+    externalSystems: ExploreCardItem[];
+    internalCount: number;
+    externalCount: number;
+    totalCount: number;
+} {
+    const defId = drillTarget(model, sosId) ?? sosId;
+    const workspaces = model.workspaceMembership?.workspaces ?? [];
+    const defOf = model.workspaceMembership?.definitionOf ?? {};
+
+    // Map VirtualSystem roots to their display names and parent VirtualSystems
+    const virtualNames = new Map<string, string>();
+    const virtualParents = new Map<string, string[]>();
+    for (const ws of workspaces) {
+        if (ws.scope === 'virtual') {
+            const el = model.elements[ws.root];
+            virtualNames.set(ws.root, el ? displayNameOf(el) : ws.name);
+            virtualParents.set(ws.root, ws.parents ?? []);
+        }
+    }
+
+    /** Walk transitive VirtualSystem parents for a system workspace. */
+    const transitiveVirtuals = (parents: readonly string[] | undefined): string[] => {
+        const result: string[] = [];
+        const queue = [...(parents ?? [])];
+        const visited = new Set<string>();
+        while (queue.length > 0) {
+            const id = queue.shift()!;
+            if (visited.has(id) || !virtualNames.has(id)) continue;
+            visited.add(id);
+            result.push(id);
+            for (const p of virtualParents.get(id) ?? []) {
+                if (!visited.has(p) && virtualNames.has(p)) queue.push(p);
+            }
+        }
+        return result;
+    };
+
+    // Collect all constituent system workspaces (both internal & external)
+    const rawEntries: { element: MemoElement; ws: (typeof workspaces)[number] }[] = [];
+    const seen = new Set<string>();
+    for (const ws of workspaces) {
+        if (ws.scope !== 'system') continue;
+        const el = model.elements[ws.root];
+        if (!el || seen.has(el.id) || isSelfOrSelfUsage(model, el.id, sosId, defId)) continue;
+        seen.add(el.id);
+        rawEntries.push({ element: el, ws });
+    }
+
+    // Deduplicate: when a system appears both as a canonical System workspace (with
+    // origin/parents) AND as a secondary usage workspace typed by that System's name
+    // (el.kind / el.type / definitionOf), merge them into one entry so a system is
+    // never listed twice or placed into a singleton group named after itself.
+    const byRoot = new Map(rawEntries.map(e => [e.element.id, e]));
+    const bySimpleName = new Map<string, (typeof rawEntries)[number]>();
+    for (const entry of rawEntries) {
+        const simple = entry.element.id.split('::').pop() ?? entry.element.name;
+        const existing = bySimpleName.get(simple);
+        // Prefer the entry that carries explicit parents or origin metadata
+        const entryScore = (entry.ws.parents?.length ?? 0) * 2 + (entry.element.attributes?.origin ? 1 : 0);
+        const existingScore = existing
+            ? (existing.ws.parents?.length ?? 0) * 2 + (existing.element.attributes?.origin ? 1 : 0)
+            : -1;
+        if (!existing || entryScore > existingScore) {
+            bySimpleName.set(simple, entry);
+        }
+    }
+
+    const mergedAliasTarget = new Map<string, string>(); // canonicalId -> aliasId (if alias has children)
+    const droppedIds = new Set<string>();
+    for (const entry of rawEntries) {
+        const mappedDef = defOf[entry.element.id];
+        const kindSimple = entry.element.kind.split('::').pop() ?? '';
+        const canonical =
+            (mappedDef && mappedDef !== entry.element.id ? byRoot.get(mappedDef) : undefined)
+            ?? (kindSimple && kindSimple !== 'System' ? bySimpleName.get(kindSimple) : undefined);
+
+        if (canonical && canonical.element.id !== entry.element.id) {
+            droppedIds.add(entry.element.id);
+            const aliasChildCount = childrenOf(model, entry.element.id).length;
+            const canonChildCount = childrenOf(model, canonical.element.id).length;
+            if (aliasChildCount > canonChildCount) {
+                mergedAliasTarget.set(canonical.element.id, entry.element.id);
+            }
+        }
+    }
+
+    const systemEntries = rawEntries.filter(e => !droppedIds.has(e.element.id));
+
+    const resolveCategory = (element: MemoElement, ws: (typeof workspaces)[number], isExternal: boolean): string => {
+        const allVirtuals = transitiveVirtuals(ws.parents);
+        if (allVirtuals.length > 0) {
+            // Prefer a root VirtualSystem (one with no virtual parent) as the primary category shelf
+            const rootVirtual = allVirtuals.find(id =>
+                (virtualParents.get(id) ?? []).every(p => !virtualNames.has(p)),
+            );
+            return virtualNames.get(rootVirtual ?? allVirtuals[0])!;
+        }
+
+        const rawSysType = (
+            element.attributes?.systemType
+            ?? element.attributes?.systemCategory
+            ?? element.attributes?.category
+        )?.split('::').pop()?.trim();
+        if (rawSysType) {
+            return `${rawSysType.charAt(0).toUpperCase()}${rawSysType.slice(1)}`;
+        }
+
+        const kindLabel = kindDisplayLabel(model, element.kind) || element.kind;
+        const ownSimple = (element.id.split('::').pop() ?? element.name).toLowerCase();
+        const ownDisplay = displayNameOf(element).toLowerCase();
+        const kindLower = kindLabel.toLowerCase();
+        if (
+            kindLower !== 'system'
+            && kindLower !== ownSimple
+            && kindLower !== ownDisplay
+            && !kindLower.includes('external')
+        ) {
+            return kindLabel;
+        }
+
+        return isExternal ? 'Other external systems' : 'Core systems';
+    };
+
+    const internalByCategory = new Map<string, ExploreCardItem[]>();
+    const externalByCategory = new Map<string, ExploreCardItem[]>();
+    const externalSystems: ExploreCardItem[] = [];
+    let internalCount = 0;
+
+    for (const { element, ws } of systemEntries) {
+        const origin = element.attributes?.origin?.split('::').pop()?.toLowerCase();
+        const role = element.attributes?.componentRole?.split('::').pop()?.toLowerCase();
+        const isExternal = origin === 'external' || role === 'externalsystem' || element.kind.toLowerCase().includes('external');
+
+        const aliasId = mergedAliasTarget.get(element.id);
+        const card = toCardItem(model, element, {
+            badge: isExternal ? 'External' : undefined,
+            badgeTone: isExternal ? 'slate' : undefined,
+        });
+        if (aliasId) {
+            card.targetId = aliasId;
+            const aliasCount = childrenOf(model, aliasId).length;
+            if (aliasCount > card.childCount) {
+                card.childCount = aliasCount;
+                card.hasChildren = true;
+            }
+        }
+
+        const category = resolveCategory(element, ws, isExternal);
+        const allVirtualLabels = transitiveVirtuals(ws.parents)
+            .map(id => virtualNames.get(id)!);
+        card.categoryLabel = category;
+        if (allVirtualLabels.length > 0) {
+            card.categories = allVirtualLabels;
+        }
+
+        if (isExternal) {
+            externalSystems.push(card);
+            const list = externalByCategory.get(category) ?? [];
+            list.push(card);
+            externalByCategory.set(category, list);
+        } else {
+            internalCount += 1;
+            const list = internalByCategory.get(category) ?? [];
+            list.push(card);
+            internalByCategory.set(category, list);
+        }
+    }
+
+    const toSortedGroups = (map: Map<string, ExploreCardItem[]>, isExternal: boolean): ExploreSystemGroup[] =>
+        [...map.entries()]
+            .map(([label, systems]) => ({
+                key: `${isExternal ? 'ext' : 'int'}:${label.toLowerCase()}`,
+                label,
+                isExternal,
+                systems: systems.sort((a, b) => a.name.localeCompare(b.name)),
+            }))
+            .sort((a, b) => {
+                // Keep Core systems first (internal) and Other external systems last (external)
+                if (!isExternal) {
+                    if (a.label === 'Core systems') return -1;
+                    if (b.label === 'Core systems') return 1;
+                } else {
+                    if (a.label === 'Other external systems') return 1;
+                    if (b.label === 'Other external systems') return -1;
+                }
+                return a.label.localeCompare(b.label);
+            });
+
+    const internalGroups = toSortedGroups(internalByCategory, false);
+    const externalGroups = toSortedGroups(externalByCategory, true);
+    externalSystems.sort((a, b) => a.name.localeCompare(b.name));
+
+    return {
+        internalGroups,
+        externalGroups,
+        externalSystems,
+        internalCount,
+        externalCount: externalSystems.length,
+        totalCount: systemEntries.length,
+    };
+}
+
+/** Constituent Systems of a System of Systems (excluding VirtualSystems and self-usages). */
+export function exploreSoSSystems(model: MemoModelDTO, sosId: string): ExploreCardItem[] {
+    const defId = drillTarget(model, sosId) ?? sosId;
+    const allNodes: WorkspaceNode[] = [];
+    const walk = (nodes: WorkspaceNode[]) => {
+        for (const n of nodes) { allNodes.push(n); walk(n.children); }
+    };
+    walk(workspaceTreeRoots(model));
+    const match = allNodes.find(n => n.root === sosId || n.root === defId);
+
+    const systems: MemoElement[] = [];
+    const seen = new Set<string>();
+
+    if (match) {
+        for (const child of match.children) {
+            if (child.scope === 'virtual') continue;
+            const el = model.elements[child.root];
+            if (el && !seen.has(el.id) && !isSelfOrSelfUsage(model, el.id, sosId, defId)) {
+                seen.add(el.id);
+                systems.push(el);
+            }
+        }
+    }
+
+    // Fallback: any workspace with scope === 'system' if not nested under SoS parents
+    if (systems.length === 0) {
+        for (const ws of model.workspaceMembership?.workspaces ?? []) {
+            if (ws.scope !== 'system') continue;
+            const el = model.elements[ws.root];
+            if (el && !seen.has(el.id) && !isSelfOrSelfUsage(model, el.id, sosId, defId)) {
+                seen.add(el.id);
+                systems.push(el);
+            }
+        }
+    }
+
+    return systems
+        .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)))
+        .map(el => toCardItem(model, el));
+}
+
+// ─── Node Info & Breadcrumb ──────────────────────────────────────────────────
+
+export function exploreNodeInfo(model: MemoModelDTO, nodeId: string): ExploreNodeInfo | null {
+    const element = model.elements[nodeId];
+    if (!element) return null;
+    const definitionId = drillTarget(model, nodeId);
+    const bucket = classifyBucket(model, element);
+    const tier = classifyTier(model, element);
+    const ws = model.workspaceMembership?.workspaces.find(w => w.root === element.id || w.root === definitionId);
+
+    const level: 'sos' | 'system' | 'node' =
+        bucket === 'sos' ? 'sos'
+            : bucket === 'system' ? 'system'
+                : 'node';
+
+    const docSource = richDescriptionOf(model, element, definitionId);
+    const kindLabel = kindDisplayLabel(model, element.kind) || element.kind;
+    const summary = firstSentence(docSource, `${kindLabel} in ${model.metadata?.modelName ?? 'this model'}.`);
+
+    const eyebrow =
+        level === 'sos' ? 'SYSTEM OF SYSTEMS'
+            : level === 'system' ? 'SYSTEM'
+                : tier === 'subsystem' ? 'SUBSYSTEM'
+                    : (kindLabel !== element.kind ? kindLabel : element.kind.replace(/([a-z])([A-Z])/g, '$1 $2')).toUpperCase();
+
+    // Cross-layer links shown right below the summary
+    const crossLinks: ExploreCrossLink[] = [];
+    const seenTargets = new Set<string>();
+    const addLink = (label: string, targetId: string, relation: string) => {
+        if (!model.elements[targetId] || targetId === element.id || seenTargets.has(`${relation}:${targetId}`)) return;
+        seenTargets.add(`${relation}:${targetId}`);
+        crossLinks.push({ label, targetId, relation });
+    };
+
+    const scopeIds = new Set([element.id, ...(definitionId ? [definitionId] : [])]);
+    for (const rel of model.relationships) {
+        if (scopeIds.has(rel.sourceId)) {
+            const target = model.elements[rel.targetId];
+            if (!target) continue;
+            if (rel.type === 'allocatedTo') addLink(`Allocated to ${displayNameOf(target)}`, target.id, 'allocatedTo');
+            else if (rel.type === 'realizedBy') addLink(`Realized by ${displayNameOf(target)}`, target.id, 'realizedBy');
+            else if (rel.type === 'deployedOn' || rel.type === 'deploysTo' || rel.type === 'hostedBy') {
+                addLink(`Deployed on ${displayNameOf(target)}`, target.id, rel.type);
+            }
+        }
+        if (scopeIds.has(rel.targetId) && (bucket === 'realization' || bucket === 'hardware' || bucket === 'software-module' || bucket === 'software-runtime')) {
+            const source = model.elements[rel.sourceId];
+            if (source && rel.type === 'realizedBy') {
+                addLink(`Realizes ${displayNameOf(source)}`, source.id, 'realizes');
+            }
+        }
+    }
+
+    return {
+        id: element.id,
+        definitionId,
+        element,
+        name: displayNameOf(element),
+        shortId: element.displayId ?? element.shortId,
+        eyebrow,
+        summary,
+        tier,
+        bucket,
+        level,
+        crossLinks: crossLinks.slice(0, 4),
+        workspaceRoot: ws?.root,
+    };
+}
+
+export function exploreBreadcrumb(model: MemoModelDTO, nodeId: string, trail: readonly string[]): ExploreBreadcrumbItem[] {
+    const toItem = (id: string): ExploreBreadcrumbItem | null => {
+        const el = model.elements[id];
+        if (!el) return null;
+        return { id: el.id, name: displayNameOf(el), tier: classifyTier(model, el) };
+    };
+
+    if (trail.length > 0 && trail[trail.length - 1] === nodeId && trail.every(id => !!model.elements[id])) {
+        return trail.map(toItem).filter((item): item is ExploreBreadcrumbItem => item !== null);
+    }
+
+    const chain: string[] = [];
+    const seen = new Set<string>();
+    let current: string | undefined = nodeId;
+    while (current && !seen.has(current)) {
+        seen.add(current);
+        const el: MemoElement | undefined = model.elements[current];
+        if (!el) break;
+        chain.unshift(el.id);
+
+        if (el.parentAction && model.elements[el.parentAction]) {
+            current = el.parentAction;
+            continue;
+        }
+        if (el.owner && model.elements[el.owner] && model.elements[el.owner].construct !== 'package') {
+            current = el.owner;
+            continue;
+        }
+        // Walk up to canonical home system if this node is homed under a System or SoS
+        const homeRoot: string | undefined = model.workspaceMembership?.home?.[el.id];
+        if (homeRoot && homeRoot !== el.id && !seen.has(homeRoot) && model.elements[homeRoot]) {
+            current = homeRoot;
+            continue;
+        }
+        const workspaces = model.workspaceMembership?.workspaces ?? [];
+        const ws: (typeof workspaces)[number] | undefined = workspaces.find(w => w.root === el.id);
+        const wsParent: string | undefined = ws?.parents?.find((p: string) => !!model.elements[p]);
+        if (wsParent) {
+            current = wsParent;
+            continue;
+        }
+        break;
+    }
+
+    return chain.map(toItem).filter((item): item is ExploreBreadcrumbItem => item !== null);
+}
+
+// ─── Card Builder ────────────────────────────────────────────────────────────
+
+function toCardItem(model: MemoModelDTO, element: MemoElement, extra?: Partial<ExploreCardItem>): ExploreCardItem {
+    const bucket = classifyBucket(model, element);
+    const tier = classifyTier(model, element);
+    const kindLabel = kindDisplayLabel(model, element.kind) || element.kind;
+    const defId = drillTarget(model, element.id) ?? element.id;
+
+    // Same-layer child count only
+    let childCount = 0;
+    if (bucket === 'sos') {
+        childCount = exploreSoSSystems(model, element.id).length;
+    } else if (bucket === 'functional') {
+        const src = actionDrillSource(model, element.id);
+        childCount = src ? operationalChildren(model, src).length : 0;
+    } else {
+        childCount = childrenOf(model, defId).filter(kid => {
+            const kEl = model.elements[kid.id];
+            return kEl && !isSelfOrSelfUsage(model, kEl.id, element.id, defId) && sameLayerFamily(bucket, classifyBucket(model, kEl));
+        }).length;
+    }
+
+    const docSource = richDescriptionOf(model, element, defId);
+    return {
+        id: element.id,
+        name: displayNameOf(element),
+        shortId: element.displayId ?? element.shortId,
+        kind: element.kind,
+        kindLabel,
+        tier,
+        bucket,
+        subtitle: extra?.subtitle,
+        doc: docSource ? firstSentence(docSource, '') : undefined,
+        childCount,
+        hasChildren: childCount > 0,
+        targetId: element.id,
+        ...extra,
+    };
+}
+
+// ─── Level 2 (System) Strict Per-Layer Architecture Partition ────────────────
+
+/** Elements whose canonical home (`system-home.ts`) is `systemRoot`, or owned inside `systemRoot`'s definition subtree. */
+function elementsHomedInSystem(model: MemoModelDTO, systemRoot: string): MemoElement[] {
+    const defId = drillTarget(model, systemRoot) ?? systemRoot;
+    const home = model.workspaceMembership?.home;
+    const singleWs = (model.workspaceMembership?.workspaces.filter(w => w.scope !== 'virtual').length ?? 0) <= 1;
+    const subtree = new Set(definitionSubtree(model, defId));
+
+    const out: MemoElement[] = [];
+    for (const el of Object.values(model.elements)) {
+        if (isSelfOrSelfUsage(model, el.id, systemRoot, defId)) continue;
+        const homedHere = home ? (home[el.id] === systemRoot || home[el.id] === defId) : false;
+        if (homedHere || subtree.has(el.id) || (singleWs && !home)) {
+            out.push(el);
+        }
+    }
+    return out;
+}
+
+/** Keep only top-level elements of a bucket (not owned by another element in the same bucket). */
+function topLevelOfBucket(model: MemoModelDTO, elements: readonly MemoElement[], bucket: OntologyBucket): MemoElement[] {
+    const inBucket = elements.filter(el => classifyBucket(model, el) === bucket);
+    const idSet = new Set(inBucket.map(el => el.id));
+    const defOf = model.workspaceMembership?.definitionOf ?? {};
+
+    // Deduplicate: prefer usages over bare definitions if a usage typed by that definition is also in the set
+    const representedDefs = new Set<string>();
+    for (const el of inBucket) {
+        if (!el.isDefinition && defOf[el.id]) representedDefs.add(defOf[el.id]);
+    }
+
+    const seen = new Set<string>();
+    const roots: MemoElement[] = [];
+    for (const el of inBucket) {
+        if (el.isDefinition && representedDefs.has(el.id)) continue;
+        if (el.owner && idSet.has(el.owner)) continue;
+        const key = el.isDefinition ? el.id : (defOf[el.id] ?? el.id);
+        if (seen.has(key) || seen.has(el.id)) continue;
+        seen.add(key);
+        seen.add(el.id);
+        roots.push(el);
+    }
+
+    return roots.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
+}
+
+/** Build an expandable hierarchical Function Tree from a set of function elements (scales cleanly to 800+ functions). */
+export function buildFunctionTree(model: MemoModelDTO, functions: readonly MemoElement[]): ExploreFunctionTreeNode[] {
+    const fnSet = new Set(functions.map(f => f.id));
+    const childrenByParent = new Map<string, MemoElement[]>();
+    const alloc = allocationIndex(model);
+
+    for (const fn of functions) {
+        const parent = fn.parentAction && fnSet.has(fn.parentAction)
+            ? fn.parentAction
+            : (fn.owner && fnSet.has(fn.owner) ? fn.owner : undefined);
+        if (parent) {
+            const list = childrenByParent.get(parent) ?? [];
+            list.push(fn);
+            childrenByParent.set(parent, list);
+        }
+    }
+
+    const roots = functions
+        .filter(fn => {
+            const hasParentInSet = (fn.parentAction && fnSet.has(fn.parentAction))
+                || (fn.owner && fnSet.has(fn.owner));
+            return !hasParentInSet;
+        })
+        .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
+
+    const build = (el: MemoElement, seen: Set<string>): ExploreFunctionTreeNode => {
+        const nextSeen = new Set(seen);
+        nextSeen.add(el.id);
+        const targets = alloc.get(el.id) ?? [];
+        const targetEl = targets[0] ? model.elements[targets[0]] : undefined;
+        const kids = (childrenByParent.get(el.id) ?? [])
+            .filter(k => !nextSeen.has(k.id))
+            .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)))
+            .map(k => build(k, nextSeen));
+
+        return {
+            id: el.id,
+            name: displayNameOf(el),
+            shortId: el.displayId ?? el.shortId,
+            kindLabel: kindDisplayLabel(model, el.kind) || el.kind,
+            allocatedTo: targetEl ? displayNameOf(targetEl) : undefined,
+            children: kids,
+        };
+    };
+
+    return roots.map(r => build(r, new Set()));
+}
+
+/** Strictly partitioned Architecture buckets for a System (Level 2). */
+export function exploreSystemArchitecture(model: MemoModelDTO, systemId: string): ExploreSystemArchitecture {
+    const homed = elementsHomedInSystem(model, systemId);
+    const fns = homed.filter(el => classifyBucket(model, el) === 'functional');
+
+    return {
+        logical: topLevelOfBucket(model, homed, 'logical').map(el => toCardItem(model, el)),
+        functions: buildFunctionTree(model, fns),
+        functionCount: fns.length,
+        hardware: topLevelOfBucket(model, homed, 'hardware').map(el => toCardItem(model, el)),
+        softwareModules: topLevelOfBucket(model, homed, 'software-module').map(el => toCardItem(model, el)),
+        softwareRuntime: topLevelOfBucket(model, homed, 'software-runtime').map(el => toCardItem(model, el)),
+        uiElements: topLevelOfBucket(model, homed, 'ui').map(el => toCardItem(model, el)),
+        realization: topLevelOfBucket(model, homed, 'realization').map(el => toCardItem(model, el)),
+    };
+}
+
+// ─── Level 3+ (Subsystem / Component / HW / SW / Realization) Strict Children ─
+
+export interface ExploreChildrenSection {
+    heading: string;
+    items: ExploreCardItem[];
+}
+
+export function exploreDirectChildren(model: MemoModelDTO, nodeId: string): ExploreChildrenSection {
+    const el = model.elements[nodeId];
+    if (!el) return { heading: 'Children', items: [] };
+
+    const bucket = classifyBucket(model, el);
+    const tier = classifyTier(model, el);
+    const defId = drillTarget(model, nodeId) ?? nodeId;
+
+    if (bucket === 'sos') {
+        return { heading: 'Systems', items: exploreSoSSystems(model, nodeId) };
+    }
+
+    if (bucket === 'functional') {
+        const src = actionDrillSource(model, nodeId);
+        const kids = src ? operationalChildren(model, src) : [];
+        return { heading: 'Subfunctions', items: kids.map(k => toCardItem(model, k)) };
+    }
+
+    // Strict same-layer part containment ONLY (never mixes Logical with Software/Hardware/Runtime, never self-references)
+    const rawKids = childrenOf(model, nodeId)
+        .map(n => model.elements[n.id])
+        .filter((item): item is MemoElement =>
+            !!item
+            && !isSelfOrSelfUsage(model, item.id, nodeId, defId)
+            && sameLayerFamily(bucket, classifyBucket(model, item)),
+        );
+
+    const heading =
+        bucket === 'system' ? 'Subsystems'
+            : tier === 'subsystem' ? 'Components'
+                : bucket === 'hardware' ? 'Hardware assemblies & parts'
+                    : bucket === 'software-module' ? 'Software modules & units'
+                        : bucket === 'software-runtime' ? 'Runtime components'
+                            : bucket === 'realization' ? 'Running tasks & environments'
+                                : 'Sub-components';
+
+    return {
+        heading,
+        items: rawKids.map(item => toCardItem(model, item)),
+    };
+}
+
+// ─── Functions for a Node (Level 3+ or SoS) ──────────────────────────────────
+
+export function exploreFunctionsTreeForNode(model: MemoModelDTO, nodeId: string): { tree: ExploreFunctionTreeNode[]; totalCount: number } {
+    const el = model.elements[nodeId];
+    if (!el) return { tree: [], totalCount: 0 };
+
+    const bucket = classifyBucket(model, el);
+    const defId = drillTarget(model, nodeId) ?? nodeId;
+
+    if (bucket === 'sos' || bucket === 'system') {
+        const homed = elementsHomedInSystem(model, nodeId).filter(c => classifyBucket(model, c) === 'functional');
+        return { tree: buildFunctionTree(model, homed), totalCount: homed.length };
+    }
+
+    const subtree = new Set(definitionSubtree(model, defId));
+    subtree.add(nodeId);
+    subtree.add(defId);
+
+    const alloc = allocationIndex(model);
+    const found: MemoElement[] = [];
+    const seen = new Set<string>();
+    for (const [fnId, targets] of alloc.entries()) {
+        if (targets.some(t => subtree.has(t))) {
+            const fn = model.elements[fnId];
+            if (fn && !seen.has(fn.id)) {
+                seen.add(fn.id);
+                found.push(fn);
+            }
+        }
+    }
+
+    return { tree: buildFunctionTree(model, found), totalCount: found.length };
+}
+
+// ─── Interfaces for Any Node ─────────────────────────────────────────────────
+
+export function exploreInterfaces(model: MemoModelDTO, nodeId: string): ExploreInterfaceItem[] {
+    const el = model.elements[nodeId];
+    if (!el) return [];
+    const defId = drillTarget(model, nodeId) ?? nodeId;
+    const scopeIds = new Set<string>([nodeId, defId]);
+
+    const ports = Object.values(model.elements).filter(
+        candidate => (candidate.construct === 'port' || candidate.kind.toLowerCase().includes('port'))
+            && (candidate.owner === nodeId || candidate.owner === defId),
+    );
+    for (const p of ports) scopeIds.add(p.id);
+
+    const results: ExploreInterfaceItem[] = [];
+    const seenKeys = new Set<string>();
+
+    const reqsFor = (id: string): string[] => {
+        const ids = new Set<string>();
+        for (const rel of model.relationships) {
+            const other = rel.sourceId === id ? rel.targetId : rel.targetId === id ? rel.sourceId : null;
+            if (!other) continue;
+            const otherEl = model.elements[other];
+            if (otherEl && otherEl.kind.toLowerCase().includes('requirement')) ids.add(other);
+        }
+        return [...ids];
+    };
+
+    const interfaceRelTypes = new Set(['connectsTo', 'flowsTo', 'interface', 'bindsTo', 'connectedTo', 'exchanges', 'flow', 'logicalConnector']);
+    for (const rel of model.relationships) {
+        const isInterfaceRel = interfaceRelTypes.has(rel.type)
+            || rel.type.toLowerCase().includes('connect')
+            || rel.type.toLowerCase().includes('flow')
+            || rel.type.toLowerCase().includes('interface');
+        if (!isInterfaceRel) continue;
+
+        const fromHere = scopeIds.has(rel.sourceId);
+        const toHere = scopeIds.has(rel.targetId);
+        if (!fromHere && !toHere) continue;
+        if (fromHere && toHere) continue;
+
+        const localId = fromHere ? rel.sourceId : rel.targetId;
+        const peerId = fromHere ? rel.targetId : rel.sourceId;
+        const localEl = model.elements[localId];
+        const peerEl = model.elements[peerId];
+        if (!peerEl) continue;
+
+        const peerOwner = peerEl.owner && model.elements[peerEl.owner] && model.elements[peerEl.owner].construct === 'part'
+            ? model.elements[peerEl.owner]
+            : peerEl;
+
+        const key = `${localId}:${peerId}:${rel.type}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+
+        const flowLabel = rel.attributes?.itemType ?? rel.attributes?.label;
+        results.push({
+            id: rel.id || key,
+            name: localEl && localEl.id !== nodeId && localEl.id !== defId ? displayNameOf(localEl) : (flowLabel || `${displayNameOf(el)} ↔ ${displayNameOf(peerOwner)}`),
+            direction: fromHere ? 'out' : 'in',
+            portType: localEl?.attributes?.portType ?? localEl?.kind,
+            peerId: peerOwner.id,
+            peerName: displayNameOf(peerOwner),
+            flowItem: flowLabel || (rel.type !== 'connectsTo' ? rel.type : undefined),
+            relationType: rel.type,
+            requirementIds: [...new Set([...reqsFor(localId), ...reqsFor(peerId)])],
+        });
+    }
+
+    for (const port of ports) {
+        const portName = displayNameOf(port);
+        if (results.some(r => r.name === portName)) continue;
+        results.push({
+            id: port.id,
+            name: portName,
+            direction: port.attributes?.direction,
+            portType: kindDisplayLabel(model, port.kind) || port.kind,
+            relationType: 'port',
+            requirementIds: reqsFor(port.id),
+        });
+    }
+
+    return results.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ─── Diagrams Grouped by Viewpoint (uses `homeOfView` at SoS/System level) ──
+
+function viewKindLabel(diagram: DiagramDTO): ExploreViewItem['kindLabel'] {
+    const t = diagram.diagramType.toLowerCase();
+    if (t.includes('seq')) return 'Sequence';
+    if (t.includes('table') || t.includes('grid') || t.includes('bdd')) return 'Table';
+    if (t.includes('matrix') || t.includes('dsm')) return 'Matrix';
+    return 'Diagram';
+}
+
+export function exploreViews(model: MemoModelDTO, nodeId: string): ExploreViewItem[] {
+    const el = model.elements[nodeId];
+    if (!el) return [];
+    const bucket = classifyBucket(model, el);
+    const defId = drillTarget(model, nodeId) ?? nodeId;
+    const vpLabels = new Map((model.viewpoints ?? []).map(vp => [vp.id, vp.name || vp.id]));
+    const membership = model.workspaceMembership;
+
+    const matched: ExploreViewItem[] = [];
+
+    if ((bucket === 'sos' || bucket === 'system') && membership?.home) {
+        // Use canonical single-valued `homeOfView` so each System shows ITS OWN views and SoS shows SoS views
+        for (const diagram of model.diagrams ?? []) {
+            const viewHome = homeOfView(diagram, membership);
+            if (viewHome !== nodeId && viewHome !== defId) continue;
+            const vpId = diagram.viewpointId || '__model';
+            matched.push({
+                id: diagram.id,
+                name: diagram.name || diagram.id,
+                viewpointId: vpId,
+                viewpointLabel: vpLabels.get(vpId) ?? (vpId === '__model' ? 'General' : vpId),
+                diagramType: diagram.diagramType,
+                kindLabel: viewKindLabel(diagram),
+                elementCount: diagram.elementIds?.length ?? 0,
+            });
+        }
+    } else {
+        const subtree = new Set(definitionSubtree(model, defId));
+        subtree.add(nodeId);
+        subtree.add(defId);
+        for (const diagram of model.diagrams ?? []) {
+            const ids = diagram.elementIds ?? [];
+            if (!ids.some(id => subtree.has(id))) continue;
+            const vpId = diagram.viewpointId || '__model';
+            matched.push({
+                id: diagram.id,
+                name: diagram.name || diagram.id,
+                viewpointId: vpId,
+                viewpointLabel: vpLabels.get(vpId) ?? (vpId === '__model' ? 'General' : vpId),
+                diagramType: diagram.diagramType,
+                kindLabel: viewKindLabel(diagram),
+                elementCount: ids.length,
+            });
+        }
+    }
+
+    return matched.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function groupViewsByViewpoint(views: readonly ExploreViewItem[]): ExploreViewpointGroup[] {
+    const groups = new Map<string, ExploreViewpointGroup>();
+    for (const v of views) {
+        let g = groups.get(v.viewpointId);
+        if (!g) {
+            g = { viewpointId: v.viewpointId, viewpointLabel: v.viewpointLabel, views: [] };
+            groups.set(v.viewpointId, g);
+        }
+        g.views.push(v);
+    }
+    return [...groups.values()].sort((a, b) => a.viewpointLabel.localeCompare(b.viewpointLabel));
+}
+
+// ─── Assurance & Traces ──────────────────────────────────────────────────────
+
+export function exploreAssurance(
+    model: MemoModelDTO,
+    nodeId: string,
+    validation: ValidationResult | null,
+    dhfDocs: readonly DhfDoc[],
+): ExploreAssuranceSummary {
+    const el = model.elements[nodeId];
+    const bucket = el ? classifyBucket(model, el) : 'other';
+    const defId = drillTarget(model, nodeId) ?? nodeId;
+    const subtree = new Set(definitionSubtree(model, defId));
+    subtree.add(nodeId);
+    subtree.add(defId);
+
+    // At SoS/System level, scope by canonical home; at Node level, expand 2 hops across relationships
+    const scoped = new Set<string>(subtree);
+    if ((bucket === 'sos' || bucket === 'system') && model.workspaceMembership?.home) {
+        for (const [id, homeRoot] of Object.entries(model.workspaceMembership.home)) {
+            if (homeRoot === nodeId || homeRoot === defId) scoped.add(id);
+        }
+    } else {
+        const expand = () => {
+            const added: string[] = [];
+            for (const rel of model.relationships) {
+                if (scoped.has(rel.sourceId) && !scoped.has(rel.targetId)) added.push(rel.targetId);
+                if (scoped.has(rel.targetId) && !scoped.has(rel.sourceId)) added.push(rel.sourceId);
+            }
+            for (const id of added) scoped.add(id);
+        };
+        expand();
+        expand();
+    }
+
+    const hazards: MemoElement[] = [];
+    const riskControls: MemoElement[] = [];
+    const requirements: MemoElement[] = [];
+    const verifications: MemoElement[] = [];
+    const soupItems: MemoElement[] = [];
+
+    for (const id of scoped) {
+        const candidate = model.elements[id];
+        if (!candidate) continue;
+        const k = candidate.kind.toLowerCase();
+        if (k.includes('soup')) soupItems.push(candidate);
+        else if (k.includes('hazard') || k.includes('harm')) hazards.push(candidate);
+        else if (k.includes('riskcontrol') || k.includes('mitigation')) riskControls.push(candidate);
+        else if (k.includes('requirement') || k.includes('userneed') || k.includes('need')) requirements.push(candidate);
+        else if (k.includes('verification') || k.includes('validation') || k.includes('test')) verifications.push(candidate);
+    }
+
+    const relsByNode = new Map<string, MemoRelationship[]>();
+    for (const rel of model.relationships) {
+        relsByNode.set(rel.sourceId, [...(relsByNode.get(rel.sourceId) ?? []), rel]);
+        relsByNode.set(rel.targetId, [...(relsByNode.get(rel.targetId) ?? []), rel]);
+    }
+
+    const labelOf = (item: MemoElement) => item.displayId ? `${item.displayId} ${displayNameOf(item)}` : displayNameOf(item);
+    const traceRows: ExploreTraceRow[] = [];
+
+    for (const req of requirements.slice(0, 50)) {
+        const edges = relsByNode.get(req.id) ?? [];
+        let upstream: MemoElement | undefined;
+        let downstream: MemoElement | undefined;
+        for (const edge of edges) {
+            const otherId = edge.sourceId === req.id ? edge.targetId : edge.sourceId;
+            const other = model.elements[otherId];
+            if (!other) continue;
+            const ok = other.kind.toLowerCase();
+            if (!upstream && (ok.includes('need') || ok.includes('hazard') || ok.includes('riskcontrol'))) {
+                upstream = other;
+            }
+            if (!downstream && (ok.includes('verification') || ok.includes('validation') || ok.includes('test'))) {
+                downstream = other;
+            }
+        }
+        traceRows.push({
+            id: req.id,
+            needOrHazard: upstream ? { id: upstream.id, label: labelOf(upstream), kind: upstream.kind } : undefined,
+            requirement: { id: req.id, label: labelOf(req), kind: req.kind },
+            verification: downstream
+                ? { id: downstream.id, label: labelOf(downstream), kind: downstream.kind, status: downstream.attributes?.status }
+                : undefined,
+        });
+    }
+
+    const documents = dhfDocs.filter(doc =>
+        !doc.systemId || doc.systemId === nodeId || doc.systemId === defId,
+    );
+
+    const diagnostics = (validation?.violations ?? []).filter(v => !v.elementId || scoped.has(v.elementId));
+    const errorCount = diagnostics.filter(v => v.severity === 'error').length;
+    const warningCount = diagnostics.filter(v => v.severity === 'warning').length;
+
+    return {
+        traceRows,
+        hazards: hazards.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
+        riskControls: riskControls.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
+        requirements: requirements.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
+        verifications: verifications.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
+        soupItems: soupItems.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
+        documents,
+        violationCount: diagnostics.length,
+        errorCount,
+        warningCount,
+    };
+}
+
+// ─── Operational Layer (SoS / System level) ──────────────────────────────────
+
+export function exploreOperational(model: MemoModelDTO, scopeRoot: string | null): ExploreOperationalData {
+    const home = model.workspaceMembership?.home;
+    const inScope = (el: MemoElement) => {
+        if (!scopeRoot || !home) return true;
+        return home[el.id] === scopeRoot || !home[el.id];
+    };
+
+    const all = Object.values(model.elements).filter(inScope);
+    const workflows = all
+        .filter(el => conformsAny(el.kind, ['Workflow', 'ClinicalWorkflow', 'OperationalWorkflow'], model) || el.kind.toLowerCase().includes('workflow'))
+        .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
+
+    const useCases = all
+        .filter(el => conformsAny(el.kind, ['UseCase', 'ClinicalUseCase', 'OperationalUseCase'], model) || el.kind.toLowerCase().includes('usecase'))
+        .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
+
+    const scenarioElements = all
+        .filter(el => conformsAny(el.kind, ['OperativeScenario', 'Scenario'], model) || el.kind.toLowerCase().includes('scenario'))
+        .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
+
+    const toScenario = (sc: MemoElement): ExploreOperationalScenario => {
+        const lower = `${sc.name} ${sc.kind} ${sc.attributes?.category ?? ''} ${sc.attributes?.scenarioType ?? ''}`.toLowerCase();
+        const isException = lower.includes('exception') || lower.includes('loss') || lower.includes('fault')
+            || lower.includes('alarm') || lower.includes('error') || lower.includes('fail') || lower.includes('abort');
+        const childSteps = operationalChildren(model, sc.id);
+        const steps = childSteps.length > 0
+            ? childSteps.map((st, idx) => ({ id: st.id, index: idx + 1, name: displayNameOf(st) }))
+            : (sc.doc ?? '')
+                .split(/\r?\n/)
+                .map(l => l.trim())
+                .filter(l => /^\d+\./.test(l))
+                .map((l, idx) => ({ id: `${sc.id}-step-${idx}`, index: idx + 1, name: l.replace(/^\d+\.\s*/, '') }));
+
+        return {
+            id: sc.id,
+            name: displayNameOf(sc),
+            shortId: sc.displayId ?? sc.shortId,
+            doc: sc.doc ? firstSentence(sc.doc, '') : undefined,
+            tone: isException ? 'exception' : 'routine',
+            steps,
+        };
+    };
+
+    const allScenarios = scenarioElements.map(toScenario);
+    const primaryWorkflow = workflows[0];
+    const activityElements = primaryWorkflow
+        ? operationalChildren(model, primaryWorkflow.id)
+        : all.filter(el => conformsAny(el.kind, ['UserActivity', 'OperativeAction'], model) || el.kind.toLowerCase().includes('activity'));
+
+    const scenariosByActivity: Record<string, ExploreOperationalScenario[]> = {};
+    const activities: ExploreOperationalStep[] = activityElements.map((act, idx) => {
+        const childScenarios = operationalChildren(model, act.id)
+            .filter(c => scenarioElements.some(s => s.id === c.id))
+            .map(toScenario);
+        for (const rel of model.relationships) {
+            const otherId = rel.sourceId === act.id ? rel.targetId : rel.targetId === act.id ? rel.sourceId : null;
+            if (!otherId) continue;
+            const sc = allScenarios.find(s => s.id === otherId);
+            if (sc && !childScenarios.some(c => c.id === sc.id)) childScenarios.push(sc);
+        }
+        scenariosByActivity[act.id] = childScenarios;
+        return {
+            id: act.id,
+            index: idx + 1,
+            code: act.displayId ?? act.shortId ?? `1.${idx + 1}`,
+            name: displayNameOf(act),
+            doc: act.doc ? firstSentence(act.doc, '') : undefined,
+            kind: act.kind,
+            scenarioCount: childScenarios.length,
+        };
+    });
+
+    return { workflows, useCases, activities, scenariosByActivity, allScenarios };
+}
+
+/** Compact SoS → Systems → Logical Subsystems/Components hierarchy tree (strictly Logical, zero mixed layers). */
+export function buildFullHierarchyTree(model: MemoModelDTO, maxDepth = 4): ExploreHierarchyTreeNode[] {
+    const roots = exploreRoots(model);
+    const build = (id: string, depth: number, visited: Set<string>): ExploreHierarchyTreeNode | null => {
+        const el = model.elements[id];
+        if (!el || visited.has(id)) return null;
+        const nextVisited = new Set(visited);
+        nextVisited.add(id);
+        const defId = drillTarget(model, id);
+        if (defId) nextVisited.add(defId);
+
+        const bucket = classifyBucket(model, el);
+        const tier = classifyTier(model, el);
+        let childIds: string[] = [];
+        if (depth < maxDepth) {
+            if (bucket === 'sos') childIds = exploreSoSSystems(model, id).map(c => c.targetId);
+            else if (bucket === 'system') childIds = exploreSystemArchitecture(model, id).logical.map(c => c.targetId);
+            else childIds = exploreDirectChildren(model, id).items.map(c => c.targetId);
+        }
+
+        return {
+            id: el.id,
+            name: displayNameOf(el),
+            kindLabel: kindDisplayLabel(model, el.kind) || el.kind,
+            tier,
+            children: childIds
+                .map(cid => build(cid, depth + 1, nextVisited))
+                .filter((n): n is ExploreHierarchyTreeNode => n !== null),
+        };
+    };
+
+    return roots
+        .map(r => build(r.targetId, 0, new Set()))
+        .filter((n): n is ExploreHierarchyTreeNode => n !== null);
+}

@@ -31,6 +31,7 @@ export const NAV_SECTIONS: readonly { id: NavSectionId; label: string; icon: str
 /** The section every page belongs to. `welcome` is decided by the mode; see `sectionOf`. */
 export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     dashboard: 'guide',
+    explore: 'guide',
     dashboards: 'guide',
     'custom-dashboard': 'guide',
     guide: 'guide',
@@ -114,6 +115,7 @@ export interface NavEntry {
 
 /** What the drawer lists, in order within each section. */
 export const NAV_ENTRIES: readonly NavEntry[] = [
+    { id: 'explore', label: 'System Explorer', icon: '◈', section: 'guide', target: { view: { type: 'explore' } } },
     { id: 'dashboard', label: 'Dashboard', icon: '⌂', section: 'guide', target: { mode: 'dashboard' } },
     { id: 'guide', label: 'Guided Pathways', icon: '🧭', section: 'guide', target: { view: { type: 'guide' } }, feature: 'guide' },
 

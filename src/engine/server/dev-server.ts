@@ -15,7 +15,7 @@ import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { createHash, randomUUID } from 'node:crypto';
 import { isAbsolute, relative, resolve, extname } from 'node:path';
-import { existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync, createReadStream, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync, mkdirSync, createReadStream, statSync } from 'node:fs';
 import type {
     OntologyView, ServerMessage, ModelUpdateMessage, DiagramDTO, MemoModelDTO, RelationshipCreateRequest,
     RelationshipCreateResultMessage, RelationshipDeleteRequest, RelationshipDeleteResultMessage,
@@ -442,10 +442,43 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         return true;
     }
 
-    /** Serve captures referenced by project-relative ScreenCapture.imageUri. */
+    /** Recursively list image assets under project `assets/` and `model/assets/` for the UI asset picker. */
+    function listProjectImageAssets(): { url: string; name: string; folder: string }[] {
+        const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg', '.gif']);
+        const out: { url: string; name: string; folder: string }[] = [];
+        const seen = new Set<string>();
+        const walk = (dir: string, urlPrefix: string, folderPrefix: string) => {
+            if (!existsSync(dir)) return;
+            let entries: { name: string; isDirectory: () => boolean; isFile: () => boolean }[];
+            try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+            for (const entry of entries) {
+                if (entry.name.startsWith('.')) continue;
+                const full = resolve(dir, entry.name);
+                const relUrl = `${urlPrefix}/${entry.name}`;
+                if (entry.isDirectory()) {
+                    walk(full, relUrl, folderPrefix ? `${folderPrefix}/${entry.name}` : entry.name);
+                } else if (entry.isFile() && IMAGE_EXTS.has(extname(entry.name).toLowerCase())) {
+                    if (!seen.has(relUrl)) {
+                        seen.add(relUrl);
+                        out.push({ url: relUrl, name: entry.name, folder: folderPrefix || 'assets' });
+                    }
+                }
+            }
+        };
+        walk(resolve(options.projectRoot, 'assets'), '/assets', '');
+        walk(resolve(options.projectRoot, 'model/assets'), '/model/assets', 'model/assets');
+        return out.sort((a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name));
+    }
+
+    /** Serve captures referenced by project-relative ScreenCapture.imageUri, and list project image assets. */
     function serveProjectAsset(req: any, res: any): boolean {
         const requestUrl = req.url ?? '/';
         const pathname = requestUrl.split('?')[0];
+        if (pathname === '/api/project-assets') {
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+            res.end(JSON.stringify({ assets: listProjectImageAssets() }));
+            return true;
+        }
         if (!pathname.startsWith('/model/') && !pathname.startsWith('/assets/')) return false;
         const requested = resolveProjectAssetRequest(options.projectRoot, requestUrl);
         const owned = Boolean(requested) && existsSync(requested!) && statSync(requested!).isFile();

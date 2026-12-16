@@ -63,6 +63,33 @@ export function WorkbenchToolbar() {
 
             <div className="flex-1" />
 
+            <button
+                type="button"
+                data-testid="open-system-explorer"
+                onClick={() => {
+                    setActiveMode('dashboard');
+                    setActiveView({ type: 'explore' });
+                    navigate('/explore');
+                }}
+                title="Explore by System of Systems and Systems hierarchy"
+                style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '5px 11px',
+                    borderRadius: 8,
+                    border: '1px solid rgba(45,212,168,0.32)',
+                    background: 'rgba(45,212,168,0.12)',
+                    color: '#2DD4A8',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                }}
+            >
+                <span aria-hidden="true">◈</span>
+                <span>Explore</span>
+            </button>
+
             {isFeatureEnabled('guide') && (
                 // An icon, the sidebar's compass for Guided Pathways: one click to the method map while the sidebar is shut.
                 <button

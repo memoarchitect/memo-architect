@@ -55,7 +55,7 @@ export function useNavigation() {
 
     function openMode(modeId: NavModeId) {
         if (modeId === activeNavMode && EXPLORER_MODES.includes(modeId)) { toggleSidebar(); return; }
-        if (EXPLORER_MODES.includes(modeId) && sidebarCollapsed) toggleSidebar();
+        if (EXPLORER_MODES.includes(modeId) && modeId !== 'diagram' && sidebarCollapsed) toggleSidebar();
         setActiveMode(modeId);
         switch (modeId) {
             case 'dashboard': show({ type: 'dashboard' }); break;

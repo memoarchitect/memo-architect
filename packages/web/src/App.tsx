@@ -6,8 +6,9 @@ import { isPermalinkPath, isRouteOwnedPath, pathToView, slug, staticViewPaths, v
 import { elementUrl } from './router';
 import { isFeatureEnabled } from './config/feature-flags';
 import { connectWebSocket, loadEmbeddedData } from './store/ws-client';
-import { WorkbenchToolbar } from './components/WorkbenchToolbar';
-import { AppSidebar } from './components/AppSidebar';
+import { UnifiedTopBar } from './components/UnifiedTopBar';
+import { ExploreLandingPage } from './views/ExploreLandingPage';
+import { SymmetricExplorePage } from './views/SymmetricExplorePage';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { UnifiedPropertiesPanel } from './components/UnifiedPropertiesPanel';
 import { BulkEditPanel } from './components/BulkEditPanel';
@@ -58,7 +59,7 @@ const SettingsPage = lazy(() => import('./views/SettingsPage').then(m => ({ defa
 const SoupPage = lazy(() => import('./views/SoupPage').then(m => ({ default: m.SoupPage })));
 const ReleasesPage = lazy(() => import('./views/Releases').then(m => ({ default: m.Releases })));
 
-function UnifiedCanvas() {
+function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: { treeOutlineOpen?: boolean; onToggleTreeOutline?: () => void }) {
     const activeView = useModelStore(s => s.activeView);
     const model = useModelStore(s => s.model);
     const activeMode = useModelStore(s => s.activeMode);
@@ -86,6 +87,19 @@ function UnifiedCanvas() {
             }
         }
     }, [activeView, activeMode, model, selectedDiagramId, selectDiagram, setActiveMode, setExplorerTab]);
+
+    const setActiveView = useModelStore(s => s.setActiveView);
+    const navigate = useNavigate();
+
+    const openExploreNode = (nodeId: string) => {
+        setActiveView({ type: 'explore', nodeId });
+        navigate(`/explore?node=${encodeURIComponent(nodeId)}`);
+    };
+
+    const renderExplore = (nodeId?: string) => {
+        if (!nodeId) return <ExploreLandingPage onExploreChildren={openExploreNode} />;
+        return <SymmetricExplorePage nodeId={nodeId} />;
+    };
 
     const renderView = () => {
         switch (activeView.type) {
@@ -122,6 +136,8 @@ function UnifiedCanvas() {
                 return <ElementDetailView />;
             case 'dashboard':
                 return <Dashboard />;
+            case 'explore':
+                return renderExplore(activeView.nodeId);
             case 'dashboards':
                 return isFeatureEnabled('custom-dashboards') ? <DashboardList /> : <Dashboard />;
             case 'custom-dashboard':
@@ -162,9 +178,11 @@ function UnifiedCanvas() {
         }
     };
 
-    if (activeView.type === 'welcome' || activeView.type === 'dashboard') {
-        // Dashboard and Welcome render without Suspense (they're fast)
+    if (activeView.type === 'welcome' || activeView.type === 'dashboard' || activeView.type === 'explore') {
         if (activeView.type === 'welcome') return <WelcomeCanvas />;
+        if (activeView.type === 'explore') {
+            return renderExplore(activeView.nodeId);
+        }
     }
 
     return (
@@ -358,18 +376,36 @@ export function App() {
         'statistics', 'review-dashboard', 'import', 'soup',
     ]);
 
-    const showExplorer = !standalonePages.has(activeView.type)
-        && activeView.type !== 'dsm'
-        && activeView.type !== 'traceability'
-        && activeView.type !== 'interfaces'
-        && activeView.type !== 'dashboard'
-        && activeView.type !== 'dashboards'
-        && activeView.type !== 'ai'
-        && activeView.type !== 'ask'
-        && activeView.type !== 'sysml-generator'
-        && activeView.type !== 'ai-pending'
-        && activeView.type !== 'analysis'
-        && activeView.type !== 'ui-screens';
+    const [problemsOpen, setProblemsOpen] = useState(false);
+    const [treeOutlineOpen, setTreeOutlineOpen] = useState(false);
+
+    const toggleTreeOutline = () => {
+        setTreeOutlineOpen(prev => {
+            const next = !prev;
+            if (next) useModelStore.getState().setExplorerTab('model');
+            return next;
+        });
+    };
+
+    const isArchitectureHome = (activeView.type === 'explore' || activeView.type === 'dashboard')
+        && !isCatalogRoute
+        && location.pathname !== '/viewpoints';
+
+    const showExplorer = isArchitectureHome
+        ? treeOutlineOpen
+        : !standalonePages.has(activeView.type)
+            && activeView.type !== 'dsm'
+            && activeView.type !== 'traceability'
+            && activeView.type !== 'interfaces'
+            && activeView.type !== 'dashboard'
+            && activeView.type !== 'explore'
+            && activeView.type !== 'dashboards'
+            && activeView.type !== 'ai'
+            && activeView.type !== 'ask'
+            && activeView.type !== 'sysml-generator'
+            && activeView.type !== 'ai-pending'
+            && activeView.type !== 'analysis'
+            && activeView.type !== 'ui-screens';
 
     useEffect(() => {
         if (!loadEmbeddedData()) {
@@ -382,8 +418,8 @@ export function App() {
     // Connection state
     if (!connected) {
         return (
-            <div className="flex flex-col h-screen" style={{ background: WELCOME_GRADIENT, color: '#1a1a1a' }}>
-                <WorkbenchToolbar />
+            <div className="flex flex-col h-screen" style={{ background: '#F8FAFB', color: '#0F172A' }}>
+                <UnifiedTopBar problemsOpen={false} onToggleProblems={() => {}} />
                 <div className="flex-1 flex items-center justify-center">
                     <div className="text-center max-w-md">
                         <img src="/logo.png" alt="MEMO Logo" style={{ width: '360px', maxWidth: '80vw', display: 'block', margin: '0 auto -20px auto', opacity: 0.45, filter: 'grayscale(1)' }} className="animate-pulse" />
@@ -418,8 +454,8 @@ export function App() {
     // Waiting for model
     if (!model) {
         return (
-            <div className="flex flex-col h-screen" style={{ background: WELCOME_GRADIENT, color: '#1a1a1a' }}>
-                <WorkbenchToolbar />
+            <div className="flex flex-col h-screen" style={{ background: '#F8FAFB', color: '#0F172A' }}>
+                <UnifiedTopBar problemsOpen={false} onToggleProblems={() => {}} />
                 <div className="flex-1 flex items-center justify-center">
                     <div className="text-center">
                         <img src="/logo.png" alt="MEMO Logo" style={{ width: '360px', maxWidth: '80vw', display: 'block', margin: '0 auto -20px auto', opacity: 0.45, filter: 'grayscale(1)' }} className="animate-pulse" />
@@ -434,8 +470,8 @@ export function App() {
     // Empty model
     if (elementCount === 0) {
         return (
-            <div className="flex flex-col h-screen" style={{ background: WELCOME_GRADIENT, color: '#1a1a1a' }}>
-                <WorkbenchToolbar />
+            <div className="flex flex-col h-screen" style={{ background: '#F8FAFB', color: '#0F172A' }}>
+                <UnifiedTopBar problemsOpen={false} onToggleProblems={() => {}} />
                 <div className="flex-1 flex items-center justify-center">
                     <div className="text-center max-w-lg" style={{ lineHeight: '1.7' }}>
                         <img src="/logo.png" alt="MEMO Logo" style={{ width: '380px', maxWidth: '80vw', display: 'block', margin: '0 auto -20px auto', opacity: 0.35, filter: 'grayscale(1)' }} />
@@ -468,23 +504,24 @@ export function App() {
         );
     }
 
-    // ─── Unified Workbench Layout ────────────────────────────────────────────
+    const isPureExplorePage = (
+        activeView.type === 'dashboard'
+        || activeView.type === 'explore'
+    ) && !isCatalogRoute && location.pathname !== '/viewpoints';
+
+    // ─── Unified Calm Shell Layout ─────────────────────────────────────────
     return (
-        <div className="flex flex-col h-screen overflow-hidden" style={{ background: '#F7F7F5', color: '#1a1a1a' }}>
+        <div className="flex flex-col h-screen overflow-hidden" style={{ background: isPureExplorePage ? '#FFFFFF' : '#F8FAFB', color: '#0F172A' }}>
             {/* Sync URL → store on load / navigation */}
             <UrlNavigationSync />
             <ScopeUrlSync />
 
-            {/* Toolbar */}
-            <WorkbenchToolbar />
+            {/* Pure landing & systems-grid pages own their own minimalist header; other pages use UnifiedTopBar */}
+            {!isPureExplorePage && <UnifiedTopBar problemsOpen={problemsOpen} onToggleProblems={() => setProblemsOpen(v => !v)} />}
 
-            {/* Main 3-panel layout */}
-            {/* relative: the menu opened over the page sits in this row, so its ☰ is where the strip's is */}
+            {/* Main 3-panel layout (left Tree Outline & right Properties Inspector are opt-in) */}
             <div className="flex flex-1 overflow-hidden relative">
-                {/* Far left: the navigation, every page and the method's layers */}
-                {/* A collapsed explorer is still a panel: collapsing it never opens the menu. */}
-                <AppSidebar overPanel={showExplorer} />
-                {/* Left: Explorer — hidden for modes with their own internal explorer */}
+                {/* Left: Explorer — shown for viewpoints/catalog/scenarios or when toggled via Tree Outline */}
                 {showExplorer && (
                     <ErrorBoundary label="The Explorer" resetKey={resetKey}>
                         <ExplorerPanel />
@@ -493,8 +530,7 @@ export function App() {
 
                 {/* Center: route-aware canvas */}
                 <div className="flex-1 flex flex-col" style={{ minWidth: 0 }}>
-                    {/* The page's name heads the page only: the menu strip and a side panel run from the top bar down. */}
-                    <Breadcrumb />
+                    {!isArchitectureHome && location.pathname !== '/viewpoints' && <Breadcrumb />}
                     <DiagramReturnBar />
                     <ErrorBoundary label="This view" resetKey={resetKey}>
                     <Routes>
@@ -510,16 +546,16 @@ export function App() {
                             Paths come from view-routes.ts, the single table
                             that also drives the store → URL direction. */}
                         {staticViewPaths().map(path => (
-                            <Route key={path} path={path} element={<UnifiedCanvas />} />
+                            <Route key={path} path={path} element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
                         ))}
-                        <Route path="/soup/:tab" element={<UnifiedCanvas />} />
-                        <Route path="/settings/:section" element={<UnifiedCanvas />} />
-                        <Route path="/ontology/:packageName" element={<UnifiedCanvas />} />
-                        <Route path="/ontology/:packageName/:layerId" element={<UnifiedCanvas />} />
-                        <Route path="/documents/:docId" element={<UnifiedCanvas />} />
-                        <Route path="/dashboards/:dashboardId" element={<UnifiedCanvas />} />
+                        <Route path="/soup/:tab" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                        <Route path="/settings/:section" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                        <Route path="/ontology/:packageName" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                        <Route path="/ontology/:packageName/:layerId" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                        <Route path="/documents/:docId" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                        <Route path="/dashboards/:dashboardId" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
                         {/* Default: existing state-driven canvas */}
-                        <Route path="*" element={<UnifiedCanvas />} />
+                        <Route path="*" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
                     </Routes>
                     </ErrorBoundary>
                 </div>
@@ -551,8 +587,8 @@ export function App() {
                 {/* Right edge: the method beside the work, when opened from the toolbar */}
             </div>
 
-            {/* Bottom panel: Problems + Completeness (unified, collapsible) */}
-            <GapBar />
+            {/* Bottom panel: Problems + Completeness (toggled cleanly from the top bar Health Pill) */}
+            {problemsOpen && <GapBar />}
 
             {/* Command palette (Cmd+K) */}
             <CommandPalette />
@@ -610,6 +646,7 @@ function ElementPermalinkRoute() {
 function DiagramReturnBar() {
     const target = useModelStore(s => s.diagramReturn);
     const activeView = useModelStore(s => s.activeView);
+    const setActiveView = useModelStore(s => s.setActiveView);
     const navigate = useNavigate();
     if (!target || activeView.type !== 'diagram' || activeView.diagramId !== target.diagramId) return null;
     return <div role="navigation" aria-label="Return" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 16px', background: '#F4F1FB', borderBottom: '1px solid #E5E0F2', fontSize: 13 }}>
@@ -679,6 +716,7 @@ function ScopeUrlSync() {
     const workspace = useModelStore(s => s.workspace);
     const setWorkspace = useModelStore(s => s.setWorkspace);
     const modelLoaded = useModelStore(s => s.model !== null);
+    const setActiveView = useModelStore(s => s.setActiveView);
     const navigate = useNavigate();
     const location = useLocation();
     const navigationType = useNavigationType();
