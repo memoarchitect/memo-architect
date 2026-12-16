@@ -64,6 +64,15 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('the sidebar', () => {
+    it('lists SOUP under Software in Views, folded, and opens its own page', async () => {
+        await render();
+        expect(buttons('SOUP')).toHaveLength(0);
+        await click('Software');
+        await click('SOUP');
+        expect(useModelStore.getState().activeView).toEqual({ type: 'soup' });
+        expect(location()).toContain('/soup');
+    });
+
     it('always starts as the strip: whether the menu is open is not saved', async () => {
         await render({ open: false });
         expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();
@@ -114,7 +123,7 @@ describe('the sidebar', () => {
 
     it('nests the method layers, by axis, under Guided Pathways, and lists the domains in the Model Explorer', async () => {
         await render();
-        expect(groups().slice(0, 4)).toEqual(['Architecture', 'Assurance', 'Views', 'Model Explorer']);
+        expect(groups().slice(0, 5)).toEqual(['Architecture', 'Assurance', 'Views', 'Software', 'Model Explorer']);
         const nested = [...sidebar().querySelectorAll('.sb-nested > section')].map(section => section.getAttribute('aria-label'));
         expect(nested).toEqual(['Architecture', 'Assurance']);
         expect(buttons('Functional')).toHaveLength(1);
@@ -189,6 +198,7 @@ describe('the sidebar', () => {
 
     it('reaches every page the navigation lists that is switched on', async () => {
         await render();
+        await click('Software');
         const labels = [...sidebar().querySelectorAll('button')].map(button => button.textContent ?? '');
         const reachable = (label: string) => labels.some(text => text.includes(label));
         const missing = NAV_ENTRIES.filter(entry => !entry.feature || entry.feature === 'guide' || entry.feature === 'custom-dashboards' || entry.feature === 'ai-tools')

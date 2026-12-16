@@ -7,7 +7,10 @@
 
 import type { DashboardScope } from '@engine/browser';
 import { SCOPE_LABEL } from '../dashboard/dashboards';
-import { sameQuery, type InterfacesQuery, type SavedInterfaces } from '../lib/interfaces-page';
+import { listsBySystem, systemSections, type SystemSection } from '../lib/system-sections';
+import { useModelStore } from '../store/model-store';
+import { SystemSectionRow } from './SystemSectionRow';
+import { interfaceHome, sameQuery, type InterfacesQuery, type SavedInterfaces } from '../lib/interfaces-page';
 import { useMemo, useState } from 'react';
 import { ExplorerTreeRow } from './ExplorerTreeRow';
 import { ExplorerFolderRow } from './ExplorerFolderRow';
@@ -15,7 +18,7 @@ import { ExplorerShell, NewButton } from './ExplorerShell';
 import { usePlaceName } from '../navigation/place-name';
 import { COLOR, FONT } from '../styles/tokens';
 
-type Section = { key: string; label: string; items: SavedInterfaces[] };
+type Section = { key: string; label: string; items: SavedInterfaces[]; system?: SystemSection<SavedInterfaces> };
 
 const keyOf = (page: SavedInterfaces) => (page.source === 'document' ? `doc:${page.doc.id}` : `dash:${page.dashboard.id}`);
 const titleOf = (page: SavedInterfaces) => (page.source === 'document' ? page.doc.title : page.dashboard.title);
@@ -34,17 +37,27 @@ export function InterfacesPanel({ saved, selected, selectedDoc, onSelect, onNew 
     const [folded, setFolded] = useState<Set<string>>(new Set());
     const [filter, setFilter] = useState('');
 
+    const membership = useModelStore(s => s.model?.workspaceMembership);
     const sections = useMemo<Section[]>(() => {
         const needle = filter.trim().toLowerCase();
         const shown = needle ? saved.filter(page => `${titleOf(page)} ${idOf(page)}`.toLowerCase().includes(needle)) : saved;
         const documents = shown.filter(page => page.source === 'document').sort((x, y) => idOf(x).localeCompare(idOf(y)));
         const older = (scope: DashboardScope) => shown.filter(page => page.source === 'dashboard' && page.dashboard.scope === scope);
+        const kept: Section[] = listsBySystem(membership)
+            ? systemSections(documents, page => interfaceHome(page, membership), membership).map(system => ({ key: system.key, label: system.label, items: system.items, system }))
+            : [{ key: 'documents', label: 'Interface documents', items: documents }];
         return [
-            { key: 'documents', label: 'Interface documents', items: documents },
+            ...kept,
             { key: 'shared', label: `Older pages · ${SCOPE_LABEL.shared}`, items: older('shared') },
             { key: 'user', label: `Older pages · ${SCOPE_LABEL.user}`, items: older('user') },
         ].filter(section => section.items.length > 0);
-    }, [saved, filter]);
+    }, [saved, filter, membership]);
+
+    const toggle = (key: string) => setFolded(current => {
+        const next = new Set(current);
+        if (!next.delete(key)) next.add(key);
+        return next;
+    });
 
     const isSelected = (page: SavedInterfaces) =>
         page.source === 'document' ? page.doc.id === selectedDoc : !selectedDoc && sameQuery(page.query, selected);
@@ -76,19 +89,19 @@ export function InterfacesPanel({ saved, selected, selectedDoc, onSelect, onNew 
                 )}
                 {sections.map(section => (
                     <div key={section.key}>
-                        <ExplorerFolderRow
-                            id={`interfaces:${section.key}`}
-                            heading
-                            label={section.label}
-                            count={section.items.length}
-                            countColor={COLOR.muted}
-                            expanded={!folded.has(section.key)}
-                            onToggle={() => setFolded(current => {
-                                const next = new Set(current);
-                                if (!next.delete(section.key)) next.add(section.key);
-                                return next;
-                            })}
-                        />
+                        {section.system ? (
+                            <SystemSectionRow section={section.system} id={`interfaces:${section.key}`} expanded={!folded.has(section.key)} onToggle={() => toggle(section.key)} />
+                        ) : (
+                            <ExplorerFolderRow
+                                id={`interfaces:${section.key}`}
+                                heading
+                                label={section.label}
+                                count={section.items.length}
+                                countColor={COLOR.muted}
+                                expanded={!folded.has(section.key)}
+                                onToggle={() => toggle(section.key)}
+                            />
+                        )}
                         {!folded.has(section.key) && section.items.map(page => (
                             <ExplorerTreeRow
                                 key={keyOf(page)}

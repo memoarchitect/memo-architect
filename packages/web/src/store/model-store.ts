@@ -181,7 +181,8 @@ export type ActiveView =
     | { type: 'ui-screens' }
     | { type: 'rules' }                // the rules the project is checked against, and the means to change them
     | { type: 'change' }               // projects and their impact (placeholder until A10)
-    | { type: 'releases' }             // release records (placeholder until A11)
+    | { type: 'releases' }             // the design history of each release
+    | { type: 'soup'; tab?: 'library' | 'system'; system?: string; item?: string; section?: 'by-soup' | 'by-requirement' | 'dhf' }   // SOUP library and SOUP in one system's release
     | { type: 'settings'; section?: string }  // the choices about how Architect shows the model; `section` is the tab
     | { type: 'welcome' };
 
@@ -252,6 +253,10 @@ export interface DhfSettings {
     compactMode: boolean;     // Tighter line spacing & smaller headings
     headerTemplate: string;   // Markdown template for page header ({{title}}, {{id}}, etc.)
     footerTemplate: string;   // Markdown template for page footer
+    fontFamily?: string;      // Body & heading font family (default: Arial)
+    tableHeaderFill?: string; // Table header shading hex color (default: #C8C8C8)
+    confidentialityNotice?: string; // Left footer confidentiality notice
+    uncontrolledNotice?: string;    // Right footer uncontrolled-when-printed notice
     // Numbering
     documentNumberingPrefix: string; // e.g. "DOC" → "DOC-RMP-001"
 }
@@ -324,7 +329,8 @@ export interface ModelState {
     activeView: ActiveView;
     explorerTab: ExplorerTab;
     /** How the Model explorer groups its rows (plan A6). */
-    explorerMode: ExplorerMode;
+    /** The grouping the person picked; null until they do, when the model decides (store/explorer-mode.ts). */
+    explorerMode: ExplorerMode | null;
     setExplorerMode: (mode: ExplorerMode) => void;
     /** Transient canvas port selection; never serialized into a diagram layout. */
     canvasPortSelection: string | null;
@@ -591,6 +597,11 @@ export interface ModelState {
      */
     workspace: string | null;
     /** The server's copy arrived (on connect, or after a save). */
+    /** The attributes the SOUP page's master list has a column for, as the project names them; null is the default. */
+    soupColumns: readonly string[] | null;
+    /** The system a shared table is filtered by, kept from table to table in this visit; null shows every row (lib/system-filter.ts). */
+    tableSystem: string | null;
+    setTableSystem: (system: string | null) => void;
     applyUserPreferences: (preferences: UserPreferencesDTO, projectDefaults?: UserPreferencesDTO) => void;
     /** The method step this person last opened, by its qualified name, or null: where they continue. */
     lastStep: string | null;
@@ -815,7 +826,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     activeMode: restoredActiveView.type === 'diagram' ? 'diagram' : 'catalog' as AppMode,
     activeView: restoredActiveView,
     explorerTab: 'model' as ExplorerTab,
-    explorerMode: 'layer' as ExplorerMode,
+    explorerMode: null as ExplorerMode | null,
     canvasPortSelection: null,
     selectedElementId: null,
     selectedRelationshipId: null,
@@ -957,6 +968,9 @@ export const useModelStore = create<ModelState>((set, get) => ({
     favorites: [],
     recentViews: [],
     preferencesLoaded: false,
+    soupColumns: null,
+    tableSystem: null,
+    setTableSystem: (tableSystem) => set({ tableSystem }),
     toggleFavorite: (favorite) => {
         const favorites = get().favorites;
         set({
@@ -980,6 +994,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
             foldedSections: preferences.foldedSections ?? [],
             hiddenSections: preferences.hiddenSections ?? [],
             sectionOrder: preferences.sectionOrder ?? [],
+            soupColumns: (projectDefaults ?? preferences).soupColumns ?? state.soupColumns,
             preferencesLoaded: true,
             ...savedElements(get().model, {
                 workspace: preferences.workspace ?? null, lastStep: preferences.lastStep ?? null,

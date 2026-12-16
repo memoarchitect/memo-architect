@@ -20,6 +20,7 @@ import { RestartRequiredBanner } from './components/RestartRequiredBanner';
 import { EditConflictNotice } from './components/EditConflictNotice';
 import { StaleSceneNotice } from './components/StaleSceneNotice';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { matrixViewOf } from './lib/matrix-views';
 import { CatalogHomePage } from './views/CatalogHomePage';
 import { DiagramHomePage } from './views/DiagramHomePage';
 import { ElementCollectionPage } from './views/ElementCollectionPage';
@@ -54,6 +55,7 @@ const VariabilityPage = lazy(() => import('./views/Variability').then(m => ({ de
 const SuspectLinksPage = lazy(() => import('./views/SuspectLinksPage').then(m => ({ default: m.SuspectLinksPage })));
 const ChangePage = lazy(() => import('./views/Change').then(m => ({ default: m.Change })));
 const SettingsPage = lazy(() => import('./views/SettingsPage').then(m => ({ default: m.SettingsPage })));
+const SoupPage = lazy(() => import('./views/SoupPage').then(m => ({ default: m.SoupPage })));
 const ReleasesPage = lazy(() => import('./views/Releases').then(m => ({ default: m.Releases })));
 
 function UnifiedCanvas() {
@@ -150,6 +152,8 @@ function UnifiedCanvas() {
                 return <ChangePage />;
             case 'releases':
                 return <ReleasesPage />;
+            case 'soup':
+                return <SoupPage tab={activeView.tab} initialSystem={activeView.system} initialItem={activeView.item} initialSection={activeView.section} />;
             case 'settings':
                 return <SettingsPage />;
             case 'welcome':
@@ -351,7 +355,7 @@ export function App() {
     // previous page left open (Viewpoints, say) would sit next to Settings and mean nothing there.
     const standalonePages: ReadonlySet<string> = new Set([
         'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'model-diff',
-        'statistics', 'review-dashboard', 'import',
+        'statistics', 'review-dashboard', 'import', 'soup',
     ]);
 
     const showExplorer = !standalonePages.has(activeView.type)
@@ -508,6 +512,7 @@ export function App() {
                         {staticViewPaths().map(path => (
                             <Route key={path} path={path} element={<UnifiedCanvas />} />
                         ))}
+                        <Route path="/soup/:tab" element={<UnifiedCanvas />} />
                         <Route path="/settings/:section" element={<UnifiedCanvas />} />
                         <Route path="/ontology/:packageName" element={<UnifiedCanvas />} />
                         <Route path="/ontology/:packageName/:layerId" element={<UnifiedCanvas />} />
@@ -623,6 +628,7 @@ function DiagramReturnBar() {
 
 function DiagramPermalinkRoute() {
     const { diagramId = '' } = useParams<{ diagramType: string; diagramId: string }>();
+    const navigate = useNavigate();
     const model = useModelStore(s => s.model);
     const selectDiagram = useModelStore(s => s.selectDiagram);
     const setActiveView = useModelStore(s => s.setActiveView);
@@ -633,11 +639,16 @@ function DiagramPermalinkRoute() {
                 || d.id.toLowerCase() === diagramId.toLowerCase()
                 || d.shortId?.toLowerCase() === diagramId.toLowerCase()
         );
-        if (diagram) {
-            selectDiagram(diagram.id);
-            setActiveView({ type: 'diagram', diagramId: diagram.id });
+        if (!diagram) return;
+        const matrix = matrixViewOf(diagram);
+        if (matrix) {
+            setActiveView(matrix);
+            navigate(viewToPath(matrix) ?? `/${matrix.type}`, { replace: true });
+            return;
         }
-    }, [diagramId, model, selectDiagram, setActiveView]);
+        selectDiagram(diagram.id);
+        setActiveView({ type: 'diagram', diagramId: diagram.id });
+    }, [diagramId, model, navigate, selectDiagram, setActiveView]);
 
     // The canvas alone would drop the editor chrome the same diagram has when
     // it is opened from the store — the Visual / Split / Text switcher, the

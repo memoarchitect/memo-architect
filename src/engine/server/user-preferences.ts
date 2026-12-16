@@ -38,13 +38,15 @@ const SETTING_KEYS = ['role', 'workspace', 'explorerSplit', 'features', 'feature
 
 /**
  * The team's defaults: the `preferences:` block of memo.package.yaml (role,
- * workspace, explorerSplit, features, featuresOff, packageFolders, memoTemplates). Shared and committed.
+ * workspace, explorerSplit, features, featuresOff, packageFolders, memoTemplates), and `soupColumns`, the
+ * attributes the SOUP list has a column for, which no person overrides. Shared and committed.
  */
 export function loadProjectPreferences(projectRoot: string): UserPreferencesDTO {
     const block = readYamlMap(resolve(projectRoot, PROJECT_PREFERENCES_FILE))?.preferences;
     if (!block || typeof block !== 'object' || Array.isArray(block)) return {};
     const raw = block as Record<string, unknown>;
-    return clean(Object.fromEntries(SETTING_KEYS.map(key => [key, raw[key]])));
+    const soupColumns = Array.isArray(raw.soupColumns) ? raw.soupColumns.filter((name): name is string => typeof name === 'string' && name.trim() !== '') : [];
+    return { ...clean(Object.fromEntries(SETTING_KEYS.map(key => [key, raw[key]]))), ...(soupColumns.length > 0 ? { soupColumns } : {}) };
 }
 
 /**

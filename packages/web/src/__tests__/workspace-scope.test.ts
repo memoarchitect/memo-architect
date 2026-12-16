@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MemoElement, MemoModelDTO, MemoRelationship, WorkspaceMembershipDTO } from '@engine/browser';
+import type { DiagramDTO, MemoElement, MemoModelDTO, MemoRelationship, WorkspaceMembershipDTO } from '@engine/browser';
 import { explorerTaxonomy } from '../components/ExplorerPanel';
 import { guideWorkspaceName, idsInWorkspace, scopeModel, validationForWorkspace, workspaceOptions } from '../lib/workspace-scope';
 
@@ -114,5 +114,34 @@ describe('explorerTaxonomy', () => {
             pkg('ontology', [{ id: 'methodology', kinds: [{ name: 'ModelMethodBinding', group: 'methodology' }] }]),
         ]);
         expect(taxonomy.byKind.get('ModelMethodBinding')).toEqual({ domain: 'methodology', group: 'methodology' });
+    });
+});
+
+describe('which views a workspace lists', () => {
+    const view = (id: string, elementIds: string[]) => ({ id, name: id, diagramType: 'general', viewpointId: 'vp', elementIds }) as unknown as DiagramDTO;
+    const homes = { Pump: 'Pump', pumpPart: 'Pump', cable: 'Lab', Gen: 'Gen', genPart: 'Gen', Lab: 'Lab', labUc: 'Lab' };
+    const withViews = (home?: Record<string, string>): MemoModelDTO => ({
+        ...model, workspaceMembership: { ...membership, home },
+        diagrams: [view('pump', ['pumpPart', 'cable']), view('gen', ['genPart', 'cable']), view('both', ['pumpPart', 'genPart']),
+            view('lab', ['labUc']), view('empty', []), view('loose', ['stray'])],
+    });
+    const listed = (workspace: string | null, home: Record<string, string> | undefined = homes) =>
+        scopeModel(withViews(home), workspace).diagrams!.map(d => d.id);
+
+    it('lists its own views, the shared ones that show it, and one just made', () => {
+        expect(listed('Pump')).toEqual(['pump', 'both', 'empty']);
+        expect(listed('Gen')).toEqual(['gen', 'both', 'empty']);
+    });
+
+    it('lists the system of systems\' own views, and those that show nothing of any system', () => {
+        expect(listed('Lab')).toEqual(['both', 'lab', 'empty', 'loose']);
+    });
+
+    it('lists every view for the whole model', () => {
+        expect(listed(null)).toHaveLength(6);
+    });
+
+    it('goes by what the workspace holds when the server sent no homes', () => {
+        expect(scopeModel(withViews(undefined), 'Pump').diagrams!.map(d => d.id)).toEqual(['pump', 'gen', 'both', 'empty']);
     });
 });

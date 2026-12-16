@@ -70,7 +70,8 @@ export interface LintReport {
 const REQUIRED_FRONTMATTER = ['id', 'title', 'standard', 'clauses', 'required_for'] as const;
 
 /** Fields `getField()` resolves without consulting an element's attribute map. */
-const BUILT_IN_FIELDS = new Set(['name', 'id', 'kind', 'layer', 'doc', 'description']);
+// `status` is declared once for every metaclass (MemoElement), above the kinds the registry holds.
+const BUILT_IN_FIELDS = new Set(['name', 'id', 'kind', 'layer', 'doc', 'description', 'status']);
 
 const QUERY_BLOCK_RE = /```memo-query\r?\n([\s\S]*?)```/g;
 const STANDARDS_BLOCK_RE = /```memo-standards\r?\n([\s\S]*?)```/g;
@@ -167,7 +168,8 @@ function lintFrontmatter(
         const value = frontmatter[key];
         const missing = value === undefined || value === null
             || (typeof value === 'string' && value.trim() === '')
-            || (Array.isArray(value) && value.length === 0);
+            // An empty `required_for` is an answer: no jurisdiction asks for the document, and a project adds it.
+            || (Array.isArray(value) && value.length === 0 && key !== 'required_for');
         if (missing) {
             findings.push({
                 severity: 'error', template: templateId, file, rule: 'frontmatter-required',

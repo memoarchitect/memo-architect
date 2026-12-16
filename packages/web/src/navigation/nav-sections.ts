@@ -9,7 +9,7 @@
 // same feature flag that gates the page itself in App.tsx, so the drawer never
 // offers a page that would render the dashboard instead.
 //
-// Advanced holds the specialist pages: analysis tools, variability, change and release records, working sets, AI tools.
+// Advanced holds the specialist pages: analysis tools, variability, change, working sets, AI tools.
 // Rules and Methodology are opened from Settings > Model, so the drawer does not list them.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -57,7 +57,8 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     'review-dashboard': 'advanced',
     change: 'advanced',
     'model-diff': 'model',
-    releases: 'advanced',
+    releases: 'views',
+    soup: 'views',
     'dhf-dashboard': 'views',
     'dhf-document': 'views',
     'dhf-dashboard-legacy': 'views',
@@ -104,6 +105,8 @@ export interface NavEntry {
     label: string;
     icon: string;
     section: NavSectionId;
+    /** A heading of its own inside the section, which folds; absent lists the entry in the section itself. */
+    group?: string;
     target: NavTarget;
     /** The flag the page itself is gated on in App.tsx; absent means always shown. */
     feature?: FeatureId;
@@ -126,10 +129,11 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'interfaces', label: 'Interfaces', icon: '⇌', section: 'views', target: { view: { type: 'interfaces' } } },
     { id: 'traceability', label: 'Traceability Matrix', icon: '☷', section: 'views', target: { view: { type: 'traceability' } }, feature: 'analysis' },
     { id: 'dhf', label: 'Documents', icon: '⊞', section: 'views', target: { mode: 'dhf' } },
+    { id: 'releases', label: 'Design History', icon: '⬢', section: 'views', target: { view: { type: 'releases' } } },
+    { id: 'soup', label: 'SOUP', icon: '⧉', section: 'views', group: 'Software', target: { view: { type: 'soup' } } },
 
     { id: 'variability', label: 'Variability', icon: '⑂', section: 'advanced', target: { view: { type: 'variability' } } },
     { id: 'change', label: 'Projects and Impact', icon: '↔', section: 'advanced', target: { view: { type: 'change' } } },
-    { id: 'releases', label: 'Release Records', icon: '⬢', section: 'advanced', target: { view: { type: 'releases' } } },
     { id: 'suspect-links', label: 'Suspect Links', icon: '⚑', section: 'advanced', target: { view: { type: 'suspect-links' } } },
     { id: 'dsm', label: 'Design Structure Matrix', icon: '▤', section: 'advanced', target: { view: { type: 'dsm' } }, feature: 'analysis' },
     { id: 'analysis', label: 'Analysis Notebooks', icon: '⌁', section: 'advanced', target: { view: { type: 'analysis' } }, feature: 'analysis' },

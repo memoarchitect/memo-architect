@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, WorkspaceMembershipDTO } from '@engine/browser';
-import { allocationFilter, nextAllocationFilter, partitionsOf, sharedIds } from '../lib/explorer-modes';
+import { allocationFilter, defaultExplorerMode, nextAllocationFilter, partitionOf, sharedIds } from '../lib/explorer-modes';
+import { computeExplorerGroupTree } from '../components/ExplorerPanel';
 import { childrenOf, definitionSubtree, drillTarget, navigatorRoots } from '../lib/system-navigator';
 
 // A small copy of E0's shape: a lab (SoS) made of a mapping system and a recording system, a part
@@ -37,6 +38,10 @@ const membership: WorkspaceMembershipDTO = {
         'Recording::isolation': 'Isolation', 'Mapping::engine': 'Isolation',
     },
     missingSystem: false,
+    home: {
+        Lab: 'Lab', 'Lab::mapping': 'Lab', Mapping: 'Mapping', 'Mapping::isolation': 'Mapping', ucMap: 'Mapping',
+        Recording: 'Recording', ucRecord: 'Recording', Isolation: 'Lab',
+    },
 };
 const model = {
     elements: Object.fromEntries(elements.map(e => [e.id, e])), relationships: [], errors: [], workspaceMembership: membership,
@@ -44,43 +49,66 @@ const model = {
 const byId = (id: string) => model.elements[id];
 
 describe('explorer modes', () => {
-    const at = (id: string, mode: Parameters<typeof partitionsOf>[1]['mode'], workspace: string | null = null) =>
-        partitionsOf(byId(id), { mode, membership, workspace })?.map(group => group.id);
+    const at = (id: string, mode: Parameters<typeof partitionOf>[1]['mode']) => partitionOf(byId(id), { mode, membership })?.id;
 
-    it('lists a shared element under every system that holds it, and flags it Shared', () => {
-        expect(at('Isolation', 'system')).toEqual(['ws:Mapping', 'ws:Recording']);
+    it('lists a shared element once, at its home, and flags it Shared', () => {
+        expect(at('Isolation', 'system')).toBe('ws:Lab');
+        expect(at('ucMap', 'system')).toBe('ws:Mapping');
         expect(sharedIds(membership).has('Isolation')).toBe(true);
         expect(sharedIds(membership).has('Mapping')).toBe(false);
     });
 
-    it('orders the system of systems first and leaves an orphan Unassigned', () => {
-        const rank = (id: string) => partitionsOf(byId(id), { mode: 'system', membership, workspace: null })![0].rank;
+    it('orders the system of systems first and leaves what has no home Uncategorized, last', () => {
+        const rank = (id: string) => partitionOf(byId(id), { mode: 'system', membership })!.rank;
         expect(rank('Lab')).toBeLessThan(rank('Mapping'));
-        expect(at('stray', 'system')).toEqual(['unassigned']);
-    });
-
-    it('shows only the chosen workspace in a workspace', () => {
-        expect(at('Isolation', 'system', 'Recording')).toEqual(['ws:Recording']);
+        expect(rank('Mapping')).toBeLessThan(rank('stray'));
+        expect(partitionOf(byId('stray'), { mode: 'system', membership })!.label).toBe('Uncategorized');
     });
 
     it('lists by type in layer mode: an element no system holds gets no group of its own', () => {
-        expect(at('stray', 'layer', 'Lab')).toBeUndefined();
-        expect(at('stray', 'layer', null)).toBeUndefined();
-        expect(at('Mapping', 'layer', 'Lab')).toBeUndefined();
+        expect(at('stray', 'layer')).toBeUndefined();
+        expect(at('Mapping', 'layer')).toBeUndefined();
     });
 
     it('splits definitions from usages', () => {
-        expect(at('Mapping', 'definitionUsage')).toEqual(['definitions']);
-        expect(at('Mapping::engine', 'definitionUsage')).toEqual(['usages']);
+        expect(at('Mapping', 'definitionUsage')).toBe('definitions');
+        expect(at('Mapping::engine', 'definitionUsage')).toBe('usages');
     });
 
     it('groups by top-level package', () => {
-        expect(partitionsOf(el('x', { package: 'pump::sub' }), { mode: 'package', membership, workspace: null })![0].id).toBe('pkg:pump');
-        expect(partitionsOf(el('y'), { mode: 'package', membership, workspace: null })![0].label).toBe('(no package)');
+        expect(partitionOf(el('x', { package: 'pump::sub' }), { mode: 'package', membership })!.id).toBe('pkg:pump');
+        expect(partitionOf(el('y'), { mode: 'package', membership })!.label).toBe('(no package)');
     });
 
-    it('leaves a model with no System to the layers', () => {
-        expect(partitionsOf(byId('Lab'), { mode: 'system', membership: { ...membership, missingSystem: true }, workspace: null })).toBeUndefined();
+    it('leaves a model with no System, or only one, to the layers', () => {
+        const one = { ...membership, workspaces: membership.workspaces.filter(workspace => workspace.root === 'Mapping') };
+        expect(partitionOf(byId('Lab'), { mode: 'system', membership: { ...membership, missingSystem: true } })).toBeUndefined();
+        expect(partitionOf(byId('Mapping'), { mode: 'system', membership: one })).toBeUndefined();
+        expect(defaultExplorerMode(one)).toBe('layer');
+        expect(defaultExplorerMode(undefined)).toBe('layer');
+        expect(defaultExplorerMode(membership)).toBe('system');
+    });
+
+    it('lists what one system has of a tree that spans systems under that system', () => {
+        const tree = { top: 'Lab', map: 'Mapping', mapDetail: 'Mapping', record: 'Recording', loose: undefined } as Record<string, string | undefined>;
+        const composes = [['top', 'map'], ['map', 'mapDetail'], ['top', 'record'], ['map', 'loose']]
+            .map(([sourceId, targetId]) => ({ type: 'composes', sourceId, targetId }));
+        const home = Object.fromEntries(Object.entries(tree).filter((entry): entry is [string, string] => Boolean(entry[1])));
+        const listed = (splitNesting: boolean) => Object.fromEntries(computeExplorerGroupTree(
+            Object.keys(tree).map(id => el(id)), '', [], [], [], undefined, composes, [],
+            { partition: element => partitionOf(element, { mode: 'system', membership: { ...membership, home } }), splitNesting, packageFolders: false },
+        ).map(entry => [entry.group.label, entry.subGroups.flatMap(sub => [...sub.kinds.values()].flat().map(node => node.name))]));
+        expect(listed(true)).toEqual({ Lab: ['top'], Mapping: ['map'], Recording: ['record'] });
+        expect(listed(false)).toEqual({ Lab: ['top'] });
+    });
+
+    it('keeps the system groups when the explorer is open on one domain, with only what that domain holds', () => {
+        const tree = (domain?: string) => computeExplorerGroupTree(
+            Object.values(model.elements), '', [], [], [], undefined, [], [],
+            { partition: element => partitionOf(element, { mode: 'system', membership }), domain },
+        ).map(entry => entry.group.id);
+        expect(tree()).toEqual(['mode:ws:Lab', 'mode:ws:Mapping', 'mode:ws:Recording', 'mode:uncategorized']);
+        expect(tree('assurance')).toEqual([]);
     });
 });
 

@@ -12,12 +12,16 @@ export * from '../analysis/interfaces-document.js';
 export * from '../analysis/port-reading.js';
 export * from '../analysis/suspect-links.js';
 export * from '../model/contract-changes.js';
+// The model and its workspaces with the homes Architect adds, in place of MEMO Tools' own two types.
+export { systemUse } from '../model/system-use.js';
+export { homeOfView, type MemoModelDTO, type WorkspaceMembershipDTO } from '../model/system-home.js';
 export * from '../analysis/where-used.js';
 export { READ_ONLY_MESSAGES, isReadOnlyMessage } from '../server/mutation-domain.js';
 export * from '../import/import-sources.js';
 export * from '../import/recipes.js';
 export * from '../import/column-mapper.js';
 export type * from '../protocol/messages.js';
+export type { DocumentAddRequest } from '../server/document-writer.js';
 export type { ConditionSpec } from '../server/rule-writer.js';
 
 // LLM types only. These modules reach for node:fs and fetch, but `export type`
@@ -37,8 +41,14 @@ export type { AiClientCheck, AiClientId, AiClientStatus } from '../mcp/clients.j
 // A diagram referenced from a document: read, checked, resolved and described the same way everywhere.
 export * from '../dhf/diagram-embed.js';
 
+// The rows a document's query block selects: the preview shows what the export writes.
+export * from '../dhf/query-rows.js';
+
+// The list of documents a release's design history has, and where each is held.
+export * from '../dhf/design-history.js';
+
 // The Word document built from a DHF document (a real .docx; the `docx` package runs in a browser).
 export { docxToBlob, buildDocxDocument, fitToPage, WORD_TEXT_WIDTH_PX } from '../dhf/exporters/docx-document.js';
 export type {
-    DhfDocument, DhfBlock, DhfDocumentSection, DhfFrontmatter, DhfInline, DhfImage, DhfLogoImage, DhfCell, DhfRow,
+    DhfDocument, DhfDocumentStyle, DhfBlock, DhfDocumentSection, DhfFrontmatter, DhfInline, DhfImage, DhfLogoImage, DhfCell, DhfRow,
 } from '../dhf/document-ir.js';

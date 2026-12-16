@@ -219,6 +219,19 @@ export function resolveProjectDirectives(
     });
 }
 
+/** Resolve `{{doc.*}}` directives from per-document metadata (number, title, revision, author, releaseDate, status). */
+export function resolveDocDirectives(
+    content: string,
+    docMeta: Record<string, unknown> | undefined,
+): string {
+    if (!docMeta) return content;
+    const DOC_RE = /\{\{doc\.([^}]+)\}\}/g;
+    return content.replace(DOC_RE, (_match, key: string) => {
+        const value = getNestedValue(docMeta, key.trim());
+        return value !== undefined && value !== '' ? String(value) : '—';
+    });
+}
+
 function getNestedValue(obj: Record<string, unknown>, key: string): unknown {
     const parts = key.split('.');
     let current: unknown = obj;

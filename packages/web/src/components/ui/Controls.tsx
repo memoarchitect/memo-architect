@@ -36,11 +36,13 @@ export function ToolButton({ label, title, pressed, onClick, children, dataState
 }
 
 /** A choice of a few, side by side, the chosen one raised. */
-export function Segmented<T extends string>({ label, options, value, onChange }: {
+export function Segmented<T extends string>({ label, options, value, onChange, wrap = false }: {
     label: string; options: readonly { value: T; label: string; title?: string }[]; value: T; onChange: (value: T) => void;
+    /** Takes a second line where one is too narrow, as in a panel; else it keeps to one, as in a toolbar. */
+    wrap?: boolean;
 }) {
     return (
-        <div className="ui-segmented" role="radiogroup" aria-label={label}>
+        <div className={wrap ? 'ui-segmented ui-segmented--wrap' : 'ui-segmented'} role="radiogroup" aria-label={label}>
             {options.map(option => (
                 <button key={option.value} type="button" role="radio" aria-checked={option.value === value} title={option.title}
                     className={option.value === value ? 'ui-segment ui-segment--on' : 'ui-segment'} onClick={() => onChange(option.value)}>

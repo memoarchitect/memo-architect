@@ -15,7 +15,7 @@ import type { DhfDoc, DhfSettings } from '../store/model-store';
 import { docxToBlob, resolveDiagramRef } from '@engine/browser';
 import { captureViews } from './capture-views';
 import { htmlToDhfDocument } from './html-to-ir';
-import { EMBED_MARKER_RE, parseEmbedSpec, renderDhfDocumentHtml } from './document-renderer';
+import { EMBED_MARKER_RE, escapeHtml, parseEmbedSpec, renderDhfDocumentHtml, renderMarkdownBody } from './document-renderer';
 import { effectiveProductName, renderDocumentFooterHtml, renderDocumentHeaderHtml, resolveDocumentChrome } from './document-chrome';
 import { documentThemeCss } from './document-theme';
 
@@ -150,8 +150,15 @@ export async function exportDocumentWord(doc: DhfDoc, model: MemoModelDTO | null
         phase: settings.phase || undefined,
         headerText: chrome.headerTextForDocx || undefined,
         footerText: chrome.footerTextForDocx || undefined,
+        confidentialityNotice: settings.confidentialityNotice || undefined,
+        uncontrolledNotice: settings.uncontrolledNotice || undefined,
         logo,
         compactLogo: compactLogo ?? logo,
+        style: {
+            fontFamily: settings.fontFamily || undefined,
+            headingColor: settings.primaryColor || undefined,
+            tableHeaderFill: settings.tableHeaderFill || undefined,
+        },
     }, views);
     const blob = await docxToBlob(ir);
     const url = URL.createObjectURL(blob);
@@ -161,6 +168,55 @@ export async function exportDocumentWord(doc: DhfDoc, model: MemoModelDTO | null
     a.click();
     URL.revokeObjectURL(url);
     return [...notDrawn].map(([ref, why]) => `${ref}: ${why}`);
+}
+
+/** Download a release-built markdown document as a styled .docx using common DHF settings. */
+export async function exportBuiltMarkdownAsWord(
+    markdown: string,
+    meta: { id: string; documentNumber?: string; title: string; revision?: string; author?: string; releaseDate?: string; project?: string },
+    settings: DhfSettings,
+): Promise<void> {
+    const html = renderMarkdownBody(
+        markdown
+            .replace(/<!--[\s\S]*?-->/g, '')
+            .split(/\r?\n/)
+            .map(line => (line.trim().startsWith('<') ? escapeHtml(line) : line))
+            .join('\n'),
+    );
+    const [logo, compactLogo] = await Promise.all([
+        loadImageAsPngData(settings.logoUrl),
+        settings.compactLogoUrl && settings.compactLogoUrl !== settings.logoUrl
+            ? loadImageAsPngData(settings.compactLogoUrl)
+            : Promise.resolve(undefined),
+    ]);
+    const ir = htmlToDhfDocument(html, {
+        id: meta.id,
+        documentNumber: meta.documentNumber,
+        title: meta.title,
+        revision: meta.revision,
+        releaseDate: meta.releaseDate,
+        authors: meta.author ? [meta.author] : undefined,
+        project: meta.project || settings.product || undefined,
+        organization: settings.company || undefined,
+        version: meta.revision || settings.version || undefined,
+        phase: settings.phase || undefined,
+        confidentialityNotice: settings.confidentialityNotice || undefined,
+        uncontrolledNotice: settings.uncontrolledNotice || undefined,
+        logo,
+        compactLogo: compactLogo ?? logo,
+        style: {
+            fontFamily: settings.fontFamily || undefined,
+            headingColor: settings.primaryColor || undefined,
+            tableHeaderFill: settings.tableHeaderFill || undefined,
+        },
+    }, new Map());
+    const blob = await docxToBlob(ir);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(meta.documentNumber || meta.id).replace(/[^\w.-]+/g, '-')}.docx`;
+    a.click();
+    URL.revokeObjectURL(url);
 }
 
 export function exportDocumentMarkdown(doc: DhfDoc): void {

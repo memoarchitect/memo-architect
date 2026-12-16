@@ -39,6 +39,8 @@ function SortIcon({ col, sortKey, sortDir }: { col: string; sortKey: SortKey; so
 
 export function TabularView() {
     const model = useScopedModel();
+    /** Every view, whatever the workspace lists: the one that is open is looked up by id. */
+    const allViews = useModelStore(s => s.model?.diagrams);
     const activeView = useModelStore(s => s.activeView);
     const selectedViewpointId = useModelStore(s => s.selectedViewpointId);
     const selectElement = useModelStore(s => s.selectElement);
@@ -57,7 +59,7 @@ export function TabularView() {
         const all = Object.values(model.elements);
 
         if (activeView.type === 'tabular' && activeView.diagramId) {
-            const diag = model.diagrams?.find(d => d.id === activeView.diagramId);
+            const diag = allViews?.find(d => d.id === activeView.diagramId);
             if (diag?.elementIds?.length) {
                 const ids = new Set(diag.elementIds);
                 return all.filter(el => ids.has(el.id));
@@ -77,7 +79,7 @@ export function TabularView() {
         }
 
         return all;
-    }, [model, activeView, selectedViewpointId]);
+    }, [model, allViews, activeView, selectedViewpointId]);
 
     // Collect dynamic attribute columns (most common across scoped elements)
     const dynamicColumns = useMemo(() => {
@@ -145,7 +147,7 @@ export function TabularView() {
     const scopeLabel = useMemo(() => {
         if (!model) return '';
         if (activeView.type === 'tabular' && activeView.diagramId) {
-            const diag = model.diagrams?.find(d => d.id === activeView.diagramId);
+            const diag = allViews?.find(d => d.id === activeView.diagramId);
             return diag ? `Diagram: ${diag.name}` : 'Diagram';
         }
         if (selectedViewpointId) {
@@ -153,7 +155,7 @@ export function TabularView() {
             return vp ? `Viewpoint: ${vp.label}` : 'Viewpoint';
         }
         return 'All Elements';
-    }, [model, activeView, selectedViewpointId]);
+    }, [model, allViews, activeView, selectedViewpointId]);
 
     const Th = ({ col, label, width }: { col: string; label: string; width?: number | string }) => (
         <th

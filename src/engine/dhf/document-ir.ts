@@ -158,14 +158,34 @@ export interface DhfLogoImage {
     height: number;
 }
 
+/** Customizable visual style for exported and previewed documents. */
+export interface DhfDocumentStyle {
+    /** Font family name (default: "Arial"). */
+    fontFamily?: string;
+    /** Heading accent hex color without '#' (default: "2E5B88"). */
+    headingColor?: string;
+    /** Table header background hex color without '#' (default: "C8C8C8"). */
+    tableHeaderFill?: string;
+    /** Table grid border hex color without '#' (default: "4B5563"). */
+    tableBorderColor?: string;
+    /** Header box border hex color without '#' (default: "D1D5DB"). */
+    chromeBorderColor?: string;
+}
+
 /** Frontmatter metadata for a DHF document */
 export interface DhfFrontmatter {
     /** Document type ID (from registry) */
     documentId: string;
+    /** Controlled document number (e.g. "DOC-SAR-001"), when distinct from documentId */
+    documentNumber?: string;
     /** Document title */
     title: string;
     /** Document version */
     version?: string;
+    /** Controlled document revision (e.g. "C" or "1.0") */
+    revision?: string;
+    /** Release or effective date */
+    releaseDate?: string;
     /** Applicable standards */
     standards?: string[];
     /** Organization name */
@@ -184,10 +204,16 @@ export interface DhfFrontmatter {
     headerText?: string;
     /** Resolved running footer text (supports {{page}} and {{pages}}) */
     footerText?: string;
-    /** Full logo shown above the document title */
+    /** Confidentiality / proprietary notice (left running footer cell) */
+    confidentialityNotice?: string;
+    /** Uncontrolled-when-printed notice (right running footer cell) */
+    uncontrolledNotice?: string;
+    /** Full logo shown in the document header */
     logo?: DhfLogoImage;
     /** Compact logo shown in the running header */
     compactLogo?: DhfLogoImage;
+    /** Customizable document typography and colors */
+    style?: DhfDocumentStyle;
     /** Custom metadata */
     custom?: Record<string, string>;
 }

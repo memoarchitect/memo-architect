@@ -175,7 +175,7 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         title: 'System Architecture Description',
         template: 'system/sad',
         layers: ['functional', 'logical', 'physical', 'software', 'interfaces'],
-        relevantKinds: ['Function', 'Component', 'Subsystem', 'Interface', 'Port', 'SoftwareElement', 'SOUPComponent'],
+        relevantKinds: ['Function', 'Component', 'Subsystem', 'Interface', 'Port', 'SoftwareElement', 'SOUPSoftwareModule', 'OTSSoftwareModule'],
         relevantRelationships: ['composedOf', 'allocatedTo', 'connectedTo', 'dependsOn', 'implements'],
         group: 'design',
         sections: [
@@ -192,7 +192,7 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         title: 'Software Design Specification',
         template: 'iec-62304/detailed-design',
         layers: ['software'],
-        relevantKinds: ['SoftwareElement', 'SoftwareUnit', 'SoftwareSystem', 'SOUPComponent', 'Interface'],
+        relevantKinds: ['SoftwareElement', 'SoftwareUnit', 'SoftwareSystem', 'SOUPSoftwareModule', 'OTSSoftwareModule', 'Interface'],
         relevantRelationships: ['composedOf', 'dependsOn', 'implements', 'connectedTo'],
         group: 'design',
         sections: [
@@ -207,7 +207,7 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         title: 'SOUP List (Software of Unknown Provenance)',
         template: 'iec-62304/soup',
         layers: ['software'],
-        relevantKinds: ['SOUPComponent'],
+        relevantKinds: ['SOUPSoftwareModule', 'OTSSoftwareModule'],
         relevantRelationships: ['dependsOn', 'usedBy'],
         group: 'design',
         sections: [
@@ -331,7 +331,7 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         // No shipped template claims this document, so it derives no
         // clause references. Adding one is what gives it standards back.
         layers: ['software', 'interfaces'],
-        relevantKinds: ['ThreatModel', 'SecurityControl', 'Interface', 'SOUPComponent'],
+        relevantKinds: ['ThreatModel', 'SecurityControl', 'Interface', 'SOUPSoftwareModule', 'OTSSoftwareModule'],
         relevantRelationships: ['mitigates', 'connectedTo', 'dependsOn'],
         group: 'compliance',
         sections: [

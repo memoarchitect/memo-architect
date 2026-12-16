@@ -1,16 +1,21 @@
 // ─── The Word document built from a DHF document ─────────────────────────────
 //
-// A real .docx (Office Open XML, a zip), written with the `docx` package: styled headings, tables, lists, a
-// table-of-contents field, "Page x of y" in the footer, and pictures. A picture is the PNG of a view (an image
-// block carrying its bytes), shrunk to fit the text width. Nothing here touches the filesystem or Node's Buffer, so
-// the same document is built in the CLI (`docx-exporter.ts`) and in the browser (Architect's Word download).
+// A real .docx (Office Open XML, a zip), written with the `docx` package:
+//   - 2-column framed running header on every page: organization logo (from common doc settings) on the left,
+//     `<DocumentNumber> Rev <Revision> : <Title>` (or custom headerText) on the right.
+//   - Styled headings, bordered tables with shaded repeating header rows, lists, TOC field, and embedded PNGs.
+//   - 3-column running footer on every page: confidentiality notice (left), "Page X of Y" (center), and
+//     uncontrolled-when-printed notice (right).
+//
+// Nothing here touches the filesystem or Node's Buffer, so the same document is built in the CLI
+// (`docx-exporter.ts`) and in the browser (Architect's Word download).
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
     AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, Packer, PageNumber, Paragraph,
-    ShadingType, Table, TableCell, TableOfContents, TableRow, TextRun, WidthType, type ParagraphChild,
+    ShadingType, Table, TableCell, TableOfContents, TableRow, TextRun, VerticalAlign, WidthType, type ParagraphChild,
 } from 'docx';
-import type { DhfBlock, DhfDocument, DhfInline, DhfLogoImage, DhfTable } from '../document-ir.js';
+import type { DhfBlock, DhfDocument, DhfDocumentStyle, DhfFrontmatter, DhfInline, DhfLogoImage, DhfTable } from '../document-ir.js';
 
 /** The document as a Blob, for a browser download. */
 export function docxToBlob(doc: DhfDocument): Promise<Blob> {
@@ -42,9 +47,43 @@ export function fitToPage(width: number, height: number, max = WORD_TEXT_WIDTH_P
     return { width: max, height: Math.max(1, Math.round(natural.height * max / natural.width)) };
 }
 
-const INK = '1B3A4B';
-const MUTED = '6B7280';
+export const DEFAULT_DOCUMENT_STYLE: Required<DhfDocumentStyle> = {
+    fontFamily: 'Arial',
+    headingColor: '2E5B88',
+    tableHeaderFill: 'C8C8C8',
+    tableBorderColor: '4B5563',
+    chromeBorderColor: 'D1D5DB',
+};
+
+const BODY_INK = '111827';
+const MUTED = '4B5563';
 const BADGE_COLOR: Record<string, string> = { success: '059669', warning: 'D97706', error: 'DC2626', info: '2563EB', neutral: '374151' };
+const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' } as const;
+const NO_BORDERS = { top: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER, right: NO_BORDER } as const;
+
+function stripHash(hex: string | undefined, fallback: string): string {
+    const clean = (hex ?? '').replace(/^#/, '').trim();
+    return /^[0-9A-Fa-f]{6}$/.test(clean) ? clean.toUpperCase() : fallback;
+}
+
+function resolveStyle(style?: DhfDocumentStyle): Required<DhfDocumentStyle> {
+    return {
+        fontFamily: style?.fontFamily?.trim() || DEFAULT_DOCUMENT_STYLE.fontFamily,
+        headingColor: stripHash(style?.headingColor, DEFAULT_DOCUMENT_STYLE.headingColor),
+        tableHeaderFill: stripHash(style?.tableHeaderFill, DEFAULT_DOCUMENT_STYLE.tableHeaderFill),
+        tableBorderColor: stripHash(style?.tableBorderColor, DEFAULT_DOCUMENT_STYLE.tableBorderColor),
+        chromeBorderColor: stripHash(style?.chromeBorderColor, DEFAULT_DOCUMENT_STYLE.chromeBorderColor),
+    };
+}
+
+/** Controlled document header banner text: `<ID> Rev <Rev> : <Title>`. */
+export function formatHeaderBanner(frontmatter: DhfFrontmatter): string {
+    if (frontmatter.headerText?.trim()) return frontmatter.headerText.trim();
+    const id = frontmatter.documentNumber?.trim() || frontmatter.documentId?.trim();
+    const rev = frontmatter.revision?.trim() || frontmatter.version?.trim();
+    const prefix = [id, rev ? `Rev ${rev}` : undefined].filter(Boolean).join(' ');
+    return prefix ? `${prefix} : ${frontmatter.title}` : frontmatter.title;
+}
 
 function logoImageRun(img: DhfLogoImage, maxHeightPx: number, maxWidthPx = 220): ImageRun {
     const scale = Math.min(1, maxHeightPx / Math.max(1, img.height), maxWidthPx / Math.max(1, img.width));
@@ -58,24 +97,24 @@ function logoImageRun(img: DhfLogoImage, maxHeightPx: number, maxWidthPx = 220):
     });
 }
 
-function chromeRuns(templateText: string): ParagraphChild[] {
+function chromeRuns(templateText: string, font: string, size = 20, color = BODY_INK): ParagraphChild[] {
     const out: ParagraphChild[] = [];
     const tokens = templateText.split(/(\{\{page\}\}|\{\{pages\}\})/g);
     for (const token of tokens) {
         if (token === '{{page}}') {
-            out.push(new TextRun({ children: [PageNumber.CURRENT], size: 18, color: MUTED }));
+            out.push(new TextRun({ children: [PageNumber.CURRENT], font, size, color }));
         } else if (token === '{{pages}}') {
-            out.push(new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 18, color: MUTED }));
+            out.push(new TextRun({ children: [PageNumber.TOTAL_PAGES], font, size, color }));
         } else if (token) {
             const formatted = token.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
             for (const part of formatted) {
                 if (!part) continue;
                 if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-                    out.push(new TextRun({ text: part.slice(2, -2), bold: true, size: 18, color: MUTED }));
+                    out.push(new TextRun({ text: part.slice(2, -2), bold: true, font, size, color }));
                 } else if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-                    out.push(new TextRun({ text: part.slice(1, -1), italics: true, size: 18, color: MUTED }));
+                    out.push(new TextRun({ text: part.slice(1, -1), italics: true, font, size, color }));
                 } else {
-                    out.push(new TextRun({ text: part, size: 18, color: MUTED }));
+                    out.push(new TextRun({ text: part, font, size, color }));
                 }
             }
         }
@@ -83,120 +122,228 @@ function chromeRuns(templateText: string): ParagraphChild[] {
     return out;
 }
 
+function buildRunningHeader(frontmatter: DhfFrontmatter, style: Required<DhfDocumentStyle>): Header {
+    const headerLogo = frontmatter.compactLogo ?? frontmatter.logo;
+    const border = { style: BorderStyle.SINGLE, size: 4, color: style.chromeBorderColor };
+    const cellBorders = { top: border, bottom: border, left: border, right: border };
+    const banner = formatHeaderBanner(frontmatter);
+
+    const leftCell = new TableCell({
+        width: { size: 28, type: WidthType.PERCENTAGE },
+        verticalAlign: VerticalAlign.CENTER,
+        borders: cellBorders,
+        margins: { top: 80, bottom: 80, left: 100, right: 100 },
+        children: [new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: headerLogo
+                ? [logoImageRun(headerLogo, 44, 140)]
+                : [new TextRun({ text: frontmatter.organization?.trim() || 'MEMO', bold: true, font: style.fontFamily, size: 22, color: style.headingColor })],
+        })],
+    });
+
+    const rightCell = new TableCell({
+        width: { size: 72, type: WidthType.PERCENTAGE },
+        verticalAlign: VerticalAlign.CENTER,
+        borders: cellBorders,
+        margins: { top: 80, bottom: 80, left: 140, right: 140 },
+        children: [new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: chromeRuns(banner, style.fontFamily, 21, BODY_INK),
+        })],
+    });
+
+    return new Header({
+        children: [
+            new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                rows: [new TableRow({ children: [leftCell, rightCell] })],
+            }),
+            new Paragraph({ spacing: { after: 120 }, children: [] }),
+        ],
+    });
+}
+
+function buildRunningFooter(frontmatter: DhfFrontmatter, style: Required<DhfDocumentStyle>): Footer {
+    const org = frontmatter.organization || 'the organization';
+    const confidentiality = frontmatter.confidentialityNotice?.trim()
+        || `This document and all information contained herein is the sole property of ${org}. Any reproduction in whole or in part without written permission is prohibited.`;
+    const uncontrolled = frontmatter.uncontrolledNotice?.trim()
+        || 'This document is UNCONTROLLED in printed form.';
+
+    const leftCell = new TableCell({
+        width: { size: 38, type: WidthType.PERCENTAGE },
+        verticalAlign: VerticalAlign.TOP,
+        borders: NO_BORDERS,
+        margins: { top: 60, bottom: 0, left: 0, right: 80 },
+        children: [
+            new Paragraph({
+                spacing: { after: 20 },
+                children: [new TextRun({ text: 'SENSITIVE AND CONFIDENTIAL', bold: true, font: style.fontFamily, size: 14, color: BODY_INK })],
+            }),
+            new Paragraph({
+                children: [new TextRun({ text: confidentiality, font: style.fontFamily, size: 13, color: MUTED })],
+            }),
+        ],
+    });
+
+    const centerCell = new TableCell({
+        width: { size: 24, type: WidthType.PERCENTAGE },
+        verticalAlign: VerticalAlign.TOP,
+        borders: NO_BORDERS,
+        margins: { top: 60, bottom: 0, left: 40, right: 40 },
+        children: [new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: frontmatter.footerText?.trim()
+                ? chromeRuns(frontmatter.footerText.trim(), style.fontFamily, 18, BODY_INK)
+                : [new TextRun({ children: ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES], font: style.fontFamily, size: 19, color: BODY_INK })],
+        })],
+    });
+
+    const rightCell = new TableCell({
+        width: { size: 38, type: WidthType.PERCENTAGE },
+        verticalAlign: VerticalAlign.TOP,
+        borders: NO_BORDERS,
+        margins: { top: 60, bottom: 0, left: 80, right: 0 },
+        children: [new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [new TextRun({ text: uncontrolled, font: style.fontFamily, size: 18, color: BODY_INK })],
+        })],
+    });
+
+    return new Footer({
+        children: [
+            new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                borders: NO_BORDERS,
+                rows: [new TableRow({ children: [leftCell, centerCell, rightCell] })],
+            }),
+        ],
+    });
+}
+
 export function buildDocxDocument(doc: DhfDocument): Document {
     const { frontmatter, sections } = doc;
-    const date = new Date(frontmatter.generatedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-    const byline = [frontmatter.project, frontmatter.organization, date, frontmatter.version ? `v${frontmatter.version}` : undefined]
-        .filter(Boolean).join(' — ');
+    const style = resolveStyle(frontmatter.style);
+    const children: (Paragraph | Table | TableOfContents)[] = [];
 
-    const children: (Paragraph | Table | TableOfContents)[] = [
-        ...(frontmatter.logo ? [new Paragraph({ spacing: { after: 160 }, children: [logoImageRun(frontmatter.logo, 48)] })] : []),
-        new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: frontmatter.title, color: INK })] }),
-        new Paragraph({ children: [new TextRun({ text: byline, bold: true })] }),
-    ];
-    if (frontmatter.standards && frontmatter.standards.length > 0) {
-        children.push(new Paragraph({ children: [new TextRun({ text: `Standards: ${frontmatter.standards.join(', ')}`, italics: true })] }));
+    // Document metadata summary when authors/date/standards are present and not already rendered by a template control header.
+    const metaRows: string[][] = [];
+    if (frontmatter.documentNumber) metaRows.push(['Document ID', frontmatter.documentNumber]);
+    if (frontmatter.revision || frontmatter.version) metaRows.push(['Revision', frontmatter.revision ?? frontmatter.version ?? '']);
+    if (frontmatter.authors && frontmatter.authors.length > 0) metaRows.push(['Author', frontmatter.authors.join(', ')]);
+    if (frontmatter.releaseDate) metaRows.push(['Release Date', frontmatter.releaseDate]);
+    if (frontmatter.standards && frontmatter.standards.length > 0) metaRows.push(['Standards', frontmatter.standards.join(', ')]);
+
+    const firstSectionHasMeta = sections[0]?.blocks.some(b => b.type === 'table');
+    if (metaRows.length > 0 && !firstSectionHasMeta) {
+        children.push(table(['Field', 'Value'], metaRows, style));
+        children.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
     }
-    // A field Word fills when the file is opened (it asks to update fields) or on "Update Field".
-    children.push(new TableOfContents('Table of Contents', { hyperlink: true, headingStyleRange: '1-3' }));
 
     for (const section of sections) {
-        if (section.title) children.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(section.title)] }));
-        for (const block of section.blocks) children.push(...renderBlock(block));
+        if (section.title) {
+            children.push(new Paragraph({
+                heading: HeadingLevel.HEADING_1,
+                spacing: { before: 240, after: 80 },
+                children: [new TextRun({ text: section.title, bold: true, font: style.fontFamily, size: 28, color: style.headingColor })],
+            }));
+        }
+        for (const block of section.blocks) children.push(...renderBlock(block, style));
     }
 
     if (frontmatter.approvers && frontmatter.approvers.length > 0) {
-        children.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun('Approvals')] }));
+        children.push(new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            spacing: { before: 240, after: 80 },
+            children: [new TextRun({ text: 'Approvals', bold: true, font: style.fontFamily, size: 28, color: style.headingColor })],
+        }));
         children.push(table(['Name', 'Role', 'Date', 'Signature'],
-            frontmatter.approvers.map(a => [a.name, a.role, a.date || '________', '________________'])));
+            frontmatter.approvers.map(a => [a.name, a.role, a.date || '________', '________________']), style));
     }
-    children.push(new Paragraph({
-        spacing: { before: 480 },
-        border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'E5E7EB', space: 6 } },
-        children: [new TextRun({ text: `Generated by MEMO Architect — ${frontmatter.generatedAt}`, size: 18, color: '9CA3AF' })],
-    }));
-
-    const headerLogo = frontmatter.compactLogo ?? frontmatter.logo;
-    const headerChildren: ParagraphChild[] = [];
-    if (headerLogo) headerChildren.push(logoImageRun(headerLogo, 24, 120));
-    if (headerLogo && frontmatter.headerText) headerChildren.push(new TextRun({ text: '   ', size: 18, color: MUTED }));
-    if (frontmatter.headerText) headerChildren.push(...chromeRuns(frontmatter.headerText));
-
-    const footerChildren: ParagraphChild[] = frontmatter.footerText
-        ? chromeRuns(frontmatter.footerText)
-        : [new TextRun({ children: ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES], size: 18, color: MUTED })];
 
     return new Document({
-        creator: 'MEMO Architect',
+        creator: frontmatter.authors?.[0] || 'MEMO Architect',
         title: frontmatter.title,
         features: { updateFields: true },
-        styles: { default: { document: { run: { font: 'Calibri', size: 22 } } } },
-        sections: [{
-            properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 } } },
-            ...(headerChildren.length > 0 ? {
-                headers: {
-                    default: new Header({
-                        children: [new Paragraph({
-                            border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'E5E7EB', space: 4 } },
-                            children: headerChildren,
-                        })],
-                    }),
-                },
-            } : {}),
-            footers: {
-                default: new Footer({
-                    children: [new Paragraph({
-                        alignment: AlignmentType.CENTER,
-                        border: frontmatter.footerText ? { top: { style: BorderStyle.SINGLE, size: 4, color: 'E5E7EB', space: 4 } } : undefined,
-                        children: footerChildren,
-                    })],
-                }),
+        styles: {
+            default: {
+                document: { run: { font: style.fontFamily, size: 21, color: BODY_INK } },
             },
+        },
+        sections: [{
+            properties: {
+                page: {
+                    size: { width: 12240, height: 15840 },
+                    margin: { top: 1440, right: 1080, bottom: 1440, left: 1080, header: 540, footer: 540 },
+                },
+            },
+            headers: { default: buildRunningHeader(frontmatter, style) },
+            footers: { default: buildRunningFooter(frontmatter, style) },
             children,
         }],
     });
 }
 
-function runs(inlines: DhfInline[]): ParagraphChild[] {
+function runs(inlines: DhfInline[], style: Required<DhfDocumentStyle>, boldOverride?: boolean): ParagraphChild[] {
     return inlines.map(inline => {
-        if (inline.type === 'xref') return new TextRun({ text: inline.label, bold: true });
-        if (inline.type === 'badge') return new TextRun({ text: inline.label, bold: true, color: BADGE_COLOR[inline.variant] });
+        if (inline.type === 'xref') return new TextRun({ text: inline.label, bold: true, font: style.fontFamily, size: 20 });
+        if (inline.type === 'badge') return new TextRun({ text: inline.label, bold: true, font: style.fontFamily, size: 20, color: BADGE_COLOR[inline.variant] });
         return new TextRun({
             text: inline.value,
-            bold: inline.bold,
+            font: inline.code ? 'Courier New' : style.fontFamily,
+            size: inline.code ? 19 : 20,
+            bold: boldOverride ?? inline.bold,
             italics: inline.italic,
-            font: inline.code ? 'Courier New' : undefined,
             underline: inline.change === 'added' ? {} : undefined,
-            color: inline.change === 'added' ? '166534' : inline.change === 'removed' ? '991B1B' : undefined,
+            color: inline.change === 'added' ? '166534' : inline.change === 'removed' ? '991B1B' : BODY_INK,
             strike: inline.change === 'removed',
         });
     });
 }
 
-function table(headers: string[] | undefined, rows: string[][]): Table {
+function gridBorders(color: string) {
+    const edge = { style: BorderStyle.SINGLE, size: 4, color };
+    return { top: edge, bottom: edge, left: edge, right: edge };
+}
+
+function table(headers: string[] | undefined, rows: string[][], style: Required<DhfDocumentStyle>): Table {
+    const borders = gridBorders(style.tableBorderColor);
     const cell = (text: string, header: boolean) => new TableCell({
-        shading: header ? { type: ShadingType.CLEAR, fill: 'F3F4F6', color: 'auto' } : undefined,
-        children: [new Paragraph({ children: [new TextRun({ text, bold: header, size: 20 })] })],
+        borders,
+        verticalAlign: VerticalAlign.CENTER,
+        margins: { top: 70, bottom: 70, left: 110, right: 110 },
+        shading: header ? { type: ShadingType.CLEAR, fill: style.tableHeaderFill, color: 'auto' } : undefined,
+        children: [new Paragraph({
+            alignment: header ? AlignmentType.CENTER : AlignmentType.LEFT,
+            children: [new TextRun({ text, bold: header, font: style.fontFamily, size: 20, color: BODY_INK })],
+        })],
     });
     return new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [
             ...(headers ? [new TableRow({ tableHeader: true, children: headers.map(h => cell(h, true)) })] : []),
-            ...rows.map(r => new TableRow({ children: r.map(c => cell(c, false)) })),
+            ...rows.map(r => new TableRow({ cantSplit: true, children: r.map(c => cell(c, false)) })),
         ],
     });
 }
 
-function inlineTable(t: DhfTable): Table {
+function inlineTable(t: DhfTable, style: Required<DhfDocumentStyle>): Table {
+    const borders = gridBorders(style.tableBorderColor);
     const cell = (inlines: DhfInline[], header: boolean) => new TableCell({
-        shading: header ? { type: ShadingType.CLEAR, fill: 'F3F4F6', color: 'auto' } : undefined,
-        children: [new Paragraph({ children: runs(inlines) })],
+        borders,
+        verticalAlign: VerticalAlign.CENTER,
+        margins: { top: 70, bottom: 70, left: 110, right: 110 },
+        shading: header ? { type: ShadingType.CLEAR, fill: style.tableHeaderFill, color: 'auto' } : undefined,
+        children: [new Paragraph({
+            alignment: header ? AlignmentType.CENTER : AlignmentType.LEFT,
+            children: runs(inlines, style, header ? true : undefined),
+        })],
     });
     return new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         rows: [
             ...(t.headers.length > 0 ? [new TableRow({ tableHeader: true, children: t.headers.map(h => cell(h.content, true)) })] : []),
-            ...t.rows.map(r => new TableRow({ children: r.cells.map(c => cell(c.content, !!c.header)) })),
+            ...t.rows.map(r => new TableRow({ cantSplit: true, children: r.cells.map(c => cell(c.content, !!c.header)) })),
         ],
     });
 }
@@ -205,31 +352,37 @@ function inlineTable(t: DhfTable): Table {
 // so level 3 is Heading 2 and level 4 Heading 3 — no skipped levels in Word's outline.
 const HEADINGS = [HeadingLevel.HEADING_2, HeadingLevel.HEADING_3] as const;
 
-function renderBlock(block: DhfBlock): (Paragraph | Table)[] {
+function renderBlock(block: DhfBlock, style: Required<DhfDocumentStyle>): (Paragraph | Table)[] {
     switch (block.type) {
-        case 'heading':
-            return [new Paragraph({ heading: HEADINGS[Math.max(0, Math.min(block.level, 4) - 3)], children: [new TextRun(block.text)] })];
+        case 'heading': {
+            const level = HEADINGS[Math.max(0, Math.min(block.level, 4) - 3)];
+            const size = block.level <= 3 ? 24 : 22;
+            return [new Paragraph({
+                heading: level,
+                spacing: { before: 180, after: 60 },
+                children: [new TextRun({ text: block.text, bold: true, font: style.fontFamily, size, color: style.headingColor })],
+            })];
+        }
         case 'paragraph':
-            return [new Paragraph({ spacing: { after: 120 }, children: runs(block.content) })];
+            return [new Paragraph({ spacing: { after: 120 }, children: runs(block.content, style) })];
         case 'table':
-            return [inlineTable(block), new Paragraph({ children: [] })];
+            return [inlineTable(block, style), new Paragraph({ spacing: { after: 100 }, children: [] })];
         case 'list':
             return block.items.map((item, i) => new Paragraph(block.ordered
-                ? { indent: { left: 360, hanging: 360 }, children: [new TextRun(`${i + 1}.\t`), ...runs(item)] }
-                : { bullet: { level: 0 }, children: runs(item) }));
+                ? { indent: { left: 360, hanging: 360 }, spacing: { after: 60 }, children: [new TextRun({ text: `${i + 1}.\t`, font: style.fontFamily, size: 20 }), ...runs(item, style)] }
+                : { bullet: { level: 0 }, spacing: { after: 60 }, children: runs(item, style) }));
         case 'badge':
-            return [new Paragraph({ children: [new TextRun({ text: block.label, bold: true, color: BADGE_COLOR[block.variant] })] })];
+            return [new Paragraph({ children: [new TextRun({ text: block.label, bold: true, font: style.fontFamily, size: 20, color: BADGE_COLOR[block.variant] })] })];
         case 'metric':
-            return [new Paragraph({ children: [new TextRun({ text: `${block.label}: `, bold: true }), new TextRun(`${block.value}${block.unit ? ` ${block.unit}` : ''}`)] })];
+            return [new Paragraph({ children: [new TextRun({ text: `${block.label}: `, bold: true, font: style.fontFamily, size: 20 }), new TextRun({ text: `${block.value}${block.unit ? ` ${block.unit}` : ''}`, font: style.fontFamily, size: 20 })] })];
         case 'metric-group':
-            return block.metrics.flatMap(m => renderBlock(m));
+            return block.metrics.flatMap(m => renderBlock(m, style));
         case 'progress': {
             const pct = block.max > 0 ? Math.round((block.value / block.max) * 100) : 0;
-            return [new Paragraph({ children: [new TextRun({ text: `${block.label}: `, bold: true }), new TextRun(`${block.value}/${block.max} (${pct}%)`)] })];
+            return [new Paragraph({ children: [new TextRun({ text: `${block.label}: `, bold: true, font: style.fontFamily, size: 20 }), new TextRun({ text: `${block.value}/${block.max} (${pct}%)`, font: style.fontFamily, size: 20 })] })];
         }
         case 'image': {
-            // The picture is the PNG of the view, inside the file; one without bytes is named, with where it is.
-            if (!block.data) return [new Paragraph({ children: [new TextRun({ text: `[Diagram: ${block.alt} — ${block.src}]`, italics: true })] })];
+            if (!block.data) return [new Paragraph({ children: [new TextRun({ text: `[Diagram: ${block.alt} — ${block.src}]`, italics: true, font: style.fontFamily, size: 20 })] })];
             const size = fitToPage(block.data.width, block.data.height);
             return [new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -243,7 +396,7 @@ function renderBlock(block: DhfBlock): (Paragraph | Table)[] {
             })];
         }
         case 'divider':
-            return [new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'E5E7EB', space: 1 } }, children: [] })];
+            return [new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: style.chromeBorderColor, space: 1 } }, children: [] })];
         default:
             return [];
     }

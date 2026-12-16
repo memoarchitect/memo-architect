@@ -108,7 +108,7 @@ export async function loadProject(projectRoot: string, system?: string): Promise
     const completeness = computeCompleteness(narrowModel(whole.model.model, subjects), validation);
     const scoped: LoadedProject = {
         ...whole,
-        ctx: createQueryContext(whole.model.model, validation, completeness, whole.config, undefined, workspace),
+        ctx: createQueryContext(whole.model.model, validation, completeness, whole.config, undefined, workspace, registries.kindRegistry),
         workspace: { id: workspace.root, name: workspace.name, scope: workspace.scope },
     };
     entry.scoped.set(system, scoped);
@@ -138,7 +138,7 @@ async function loadWholeProject(projectRoot: string): Promise<LoadedProject> {
     // must see the findings the engineer sees, not a reduced set.
     const { validation } = await validateProject(projectRoot, loaded);
     const completeness = computeCompleteness(model, validation);
-    const ctx = createQueryContext(model, validation, completeness, config);
+    const ctx = createQueryContext(model, validation, completeness, config, undefined, undefined, registries?.kindRegistry);
 
     const definitions: OntologyRegistriesDTO | undefined = registries?.kindRegistry && registries.relationshipRegistry
         ? { kinds: registries.kindRegistry.toDefinitionDTOs(), relationships: registries.relationshipRegistry.toDefinitionDTOs() }

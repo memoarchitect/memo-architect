@@ -64,6 +64,19 @@
 .ui-bar-count { color: #5c7188; font-variant-numeric: tabular-nums; }
 .ui-bar-track { height: 6px; border-radius: 3px; background: #eef1f4; overflow: hidden; }
 .ui-bar-fill { display: block; height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+/* Under .ui-bars so a page's own table styles (a markdown dashboard's) do not reach it. */
+.ui-bars table.ui-bar-table { display: table; width: 100%; margin: 0; border: none; border-collapse: collapse; table-layout: fixed; font-size: 13px; color: #0b1e2d; }
+.ui-bars .ui-bar-table tr { background: none; border: none; }
+.ui-bars .ui-bar-table th, .ui-bars .ui-bar-table td { padding: 8px 0; border: none; background: none; text-align: left; vertical-align: middle; font-size: 13px; font-weight: 400; color: inherit; }
+.ui-bars .ui-bar-table thead th { padding: 0 0 8px; }
+.ui-bars .ui-bar-table tbody th, .ui-bars .ui-bar-table tbody td { border-top: 1px solid #eef1f4; }
+.ui-bars .ui-bar-table th:first-child { width: 34%; }
+.ui-bars .ui-bar-table td, .ui-bars .ui-bar-table thead th + th { padding-left: 14px; }
+.ui-bar-table thead button { padding: 0; border: none; background: none; font: inherit; font-size: 12px; color: #5c7188; cursor: pointer; }
+.ui-bar-table thead button:hover { text-decoration: underline; }
+.ui-bar-table .ui-bar-count { display: block; margin-bottom: 4px; }
+.ui-bar-table .ui-bar-track { display: block; }
+.ui-bar-table .ui-bar-none { opacity: 0.45; }
 
 /* What to do next: dark, with a mint glow. */
 .ui-next { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 20px; border-radius: 16px; background: #0b1e2d; color: #fff; }

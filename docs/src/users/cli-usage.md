@@ -179,6 +179,7 @@ memo-architect export json --output model.json
 memo-architect export dot --output model.dot --viewpoint VP-LOG
 memo-architect export dhf --format docx          # every document: docx, pdf, html or md
 memo-architect export doc DOC-ICD-001 -f pdf    # one document by its id: docx, pdf, html or md
+memo-architect export dhf --release relPumpD -f md   # the design history of one release
 memo-architect dhf review-packet
 ```
 

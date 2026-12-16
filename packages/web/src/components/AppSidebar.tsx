@@ -16,7 +16,7 @@
 // one button, one spot, opens the menu and puts it away.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { useModelStore } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { NAV_ENTRIES, NAV_SECTIONS, sectionOf, type NavEntry, type NavSectionId } from '../navigation/nav-sections';
@@ -57,6 +57,7 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const guide = useModelStore(s => s.guide);
     const hidden = useModelStore(s => s.hiddenMethodLayers);
     const setLayerHidden = useModelStore(s => s.setLayerHidden);
+    const model = useModelStore(s => s.model);
     const groupFolds = useModelStore(s => s.groupFolds);
     const setGroupOpen = useModelStore(s => s.setGroupOpen);
     // Every group drawn, so an older saved layout keeps its look when it is first changed.
@@ -200,6 +201,12 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
         </div>}
     </div>;
 
+    // Entries of a section under a heading of their own (`NavEntry.group`), which folds as any group.
+    const grouped = (section: NavSectionId, list: NavEntry[]) => [...new Set(list.flatMap(entry => entry.group ?? []))].map(heading => {
+        const rows = list.filter(entry => entry.group === heading);
+        return group(`${section}/${heading}`, heading, rows.map(entry => entryButton(entry)), rows.some(isActiveEntry));
+    });
+
     const top = entries('guide');
     const settings = entries('settings');
     const sections = NAV_SECTIONS.filter(section => section.id !== 'guide' && section.id !== 'settings');
@@ -216,7 +223,8 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
                 const list = entries(section.id);
                 if (list.length === 0) return null;
                 return group(section.id, section.label, <>
-                    {list.map(entry => entryButton(entry))}
+                    {list.filter(entry => !entry.group).map(entry => entryButton(entry))}
+                    {grouped(section.id, list)}
                     {section.id === 'advanced' && <div className="sb-row" style={{ cursor: 'default' }}><SidebarIcon name="working-sets" /><span className="sb-label">Working sets</span><WorkspaceManager /></div>}
                 </>, currentSection === section.id && list.some(isActiveEntry));
             })}

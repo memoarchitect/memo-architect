@@ -94,11 +94,13 @@ export function listBuiltInTemplates(): BuiltInTemplateInfo[] {
         const directory = id.slice(0, slash);
         if (directory === 'shared') continue;
         const block = frontmatterBlock(raw);
+        const rawCategory = scalar(block, 'category');
+        const category = rawCategory === 'Risk Management' ? 'Risk & Safety' : rawCategory;
         out.push({
             id,
             directory,
             title: scalar(block, 'title'),
-            category: scalar(block, 'category'),
+            category,
             standard: scalar(block, 'standard'),
             clauses: list(block, 'clauses'),
         });

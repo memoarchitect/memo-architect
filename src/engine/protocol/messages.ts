@@ -116,7 +116,9 @@ export type ServerMessage =
     | ReleaseDiffResultMessage
     | DefinitionHistoryResultMessage
     | ReleaseCreateResultMessage
+    | DocumentAddResultMessage
     | DeviceDhfResultMessage
+    | ReleaseDhfResultMessage
     | GuideResultMessage
     | ImpactResultMessage;
 
@@ -135,6 +137,12 @@ export interface VersionsUpdateMessage {
 export interface ReleaseCreateResultMessage {
     type: 'release:create:result';
     payload: { requestId?: string; success: boolean; filePath?: string; name?: string; modelCommit?: string; error?: string };
+}
+
+/** The answer to `dhf:document:add`: the file written, or why not. */
+export interface DocumentAddResultMessage {
+    type: 'dhf:document:add:result';
+    payload: import('../server/document-writer.js').DocumentAddResult & { requestId?: string };
 }
 
 /** Where the model stands against its method (`guide:evaluate`): each step done, open or waiting on another team, and the next. */
@@ -161,6 +169,20 @@ export interface DeviceDhfResultMessage {
         releases?: { record: string; commit: string; workspace?: string; excludedVariants: string[]; documents: { id: string; title: string; group: string; path: string; warnings: number }[] }[];
         riskDocuments?: number;
         notes?: string[];
+    };
+}
+
+/** The design history of one release of one system: what was last written, or just now; or one of its documents. */
+export interface ReleaseDhfResultMessage {
+    type: 'dhf:release:result';
+    payload: {
+        requestId?: string;
+        success: boolean;
+        error?: string;
+        /** Absent when none has been written for this release. */
+        dhf?: import('../dhf/release-dhf.js').ReleaseDhfManifest;
+        /** The Markdown of the document asked for. */
+        content?: string;
     };
 }
 
@@ -1672,6 +1694,8 @@ export interface UserPreferencesDTO {
     hiddenSections?: string[];
     /** The order this person put the built-in Home's sections in, as `home/<section>`; a section not listed keeps its place after them. */
     sectionOrder?: string[];
+    /** The attributes the SOUP page's list has a column for. Set by the project only (`preferences.soupColumns`). */
+    soupColumns?: string[];
 }
 
 /** What a favorite points at: the model's own id for it, never one Architect makes up. */

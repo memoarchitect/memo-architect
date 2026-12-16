@@ -3,9 +3,11 @@ import { Fragment, createContext, lazy, Suspense, useContext, useState, useMemo,
 import { alertDialog, askConfirm, askText } from './AppDialogs';
 import { groupParentPath, siblingGroups, waitForPackage } from '../lib/element-package';
 import { kindParents } from '../analysis/kind-hierarchy';
-import { ALLOCATION_LABELS, allocationFilter, isFlatMode, nextAllocationFilter, partitionsOf, sharedIds, type AllocationFilter, type ExplorerPartition } from '../lib/explorer-modes';
+import { ALLOCATION_LABELS, allocationFilter, isFlatMode, nextAllocationFilter, partitionOf, sharedIds, type AllocationFilter, type ExplorerPartition } from '../lib/explorer-modes';
 import { SystemNavigator } from './SystemNavigator';
-import { GLOBAL_SYSTEM, groupBySystem } from '../lib/system-grouping';
+import { listsBySystem, systemSections } from '../lib/system-sections';
+import { SystemSectionRow } from './SystemSectionRow';
+import { useExplorerMode } from '../store/explorer-mode';
 import { useNavigate } from 'react-router-dom';
 import {
     useModelStore,
@@ -26,7 +28,7 @@ import { OntologyBrowserTab } from './OntologyBrowserTab';
 import { DashboardSidebar } from './DashboardSidebar';
 import { ExplorerElementIdentity } from './ExplorerElementIdentity';
 import { ExplorerCountBadge } from './ExplorerCountBadge';
-import { isSysmlMetaclass, type FavoriteDTO, type OperationalLevel, type MemoElement, type DiagramDTO, type KindDefinitionDTO, type MemoModelDTO, type ViewpointDTO, type ViewKind } from '@engine/browser';
+import { homeOfView, isSysmlMetaclass, type FavoriteDTO, type OperationalLevel, type MemoElement, type DiagramDTO, type KindDefinitionDTO, type MemoModelDTO, type ViewpointDTO, type ViewKind } from '@engine/browser';
 import type { OntologyPackageInfo } from '../types/ontology';
 import { getBuiltInTemplate } from '../dhf/built-in-templates';
 import { DHF_GROUPS, groupColorForLabel } from '../dhf/dhf-groups';
@@ -36,10 +38,10 @@ import { diagramUrl, elementUrl } from '../router';
 import { buildOwnershipTest } from '../views/templates/composition-tree';
 import { packageDashboardId, viewpointDashboardId } from '../dashboard/viewpoint-dashboard';
 import { viewpointsVisibleToRole } from '../lib/role-viewpoints';
-import { featureViewpoints } from '../lib/feature-viewpoints';
+import { featureViewpoints, featureViewpointsAmong, type FeatureViewpoints } from '../lib/feature-viewpoints';
 import { ExplorerSystemFilter, UNASSIGNED_SYSTEM } from './ExplorerSystemFilter';
 import { buildPackageForest } from '../lib/explorer-package-forest';
-import { matrixScreenOf } from '../lib/matrix-views';
+import { matrixScreenOf, matrixViewOf } from '../lib/matrix-views';
 import { OntologyKindCatalog } from '../lib/ontology-kinds';
 import { viewToPath } from '../view-routes';
 import { useWorkspaceModel, useScopedValidation } from '../store/scoped-model';
@@ -1095,27 +1097,6 @@ const countExplorerRows = (nodes: TreeNode[]): number =>
 export const countExplorerSubGroup = (sub: ExplorerSubGroup): number =>
     Array.from(sub.kinds.values()).reduce((sum, nodes) => sum + countExplorerRows(nodes), 0);
 
-/**
- * The explorer's badge counts, per domain and per group, so a page that
- * reports coverage (the dashboard) shows the numbers the explorer shows rather
- * than re-deriving a placement of its own from `el.layer`.
- */
-export function explorerRowCounts(
-    groupTree: { group: LayerGroup; subGroups: ExplorerSubGroup[] }[],
-): { byDomain: Map<string, number>; byGroup: Map<string, number> } {
-    const byDomain = new Map<string, number>();
-    const byGroup = new Map<string, number>();
-    for (const { group, subGroups } of groupTree) {
-        for (const sub of subGroups) {
-            const n = countExplorerSubGroup(sub);
-            const domain = group.id.replace(/^domain:/, '');
-            byDomain.set(domain, (byDomain.get(domain) ?? 0) + n);
-            if (sub.id) byGroup.set(sub.id, (byGroup.get(sub.id) ?? 0) + n);
-        }
-    }
-    return { byDomain, byGroup };
-}
-
 /** The ids of the elements the explorer lists under one domain (`architecture`, `assurance`, ...). */
 export function explorerDomainIds(
     groupTree: { group: LayerGroup; subGroups: ExplorerSubGroup[] }[], domain: string,
@@ -1134,6 +1115,17 @@ export function explorerDomainIds(
     return ids;
 }
 
+/** The domains (Architecture, Assurance, ...) a model has elements in, in the ontology's order, however the explorer is grouped. */
+export function explorerDomains(
+    model: Pick<MemoModelDTO, 'elements' | 'relationships' | 'registries' | 'packages' | 'viewpoints'> | null, ontologies: OntologyPackageInfo[],
+): { id: string; label: string }[] {
+    if (!model) return [];
+    return computeExplorerGroupTree(
+        Object.values(model.elements), '', model.registries?.kinds ?? [], ontologies, model.packages ?? [], undefined,
+        model.relationships ?? [], model.viewpoints ?? [],
+    ).filter(({ group }) => group.id.startsWith('domain:')).map(({ group }) => ({ id: group.id.replace(/^domain:/, ''), label: group.label }));
+}
+
 export function computeExplorerGroupTree(
     elements: MemoElement[],
     searchTerm: string,
@@ -1144,8 +1136,12 @@ export function computeExplorerGroupTree(
     relationships: { type?: string; sourceId?: string; targetId?: string }[] = [],
     viewpoints: ViewpointDTO[] = [],
     modes?: {
-        /** The groups a root is listed under (see lib/explorer-modes.ts); undefined leaves it to the domains. */
-        partition?: (el: MemoElement) => ExplorerPartition[] | undefined;
+        /** The group a root is listed under (see lib/explorer-modes.ts); undefined leaves it to the domains. */
+        partition?: (el: MemoElement) => ExplorerPartition | undefined;
+        /** An element heads its own group rather than nest under something another group lists: one tree of functions holds several systems'. */
+        splitNesting?: boolean;
+        /** The domain the explorer is open on: the groups of a `partition` then list only what it holds. */
+        domain?: string;
         /** List definitions and usages as separate rows: no folding of usages, no nesting. */
         flat?: boolean;
         /** An attribute the person chose to split folders by (its enum literal is the folder name). */
@@ -1348,6 +1344,13 @@ export function computeExplorerGroupTree(
         return false;
     };
 
+    /** Whether a node is listed under another group than what composes it. What no group claims stays where it is nested. */
+    const listedApart = (node: TreeNode, parent: TreeNode): boolean => {
+        if (!modes?.splitNesting) return false;
+        const own = modes.partition?.(node.element!);
+        return Boolean(own && own.rank < 900 && parent.element && modes.partition?.(parent.element)?.id !== own.id);
+    };
+
     const roots: TreeNode[] = [];
     for (const node of nodes.values()) {
         if (foldedInto.has(node.id)) continue;
@@ -1388,7 +1391,7 @@ export function computeExplorerGroupTree(
         }
 
         parent = canonical(parent);
-        if (!parent || parent === node || isAncestor(node, parent)) roots.push(node);
+        if (!parent || parent === node || isAncestor(node, parent) || listedApart(node, parent)) roots.push(node);
         else parent.children.push(node);
     }
 
@@ -1620,13 +1623,12 @@ export function computeExplorerGroupTree(
     const partitions = new Map<string, { partition: ExplorerPartition; roots: TreeNode[] }>();
     const unpartitioned: TreeNode[] = [];
     for (const root of roots) {
-        const listed = modes?.partition?.(root.element!);
-        if (!listed || listed.length === 0) { unpartitioned.push(root); continue; }
-        for (const partition of listed) {
-            const entry = partitions.get(partition.id) ?? { partition, roots: [] };
-            entry.roots.push(root);
-            partitions.set(partition.id, entry);
-        }
+        const partition = modes?.partition?.(root.element!);
+        if (!partition) { unpartitioned.push(root); continue; }
+        if (modes?.domain && domainOf(root.element!) !== modes.domain) continue;
+        const entry = partitions.get(partition.id) ?? { partition, roots: [] };
+        entry.roots.push(root);
+        partitions.set(partition.id, entry);
     }
     const partitionGroups = [...partitions.values()]
         .sort((a, b) => a.partition.rank - b.partition.rank || a.partition.label.localeCompare(b.partition.label))
@@ -1730,7 +1732,7 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
     const setActiveMode = useModelStore(s => s.setActiveMode);
     const setSelectedOntologyKind = useModelStore(s => s.setSelectedOntologyKind);
     const registryKinds = model?.registries?.kinds ?? [];
-    const explorerMode = useModelStore(s => s.explorerMode);
+    const explorerMode = useExplorerMode();
     const workspace = useModelStore(s => s.workspace);
     const membership = model?.workspaceMembership;
     const shared = useMemo(() => sharedIds(membership), [membership]);
@@ -1832,7 +1834,9 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
             model.relationships ?? [],
             model.viewpoints ?? [],
             {
-                partition: el => partitionsOf(el, { mode: explorerMode, membership, workspace }),
+                partition: el => partitionOf(el, { mode: explorerMode, membership }),
+                splitNesting: explorerMode === 'system',
+                domain: explorerDomain ?? undefined,
                 flat: isFlatMode(explorerMode),
                 groupBy: groupBy || undefined,
                 packageFolders,
@@ -1840,13 +1844,21 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
                 levelLabel: level => operationalLevelLabel(useModelStore.getState().guide, level),
             },
         ) : [],
-        [model, shownElements, searchTerm, availableOntologies, kindFilter, explorerMode, membership, workspace, groupBy, packageFolders],
+        [model, shownElements, searchTerm, availableOntologies, kindFilter, explorerMode, membership, explorerDomain, groupBy, packageFolders],
     );
 
-    // The domain the person opened the model on (Architecture, Assurance, ...) is the only group shown. It is not
+    // The domains the switch above the tree offers. From the model, not from the tree shown, which may be grouped by
+    // system or package and then has no domain at its top.
+    const domains = useMemo(
+        () => explorerDomains(model, availableOntologies),
+        [model, availableOntologies],
+    );
+
+    // The domain the person opened the model on (Architecture, Assurance, ...) is the only one shown: as one group, or
+    // as each system's part of it when the mode groups by something else. It is not
     // opened for them: nothing in the tree expands on its own (docs/design/ui-guidelines.md).
     const visibleGroups = useMemo(
-        () => (explorerDomain ? groupTree.filter(entry => entry.group.id === `domain:${explorerDomain}`) : groupTree),
+        () => (explorerDomain ? groupTree.filter(entry => entry.group.id === `domain:${explorerDomain}` || entry.group.id.startsWith('mode:')) : groupTree),
         [groupTree, explorerDomain],
     );
 
@@ -2054,15 +2066,14 @@ function ModelExplorerContent({ searchTerm }: { searchTerm: string }) {
             <div className="flex-1 overflow-y-auto py-1" style={{ fontSize: FONT.explorer.item }}>
                 {(() => {
                     // The model's domains, always offered: opening on one is not a one-way door, and All brings the rest back.
-                    const domains = groupTree.filter(entry => entry.group.id.startsWith('domain:'));
                     if (domains.length < 2) return null;
                     const choices: { id: string | null; label: string }[] = [
                         { id: null, label: 'All' },
-                        ...domains.map(entry => ({ id: entry.group.id.replace(/^domain:/, ''), label: entry.group.label })),
+                        ...domains,
                     ];
                     return (
                         <div className="px-3 pt-2 pb-1">
-                            <Segmented label="Show domain" value={explorerDomain ?? ALL_DOMAINS}
+                            <Segmented wrap label="Show domain" value={explorerDomain ?? ALL_DOMAINS}
                                 options={choices.map(choice => ({ value: choice.id ?? ALL_DOMAINS, label: choice.label }))}
                                 onChange={value => chooseDomain(value === ALL_DOMAINS ? null : value)} />
                         </div>
@@ -2571,8 +2582,93 @@ export function buildViewPackageTree(diagrams: PackagedDiagram[], packages: read
     return root;
 }
 
+/**
+ * The Viewpoints explorer: the chosen workspace's views, by viewpoint. In a project of several systems each system
+ * comes first and holds the viewpoints that have views of it; a view of several is the system of systems'.
+ */
 function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
-    const model = useModelStore(s => s.model);
+    const model = useWorkspaceModel();
+    const wholeModel = useModelStore(s => s.model);
+    const workspace = useModelStore(s => s.workspace);
+    // Everything starts folded, systems and viewpoints alike: a project can contain many views and the Explorer
+    // should first present the hierarchy. Held here so folding a system keeps what was open in it.
+    const [expanded, setExpanded] = useState<Set<string>>(new Set());
+    const toggle = (key: string) => setExpanded(current => {
+        const next = new Set(current);
+        if (!next.delete(key)) next.add(key);
+        return next;
+    });
+    const membership = model?.workspaceMembership;
+    const bySystem = listsBySystem(membership);
+    const allFeatures = useMemo(() => featureViewpoints(wholeModel), [wholeModel]);
+    const sections = useMemo(() => {
+        if (!model || !bySystem) return [];
+        const views = systemSections(model.diagrams ?? [], view => homeOfView(view, membership), membership);
+        // A feature that shows no view yet is listed at its own home, which may have no view either.
+        const bare = allFeatures.features.filter(feature => feature.diagrams.length === 0 && model.elements[feature.featureId]);
+        const homes = systemSections(bare, feature => membership?.home?.[feature.featureId], membership);
+        return systemSections(
+            [...views, ...homes.filter(home => !views.some(section => section.key === home.key)).map(home => ({ ...home, items: [] as DiagramDTO[] }))],
+            section => section.root, membership,
+        ).map(({ items: [section] }) => ({ ...section, model: { ...model, diagrams: section.items } }));
+    }, [model, bySystem, membership, allFeatures]);
+
+    const tree = (sectionModel: MemoModelDTO | null, scope: string, keepFeature: (id: string) => boolean) => (
+        <ViewpointTree
+            searchTerm={searchTerm} model={sectionModel} scope={scope} expanded={expanded} toggle={toggle}
+            features={featureViewpointsAmong(allFeatures, sectionModel?.diagrams ?? [], keepFeature)}
+        />
+    );
+    if (!bySystem) {
+        return (
+            <div className="flex-1 overflow-y-auto py-1" style={{ fontSize: FONT.explorer.item }}>
+                {tree(model, '', id => !workspace || Boolean(model?.elements[id]))}
+            </div>
+        );
+    }
+    return (
+        <div className="flex-1 overflow-y-auto py-1" style={{ fontSize: FONT.explorer.item }}>
+            {sections.map(section => {
+                const count = viewsMatching(section.items, searchTerm).length;
+                if (searchTerm && count === 0) return null;
+                const open = expanded.has(section.key);
+                return (
+                    <div key={section.key} className="mb-0.5">
+                        <SystemSectionRow section={section} id={section.key} count={count} expanded={open} onToggle={() => toggle(section.key)}
+                            restTitle="These views show nothing that belongs to a system" />
+                        {open && (
+                            <div style={{ marginLeft: '14px' }}>
+                                {tree(section.model, `${section.key}|`, id =>
+                                    Boolean(model?.elements[id]) && membership?.home?.[id] === section.root
+                                    && !allFeatures.features.some(feature => feature.featureId === id && feature.diagrams.length > 0))}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+/** The views whose name or diagram type holds the search text. */
+function viewsMatching(diagrams: DiagramDTO[], searchTerm: string): DiagramDTO[] {
+    if (!searchTerm) return diagrams;
+    const lower = searchTerm.toLowerCase();
+    return diagrams.filter(d => d.name.toLowerCase().includes(lower) || d.diagramType.toLowerCase().includes(lower));
+}
+
+/** The viewpoints that have views in `model`, and those views. */
+function ViewpointTree({ searchTerm, model, scope, features, expanded, toggle }: {
+    searchTerm: string;
+    /** The model with only the views to list. */
+    model: MemoModelDTO | null;
+    /** Put before every fold key: a viewpoint is under each system that has views in it, and folds in each apart. */
+    scope: string;
+    features: FeatureViewpoints;
+    expanded: ReadonlySet<string>;
+    toggle: (key: string) => void;
+}) {
+    const wholeModel = useModelStore(s => s.model);
     const activeView = useModelStore(s => s.activeView);
     const setActiveView = useModelStore(s => s.setActiveView);
     const selectViewpoint = useModelStore(s => s.selectViewpoint);
@@ -2619,20 +2715,11 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
             b[1] - a[1] || a[0].length - b[0].length || a[0].localeCompare(b[0]))[0][0];
     };
 
-    // Viewpoint folders start collapsed, including Uncategorized: a project can
-    // contain many views and the Explorer should first present the hierarchy.
-    const [expandedVps, setExpandedVps] = useState<Set<string>>(new Set());
     const [newDiagramVp, setNewDiagramVp] = useState<string | null>(null);
     const [packageMenu, setPackageMenu] = useState<CtxMenuState | null>(null);
 
-    const toggleExpand = (id: string) => {
-        setExpandedVps(prev => {
-            const next = new Set(prev);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
-            return next;
-        });
-    };
+    const isOpen = (id: string) => expanded.has(scope + id);
+    const toggleExpand = (id: string) => toggle(scope + id);
 
     // Views are organised by the viewpoint they conform to. `__unassigned` and
     // `__model` are synthetic buckets the deriver produces for views with no
@@ -2649,7 +2736,7 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
     }, [model, role, roleViews]);
     // A feature is a viewpoint of its own, and a view that belongs to a feature is listed under
     // it and not under a global viewpoint: global viewpoints are feature-agnostic.
-    const { features: featureVps, featureSpecific } = useMemo(() => featureViewpoints(model), [model]);
+    const { features: featureVps, featureSpecific } = features;
     const globalDiagramsFor = (viewpointId: string) =>
         getDiagramsForViewpoint(model, viewpointId).filter(d => !featureSpecific.has(d.id));
     // Display labels only — vp.label stays the authored title everywhere else.
@@ -2663,14 +2750,7 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
         [viewpoints],
     );
 
-    const filterDiagrams = (diagrams: DiagramDTO[]): DiagramDTO[] => {
-        if (!searchTerm) return diagrams;
-        const lower = searchTerm.toLowerCase();
-        return diagrams.filter(d =>
-            d.name.toLowerCase().includes(lower) ||
-            d.diagramType.toLowerCase().includes(lower)
-        );
-    };
+    const filterDiagrams = (diagrams: DiagramDTO[]): DiagramDTO[] => viewsMatching(diagrams, searchTerm);
 
     const selectedDiagramId = activeView.type === 'diagram' ? activeView.diagramId : null;
 
@@ -2716,11 +2796,10 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
                 diag={diag}
                 onSelect={() => {
                     // A matrix view opens on its own screen, on exactly this definition.
-                    const screen = matrixScreenOf(diag);
-                    if (screen && diag.elementId) {
-                        const view = { type: screen, definitionId: diag.elementId } as const;
+                    const view = matrixViewOf(diag);
+                    if (view) {
                         setActiveView(view);
-                        navigate(viewToPath(view) ?? `/${screen}`);
+                        navigate(viewToPath(view) ?? `/${view.type}`);
                         return;
                     }
                     setActiveView({ type: 'diagram', diagramId: diag.id });
@@ -2746,11 +2825,11 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
             node.diagrams.length + node.children.reduce((total, child) => total + countIn(child), 0);
         const renderPackage = (node: ViewPackageNode, depth = 0): React.ReactNode => {
             const key = `vp-pkg:${vpId}:${node.id}`;
-            const isExpanded = expandedVps.has(key);
+            const isExpanded = isOpen(key);
             return (
                 <div key={node.id} style={{ marginLeft: depth ? '12px' : 0 }}>
                     <ExplorerFolderRow
-                        id={key}
+                        id={scope + key}
                         // A package name is long and what tells two apart is its tail: the qualified name is the tooltip.
                         label={breakAfterUnderscores(node.name)}
                         ariaLabel={node.name}
@@ -2838,7 +2917,8 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
         const family: ViewpointDTO[] = [];
         const walk = (node: ViewpointDTO) => { family.push(node); (viewpointChildren.get(node.id) ?? []).forEach(walk); };
         walk(vp);
-        const bound = family.flatMap(node => getDiagramsForViewpoint(model, node.id));
+        // In the whole model: a viewpoint is one thing, whichever system or workspace its views are listed under.
+        const bound = family.flatMap(node => getDiagramsForViewpoint(wholeModel, node.id));
         const authoredViews = [...new Set(bound.filter(diag => diag.elementId && !diag.auto).map(diag => diag.elementId!))];
         // A view with no declaration of its own is drawn from the viewpoint and goes with it.
         const generatedViews = new Set(bound.filter(diag => !diag.elementId || diag.auto).map(diag => diag.id)).size;
@@ -2857,7 +2937,7 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
      */
     const renderViewpoint = (vp: ViewpointDTO, depth: number): React.ReactNode => {
                 const children = viewpointChildren.get(vp.id) ?? [];
-                const isExpanded = expandedVps.has(vp.id);
+                const isExpanded = isOpen(vp.id);
                 const vpColor = vp.visibleLayers?.[0] ? elementColors.layerColor(vp.visibleLayers[0]) : COLOR.muted;
                 const allDiagrams = globalDiagramsFor(vp.id);
                 const displayedDiags = filterDiagrams(allDiagrams);
@@ -2871,7 +2951,7 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
                 return (
                     <div key={vp.id} className="mb-0.5" style={{ marginLeft: depth ? '14px' : 0 }}>
                         <ExplorerFolderRow
-                            id={vp.id}
+                            id={scope + vp.id}
                             heading
                             label={viewpointLabels.get(vp.id) ?? vp.label}
                             color={vpColor}
@@ -2911,13 +2991,13 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
     /** One feature, as a viewpoint: its views, grouped by the package that declares them. */
     const renderFeatureViewpoint = (fv: { featureId: string; label: string; diagrams: DiagramDTO[] }) => {
         const key = `${FEATURE_VP_PREFIX}${fv.featureId}`;
-        const isExpanded = expandedVps.has(key);
+        const isExpanded = isOpen(key);
         const shown = filterDiagrams(fv.diagrams);
         if (searchTerm && shown.length === 0 && !fv.label.toLowerCase().includes(searchTerm.toLowerCase())) return null;
         return (
             <div key={key} className="mb-0.5" data-testid="feature-viewpoint">
                 <ExplorerFolderRow
-                    id={key}
+                    id={scope + key}
                     heading
                     label={fv.label}
                     color={COLOR.accent}
@@ -2949,7 +3029,7 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
     );
 
     return (
-        <div className="flex-1 overflow-y-auto py-1" style={{ fontSize: FONT.explorer.item }}>
+        <>
             {packageMenu && <ElementContextMenu menu={packageMenu} onClose={() => setPackageMenu(null)} />}
             {/* Feature viewpoints: one per product feature, made from the feature, so a feature
                 always has a place for its views. */}
@@ -2970,18 +3050,18 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
                 the landing page is reachable from this tree as well. */}
             {uncategorizedViews.length > 0 && <div className="mb-0.5">
                 <ExplorerFolderRow
-                    id={UNCATEGORIZED_ID}
+                    id={scope + UNCATEGORIZED_ID}
                     heading
                     label="Uncategorized"
                     tag={<span title="These views conform to no authored viewpoint. Bind an authored view with viewpointDefinition to file it."
                         style={{ color: COLOR.faint, fontSize: FONT.badge, fontWeight: 400, marginLeft: 6 }}>no viewpoint</span>}
                     count={uncategorizedViews.length}
                     countTitle={`${uncategorizedViews.length} views`}
-                    expanded={expandedVps.has(UNCATEGORIZED_ID)}
+                    expanded={isOpen(UNCATEGORIZED_ID)}
                     onToggle={() => toggleExpand(UNCATEGORIZED_ID)}
                     onClick={() => { selectViewpoint(null); toggleExpand(UNCATEGORIZED_ID); }}
                 />
-                {expandedVps.has(UNCATEGORIZED_ID) && (
+                {isOpen(UNCATEGORIZED_ID) && (
                     <div style={{ marginLeft: '16px' }}>
                         {uncategorizedViews.some(d => (d as DiagramDTO & { group?: string }).group || (d as PackagedDiagram).package)
                             ? renderGroupedDiagramList(uncategorizedViews, UNCATEGORIZED_ID)
@@ -3001,7 +3081,7 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
             {newDiagramVp !== null && (
                 <NewDiagramModal viewpointId={newDiagramVp} onClose={() => setNewDiagramVp(null)} />
             )}
-        </div>
+        </>
     );
 }
 
@@ -3067,9 +3147,10 @@ function DhfExplorerContent({ wizard, setWizard }: {
     const removeDhfDocument = useModelStore(s => s.removeDhfDocument);
     const dhfSettings = useModelStore(s => s.dhfSettings);
 
-    const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
-        new Set(DHF_GROUPS.map(g => g.id))
-    );
+    // The built-in categories start open and the project's own closed; this holds the ones turned the other way, each
+    // under its own system.
+    const [turnedGroups, setTurnedGroups] = useState<Set<string>>(new Set());
+    const isGroupOpen = (key: string, category: string) => DHF_GROUPS.some(group => group.id === category) !== turnedGroups.has(key);
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number; groupId: string } | null>(null);
 
     const activeDocId = activeView.type === 'dhf-document' ? activeView.docId : null;
@@ -3084,19 +3165,13 @@ function DhfExplorerContent({ wizard, setWizard }: {
     // system when it is created; one that names none is project-wide and lands
     // under Global, which is also the whole listing for a single-system project.
     const model = useModelStore(s => s.model);
-    const documentsBySystem = useMemo(() => {
-        const elements = model?.elements ?? {};
-        return groupBySystem(dhfDocuments, doc => {
-            const system = doc.systemId ? elements[doc.systemId] : undefined;
-            return system
-                ? { systemId: system.id, label: system.name || system.id }
-                // A system id that no longer resolves is not silently dropped:
-                // the id itself is the label, so a deleted system is visible.
-                : doc.systemId
-                    ? { systemId: doc.systemId, label: doc.systemId }
-                    : { label: GLOBAL_SYSTEM };
-        });
-    }, [dhfDocuments, model]);
+    // A system id that no longer resolves keeps a section under that id, so a deleted system is visible.
+    const documentsBySystem = useMemo(
+        () => systemSections(dhfDocuments, doc => doc.systemId, model?.workspaceMembership, 'Global', root => model?.elements[root]?.name),
+        [dhfDocuments, model],
+    );
+    /** Systems the person folded: each starts open, so every category is in sight. */
+    const [foldedSystems, setFoldedSystems] = useState<Set<string>>(new Set());
 
     /** The categories one system's documents fall into: built-in first, then custom. */
     const categoriesFor = (docs: DhfDoc[]) => [
@@ -3116,7 +3191,7 @@ function DhfExplorerContent({ wizard, setWizard }: {
     ];
 
     function toggleGroup(id: string) {
-        setExpandedGroups(prev => {
+        setTurnedGroups(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id); else next.add(id);
             return next;
@@ -3184,11 +3259,18 @@ function DhfExplorerContent({ wizard, setWizard }: {
                     Global. One system (or none named) means one group, and the
                     panel reads exactly as it did before. */}
                 {documentsBySystem.map(system => (
-                    <div key={system.systemId ?? system.label}>
-                        {documentsBySystem.length > 1 && <ExplorerCaption label={system.label} />}
-                        {categoriesFor(system.items).map(category => {
-                            const key = `${system.systemId ?? 'global'}:${category.key}`;
-                            const expanded = expandedGroups.has(category.key);
+                    <div key={system.key}>
+                        {documentsBySystem.length > 1 && (
+                            <SystemSectionRow section={system} id={system.key} expanded={!foldedSystems.has(system.key)} restTitle="Documents over the whole project"
+                                onToggle={() => setFoldedSystems(current => {
+                                    const next = new Set(current);
+                                    if (!next.delete(system.key)) next.add(system.key);
+                                    return next;
+                                })} />
+                        )}
+                        {!foldedSystems.has(system.key) && categoriesFor(system.items).map(category => {
+                            const key = `${system.key}:${category.key}`;
+                            const expanded = isGroupOpen(key, category.key);
                             return (
                                 <div key={key}>
                                     <ExplorerFolderRow
@@ -3198,7 +3280,7 @@ function DhfExplorerContent({ wizard, setWizard }: {
                                         countColor={category.color}
                                         count={category.docs.length}
                                         expanded={expanded}
-                                        onToggle={() => toggleGroup(category.key)}
+                                        onToggle={() => toggleGroup(key)}
                                         onContextMenu={category.groupId ? e => openContextMenu(e, category.groupId!) : undefined}
                                         title={category.groupId ? 'Right-click to add documents' : undefined}
                                     />

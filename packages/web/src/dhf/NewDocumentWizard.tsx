@@ -17,6 +17,7 @@ import { useModelStore } from '../store/model-store';
 import type { DhfDoc } from '../store/model-store';
 import { sendDhfTemplatesList, sendDhfTemplateRead, sendDhfTemplateSave } from '../store/ws-client';
 import type { DhfRepoTemplateInfo } from '@engine/browser';
+import { requestFromServer } from './request-from-server';
 import {
     DHF_GROUPS, OTHER_GROUP_COLOR,
     buildCategoriesForWizard, groupColorForLabel, prefixFromTitle,
@@ -79,16 +80,6 @@ const MODAL = {
     boxShadow: '0 20px 60px rgba(0,0,0,0.2)',
 };
 const STEP_LABELS = ['Template', 'Confirm'];
-
-function requestFromServer<T>(send: (requestId: string) => void, timeoutMs = 10000): Promise<T> {
-    const { registerLlmRequest } = useModelStore.getState();
-    const requestId = `dhf-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    return new Promise<T>((resolve, reject) => {
-        registerLlmRequest(requestId, resolve, reject);
-        send(requestId);
-        setTimeout(() => reject(new Error('Request timed out.')), timeoutMs);
-    });
-}
 
 function categoryCountLabel(cat: WizardCategory, showMemoTemplates: boolean): string {
     const proj = cat.projectTemplates.length;

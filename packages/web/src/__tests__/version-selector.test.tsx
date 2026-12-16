@@ -20,7 +20,8 @@ const el = (id: string, kind: string, attributes: Record<string, string> = {}) =
     ({ id, name: id, kind, construct: 'part', layer: 'logical', file: 'm.sysml', attributes });
 const model = {
     elements: Object.fromEntries([
-        el('Pump', 'System'), el('relPumpA', 'ReleaseRecord', { status: 'ElementStatusKind::released', revision: 'A' }),
+        el('Pump', 'System'), el('relPumpA', 'ReleaseRecord', { status: 'ElementStatusKind::released', revision: 'A', modelCommit: 'aaaaaaa' }),
+        el('relPlanned', 'ReleaseRecord', { status: 'ElementStatusKind::draft', revision: 'B' }),
     ].map(e => [e.id, e])),
     relationships: [{ id: 'r', type: 'releaseOf', sourceId: 'relPumpA', targetId: 'Pump', sourceEnd: '', targetEnd: '', file: 'm.sysml' }],
     errors: [],
@@ -44,7 +45,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root?.unmount()); container?.remove(); root = null; container = null; });
 
 describe('the Version selector', () => {
-    it('offers Working, each release grouped by item with its revision and status, and unreleased refs marked as such', () => {
+    it('offers Working, each release with a commit grouped by item with its revision and status, and unreleased refs marked as such', () => {
         useModelStore.setState({ versionRefs: [{ name: 'main', kind: 'branch', commit: 'abc', label: 'Latest commit on main' }] });
         const view = render(() => createElement(VersionSelector));
         const options = [...view.querySelectorAll('option')].map(o => o.textContent);

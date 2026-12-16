@@ -66,6 +66,23 @@ export function featureViewpoints(model: MemoModelDTO | null): FeatureViewpoints
     return { features, featureSpecific };
 }
 
+/**
+ * The same, for a panel that lists only some of the views: a chosen workspace's, or one system's. Read from the whole
+ * model, because what a feature shows is a link to the view, which a narrowed model may not hold. A feature with none
+ * of these views is kept where `keepEmpty` says it belongs, so it is listed once and always somewhere.
+ */
+export function featureViewpointsAmong(
+    all: FeatureViewpoints, views: readonly DiagramDTO[], keepEmpty: (featureId: string) => boolean,
+): FeatureViewpoints {
+    const listed = new Set(views.map(view => view.id));
+    return {
+        featureSpecific: all.featureSpecific,
+        features: all.features
+            .map(feature => ({ ...feature, diagrams: feature.diagrams.filter(view => listed.has(view.id)) }))
+            .filter(feature => feature.diagrams.length > 0 || keepEmpty(feature.featureId)),
+    };
+}
+
 /** What a feature's page shows. */
 export interface FeaturePageData {
     id: string;

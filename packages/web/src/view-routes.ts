@@ -49,6 +49,7 @@ const STATIC_VIEW_PATHS: Record<string, string> = {
     dashboards: '/dashboards',
     change: '/projects',
     releases: '/releases',
+    soup: '/soup',
     settings: '/settings',
 };
 
@@ -119,6 +120,8 @@ export function viewToPath(view: ActiveView): string | null {
         // The tab rides in the path, so each settings page can be linked to.
         case 'settings':
             return view.section ? `/settings/${encodeURIComponent(view.section)}` : '/settings';
+        case 'soup':
+            return view.tab === 'system' ? '/soup/system' : '/soup';
         case 'ontology-detail':
             return view.layerId
                 ? `/ontology/${encodeURIComponent(view.packageName)}/${encodeURIComponent(view.layerId)}`
@@ -206,6 +209,15 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
     // /settings/:section
     if (segments[0] === 'settings' && segments.length === 2) {
         return { type: 'settings', section: decodeURIComponent(segments[1]) };
+    }
+
+    // /soup/:tab
+    if (segments[0] === 'soup' && segments.length === 2) {
+        const seg = segments[1];
+        if (seg === 'system' || seg === 'systems') return { type: 'soup', tab: 'system' };
+        if (seg === 'requirements') return { type: 'soup', tab: 'system', section: 'by-soup' };
+        if (seg === 'by-requirement') return { type: 'soup', tab: 'system', section: 'by-requirement' };
+        return { type: 'soup' };
     }
 
     // /features/:featureId

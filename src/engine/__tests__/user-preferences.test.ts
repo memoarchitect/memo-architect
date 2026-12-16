@@ -13,6 +13,16 @@ describe('one person\'s choices for a model', () => {
         expect(loadUserPreferences(root())).toEqual({});
     });
 
+    it('carry the columns the project gives the SOUP list, which a person\'s choices do not change', () => {
+        const dir = root();
+        writeFileSync(join(dir, PROJECT_PREFERENCES_FILE), 'preferences:\n  soupColumns: [licenseExpression, 3]\n', 'utf8');
+        const soupColumns = ['licenseExpression'];
+        expect(loadProjectPreferences(dir)).toEqual({ soupColumns });
+        saveUserPreferences(dir, { role: 'projectLead', soupColumns: ['supplier'] });
+        expect(readFileSync(join(dir, USER_PREFERENCES_FILE), 'utf8')).not.toContain('soupColumns');
+        expect(loadUserPreferences(dir)).toEqual({ role: 'projectLead', soupColumns });
+    });
+
     it('round-trip the role through a visible file the .gitignore lists', () => {
         const dir = root();
         writeFileSync(join(dir, '.gitignore'), 'node_modules/', 'utf8');

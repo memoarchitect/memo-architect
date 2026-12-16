@@ -12,6 +12,8 @@ import { detectBoundariesFromImage } from './templates/boundary-detection';
 import type { ScreenRegionProposal } from './ScreenLayoutView';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
+import { listsBySystem, systemSections } from '../lib/system-sections';
+import { SystemSectionRow } from '../components/SystemSectionRow';
 import { filterScreenGroups, groupScreensBySoftware, screenSystemOptions, UNCATEGORIZED_SCREENS_NOTE } from '../lib/ui-screen-groups';
 import { SearchField } from '../components/ui/Controls';
 import { FilterRow, FilterSection } from '../components/ui/FilterSection';
@@ -256,6 +258,18 @@ export function UiScreensWorkspace() {
         () => filterScreenGroups(allScreenGroups, row => row.screen, { systems: screenSystems, query: screenQuery }),
         [allScreenGroups, screenSystems, screenQuery],
     );
+    /** The software under the system it is part of, when the model has several. */
+    const membership = model?.workspaceMembership;
+    const bySystem = listsBySystem(membership);
+    const softwareBySystem = useMemo(
+        () => systemSections(screenGroups.groups, group => (bySystem ? membership?.home?.[group.owner.id] : undefined), membership),
+        [screenGroups, bySystem, membership],
+    );
+    const toggleGroup = (key: string) => setCollapsedGroups(current => {
+        const next = new Set(current);
+        if (!next.delete(key)) next.add(key);
+        return next;
+    });
     const filtering = screenQuery.trim() !== '' || screenSystems.length > 0;
     /** As the Explorer's system filter: with nothing chosen all show, so the first click picks that system alone. */
     const toggleScreenSystem = (value: string) => setScreenSystems(current => {
@@ -451,11 +465,7 @@ export function UiScreensWorkspace() {
                     id={key} label={label} expanded={open} heading={!uncategorized}
                     tint={uncategorized ? COLOR.muted : undefined} color={uncategorized ? COLOR.faint : COLOR.muted}
                     title={title} count={rows.length} countColor={COLOR.muted}
-                    onToggle={() => setCollapsedGroups(current => {
-                        const next = new Set(current);
-                        if (next.has(key)) next.delete(key); else next.add(key);
-                        return next;
-                    })}
+                    onToggle={() => toggleGroup(key)}
                 />
                 {open && uncategorized && (
                     <p style={{ margin: '2px 12px 6px 28px', fontSize: FONT.xs, color: COLOR.muted, lineHeight: 1.45 }}>{title}</p>
@@ -835,9 +845,20 @@ export function UiScreensWorkspace() {
                     <p style={{ margin: '4px 8px', fontSize: FONT.xs, color: COLOR.muted }}>No screen matches this filter.</p>
                 )}
                 <div role="tree" aria-label="UI screen hierarchy">
-                {screenGroups.groups.map(group => renderScreenGroup(
-                    `software:${group.owner.id}`, <ExplorerElementIdentity element={group.owner} />, group.items,
-                    `${group.owner.name} — the software these screens belong to`))}
+                {softwareBySystem.map(section => {
+                    const software = section.items.map(group => renderScreenGroup(
+                        `software:${group.owner.id}`, <ExplorerElementIdentity element={group.owner} />, group.items,
+                        `${group.owner.name} — the software these screens belong to`));
+                    if (!bySystem) return software;
+                    const open = !collapsedGroups.has(section.key);
+                    return (
+                        <div key={section.key} role="none" style={{ marginBottom: 6 }}>
+                            <SystemSectionRow section={section} id={section.key} expanded={open} onToggle={() => toggleGroup(section.key)}
+                                count={section.items.reduce((sum, group) => sum + group.items.length, 0)} />
+                            {open && <div role="group" style={{ marginLeft: 14 }}>{software}</div>}
+                        </div>
+                    );
+                })}
                 {screenGroups.uncategorized.length > 0 && renderScreenGroup(
                     'software:__uncategorized__', 'Uncategorized', screenGroups.uncategorized, UNCATEGORIZED_SCREENS_NOTE, true)}
                 </div>

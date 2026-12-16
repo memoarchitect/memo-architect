@@ -22,6 +22,12 @@ export function matrixScreenOf(diagram: Pick<DiagramDTO, 'viewDefinition'>): Mat
         .find(screen => MATRIX_VIEW_DEFINITIONS[screen] === diagram.viewDefinition);
 }
 
+/** A matrix view on its own screen, on exactly this definition; undefined for any other view. */
+export function matrixViewOf(diagram: Pick<DiagramDTO, 'viewDefinition' | 'elementId'>): { type: MatrixScreen; definitionId: string } | undefined {
+    const type = matrixScreenOf(diagram);
+    return type && diagram.elementId ? { type, definitionId: diagram.elementId } : undefined;
+}
+
 /**
  * What each screen will draw, in one place. The screens, the create dialog and
  * the refusal messages all read these, so a limit is changed here and nowhere
@@ -174,23 +180,4 @@ export function filterFromQuery(query: string): { kinds: string[]; contains: str
         return null;
     }
     return { kinds, contains };
-}
-
-/** The matrices of one system, or (system '') those over the whole model. */
-export interface SystemGroup<T> { system: string; name: string; definitions: T[] }
-
-/**
- * Matrices grouped by the system they trace, named systems in name order and the whole-model ones last. A
- * matrix answers a question about one system, so the list is read system by system.
- */
-export function groupBySystem<T extends { matrix?: MatrixDefinitionDTO }>(
-    definitions: readonly T[], nameOf: (system: string) => string,
-): SystemGroup<T>[] {
-    const bySystem = new Map<string, T[]>();
-    for (const definition of definitions) {
-        const system = definition.matrix?.system ?? '';
-        bySystem.set(system, [...(bySystem.get(system) ?? []), definition]);
-    }
-    return [...bySystem].map(([system, members]) => ({ system, name: system ? nameOf(system) : 'Whole model', definitions: members }))
-        .sort((a, b) => (a.system === '') !== (b.system === '') ? (a.system === '' ? 1 : -1) : a.name.localeCompare(b.name));
 }

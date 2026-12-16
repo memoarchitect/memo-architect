@@ -3,7 +3,7 @@
 // Which state of the model the pages show: the working model, a release, or an unreleased ref (the
 // latest tag, the tip of the current branch), the last labelled "not a release". A release or a ref
 // opens as a read-only server of its own and the browser goes there; from a pinned view the way back is
-// the working model. Releases are the records the model holds, grouped by the item they release; the
+// the working model. Releases are the records the model holds that name a commit, grouped by the item they release; the
 // refs come from the repository through the server. The choice is not remembered: the app opens on
 // Working, because remembering it would start a pinned server at launch.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,7 +23,7 @@ export function VersionSelector({ tone = 'dark' }: { tone?: 'dark' | 'light' }) 
     const refs = useModelStore(s => s.versionRefs);
     const opening = useModelStore(s => s.versionOpening);
     const error = useModelStore(s => s.versionError);
-    const groups = useMemo(() => model ? releasesByItem(releaseRecords(model, validation, null)) : [], [model, validation]);
+    const groups = useMemo(() => model ? releasesByItem(releaseRecords(model, validation, null).filter(record => record.modelCommit)) : [], [model, validation]);
 
     const choose = (value: string) => {
         if (value === WORKING) {

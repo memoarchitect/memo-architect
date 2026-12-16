@@ -8,6 +8,7 @@
 
 import { confirmDialog } from '../components/AppDialogs';
 import { useEffect, useMemo, useState } from 'react';
+import { useExplorerMode } from '../store/explorer-mode';
 import { useModelStore, type DhfSettings } from '../store/model-store';
 import { CompilerSettings } from '../components/CompilerSettings';
 import { RoleSelector } from '../components/RoleSelector';
@@ -521,7 +522,7 @@ function FeaturesSection() {
 
 function ExplorerSection() {
     const model = useModelStore(s => s.model);
-    const mode = useModelStore(s => s.explorerMode);
+    const mode = useExplorerMode();
     const setMode = useModelStore(s => s.setExplorerMode);
     const split = useModelStore(s => s.explorerSplit);
     const setSplit = useModelStore(s => s.setExplorerSplit);

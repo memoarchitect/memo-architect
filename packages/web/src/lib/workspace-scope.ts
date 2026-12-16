@@ -11,10 +11,10 @@
 //     or system of systems holds. They are shown where the whole picture is, not hidden, because
 //     an element nothing links is a finding.
 //
-// A relationship is kept when both of its ends are.
+// A relationship is kept when both of its ends are. A view is kept by what it shows (`viewInWorkspace`).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { idsInWorkspace, validationForWorkspace, workspaceElementIds, type MemoModelDTO, type WorkspaceMembershipDTO } from '@engine/browser';
+import { homeOfView, idsInWorkspace, validationForWorkspace, workspaceElementIds, type DiagramDTO, type MemoModelDTO, type WorkspaceMembershipDTO } from '@engine/browser';
 
 /** What a workspace is rooted at: a system, a system of systems, or a virtual system (a boundary around systems). */
 export type WorkspaceScope = 'system' | 'sos' | 'virtual';
@@ -104,6 +104,24 @@ export function guideWorkspaceName(model: MemoModelDTO | null | undefined, works
 /** The set of element ids a workspace shows, or undefined when the whole model is shown: memo-tools' (model-health). */
 export { idsInWorkspace };
 
+/**
+ * Whether a workspace lists a view. Its own views, those the system of systems has that show something of it, and
+ * any view that shows nothing yet: one just made must not vanish from the panel it was made in. Sharing an element
+ * is not enough, or every system that uses a common part would list every other system's views of it.
+ */
+export function viewInWorkspace(
+    view: Pick<DiagramDTO, 'package' | 'elementIds' | 'matrix'>, workspace: string, ids: ReadonlySet<string>, membership: WorkspaceMembershipDTO | undefined,
+): boolean {
+    const shown = view.elementIds ?? [];
+    const home = homeOfView(view, membership);
+    if (home === workspace) return true;
+    if (!home && shown.length === 0) return true;
+    const scopeOf = (root: string | undefined) => membership?.workspaces.find(candidate => candidate.root === root)?.scope;
+    // Without a home to go by, and for a virtual system, which is nobody's home, what it holds decides.
+    if (!home || scopeOf(workspace) === 'virtual') return shown.some(id => ids.has(id));
+    return scopeOf(home) === 'sos' && shown.some(id => membership?.home?.[id] === workspace);
+}
+
 const cache = new WeakMap<MemoModelDTO, Map<string, MemoModelDTO>>();
 const sourceOf = new WeakMap<MemoModelDTO, MemoModelDTO>();
 
@@ -125,6 +143,7 @@ export function scopeModel(model: MemoModelDTO, workspace: string | null): MemoM
         ...model,
         elements,
         relationships: model.relationships.filter(relationship => ids.has(relationship.sourceId) && ids.has(relationship.targetId)),
+        ...(model.diagrams ? { diagrams: model.diagrams.filter(view => viewInWorkspace(view, workspace, ids, model.workspaceMembership)) } : {}),
     };
     sourceOf.set(scoped, model);
     byWorkspace.set(workspace, scoped);

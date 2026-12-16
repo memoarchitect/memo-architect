@@ -3,7 +3,7 @@
 // A regulated device is one approval in one jurisdiction, and it covers system releases (plan O6). Its
 // documents are built from what it covers, not from the working model:
 //
-//   for each release the device covers:
+//   for each release the device covers (compileReleaseDhf, release-dhf.ts):
 //     the model at that release's commit (or the SoS version assembled from its pins), pinned (T5);
 //     minus the variants the release does not select, and what they own (the "100% view");
 //     scoped to the one system the release is for, as validation scopes it (subjects only);
@@ -24,28 +24,11 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadDhfConfigV2 } from './dhf-config-v2.js';
-import { compileMarkdownDocument } from './document-compiler.js';
-import { createQueryContext } from './query-engine.js';
-import { DiagramPictures, type DiagramRenderer } from './diagram-images.js';
+import type { DiagramRenderer } from './diagram-images.js';
 import { listBuiltinTemplates } from './template-resolver.js';
-import { documentModelView, viewerModel } from '../operations/project-snapshot.js';
-import { projectStandardsReport } from './document-clauses.js';
-import type { MEMOConfig, MemoModelDTO, MemoModel, ProjectModel } from '@memoarchitect/tools';
-import {
-    narrowModel, withContentPackageRoot, buildForRecord, ontologyRootAt, excludedFor, computeWorkspaceMembership,
-    selectWorkspace, type WorkspaceScope, computeCompleteness, validateModel,
-} from '@memoarchitect/tools';
-
-export interface DeviceDocument {
-    id: string;
-    title: string;
-    /** The template's standard folder: `21cfr820`, `iso-14971`, `system`. */
-    group: string;
-    /** Project-relative to the output directory. */
-    path: string;
-    warnings: number;
-}
+import { compileReleaseDhf, type ReleaseDocument } from './release-dhf.js';
+import type { MEMOConfig, MemoModel, ProjectModel } from '@memoarchitect/tools';
+import { withContentPackageRoot } from '@memoarchitect/tools';
 
 export interface DeviceRelease {
     record: string;
@@ -54,7 +37,7 @@ export interface DeviceRelease {
     workspace?: string;
     /** Variants this release does not build, left out of its documents. */
     excludedVariants: string[];
-    documents: DeviceDocument[];
+    documents: ReleaseDocument[];
     /** The release records that contain this one (an SoS version, say) and the releases pinned beside it. */
     context: ReleaseContext[];
 }
@@ -159,72 +142,22 @@ export async function compileDeviceDhf(options: DeviceDhfOptions): Promise<Devic
 
     for (const recordId of covered) {
         const recordName = model.elements.get(recordId)?.shortName ?? recordId;
-        const built = await buildForRecord(options.projectRoot, options.working, recordId, { config: options.config });
-        compiler = built.build.compiler;
-        compilerVersion = built.build.compilerVersion;
-        const pinned = built.build.project;
-        // The variants this release does not select leave the model before anything is judged. The features
-        // are the working record's: the pinned model holds no record.
-        const features = model.relationships.filter(r => r.type === 'selectsFeature' && r.sourceId === recordId).map(r => r.targetId);
-        const excluded = excludedFor({ elements: pinned.model.elements, relationships: pinned.model.relationships }, features);
-        const kept = excluded.size === 0 ? pinned.model : narrowModel(pinned.model, new Map([...pinned.model.elements].filter(([id]) => !excluded.has(id))));
-
-        // The system the release is for: subjects only, as validation scopes it.
-        let workspace: WorkspaceScope | undefined;
-        const item = model.relationships.find(r => r.type === 'releaseOf' && r.sourceId === recordId)?.targetId;
-        if (item && pinned.registries) {
-            const selection = selectWorkspace(kept, computeWorkspaceMembership(kept, pinned.registries), item);
-            if (selection.ok) workspace = selection.scope;
-        }
-        const validation = validateModel(kept, undefined, undefined, undefined, undefined, workspace, undefined, pinned.registries?.relationshipRegistry);
-        const completeness = computeCompleteness(
-            workspace ? narrowModel(kept, new Map([...kept.elements].filter(([id]) => workspace!.subjects.has(id)))) : kept, validation);
-        const config = { modelName: options.working.model ? (options.config?.modelName ?? 'model') : 'model', ...options.config } as MEMOConfig;
-        // Templates and standards packs are the commit's own, not today's, as the model is.
-        const contentRoot = ontologyRootAt(built.build.projectDir);
-        // The set a jurisdiction requires is the commit's own: a template added or retired since is not this release's.
-        const templates = (options.templates ?? requiredTemplates(jurisdiction, contentRoot)).sort();
-        if (templates.length === 0) notes.push(`${recordName}: no document template names ${jurisdiction} in its required_for, so no document is generated.`);
-        if (!templates.some(id => id.startsWith(`${RISK_GROUP}/`))) notes.push(`${recordName}: no ISO 14971 template is required for ${jurisdiction}, so there is no risk management file for this release.`);
-        const standards = withContentPackageRoot(contentRoot, () => projectStandardsReport({
-            model: kept, registries: pinned.registries, projectRoot: built.build.projectDir, regimeOverride: [jurisdiction],
-        }));
-        const ctx = createQueryContext(kept, validation, completeness, config, standards, workspace);
-        // The release's model as the Architect reads it, from the commit's own ontology: what a diagram reference and an
-        // interfaces section render from. Built on first use, once per release.
-        let view: MemoModelDTO | undefined;
-        ctx.modelView = () => view ??= documentModelView(kept, pinned.registries);
-        const dhfConfig = loadDhfConfigV2(built.build.projectDir) ?? ({} as never);
-
-        const documents: DeviceDocument[] = [];
-        const releaseDir = join(deviceDir, recordName);
-        // One set of pictures per release: the cache is by view name, and a view differs between commits.
-        const pictures = options.diagramRenderer
-            ? new DiagramPictures(options.diagramRenderer, join(releaseDir, 'diagrams'), {
-                projectRoot: built.build.projectDir, model: viewerModel(kept, pinned.registries?.kindRegistry), validation, completeness,
-            })
-            : undefined;
-        for (const templateId of templates) {
-            const result = await withContentPackageRoot(contentRoot, () => compileMarkdownDocument({
-                templateId, ctx, config: dhfConfig, customTemplateDir: options.customTemplateDir,
-                extraMeta: {
-                    product: model.elements.get(item ?? '')?.shortName ?? recordName,
-                    version: attribute(model, recordId, 'revision'),
-                    device: located.name, jurisdiction, submission: submissionId ?? '', release: recordName, commit: built.commit,
-                },
-            }));
-            const group = templateId.includes('/') ? templateId.slice(0, templateId.indexOf('/')) : 'documents';
-            const id = templateId.slice(templateId.lastIndexOf('/') + 1);
-            mkdirSync(join(releaseDir, group), { recursive: true });
-            const markdown = pictures ? await pictures.embed(result.markdown, join(releaseDir, group)) : result.markdown;
-            writeFileSync(join(releaseDir, group, `${id}.md`), markdown, 'utf8');
-            documents.push({ id: templateId, title: result.title, group, path: `${recordName}/${group}/${id}.md`, warnings: result.warnings.length });
-        }
-        for (const warning of new Set(pictures?.warnings ?? [])) notes.push(`${recordName}: ${warning}`);
+        const release = await compileReleaseDhf({
+            projectRoot: options.projectRoot, working: options.working, recordId, outputDir: deviceDir, config: options.config,
+            customTemplateDir: options.customTemplateDir, diagramRenderer: options.diagramRenderer,
+            jurisdiction, meta: { device: located.name, jurisdiction, submission: submissionId ?? '' },
+            // The set a jurisdiction requires is the commit's own: a template added or retired since is not this release's.
+            documents: contentRoot => (options.templates ?? requiredTemplates(jurisdiction, contentRoot)).sort().map(template => ({ template })),
+        });
+        if (release.failed.length > 0) throw new Error(`${recordName}: ${release.failed.map(f => `${f.id}: ${f.reason}`).join('; ')}`);
+        compiler = release.compiler;
+        compilerVersion = release.compilerVersion;
+        if (release.documents.length === 0) notes.push(`${recordName}: no document template names ${jurisdiction} in its required_for, so no document is generated.`);
+        if (!release.documents.some(d => d.id.startsWith(`${RISK_GROUP}/`))) notes.push(`${recordName}: no ISO 14971 template is required for ${jurisdiction}, so there is no risk management file for this release.`);
+        notes.push(...release.notes);
         releases.push({
-            record: recordName, commit: built.commit, workspace: workspace?.name,
-            excludedVariants: [...excluded].map(id => pinned.model.elements.get(id)?.shortName ?? id).sort(), documents,
-            context: releaseContext(model, recordId),
+            record: recordName, commit: release.commit, workspace: release.workspace, excludedVariants: release.excludedVariants,
+            documents: release.documents, context: releaseContext(model, recordId),
         });
     }
 

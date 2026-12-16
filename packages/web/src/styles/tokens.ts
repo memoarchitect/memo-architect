@@ -41,6 +41,8 @@ export const COLOR = {
     /** Accent */
     accent: '#2DD4A8',
     accentDark: '#0B1E2D',
+    /** A finding beside the thing it is about (⚠ 2) */
+    warning: '#B45309',
     /** A SysML package, wherever it is drawn as a folder. */
     packageFolder: '#F6C945',
     packageFolderEdge: '#C9971A',

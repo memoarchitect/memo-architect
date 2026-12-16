@@ -49,6 +49,7 @@
 .ui-tool:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
 
 .ui-segmented { display: inline-flex; padding: 2px; border-radius: 9px; background: rgba(118, 118, 128, 0.12); max-width: 100%; }
+.ui-segmented--wrap { flex-wrap: wrap; }
 .ui-segment {
     flex: 1;
     padding: 4px 12px;

@@ -236,7 +236,8 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         .option('-g, --group <group>', 'Document group: risk, design, verification, compliance, all')
         .option('--workspace <name>', 'Document one workspace: a System or the SystemOfSystems definition')
         .option('--device <name>', 'Document one regulated device: its covered releases, built at their commits, with the standards and documents its jurisdiction requires (Markdown, one folder per device)')
-        .action(async (options: { output: string; target?: string; format?: string; group?: string; workspace?: string; device?: string }) => {
+        .option('--release <record>', 'Document one release of one system: its list of documents, with the ones MEMO builds written from the model at the release\'s commit, or as drafts from the working model when it names none (Markdown)')
+        .action(async (options: { output: string; target?: string; format?: string; group?: string; workspace?: string; device?: string; release?: string }) => {
             await exportDhfCommand(options, { diagramRenderer: hooks.diagramRenderer, pdfRenderer: hooks.pdfRenderer });
         });
 

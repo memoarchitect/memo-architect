@@ -20,6 +20,7 @@ const PATHS: Record<string, string> = {
     interfaces: 'M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3',
     variability: 'M6 3v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9c0 6-12 3-12 6',
     change: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5',
+    soup: 'M12 3 4 7.5v9L12 21l8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
     releases: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
     'suspect-links': 'M5 21V4h10l-1 3h6v9h-9l1-3H5',
     dsm: 'M4 4h16v16H4zM9.3 4v16M14.6 4v16M4 9.3h16M4 14.6h16',

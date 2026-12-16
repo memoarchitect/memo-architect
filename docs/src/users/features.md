@@ -12,9 +12,9 @@ Open the navigation with **☰** in the top-left corner. It has five sections:
 | Section | Pages |
 |---|---|
 | **Home** | Dashboard (custom dashboards are tiles on it); Guided Pathways |
-| **Views** | Viewpoints, Use Cases, UI Screens, Interfaces |
+| **Views** | Viewpoints, Use Cases, UI Screens, Interfaces, Design History |
 | **Model** | Architecture and Assurance explorers, Traceability Matrix, Documents, AI Tools; Model Diff when switched on |
-| **Advanced** | Variability, Projects and Impact, Release Records, Suspect Links, Design Structure Matrix, Analysis Notebooks; Design Review and Statistics when switched on |
+| **Advanced** | Variability, Projects and Impact, Suspect Links, Design Structure Matrix, Analysis Notebooks; Design Review and Statistics when switched on |
 | **Settings** | Settings (including Rules and Methodology); Import Model and Ontology Explorer when switched on |
 
 Every page has its own URL, so you can bookmark or share any view, element or
@@ -69,6 +69,35 @@ your role.
 
 Press **/** on a diagram to find a box on it, and click a box for a card of what
 it is connected to. An action flow can be walked through step by step.
+
+A table shown for the whole model or the system of systems can be filtered by system: choose one in the list
+above the table to see what it uses, or **Not used by a system** for the rest. SOUP counts as used when
+software of the system depends on it, and a version when a release of the system contains it.
+
+**SOUP** (**Views > Software > SOUP**) is one page for all SOUP of the project, with four lists: the master list with
+the versions linked to each item, the SOUP of each system, and SOUP traced to requirements, tests and evidence, from either
+end. A system filter and a search apply to all four, and a name opens its properties beside the list. A project names the
+columns of the master list by attribute, in `memo.package.yaml`:
+
+```yaml
+preferences:
+  soupColumns: [supplier, licenseExpression]
+```
+
+A view can also select its elements by relation, so that it follows the model without being edited. Write one or
+more `memo-query` selections in its `selectionQuery`, separated by a line `---`:
+
+```sysml
+attribute :>> selectionExpression = "kind: Library\ntraverse: incoming allocatedTo";
+```
+
+Packages the systems share, such as a catalog, are listed under the system of systems, however few systems use
+them, when the project names them:
+
+```yaml
+sharedPackages:
+  - library_catalog            # with all it publicly imports
+```
 
 See [Views and diagrams](../modeling/views/index.md) for what each diagram
 shows, and [Viewpoints and Diagrams](viewpoints-diagrams.md) for how to add and
@@ -164,13 +193,15 @@ Download as HTML, PDF or Word.
 Generated documents are reviewed and approved through your organization's
 quality process. See [DHF Workbench](dhf-workbench.md).
 
+**Design History** lists the documents and the SOUP of each release of a system.
+See [Design History](design-history.md).
+
 ## Advanced
 
 | Page | Purpose | Read more |
 |---|---|---|
 | Variability | Features, variation points, variants and release selections | [Features and Design Options](variability.md) |
 | Projects and Impact | Change projects and the elements they affect | — |
-| Release Records | What each release contains | [Features and Design Options](variability.md) |
 | Suspect Links | Links whose imported record changed revision | [Analysis Tools](analysis-tools.md#1c-suspect-links) |
 | Design Structure Matrix | Dependencies and coupled clusters | [Analysis Tools](analysis-tools.md#1-design-structure-matrix-dsm) |
 | Analysis Notebooks | Live JupyterLab on the project's `analysis` folder | [Analysis Tools](analysis-tools.md#jupyter-notebooks) |

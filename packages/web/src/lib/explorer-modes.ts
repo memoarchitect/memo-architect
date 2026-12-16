@@ -5,18 +5,19 @@
 //
 //   layer             the ontology's domains, then element types. Whether a system holds an
 //                     element is a filter the person turns on (`allocationFilter`), never a group.
-//   system            one group per workspace that holds the element: the system of systems, then
-//                     each system by name, then Unassigned. A shared element is listed under every
-//                     system that holds it, which is also what the workspace selector shows.
+//   system            the system of systems, then each system by name, then Uncategorized. An element is
+//                     listed once, at its home: one that several systems use is the system of
+//                     systems', with the Shared badge (lib/system-sections.ts).
 //   definitionUsage   two groups, flat: a definition and a usage are different things.
 //   package           one group per top-level package.
 //   navigator         not a grouping: the SoS -> system -> subsystem -> component drill-down.
 //
-// Which workspaces hold an element is `workspaceMembership` from memo-tools. Nothing here resolves
+// Which workspaces hold an element is memo-tools' answer and its one home the engine's, both on `workspaceMembership`. Nothing here resolves
 // a system on its own.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { MemoElement, WorkspaceMembershipDTO } from '@engine/browser';
+import { listsBySystem, sectionRank, UNCATEGORIZED } from './system-sections';
 
 export type ExplorerMode = 'layer' | 'system' | 'definitionUsage' | 'package' | 'navigator';
 
@@ -36,13 +37,15 @@ export interface ExplorerPartition {
     rank: number;
 }
 
-const UNASSIGNED: ExplorerPartition = { id: 'unassigned', label: 'Unassigned', color: '#F59E0B', rank: 1000 };
+const NO_SYSTEM: ExplorerPartition = { id: 'uncategorized', label: UNCATEGORIZED, color: '#F59E0B', rank: 1000 };
+
+/** The grouping a model opens with, until the person picks one: by system when it has several, else by layer. */
+export const defaultExplorerMode = (membership: WorkspaceMembershipDTO | undefined): ExplorerMode =>
+    (listsBySystem(membership) ? 'system' : 'layer');
 
 export interface ExplorerModeOptions {
     mode: ExplorerMode;
     membership: WorkspaceMembershipDTO | undefined;
-    /** The chosen workspace root, or null for the whole model. */
-    workspace: string | null;
 }
 
 /** The elements held by more than one system, for the Shared badge (shown in every mode). */
@@ -51,31 +54,26 @@ export function sharedIds(membership: WorkspaceMembershipDTO | undefined): Reado
 }
 
 /**
- * The groups an element is listed under, or undefined to leave it to the ontology's domains.
- * A list because a shared element sits under each system that holds it.
+ * The group an element is listed under, or undefined to leave it to the ontology's domains.
  */
-export function partitionsOf(el: MemoElement, options: ExplorerModeOptions): ExplorerPartition[] | undefined {
-    const { mode, membership, workspace } = options;
+export function partitionOf(el: MemoElement, options: ExplorerModeOptions): ExplorerPartition | undefined {
+    const { mode, membership } = options;
     switch (mode) {
         case 'system': {
-            if (!membership || membership.missingSystem) return undefined;
-            const roots = membership.membership[el.id] ?? [];
-            const held = membership.workspaces
-                .filter(candidate => roots.includes(candidate.root) && (!workspace || candidate.root === workspace))
-                .map(candidate => ({
-                    id: `ws:${candidate.root}`, label: candidate.name,
-                    color: candidate.scope === 'sos' ? '#6366F1' : '#0EA5E9',
-                    rank: candidate.scope === 'sos' ? 0 : 1,
-                }));
-            return held.length > 0 ? held : [UNASSIGNED];
+            if (!listsBySystem(membership)) return undefined;
+            const root = membership.home?.[el.id];
+            const home = membership.workspaces.find(candidate => candidate.root === root);
+            return home ? {
+                id: `ws:${home.root}`, label: home.name, color: home.scope === 'sos' ? '#6366F1' : '#0EA5E9', rank: sectionRank(root, membership),
+            } : NO_SYSTEM;
         }
         case 'definitionUsage':
-            return [el.isDefinition
+            return el.isDefinition
                 ? { id: 'definitions', label: 'Definitions', color: '#6B7280', rank: 0 }
-                : { id: 'usages', label: 'Usages', color: '#8B5CF6', rank: 1 }];
+                : { id: 'usages', label: 'Usages', color: '#8B5CF6', rank: 1 };
         case 'package': {
             const top = (el.package ?? '').split('::')[0];
-            return [top ? { id: `pkg:${top}`, label: top, color: '#6B7280', rank: 0 } : { id: 'pkg:', label: '(no package)', color: '#9CA3AF', rank: 2 }];
+            return top ? { id: `pkg:${top}`, label: top, color: '#6B7280', rank: 0 } : { id: 'pkg:', label: '(no package)', color: '#9CA3AF', rank: 2 };
         }
         default:
             return undefined;

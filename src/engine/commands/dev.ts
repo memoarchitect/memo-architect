@@ -22,7 +22,7 @@ import { execSync } from 'node:child_process';
 import chalk from 'chalk';
 import {
     modelToDTO, apiPackageMetadata, loadMethodologyDescriptor, deriveModelViews, collectApiConstraints,
-    loadProjectSettings, sourceGraphToDTO, viewSourceFiles,
+    loadProjectSettings, readPackageManifest, sourceGraphToDTO, viewSourceFiles,
 } from '../index.js';
 import type {
     BuilderRegistries, RestartRequiredMessage, MethodologyDescriptor, OntologyPackageInfo, ParseError, MemoModel,
@@ -31,11 +31,13 @@ import type {
 import { createDevServer } from '../server/dev-server.js';
 import { createProjectWatcher, createOntologyWatcher } from '../server/file-watcher.js';
 import { layoutBlindRevision } from '../model/view-layout-block.js';
+import { sourceHashesOf } from '../model/source-hashes.js';
 import { setReadOnlyRoots } from '../server/write-guard.js';
 import { readLegacyLayouts } from '../model/view-layout-migration.js';
 import { enforceRuntimeBudget } from '../server/runtime-budget.js';
 import { createVersionServers } from '../server/version-servers.js';
 import { compileDeviceDhf } from '../dhf/device-dhf.js';
+import { readReleaseDhf, readReleaseDocument, writeReleaseDhf } from '../dhf/release-dhf.js';
 import { evaluateWorkspaceGuide } from '../methodology/guide-service.js';
 
 /** The SysML metaclasses a MEMO kind can be declared as. Language metaclasses, not a list of MEMO kinds. */
@@ -47,6 +49,9 @@ const DEFINITION_METACLASSES = [
     'CalculationDefinition', 'CaseDefinition', 'EnumerationDefinition',
 ] as const;
 import { computeChangeImpact } from '../model/impact.js';
+import { createQueryContext } from '../dhf/query-engine.js';
+import { applySelectionExpressions } from '../model/view-selection.js';
+import { computeSystemHomes, homesToDTO, systemHomeSettings, type HomePackage } from '../model/system-home.js';
 import { outlinesFromHandoff } from '../authoring/outline-source.js';
 import { outlineIdentityTable } from '../authoring/outline-identity.js';
 import type { RuleServiceContext } from '../server/rule-service.js';
@@ -159,6 +164,7 @@ export async function devCommand(options: {
     // The native entrypoint defines the project. Tool settings are optional.
     const config = withToolchainOverrides(
         loadProjectSettings(cwd), options.toolchainOptions ?? {}, defaultRegistry);
+    const homeSettings = systemHomeSettings(readPackageManifest(cwd).manifest.raw);
     const toolchain = resolveToolchain(config, defaultRegistry);
     const gitInfo = getGitInfo(cwd);
     let buildCount = 0;
@@ -260,7 +266,7 @@ export async function devCommand(options: {
     let lastAccepted: {
         model: MemoModel; irIdentities: Record<string, string>;
         constraints: ReturnType<typeof collectApiConstraints>; registries?: BuilderRegistries;
-        sourceGraph: ReturnType<typeof buildSourceGraphFromPackages>; enumerations: EnumDefinitionDTO[];
+        sourceGraph: ReturnType<typeof buildSourceGraphFromPackages>; packages: readonly HomePackage[]; enumerations: EnumDefinitionDTO[];
         /** The handoff the model was built from, which the Guide reads the method's steps from. */
         api?: import('@memoarchitect/tools').ApiModel;
     } | undefined;
@@ -360,6 +366,10 @@ export async function devCommand(options: {
 
         const diagrams: DiagramDTO[] = [];
         diagrams.push(...derivedViews.diagrams);
+        for (const problem of applySelectionExpressions(
+            diagrams, model, createQueryContext(model, validation, completeness, config, undefined, undefined, stage2Registries?.kindRegistry))) {
+            console.warn(chalk.yellow(`  ⚠ View ${problem}`));
+        }
 
         // Layer presentation comes from the ontology's own `LayerRendering`
         // usages, published with the package metadata.
@@ -400,28 +410,31 @@ export async function devCommand(options: {
         // rebuild so every client can answer "does this change affect me?"
         // locally, without a round trip per changed file.
         // From the handoff stage 1 built the model from.
-        const sourceGraph = accepted
-            ? (() => {
-                const { packages, files } = apiProjectSourcePackages(stage1.api!, resolve(cwd));
-                return buildSourceGraphFromPackages(packages, files);
-            })()
-            : kept!.sourceGraph;
+        const sources = accepted ? apiProjectSourcePackages(stage1.api!, resolve(cwd)) : undefined;
+        const sourceGraph = sources ? buildSourceGraphFromPackages(sources.packages, sources.files) : kept!.sourceGraph;
+        const sourcePackages: readonly HomePackage[] = sources
+            ? sources.packages.map(({ qualifiedName }) => ({ qualifiedName, publicImports: resolutionOf.publicImports.get(qualifiedName) }))
+            : kept!.packages;
         const enumerations = accepted ? apiEnumerations(stage1.api!) : kept!.enumerations;
         if (accepted) {
             // The first build under a new version records the ids it computes, so an old project is migrated by
             // opening it; later builds read them back, so a number once handed out is never moved.
             // A read-only server (a pinned view) writes nothing into the directory it shows.
             if (!options.readOnly) config.priorIdentities = persistIdentities(cwd, model.elements.values(), config.priorIdentities ?? {});
-            lastAccepted = { model, irIdentities, constraints: nativeConstraints, registries: stage2Registries, sourceGraph, enumerations, api: stage1.api };
+            lastAccepted = { model, irIdentities, constraints: nativeConstraints, registries: stage2Registries, sourceGraph, packages: sourcePackages, enumerations, api: stage1.api };
         }
         for (const diagram of diagrams) {
             diagram.sourceFiles = viewSourceFiles(diagram, model.elements, sourceGraph);
         }
 
-        lastSourceHashes = Object.fromEntries(sysmlFiles.map(file => [
-            relative(cwd, file).replaceAll('\\', '/'),
-            layoutBlindRevision(readFileSync(file, 'utf8')),
-        ]));
+        lastSourceHashes = sourceHashesOf(cwd, sysmlFiles);
+        // The one system each element is listed under; `systemPackages` in the settings says which packages are whose.
+        const homes = membership
+            ? computeSystemHomes(model, membership, {
+                ...homeSettings, packages: sourcePackages, kinds: stage2Registries?.kindRegistry,
+            })
+            : undefined;
+        for (const warning of homes?.warnings ?? []) console.warn(chalk.yellow(`  ⚠ ${warning}`));
         const dto = modelToDTO(model, {
             viewpoints, architectureLayers, diagrams, registries: registriesDTO,
             revision: buildCount,
@@ -429,7 +442,7 @@ export async function devCommand(options: {
             irIdentities,
             sourceHashes: lastSourceHashes,
             enumerations,
-            workspaceMembership: membership ? workspaceMembershipToDTO(membership, model) : undefined,
+            workspaceMembership: membership && homes ? { ...workspaceMembershipToDTO(membership, model), ...homesToDTO(homes) } : undefined,
             operationalLevels: stage2Registries?.kindRegistry ? operationalLevels(model, stage2Registries.kindRegistry) : undefined,
         });
         // Compute the clause coverage report and attach it to the model DTO
@@ -552,6 +565,16 @@ export async function devCommand(options: {
             });
         },
     };
+    const dhfOutput = resolve(cwd, 'dhf-output');
+    const accepted = () => {
+        if (!lastAccepted) throw new Error('the working model is not built yet');
+        return { model: lastAccepted.model, registries: lastAccepted.registries };
+    };
+    const releaseDhf = options.readOnly ? undefined : {
+        generate: (release: string) => writeReleaseDhf({ projectRoot: cwd, working: accepted(), release, outputDir: dhfOutput, config: { toolchain: config.toolchain } }),
+        read: (release: string) => readReleaseDhf(accepted().model, dhfOutput, release),
+        document: (release: string, id: string) => readReleaseDocument(accepted().model, dhfOutput, release, id),
+    };
     // Where the model stands against its method, for one workspace. Read-only: it writes nothing.
     const guide = {
         evaluate: (workspace?: string) => {
@@ -601,6 +624,7 @@ export async function devCommand(options: {
         impact,
         guide,
         devices,
+        releaseDhf,
         versions,
         readOnly: options.readOnly,
         pinned: options.pinned,

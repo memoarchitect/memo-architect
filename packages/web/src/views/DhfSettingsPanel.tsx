@@ -269,6 +269,34 @@ export function DhfSettingsPanel({ onClose }: Props) {
                                         Tokens: same as header, plus <code>{'{{page}}'}</code> and <code>{'{{pages}}'}</code>. Templates can override via <code>footer:</code> frontmatter.
                                     </p>
                                 </div>
+                                <div style={GRID2}>
+                                    <div>
+                                        <label style={LABEL_STYLE}>Font Family</label>
+                                        <input style={FIELD_STYLE} value={local.fontFamily ?? ''} onChange={e => set('fontFamily', e.target.value)} placeholder="Arial" />
+                                    </div>
+                                    <div>
+                                        <label style={LABEL_STYLE}>Table Header Fill</label>
+                                        <input style={FIELD_STYLE} value={local.tableHeaderFill ?? ''} onChange={e => set('tableHeaderFill', e.target.value)} placeholder="#C8C8C8" />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label style={LABEL_STYLE}>Confidentiality Notice (Footer Left)</label>
+                                    <textarea
+                                        style={{ ...FIELD_STYLE, minHeight: '54px', resize: 'vertical' }}
+                                        value={local.confidentialityNotice ?? ''}
+                                        onChange={e => set('confidentialityNotice', e.target.value)}
+                                        placeholder="This document and all information contained herein is the sole property of the organization..."
+                                    />
+                                </div>
+                                <div>
+                                    <label style={LABEL_STYLE}>Uncontrolled Notice (Footer Right)</label>
+                                    <input
+                                        style={FIELD_STYLE}
+                                        value={local.uncontrolledNotice ?? ''}
+                                        onChange={e => set('uncontrolledNotice', e.target.value)}
+                                        placeholder="This document is UNCONTROLLED in printed form."
+                                    />
+                                </div>
                             </div>
                         </div>
                     )}

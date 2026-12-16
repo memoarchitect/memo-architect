@@ -54,6 +54,8 @@ const MUTATION_DOMAINS: Record<string, MutationDomain> = {
     'import:preview': 'neither',
     // Writes the generated documents of one device under dhf-output/, which is output and not model source.
     'dhf:device:generate': 'neither',
+    'dhf:release:generate': 'neither',
+    'dhf:release:read': 'neither',
     'guide:evaluate': 'neither',
     // Evaluates a query against the model and writes nothing.
     'query:run': 'neither',
@@ -63,6 +65,8 @@ const MUTATION_DOMAINS: Record<string, MutationDomain> = {
     'suspect:review': 'semantic',
     // A release record and every statement that links it, written together.
     'release:create': 'semantic',
+    // A document definition, its place in a design history and the revision a release contains, written together.
+    'dhf:document:add': 'semantic',
     'diagram:layout:update': 'layout',
     // User diagrams are a sidecar too — a saved view is presentation state, and
     // creating one has never written SysML.

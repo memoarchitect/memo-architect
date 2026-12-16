@@ -6,28 +6,16 @@
 // same number.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { convertQuantity, unitTableFromDTO, type MemoElement, type UnitTableDTO } from '@engine/browser';
+import { convertQuantity, unitTableFromDTO, type UnitTableDTO } from '@engine/browser';
 
 export interface PreviewColumn { field: string; unit?: string }
-
-/** The columns a block names, or undefined when it names none. */
-export function parseColumns(text: string): PreviewColumn[] | undefined {
-    const parts = text.replace(/^\[|\]$/g, '').split(',').map(c => c.trim()).filter(Boolean);
-    if (parts.length === 0) return undefined;
-    return parts.map(part => {
-        const m = part.match(/^(\S+)\s+in\s+(.+)$/i);
-        return m ? { field: m[1], unit: m[2].trim() } : { field: part };
-    });
-}
 
 export function columnLabel(column: PreviewColumn): string {
     return column.unit ? `${column.field} (${column.unit})` : column.field;
 }
 
-/** One cell: the element's field, in the column's unit when it has one. A value that cannot be converted says why. */
-export function columnCell(element: MemoElement, column: PreviewColumn, table: UnitTableDTO | undefined): string {
-    const record = element as unknown as Record<string, unknown>;
-    const raw = record[column.field] ?? element.attributes?.[column.field];
+/** One cell: the row's field, in the column's unit when it has one. A value that cannot be converted says why. */
+export function columnCell(raw: unknown, column: PreviewColumn, table: UnitTableDTO | undefined): string {
     const value = raw === undefined || raw === null || raw === '' ? '' : String(raw);
     if (!value) return '—';
     if (!column.unit) return value;
