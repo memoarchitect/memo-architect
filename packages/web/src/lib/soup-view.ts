@@ -50,11 +50,22 @@ const numeric = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
 /** Attributes the page already shows another way: the name, the type, and the ones named in `shown`. */
 const NOT_FACTS = ['label', 'usageType', 'providedId', 'libraryName'];
 
-/** `endOfSupport` → `End of support`; an enumeration value without its enumeration. */
+/** Facts a reader looks for first. The rest keep the order the model gives them. */
+const LEADING = ['supplier', 'licenseExpression'];
+const rank = (key: string) => LEADING.includes(key) ? LEADING.indexOf(key) : LEADING.length;
+
+/** `SomeKind::separateProcess` → `separate process`; a Boolean as yes or no. */
+function valueText(value: string): string {
+    if (value === 'true' || value === 'false') return value === 'true' ? 'yes' : 'no';
+    return /^\w+Kind::/.test(value) ? value.replace(/^\w+Kind::/, '').replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`) : value;
+}
+
+/** `endOfSupport` → `End of support`, with the value in words. */
 function facts(model: MemoModelDTO, id: string, shown: readonly string[] = []): SoupFact[] {
     return Object.entries(model.elements[id]?.attributes ?? {})
         .filter(([key, value]) => value && !NOT_FACTS.includes(key) && !shown.includes(key))
-        .map(([key, value]) => ({ label: attributeLabel(key), value: value.replace(/^\w+Kind::/, '') }));
+        .sort(([a], [b]) => rank(a) - rank(b))
+        .map(([key, value]) => ({ label: attributeLabel(key), value: valueText(value) }));
 }
 
 /** Every SOUP item the model lists, by name. The list is the project's, so a workspace does not narrow it. */

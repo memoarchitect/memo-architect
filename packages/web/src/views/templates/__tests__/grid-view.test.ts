@@ -100,6 +100,12 @@ describe('relationship columns', () => {
         expect(table.rows[1].values[2]).toBe('1.10');
     });
 
+    it('keeps a row under the one that holds it when a project gave that one its own kind, and leaves the kind out', () => {
+        const rows = [el('ProjectLibrary', { kind: 'Library', isDefinition: true }), el('lib', { kind: 'ProjectLibrary' }), el('lib.a', { kind: 'Library' })];
+        const tables = buildGridTable(rows, { relationships: [rel('composes', 'lib', 'lib.a')], declared: ['Composes'], element: id => rows.find(e => e.id === id) });
+        expect(tables.map(s => [s.kind, s.rows.map(r => [r.element.id, r.depth])])).toEqual([['ProjectLibrary', [['lib', 0], ['lib.a', 1]]]]);
+    });
+
     it('adds none when the view declares no relationship', () => {
         expect(buildGridTable(elements, relations())[0].related).toEqual([]);
     });

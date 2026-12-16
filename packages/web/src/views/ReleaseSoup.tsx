@@ -10,8 +10,10 @@ import { ChevronIcon } from '../components/ui/ChevronIcon';
 import { COLOR, FONT } from '../styles/tokens';
 import './design-history.css';
 
-/** More names than this fold behind their count. */
+/** More names or facts than this fold behind their count. */
 const FOLD_OVER = 4;
+/** The facts of an item with many that stay in view. */
+const FACTS_IN_VIEW = 2;
 
 export function ReleaseSoup({ rows }: { rows: readonly ReleaseSoupRow[] }) {
     if (rows.length === 0) return <p className="dh-muted">This release contains no SOUP version, and no software is linked to a SOUP item.</p>;
@@ -21,13 +23,13 @@ export function ReleaseSoup({ rows }: { rows: readonly ReleaseSoupRow[] }) {
             <tbody>
                 {rows.map(({ item, versions, unplaced }) => (
                     <tr key={item.id} data-testid="soup-row">
-                        <td style={{ maxWidth: 320 }}>{item.name}<Findings findings={item.findings} />{item.libraryName && <div><code>{item.libraryName}</code></div>}<Facts facts={item.facts} />
+                        <td style={{ maxWidth: 320 }}>{item.name}<Findings findings={item.findings} />{item.libraryName && <div><code>{item.libraryName}</code></div>}<Facts facts={item.facts} of={item.name} />
                             {item.components.length > 0 && <div className="release-soup-components"><Names links={item.components} noun={item.components.length === 1 ? 'component' : 'components'} of={item.name} fold /></div>}</td>
                         <td>
                             {versions.length === 0 ? <span className="dh-state--missing">No version in this release</span> : versions.map(version => (
                                 <div key={version.id} className="release-soup-version">
                                     {version.revision}{version.status && ` · ${version.status}`}<Findings findings={version.findings} />
-                                    <Facts facts={version.facts} />
+                                    <Facts facts={version.facts} of={`${item.name} ${version.revision}`} />
                                 </div>
                             ))}
                         </td>
@@ -45,9 +47,22 @@ function Findings({ findings }: { findings: SoupFinding[] }) {
     return <span style={{ color: COLOR.warning }} title={findings.map(f => `${f.ruleId} ${f.description}`).join('\n')}> ⚠ {findings.length}</span>;
 }
 
-function Facts({ facts }: { facts: SoupFact[] }) {
+function Facts({ facts, of }: { facts: SoupFact[]; of: string }) {
+    const [open, setOpen] = useState(false);
     if (facts.length === 0) return null;
-    return <dl className="release-soup-facts" style={{ fontSize: FONT.xs, color: COLOR.muted }}>{facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>;
+    const folds = facts.length > FOLD_OVER;
+    const hidden = facts.length - FACTS_IN_VIEW;
+    const shown = folds && !open ? facts.slice(0, FACTS_IN_VIEW) : facts;
+    return (
+        <>
+            <dl className="release-soup-facts" style={{ fontSize: FONT.xs, color: COLOR.muted }}>{shown.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>
+            {folds && (
+                <button type="button" className="release-soup-fold" aria-expanded={open} aria-label={`${open ? 'Fewer' : `${hidden} more`} facts: ${of}`} onClick={() => setOpen(o => !o)}>
+                    <ChevronIcon expanded={open} />{open ? 'Fewer facts' : `${hidden} more facts`}
+                </button>
+            )}
+        </>
+    );
 }
 
 function Names({ links, noun, of, fold = links.length > FOLD_OVER }: { links: SoupLink[]; noun: string; of: string; fold?: boolean }) {

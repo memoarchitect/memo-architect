@@ -51,6 +51,11 @@ describe('SOUP on the Releases page', () => {
         expect(maths.versions[0].facts).toEqual([{ label: 'End of support', value: '2030-01-01' }]);
     });
 
+    it('puts supplier and license first, and values in words', () => {
+        const held = { ...model, elements: { ...model.elements, maths: el('maths', 'OTSSoftwareModule', { anomalyReviewRequired: 'false', integrationKind: 'SOUPIntegrationKind::separateProcess', licenseExpression: 'MIT', supplier: 'Maths Project' }) } };
+        expect(soupItems(held, null).find(i => i.id === 'maths')!.facts.map(f => f.value)).toEqual(['Maths Project', 'MIT', 'no', 'separate process']);
+    });
+
     it('holds components under their item, and what uses one uses the item', () => {
         const nested = { ...model, elements: { ...model.elements,
             maths: el('maths', 'OTSSoftwareModule', { libraryName: 'mathlib' }, { name: 'Maths library' }), solver: el('solver', 'OTSSoftwareModule', { libraryName: 'mathlib.solver' }), other: el('other', 'SoftwareSystem') },

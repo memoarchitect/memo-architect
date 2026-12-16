@@ -147,10 +147,20 @@ export function buildGridTable(elements: MemoElement[], relations?: GridRelation
     const nested = relations?.declared?.some(type => type.toLowerCase() === COMPOSES) ?? false;
     const links = relatedLinks(elements, relations && { ...relations, declared: relations.declared?.filter(type => type.toLowerCase() !== COMPOSES) });
     const parentOf = new Map(nested ? relations!.relationships.filter(r => r.type === COMPOSES).map(r => [r.targetId, r.sourceId]) : []);
+    const byId = new Map(elements.map(el => [el.id, el]));
+    // A nested row stays with the row that holds it, also when the two are of different kinds.
+    const sectionKind = (el: MemoElement): string => {
+        const holder = byId.get(parentOf.get(el.id) ?? '');
+        return holder ? sectionKind(holder) : el.kind;
+    };
+    // A definition that is the kind of other rows is the project's own kind, not a row.
+    const kinds = new Set(elements.map(el => el.kind));
     const byKind = new Map<string, MemoElement[]>();
     for (const el of elements) {
-        if (!byKind.has(el.kind)) byKind.set(el.kind, []);
-        byKind.get(el.kind)!.push(el);
+        if (el.isDefinition && kinds.has(el.shortName ?? el.name)) continue;
+        const kind = sectionKind(el);
+        if (!byKind.has(kind)) byKind.set(kind, []);
+        byKind.get(kind)!.push(el);
     }
 
     const sections: GridSection[] = [];
