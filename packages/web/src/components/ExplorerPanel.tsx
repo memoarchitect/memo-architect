@@ -41,7 +41,7 @@ import { viewpointsVisibleToRole } from '../lib/role-viewpoints';
 import { featureViewpoints, featureViewpointsAmong, type FeatureViewpoints } from '../lib/feature-viewpoints';
 import { ExplorerSystemFilter, UNASSIGNED_SYSTEM } from './ExplorerSystemFilter';
 import { buildPackageForest } from '../lib/explorer-package-forest';
-import { matrixScreenOf } from '../lib/matrix-views';
+import { matrixScreenOf, matrixViewOf } from '../lib/matrix-views';
 import { OntologyKindCatalog } from '../lib/ontology-kinds';
 import { viewToPath } from '../view-routes';
 import { useWorkspaceModel, useScopedValidation } from '../store/scoped-model';
@@ -2796,11 +2796,10 @@ function ViewpointTree({ searchTerm, model, scope, features, expanded, toggle }:
                 diag={diag}
                 onSelect={() => {
                     // A matrix view opens on its own screen, on exactly this definition.
-                    const screen = matrixScreenOf(diag);
-                    if (screen && diag.elementId) {
-                        const view = { type: screen, definitionId: diag.elementId } as const;
+                    const view = matrixViewOf(diag);
+                    if (view) {
                         setActiveView(view);
-                        navigate(viewToPath(view) ?? `/${screen}`);
+                        navigate(viewToPath(view) ?? `/${view.type}`);
                         return;
                     }
                     setActiveView({ type: 'diagram', diagramId: diag.id });

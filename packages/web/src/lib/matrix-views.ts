@@ -22,6 +22,12 @@ export function matrixScreenOf(diagram: Pick<DiagramDTO, 'viewDefinition'>): Mat
         .find(screen => MATRIX_VIEW_DEFINITIONS[screen] === diagram.viewDefinition);
 }
 
+/** A matrix view on its own screen, on exactly this definition; undefined for any other view. */
+export function matrixViewOf(diagram: Pick<DiagramDTO, 'viewDefinition' | 'elementId'>): { type: MatrixScreen; definitionId: string } | undefined {
+    const type = matrixScreenOf(diagram);
+    return type && diagram.elementId ? { type, definitionId: diagram.elementId } : undefined;
+}
+
 /**
  * What each screen will draw, in one place. The screens, the create dialog and
  * the refusal messages all read these, so a limit is changed here and nowhere

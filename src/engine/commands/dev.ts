@@ -31,6 +31,7 @@ import type {
 import { createDevServer } from '../server/dev-server.js';
 import { createProjectWatcher, createOntologyWatcher } from '../server/file-watcher.js';
 import { layoutBlindRevision } from '../model/view-layout-block.js';
+import { sourceHashesOf } from '../model/source-hashes.js';
 import { setReadOnlyRoots } from '../server/write-guard.js';
 import { readLegacyLayouts } from '../model/view-layout-migration.js';
 import { enforceRuntimeBudget } from '../server/runtime-budget.js';
@@ -420,10 +421,7 @@ export async function devCommand(options: {
             diagram.sourceFiles = viewSourceFiles(diagram, model.elements, sourceGraph);
         }
 
-        lastSourceHashes = Object.fromEntries(sysmlFiles.map(file => [
-            relative(cwd, file).replaceAll('\\', '/'),
-            layoutBlindRevision(readFileSync(file, 'utf8')),
-        ]));
+        lastSourceHashes = sourceHashesOf(cwd, sysmlFiles);
         // The one system each element is listed under; `systemPackages` in the settings says which packages are whose.
         const homes = membership
             ? computeSystemHomes(model, membership, {

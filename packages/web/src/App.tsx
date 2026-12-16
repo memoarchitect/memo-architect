@@ -20,6 +20,7 @@ import { RestartRequiredBanner } from './components/RestartRequiredBanner';
 import { EditConflictNotice } from './components/EditConflictNotice';
 import { StaleSceneNotice } from './components/StaleSceneNotice';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { matrixViewOf } from './lib/matrix-views';
 import { CatalogHomePage } from './views/CatalogHomePage';
 import { DiagramHomePage } from './views/DiagramHomePage';
 import { ElementCollectionPage } from './views/ElementCollectionPage';
@@ -623,6 +624,7 @@ function DiagramReturnBar() {
 
 function DiagramPermalinkRoute() {
     const { diagramId = '' } = useParams<{ diagramType: string; diagramId: string }>();
+    const navigate = useNavigate();
     const model = useModelStore(s => s.model);
     const selectDiagram = useModelStore(s => s.selectDiagram);
     const setActiveView = useModelStore(s => s.setActiveView);
@@ -633,11 +635,16 @@ function DiagramPermalinkRoute() {
                 || d.id.toLowerCase() === diagramId.toLowerCase()
                 || d.shortId?.toLowerCase() === diagramId.toLowerCase()
         );
-        if (diagram) {
-            selectDiagram(diagram.id);
-            setActiveView({ type: 'diagram', diagramId: diagram.id });
+        if (!diagram) return;
+        const matrix = matrixViewOf(diagram);
+        if (matrix) {
+            setActiveView(matrix);
+            navigate(viewToPath(matrix) ?? `/${matrix.type}`, { replace: true });
+            return;
         }
-    }, [diagramId, model, selectDiagram, setActiveView]);
+        selectDiagram(diagram.id);
+        setActiveView({ type: 'diagram', diagramId: diagram.id });
+    }, [diagramId, model, navigate, selectDiagram, setActiveView]);
 
     // The canvas alone would drop the editor chrome the same diagram has when
     // it is opened from the store — the Visual / Split / Text switcher, the
