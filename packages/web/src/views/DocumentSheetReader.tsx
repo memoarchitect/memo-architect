@@ -8,7 +8,6 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useModelStore } from '../store/model-store';
-import { useNavigation } from '../navigation/use-navigation';
 import { Segmented } from '../components/ui/Controls';
 import { escapeHtml, renderMarkdownBody } from '../dhf/document-renderer';
 import { exportBuiltMarkdownAsWord } from '../dhf/document-export';
@@ -46,7 +45,7 @@ export function DocumentSheetReader({
     testId?: string;
 }) {
     const settings = useModelStore(s => s.dhfSettings);
-    const { show } = useNavigation();
+    const setActiveView = useModelStore(s => s.setActiveView);
     const [mode, setMode] = useState<ReaderMode>('preview');
     const [draft, setDraft] = useState<string>(content ?? '');
     const [exporting, setExporting] = useState(false);
@@ -134,7 +133,7 @@ export function DocumentSheetReader({
                         <button
                             type="button"
                             className="dh-button"
-                            onClick={() => show({ type: 'dhf-document', docId: meta.workbenchDocId! })}
+                            onClick={() => setActiveView({ type: 'dhf-document', docId: meta.workbenchDocId! })}
                         >
                             Open in Workbench
                         </button>
