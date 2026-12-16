@@ -55,7 +55,7 @@ const LEADING = ['supplier', 'licenseExpression'];
 const rank = (key: string) => LEADING.includes(key) ? LEADING.indexOf(key) : LEADING.length;
 
 /** `SomeKind::separateProcess` → `separate process`; a Boolean as yes or no. */
-function valueText(value: string): string {
+export function valueText(value: string): string {
     if (value === 'true' || value === 'false') return value === 'true' ? 'yes' : 'no';
     return /^\w+Kind::/.test(value) ? value.replace(/^\w+Kind::/, '').replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`) : value;
 }

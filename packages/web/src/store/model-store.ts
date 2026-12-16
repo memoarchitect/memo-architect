@@ -182,6 +182,7 @@ export type ActiveView =
     | { type: 'rules' }                // the rules the project is checked against, and the means to change them
     | { type: 'change' }               // projects and their impact (placeholder until A10)
     | { type: 'releases' }             // the design history of each release
+    | { type: 'soup'; tab?: 'list' | 'systems' | 'requirements' | 'by-requirement' }   // all SOUP: the list, by system, and traced to requirements either way
     | { type: 'settings'; section?: string }  // the choices about how Architect shows the model; `section` is the tab
     | { type: 'welcome' };
 
@@ -592,8 +593,8 @@ export interface ModelState {
      */
     workspace: string | null;
     /** The server's copy arrived (on connect, or after a save). */
-    /** The project's own entries in the Views menu: heading, entry, and the viewpoint it opens. */
-    viewsMenu: Record<string, Record<string, string>>;
+    /** The attributes the SOUP page's master list has a column for, as the project names them; null is the default. */
+    soupColumns: readonly string[] | null;
     /** The system a shared table is filtered by, kept from table to table in this visit; null shows every row (lib/system-filter.ts). */
     tableSystem: string | null;
     setTableSystem: (system: string | null) => void;
@@ -963,7 +964,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     favorites: [],
     recentViews: [],
     preferencesLoaded: false,
-    viewsMenu: {},
+    soupColumns: null,
     tableSystem: null,
     setTableSystem: (tableSystem) => set({ tableSystem }),
     toggleFavorite: (favorite) => {
@@ -989,7 +990,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
             foldedSections: preferences.foldedSections ?? [],
             hiddenSections: preferences.hiddenSections ?? [],
             sectionOrder: preferences.sectionOrder ?? [],
-            viewsMenu: (projectDefaults ?? preferences).viewsMenu ?? state.viewsMenu,
+            soupColumns: (projectDefaults ?? preferences).soupColumns ?? state.soupColumns,
             preferencesLoaded: true,
             ...savedElements(get().model, {
                 workspace: preferences.workspace ?? null, lastStep: preferences.lastStep ?? null,

@@ -23,7 +23,6 @@ import { NAV_ENTRIES, NAV_SECTIONS, sectionOf, type NavEntry, type NavSectionId 
 import { useNavigation } from '../navigation/use-navigation';
 import { axesOf, layerOfAddress, layerPages, type GuideLayer } from '../lib/pathways';
 import { words } from '../lib/guide-view';
-import { openViewOf, viewsMenuEntries } from '../lib/views-menu';
 import { WorkspaceManager } from './WorkspaceManager';
 import { SidebarIcon } from './sidebar-icons';
 import { useSidePanelOpen } from './side-panel';
@@ -59,12 +58,10 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
     const hidden = useModelStore(s => s.hiddenMethodLayers);
     const setLayerHidden = useModelStore(s => s.setLayerHidden);
     const model = useModelStore(s => s.model);
-    const viewsMenu = useModelStore(s => s.viewsMenu);
-    const ownEntries = useMemo(() => viewsMenuEntries(viewsMenu, model), [viewsMenu, model]);
     const groupFolds = useModelStore(s => s.groupFolds);
     const setGroupOpen = useModelStore(s => s.setGroupOpen);
     // Every group drawn, so an older saved layout keeps its look when it is first changed.
-    const { openEntry, openLayer, openViewPage, isActiveEntry } = useNavigation();
+    const { openEntry, openLayer, isActiveEntry } = useNavigation();
     // Opens over the page, from ☰, instead of standing beside it.
     // `overPanel` is App's own explorer; a page's own panel says so through useSidePanel.
     const pagePanel = useSidePanelOpen();
@@ -204,14 +201,10 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
         </div>}
     </div>;
 
-    // The project's own entries in Views (preferences.viewsMenu): a heading that folds, as any group, and under it one row
-    // per viewpoint. The row opens the first view of the viewpoint; the page has the others as tabs (ViewsMenuTabs).
-    const isOwnOpen = (entry: typeof ownEntries[number]) => !!openViewOf(entry.views, activeView);
-    const ownGroups = [...new Set(ownEntries.map(entry => entry.heading))].map(heading => {
-        const rows = ownEntries.filter(entry => entry.heading === heading);
-        return group(`views/${heading}`, heading, rows.map(entry => navRow({
-            key: entry.id, label: entry.label, current: isOwnOpen(entry), go: () => openViewPage(entry.views[0]),
-        })), rows.some(isOwnOpen));
+    // Entries of a section under a heading of their own (`NavEntry.group`), which folds as any group.
+    const grouped = (section: NavSectionId, list: NavEntry[]) => [...new Set(list.flatMap(entry => entry.group ?? []))].map(heading => {
+        const rows = list.filter(entry => entry.group === heading);
+        return group(`${section}/${heading}`, heading, rows.map(entry => entryButton(entry)), rows.some(isActiveEntry));
     });
 
     const top = entries('guide');
@@ -230,10 +223,10 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
                 const list = entries(section.id);
                 if (list.length === 0) return null;
                 return group(section.id, section.label, <>
-                    {list.map(entry => entryButton(entry))}
-                    {section.id === 'views' && ownGroups}
+                    {list.filter(entry => !entry.group).map(entry => entryButton(entry))}
+                    {grouped(section.id, list)}
                     {section.id === 'advanced' && <div className="sb-row" style={{ cursor: 'default' }}><SidebarIcon name="working-sets" /><span className="sb-label">Working sets</span><WorkspaceManager /></div>}
-                </>, currentSection === section.id && (list.some(isActiveEntry) || (section.id === 'views' && ownEntries.some(isOwnOpen))));
+                </>, currentSection === section.id && list.some(isActiveEntry));
             })}
         </nav>
         <div className="sb-footer">

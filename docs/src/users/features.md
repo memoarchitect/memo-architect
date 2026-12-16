@@ -74,16 +74,15 @@ A table shown for the whole model or the system of systems can be filtered by sy
 above the table to see what it uses, or **Not used by a system** for the rest. SOUP counts as used when
 software of the system depends on it, and a version when a release of the system contains it.
 
-A project can put the viewpoints it opens often in the menu itself, in `memo.package.yaml`:
+**SOUP** (**Views > Software > SOUP**) is one page for all SOUP of the project, with four lists: the master list with
+the versions linked to each item, the SOUP of each system, and SOUP traced to requirements, tests and evidence, from either
+end. A system filter and a search apply to all four, and a name opens its properties beside the list. A project names the
+columns of the master list by attribute, in `memo.package.yaml`:
 
 ```yaml
 preferences:
-  viewsMenu:
-    Software:                  # a heading under Views
-      Libraries: vpLibraries   # an entry, and the name or id of its viewpoint
+  soupColumns: [supplier, licenseExpression]
 ```
-
-The entry opens the viewpoint's views as tabs on one page.
 
 A view can also select its elements by relation, so that it follows the model without being edited. Write one or
 more `memo-query` selections in its `selectionQuery`, separated by a line `---`:

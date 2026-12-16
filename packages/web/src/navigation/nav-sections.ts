@@ -58,6 +58,7 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     change: 'advanced',
     'model-diff': 'model',
     releases: 'views',
+    soup: 'views',
     'dhf-dashboard': 'views',
     'dhf-document': 'views',
     'dhf-dashboard-legacy': 'views',
@@ -104,6 +105,8 @@ export interface NavEntry {
     label: string;
     icon: string;
     section: NavSectionId;
+    /** A heading of its own inside the section, which folds; absent lists the entry in the section itself. */
+    group?: string;
     target: NavTarget;
     /** The flag the page itself is gated on in App.tsx; absent means always shown. */
     feature?: FeatureId;
@@ -127,6 +130,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'traceability', label: 'Traceability Matrix', icon: '☷', section: 'views', target: { view: { type: 'traceability' } }, feature: 'analysis' },
     { id: 'dhf', label: 'Documents', icon: '⊞', section: 'views', target: { mode: 'dhf' } },
     { id: 'releases', label: 'Design History', icon: '⬢', section: 'views', target: { view: { type: 'releases' } } },
+    { id: 'soup', label: 'SOUP', icon: '⧉', section: 'views', group: 'Software', target: { view: { type: 'soup' } } },
 
     { id: 'variability', label: 'Variability', icon: '⑂', section: 'advanced', target: { view: { type: 'variability' } } },
     { id: 'change', label: 'Projects and Impact', icon: '↔', section: 'advanced', target: { view: { type: 'change' } } },

@@ -64,26 +64,13 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('the sidebar', () => {
-    it('lists the project\'s own viewpoints under a heading in Views, folded, and opens their first view in its system', async () => {
-        useModelStore.setState({
-            viewsMenu: { Software: { Libraries: 'vpLibraries' } }, workspace: 'p::Arm',
-            model: {
-                elements: {}, relationships: [], viewpoints: [{ id: 'VP-1', name: 'vpLibraries', label: 'Libraries' }],
-                diagrams: [{ id: 'GRID-1', name: 'All', diagramType: 'bdd', viewpointId: 'VP-1', auto: false, elementIds: ['p::lib'], package: 'catalog' }],
-                workspaceMembership: {
-                    workspaces: [{ root: 'p::Cell', scope: 'sos', parents: [] }, { root: 'p::Arm', scope: 'system', parents: ['p::Cell'] }],
-                    home: { 'p::lib': 'p::Cell' }, packageHome: { catalog: 'p::Cell' }, sharedPackages: ['catalog'],
-                },
-            } as never,
-        });
+    it('lists SOUP under Software in Views, folded, and opens its own page', async () => {
         await render();
-        expect(buttons('Libraries')).toHaveLength(0);
+        expect(buttons('SOUP')).toHaveLength(0);
         await click('Software');
-        await click('Libraries');
-        expect(useModelStore.getState().activeView).toEqual({ type: 'diagram', diagramId: 'GRID-1' });
-        expect(useModelStore.getState().workspace).toBe('p::Cell');
-        expect(location()).toContain('GRID-1');
-        useModelStore.setState({ viewsMenu: {}, model: null, workspace: null });
+        await click('SOUP');
+        expect(useModelStore.getState().activeView).toEqual({ type: 'soup' });
+        expect(location()).toContain('/soup');
     });
 
     it('always starts as the strip: whether the menu is open is not saved', async () => {
@@ -136,7 +123,7 @@ describe('the sidebar', () => {
 
     it('nests the method layers, by axis, under Guided Pathways, and lists the domains in the Model Explorer', async () => {
         await render();
-        expect(groups().slice(0, 4)).toEqual(['Architecture', 'Assurance', 'Views', 'Model Explorer']);
+        expect(groups().slice(0, 5)).toEqual(['Architecture', 'Assurance', 'Views', 'Software', 'Model Explorer']);
         const nested = [...sidebar().querySelectorAll('.sb-nested > section')].map(section => section.getAttribute('aria-label'));
         expect(nested).toEqual(['Architecture', 'Assurance']);
         expect(buttons('Functional')).toHaveLength(1);
@@ -211,6 +198,7 @@ describe('the sidebar', () => {
 
     it('reaches every page the navigation lists that is switched on', async () => {
         await render();
+        await click('Software');
         const labels = [...sidebar().querySelectorAll('button')].map(button => button.textContent ?? '');
         const reachable = (label: string) => labels.some(text => text.includes(label));
         const missing = NAV_ENTRIES.filter(entry => !entry.feature || entry.feature === 'guide' || entry.feature === 'custom-dashboards' || entry.feature === 'ai-tools')

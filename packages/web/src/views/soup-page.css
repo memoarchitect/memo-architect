@@ -1,0 +1,14 @@
+/* The SOUP page (SoupPage.tsx). Tables and muted lines are the Design History page's (design-history.css). */
+.soup-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 16px 0 10px; }
+.soup-search { width: 260px; }
+.soup-table { max-width: 1180px; background: var(--color-surface); }
+/* A line above each first row only: the rows of one SOUP, system or requirement read as one block. */
+.soup-table td { border-bottom: 0; border-top: 1px solid var(--color-border); padding: 8px 12px; }
+.soup-table th { padding: 8px 12px; }
+.soup-table .soup-more td { border-top-color: transparent; padding-top: 2px; }
+.soup-open { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.soup-open:hover { text-decoration: underline; }
+.soup-open:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.soup-open--strong { font-weight: 600; }
+.soup-muted { color: var(--color-text-muted); font-size: 12px; }
+.soup-text { max-width: 420px; }
