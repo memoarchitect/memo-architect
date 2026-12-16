@@ -50,5 +50,5 @@ export * from '../dhf/design-history.js';
 // The Word document built from a DHF document (a real .docx; the `docx` package runs in a browser).
 export { docxToBlob, buildDocxDocument, fitToPage, WORD_TEXT_WIDTH_PX } from '../dhf/exporters/docx-document.js';
 export type {
-    DhfDocument, DhfBlock, DhfDocumentSection, DhfFrontmatter, DhfInline, DhfImage, DhfLogoImage, DhfCell, DhfRow,
+    DhfDocument, DhfDocumentStyle, DhfBlock, DhfDocumentSection, DhfFrontmatter, DhfInline, DhfImage, DhfLogoImage, DhfCell, DhfRow,
 } from '../dhf/document-ir.js';
