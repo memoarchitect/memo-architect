@@ -16,7 +16,7 @@ import { attributeLabel } from '../lib/ontology-labels';
 import type { ReleaseRecordRow } from '../lib/releases-view';
 import { listBuiltInTemplates } from '../dhf/built-in-templates';
 import { requestFromServer } from '../dhf/request-from-server';
-import { escapeHtml, renderMarkdownBody } from '../dhf/document-renderer';
+import { DocumentSheetReader, type SheetDocumentMeta } from './DocumentSheetReader';
 import './design-history.css';
 
 const STATE: Record<DocumentState, string> = { recorded: 'Recorded', built: 'Built by MEMO', buildable: 'Not built yet', missing: 'Missing' };
@@ -30,7 +30,7 @@ export function ReleaseDocuments({ record, editable }: { record: ReleaseRecordRo
     const [dhf, setDhf] = useState<ReleaseDhf | undefined>();
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
-    const [open, setOpen] = useState<{ title: string; content?: string } | null>(null);
+    const [open, setOpen] = useState<{ meta: SheetDocumentMeta; content?: string } | null>(null);
     /** The form: closed, for a document to add, or for the revision of one on the list. */
     const [adding, setAdding] = useState<DocumentRow | 'document' | null>(null);
     /** Written, and the model not rebuilt with it yet. */
@@ -58,14 +58,32 @@ export function ReleaseDocuments({ record, editable }: { record: ReleaseRecordRo
             else setProblem(result.error ?? 'The documents could not be built.');
         } catch (error) { setProblem(message(error)); } finally { setBusy(false); }
     };
-    const read = useCallback(async (id: string, title: string) => {
-        setOpen({ title });
+    const read = useCallback(async (id: string, title: string, row?: DocumentRow) => {
+        const rev = row?.revisions[0];
+        const meta: SheetDocumentMeta = {
+            id,
+            documentNumber: row?.number,
+            title,
+            revision: rev?.revision || record.revision || undefined,
+            author: rev?.author || row?.author,
+            releaseDate: rev?.releaseDate,
+            project: record.item?.name,
+        };
+        setOpen({ meta });
         try {
             const result = await readReleaseDhf(record.id, id);
-            if (result.success) setOpen({ title, content: result.content ?? '' });
+            if (result.success) setOpen({ meta, content: result.content ?? '' });
             else { setOpen(null); setProblem(result.error ?? 'The document could not be read.'); }
         } catch (error) { setOpen(null); setProblem(message(error)); }
-    }, [record.id]);
+    }, [record.id, record.revision, record.item?.name]);
+
+    if (open) {
+        return (
+            <div data-testid="release-documents">
+                <DocumentSheetReader meta={open.meta} content={open.content} backLabel="Back to documents" onBack={() => setOpen(null)} />
+            </div>
+        );
+    }
 
     return (
         <div data-testid="release-documents">
@@ -100,7 +118,7 @@ export function ReleaseDocuments({ record, editable }: { record: ReleaseRecordRo
                                     <td><span className={`dh-state dh-state--${row.state}`}>{STATE[row.state]}</span></td>
                                     <td className="dh-actions">
                                         {revision?.uri && /^https?:\/\//i.test(revision.uri) && <a className="dh-button" href={revision.uri} target="_blank" rel="noreferrer">Open</a>}
-                                        {row.builtId && <button type="button" className="dh-button" data-testid={`read-${row.name}`} onClick={() => read(row.builtId!, row.title)}>Read</button>}
+                                        {row.builtId && <button type="button" className="dh-button" data-testid={`read-${row.name}`} onClick={() => read(row.builtId!, row.title, row)}>Read</button>}
                                         {canWrite && row.revisions.length === 0 && <button type="button" className="dh-button" data-testid={`record-${row.name}`} onClick={() => setAdding(row)}>Record revision</button>}
                                     </td>
                                 </tr>
@@ -115,20 +133,7 @@ export function ReleaseDocuments({ record, editable }: { record: ReleaseRecordRo
                     <ul className="dh-others">{others.map(d => <li key={d.id}><button type="button" className="dh-link" onClick={() => read(d.id, d.title)}>{d.title}</button></li>)}</ul>
                 </>
             )}
-            {open && <Reader title={open.title} content={open.content} onClose={() => setOpen(null)} />}
         </div>
-    );
-}
-
-/** One document MEMO built. Raw HTML lines are shown as text: what a model says is not trusted markup. */
-function Reader({ title, content, onClose }: { title: string; content?: string; onClose: () => void }) {
-    const html = useMemo(() => content === undefined ? '' : renderMarkdownBody(content.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)
-        .map(line => line.trim().startsWith('<') ? escapeHtml(line) : line).join('\n')), [content]);
-    return (
-        <section className="dh-reader" data-testid="document-reader" aria-label={title}>
-            <div className="dh-bar"><strong>{title}</strong><button type="button" className="dh-button" onClick={onClose}>Close</button></div>
-            {content === undefined ? <p className="dh-muted">Reading…</p> : <div className="dh-document" dangerouslySetInnerHTML={{ __html: html }} />}
-        </section>
     );
 }
 

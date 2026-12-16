@@ -23,6 +23,10 @@ export interface DocumentRevisionRow {
     /** The status literal: `approved`, `released`. */
     status: string;
     releaseDate?: string;
+    /** Author of this revision. */
+    author?: string;
+    /** Handling or confidentiality notice override. */
+    confidentiality?: string;
     /** Where the approved document is held. */
     uri?: string;
 }
@@ -35,6 +39,8 @@ export interface DesignHistoryEntry {
     number?: string;
     title: string;
     kind?: string;
+    /** Default author or owner on the document definition. */
+    author?: string;
     /** What MEMO builds it from: a template, or a document written in the project. */
     templateId?: string;
     /** The revision the release contains. More than one is a mistake, and all are shown. */
@@ -62,11 +68,15 @@ export function designHistory(source: DesignHistorySource, systemId: string | un
         const at = definition.attributes ?? {};
         return [{
             id, name: definition.shortName ?? id.slice(id.lastIndexOf('::') + 2), title: definition.name,
-            number: at.documentNumber || undefined, kind: literal(at.documentKind) || undefined, templateId: at.templateId || undefined,
+            number: at.documentNumber || undefined, kind: literal(at.documentKind) || undefined, author: at.author || undefined, templateId: at.templateId || undefined,
             listed: listed.has(id),
             revisions: contained.filter(revision => definitionOf.get(revision) === id).map(revision => {
                 const r = source.element(revision)!.attributes ?? {};
-                return { id: revision, revision: r.revision ?? '', status: literal(r.status), releaseDate: r.releaseDate || undefined, uri: r.uri || undefined };
+                return {
+                    id: revision, revision: r.revision ?? '', status: literal(r.status),
+                    releaseDate: r.releaseDate || undefined, author: r.author || undefined,
+                    confidentiality: r.confidentiality || undefined, uri: r.uri || undefined,
+                };
             }),
         }];
     }).sort((a, b) => (a.number ?? '￿').localeCompare(b.number ?? '￿', undefined, { numeric: true }) || a.title.localeCompare(b.title));

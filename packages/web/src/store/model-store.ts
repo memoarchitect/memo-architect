@@ -253,6 +253,10 @@ export interface DhfSettings {
     compactMode: boolean;     // Tighter line spacing & smaller headings
     headerTemplate: string;   // Markdown template for page header ({{title}}, {{id}}, etc.)
     footerTemplate: string;   // Markdown template for page footer
+    fontFamily?: string;      // Body & heading font family (default: Arial)
+    tableHeaderFill?: string; // Table header shading hex color (default: #C8C8C8)
+    confidentialityNotice?: string; // Left footer confidentiality notice
+    uncontrolledNotice?: string;    // Right footer uncontrolled-when-printed notice
     // Numbering
     documentNumberingPrefix: string; // e.g. "DOC" → "DOC-RMP-001"
 }

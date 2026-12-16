@@ -26,7 +26,7 @@ import { processMemoQueryBlocks } from './query-executor.js';
 import { diagramNote, diagramDrawsPicture, diagramTextMarkdown, parseDiagramDirective, resolveDiagramRef } from './diagram-embed.js';
 import { processMemoScriptBlocks } from './script-runner.js';
 import { processMemoStandardsBlocks } from './standards-block.js';
-import { loadTemplate, resolveIncludes, resolveProjectDirectives, parseFrontmatter } from './template-resolver.js';
+import { loadTemplate, resolveIncludes, resolveProjectDirectives, resolveDocDirectives, parseFrontmatter } from './template-resolver.js';
 import { extractProjectMeta, type DhfConfigV2 } from './dhf-config-v2.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -180,8 +180,9 @@ function runCompilePipeline(
         customTemplateDir ?? config.template_dir,
     );
 
-    // 3. Resolve {{project.*}} directives
+    // 3. Resolve {{project.*}} and {{doc.*}} directives
     content = resolveProjectDirectives(content, projectMeta);
+    content = resolveDocDirectives(content, projectMeta.doc as Record<string, unknown> | undefined);
 
     // 4. Resolve {{ref:ID.attr}}, {{diagram:id}}, {{toc}}, {{glossary}}
     content = applyDirectives(content, (directive) => {

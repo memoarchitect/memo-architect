@@ -7,7 +7,7 @@
 // captured from the live canvas) or, when it could not be drawn, a note naming it.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { DhfBlock, DhfCell, DhfDocument, DhfDocumentSection, DhfInline, DhfLogoImage, DhfRow } from '@engine/browser';
+import type { DhfBlock, DhfCell, DhfDocument, DhfDocumentSection, DhfDocumentStyle, DhfInline, DhfLogoImage, DhfRow } from '@engine/browser';
 import { parseEmbedSpec } from './document-renderer';
 
 /** A view drawn for the document: its PNG, and the pixel size of that PNG. */
@@ -19,17 +19,23 @@ export interface DrawnView {
 
 export interface DocumentMeta {
     id: string;
+    documentNumber?: string;
     title: string;
     project?: string;
     organization?: string;
     version?: string;
+    revision?: string;
+    releaseDate?: string;
     phase?: string;
     authors?: string[];
     approvers?: { name: string; role: string; date?: string }[];
     headerText?: string;
     footerText?: string;
+    confidentialityNotice?: string;
+    uncontrolledNotice?: string;
     logo?: DhfLogoImage;
     compactLogo?: DhfLogoImage;
+    style?: DhfDocumentStyle;
 }
 
 type Style = { bold?: boolean; italic?: boolean; code?: boolean };
@@ -156,10 +162,16 @@ export function htmlToDhfDocument(html: string, meta: DocumentMeta, views: Reado
         frontmatter: {
             documentId: meta.id, title: meta.title, project: meta.project, organization: meta.organization, version: meta.version,
             phase: meta.phase, authors: meta.authors, approvers: meta.approvers, generatedAt: new Date().toISOString(),
+            ...(meta.documentNumber ? { documentNumber: meta.documentNumber } : {}),
+            ...(meta.revision ? { revision: meta.revision } : {}),
+            ...(meta.releaseDate ? { releaseDate: meta.releaseDate } : {}),
             ...(meta.headerText ? { headerText: meta.headerText } : {}),
             ...(meta.footerText ? { footerText: meta.footerText } : {}),
+            ...(meta.confidentialityNotice ? { confidentialityNotice: meta.confidentialityNotice } : {}),
+            ...(meta.uncontrolledNotice ? { uncontrolledNotice: meta.uncontrolledNotice } : {}),
             ...(meta.logo ? { logo: meta.logo } : {}),
             ...(meta.compactLogo ? { compactLogo: meta.compactLogo } : {}),
+            ...(meta.style ? { style: meta.style } : {}),
         },
         sections,
         status: 'complete', totalElements: 0, totalGaps: 0,

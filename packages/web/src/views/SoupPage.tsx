@@ -15,7 +15,7 @@ import { useModelStore, type ActiveView } from '../store/model-store';
 import { useNavigation } from '../navigation/use-navigation';
 import { readReleaseDhf, requestReleaseDhf } from '../store/ws-client';
 import { SearchField, Segmented } from '../components/ui/Controls';
-import { escapeHtml, renderMarkdownBody } from '../dhf/document-renderer';
+import { DocumentSheetReader, type SheetDocumentMeta } from './DocumentSheetReader';
 import { attributeLabel } from '../lib/ontology-labels';
 import type { DocumentRow, DocumentState, ReleaseDhf } from '../lib/design-history-view';
 import { isReleased, type ReleaseRecordRow } from '../lib/releases-view';
@@ -82,6 +82,7 @@ export function SoupPage({
     const [releaseId, setReleaseId] = useState<string | null>(null);
     const [section, setSection] = useState<SystemSection>(initialSection ?? 'by-soup');
     const [focusedSoupId, setFocusedSoupId] = useState<string | null>(initialItem ?? null);
+    const [openDoc, setOpenDoc] = useState<{ meta: SheetDocumentMeta; content?: string } | null>(null);
 
     useEffect(() => {
         if (initialSystem) {
@@ -116,6 +117,20 @@ export function SoupPage({
         show({ type: 'soup', tab: 'system', system: targetSystemId, item: soupId, section: 'by-soup' });
     };
 
+    if (openDoc) {
+        return (
+            <div className="soup-shell" data-testid="soup-page">
+                <DocumentSheetReader
+                    meta={openDoc.meta}
+                    content={openDoc.content}
+                    backLabel="Back to SOUP DHF documents"
+                    onBack={() => setOpenDoc(null)}
+                    testId="soup-document-reader"
+                />
+            </div>
+        );
+    }
+
     return (
         <div className="soup-shell" data-testid="soup-page">
             <div className="soup-top">
@@ -149,6 +164,7 @@ export function SoupPage({
                     onSystemChange={next => { setSystemId(next); setReleaseId(null); setFocusedSoupId(null); }}
                     onReleaseChange={next => setReleaseId(next)}
                     onSectionChange={setSection}
+                    onOpenDoc={setOpenDoc}
                 />
             )}
         </div>
@@ -409,6 +425,7 @@ function SoupSystemPane({
     onSystemChange,
     onReleaseChange,
     onSectionChange,
+    onOpenDoc,
 }: {
     data: SoupPageData;
     systemId: string | null;
@@ -418,6 +435,7 @@ function SoupSystemPane({
     onSystemChange: (id: string) => void;
     onReleaseChange: (id: string) => void;
     onSectionChange: (section: SystemSection) => void;
+    onOpenDoc: (doc: { meta: SheetDocumentMeta; content?: string } | null) => void;
 }) {
     const model = useModelStore(s => s.model)!;
     const pinned = useModelStore(s => s.pinned);
@@ -585,6 +603,7 @@ function SoupSystemPane({
                         dhf={dhf}
                         onDhfChange={setDhf}
                         documents={view.documents}
+                        onOpenDoc={onOpenDoc}
                     />
                 )}
             </div>
@@ -811,6 +830,7 @@ function SystemDhfDocuments({
     dhf,
     onDhfChange,
     documents,
+    onOpenDoc,
 }: {
     systemName: string;
     release?: ReleaseRecordRow;
@@ -818,15 +838,14 @@ function SystemDhfDocuments({
     dhf?: ReleaseDhf;
     onDhfChange: (next: ReleaseDhf | undefined) => void;
     documents: DocumentRow[];
+    onOpenDoc: (doc: { meta: SheetDocumentMeta; content?: string } | null) => void;
 }) {
     const writtenDocs = useModelStore(s => s.dhfDocuments);
     const { show } = useNavigation();
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
-    const [openDoc, setOpenDoc] = useState<{ title: string; content?: string } | null>(null);
 
     useEffect(() => {
-        setOpenDoc(null);
         setProblem(null);
     }, [release?.id, systemName]);
 
@@ -845,22 +864,36 @@ function SystemDhfDocuments({
         }
     };
 
-    const read = useCallback(async (id: string, title: string) => {
-        if (!release) return;
-        setOpenDoc({ title });
+    const writtenById = useMemo(() => new Map(writtenDocs.map(d => [d.id, d])), [writtenDocs]);
+
+    const read = useCallback(async (doc: DocumentRow) => {
+        if (!release || !doc.builtId) return;
+        const rev = doc.revisions[0];
+        const written = doc.templateId ? writtenById.get(doc.templateId) : undefined;
+        const meta: SheetDocumentMeta = {
+            id: doc.builtId,
+            documentNumber: doc.number,
+            title: doc.title,
+            revision: rev?.revision || release.revision || undefined,
+            author: rev?.author || doc.author,
+            releaseDate: rev?.releaseDate,
+            project: systemName,
+            workbenchDocId: written?.id,
+        };
+        onOpenDoc({ meta });
         setProblem(null);
         try {
-            const result = await readReleaseDhf(release.id, id);
-            if (result.success) setOpenDoc({ title, content: result.content ?? '' });
+            const result = await readReleaseDhf(release.id, doc.builtId);
+            if (result.success) onOpenDoc({ meta, content: result.content ?? '' });
             else {
-                setOpenDoc(null);
+                onOpenDoc(null);
                 setProblem(result.error ?? 'The document could not be read.');
             }
         } catch (error) {
-            setOpenDoc(null);
+            onOpenDoc(null);
             setProblem(error instanceof Error ? error.message : String(error));
         }
-    }, [release?.id]);
+    }, [release?.id, release?.revision, systemName, writtenById, onOpenDoc]);
 
     if (documents.length === 0) {
         return (
@@ -872,7 +905,6 @@ function SystemDhfDocuments({
 
     const canBuild = live && Boolean(release) && documents.some(d => Boolean(d.templateId));
     const hasRelease = Boolean(release);
-    const writtenById = new Map(writtenDocs.map(d => [d.id, d]));
 
     return (
         <div data-testid="soup-dhf-documents">
@@ -948,7 +980,7 @@ function SystemDhfDocuments({
                                             type="button"
                                             className="dh-button"
                                             data-testid={`soup-read-${doc.name}`}
-                                            onClick={() => void read(doc.builtId!, doc.title)}
+                                            onClick={() => void read(doc)}
                                         >
                                             Read
                                         </button>
@@ -968,40 +1000,7 @@ function SystemDhfDocuments({
                     })}
                 </tbody>
             </table>
-
-            {openDoc && (
-                <SoupDocumentReader title={openDoc.title} content={openDoc.content} onClose={() => setOpenDoc(null)} />
-            )}
         </div>
-    );
-}
-
-/** One SOUP document MEMO built from its memo-query template. Raw HTML lines are escaped. */
-function SoupDocumentReader({ title, content, onClose }: { title: string; content?: string; onClose: () => void }) {
-    const html = useMemo(
-        () => content === undefined
-            ? ''
-            : renderMarkdownBody(
-                content
-                    .replace(/<!--[\s\S]*?-->/g, '')
-                    .split(/\r?\n/)
-                    .map(line => (line.trim().startsWith('<') ? escapeHtml(line) : line))
-                    .join('\n'),
-            ),
-        [content],
-    );
-    return (
-        <section className="dh-reader" data-testid="soup-document-reader" aria-label={title}>
-            <div className="dh-bar">
-                <strong>{title}</strong>
-                <button type="button" className="dh-button" onClick={onClose}>Close</button>
-            </div>
-            {content === undefined ? (
-                <p className="dh-muted">Reading…</p>
-            ) : (
-                <div className="dh-document" dangerouslySetInnerHTML={{ __html: html }} />
-            )}
-        </section>
     );
 }
 

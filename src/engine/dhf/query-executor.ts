@@ -105,6 +105,12 @@ function inUnit(value: string, unit: string, field: string): string {
     }
 }
 
+function formatTableValue(raw: string): string {
+    return /^\w+Kind::/.test(raw)
+        ? raw.replace(/^\w+Kind::/, '').replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`)
+        : raw;
+}
+
 function renderTable(spec: MemoQuerySpec, rows: QueryRow[], read: ReadField): string {
     const cols = resolveColumns(spec).map(parseColumn);
     const header = '| ' + cols.map(c => columnHeader(c.field) + (c.unit ? ` (${c.unit})` : '')).join(' | ') + ' |';
@@ -113,7 +119,8 @@ function renderTable(spec: MemoQuerySpec, rows: QueryRow[], read: ReadField): st
         const cells = cols.map(c => {
             const val = read(row, c.field);
             if (!val) return '—';
-            return (c.unit ? inUnit(String(val), c.unit, c.field) : String(val)).replace(/\|/g, '\\|');
+            const text = c.unit ? inUnit(String(val), c.unit, c.field) : formatTableValue(String(val));
+            return text.replace(/\|/g, '\\|');
         });
         return '| ' + cells.join(' | ') + ' |';
     });

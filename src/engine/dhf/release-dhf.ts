@@ -43,6 +43,8 @@ export interface DocumentToWrite {
     definition?: string;
     /** The document's own text; absent, the template's. */
     content?: string;
+    /** Document metadata (`{{doc.*}}`) from DocumentDefinition and DocumentRevision. */
+    docMeta?: Record<string, string>;
 }
 
 export interface ReleaseDocument {
@@ -164,10 +166,23 @@ export function projectDocuments(projectDir: string, dhfConfig: DhfConfigV2 | un
 /** The documents on a system's list that MEMO builds: each from a template, or a document written in the project. */
 export function listedDocuments(projectDir: string, entries: readonly DesignHistoryEntry[]): DocumentToWrite[] {
     const written = new Map(loadDhfDocs(projectDir).map(doc => [doc.id, doc]));
-    return entries.filter(entry => entry.templateId).map(entry => ({
-        template: entry.templateId!, id: entry.number ?? entry.name, title: entry.title, group: entry.kind, definition: entry.id,
-        content: written.get(entry.templateId!)?.content,
-    }));
+    return entries.filter(entry => entry.templateId).map(entry => {
+        const rev = entry.revisions[0];
+        return {
+            template: entry.templateId!, id: entry.number ?? entry.name, title: entry.title, group: entry.kind, definition: entry.id,
+            content: written.get(entry.templateId!)?.content,
+            docMeta: {
+                id: entry.number ?? entry.name,
+                number: entry.number ?? '',
+                title: entry.title,
+                revision: rev?.revision ?? '',
+                author: rev?.author ?? entry.author ?? '',
+                releaseDate: rev?.releaseDate ?? '',
+                status: rev?.status ?? '',
+                confidentiality: rev?.confidentiality ?? '',
+            },
+        };
+    });
 }
 
 /** A folder name for a group the project named in words. */
@@ -245,7 +260,11 @@ export async function compileReleaseDhf(options: ReleaseDhfOptions): Promise<Rel
     const written: ReleaseDocument[] = [];
     const failed: ReleaseDhfResult['failed'] = [];
     for (const document of documents) {
-        const common = { ctx, config: dhfConfig ?? ({} as never), customTemplateDir: templateDir, extraMeta };
+        const docExtraMeta = {
+            ...extraMeta,
+            ...(document.docMeta ? { doc: document.docMeta } : {}),
+        };
+        const common = { ctx, config: dhfConfig ?? ({} as never), customTemplateDir: templateDir, extraMeta: docExtraMeta };
         let result: { title: string; markdown: string; warnings: string[] };
         try {
             // The compiler writes a page that says so for a template it cannot find; here that is a document not written.
