@@ -13,6 +13,7 @@ import { UnifiedPropertiesPanel } from './components/UnifiedPropertiesPanel';
 import { BulkEditPanel } from './components/BulkEditPanel';
 import { GapBar } from './components/GapBar';
 import { CommandPalette } from './components/CommandPalette';
+import { FloatingAiChat } from './components/FloatingAiChat';
 import { BulkImportModal } from './components/BulkImportModal';
 import { Breadcrumb } from './components/Breadcrumb';
 import { OnboardingTour } from './components/OnboardingTour';
@@ -384,9 +385,11 @@ export function App() {
         && !isCatalogRoute
         && location.pathname !== '/viewpoints';
 
-    const showExplorer = isArchitectureHome
-        ? treeOutlineOpen
-        : !standalonePages.has(activeView.type)
+    const showExplorer = isCatalogRoute
+        ? true
+        : isArchitectureHome
+            ? treeOutlineOpen
+            : !standalonePages.has(activeView.type)
             && activeView.type !== 'dsm'
             && activeView.type !== 'traceability'
             && activeView.type !== 'interfaces'
@@ -586,6 +589,9 @@ export function App() {
 
             {/* Command palette (Cmd+K) */}
             <CommandPalette />
+
+            {/* Floating AI Model Assistant chat button & right sidebar */}
+            {isFeatureEnabled('ai-tools') && <FloatingAiChat />}
 
             {/* Bulk import modal (↓ Import CSV in toolbar) */}
             <BulkImportModal />

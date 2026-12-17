@@ -1,0 +1,236 @@
+/* ─── Dashboards Workspace (Sidebar + Apple TV+ Shelves) ──────────────────── */
+
+.ds-shell {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    background: #F5F7FA;
+}
+
+.ds-sidebar {
+    width: 256px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    background: #FFFFFF;
+    border-right: 1px solid #E2E8F0;
+    min-height: 0;
+}
+
+.ds-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 14px 10px;
+    border-bottom: 1px solid #F1F5F9;
+}
+
+.ds-head-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #475569;
+}
+
+.ds-collapse-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #64748B;
+    cursor: pointer;
+}
+
+.ds-collapse-btn:hover {
+    background: #F1F5F9;
+    color: #0F172A;
+}
+
+.ds-rail {
+    width: 40px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 6px;
+    background: #FFFFFF;
+    border: 0;
+    border-right: 1px solid #E2E8F0;
+    color: #475569;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.ds-rail:hover {
+    background: #F0FDFA;
+    color: #0F766E;
+}
+
+.ds-rail-label {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.ds-search-wrap {
+    padding: 10px 12px 6px;
+}
+
+.ds-search {
+    width: 100%;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    color: #0F172A;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 7px;
+}
+
+.ds-search:focus {
+    outline: none;
+    border-color: #0D9488;
+    background: #FFFFFF;
+}
+
+.ds-nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ds-section {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ds-section-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #94A3B8;
+    padding: 4px 8px;
+}
+
+.ds-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.ds-item:hover {
+    background: #F8FAFC;
+    color: #0F172A;
+}
+
+.ds-item.is-active {
+    background: #F0FDFA;
+    color: #0F766E;
+    font-weight: 600;
+}
+
+.ds-item-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ds-scope-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+
+.ds-scope-dot--shared { background: #0284C7; }
+.ds-scope-dot--user   { background: #9333EA; }
+
+/* ── Apple TV+ Grouped Dashboard Gallery ─────────────────────────────────── */
+
+.ds-gallery {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px 36px 48px;
+    min-width: 0;
+}
+
+.ds-gallery-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+}
+
+.ds-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ds-hero-title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #0F172A;
+}
+
+.ds-hero-sub {
+    margin: 0;
+    font-size: 13.5px;
+    color: #64748B;
+}
+
+.ds-shelf {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ds-shelf-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.ds-shelf-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #0F172A;
+}
+
+.ds-shelf-count {
+    font-size: 12px;
+    color: #64748B;
+}

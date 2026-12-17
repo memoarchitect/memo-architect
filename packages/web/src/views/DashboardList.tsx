@@ -1,155 +1,191 @@
 // ─── DashboardList ───────────────────────────────────────────────────────────
 //
-// Every custom dashboard in both scopes, plus the home page, and the form to
-// start a new one. See plans/memo-custom-dashboards.md.
+// Dashboards gallery with a collapsible left selection menu and Apple TV+
+// style grouped shelves (Custom Dashboards + Viewpoint Dashboards grouped by
+// ontology category), matching the main dashboard card language.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { DashboardScope } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useCreateDashboard } from '../store/create-dashboard';
 import {
-    HOME_DASHBOARD_ID, SCOPE_HINT, builtinDashboards, dashboardChoices, resolveDashboard,
+    SCOPE_HINT,
+    dashboardChoices,
+    dashboardFirstLine,
+    listedViewpoints,
+    viewpointDashboardId,
+    viewpointGroups,
+    viewpointsInCategory,
+    viewpointsWithoutCategory,
 } from '../dashboard/dashboards';
-import { ScopeBadge, viewFor } from './DashboardPage';
+import { viewFor } from './DashboardPage';
+import { DashboardSidebar } from './DashboardSidebar';
+import { Rail } from '../components/ui/Rail';
+import { ArtCard, GLYPHS, PreviewCard, toneOf } from '../components/ui/Cards';
+import { AddTile, PageTileForm } from '../components/ui/PageTiles';
+import { Segmented } from '../components/ui/Controls';
+import './dashboard-workspace.css';
+
+const SCOPE_CHOICES = [
+    { value: 'user' as const, label: 'Only me', title: SCOPE_HINT.user },
+    { value: 'shared' as const, label: 'Shared', title: SCOPE_HINT.shared },
+];
+
+function NewDashboardTile() {
+    const { create, busy, error } = useCreateDashboard();
+    const [open, setOpen] = useState(false);
+    const [title, setTitle] = useState('');
+    const [scope, setScope] = useState<DashboardScope>('user');
+
+    if (!open) return <AddTile label="New dashboard" onAdd={() => setOpen(true)} />;
+    const close = () => { setOpen(false); setTitle(''); };
+
+    return (
+        <PageTileForm>
+            <form
+                onSubmit={event => {
+                    event.preventDefault();
+                    void create(title, scope).then(made => { if (made) close(); });
+                }}
+                onKeyDown={event => { if (event.key === 'Escape') close(); }}
+                style={{ display: 'contents' }}
+            >
+                <input
+                    className="pt-input"
+                    aria-label="New dashboard title"
+                    placeholder="Dashboard title"
+                    autoFocus
+                    value={title}
+                    onChange={event => setTitle(event.target.value)}
+                />
+                <div className="pt-actions">
+                    <Segmented label="Who sees it" options={SCOPE_CHOICES} value={scope} onChange={setScope} />
+                    <span className="pt-spacer" />
+                    <button type="button" className="pt-button" onClick={close}>Cancel</button>
+                    <button
+                        type="submit"
+                        className="pt-button pt-button--primary"
+                        disabled={busy || !title.trim()}
+                    >
+                        {busy ? 'Creating…' : 'Create'}
+                    </button>
+                </div>
+                {error && <div role="alert" className="pt-error">{error}</div>}
+            </form>
+        </PageTileForm>
+    );
+}
 
 export function DashboardList() {
+    const navigate = useNavigate();
     const dashboards = useModelStore(s => s.dashboards);
     const dashboardsLoaded = useModelStore(s => s.dashboardsLoaded);
     const model = useModelStore(s => s.model);
     const setActiveView = useModelStore(s => s.setActiveView);
 
-    const [title, setTitle] = useState('');
-    const [scope, setScope] = useState<DashboardScope>('user');
-
-    const home = useMemo(() => resolveDashboard(dashboards, HOME_DASHBOARD_ID), [dashboards]);
-    // A viewpoint's page is listed once, under Viewpoints, whether generated or written.
-    const { viewpoints: viewpointPages, others: rows } = useMemo(() => dashboardChoices(dashboards, model), [dashboards, model]);
-    const builtins = useMemo(() => builtinDashboards(model).filter(b => b.viewpointId), [model]);
+    const { others: rows } = useMemo(() => dashboardChoices(dashboards, model), [dashboards, model]);
     const shadowed = useMemo(
         () => new Set(dashboards.filter(d => d.scope === 'user').map(d => d.id)),
         [dashboards],
     );
 
-    const { create: createDashboard, busy, error } = useCreateDashboard();
-    const create = async () => { if (await createDashboard(title, scope)) setTitle(''); };
+    const vpShelves = useMemo(() => {
+        const groups = viewpointGroups(model);
+        if (groups.length === 0) {
+            const all = listedViewpoints(model);
+            return all.length ? [{ title: 'Viewpoint dashboards', viewpoints: all }] : [];
+        }
+        return groups.map(g => {
+            if (g.option === 'loose=yes') {
+                return { title: g.title, viewpoints: viewpointsWithoutCategory(model) };
+            }
+            const catId = g.option.replace(/^category=/, '');
+            return { title: g.title, viewpoints: viewpointsInCategory(model, catId) };
+        }).filter(s => s.viewpoints.length > 0);
+    }, [model]);
 
     return (
-        <div style={{ flex: 1, overflowY: 'auto', background: '#F7F7F5', padding: '32px 40px' }}>
-            <div style={{ maxWidth: 860, margin: '0 auto' }}>
-                <h1 style={{ fontSize: '22px', fontWeight: 800, color: '#1B3A4B', margin: '0 0 4px' }}>Dashboards</h1>
-                <p style={{ fontSize: '13px', color: '#4B6E80', margin: '0 0 24px' }}>
-                    Markdown pages with live diagrams. <strong>Shared</strong> dashboards live in <code>dashboards/</code> and are
-                    committed; <strong>only-me</strong> ones live in <code>dashboards/user/</code>, which is listed in <code>.gitignore</code>.
-                </p>
+        <div className="ds-shell">
+            <DashboardSidebar />
 
-                <form
-                    onSubmit={e => { e.preventDefault(); void create(); }}
-                    style={{
-                        display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 24,
-                        padding: 14, background: '#FFFFFF', border: '1px solid #E5E5E0', borderRadius: 12,
-                    }}
-                >
-                    <input
-                        aria-label="New dashboard title"
-                        placeholder="New dashboard title"
-                        value={title}
-                        onChange={e => setTitle(e.target.value)}
-                        style={{ flex: 1, minWidth: 220, fontSize: '13px', padding: '7px 10px', borderRadius: 7, border: '1px solid #D8E0E4' }}
-                    />
-                    <select
-                        aria-label="New dashboard scope"
-                        value={scope}
-                        onChange={e => setScope(e.target.value as DashboardScope)}
-                        title={SCOPE_HINT[scope]}
-                        style={{ fontSize: '12px', padding: '7px 8px', borderRadius: 7, border: '1px solid #D8E0E4', background: '#FFFFFF' }}
-                    >
-                        <option value="user">Only me — dashboards/user/</option>
-                        <option value="shared">Shared — dashboards/</option>
-                    </select>
-                    <button type="submit" disabled={busy || !title.trim()} style={{
-                        padding: '7px 14px', borderRadius: 7, border: 'none', background: '#1B3A4B', color: '#FFFFFF',
-                        fontSize: '12px', fontWeight: 600, cursor: busy || !title.trim() ? 'default' : 'pointer',
-                        opacity: busy || !title.trim() ? 0.5 : 1,
-                    }}>
-                        {busy ? 'Creating…' : 'Create'}
-                    </button>
-                    {error && <div role="alert" style={{ width: '100%', fontSize: 12, color: '#B91C1C' }}>{error}</div>}
-                </form>
+            <div className="ds-gallery">
+                <div className="ds-gallery-inner">
+                    <header className="ds-hero">
+                        <h1 className="ds-hero-title">Dashboards</h1>
+                        <p className="ds-hero-sub">
+                            Markdown pages with live diagrams. <strong>Shared</strong> dashboards live in <code>dashboards/</code>;{' '}
+                            <strong>Only me</strong> dashboards live in <code>dashboards/user/</code>.
+                        </p>
+                    </header>
 
-                <div style={{ background: '#FFFFFF', border: '1px solid #E5E5E0', borderRadius: 12, overflow: 'hidden' }}>
-                    {home && (
-                        <Row
-                            title="Home"
-                            subtitle={home.path ?? 'The landing page — customize it from the page itself'}
-                            badge={<ScopeBadge scope={home.scope} />}
-                            onOpen={() => setActiveView({ type: 'dashboard' })}
-                        />
-                    )}
-                </div>
+                    {/* Custom Dashboards Apple TV+ Rail */}
+                    <section className="ds-shelf">
+                        <div className="ds-shelf-head">
+                            <h2 className="ds-shelf-title">Custom dashboards</h2>
+                            <span className="ds-shelf-count">
+                                {!dashboardsLoaded ? 'Loading…' : `${rows.length} dashboard${rows.length === 1 ? '' : 's'}`}
+                            </span>
+                        </div>
+                        <Rail label="Custom dashboards" per={3.2}>
+                            {rows.map(d => {
+                                const hidden = d.scope === 'shared' && shadowed.has(d.id);
+                                return (
+                                    <PreviewCard
+                                        key={`${d.scope}:${d.id}`}
+                                        title={d.title}
+                                        excerpt={dashboardFirstLine(d.content, d.title)}
+                                        badge={d.scope === 'user' ? 'Only me' : 'Shared'}
+                                        badgeTone={d.scope === 'user' ? 2 : 1}
+                                        caption={hidden ? 'your copy hides it' : undefined}
+                                        onOpen={() => {
+                                            setActiveView(viewFor(d.id, hidden ? 'shared' : undefined));
+                                            navigate(`/dashboards/${encodeURIComponent(d.id)}`);
+                                        }}
+                                    />
+                                );
+                            })}
+                            <NewDashboardTile />
+                        </Rail>
+                    </section>
 
-                <h2 style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: '#7A9BAA', margin: '24px 0 8px' }}>
-                    Viewpoints
-                </h2>
-                <div style={{ background: '#FFFFFF', border: '1px solid #E5E5E0', borderRadius: 12, overflow: 'hidden' }}>
-                    {viewpointPages.length === 0 ? (
-                        <div style={{ padding: 16, fontSize: 12, color: '#9CA3AF' }}>This model declares no viewpoints.</div>
-                    ) : viewpointPages.map(page => {
-                        const resolved = resolveDashboard(dashboards, page.id, undefined, builtins);
-                        return (
-                            <Row
-                                key={page.id}
-                                title={page.title}
-                                subtitle={resolved?.path ?? 'Generated from the viewpoint — customize to add concerns and commentary'}
-                                badge={<ScopeBadge scope={resolved?.scope ?? 'builtin'} />}
-                                onOpen={() => setActiveView({ type: 'custom-dashboard', dashboardId: page.id })}
-                            />
-                        );
-                    })}
-                </div>
-
-                <h2 style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: '#7A9BAA', margin: '24px 0 8px' }}>
-                    Other dashboards
-                </h2>
-                <div style={{ background: '#FFFFFF', border: '1px solid #E5E5E0', borderRadius: 12, overflow: 'hidden' }}>
-                    {!dashboardsLoaded ? (
-                        <div style={{ padding: 16, fontSize: 12, color: '#9CA3AF' }}>Loading dashboards…</div>
-                    ) : rows.length === 0 ? (
-                        <div style={{ padding: 16, fontSize: 12, color: '#9CA3AF' }}>No custom dashboards yet.</div>
-                    ) : rows.map(d => (
-                        <Row
-                            key={`${d.scope}:${d.id}`}
-                            title={d.title}
-                            subtitle={d.path}
-                            badge={<ScopeBadge scope={d.scope} />}
-                            note={d.scope === 'shared' && shadowed.has(d.id) ? 'hidden by your own copy' : undefined}
-                            onOpen={() => setActiveView(viewFor(d.id, d.scope === 'shared' && shadowed.has(d.id) ? 'shared' : undefined))}
-                        />
+                    {/* Category-Grouped Viewpoint Dashboard Shelves (Apple TV+ style) */}
+                    {vpShelves.map(shelf => (
+                        <section key={shelf.title} className="ds-shelf">
+                            <div className="ds-shelf-head">
+                                <h2 className="ds-shelf-title">{shelf.title}</h2>
+                                <span className="ds-shelf-count">
+                                    {shelf.viewpoints.length} viewpoint{shelf.viewpoints.length === 1 ? '' : 's'}
+                                </span>
+                            </div>
+                            <Rail label={shelf.title} per={4.25}>
+                                {shelf.viewpoints.map((vp, index) => {
+                                    const id = viewpointDashboardId(vp.id);
+                                    const file = dashboards.find(d => d.id === id);
+                                    const views = (model?.diagrams ?? []).filter(
+                                        d => d.viewpointId === vp.id || d.viewpointIds?.includes(vp.id),
+                                    ).length;
+                                    return (
+                                        <ArtCard
+                                            key={vp.id}
+                                            icon={GLYPHS.viewpoint}
+                                            tone={toneOf(index)}
+                                            kicker="Viewpoint"
+                                            title={vp.label}
+                                            onOpen={() => {
+                                                setActiveView({ type: 'custom-dashboard', dashboardId: id });
+                                                navigate(`/dashboards/${encodeURIComponent(id)}`);
+                                            }}
+                                            caption={`${views} view${views === 1 ? '' : 's'} · ${file ? (file.scope === 'shared' ? 'written by the team' : 'your notes') : 'not written yet'}`}
+                                        />
+                                    );
+                                })}
+                            </Rail>
+                        </section>
                     ))}
                 </div>
             </div>
         </div>
-    );
-}
-
-function Row({ title, subtitle, badge, note, onOpen }: {
-    title: string; subtitle: string; badge: React.ReactNode; note?: string; onOpen: () => void;
-}) {
-    return (
-        <button type="button" onClick={onOpen} style={{
-            display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '12px 16px', textAlign: 'left',
-            background: 'transparent', border: 'none', borderBottom: '1px solid #F1F1EE', cursor: 'pointer',
-        }}
-            onMouseEnter={e => e.currentTarget.style.background = '#F8FAFC'}
-            onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-        >
-            <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#1B3A4B' }}>{title}</div>
-                <div style={{ fontSize: '11px', color: '#94A3B8', fontFamily: 'ui-monospace, Menlo, monospace' }}>{subtitle}</div>
-            </div>
-            {note && <span style={{ fontSize: 11, color: '#6B7280' }}>{note}</span>}
-            {badge}
-            <span style={{ color: '#94A3B8' }}>→</span>
-        </button>
     );
 }

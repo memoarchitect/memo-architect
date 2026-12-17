@@ -2,7 +2,7 @@ import { elementRef } from '../lib/trace-labels';
 import { useModelStore, getDiagram } from '../store/model-store';
 import type { ViewKind } from '@engine/browser';
 import { viewNaming } from '../constants';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { placeOf } from '../navigation/nav-sections';
 import { useNavigation } from '../navigation/use-navigation';
 import { layerOfAddress, layerPages, taskPageId } from '../lib/pathways';
@@ -21,6 +21,7 @@ export function Breadcrumb() {
     const selectElement = useModelStore(s => s.selectElement);
     const setActiveView = useModelStore(s => s.setActiveView);
     const navigate = useNavigate();
+    const location = useLocation();
     const { openEntry } = useNavigation();
 
     const crumbs: { label: string; onClick?: () => void }[] = [];
@@ -30,7 +31,11 @@ export function Breadcrumb() {
     // rather than another easily-overlooked breadcrumb segment.
     // The place the page is in, as the menu names it (navigation/nav-sections.ts, placeOf); a diagram has none here:
     // its viewpoint is already shown by the Viewpoints explorer beside it.
-    const place = activeView.type === 'diagram' ? undefined : placeOf(activeView, activeMode);
+    const effectiveView = location.pathname.startsWith('/catalog') && activeView.type === 'explore'
+        ? ({ type: 'welcome' } as const)
+        : activeView;
+    const effectiveMode = location.pathname.startsWith('/catalog') ? 'catalog' : activeMode;
+    const place = effectiveView.type === 'diagram' ? undefined : placeOf(effectiveView, effectiveMode);
     const workspace = place ? { label: place.label, onClick: () => openEntry(place) } : undefined;
 
     // Build breadcrumb trail based on active view

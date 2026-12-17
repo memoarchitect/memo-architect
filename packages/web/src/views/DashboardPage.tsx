@@ -28,6 +28,7 @@ import { documentThemeCss } from '../dhf/document-theme';
 import { MemoMarkdownView, type SectionFolds, type WidgetRegistry } from '../components/memo-markdown/MemoMarkdownView';
 import { Sheet, SheetList, SheetRow, Switch } from '../components/ui/Sheet';
 import { ToolButton } from '../components/ui/Controls';
+import { DashboardSidebar } from './DashboardSidebar';
 import {
     HOME_DASHBOARD_ID, SCOPE_HINT, SCOPE_LABEL, arrangedHomeSections, builtinDashboards, homeSectionRef, resolveDashboard, viewFor,
     type ResolvedDashboard, type ResolvedScope,
@@ -184,7 +185,9 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
     }
 
     return (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, background: PAGE_BACKGROUND }}>
+        <div className="ds-shell">
+            <DashboardSidebar activeId={dashboardId} defaultCollapsed />
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, background: PAGE_BACKGROUND }}>
             <DashboardToolbar
                 resolved={resolved}
                 editing={editing}
@@ -236,6 +239,7 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
                 </div>
             </div>
             {arranging && <ArrangeHomeSheet onClose={closeArrange} onEdit={() => { setArranging(false); startEdit(); }} />}
+            </div>
         </div>
     );
 }
