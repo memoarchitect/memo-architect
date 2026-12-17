@@ -164,7 +164,7 @@ export type ActiveView =
     | { type: 'model-diff' }
     | { type: 'statistics' }
     | { type: 'dhf-dashboard' }
-    | { type: 'dhf-document'; docId: string }
+    | { type: 'dhf-document'; docId: string; initialMode?: 'edit' | 'preview' | 'split' }
     | { type: 'dhf-dashboard-legacy' }   // legacy grid view
     | { type: 'ai' }                     // E: AI workspace landing (gated: ai-tools)
     | { type: 'ask' }                    // E: model Q&A (#52) (gated: ai-tools)
@@ -252,6 +252,8 @@ export interface DhfSettings {
     primaryColor: string;     // Hex color used in headers/badges
     // Document layout
     compactMode: boolean;     // Tighter line spacing & smaller headings
+    paperSize?: 'letter' | 'a4' | 'legal' | 'tabloid'; // Page dimensions for preview & print (default: 'letter')
+    showPageBreaks?: boolean; // Show page-break guides in document preview (default: true)
     headerTemplate: string;   // Markdown template for page header ({{title}}, {{id}}, etc.)
     footerTemplate: string;   // Markdown template for page footer
     fontFamily?: string;      // Body & heading font family (default: Arial)

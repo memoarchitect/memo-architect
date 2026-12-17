@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
 import { isModelOwnedWatchPath, resolveProjectAssetRequest } from '../server/dev-server';
@@ -57,4 +59,16 @@ describe('client source watcher ownership', () => {
         expect(isModelOwnedWatchPath('/architect/packages/web/src/App.tsx')).toBe(false);
         expect(isModelOwnedWatchPath('/architect/packages/web/src/style.css')).toBe(false);
     });
+});
+
+it('serves the project illustration without exposing other project files', () => {
+    const root = mkdtempSync(resolve(tmpdir(), 'project-illustration-'));
+    try {
+        writeFileSync(resolve(root, 'picture.svg'), '<svg/>');
+        expect(resolveProjectAssetRequest(root, '/api/project-picture/picture.svg')).toBe(resolve(root, 'picture.svg'));
+        expect(resolveProjectAssetRequest(root, '/api/project-picture/memo.yaml')).toBeUndefined();
+        expect(resolveProjectAssetRequest(root, '/api/project-picture/../picture.svg')).toBeUndefined();
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
 });

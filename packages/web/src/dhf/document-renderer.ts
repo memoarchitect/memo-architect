@@ -196,6 +196,51 @@ function resolveDirectives(
         () => renderApprovalBlock(doc)
     );
 
+    // {{include:shared/snippets/document-control-header.md}} — standard controlled-doc metadata table
+    content = content.replace(
+        /\{\{include:shared\/snippets\/document-control-header\.md\}\}/g,
+        () => [
+            '| Field | Value |',
+            '| --- | --- |',
+            '| **Product** | {{project.product}} |',
+            '| **Company** | {{project.company}} |',
+            '| **Device Type** | {{project.device_type}} |',
+            '| **Document Version** | {{project.version}} |',
+            '| **Development Phase** | {{project.phase}} |',
+            '| **Date** | — |',
+            '| **Confidentiality** | Confidential — {{project.company}} |',
+        ].join('\n'),
+    );
+
+    // {{include:shared/snippets/revision-history-table.md}}
+    content = content.replace(
+        /\{\{include:shared\/snippets\/revision-history-table\.md\}\}/g,
+        () => [
+            '## Revision History',
+            '',
+            '| Version | Date | Author | Description of Change |',
+            '| --- | --- | --- | --- |',
+            '| 1.0 | {{project.version}} | {{project.authors}} | Initial release |',
+        ].join('\n'),
+    );
+
+    // {{include:shared/snippets/references-section.md}}
+    content = content.replace(
+        /\{\{include:shared\/snippets\/references-section\.md\}\}/g,
+        () => [
+            '## References',
+            '',
+            '| Standard | Scope |',
+            '| --- | --- |',
+            '| ISO 14971:2019 | Risk management for medical devices |',
+            '| IEC 62304:2006+AMD1:2015 | Medical device software life cycle |',
+            '| IEC 62366-1:2015+AMD1:2020 | Usability engineering for medical devices |',
+            '| ISO 13485:2016 | Quality management systems for medical devices |',
+            '| 21 CFR Part 820 | Quality System Regulation |',
+            '| IEC 81001-5-1:2021 | Health software and health IT systems security |',
+        ].join('\n'),
+    );
+
     // Other {{include:...}} — placeholder
     content = content.replace(/\{\{include:([^}]+)\}\}/g, (_m, path: string) =>
         `<span class="directive-placeholder">[Snippet: ${escapeHtml(path)} — rendered on export]</span>`
@@ -227,6 +272,7 @@ function resolveDirectives(
         device_type: fmDeviceType || settings.deviceType,
         version: fmVersion || settings.version,
         phase: fmPhase || settings.phase,
+        authors: doc.authors?.split('\n').map(l => l.split('|')[0]?.trim()).filter(Boolean).join(', ') || '—',
     };
     content = content.replace(/\{\{project\.([^}]+)\}\}/g, (_m, key: string) => {
         const val = projectMap[key];
@@ -384,9 +430,46 @@ function resolveDirectives(
         return `<div class="query-preview"><table><thead><tr>${header}</tr></thead><tbody>${body}${more}</tbody></table></div>`;
     });
 
-    // ```memo-script``` — placeholder
-    content = content.replace(/```memo-script\r?\n([\s\S]*?)```/g,
-        '<div class="query-preview script"><em>memo-script — executed on export</em></div>');
+    // ```memo-script``` — live execution against the model (matching the CLI script runner)
+    content = content.replace(/```memo-script\r?\n([\s\S]*?)```/g, (_m, scriptSource: string, offset: number) => {
+        if (commentRanges.some(([s, e]) => offset >= s && offset < e)) return _m;
+        if (!model) return '<div class="query-preview script">⟳ <em>Loading model…</em></div>';
+        const ctx = documentRows(model);
+        const query = (spec: Record<string, unknown>) => executeQuery(spec as any, ctx);
+        const table = (rows: QueryRow[], columns: string[] = ['name', 'kind', 'layer', 'doc']) => {
+            if (!rows || rows.length === 0) return '_No results found._';
+            const cols = columns.map(parseColumn);
+            const header = `| ${cols.map(columnLabel).join(' | ')} |`;
+            const sep = `| ${cols.map(() => '---').join(' | ')} |`;
+            const body = rows.map(row =>
+                `| ${cols.map(c => columnCell(rowField(row, c.field, ctx), c, model.registries?.unitTable).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')).join(' | ')} |`
+            );
+            return [header, sep, ...body].join('\n');
+        };
+        const list = (rows: QueryRow[]) => {
+            if (!rows || rows.length === 0) return '_No results found._';
+            return rows.map(row => {
+                const name = String(rowField(row, 'name', ctx) ?? rowField(row, 'id', ctx) ?? '');
+                const docText = rowField(row, 'doc', ctx);
+                return `- **${name}**${docText ? ` — ${String(docText)}` : ''}`;
+            }).join('\n');
+        };
+        const count = (rows: QueryRow[], label = 'Count') => `\n**${label}:** ${rows?.length ?? 0}\n`;
+        const md = (strings: TemplateStringsArray, ...values: unknown[]) =>
+            strings.reduce((acc, str, i) => acc + str + (i < values.length ? String(values[i]) : ''), '');
+        try {
+            const fn = new Function(
+                'query', 'table', 'list', 'count', 'md', 'project', 'ctx',
+                `"use strict";\n${scriptSource}`,
+            );
+            const result = fn(query, table, list, count, md, projectMap, ctx);
+            if (result === null || result === undefined) return '';
+            return `\n\n${typeof result === 'string' ? result : String(result)}\n\n`;
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            return `<div class="directive-error">⚠ memo-script error: ${escapeHtml(msg)}</div>`;
+        }
+    });
 
     return content.split(TOC_HELD).join(opts.resolveToc
         ? generateToc(content)
@@ -400,10 +483,10 @@ function resolveDirectives(
  * `local_ui` stays as written), and `_` within a word is a letter, not emphasis, as CommonMark has it
  * (`/store/notification_state` is a name).
  */
-export function inline(text: string): string {
+export function inline(text: string, allowHtml = true): string {
     const codes: string[] = [];
     const held = text.replace(/`([^`]+)`/g, (_m, code: string) => `\u0000${codes.push(`<code>${escapeHtml(code)}</code>`) - 1}\u0000`);
-    return held
+    return (allowHtml ? held : held.replaceAll('<', '&lt;'))
         .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
@@ -428,7 +511,8 @@ function safeHref(href: string): boolean {
 const TABLE_SEPARATOR_RE = /^\|\s*:?-{2,}.*\|$/;
 
 /** Convert markdown (with embedded raw HTML lines) to HTML block by block */
-export function renderMarkdownBody(md: string): string {
+export function renderMarkdownBody(md: string, { allowHtml = true } = {}): string {
+    const prose = (text: string) => inline(text, allowHtml);
     const out: string[] = [];
     const lines = md.split(/\r?\n/);
     let i = 0;
@@ -436,7 +520,7 @@ export function renderMarkdownBody(md: string): string {
     let paragraph: string[] = [];
     const flushParagraph = () => {
         if (paragraph.length > 0) {
-            out.push(`<p>${inline(paragraph.join(' '))}</p>`);
+            out.push(`<p>${prose(paragraph.join(' '))}</p>`);
             paragraph = [];
         }
     };
@@ -449,7 +533,7 @@ export function renderMarkdownBody(md: string): string {
         if (trimmed === '') { flushParagraph(); i++; continue; }
 
         // Raw HTML passthrough (directive output, hand-written HTML)
-        if (trimmed.startsWith('<')) { flushParagraph(); out.push(line); i++; continue; }
+        if (allowHtml && trimmed.startsWith('<')) { flushParagraph(); out.push(line); i++; continue; }
 
         // Fenced code block
         const fence = trimmed.match(/^```(\w[\w-]*)?/);
@@ -468,7 +552,7 @@ export function renderMarkdownBody(md: string): string {
         if (heading) {
             flushParagraph();
             const level = heading[1].length;
-            out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+            out.push(`<h${level}>${prose(heading[2])}</h${level}>`);
             i++; continue;
         }
 
@@ -483,7 +567,7 @@ export function renderMarkdownBody(md: string): string {
                 quote.push(lines[i].trim().replace(/^>\s?/, ''));
                 i++;
             }
-            out.push(`<blockquote>${inline(quote.join(' '))}</blockquote>`);
+            out.push(`<blockquote>${prose(quote.join(' '))}</blockquote>`);
             continue;
         }
 
@@ -501,11 +585,11 @@ export function renderMarkdownBody(md: string): string {
             const bodyRows = hasHeader ? rows.slice(2) : rows;
             let html = '<table>';
             if (hasHeader) {
-                html += `<thead><tr>${cellsOf(rows[0]).map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead>`;
+                html += `<thead><tr>${cellsOf(rows[0]).map(c => `<th>${prose(c)}</th>`).join('')}</tr></thead>`;
             }
             html += `<tbody>${bodyRows
                 .filter(r => !TABLE_SEPARATOR_RE.test(r))
-                .map(r => `<tr>${cellsOf(r).map(c => `<td>${inline(c)}</td>`).join('')}</tr>`)
+                .map(r => `<tr>${cellsOf(r).map(c => `<td>${prose(c)}</td>`).join('')}</tr>`)
                 .join('')}</tbody></table>`;
             out.push(html);
             continue;
@@ -527,7 +611,7 @@ export function renderMarkdownBody(md: string): string {
                 }
                 else break;
             }
-            out.push(`<${tag}>${items.map(it => `<li>${inline(it)}</li>`).join('')}</${tag}>`);
+            out.push(`<${tag}>${items.map(it => `<li>${prose(it)}</li>`).join('')}</${tag}>`);
             continue;
         }
 

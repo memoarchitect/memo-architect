@@ -241,6 +241,32 @@ export function DhfSettingsPanel({ onClose }: Props) {
                         <div>
                             <p style={SECTION_TITLE}>Document Layout</p>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                <div style={GRID2}>
+                                    <div>
+                                        <label style={LABEL_STYLE}>Paper Size</label>
+                                        <select
+                                            style={FIELD_STYLE}
+                                            value={local.paperSize ?? 'letter'}
+                                            onChange={e => set('paperSize', e.target.value as DhfSettings['paperSize'])}
+                                        >
+                                            <option value="letter">US Letter (8.5 × 11 in)</option>
+                                            <option value="a4">A4 (210 × 297 mm)</option>
+                                            <option value="legal">US Legal (8.5 × 14 in)</option>
+                                            <option value="tabloid">Tabloid (11 × 17 in)</option>
+                                        </select>
+                                    </div>
+                                    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingTop: '14px' }}>
+                                        <label style={{ ...LABEL_STYLE, display: 'flex', alignItems: 'center', gap: '8px', textTransform: 'none', fontSize: '13px', fontWeight: 600, color: '#1B3A4B', marginBottom: 0, cursor: 'pointer' }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={local.showPageBreaks ?? true}
+                                                onChange={e => set('showPageBreaks', e.target.checked)}
+                                                style={{ accentColor: '#2DD4A8' }}
+                                            />
+                                            Show page breaks in preview
+                                        </label>
+                                    </div>
+                                </div>
                                 <div>
                                     <label style={{ ...LABEL_STYLE, display: 'flex', alignItems: 'center', gap: '8px', textTransform: 'none', fontSize: '13px', fontWeight: 600, color: '#1B3A4B', marginBottom: 0 }}>
                                         <input

@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
+import { exploreRoots } from '../lib/hierarchy-explore';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { OPEN_COMMAND_PALETTE } from './CommandPalette';
 import { PinnedBanner } from './PinnedBanner';
@@ -23,6 +24,7 @@ export interface UnifiedTopBarProps {
 export function UnifiedTopBar({ problemsOpen, onToggleProblems }: UnifiedTopBarProps) {
     useModelStore(s => s.features);
     const model = useModelStore(s => s.model);
+    const workspace = useModelStore(s => s.workspace);
     const activeView = useModelStore(s => s.activeView);
     const setActiveView = useModelStore(s => s.setActiveView);
     const setActiveMode = useModelStore(s => s.setActiveMode);
@@ -56,11 +58,31 @@ export function UnifiedTopBar({ problemsOpen, onToggleProblems }: UnifiedTopBarP
     const completenessPct = typeof completeness?.overall === 'number' ? Math.round(completeness.overall) : null;
     const metadata = model?.metadata;
 
-    function goSystemsCenter() {
+    const activePart = (() => {
+        if (!model) return null;
+        if (workspace && model.elements[workspace]) {
+            const el = model.elements[workspace];
+            return { id: el.id, name: el.name || el.id };
+        }
+        const root = exploreRoots(model)[0];
+        if (root) return { id: root.targetId, name: root.name };
+        return null;
+    })();
+
+    function goPartHome(partId?: string) {
         setActiveMode('dashboard');
-        setActiveView({ type: 'explore' });
-        navigate('/explore');
+        if (partId) {
+            setActiveView({ type: 'explore', nodeId: partId });
+            navigate(`/explore?node=${encodeURIComponent(partId)}`);
+        } else {
+            setActiveView({ type: 'explore' });
+            navigate('/explore');
+        }
         setToolsOpen(false);
+    }
+
+    function goSystemsCenter() {
+        goPartHome(activePart?.id);
     }
 
     function openView(view: ActiveView, mode: Parameters<typeof setActiveMode>[0] = 'dashboard', path?: string) {
@@ -83,16 +105,17 @@ export function UnifiedTopBar({ problemsOpen, onToggleProblems }: UnifiedTopBarP
                     <span>MEMO</span>
                 </button>
 
-                {!onSystemsHome && (
+                {!onSystemsHome && activePart && (
                     <>
                         <span className="us-sep" aria-hidden="true" />
                         <button
                             type="button"
                             className="us-util-btn"
-                            onClick={goSystemsCenter}
-                            style={{ border: 0, background: 'transparent', color: '#0F8A72', fontWeight: 600, padding: '0 6px' }}
+                            onClick={() => goPartHome(activePart.id)}
+                            title={`${activePart.name} — Part home`}
+                            style={{ border: 0, background: 'transparent', color: '#0F172A', fontWeight: 600, padding: '0 6px' }}
                         >
-                            ‹ Back to Systems
+                            {activePart.name}
                         </button>
                     </>
                 )}

@@ -30,10 +30,12 @@ import { isSystemKind } from '../lib/system-grouping';
 import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import { InsertFromModelModal } from './InsertFromModelModal';
+import { nextDocumentId } from './workbench-documents';
 import { COLOR } from '../styles/tokens';
 
 /** One document the wizard resolved for creation */
 export interface NewDocSpec {
+    dhf?: boolean;
     title: string;
     prefix: string;
     /** Built-in template id, `repo:<path>`, or `blank` */
@@ -104,7 +106,9 @@ function categoryIdForLabel(label: string): string {
     return slug || 'uncategorized';
 }
 
-export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefix, onCreate, onClose }: {
+export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefix, onCreate, onClose, initialSystemId, initialDHF = true }: {
+    initialSystemId?: string;
+    initialDHF?: boolean;
     /** Preselect/expand a category (right-click entry) */
     initialGroupId?: string;
     existingDocs: DhfDoc[];
@@ -154,7 +158,8 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
     // A DHF is per-device, and a system-of-systems project has several devices
     // in it. Project-wide is the default because most documents are, and it is
     // the honest answer when the author has not decided.
-    const [systemId, setSystemId] = useState<string>('');
+    const [systemId, setSystemId] = useState(initialSystemId ?? '');
+    const [dhf, setDHF] = useState(initialDHF);
     const model = useModelStore(s => s.model);
     const availableOntologies = useModelStore(s => s.availableOntologies);
     const systems = useMemo(() => {
@@ -433,11 +438,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
         return prefixFromTitle(finalTitle || selection.kind);
     }, [selection, finalTitle]);
 
-    const previewId = useMemo(() => {
-        const idPrefix = `${numberingPrefix}-${resolvedPrefix}-`;
-        const already = existingDocs.filter(doc => doc.id.startsWith(idPrefix)).length;
-        return `${idPrefix}${String(already + 1).padStart(3, '0')}`;
-    }, [numberingPrefix, resolvedPrefix, existingDocs]);
+    const previewId = nextDocumentId(existingDocs, numberingPrefix, resolvedPrefix);
 
     async function handleCreate() {
         if (!selection || !finalTitle) return;
@@ -497,7 +498,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                     content: `# ${finalTitle}\n\n_[TODO: Add content]_\n`,
                 };
             }
-            onCreate([spec]);
+            onCreate([initialDHF && dhf ? spec : { ...spec, dhf }]);
         } catch (e: any) {
             setCreateError(e?.message ?? 'Could not create document.');
             setCreating(false);
@@ -906,6 +907,10 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                         {/* A DHF belongs to a device. Offered whenever the model
                             has systems in it; a single-system project can leave
                             it project-wide and see no grouping at all. */}
+                        <label className="flex items-center gap-2">
+                            <input type="checkbox" checked={dhf} onChange={e => setDHF(e.target.checked)} />
+                            Include in design history file (DHF)
+                        </label>
                         {systems.length > 0 && (
                             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#374151' }}>
                                 <span style={{ width: '64px', flexShrink: 0 }}>System</span>
@@ -915,6 +920,8 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                                     style={{ flex: 1, padding: '5px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', background: '#fff' }}
                                 >
                                     <option value="">Global — model-wide</option>
+                                    {initialSystemId && !systems.some(el => el.id === initialSystemId) &&
+                                        <option value={initialSystemId}>{model?.elements[initialSystemId]?.name ?? initialSystemId}</option>}
                                     {systems.map(system => (
                                         <option key={system.id} value={system.id}>{system.name || system.id}</option>
                                     ))}

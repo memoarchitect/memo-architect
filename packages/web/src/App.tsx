@@ -7,7 +7,6 @@ import { elementUrl } from './router';
 import { isFeatureEnabled } from './config/feature-flags';
 import { connectWebSocket, loadEmbeddedData } from './store/ws-client';
 import { UnifiedTopBar } from './components/UnifiedTopBar';
-import { ExploreLandingPage } from './views/ExploreLandingPage';
 import { SymmetricExplorePage } from './views/SymmetricExplorePage';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { UnifiedPropertiesPanel } from './components/UnifiedPropertiesPanel';
@@ -91,13 +90,7 @@ function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: { treeO
     const setActiveView = useModelStore(s => s.setActiveView);
     const navigate = useNavigate();
 
-    const openExploreNode = (nodeId: string) => {
-        setActiveView({ type: 'explore', nodeId });
-        navigate(`/explore?node=${encodeURIComponent(nodeId)}`);
-    };
-
     const renderExplore = (nodeId?: string) => {
-        if (!nodeId) return <ExploreLandingPage onExploreChildren={openExploreNode} />;
         return <SymmetricExplorePage nodeId={nodeId} />;
     };
 
@@ -405,7 +398,8 @@ export function App() {
             && activeView.type !== 'sysml-generator'
             && activeView.type !== 'ai-pending'
             && activeView.type !== 'analysis'
-            && activeView.type !== 'ui-screens';
+            && activeView.type !== 'ui-screens'
+            && activeView.type !== 'dhf-document';
 
     useEffect(() => {
         if (!loadEmbeddedData()) {

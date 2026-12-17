@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-    loadDhfDocs, saveDhfDoc, deleteDhfDoc,
+    loadWorkbenchDocuments, loadDhfDocs, saveDhfDoc, deleteDhfDoc,
     loadDhfSettings, saveDhfSettings,
     listRepoTemplates, readRepoTemplate, saveRepoTemplate, saveBrandingAsset,
 } from '../server/dhf-doc-store.js';
@@ -33,6 +33,13 @@ const doc = (over: Partial<DhfDocDTO> = {}): DhfDocDTO => ({
 });
 
 describe('DHF doc persistence', () => {
+    it('keeps general documents editable without adding them to the design history', () => {
+        saveDhfDoc(root, doc());
+        saveDhfDoc(root, doc({ id: 'note', content: '---\ndhf: false\n---\n# Notes' }));
+        expect(loadWorkbenchDocuments(root).map(d => d.id).sort()).toEqual(['DOC-UN-001', 'note']);
+        expect(loadDhfDocs(root).map(d => d.id)).toEqual(['DOC-UN-001']);
+    });
+
     it('round-trips a document through save and load', () => {
         saveDhfDoc(root, doc());
         const loaded = loadDhfDocs(root);

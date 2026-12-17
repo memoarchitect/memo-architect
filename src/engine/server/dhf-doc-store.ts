@@ -47,7 +47,8 @@ const listToLines = (v: unknown): string =>
 
 // ─── Documents ────────────────────────────────────────────────────────────────
 
-export function loadDhfDocs(projectRoot: string): DhfDocDTO[] {
+/** The workbench edits general documents alongside the design history file. */
+export function loadWorkbenchDocuments(projectRoot: string, dhfOnly = false): DhfDocDTO[] {
     const dir = docsDir(projectRoot);
     if (!existsSync(dir)) return [];
     const docs: DhfDocDTO[] = [];
@@ -56,6 +57,7 @@ export function loadDhfDocs(projectRoot: string): DhfDocDTO[] {
         try {
             const content = readFileSync(resolve(dir, entry.name), 'utf8');
             const { meta } = splitFrontmatter(content);
+            if (dhfOnly && String(meta.dhf).toLowerCase() === 'false') continue;
             const id = typeof meta.id === 'string' ? meta.id : entry.name.replace(/\.md$/, '');
             docs.push({
                 id,
@@ -71,6 +73,11 @@ export function loadDhfDocs(projectRoot: string): DhfDocDTO[] {
         } catch { /* unreadable file is skipped */ }
     }
     return docs.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+}
+
+/** Implicit release lists, exports and standards evidence use DHF documents only. */
+export function loadDhfDocs(projectRoot: string): DhfDocDTO[] {
+    return loadWorkbenchDocuments(projectRoot, true);
 }
 
 export function saveDhfDoc(projectRoot: string, doc: DhfDocDTO): void {

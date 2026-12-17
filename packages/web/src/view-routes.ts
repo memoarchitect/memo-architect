@@ -139,7 +139,7 @@ export function viewToPath(view: ActiveView): string | null {
         case 'feature':
             return `/features/${encodeURIComponent(view.featureId)}`;
         case 'dhf-document':
-            return `/documents/${encodeURIComponent(view.docId)}`;
+            return `/documents/${encodeURIComponent(view.docId)}${view.initialMode ? `?mode=${view.initialMode}` : ''}`;
         // The scope is only spelled out when it pins a shadowed copy; a bare
         // /dashboards/:id resolves user-then-shared like the list does.
         case 'custom-dashboard':
@@ -227,7 +227,13 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
 
     // /documents/:docId — but /documents and /documents/legacy are static and matched above.
     if (segments[0] === 'documents' && segments.length === 2) {
-        return { type: 'dhf-document', docId: decodeURIComponent(segments[1]) };
+        const mode = new URLSearchParams(search).get('mode');
+        const initialMode = mode === 'preview' || mode === 'edit' || mode === 'split' ? mode : undefined;
+        return {
+            type: 'dhf-document',
+            docId: decodeURIComponent(segments[1]),
+            ...(initialMode ? { initialMode } : {}),
+        };
     }
 
     // /settings/:section

@@ -30,7 +30,7 @@ import { ExplorerElementIdentity } from './ExplorerElementIdentity';
 import { ExplorerCountBadge } from './ExplorerCountBadge';
 import { homeOfView, isSysmlMetaclass, type FavoriteDTO, type OperationalLevel, type MemoElement, type DiagramDTO, type KindDefinitionDTO, type MemoModelDTO, type ViewpointDTO, type ViewKind } from '@engine/browser';
 import type { OntologyPackageInfo } from '../types/ontology';
-import { getBuiltInTemplate } from '../dhf/built-in-templates';
+import { createWorkbenchDocuments } from '../dhf/workbench-documents';
 import { DHF_GROUPS, groupColorForLabel } from '../dhf/dhf-groups';
 import { NewDocumentWizard, type NewDocSpec } from '../dhf/NewDocumentWizard';
 import { isFeatureEnabled } from '../config/feature-flags';
@@ -3206,40 +3206,9 @@ function DhfExplorerContent({ wizard, setWizard }: {
 
     function createDocuments(specs: NewDocSpec[]) {
         const prefix = dhfSettings.documentNumberingPrefix || 'DOC';
-        const created: DhfDoc[] = [];
-        for (const spec of specs) {
-            // Compute next sequential ID for this prefix
-            const idPrefix = `${prefix}-${spec.prefix}-`;
-            const existing = [...dhfDocuments, ...created].filter(d => d.id.startsWith(idPrefix));
-            const docId = `${idPrefix}${String(existing.length + 1).padStart(3, '0')}`;
-
-            // Wizard-resolved content (blank/repo) or prefilled MEMO template
-            const stripFm = (md: string) => md.replace(/^---[\s\S]*?---\n?/, '');
-            const body = spec.content !== null
-                ? stripFm(spec.content)
-                : (() => {
-                    const tpl = getBuiltInTemplate(spec.templateId);
-                    return tpl ? stripFm(tpl) : `# ${spec.title}\n\n_[TODO: Add content]_\n`;
-                })();
-            const content = `---\nid: ${docId}\ntitle: ${spec.title}\ntemplate: ${spec.templateId}\n---\n\n${body}`;
-
-            const doc: DhfDoc = {
-                id: docId,
-                title: spec.title,
-                group: spec.groupLabel,
-                templateId: spec.templateId,
-                content,
-                createdAt: Date.now(),
-                authors: '',
-                approvers: '',
-            };
-            addDhfDocument(doc);
-            created.push(doc);
-            // Open the first created doc
-            if (created.length === 1) {
-                setActiveView({ type: 'dhf-document', docId: doc.id });
-            }
-        }
+        const created = createWorkbenchDocuments(dhfDocuments, prefix, specs);
+        created.forEach(addDhfDocument);
+        if (created.length) setActiveView({ type: 'dhf-document', docId: created[0].id });
         setWizard(null);
     }
 

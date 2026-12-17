@@ -153,6 +153,11 @@ export interface ExploreTraceRow {
 
 export interface ExploreAssuranceSummary {
     traceRows: ExploreTraceRow[];
+    userNeeds: MemoElement[];
+    systemRequirements: MemoElement[];
+    softwareRequirements: MemoElement[];
+    hardwareRequirements: MemoElement[];
+    riskItems: MemoElement[];
     hazards: MemoElement[];
     riskControls: MemoElement[];
     requirements: MemoElement[];
@@ -1261,6 +1266,11 @@ export function exploreAssurance(
         expand();
     }
 
+    const userNeeds: MemoElement[] = [];
+    const systemRequirements: MemoElement[] = [];
+    const softwareRequirements: MemoElement[] = [];
+    const hardwareRequirements: MemoElement[] = [];
+    const riskItems: MemoElement[] = [];
     const hazards: MemoElement[] = [];
     const riskControls: MemoElement[] = [];
     const requirements: MemoElement[] = [];
@@ -1271,11 +1281,56 @@ export function exploreAssurance(
         const candidate = model.elements[id];
         if (!candidate) continue;
         const k = candidate.kind.toLowerCase();
-        if (k.includes('soup')) soupItems.push(candidate);
-        else if (k.includes('hazard') || k.includes('harm')) hazards.push(candidate);
-        else if (k.includes('riskcontrol') || k.includes('mitigation')) riskControls.push(candidate);
-        else if (k.includes('requirement') || k.includes('userneed') || k.includes('need')) requirements.push(candidate);
-        else if (k.includes('verification') || k.includes('validation') || k.includes('test')) verifications.push(candidate);
+        const pkg = candidate.id.toLowerCase();
+        const reqType = (candidate.attributes?.requirementType ?? '').toLowerCase();
+        const specDomain = `${candidate.attributes?.specificationDomain ?? ''} ${candidate.attributes?.sourceFolder ?? ''}`.toLowerCase();
+        const shortCode = (candidate.displayId ?? candidate.shortId ?? '').toLowerCase();
+        const isRequirement = k.includes('requirement') || conformsAny(candidate.kind, ['Requirement', 'MemoRequirement', 'SecurityRequirement'], model);
+
+        if (k.includes('userneed') || k === 'need' || conformsAny(candidate.kind, ['Need', 'MemoNeed'], model)) {
+            userNeeds.push(candidate);
+            requirements.push(candidate);
+        } else if (isRequirement) {
+            if (
+                reqType.includes('software')
+                || reqType.includes('soup')
+                || k.includes('softwarerequirement')
+                || k.includes('swrequirement')
+                || k.includes('soup')
+                || specDomain.includes('software')
+                || specDomain.includes('soup')
+                || pkg.includes('software')
+                || pkg.includes('soup')
+                || shortCode.startsWith('soup')
+                || shortCode.startsWith('sw-')
+                || shortCode.startsWith('srs-')
+            ) {
+                softwareRequirements.push(candidate);
+            } else if (
+                reqType.includes('hardware')
+                || k.includes('hardwarerequirement')
+                || k.includes('hwrequirement')
+                || specDomain.includes('hardware')
+                || pkg.includes('hardware')
+                || shortCode.startsWith('hw-')
+                || shortCode.startsWith('hrs-')
+            ) {
+                hardwareRequirements.push(candidate);
+            } else {
+                systemRequirements.push(candidate);
+            }
+            requirements.push(candidate);
+        } else if (k.includes('soup') || k.includes('thirdpartysoftware')) {
+            soupItems.push(candidate);
+        } else if (k.includes('hazard') || k.includes('harm') || k.includes('failuremode') || k.includes('sequenceofevents')) {
+            hazards.push(candidate);
+            riskItems.push(candidate);
+        } else if (k.includes('riskcontrol') || k.includes('mitigation')) {
+            riskControls.push(candidate);
+            riskItems.push(candidate);
+        } else if (k.includes('verification') || k.includes('validation') || k.includes('testcase') || k.includes('testrun') || k.includes('test')) {
+            verifications.push(candidate);
+        }
     }
 
     const relsByNode = new Map<string, MemoRelationship[]>();
@@ -1313,21 +1368,30 @@ export function exploreAssurance(
         });
     }
 
-    const documents = dhfDocs.filter(doc =>
-        !doc.systemId || doc.systemId === nodeId || doc.systemId === defId,
-    );
+    const documents = dhfDocs.filter(doc => {
+        if (bucket === 'sos') return !doc.systemId || doc.systemId === nodeId || doc.systemId === defId;
+        if (bucket === 'system') return doc.systemId === nodeId || doc.systemId === defId;
+        return doc.systemId === nodeId || doc.systemId === defId;
+    });
 
     const diagnostics = (validation?.violations ?? []).filter(v => !v.elementId || scoped.has(v.elementId));
     const errorCount = diagnostics.filter(v => v.severity === 'error').length;
     const warningCount = diagnostics.filter(v => v.severity === 'warning').length;
 
+    const byName = (a: MemoElement, b: MemoElement) => displayNameOf(a).localeCompare(displayNameOf(b));
+
     return {
         traceRows,
-        hazards: hazards.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
-        riskControls: riskControls.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
-        requirements: requirements.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
-        verifications: verifications.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
-        soupItems: soupItems.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
+        userNeeds: userNeeds.sort(byName),
+        systemRequirements: systemRequirements.sort(byName),
+        softwareRequirements: softwareRequirements.sort(byName),
+        hardwareRequirements: hardwareRequirements.sort(byName),
+        riskItems: riskItems.sort(byName),
+        hazards: hazards.sort(byName),
+        riskControls: riskControls.sort(byName),
+        requirements: requirements.sort(byName),
+        verifications: verifications.sort(byName),
+        soupItems: soupItems.sort(byName),
         documents,
         violationCount: diagnostics.length,
         errorCount,
