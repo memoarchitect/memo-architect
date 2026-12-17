@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { DashboardDTO, MemoModelDTO } from '@engine/browser';
 import {
-    BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, HOME_SECTIONS, homeMarkdown, dashboardFirstLine, viewpointGroups, viewpointsInCategory, builtinDashboards, dashboardChoices, dashboardIdFromTitle, viewpointDashboardId, resolveDashboard, uniqueDashboardId,
+    BUILTIN_HOME_MARKDOWN, HOME_DASHBOARD_ID, HOME_SECTIONS, homeMarkdown, dashboardFirstLine, listedViewpoints, viewpointGroups, viewpointsInCategory, builtinDashboards, dashboardChoices, dashboardIdFromTitle, viewpointDashboardId, resolveDashboard, uniqueDashboardId,
 } from '../dashboards';
 
 const dto = (over: Partial<DashboardDTO>): DashboardDTO => ({
@@ -102,11 +102,21 @@ describe('the Home gives each viewpoint category a section', () => {
     const global = { id: 'globalCategory', label: 'Global viewpoints', idPrefix: 'VPG', order: 1 };
     const feature = { id: 'featureCategory', label: 'Feature viewpoints', idPrefix: 'VPF', order: 2 };
     const vp = (id: string, label: string, category?: typeof global, parentId?: string) => ({ id, label, category, parentId, visibleKinds: [], visibleRelationships: [], visibleLayers: [] });
-    const model = (viewpoints: ReturnType<typeof vp>[]) => ({ elements: {}, relationships: [], errors: [], viewpoints }) as unknown as MemoModelDTO;
+    const model = (viewpoints: ReturnType<typeof vp>[]) => ({ elements: {}, relationships: [], errors: [], viewpoints, diagrams: viewpoints.map(v => ({ viewpointId: v.id })) }) as unknown as MemoModelDTO;
     const split = model([
         vp('VPF-PACING', 'Pacing', feature), vp('VPG-OP', 'Operational', global), vp('VPG-SW', 'Software', global, 'VPG-OP'),
         vp('LONE', 'Loose one'), vp('__model', 'Model'),
     ]);
+
+    it('omits empty viewpoints and categories while counting primary and additional views once', () => {
+        const partial = { ...split, diagrams: [
+            { viewpointId: 'VPG-OP', viewpointIds: ['VPG-OP', 'VPG-SW'] },
+            { viewpointId: 'VPG-OP' },
+        ] } as MemoModelDTO;
+        expect(listedViewpoints(partial).map(v => [v.id, v.viewCount])).toEqual([['VPG-OP', 2], ['VPG-SW', 1]]);
+        expect(viewpointGroups(partial)).toEqual([{ title: 'Global viewpoints', option: 'category=globalCategory' }]);
+        expect(listedViewpoints({ ...split, diagrams: [] })).toEqual([]);
+    });
 
     it('titles and orders a section per category as the category says, and puts the rest under Other viewpoints', () => {
         expect(viewpointGroups(split)).toEqual([

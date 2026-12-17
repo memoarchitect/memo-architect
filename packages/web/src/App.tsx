@@ -59,7 +59,7 @@ const SettingsPage = lazy(() => import('./views/SettingsPage').then(m => ({ defa
 const SoupPage = lazy(() => import('./views/SoupPage').then(m => ({ default: m.SoupPage })));
 const ReleasesPage = lazy(() => import('./views/Releases').then(m => ({ default: m.Releases })));
 
-function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: { treeOutlineOpen?: boolean; onToggleTreeOutline?: () => void }) {
+export function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: { treeOutlineOpen?: boolean; onToggleTreeOutline?: () => void }) {
     const activeView = useModelStore(s => s.activeView);
     const model = useModelStore(s => s.model);
     const activeMode = useModelStore(s => s.activeMode);
@@ -87,13 +87,6 @@ function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: { treeO
             }
         }
     }, [activeView, activeMode, model, selectedDiagramId, selectDiagram, setActiveMode, setExplorerTab]);
-
-    const setActiveView = useModelStore(s => s.setActiveView);
-    const navigate = useNavigate();
-
-    const renderExplore = (nodeId?: string) => {
-        return <SymmetricExplorePage nodeId={nodeId} />;
-    };
 
     const renderView = () => {
         switch (activeView.type) {
@@ -131,7 +124,7 @@ function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: { treeO
             case 'dashboard':
                 return <Dashboard />;
             case 'explore':
-                return renderExplore(activeView.nodeId);
+                return <SymmetricExplorePage nodeId={activeView.nodeId} />;
             case 'dashboards':
                 return isFeatureEnabled('custom-dashboards') ? <DashboardList /> : <Dashboard />;
             case 'custom-dashboard':
@@ -172,13 +165,7 @@ function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: { treeO
         }
     };
 
-    if (activeView.type === 'welcome' || activeView.type === 'dashboard' || activeView.type === 'explore') {
-        if (activeView.type === 'welcome') return <WelcomeCanvas />;
-        if (activeView.type === 'explore') {
-            return renderExplore(activeView.nodeId);
-        }
-    }
-
+    // Keep every destination inside Suspense, including the first visit to Home.
     return (
         <Suspense fallback={<ViewLoadingFallback />}>
             {renderView()}
@@ -927,11 +914,16 @@ function UrlNavigationSync() {
             adoptedPermalink.current = location.pathname;
         }
 
-        // Guided workbenches can push a scoped link directly. React Router's
-        // location may still describe the origin during this store update.
-        if (activeView.type === 'pathway' && url && location.pathname !== window.location.pathname) {
-            const current = pathToView(window.location.pathname, window.location.search);
-            if (current?.type === 'pathway' && viewToPath(current) === url) return;
+        // Explorer and guided pages navigate directly. The browser can already
+        // be at the destination while React Router still reports the origin.
+        // Pushing the same destination twice makes the first Back appear inert.
+        if ((activeView.type === 'pathway' || activeView.type === 'explore') && url) {
+            const address = window.location.hash.startsWith('#/')
+                ? new URL(window.location.hash.slice(1), window.location.href)
+                : window.location;
+            const current = pathToView(address.pathname, address.search);
+            if (current?.type === activeView.type && viewToPath(current) === url
+                && address.pathname + address.search !== location.pathname + location.search) return;
         }
 
         // Parameters a page keeps in its own address (?focus=, ?domain=) are not this sync's to drop when it rewrites

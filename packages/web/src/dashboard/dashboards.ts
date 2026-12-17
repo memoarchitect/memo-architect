@@ -76,9 +76,17 @@ export function arrangedHomeSections(layout: HomeLayout = {}, model: MemoModelDT
     return [...placed, ...all.filter(section => !placed.includes(section))];
 }
 
-/** The model's own viewpoints, in the explorer's order: not the ones Architect makes up (`__model`). */
+/** Count each diagram once per viewpoint, even when its primary ID is repeated. */
 export function listedViewpoints(model: MemoModelDTO | null) {
-    return (model?.viewpoints ?? []).filter(vp => !vp.id.startsWith('__'))
+    const counts = new Map<string, number>();
+    for (const diagram of model?.diagrams ?? []) {
+        for (const id of new Set([diagram.viewpointId, ...(diagram.viewpointIds ?? [])])) {
+            if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+    }
+    return (model?.viewpoints ?? [])
+        .filter(vp => !vp.id.startsWith('__') && counts.has(vp.id))
+        .map(vp => ({ ...vp, viewCount: counts.get(vp.id)! }))
         .sort((a, b) => (a.explorerOrder ?? 999) - (b.explorerOrder ?? 999) || a.label.localeCompare(b.label));
 }
 

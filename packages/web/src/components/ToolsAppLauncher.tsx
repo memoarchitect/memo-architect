@@ -3,7 +3,7 @@
 // entries never change across contexts.
 
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
@@ -18,43 +18,30 @@ interface AppTile {
     onLaunch: () => void;
 }
 
-export function ToolsAppLauncher() {
+export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'cybersecurity') {
+    const { pathname } = useLocation();
     const navigate = useNavigate();
-    const [open, setOpen] = useState(false);
-    const wrapRef = useRef<HTMLDivElement>(null);
-
     useModelStore(s => s.features);
-    const metadata = useModelStore(s => s.model?.metadata);
     const setActiveMode = useModelStore(s => s.setActiveMode);
     const setActiveView = useModelStore(s => s.setActiveView);
     const setExplorerTab = useModelStore(s => s.setExplorerTab);
-
-    useEffect(() => {
-        if (!open) return;
-        const onDown = (e: MouseEvent) => {
-            if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-                setOpen(false);
-            }
-        };
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setOpen(false);
-        };
-        document.addEventListener('mousedown', onDown);
-        document.addEventListener('keydown', onKey);
-        return () => {
-            document.removeEventListener('mousedown', onDown);
-            document.removeEventListener('keydown', onKey);
-        };
-    }, [open]);
 
     const openView = (view: ActiveView, mode: Parameters<typeof setActiveMode>[0], path: string) => {
         setActiveMode(mode);
         setActiveView(view);
         navigate(path);
-        setOpen(false);
     };
 
     const explorationApps: AppTile[] = [
+        {
+            id: 'home', label: 'Home', path: '/', color: '#0F766E',
+            icon: (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round">
+                    <path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z" />
+                </svg>
+            ),
+            onLaunch: () => openView({ type: 'dashboard' }, 'dashboard', '/'),
+        },
         {
             id: 'explore-home',
             label: 'System Explorer',
@@ -85,7 +72,6 @@ export function ToolsAppLauncher() {
                 setExplorerTab('model');
                 setActiveView({ type: 'welcome' });
                 navigate('/catalog');
-                setOpen(false);
             },
         },
         {
@@ -106,7 +92,6 @@ export function ToolsAppLauncher() {
                 setExplorerTab('views');
                 setActiveView({ type: 'welcome' });
                 navigate('/viewpoints');
-                setOpen(false);
             },
         },
         {
@@ -161,7 +146,6 @@ export function ToolsAppLauncher() {
                 </svg>
             ),
             onLaunch: () => {
-                setOpen(false);
                 window.dispatchEvent(new Event(OPEN_AI_CHAT));
             },
         }] : []),
@@ -463,27 +447,95 @@ export function ToolsAppLauncher() {
         { title: 'Workspace & configuration', apps: workspaceApps },
     ];
 
+    const apps = groups.flatMap(group => group.apps);
+    const path = toolPath(pathname);
+    const active = apps.find(app => explorerTool ? app.id === explorerTool : app.path === path);
+    return { groups, active, guide: apps.find(app => app.id === 'method') };
+}
+
+// Nested routes belong to their launcher's top-level destination.
+function toolPath(pathname: string) {
+    const root = '/' + pathname.split('/')[1];
+    switch (root) {
+        case '/ask': case '/generate': case '/ai-pending': return '/ai';
+        case '/guide': case '/workflow': return '/method';
+        case '/scenarios': return '/use-cases';
+        case '/features': return '/variability';
+        case '/dashboard': return '/';
+        default: return root;
+    }
+}
+
+export function ToolsAppLauncher({ groups, active }: ReturnType<typeof useToolMenu>) {
+    const [open, setOpen] = useState(false);
+    const wrapRef = useRef<HTMLDivElement>(null);
+    const keyboardOpen = useRef(false);
+
+    useEffect(() => {
+        if (!open) return;
+        if (keyboardOpen.current) {
+            wrapRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+            keyboardOpen.current = false;
+        }
+        const onDown = (e: MouseEvent) => {
+            if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+                setOpen(false);
+            }
+        };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setOpen(false);
+                wrapRef.current?.querySelector('button')?.focus();
+            }
+        };
+        document.addEventListener('mousedown', onDown);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('mousedown', onDown);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [open]);
+
     return (
-        <div className="tal-wrap" ref={wrapRef}>
+        <div className="tal-wrap" ref={wrapRef}
+            onBlur={event => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+            }}
+            onKeyDown={event => {
+                const tiles = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+                const index = tiles.indexOf(event.target as HTMLButtonElement);
+                if (index < 0 && event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    if (open) tiles[0]?.focus();
+                    else { keyboardOpen.current = true; setOpen(true); }
+                    return;
+                }
+                if (index < 0) return;
+                const next: Record<string, number> = {
+                    ArrowRight: index + 1, ArrowLeft: index - 1,
+                    ArrowDown: index + 3, ArrowUp: index - 3,
+                    Home: 0, End: tiles.length - 1,
+                };
+                if (Object.hasOwn(next, event.key)) {
+                    event.preventDefault();
+                    tiles[next[event.key]]?.focus();
+                }
+            }}>
             <button
                 type="button"
                 className={`tal-trigger${open ? ' tal-trigger--open' : ''}`}
-                onClick={() => setOpen(o => !o)}
+                onClick={event => { keyboardOpen.current = !open && event.detail === 0; setOpen(!open); }}
                 aria-expanded={open}
                 aria-haspopup="menu"
-                aria-label="Apps & Tools"
-                title="Apps & Tools"
+                aria-label={`Apps & Tools · ${active?.label ?? 'Switch tool'}`}
+                title="Switch tool"
             >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <rect x="3" y="3" width="4.5" height="4.5" rx="1" />
-                    <rect x="9.75" y="3" width="4.5" height="4.5" rx="1" />
-                    <rect x="16.5" y="3" width="4.5" height="4.5" rx="1" />
-                    <rect x="3" y="9.75" width="4.5" height="4.5" rx="1" />
-                    <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1" />
-                    <rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1" />
-                    <rect x="3" y="16.5" width="4.5" height="4.5" rx="1" />
-                    <rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1" />
-                    <rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1" />
+                <span className="tal-symbol" style={{ background: active?.color }} aria-hidden="true">
+                    {active?.icon ?? '✦'}
+                </span>
+                <span className="tal-name">{active?.label ?? 'Apps & Tools'}</span>
+                <svg className="tal-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
             </button>
 
@@ -491,12 +543,7 @@ export function ToolsAppLauncher() {
                 <div className="tal-popover" role="menu" aria-label="Apps and tools">
                     <div className="tal-popover-head">
                         <span className="tal-popover-title">MEMO Apps &amp; Tools</span>
-                        {metadata?.modelName && (
-                            <span className="tal-popover-meta">
-                                {metadata.modelName}
-                                {metadata.gitBranch ? ` · ${metadata.gitBranch}` : ''}
-                            </span>
-                        )}
+                        <span className="tal-popover-meta">{active?.label}</span>
                     </div>
 
                     <div className="tal-scroll">
@@ -510,7 +557,8 @@ export function ToolsAppLauncher() {
                                             type="button"
                                             role="menuitem"
                                             className="tal-tile"
-                                            onClick={app.onLaunch}
+                                            aria-current={active === app ? 'page' : undefined}
+                                            onClick={() => { setOpen(false); app.onLaunch(); }}
                                         >
                                             <span
                                                 className="tal-tile-badge"

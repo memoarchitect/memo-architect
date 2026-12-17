@@ -1,6 +1,12 @@
 /* ─── Microsoft 365 / Office Online Style App Launcher ─────────────────────── */
 
 .tal-wrap {
+    --tal-brand: #0F766E;
+    --tal-selected: #F0FDFA;
+    --tal-accent: #0D9488;
+}
+
+.tal-wrap {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -9,23 +15,35 @@
 .tal-trigger {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    border: 1px solid #E2E8F0;
-    background: #FFFFFF;
-    color: #334155;
+    gap: 9px;
+    height: 38px;
+    padding: 4px 10px 4px 5px;
+    color: white;
+    background: var(--bar-glass);
+    border: 1px solid var(--bar-line);
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
     cursor: pointer;
-    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
-.tal-trigger:hover,
-.tal-trigger--open {
-    background: #F0FDFA;
-    border-color: #99F6E4;
-    color: #0F766E;
+.tal-trigger:hover, .tal-trigger--open {
+    background: var(--bar-hover);
+    border-color: var(--bar-accent);
 }
+
+.tal-symbol {
+    display: grid;
+    place-items: center;
+    width: 27px;
+    height: 27px;
+    border-radius: 7px;
+}
+
+.tal-symbol svg { width: 18px; height: 18px; }
+.tal-chevron { margin-left: 5px; color: var(--bar-muted); }
+.tal-trigger--open .tal-chevron { transform: rotate(180deg); }
 
 .tal-popover {
     position: absolute;
@@ -33,7 +51,8 @@
     right: 0;
     width: 380px;
     max-width: calc(100vw - 24px);
-    max-height: 78vh;
+    max-height: min(78vh, calc(100dvh - 72px));
+    color: var(--tal-brand);
     display: flex;
     flex-direction: column;
     background: #FFFFFF;
@@ -143,4 +162,22 @@
     line-height: 1.25;
     color: #1E293B;
     word-break: break-word;
+}
+
+.tal-tile[aria-current="page"] {
+    background: var(--tal-selected);
+    box-shadow: inset 3px 0 var(--tal-accent);
+}
+
+.tal-tile[aria-current="page"] .tal-tile-label {
+    color: var(--tal-brand);
+    font-weight: 700;
+}
+
+
+@media (max-width: 620px) {
+    .tal-popover { position: fixed; top: 56px; right: 12px; }
+    .tal-trigger { padding-right: 5px; gap: 5px; font-size: 13px; }
+    .tal-chevron { margin-left: 0; }
+    .tal-name { max-width: min(145px, calc(100vw - 228px)); overflow: hidden; text-overflow: ellipsis; }
 }

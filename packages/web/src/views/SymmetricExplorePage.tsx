@@ -24,7 +24,8 @@ import { saveDashboard } from '../store/ws-client';
 import { renderDashboardHtml } from '../dhf/document-renderer';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { LiveDiagramEmbed } from '../components/memo-markdown/LiveDiagramEmbed';
-import { ToolsAppLauncher } from '../components/ToolsAppLauncher';
+import { loadSavedImage, resolveElementImageUrl, saveImage, useProjectAssets } from '../lib/explore-images';
+import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { overviewContent } from '../lib/overview-content';
 import { NewDocumentWizard } from '../dhf/NewDocumentWizard';
 import { createWorkbenchDocuments } from '../dhf/workbench-documents';
@@ -90,46 +91,12 @@ type SymmetricTab =
     | 'assurance'
     | 'documents';
 
-interface ProjectAsset {
-    name: string;
-    folder: string;
-    url: string;
-}
-
 interface ClubbedLevelViewpoint {
     id: string;
     label: string;
     description?: string;
     views: { view: ExploreViewItem; subKey: string; subLabel?: string }[];
     subGroups: { key: string; label: string; count: number }[];
-}
-
-const IMAGE_STORAGE_PREFIX = 'memo.explore.heroImage:';
-
-function resolveElementImageUrl(model: MemoModelDTO | null, elementId: string | undefined): string | null {
-    if (!model || !elementId) return null;
-    const raw = model.elements[elementId]?.attributes?.image?.trim()
-        || model.elements[elementId]?.attributes?.imageUri?.trim();
-    if (!raw) return null;
-    if (/^(https?:|\/|data:)/i.test(raw)) return raw;
-    return `/${raw.replace(/^\.?\//, '')}`;
-}
-
-function loadSavedImage(key: string): string | null {
-    try {
-        return localStorage.getItem(`${IMAGE_STORAGE_PREFIX}${key}`);
-    } catch {
-        return null;
-    }
-}
-
-function saveImage(key: string, url: string | null): void {
-    try {
-        if (url) localStorage.setItem(`${IMAGE_STORAGE_PREFIX}${key}`, url);
-        else localStorage.removeItem(`${IMAGE_STORAGE_PREFIX}${key}`);
-    } catch {
-        // ignore storage errors
-    }
 }
 
 const V_CYCLE_PHASES = [
@@ -332,6 +299,11 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     const [newRollupAgg, setNewRollupAgg] = useState<'sum' | 'max' | 'min' | 'avg'>('sum');
     const [logicalSection, setLogicalSection] = useState<'tiles' | 'breakdown' | 'ibd' | 'interfaces'>('tiles');
     const [swSection, setSwSection] = useState<'tiles' | 'modules' | 'breakdown' | 'ibd' | 'interfaces' | 'sbom' | 'rollups' | 'soup' | 'cybersecurity' | 'deployment' | 'containment'>('tiles');
+    const explorerTool = (
+        activeTab === 'software' && swSection === 'cybersecurity' ? 'cybersecurity'
+        : activeTab === 'assurance' && assuranceSubTab === 'risk-analysis' ? 'risk-analysis'
+        : 'explore-home'
+    );
     const [swSbomSearch, setSwSbomSearch] = useState('');
     const [swSbomGroupByPkg, setSwSbomGroupByPkg] = useState(false);
     const [swRollups, setSwRollups] = useState<{ key: string; agg: 'sum' | 'max' | 'min' | 'avg' }[]>([]);
@@ -390,32 +362,17 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     const overviewTextareaRef = useRef<HTMLTextAreaElement>(null);
 
     // Asset image picker state
-    const [assets, setAssets] = useState<ProjectAsset[]>([]);
+    const assets = useProjectAssets();
     const [pickerTargetId, setPickerTargetId] = useState<string | null>(null);
     const [imageVersion, setImageVersion] = useState(0);
-
-    // Sync activeTab (and optional ?sub= deep-link) whenever URL query changes
-    useEffect(() => {
-        const params = new URLSearchParams(location.search);
-        const sec = params.get('section') as SymmetricTab | null;
-        const sub = params.get('sub');
-        const targetTab: SymmetricTab = sec && VALID_TABS.has(sec)
-            ? sec
-            : (params.get('mode') === 'documents' ? 'documents' : 'overview');
-        setActiveTab(prev => (prev === targetTab ? prev : targetTab));
-        if (targetTab === 'software' && sub === 'cybersecurity') {
-            setSwSection('cybersecurity');
-        }
-        if (targetTab === 'assurance' && (sub === 'risk' || sub === 'risk-analysis')) {
-            setAssuranceSubTab('risk-analysis');
-        }
-    }, [location.search, VALID_TABS]);
 
     // Navigate to a section by pushing a history entry so Back/Forward step through tabs cleanly
     const navigateToTab = (tab: SymmetricTab) => {
         if (!VALID_TABS.has(tab)) return;
         setActiveTab(tab);
         const params = new URLSearchParams(location.search);
+        params.delete('sub');
+        if (params.get('mode') === 'documents') params.delete('mode');
         if (tab === 'overview') params.delete('section');
         else params.set('section', tab);
         const search = params.toString();
@@ -428,7 +385,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     // Reset transient sub-page & filters cleanly when recursing to a *different* node
     useEffect(() => {
         prevNodeIdRef.current = resolvedNodeId;
-        setDrawerOpen(false);
         setActiveDomain(null);
         setCategoryFilter(null);
         setSelectedViewpointId(null);
@@ -453,16 +409,22 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         setAddingProp(false);
     }, [resolvedNodeId]);
 
+    // Sync activeTab (and optional ?sub= deep-link) whenever URL query changes
     useEffect(() => {
-        let cancelled = false;
-        fetch('/api/project-assets')
-            .then(r => (r.ok ? r.json() : { assets: [] }))
-            .then((data: { assets?: ProjectAsset[] }) => {
-                if (!cancelled && Array.isArray(data.assets)) setAssets(data.assets);
-            })
-            .catch(() => {});
-        return () => { cancelled = true; };
-    }, []);
+        const params = new URLSearchParams(location.search);
+        const sec = params.get('section') as SymmetricTab | null;
+        const sub = params.get('sub');
+        const targetTab: SymmetricTab = sec && VALID_TABS.has(sec)
+            ? sec
+            : (params.get('mode') === 'documents' ? 'documents' : 'overview');
+        setActiveTab(prev => (prev === targetTab ? prev : targetTab));
+        if (targetTab === 'software' && sub === 'cybersecurity') {
+            setSwSection('cybersecurity');
+        }
+        if (targetTab === 'assurance' && (sub === 'risk' || sub === 'risk-analysis')) {
+            setAssuranceSubTab('risk-analysis');
+        }
+    }, [location.search, VALID_TABS, resolvedNodeId]);
 
     const node = useMemo(
         () => (model && resolvedNodeId ? exploreNodeInfo(model, resolvedNodeId) : null),
@@ -796,16 +758,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         navigate(`/explore?node=${encodeURIComponent(targetId)}`);
     };
 
-    const goHome = () => {
-        setTrail([]);
-        setActiveView({ type: 'explore' });
-        navigate('/explore');
-    };
-
-    const openSearch = () => {
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }));
-    };
-
     const openElementDetail = (elementId: string) => {
         setActiveView({ type: 'element-detail', elementId });
     };
@@ -1027,18 +979,73 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         ? clubbedViewpoints.find(vp => vp.id === selectedViewpointId) ?? null
         : null;
 
+    // Drawer visibility is independent of navigation, including browser history.
+    const hasHistory = window.history.state?.idx > 0;
+    const canGoBack = hasHistory || activeTab !== 'overview' || breadcrumbs.length > 1 || activeDomain !== null;
+    const backButton = canGoBack && (
+        <button
+            type="button"
+            className="se-back-btn"
+            onClick={() => {
+                if (activeTab === 'behavior' && behPage !== 'tiles') {
+                    setBehPage('tiles');
+                    return;
+                }
+                if (activeTab === 'logical' && logicalSection !== 'tiles') {
+                    setLogicalSection('tiles');
+                    return;
+                }
+                if (activeTab === 'hardware' && hwSection !== 'tiles') {
+                    setHwSection('tiles');
+                    return;
+                }
+                if (activeTab === 'software' && swSection !== 'tiles') {
+                    setSwSection('tiles');
+                    return;
+                }
+                if (activeTab === 'viewpoints' && selectedViewpointId) {
+                    setSelectedViewpointId(null);
+                    return;
+                }
+                if (activeDomain) {
+                    setActiveDomain(null);
+                    return;
+                }
+                if (hasHistory) {
+                    navigate(-1);
+                    return;
+                }
+                if (activeTab !== 'overview') {
+                    navigateToTab('overview');
+                    return;
+                }
+                if (breadcrumbs.length > 1) {
+                    openNode(breadcrumbs[breadcrumbs.length - 2].id);
+                    return;
+                }
+            }}
+            title="Go back"
+            aria-label="Go back"
+        >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="12 19 5 12 12 5" />
+            </svg>
+        </button>
+    );
+
     return (
         <div className="se-page" data-testid="symmetric-explore-page">
-            {/* 1. Minimalist MEMO Explore Header with Drawer Toggle */}
-            <header className="se-topbar">
-                <div className="se-topbar-left">
+            <WorkbenchToolbar explorerTool={explorerTool}
+                drawerButton={
                     <button
                         type="button"
                         className={`se-drawer-trigger ${drawerOpen ? 'se-drawer-trigger--open' : ''}`}
                         onClick={() => setDrawerOpen(o => !o)}
                         aria-label={drawerOpen ? 'Close navigation drawer' : 'Open navigation drawer'}
                         aria-expanded={drawerOpen}
-                        title="Toggle navigation menu"
+                        aria-controls="explorer-sections"
+                        title={drawerOpen ? 'Close navigation drawer' : 'Open navigation drawer'}
                     >
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <line x1="3" y1="6" x2="21" y2="6" />
@@ -1046,117 +1053,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                             <line x1="3" y1="18" x2="21" y2="18" />
                         </svg>
                     </button>
-                    <button
-                        type="button"
-                        className="se-back-btn"
-                        onClick={() => {
-                            if (activeTab === 'behavior' && behPage !== 'tiles') {
-                                setBehPage('tiles');
-                                return;
-                            }
-                            if (activeTab === 'logical' && logicalSection !== 'tiles') {
-                                setLogicalSection('tiles');
-                                return;
-                            }
-                            if (activeTab === 'hardware' && hwSection !== 'tiles') {
-                                setHwSection('tiles');
-                                return;
-                            }
-                            if (activeTab === 'software' && swSection !== 'tiles') {
-                                setSwSection('tiles');
-                                return;
-                            }
-                            if (activeTab === 'viewpoints' && selectedViewpointId) {
-                                setSelectedViewpointId(null);
-                                return;
-                            }
-                            if (activeDomain) {
-                                setActiveDomain(null);
-                                return;
-                            }
-                            const routerIdx = typeof window.history.state?.idx === 'number' ? window.history.state.idx : 0;
-                            if (routerIdx > 0) {
-                                navigate(-1);
-                                return;
-                            }
-                            if (activeTab !== 'overview') {
-                                navigateToTab('overview');
-                                return;
-                            }
-                            if (breadcrumbs.length > 1) {
-                                openNode(breadcrumbs[breadcrumbs.length - 2].id);
-                                return;
-                            }
-                            if (window.history.length > 1) {
-                                window.history.back();
-                            }
-                        }}
-                        title="Go back"
-                        aria-label="Go back"
-                    >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-                            <line x1="19" y1="12" x2="5" y2="12" />
-                            <polyline points="12 19 5 12 12 5" />
-                        </svg>
-                    </button>
-                    <button type="button" className="se-brand" onClick={goHome}>
-                        <span className="se-brand-mark" aria-hidden="true">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                                <path d="M12 2L3 7l9 5 9-5-9-5Z" fill="#0D9488" />
-                                <path d="M3 12l9 5 9-5" stroke="#0F766E" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-                                <path d="M3 17l9 5 9-5" stroke="#14B8A6" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                        </span>
-                        <span className="se-brand-text">
-                            <strong>MEMO</strong> Explore
-                        </span>
-                    </button>
-                </div>
-
-                <nav className="se-breadcrumbs" aria-label="Architecture path">
-                    {breadcrumbs.map((crumb, idx) => {
-                        const isLast = idx === breadcrumbs.length - 1 && !activeDomainObj;
-                        return (
-                            <span key={crumb.id} className="se-crumb-wrap">
-                                {idx > 0 && <span className="se-crumb-sep">/</span>}
-                                <button
-                                    type="button"
-                                    className={`se-crumb${isLast ? ' se-crumb--current' : ''}`}
-                                    title={crumb.id === node.id ? `${crumb.name} home` : `Go to ${crumb.name}`}
-                                    onClick={() => {
-                                        if (crumb.id === node.id) {
-                                            setActiveDomain(null);
-                                            setSelectedViewpointId(null);
-                                            navigateToTab('overview');
-                                        } else {
-                                            openNode(crumb.id);
-                                        }
-                                    }}
-                                >
-                                    {crumb.name}
-                                </button>
-                            </span>
-                        );
-                    })}
-                    {activeDomainObj && (
-                        <span className="se-crumb-wrap">
-                            <span className="se-crumb-sep">/</span>
-                            <span className="se-crumb se-crumb--current">{activeDomainObj.label}</span>
-                        </span>
-                    )}
-                </nav>
-
-                <div className="se-topbar-right">
-                    <ToolsAppLauncher />
-
-                    <button type="button" className="se-search-btn" onClick={openSearch} aria-label="Search model">
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="11" cy="11" r="7" />
-                            <path d="M21 21l-4.35-4.35" />
-                        </svg>
-                    </button>
-                </div>
-            </header>
+                }
+            />
 
             {newDocStep === 'definition' && (() => {
                 const systemTargetId = node.definitionId || node.id;
@@ -1302,123 +1200,138 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                 }}
             />}
             <div className="se-workspace">
-                {/* 2. Collapsible Left Drawer Sidebar (264px roomy, zero label truncation) */}
-                {drawerOpen ? (
-                    <aside className="se-drawer-dock" aria-label="Node sections">
-                        <div className="se-drawer-head">
-                            <button
-                                type="button"
-                                className="se-drawer-title se-drawer-title-btn"
-                                title={`${node.name} home`}
-                                onClick={() => {
-                                    setActiveDomain(null);
-                                    setSelectedViewpointId(null);
-                                    navigateToTab('overview');
-                                    setDrawerOpen(false);
-                                }}
-                            >
-                                {node.name}
-                            </button>
-                            <button
-                                type="button"
-                                className="se-drawer-close"
-                                onClick={() => setDrawerOpen(false)}
-                                title="Collapse menu"
-                                aria-label="Collapse navigation drawer"
-                            >
-                                ‹
-                            </button>
-                        </div>
-                        <nav className="se-sidenav-list">
-                            <button
-                                type="button"
-                                className={`se-nav-item ${activeTab === 'overview' ? 'se-nav-item--active' : ''}`}
-                                onClick={() => { navigateToTab('overview'); setDrawerOpen(false); }}
-                            >
-                                <span className="se-nav-label">Overview</span>
-                            </button>
-                            <button
-                                type="button"
-                                className={`se-nav-item ${activeTab === 'structure' ? 'se-nav-item--active' : ''}`}
-                                disabled={structureCount === 0}
-                                title={structureCount === 0 ? `No ${structureTabLabel.toLowerCase()} at this level` : undefined}
-                                onClick={() => { navigateToTab('structure'); setDrawerOpen(false); }}
-                            >
-                                <span className="se-nav-label">{structureTabLabel}</span>
-                                {structureCount > 0 && <span className="se-tab-count">{structureCount}</span>}
-                            </button>
-                            {!isFunctionNode && (
-                                <>
-                                    <button
-                                        type="button"
-                                        className={`se-nav-item ${activeTab === 'capabilities' ? 'se-nav-item--active' : ''}`}
-                                        disabled={capabilities.length === 0}
-                                        title={capabilities.length === 0 ? 'No capabilities at this level' : undefined}
-                                        onClick={() => { navigateToTab('capabilities'); setDrawerOpen(false); }}
-                                    >
-                                        <span className="se-nav-label">Capabilities</span>
-                                        {capabilities.length > 0 && <span className="se-tab-count">{capabilities.length}</span>}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className={`se-nav-item ${activeTab === 'features' ? 'se-nav-item--active' : ''}`}
-                                        disabled={featuresList.length === 0}
-                                        title={featuresList.length === 0 ? 'No features at this level' : undefined}
-                                        onClick={() => { navigateToTab('features'); setDrawerOpen(false); }}
-                                    >
-                                        <span className="se-nav-label">Features</span>
-                                        {featuresList.length > 0 && <span className="se-tab-count">{featuresList.length}</span>}
-                                    </button>
-                                </>
-                            )}
+                <aside id="explorer-sections" className="se-drawer-dock" aria-label="Node sections" hidden={!drawerOpen}>
+                    <div className="se-drawer-head">
+                        {drawerOpen && backButton}
+                        <button
+                            type="button"
+                            className="se-drawer-title se-drawer-title-btn"
+                            title={`${node.name} home`}
+                            onClick={() => {
+                                setActiveDomain(null);
+                                setSelectedViewpointId(null);
+                                navigateToTab('overview');
+                                setDrawerOpen(false);
+                            }}
+                        >
+                            {node.name}
+                        </button>
+                    </div>
+                    <nav className="se-sidenav-list">
+                        <button
+                            type="button"
+                            className={`se-nav-item ${activeTab === 'overview' ? 'se-nav-item--active' : ''}`}
+                            onClick={() => { navigateToTab('overview'); setDrawerOpen(false); }}
+                        >
+                            <span className="se-nav-label">Overview</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={`se-nav-item ${activeTab === 'structure' ? 'se-nav-item--active' : ''}`}
+                            disabled={structureCount === 0}
+                            title={structureCount === 0 ? `No ${structureTabLabel.toLowerCase()} at this level` : undefined}
+                            onClick={() => { navigateToTab('structure'); setDrawerOpen(false); }}
+                        >
+                            <span className="se-nav-label">{structureTabLabel}</span>
+                            {structureCount > 0 && <span className="se-tab-count">{structureCount}</span>}
+                        </button>
+                        {!isFunctionNode && (
+                            <>
+                                <button
+                                    type="button"
+                                    className={`se-nav-item ${activeTab === 'capabilities' ? 'se-nav-item--active' : ''}`}
+                                    disabled={capabilities.length === 0}
+                                    title={capabilities.length === 0 ? 'No capabilities at this level' : undefined}
+                                    onClick={() => { navigateToTab('capabilities'); setDrawerOpen(false); }}
+                                >
+                                    <span className="se-nav-label">Capabilities</span>
+                                    {capabilities.length > 0 && <span className="se-tab-count">{capabilities.length}</span>}
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`se-nav-item ${activeTab === 'features' ? 'se-nav-item--active' : ''}`}
+                                    disabled={featuresList.length === 0}
+                                    title={featuresList.length === 0 ? 'No features at this level' : undefined}
+                                    onClick={() => { navigateToTab('features'); setDrawerOpen(false); }}
+                                >
+                                    <span className="se-nav-label">Features</span>
+                                    {featuresList.length > 0 && <span className="se-tab-count">{featuresList.length}</span>}
+                                </button>
+                            </>
+                        )}
 
-                            <div className="se-nav-divider" />
+                        <div className="se-nav-divider" />
 
-                            <button
-                                type="button"
-                                className={`se-nav-item ${activeTab === 'documents' ? 'se-nav-item--active' : ''}`}
-                                onClick={() => { navigateToTab('documents'); setDrawerOpen(false); }}
-                            >
-                                <span className="se-nav-label">Documents</span>
-                                {documentEntries.length > 0 && <span className="se-tab-count">{documentEntries.length}</span>}
-                            </button>
+                        <button
+                            type="button"
+                            className={`se-nav-item ${activeTab === 'documents' ? 'se-nav-item--active' : ''}`}
+                            onClick={() => { navigateToTab('documents'); setDrawerOpen(false); }}
+                        >
+                            <span className="se-nav-label">Documents</span>
+                            {documentEntries.length > 0 && <span className="se-tab-count">{documentEntries.length}</span>}
+                        </button>
 
-                            {/* Architecture — opens horizontal tabs (Behavior, Logical, Hardware, Software, Relations, Properties, View references) */}
-                            <button
-                                type="button"
-                                className={`se-nav-item ${isArchitectureTab ? 'se-nav-item--active' : ''}`}
-                                onClick={() => { navigateToTab(lastArchTab); setDrawerOpen(false); }}
-                            >
-                                <span className="se-nav-label">Architecture</span>
-                                {architectureTotal > 0 && <span className="se-tab-count">{architectureTotal}</span>}
-                            </button>
+                        {/* Architecture — opens horizontal tabs (Behavior, Logical, Hardware, Software, Relations, Properties, View references) */}
+                        <button
+                            type="button"
+                            className={`se-nav-item ${isArchitectureTab ? 'se-nav-item--active' : ''}`}
+                            onClick={() => { navigateToTab(lastArchTab); setDrawerOpen(false); }}
+                        >
+                            <span className="se-nav-label">Architecture</span>
+                            {architectureTotal > 0 && <span className="se-tab-count">{architectureTotal}</span>}
+                        </button>
 
-                            <button
-                                type="button"
-                                className={`se-nav-item ${activeTab === 'assurance' ? 'se-nav-item--active' : ''}`}
-                                disabled={assuranceTotal === 0}
-                                title={assuranceTotal === 0 ? 'No assurance records at this level' : undefined}
-                                onClick={() => { navigateToTab('assurance'); setDrawerOpen(false); }}
-                            >
-                                <span className="se-nav-label">Assurance</span>
-                                {assuranceTotal > 0 && <span className="se-tab-count">{assuranceTotal}</span>}
-                            </button>
-                        </nav>
-                    </aside>
-                ) : (
-                    <button
-                        type="button"
-                        className="se-drawer-rail"
-                        onClick={() => setDrawerOpen(true)}
-                        title="Expand menu"
-                        aria-label="Expand navigation drawer"
-                    >
-                        <span style={{ fontSize: 18, lineHeight: 1 }}>›</span>
-                        <span className="se-drawer-rail-label">Menu</span>
-                    </button>
-                )}
+                        <button
+                            type="button"
+                            className={`se-nav-item ${activeTab === 'assurance' ? 'se-nav-item--active' : ''}`}
+                            disabled={assuranceTotal === 0}
+                            title={assuranceTotal === 0 ? 'No assurance records at this level' : undefined}
+                            onClick={() => { navigateToTab('assurance'); setDrawerOpen(false); }}
+                        >
+                            <span className="se-nav-label">Assurance</span>
+                            {assuranceTotal > 0 && <span className="se-tab-count">{assuranceTotal}</span>}
+                        </button>
+                    </nav>
+                </aside>
 
                 <main className="se-main">
+                    {(breadcrumbs.length > 1 || activeDomainObj || (!drawerOpen && canGoBack)) && (
+                        <div className="se-path">
+                            {!drawerOpen && backButton}
+                            <nav className="se-breadcrumbs" aria-label="Architecture path">
+                                {breadcrumbs.map((crumb, idx) => {
+                                    const isLast = idx === breadcrumbs.length - 1 && !activeDomainObj;
+                                    return (
+                                        <span key={crumb.id} className="se-crumb-wrap">
+                                            {idx > 0 && <span className="se-crumb-sep">/</span>}
+                                            <button
+                                                type="button"
+                                                className={`se-crumb${isLast ? ' se-crumb--current' : ''}`}
+                                                title={crumb.id === node.id ? `${crumb.name} home` : `Go to ${crumb.name}`}
+                                                onClick={() => {
+                                                    if (crumb.id === node.id) {
+                                                        setActiveDomain(null);
+                                                        setSelectedViewpointId(null);
+                                                        navigateToTab('overview');
+                                                    } else {
+                                                        openNode(crumb.id);
+                                                    }
+                                                }}
+                                            >
+                                                {crumb.name}
+                                            </button>
+                                        </span>
+                                    );
+                                })}
+                                {activeDomainObj && (
+                                    <span className="se-crumb-wrap">
+                                        <span className="se-crumb-sep">/</span>
+                                        <span className="se-crumb se-crumb--current">{activeDomainObj.label}</span>
+                                    </span>
+                                )}
+                            </nav>
+                        </div>
+                    )}
                     {/* 3. Symmetric Hero */}
                 <section className={activeTab === 'overview' ? 'se-hero se-hero--overview' : 'se-hero'}>
                     <div className="se-hero-text">

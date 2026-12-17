@@ -163,9 +163,7 @@ export function DashboardList() {
                                 {shelf.viewpoints.map((vp, index) => {
                                     const id = viewpointDashboardId(vp.id);
                                     const file = dashboards.find(d => d.id === id);
-                                    const views = (model?.diagrams ?? []).filter(
-                                        d => d.viewpointId === vp.id || d.viewpointIds?.includes(vp.id),
-                                    ).length;
+                                    const views = vp.viewCount;
                                     return (
                                         <ArtCard
                                             key={vp.id}

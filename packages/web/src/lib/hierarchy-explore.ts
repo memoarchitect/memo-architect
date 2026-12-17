@@ -412,7 +412,7 @@ function richDescriptionOf(model: MemoModelDTO, element: MemoElement, definition
     return candidates.find(v => typeof v === 'string' && v.trim().length > 0);
 }
 
-function firstSentence(doc: string | undefined, fallback: string): string {
+function firstSentence(doc: string | undefined, fallback: string, limit = 180): string {
     if (!doc?.trim()) return fallback;
     const clean = doc
         .replace(/^#+\s*/gm, '')
@@ -420,8 +420,8 @@ function firstSentence(doc: string | undefined, fallback: string): string {
         .replace(/`([^`]+)`/g, '$1')
         .trim();
     const firstLine = clean.split(/\r?\n\r?\n/)[0]?.replace(/\s+/g, ' ').trim() ?? '';
-    if (firstLine.length <= 180) return firstLine;
-    const cut = firstLine.slice(0, 177);
+    if (firstLine.length <= limit) return firstLine;
+    const cut = firstLine.slice(0, limit - 3);
     const lastSpace = cut.lastIndexOf(' ');
     return `${lastSpace > 80 ? cut.slice(0, lastSpace) : cut}…`;
 }
@@ -734,7 +734,7 @@ export function exploreSoSSystems(model: MemoModelDTO, sosId: string): ExploreCa
 
 // ─── Node Info & Breadcrumb ──────────────────────────────────────────────────
 
-export function exploreNodeInfo(model: MemoModelDTO, nodeId: string): ExploreNodeInfo | null {
+export function exploreNodeInfo(model: MemoModelDTO, nodeId: string, summaryLimit = 180): ExploreNodeInfo | null {
     const element = model.elements[nodeId];
     if (!element) return null;
     const definitionId = drillTarget(model, nodeId);
@@ -749,7 +749,7 @@ export function exploreNodeInfo(model: MemoModelDTO, nodeId: string): ExploreNod
 
     const docSource = richDescriptionOf(model, element, definitionId);
     const kindLabel = kindDisplayLabel(model, element.kind) || element.kind;
-    const summary = firstSentence(docSource, `${kindLabel} in ${model.metadata?.modelName ?? 'this model'}.`);
+    const summary = firstSentence(docSource, `${kindLabel} in ${model.metadata?.modelName ?? 'this model'}.`, summaryLimit);
 
     const eyebrow =
         level === 'sos' ? 'SYSTEM OF SYSTEMS'
