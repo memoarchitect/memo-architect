@@ -40,6 +40,7 @@ describe('one explorer row', () => {
             'components/ui/Shelf.tsx': 'a shelf of panels that folds, not a list of items',
             'components/ui/FilterSection.tsx': 'a filter heading, not a list of items',
             'components/Breadcrumb.tsx': 'the separator between crumbs',
+            'components/FlowPayloadLabel.tsx': 'a connector label that unfolds in place on the canvas',
             'views/ReleaseSoup.tsx': 'a count in a table cell that unfolds to its names',
         })).toEqual([]);
     });

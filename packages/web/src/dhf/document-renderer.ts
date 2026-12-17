@@ -400,10 +400,10 @@ function resolveDirectives(
  * `local_ui` stays as written), and `_` within a word is a letter, not emphasis, as CommonMark has it
  * (`/store/notification_state` is a name).
  */
-export function inline(text: string): string {
+export function inline(text: string, allowHtml = true): string {
     const codes: string[] = [];
     const held = text.replace(/`([^`]+)`/g, (_m, code: string) => `\u0000${codes.push(`<code>${escapeHtml(code)}</code>`) - 1}\u0000`);
-    return held
+    return (allowHtml ? held : held.replaceAll('<', '&lt;'))
         .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
         .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
@@ -428,7 +428,8 @@ function safeHref(href: string): boolean {
 const TABLE_SEPARATOR_RE = /^\|\s*:?-{2,}.*\|$/;
 
 /** Convert markdown (with embedded raw HTML lines) to HTML block by block */
-export function renderMarkdownBody(md: string): string {
+export function renderMarkdownBody(md: string, { allowHtml = true } = {}): string {
+    const prose = (text: string) => inline(text, allowHtml);
     const out: string[] = [];
     const lines = md.split(/\r?\n/);
     let i = 0;
@@ -436,7 +437,7 @@ export function renderMarkdownBody(md: string): string {
     let paragraph: string[] = [];
     const flushParagraph = () => {
         if (paragraph.length > 0) {
-            out.push(`<p>${inline(paragraph.join(' '))}</p>`);
+            out.push(`<p>${prose(paragraph.join(' '))}</p>`);
             paragraph = [];
         }
     };
@@ -449,7 +450,7 @@ export function renderMarkdownBody(md: string): string {
         if (trimmed === '') { flushParagraph(); i++; continue; }
 
         // Raw HTML passthrough (directive output, hand-written HTML)
-        if (trimmed.startsWith('<')) { flushParagraph(); out.push(line); i++; continue; }
+        if (allowHtml && trimmed.startsWith('<')) { flushParagraph(); out.push(line); i++; continue; }
 
         // Fenced code block
         const fence = trimmed.match(/^```(\w[\w-]*)?/);
@@ -468,7 +469,7 @@ export function renderMarkdownBody(md: string): string {
         if (heading) {
             flushParagraph();
             const level = heading[1].length;
-            out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+            out.push(`<h${level}>${prose(heading[2])}</h${level}>`);
             i++; continue;
         }
 
@@ -483,7 +484,7 @@ export function renderMarkdownBody(md: string): string {
                 quote.push(lines[i].trim().replace(/^>\s?/, ''));
                 i++;
             }
-            out.push(`<blockquote>${inline(quote.join(' '))}</blockquote>`);
+            out.push(`<blockquote>${prose(quote.join(' '))}</blockquote>`);
             continue;
         }
 
@@ -501,11 +502,11 @@ export function renderMarkdownBody(md: string): string {
             const bodyRows = hasHeader ? rows.slice(2) : rows;
             let html = '<table>';
             if (hasHeader) {
-                html += `<thead><tr>${cellsOf(rows[0]).map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead>`;
+                html += `<thead><tr>${cellsOf(rows[0]).map(c => `<th>${prose(c)}</th>`).join('')}</tr></thead>`;
             }
             html += `<tbody>${bodyRows
                 .filter(r => !TABLE_SEPARATOR_RE.test(r))
-                .map(r => `<tr>${cellsOf(r).map(c => `<td>${inline(c)}</td>`).join('')}</tr>`)
+                .map(r => `<tr>${cellsOf(r).map(c => `<td>${prose(c)}</td>`).join('')}</tr>`)
                 .join('')}</tbody></table>`;
             out.push(html);
             continue;
@@ -527,7 +528,7 @@ export function renderMarkdownBody(md: string): string {
                 }
                 else break;
             }
-            out.push(`<${tag}>${items.map(it => `<li>${inline(it)}</li>`).join('')}</${tag}>`);
+            out.push(`<${tag}>${items.map(it => `<li>${prose(it)}</li>`).join('')}</${tag}>`);
             continue;
         }
 

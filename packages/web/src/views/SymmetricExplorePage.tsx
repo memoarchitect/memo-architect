@@ -1,28 +1,30 @@
 // ─── MEMO Explore — Symmetric Recursive Architecture Explorer ──────────────────
 //
-// Implements the exact symmetric recursive structure from:
-//   - 01 Architecture/Structure.png
-//   - 01 Architecture/Functions.png
-//   - 01 Architecture/Hardware.png
-//   - 01 Architecture/Software.png
-//   - 01 Architecture/Deployment.png
-//
+// Starting point for MEMO Explore (/, /explore, /explore?node=<id>).
 // Every level (System of Systems → System → Subsystem → Component →
-// Hardware / Software / Deployment / Function) renders the SAME clean,
-// symmetric layout:
+// Hardware / Software / Deployment / Function) renders the SAME symmetric
+// editorial + Apple TV+ layout:
 //   1. Minimalist `MEMO Explore` header + clickable Breadcrumb + Tools + Search
-//   2. Hero: Eyebrow + Title + Summary + Cross-links | Right Hero Visual (with assets/ picker)
-//   3. 5 Symmetric Tabs: Overview | Functions | Interfaces | Views | Assurance
-//   4. Same-layer children under the signature teal bracket (+ `Explore by` Hardware/Software/Deployment)
+//   2. Hero: Eyebrow + Title + Lead Summary + Cross-links | Right Hero Visual (with assets/ picker)
+//   3. 6 Symmetric Tabs:
+//        - Overview   : Editorial article writeup (short/long description, boundary and illustration)
+//        - Systems    : (or Subsystems / Components / Structure) Apple TV+ shelves + Explore by
+//        - Functions  : Allocated functions / subfunctions with live search
+//        - Interfaces : Ports, signals, and connections table
+//        - Viewpoints : Clubbed Viewpoints -> drill into each Viewpoint's Views & Markdown article
+//        - Assurance  : Requirements, Hazards, Verifications, SOUP, DHF documents
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { MemoModelDTO } from '@engine/browser';
+import type { MemoElement, MemoModelDTO, ViewpointDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
+import { MarkdownDescription } from '../components/MarkdownDescription';
+import { overviewContent } from '../lib/overview-content';
 import { diagramUrl } from '../router';
 import { viewpointDashboardId } from '../dashboard/viewpoint-dashboard';
+import { sortViewpointsByOntologyLayer, stripSharedLabelPrefix } from '../components/ExplorerPanel';
 import {
     exploreAssurance,
     exploreBreadcrumb,
@@ -31,23 +33,32 @@ import {
     exploreGroupedSystems,
     exploreInterfaces,
     exploreNodeInfo,
+    exploreRoots,
     exploreSystemArchitecture,
     exploreViews,
-    groupViewsByViewpoint,
     type ExploreCardItem,
     type ExploreFunctionTreeNode,
     type ExploreSubDomain,
     type ExploreTier,
+    type ExploreViewItem,
 } from '../lib/hierarchy-explore';
 import { TierCardIcon, TierHeroSchematic } from './ExploreVisuals';
 import './symmetric-explore.css';
 
-type SymmetricTab = 'overview' | 'functions' | 'interfaces' | 'views' | 'assurance';
+type SymmetricTab = 'overview' | 'structure' | 'functions' | 'interfaces' | 'viewpoints' | 'assurance';
 
 interface ProjectAsset {
     name: string;
-    path: string;
+    folder: string;
     url: string;
+}
+
+interface ClubbedLevelViewpoint {
+    id: string;
+    label: string;
+    description?: string;
+    views: { view: ExploreViewItem; subKey: string; subLabel?: string }[];
+    subGroups: { key: string; label: string; count: number }[];
 }
 
 const IMAGE_STORAGE_PREFIX = 'memo.explore.heroImage:';
@@ -69,8 +80,96 @@ function saveImage(key: string, url: string | null): void {
     }
 }
 
+function viewpointDescriptionOf(model: MemoModelDTO, vpId: string): string | undefined {
+    const el = Object.values(model.elements).find(
+        e => e.construct === 'viewpoint' && (e.attributes?.providedId === vpId || e.attributes?.id === vpId || e.id === vpId),
+    );
+    const raw = el?.attributes?.shortDescription || el?.attributes?.description || el?.doc;
+    return raw ? raw.replace(/\s+/g, ' ').trim() : undefined;
+}
+
+/** Club a node's views under top-level architectural viewpoints (e.g. Software + ROS + SOUP -> Software Viewpoint). */
+function clubLevelViewsByViewpoint(model: MemoModelDTO, views: readonly ExploreViewItem[]): ClubbedLevelViewpoint[] {
+    const allVps = model.viewpoints ?? [];
+    const byId = new Map<string, ViewpointDTO>(allVps.map(vp => [vp.id, vp]));
+
+    const hasChildren = new Set<string>();
+    for (const vp of allVps) {
+        if (vp.parentId && byId.has(vp.parentId)) hasChildren.add(vp.parentId);
+    }
+    const framingRoots = new Set<string>();
+    for (const vp of allVps) {
+        if ((!vp.parentId || !byId.has(vp.parentId)) && hasChildren.has(vp.id)) {
+            const hasDirect = views.some(v => v.viewpointId === vp.id);
+            if (!hasDirect) framingRoots.add(vp.id);
+        }
+    }
+
+    const resolveClub = (vpId: string): { clubId: string; clubLabel: string; subKey: string; subLabel?: string } => {
+        let cur = byId.get(vpId);
+        if (!cur) return { clubId: 'other', clubLabel: 'Other Views', subKey: 'other' };
+        const original = cur;
+        const visited = new Set<string>();
+        while (cur.parentId && byId.has(cur.parentId) && !framingRoots.has(cur.parentId) && !visited.has(cur.id)) {
+            visited.add(cur.id);
+            cur = byId.get(cur.parentId)!;
+        }
+        return {
+            clubId: cur.id,
+            clubLabel: cur.label,
+            subKey: original.id,
+            subLabel: original.id !== cur.id ? original.label : undefined,
+        };
+    };
+
+    const buckets = new Map<string, { label: string; views: { view: ExploreViewItem; subKey: string; subLabel?: string }[] }>();
+    for (const view of views) {
+        const { clubId, clubLabel, subKey, subLabel } = resolveClub(view.viewpointId);
+        const entry = buckets.get(clubId) ?? { label: clubLabel, views: [] };
+        entry.views.push({ view, subKey, subLabel });
+        buckets.set(clubId, entry);
+    }
+
+    const clubVps = sortViewpointsByOntologyLayer(
+        [...buckets.keys()].filter(id => id !== 'other' && byId.has(id)).map(id => byId.get(id)!),
+    );
+    const labels = stripSharedLabelPrefix(clubVps.map(vp => vp.label));
+
+    const result: ClubbedLevelViewpoint[] = clubVps.map((vp, idx) => {
+        const list = [...(buckets.get(vp.id)?.views ?? [])].sort((a, b) =>
+            (a.subLabel ?? '').localeCompare(b.subLabel ?? '') || a.view.name.localeCompare(b.view.name),
+        );
+        const subMap = new Map<string, { label: string; count: number }>();
+        for (const item of list) {
+            const label = item.subLabel ?? 'Core';
+            const prev = subMap.get(item.subKey);
+            if (prev) prev.count += 1;
+            else subMap.set(item.subKey, { label, count: 1 });
+        }
+        return {
+            id: vp.id,
+            label: labels[idx],
+            description: viewpointDescriptionOf(model, vp.id),
+            views: list,
+            subGroups: subMap.size > 1 ? [...subMap.entries()].map(([key, v]) => ({ key, label: v.label, count: v.count })) : [],
+        };
+    });
+
+    const other = buckets.get('other');
+    if (other && other.views.length > 0) {
+        result.push({
+            id: 'other',
+            label: 'Other Views',
+            views: other.views,
+            subGroups: [],
+        });
+    }
+
+    return result;
+}
+
 const TOOLS_MENU = [
-    { label: 'Viewpoints Gallery', path: '/viewpoints', view: { type: 'welcome' as const }, mode: 'diagram' as const },
+    { label: 'All Viewpoints Gallery', path: '/viewpoints', view: { type: 'welcome' as const }, mode: 'diagram' as const },
     { label: 'Model Catalog', path: '/catalog', view: { type: 'welcome' as const }, mode: 'catalog' as const },
     { label: 'Traceability Matrix', path: '/traceability', view: { type: 'traceability' as const } },
     { label: 'Interfaces Table', path: '/interfaces', view: { type: 'interfaces' as const } },
@@ -81,7 +180,11 @@ const TOOLS_MENU = [
     { label: 'Dashboards', path: '/dashboards', view: { type: 'dashboards' as const } },
 ];
 
-export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
+export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
+    const updateField = useModelStore(s => s.updateElementField);
+    const applyEdit = useModelStore(s => s.applyEdit);
+    const connected = useModelStore(s => s.connected);
+    const saving = useModelStore(s => s.elementSave);
     const wholeModel = useModelStore(s => s.model);
     const scopedModel = useScopedModel();
     const model: MemoModelDTO | null = wholeModel ?? scopedModel;
@@ -91,13 +194,21 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
     const setActiveMode = useModelStore(s => s.setActiveMode);
     const navigate = useNavigate();
 
+    // Resolve root starting node automatically when no nodeId is provided
+    const resolvedNodeId = useMemo(() => {
+        if (nodeId) return nodeId;
+        if (!model) return null;
+        return exploreRoots(model)[0]?.targetId ?? null;
+    }, [nodeId, model]);
+
     const [activeTab, setActiveTab] = useState<SymmetricTab>('overview');
     const [activeDomain, setActiveDomain] = useState<ExploreSubDomain | null>(null);
     const [originFilter, setOriginFilter] = useState<'all' | 'internal' | 'external'>('all');
     const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+    const [selectedViewpointId, setSelectedViewpointId] = useState<string | null>(null);
+    const [activeSubVp, setActiveSubVp] = useState<string>('all');
     const [trail, setTrail] = useState<string[]>([]);
     const [fnSearch, setFnSearch] = useState('');
-    const [vpFilter, setVpFilter] = useState('all');
     const [toolsOpen, setToolsOpen] = useState(false);
 
     // Asset image picker state
@@ -105,14 +216,15 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
     const [pickerTargetId, setPickerTargetId] = useState<string | null>(null);
     const [imageVersion, setImageVersion] = useState(0);
 
-    // Reset tab & sub-domain cleanly when recursing to a new node
+    // Reset tab & filters cleanly when recursing to a new node
     useEffect(() => {
         setActiveTab('overview');
         setActiveDomain(null);
         setCategoryFilter(null);
+        setSelectedViewpointId(null);
+        setActiveSubVp('all');
         setFnSearch('');
-        setVpFilter('all');
-    }, [nodeId]);
+    }, [resolvedNodeId]);
 
     useEffect(() => {
         let cancelled = false;
@@ -125,7 +237,10 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
         return () => { cancelled = true; };
     }, []);
 
-    const node = useMemo(() => (model ? exploreNodeInfo(model, nodeId) : null), [model, nodeId]);
+    const node = useMemo(
+        () => (model && resolvedNodeId ? exploreNodeInfo(model, resolvedNodeId) : null),
+        [model, resolvedNodeId],
+    );
     const breadcrumbs = useMemo(
         () => (model && node ? exploreBreadcrumb(model, node.id, trail) : []),
         [model, node, trail],
@@ -169,13 +284,12 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
         [model, node],
     );
 
-    // At System level (or Subsystem/Component): realization domains (Hardware, Software, Deployment)
+    // At System level: realization domains (Hardware, Software, Deployment)
     const sysArch = useMemo(
         () => (model && node && node.level === 'system' ? exploreSystemArchitecture(model, node.id) : null),
         [model, node],
     );
 
-    // For Subsystem / Component nodes, derive realization domains from their cross-links if any
     const exploreByDomains = useMemo(() => {
         if (!model || !node || node.level === 'sos') return [];
         const domains: { key: ExploreSubDomain; label: string; count: number; items: ExploreCardItem[]; tier: ExploreTier }[] = [];
@@ -210,7 +324,10 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
         [model, node],
     );
 
-    const viewGroups = useMemo(() => groupViewsByViewpoint(levelViews), [levelViews]);
+    const clubbedViewpoints = useMemo(
+        () => (model ? clubLevelViewsByViewpoint(model, levelViews) : []),
+        [model, levelViews],
+    );
 
     const assurance = useMemo(
         () => (model && node ? exploreAssurance(model, node.id, validation, dhfDocuments ?? []) : null),
@@ -237,22 +354,11 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
         setActiveView({ type: 'element-detail', elementId });
     };
 
-    if (!model || !node) {
-        return (
-            <div className="se-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <p style={{ color: '#64748B', fontSize: 14 }}>Loading architecture…</p>
-            </div>
-        );
-    }
-
-    const heroImageUrl = (() => {
-        void imageVersion;
-        return loadSavedImage(node.id);
-    })();
-
-    const activeDomainObj = activeDomain
-        ? exploreByDomains.find(d => d.key === activeDomain) ?? null
-        : null;
+    const openViewpointArticle = (viewpointId: string) => {
+        const dashId = viewpointDashboardId(viewpointId);
+        setActiveView({ type: 'custom-dashboard', dashboardId: dashId });
+        navigate(`/dashboards/${encodeURIComponent(dashId)}`);
+    };
 
     // Flatten function tree for search in Functions tab
     const flatFunctions = useMemo(() => {
@@ -265,7 +371,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
         };
         walk(fnData.tree);
         const q = fnSearch.trim().toLowerCase();
-        if (!q) return fnData.tree; // show top-level functions when not searching
+        if (!q) return fnData.tree;
         return out.filter(f =>
             f.name.toLowerCase().includes(q)
             || (f.shortId?.toLowerCase().includes(q) ?? false)
@@ -273,18 +379,74 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
         );
     }, [fnData.tree, fnSearch]);
 
-    const filteredViewGroups = useMemo(() => {
-        if (vpFilter === 'all') return viewGroups;
-        return viewGroups.filter(g => g.viewpointId === vpFilter);
-    }, [viewGroups, vpFilter]);
+    if (!model || !node) {
+        return (
+            <div className="se-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <p style={{ color: '#64748B', fontSize: 14 }}>Loading architecture…</p>
+            </div>
+        );
+    }
+
+    const heroImageUrl = (() => {
+        void imageVersion;
+        const projectPicture = node.id === exploreRoots(model)[0]?.targetId
+            ? assets.find(asset => asset.folder === '')?.url : undefined;
+        return loadSavedImage(node.id) ?? projectPicture;
+    })();
+
+    const activeDomainObj = activeDomain
+        ? exploreByDomains.find(d => d.key === activeDomain) ?? null
+        : null;
+
+    const visual = (
+        <div className="se-hero-visual">
+            {heroImageUrl && !activeDomainObj ? (
+                <img src={heroImageUrl} alt={node.name} className="se-hero-img" />
+            ) : (
+                <TierHeroSchematic tier={activeDomainObj ? activeDomainObj.tier : node.tier} />
+            )}
+            {!activeDomainObj && (
+                <button
+                    type="button"
+                    className="se-visual-edit"
+                    onClick={() => setPickerTargetId(node.id)}
+                    title="Choose an image from project assets"
+                >
+                    {heroImageUrl ? 'Change image' : 'Choose image'}
+                </button>
+            )}
+        </div>
+    );
+
+    const structureTabLabel =
+        node.level === 'sos'
+            ? 'Systems'
+            : node.level === 'system'
+                ? 'Subsystems'
+                : node.tier === 'subsystem'
+                    ? 'Components'
+                    : node.bucket === 'functional'
+                        ? 'Subfunctions'
+                        : 'Structure';
+
+    const structureCount =
+        node.level === 'sos'
+            ? (sosGroupedRaw?.totalCount ?? 0)
+            : (directChildren?.items.length ?? 0) + exploreByDomains.length;
 
     const assuranceTotal = assurance
         ? assurance.requirements.length + assurance.hazards.length + assurance.verifications.length + assurance.documents.length
         : 0;
 
+    const article = overviewContent(node.element, node.summary);
+    const heroLead = article.summary;
+    const selectedViewpoint = selectedViewpointId
+        ? clubbedViewpoints.find(vp => vp.id === selectedViewpointId) ?? null
+        : null;
+
     return (
         <div className="se-page" data-testid="symmetric-explore-page">
-            {/* 1. Minimalist MEMO Explore Header (matching Structure.png) */}
+            {/* 1. Minimalist MEMO Explore Header */}
             <header className="se-topbar">
                 <button type="button" className="se-brand" onClick={goHome}>
                     <span className="se-brand-mark" aria-hidden="true">
@@ -300,12 +462,11 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                 </button>
 
                 <nav className="se-breadcrumbs" aria-label="Architecture path">
-                    <button type="button" className="se-crumb" onClick={goHome}>Home</button>
                     {breadcrumbs.map((crumb, idx) => {
                         const isLast = idx === breadcrumbs.length - 1 && !activeDomainObj;
                         return (
                             <span key={crumb.id} className="se-crumb-wrap">
-                                <span className="se-crumb-sep">/</span>
+                                {idx > 0 && <span className="se-crumb-sep">/</span>}
                                 {isLast ? (
                                     <span className="se-crumb se-crumb--current">{crumb.name}</span>
                                 ) : (
@@ -376,8 +537,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
             </header>
 
             <main className="se-main">
-                {/* 2. Symmetric Hero (Left: Eyebrow + Title + Summary + Cross-links | Right: Hero Image) */}
-                <section className="se-hero">
+                {/* 2. Symmetric Hero */}
+                <section className={activeTab === 'overview' ? 'se-hero se-hero--overview' : 'se-hero'}>
                     <div className="se-hero-text">
                         <div className="se-eyebrow">
                             {activeDomainObj ? `${activeDomainObj.label.toUpperCase()} ARCHITECTURE` : node.eyebrow}
@@ -385,11 +546,11 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                         <h1 className="se-title">
                             {activeDomainObj ? `${node.name} — ${activeDomainObj.label}` : node.name}
                         </h1>
-                        <p className="se-summary">
+                        {(activeDomainObj || heroLead) && <p className="se-summary">
                             {activeDomainObj
                                 ? `Explore the ${activeDomainObj.label.toLowerCase()} structure realizing ${node.name}.`
-                                : node.summary}
-                        </p>
+                                : heroLead}
+                        </p>}
 
                         <div className="se-crosslinks">
                             {activeDomainObj && (
@@ -421,26 +582,10 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                         </div>
                     </div>
 
-                    <div className="se-hero-visual">
-                        {heroImageUrl && !activeDomainObj ? (
-                            <img src={heroImageUrl} alt={node.name} className="se-hero-img" />
-                        ) : (
-                            <TierHeroSchematic tier={activeDomainObj ? activeDomainObj.tier : node.tier} />
-                        )}
-                        {!activeDomainObj && (
-                            <button
-                                type="button"
-                                className="se-visual-edit"
-                                onClick={() => setPickerTargetId(node.id)}
-                                title="Choose an image from project assets"
-                            >
-                                {heroImageUrl ? 'Change image' : 'Choose image'}
-                            </button>
-                        )}
-                    </div>
+                    {activeTab !== 'overview' && visual}
                 </section>
 
-                {/* 3. Symmetric 5-Tab Bar (Overview | Functions | Interfaces | Views | Assurance) */}
+                {/* 3. Symmetric 6-Tab Bar: Overview (Article) | Systems/Structure | Functions | Interfaces | Viewpoints | Assurance */}
                 <nav className="se-tabs" aria-label="Node sections">
                     <button
                         type="button"
@@ -448,6 +593,14 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                         onClick={() => setActiveTab('overview')}
                     >
                         Overview
+                    </button>
+                    <button
+                        type="button"
+                        className={`se-tab ${activeTab === 'structure' ? 'se-tab--active' : ''}`}
+                        onClick={() => setActiveTab('structure')}
+                    >
+                        {structureTabLabel}
+                        {structureCount > 0 && <span className="se-tab-count">{structureCount}</span>}
                     </button>
                     <button
                         type="button"
@@ -467,11 +620,11 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                     </button>
                     <button
                         type="button"
-                        className={`se-tab ${activeTab === 'views' ? 'se-tab--active' : ''}`}
-                        onClick={() => setActiveTab('views')}
+                        className={`se-tab ${activeTab === 'viewpoints' ? 'se-tab--active' : ''}`}
+                        onClick={() => setActiveTab('viewpoints')}
                     >
-                        Views
-                        {levelViews.length > 0 && <span className="se-tab-count">{levelViews.length}</span>}
+                        Viewpoints
+                        {clubbedViewpoints.length > 0 && <span className="se-tab-count">{clubbedViewpoints.length}</span>}
                     </button>
                     <button
                         type="button"
@@ -485,10 +638,56 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
 
                 {/* 4. Tab Content */}
                 <div className="se-content">
-                    {/* ── OVERVIEW TAB ─────────────────────────────────────────── */}
+                    {/* ── OVERVIEW TAB: Editorial Article Writeup ──────────────── */}
                     {activeTab === 'overview' && (
+                        <div className="se-article-layout">
+                            <article className="se-article-body">
+                                <section className="se-article-section" aria-label="Overview narrative">
+                                    <MarkdownDescription key={node.id} value={article.markdown}
+                                        writable={connected && article.writable}
+                                        diagrams={(model.diagrams ?? []).map(d => ({
+                                            name: d.name, id: d.shortId ?? d.id,
+                                            href: diagramUrl(d.diagramType, d.shortId ?? d.id),
+                                        }))}
+                                        onSave={next => {
+                                            updateField(node.id, 'doc', next);
+                                            applyEdit(node.id);
+                                        }}
+                                    />
+                                    {saving?.elementId === node.id && <p role="status">{saving.message}</p>}
+                                </section>
+
+                                {article.boundary && (
+                                    <section className="se-article-callout">
+                                        <div className="se-article-callout-label">SYSTEM BOUNDARY</div>
+                                        <p className="se-article-callout-text">{article.boundary}</p>
+                                    </section>
+                                )}
+
+                                {article.purpose && (
+                                    <section className="se-article-section">
+                                        <h2 className="se-article-h2">Scope &amp; grouping basis</h2>
+                                        <p className="se-article-p">{article.purpose}</p>
+                                    </section>
+                                )}
+
+                                {article.assumptions && (
+                                    <section className="se-article-section">
+                                        <h2 className="se-article-h2">Assumptions &amp; notes</h2>
+                                        <p className="se-article-p">{article.assumptions}</p>
+                                    </section>
+                                )}
+
+                            </article>
+                            <aside className="se-article-aside" aria-label="System illustration">
+                                {visual}
+                            </aside>
+                        </div>
+                    )}
+
+                    {/* ── SYSTEMS / SUBSYSTEMS / STRUCTURE TAB (Apple TV+ shelves) ── */}
+                    {activeTab === 'structure' && (
                         <>
-                            {/* Active sub-domain (Hardware / Software / Deployment) */}
                             {activeDomainObj ? (
                                 <SymmetricCardGroup
                                     heading={activeDomainObj.label}
@@ -498,7 +697,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                                     onEditImage={id => setPickerTargetId(id)}
                                 />
                             ) : node.level === 'sos' && sosGrouped ? (
-                                /* SoS Level: 2-level visual hierarchy: Internal / External → Category Lanes → Systems */
                                 <div className="se-sos-hierarchy">
                                     <div className="se-group-head">
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -584,7 +782,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                                     )}
                                 </div>
                             ) : (
-                                /* System / Subsystem / Component / Hardware / Software / Deployment / Function */
                                 <>
                                     {directChildren && directChildren.items.length > 0 && (
                                         <SymmetricCardGroup
@@ -596,7 +793,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                                         />
                                     )}
 
-                                    {/* `Explore by` Hardware · Software · Deployment (Apple TV+ shelf) */}
                                     {exploreByDomains.length > 0 && (
                                         <SymmetricShelf heading="Explore by" count={exploreByDomains.length}>
                                             {exploreByDomains.map(dom => (
@@ -629,7 +825,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
 
                                     {(!directChildren || directChildren.items.length === 0) && exploreByDomains.length === 0 && (
                                         <div className="se-empty">
-                                            No further structural decomposition at this leaf level. Use the tabs above to inspect Functions, Interfaces, Views, or Assurance.
+                                            No further structural decomposition at this leaf level.
                                         </div>
                                     )}
                                 </>
@@ -637,7 +833,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                         </>
                     )}
 
-                    {/* ── FUNCTIONS TAB (matching Functions.png) ───────────────── */}
+                    {/* ── FUNCTIONS TAB ────────────────────────────────────────── */}
                     {activeTab === 'functions' && (
                         <section className="se-group">
                             <div className="se-group-head">
@@ -655,33 +851,28 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                                 )}
                             </div>
                             {flatFunctions.length > 0 ? (
-                                <>
-                                    <div className="se-bracket" aria-hidden="true">
-                                        <span className="se-bracket-stem" />
-                                    </div>
-                                    <div className="se-grid">
-                                        {flatFunctions.map(fn => (
-                                            <button
-                                                key={fn.id}
-                                                type="button"
-                                                className="se-card"
-                                                onClick={() => openNode(fn.id)}
-                                            >
-                                                <div className="se-card-thumb">
-                                                    <TierCardIcon tier="function" />
+                                <div className="se-grid">
+                                    {flatFunctions.map(fn => (
+                                        <button
+                                            key={fn.id}
+                                            type="button"
+                                            className="se-card"
+                                            onClick={() => openNode(fn.id)}
+                                        >
+                                            <div className="se-card-thumb">
+                                                <TierCardIcon tier="function" />
+                                            </div>
+                                            <div className="se-card-body">
+                                                <div className="se-card-title">{fn.name}</div>
+                                                <div className="se-card-sub">
+                                                    {fn.allocatedTo ?? fn.kindLabel}
+                                                    {fn.children.length > 0 ? ` · ${fn.children.length} sub` : ''}
                                                 </div>
-                                                <div className="se-card-body">
-                                                    <div className="se-card-title">{fn.name}</div>
-                                                    <div className="se-card-sub">
-                                                        {fn.allocatedTo ?? fn.kindLabel}
-                                                        {fn.children.length > 0 ? ` · ${fn.children.length} sub` : ''}
-                                                    </div>
-                                                </div>
-                                                <span className="se-card-chevron">›</span>
-                                            </button>
-                                        ))}
-                                    </div>
-                                </>
+                                            </div>
+                                            <span className="se-card-chevron">›</span>
+                                        </button>
+                                    ))}
+                                </div>
                             ) : (
                                 <div className="se-empty">
                                     {fnSearch.trim()
@@ -696,7 +887,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                     {activeTab === 'interfaces' && (
                         <section className="se-group">
                             <div className="se-group-head">
-                                <h2 className="se-group-title">Interfaces & connections</h2>
+                                <h2 className="se-group-title">Interfaces &amp; connections</h2>
                                 <button
                                     type="button"
                                     className="se-crosslink"
@@ -751,68 +942,150 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                         </section>
                     )}
 
-                    {/* ── VIEWS TAB (strictly THIS level's views, matching Functions.png) ── */}
-                    {activeTab === 'views' && (
+                    {/* ── VIEWPOINTS TAB (Viewpoints -> Views + Article) ───────── */}
+                    {activeTab === 'viewpoints' && (
                         <section className="se-group">
-                            <div className="se-group-head">
-                                <h2 className="se-group-title">Linked views</h2>
-                                <div className="se-group-actions">
-                                    {viewGroups.length > 1 && (
-                                        <select
-                                            className="se-select"
-                                            value={vpFilter}
-                                            onChange={e => setVpFilter(e.target.value)}
-                                            aria-label="Filter linked views by viewpoint"
+                            {!selectedViewpoint ? (
+                                <>
+                                    <div className="se-group-head">
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                            <h2 className="se-group-title">Viewpoints</h2>
+                                            <span className="se-tab-count">{clubbedViewpoints.length}</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="se-crosslink"
+                                            onClick={() => {
+                                                setActiveMode('diagram');
+                                                setActiveView({ type: 'welcome' });
+                                                navigate('/viewpoints');
+                                            }}
                                         >
-                                            <option value="all">All viewpoints</option>
-                                            {viewGroups.map(g => (
-                                                <option key={g.viewpointId} value={g.viewpointId}>
-                                                    {g.viewpointLabel} ({g.views.length})
-                                                </option>
-                                            ))}
-                                        </select>
-                                    )}
-                                    <button
-                                        type="button"
-                                        className="se-crosslink"
-                                        onClick={() => {
-                                            setActiveMode('diagram');
-                                            setActiveView({ type: 'welcome' });
-                                            navigate('/viewpoints');
-                                        }}
-                                    >
-                                        All viewpoints gallery ↗
-                                    </button>
-                                </div>
-                            </div>
+                                            Open full Viewpoints gallery ↗
+                                        </button>
+                                    </div>
 
-                            {filteredViewGroups.length > 0 ? (
-                                filteredViewGroups.map(group => (
-                                    <div key={group.viewpointId} className="se-vp-block">
-                                        <div className="se-vp-head">
-                                            <span className="se-vp-title">{group.viewpointLabel}</span>
-                                            <span className="se-tab-count">{group.views.length}</span>
-                                            {group.viewpointId !== 'other' && (
-                                                <button
-                                                    type="button"
-                                                    className="se-vp-article"
+                                    {clubbedViewpoints.length > 0 ? (
+                                        <div className="se-vp-grid">
+                                            {clubbedViewpoints.map(vp => (
+                                                <div
+                                                    key={vp.id}
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    className="se-vp-card"
                                                     onClick={() => {
-                                                        const dashId = viewpointDashboardId(group.viewpointId);
-                                                        setActiveView({ type: 'custom-dashboard', dashboardId: dashId });
-                                                        navigate(`/dashboards/${encodeURIComponent(dashId)}`);
+                                                        setSelectedViewpointId(vp.id);
+                                                        setActiveSubVp('all');
+                                                    }}
+                                                    onKeyDown={e => {
+                                                        if (e.key === 'Enter' || e.key === ' ') {
+                                                            e.preventDefault();
+                                                            setSelectedViewpointId(vp.id);
+                                                            setActiveSubVp('all');
+                                                        }
                                                     }}
                                                 >
-                                                    Read viewpoint article ↗
-                                                </button>
-                                            )}
+                                                    <div className="se-vp-card-top">
+                                                        <span className="se-vp-card-eyebrow">VIEWPOINT</span>
+                                                        <span className="se-poster-pill">
+                                                            {vp.views.length} {vp.views.length === 1 ? 'view' : 'views'}
+                                                        </span>
+                                                    </div>
+                                                    <div className="se-vp-card-title">{vp.label}</div>
+                                                    <p className="se-vp-card-desc">
+                                                        {vp.description || `Explore ${vp.views.length} architectural ${vp.views.length === 1 ? 'view' : 'views'} in the ${vp.label}.`}
+                                                    </p>
+                                                    {vp.subGroups.length > 1 && (
+                                                        <div className="se-poster-tags" style={{ marginTop: 10 }}>
+                                                            {vp.subGroups.slice(0, 4).map(sub => (
+                                                                <span key={sub.key} className="se-poster-tag">
+                                                                    {sub.label} ({sub.count})
+                                                                </span>
+                                                            ))}
+                                                        </div>
+                                                    )}
+                                                    <div className="se-vp-card-foot">
+                                                        <span className="se-vp-card-cta">Browse views →</span>
+                                                        {vp.id !== 'other' && (
+                                                            <button
+                                                                type="button"
+                                                                className="se-vp-article"
+                                                                onClick={e => {
+                                                                    e.stopPropagation();
+                                                                    openViewpointArticle(vp.id);
+                                                                }}
+                                                            >
+                                                                Read article ↗
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))}
                                         </div>
-                                        <div className="se-bracket" aria-hidden="true">
-                                            <span className="se-bracket-stem" />
+                                    ) : (
+                                        <div className="se-empty">No viewpoints have linked views at this level yet.</div>
+                                    )}
+                                </>
+                            ) : (
+                                /* Drilled into a specific Viewpoint -> shows its Views */
+                                <>
+                                    <div className="se-group-head">
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                                            <button
+                                                type="button"
+                                                className="se-back-pill"
+                                                onClick={() => setSelectedViewpointId(null)}
+                                            >
+                                                ← All viewpoints
+                                            </button>
+                                            <h2 className="se-group-title">{selectedViewpoint.label}</h2>
+                                            <span className="se-tab-count">{selectedViewpoint.views.length}</span>
                                         </div>
-                                        <div className="se-grid">
-                                            {group.views.map(v => (
+                                        {selectedViewpoint.id !== 'other' && (
+                                            <button
+                                                type="button"
+                                                className="se-vp-article"
+                                                onClick={() => openViewpointArticle(activeSubVp !== 'all' ? activeSubVp : selectedViewpoint.id)}
+                                            >
+                                                Read viewpoint article ↗
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    {selectedViewpoint.description && (
+                                        <p className="se-article-p" style={{ marginBottom: 16 }}>
+                                            {selectedViewpoint.description}
+                                        </p>
+                                    )}
+
+                                    {selectedViewpoint.subGroups.length > 1 && (
+                                        <div className="se-subpills">
+                                            <button
+                                                type="button"
+                                                className={`se-subpill ${activeSubVp === 'all' ? 'se-subpill--active' : ''}`}
+                                                onClick={() => setActiveSubVp('all')}
+                                            >
+                                                All ({selectedViewpoint.views.length})
+                                            </button>
+                                            {selectedViewpoint.subGroups.map(sub => (
                                                 <button
-                                                    key={v.id}
+                                                    key={sub.key}
+                                                    type="button"
+                                                    className={`se-subpill ${activeSubVp === sub.key ? 'se-subpill--active' : ''}`}
+                                                    onClick={() => setActiveSubVp(sub.key)}
+                                                >
+                                                    {sub.label} ({sub.count})
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    <div className="se-grid">
+                                        {selectedViewpoint.views
+                                            .filter(item => activeSubVp === 'all' || item.subKey === activeSubVp)
+                                            .map(({ view: v, subLabel }) => (
+                                                <button
+                                                    key={`${v.id}-${subLabel ?? ''}`}
                                                     type="button"
                                                     className="se-card se-card--view"
                                                     onClick={() => navigate(diagramUrl(v.diagramType, v.id))}
@@ -820,6 +1093,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                                                 >
                                                     <div className="se-view-badge">{v.diagramType.toUpperCase()}</div>
                                                     <div className="se-card-body">
+                                                        {subLabel && <div className="se-poster-eyebrow">{subLabel}</div>}
                                                         <div className="se-card-title">{v.name}</div>
                                                         <div className="se-card-sub">
                                                             {v.kindLabel}{v.elementCount > 0 ? ` · ${v.elementCount} el` : ''}
@@ -828,20 +1102,17 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                                                     <span className="se-card-chevron">›</span>
                                                 </button>
                                             ))}
-                                        </div>
                                     </div>
-                                ))
-                            ) : (
-                                <div className="se-empty">No diagrams are directly linked to this element yet.</div>
+                                </>
                             )}
                         </section>
                     )}
 
-                    {/* ── ASSURANCE TAB (matching 2 Scenario Views.png) ────────── */}
+                    {/* ── ASSURANCE TAB ────────────────────────────────────────── */}
                     {activeTab === 'assurance' && assurance && (
                         <section className="se-group">
                             <div className="se-group-head">
-                                <h2 className="se-group-title">Assurance & traceability</h2>
+                                <h2 className="se-group-title">Assurance &amp; traceability</h2>
                                 <div className="se-group-actions">
                                     <button
                                         type="button"
@@ -962,7 +1233,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                             <div className="se-asset-grid">
                                 {assets.map(asset => (
                                     <button
-                                        key={asset.path}
+                                        key={asset.url}
                                         type="button"
                                         className="se-asset-card"
                                         onClick={() => {
@@ -989,7 +1260,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId: string }) {
                                     setPickerTargetId(null);
                                 }}
                             >
-                                Use default icon
+                                Use default image
                             </button>
                         </div>
                     </div>
@@ -1052,12 +1323,7 @@ function SymmetricShelf({
     );
 }
 
-/**
- * Renders an Internal or External systems section with smart space reuse:
- *   - Singleton categories (1 system each) are packed side-by-side into ONE
- *     compact Apple TV+ row, with each card's eyebrow showing its category.
- *   - Multi-system categories (2+ systems) get their own dedicated shelf.
- */
+/** Renders an Internal or External systems section with smart singleton packing */
 function OriginSystemsSection({
     tone,
     label,
@@ -1081,7 +1347,6 @@ function OriginSystemsSection({
 }) {
     const singletons = groups.filter(g => g.systems.length === 1);
     const multiGroups = groups.filter(g => g.systems.length > 1);
-    // Combine singletons into one row whenever there are 2+ singleton categories
     const packSingletons = singletons.length >= 2;
     const standaloneGroups = packSingletons ? multiGroups : groups;
     const packedItems = packSingletons ? singletons.flatMap(g => g.systems) : [];
@@ -1131,7 +1396,7 @@ function OriginSystemsSection({
     );
 }
 
-/** Apple TV+ / Netflix landscape poster card for Systems, Subsystems, Components, etc. */
+/** Apple TV+ / Netflix landscape poster card */
 function AppleTvCard({
     item,
     eyebrowOverride,

@@ -37,6 +37,7 @@ import { planOffThread } from '../../diagram/route-off-thread';
 import { buildCompositionTree, COMPOSITION_REL_TYPES, nestedTree } from './composition-tree';
 import { edgeAttachment, toModelType } from '@engine/browser';
 import * as elementColors from '../../lib/element-colors';
+import { flowPayloads } from '../../lib/flow-payload';
 import { typeLabel } from '../../lib/ontology-labels';
 
 /**
@@ -2266,6 +2267,7 @@ export async function computeInterconnectionLayout(
         }
         return undefined;
     };
+    const payloads = flowPayloads(model);
     const edgeDrafts: EdgeDraft[] = connectors.flatMap((rel, i) => {
         const ownSource = portEls.has(rel.sourceId) ? portOwner.get(rel.sourceId)! : rel.sourceId;
         const ownTarget = portEls.has(rel.targetId) ? portOwner.get(rel.targetId)! : rel.targetId;
@@ -2379,6 +2381,7 @@ export async function computeInterconnectionLayout(
             }),
             data: {
                 flowCategory: flowKind,
+                payload: payloads.get(id),
                 /** The connectors this line stands for, so a click can list them. */
                 members: bundleMembers(rel),
                 sourceOffset: { x: sourcePoint.x - sourceAbs.x, y: sourcePoint.y - sourceAbs.y },

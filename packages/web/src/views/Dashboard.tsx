@@ -27,7 +27,7 @@ import { Donut } from '../components/ui/Donut';
 import { Sparkline } from '../components/ui/Sparkline';
 import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
 import * as elementColors from '../lib/element-colors';
-import { ExploreLandingPage } from './ExploreLandingPage';
+import { SymmetricExplorePage } from './SymmetricExplorePage';
 
 // ─── Dashboard — Home View (#36 + #131) ────────────────────────────────────
 //
@@ -657,16 +657,7 @@ const DASHBOARD_PAGE_WIDGETS = { ...DASHBOARD_WIDGETS, ...PERSONAL_WIDGETS };
 export function Dashboard() {
     // Re-render when a feature is switched on or off in Settings: isFeatureEnabled reads the saved list.
     useModelStore(state => state.features);
-    const setActiveView = useModelStore(state => state.setActiveView);
-    const navigate = useNavigate();
-    return (
-        <ExploreLandingPage
-            onExploreChildren={rootId => {
-                setActiveView({ type: 'explore', nodeId: rootId });
-                navigate(`/explore?node=${encodeURIComponent(rootId)}`);
-            }}
-        />
-    );
+    return <SymmetricExplorePage />;
 }
 
 /** Any custom dashboard, by id; `scope` pins a shadowed shared copy. */

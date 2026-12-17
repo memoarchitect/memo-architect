@@ -291,7 +291,9 @@
     transition: opacity 0.15s ease;
 }
 
-.se-hero-visual:hover .se-visual-edit {
+.se-hero-visual:hover .se-visual-edit,
+.se-hero-visual:focus-within .se-visual-edit,
+.se-article-aside .se-visual-edit {
     opacity: 1;
 }
 
@@ -353,6 +355,191 @@
 .se-tab--active .se-tab-count {
     color: #0F766E;
     background: #CCFBF1;
+}
+
+/* ── Editorial Overview Article Writeup ───────────────────────────────────── */
+
+.se-hero--overview { display: block; }
+.se-article-aside .se-hero-visual { max-height: none; flex-direction: column; gap: 12px; }
+.se-article-aside .se-hero-img { width: 100%; max-height: 390px; }
+.se-article-aside .se-visual-edit { position: static; align-self: end; }
+.se-article-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+    gap: 40px;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .se-article-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.se-article-body {
+    min-width: 0;
+}
+
+.se-article-section {
+    margin-bottom: 28px;
+}
+
+.se-article-h2 {
+    margin: 0 0 10px;
+    font-size: 18px;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    color: #0F172A;
+}
+
+.se-article-p {
+    margin: 0 0 12px;
+    font-size: 15px;
+    line-height: 1.7;
+    color: #334155;
+}
+
+.se-article-callout {
+    margin: 22px 0 28px;
+    padding: 18px 20px;
+    background: #F0FDFA;
+    border-left: 3px solid #0D9488;
+    border-radius: 0 12px 12px 0;
+}
+
+.se-article-callout-label {
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    color: #0F766E;
+    margin-bottom: 6px;
+}
+
+.se-article-callout-text {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: #1E293B;
+}
+
+/* ── Viewpoints Cards & Sub-Viewpoint Drill-in ────────────────────────────── */
+
+.se-vp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 18px;
+}
+
+.se-vp-card {
+    display: flex;
+    flex-direction: column;
+    padding: 18px 20px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.se-vp-card:hover {
+    transform: translateY(-3px);
+    border-color: #0D9488;
+    box-shadow: 0 14px 28px rgba(15, 23, 42, 0.09);
+}
+
+.se-vp-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.se-vp-card-top .se-poster-pill {
+    position: static;
+}
+
+.se-vp-card-eyebrow {
+    font-size: 10.5px;
+    font-weight: 750;
+    letter-spacing: 0.07em;
+    color: #0F766E;
+}
+
+.se-vp-card-title {
+    font-size: 18px;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    color: #0F172A;
+    margin-bottom: 6px;
+}
+
+.se-vp-card-desc {
+    margin: 0;
+    flex: 1;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #64748B;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.se-vp-card-foot {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #F1F5F9;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.se-vp-card-cta {
+    font-size: 13px;
+    font-weight: 650;
+    color: #0F766E;
+}
+
+.se-back-pill {
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #334155;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.se-back-pill:hover {
+    border-color: #0D9488;
+    color: #0F766E;
+}
+
+.se-subpills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.se-subpill {
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #475569;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.se-subpill--active {
+    background: #F0FDFA;
+    border-color: #0D9488;
+    color: #0F766E;
 }
 
 /* ── SoS 2-Level Hierarchy (Internal / External -> Category Lanes -> Systems) ─ */
