@@ -1,7 +1,8 @@
 import { relationshipsOfType, indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { dependencyLayers } from './dependency-layers';
 import { allocationIndex } from './functional-allocation';
-import { flowPayloads, itemDefinitions } from './flow-payload';
+import { itemDefinitions } from './flow-payload';
+import { carrierIndex, topicLabel, type Carrier } from './item-carriers';
 import { typeLabel } from './ontology-labels';
 
 interface Transfer {
@@ -10,7 +11,12 @@ interface Transfer {
     label: string;
     family: string;
     terms: string;
-    topic?: string;
+    /** What the transfer is allocated to, and the topic each of those links names. */
+    carriers: Carrier[];
+    /** Each carrying topic as a reader names it, with the message type it is declared with. */
+    carried: string[];
+    /** Set once both steps are known: the two steps run on different parts and nothing carries the transfer. */
+    open?: boolean;
 }
 interface Step {
     action: MemoElement;
@@ -21,18 +27,13 @@ interface Step {
 export type TraceRole = 'Source' | 'Process' | 'Sink';
 
 /** Index typed action-to-action transfers throughout the workspace, including
- * transfers internal to a component. Topic membership alone proves no processing. */
+ * transfers internal to a component. Topic membership alone proves no processing.
+ * A transfer's topic is read from the link it is allocated to, never from a label. */
 export function dataTraceIndex(model: MemoModelDTO) {
     const definitions = itemDefinitions(model);
     const allocations = allocationIndex(model);
     const registry = indexKinds(model.registries?.kinds ?? []);
-    const topics = new Map<string, string>();
-    const payloads = flowPayloads(model);
-    for (const rel of model.relationships) {
-        for (const item of payloads.get(rel.id)?.items ?? []) {
-            if (rel.attributes?.label) topics.set(item.id, rel.attributes.label);
-        }
-    }
+    const carriers = carrierIndex(model);
     const steps = new Map<string, Step>();
     const edges: { source: string; target: string }[] = [];
     const families = new Map<string, number>();
@@ -60,10 +61,17 @@ export function dataTraceIndex(model: MemoModelDTO) {
             names.add(family);
             names.add(def.shortName ?? def.id);
         }
-        const transfer = { type, label, family, id: r.id, terms: [...names].join(' ').toLowerCase(), topic: topics.get(r.id) };
+        const transfer: Transfer = { type, label, family, id: r.id, terms: [...names].join(' ').toLowerCase(), carriers: carriers.get(r.id) ?? [], carried: [] as string[] };
+        // The topic, and the message type it is declared with: the carrier and the wire format, never the meaning.
+        transfer.carried = transfer.carriers.flatMap(c => c.topic
+            ? [`${topicLabel(c.topic)} · ${definitions.get(c.topic.kind)?.attributes.label || typeLabel(model, c.topic.kind)}`] : []);
         edges.push({ source: from.id, target: to.id });
-        step(from).outputs.push(transfer);
-        step(to).inputs.push(transfer);
+        const sender = step(from), receiver = step(to);
+        sender.outputs.push(transfer);
+        receiver.inputs.push(transfer);
+        const apart = sender.nodes.length > 0 && receiver.nodes.length > 0
+            && !sender.nodes.some(node => receiver.nodes.some(other => other.id === node.id));
+        transfer.open = apart && !transfer.carriers.length;
         families.set(family, (families.get(family) ?? 0) + 1);
     }
     const ordered = dependencyLayers([...steps.keys()], edges).flat().map(id => steps.get(id)!);
@@ -86,10 +94,12 @@ export function queryDataTrace(index: ReturnType<typeof dataTraceIndex>, query: 
         const nodes = rosOnly ? step.nodes.filter(index.ros) : step.nodes;
         if (rosOnly && !nodes.length) return [];
         const others = step.inputs.filter(item => !matches(item));
-        const topics = [...new Set([...inputs, ...outputs].flatMap(item => item.topic ? [item.topic] : []))];
+        const topics = [...new Set([...inputs, ...outputs].flatMap(item => item.carried))];
+        // Received over no link from a step on another part: the path is not closed here.
+        const open = [...new Set(inputs.filter(item => item.open).map(item => item.label))];
         const labels = (items: Transfer[]) => items.map(item => item.label).join(' + ');
         const path = [labels(inputs), labels(outputs)].filter(Boolean).join(' → ');
-        return [{ action: step.action, nodes, status, path, companion: labels(others), topics }];
+        return [{ action: step.action, nodes, status, path, companion: labels(others), topics, open }];
     });
     return { rows, nodes: new Set(rows.flatMap(row => row.nodes.map(node => node.id))).size };
 }

@@ -62,7 +62,8 @@ function PayloadDetails({ item, payload }: { item: Item; payload: FlowPayload })
                 {item.member && <span>{item.member.name} · </span>}
                 <TypeLink definition={message.definition} title="message definition">{message.message}</TypeLink>
             </div>
-            <table aria-label="ROS message fields">
+            {!message.fields.length && <p className="ui-sheet-note">The model gives no field list for this message.</p>}
+            {message.fields.length > 0 && <table aria-label="ROS message fields">
                 <thead><tr><th>Field</th><th>ROS type</th></tr></thead>
                 <tbody>{message.fields.map((field, index) => {
                     const [type, ...name] = field.split(/\s+/);
@@ -71,7 +72,7 @@ function PayloadDetails({ item, payload }: { item: Item; payload: FlowPayload })
                         <td>{name.length ? type : ''}</td>
                     </tr>;
                 })}</tbody>
-            </table>
+            </table>}
         </>}
     </div>;
 }

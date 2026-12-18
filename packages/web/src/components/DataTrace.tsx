@@ -59,6 +59,7 @@ function TraceResults({ model, index, close }: {
                         </div>
                         <span>{row.path}</span>
                         {row.companion && <span style={{ color: COLOR.muted }}>Also uses {row.companion}</span>}
+                        {row.open.length > 0 && <span style={{ color: COLOR.warning }}>Nothing carries {row.open.join(' + ')} from the step on another part</span>}
                         {row.topics.length > 0 && <code style={{ fontSize: FONT.xs, overflowWrap: 'anywhere' }}>{row.topics.join(' · ')}</code>}
                     </div>
                 </SheetRow>)}

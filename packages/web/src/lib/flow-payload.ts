@@ -1,6 +1,7 @@
 import { relationshipsOfType, type MemoElement, type MemoModelDTO, type MemoRelationship } from '@engine/browser';
 import { elementUrl } from '../router';
 import { typeLabel } from './ontology-labels';
+import { topicOfLink } from './item-carriers';
 
 export interface PayloadDefinition {
     name: string;
@@ -127,7 +128,7 @@ export function flowPayloads(model: MemoModelDTO): Map<string, FlowPayload> {
             message ||= def.attributes.rosTypeName?.trim();
             schema ||= def.attributes.messageSchema?.trim();
         }
-        return { definition: describe(chain), message: message || type, fields: schema.split(/[,\n]/).map(field => field.trim()).filter(Boolean) };
+        return { definition: describe(chain), message: message || type, fields: (schema || '').split(/[,\n]/).map(field => field.trim()).filter(Boolean) };
     }
     const pairs = new Set<string>();
     for (const flow of flows.values()) {
@@ -161,7 +162,26 @@ export function flowPayloads(model: MemoModelDTO): Map<string, FlowPayload> {
             return [item];
         });
         if (!items.length) continue;
-        if (schema.fields.length) result.set(flow.id, { items, ...schema });
+        // What a link carries does not depend on a field list: a message with no schema in the model still carries
+        // the items allocated to it, and shows them with no fields.
+        result.set(flow.id, { items, ...schema });
+    }
+    // A link with no flow inside it, as a generated publish/subscribe graph is drawn: the items allocated to the
+    // link itself, in the message type of the topic its ports name.
+    for (const link of relationshipsOfType(model, 'interface')) {
+        // A flow between the same two ends is the link's own transport, and shows the items above.
+        if (result.has(link.id) || pairs.has(pair(link))) continue;
+        const ids = allocated.get(link.id);
+        if (!ids) continue;
+        const topic = topicOfLink(model, link);
+        const schema = topic ? schemaOf(topic.kind) : { message: '', fields: [] as string[] };
+        const items = [...ids].flatMap(id => {
+            const transfer = flows.get(id);
+            if (!transfer?.flowItem) return [];
+            const type = transfer.flowItem;
+            return [{ id, label: definitions.get(type)?.attributes.label || typeLabel(model, type), type, definition: describe(lineage(type)) }];
+        });
+        if (items.length) result.set(link.id, { items, ...schema });
     }
     return result;
 }
