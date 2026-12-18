@@ -21,6 +21,9 @@ import { defaultRegistry, loadProjectSettings, userSettingReports } from '../eng
 import { JupyterManager, type JupyterStatus } from '../jupyter.js';
 import { renderDashboardHtml } from './dashboard-ui.js';
 
+/** Carries the launcher's address to the apps it starts, so each can open it again. */
+export const LAUNCHER_URL_ENV = 'MEMO_ARCHITECT_LAUNCHER_URL';
+
 export type DashboardSessionKind = 'dev' | 'read-only' | 'viewer' | 'repl' | 'jupyter' | 'pinned';
 export type DashboardSessionStatus = 'starting' | 'running' | 'stopped' | 'error';
 
@@ -342,6 +345,8 @@ export class DashboardController {
     private readonly options: DashboardControllerOptions;
     private readonly runtimes = new Map<string, ManagedRuntime>();
     private nextSeq = 1;
+    /** This launcher's own address, once it listens. */
+    launcherUrl?: string;
 
     constructor(options: DashboardControllerOptions) {
         this.options = options;
@@ -456,7 +461,8 @@ export class DashboardController {
             logs: [`$ memo-architect ${args.join(' ')}`],
         };
 
-        const env = this.options.env ?? process.env;
+        const baseEnv = this.options.env ?? process.env;
+        const env = this.launcherUrl ? { ...baseEnv, [LAUNCHER_URL_ENV]: this.launcherUrl } : baseEnv;
         const child = this.options.spawnChild
             ? this.options.spawnChild(args, this.options.projectRoot, env)
             : defaultSpawnChild(this.options.cliEntry, args, this.options.projectRoot, env);
@@ -738,6 +744,7 @@ export async function startDashboardServer(options: DashboardControllerOptions &
     const addr = server.address();
     const port = typeof addr === 'object' && addr ? addr.port : requestedPort;
     const url = `http://127.0.0.1:${port}`;
+    controller.launcherUrl = url;
 
     return {
         url,
@@ -747,6 +754,42 @@ export async function startDashboardServer(options: DashboardControllerOptions &
         async close() {
             await controller.stopAll();
             await new Promise<void>(resolveClose => server.close(() => resolveClose()));
+        },
+    };
+}
+
+export interface ProjectLauncher {
+    /** The launcher's address: the one that started this Architect, else one started now. */
+    open(): Promise<string>;
+    /** Stops a launcher this one started, and the apps it started. */
+    close(): Promise<void>;
+    closeSync(): void;
+}
+
+/** The launcher a running Architect opens from its Tools menu. */
+export function projectLauncher(options: Omit<DashboardControllerOptions, 'projectRoot' | 'cliEntry'> & { projectRoot?: string; cliEntry?: string } = {}): ProjectLauncher {
+    const given = (options.env ?? process.env)[LAUNCHER_URL_ENV];
+    let started: Promise<StartedDashboardServer> | undefined;
+    let running: StartedDashboardServer | undefined;
+    return {
+        async open() {
+            if (given) return given;
+            started ??= startDashboardServer({
+                ...options,
+                projectRoot: options.projectRoot ?? process.cwd(),
+                cliEntry: options.cliEntry ?? process.argv[1],
+                port: 0,
+            }).then(
+                server => { running = server; return server; },
+                error => { started = undefined; throw error; },
+            );
+            return (await started).url;
+        },
+        async close() {
+            if (started) await (await started.catch(() => undefined))?.close();
+        },
+        closeSync() {
+            running?.controller.stopAllSync();
         },
     };
 }

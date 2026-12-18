@@ -7,6 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
+import { launcherIsAvailable, openLauncher } from '../lib/launcher-client';
 import { Glyph, GLYPHS } from './ui/Cards';
 import './tools-app-launcher.css';
 
@@ -377,6 +378,22 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     ];
 
     const workspaceApps: AppTile[] = [
+        // Not a page of this app: the launcher dashboard opens in its own tab.
+        ...(launcherIsAvailable() ? [{
+            id: 'launcher',
+            label: 'Launcher',
+            path: '#launcher',
+            color: '#0F172A',
+            icon: (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                    <path d="M14 17.5h7M17.5 14v7" />
+                </svg>
+            ),
+            onLaunch: () => { void openLauncher(); },
+        }] : []),
         ...(isFeatureEnabled('import') ? [{
             id: 'import',
             label: 'Import',

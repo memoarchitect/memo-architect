@@ -2,7 +2,15 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
-## Unreleased
+## 0.27.1
+
+- Start at Home and choose a system in System Explorer to browse its architecture, documents and related views.
+- Open Books to see the books explicitly linked to a system. Switch between Tiles and Book to browse viewpoints as chapters and read views as sections.
+- Open **Launcher** from the Tools menu to reach the launcher dashboard: the one that started this Architect, or a new one for the project.
+- Uses MEMO Ontology and MEMO Tools 0.27.1.
+- Hosted and standalone examples retain their book links. Shared tests use the selected compiler locally and SysML Toolkit in CI.
+
+## 0.27.0
 
 ### Added
 

@@ -6,6 +6,8 @@ import { PassThrough } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     DashboardController,
+    LAUNCHER_URL_ENV,
+    projectLauncher,
     startDashboardServer,
     type DashboardActionResult,
     type DashboardSpawnedProcess,
@@ -231,5 +233,46 @@ describe('dashboard HTTP server', () => {
         const picked = await controller.pickExportFolder('_site');
         expect(picked.cancelled).toBe(false);
         expect(picked.display).toBe(join('exports', 'review'));
+    });
+});
+
+describe('Launcher from a running Architect', () => {
+    it('tells the apps it starts where the launcher is', async () => {
+        const root = makeTempProject();
+        const envs: NodeJS.ProcessEnv[] = [];
+        const server = await startDashboardServer({
+            projectRoot: root,
+            cliEntry: '/fake/memo-architect.js',
+            port: 0,
+            env: { PATH: process.env.PATH },
+            findPort: async () => 4300,
+            spawnChild: (_args, _cwd, env) => { envs.push(env); return new FakeChild(); },
+            probeReady: async () => true,
+        });
+        try {
+            await server.controller.launch('dev');
+            expect(envs[0][LAUNCHER_URL_ENV]).toBe(server.url);
+        } finally {
+            await server.close();
+        }
+    });
+
+    it('reuses the launcher that started it', async () => {
+        const launcher = projectLauncher({ env: { [LAUNCHER_URL_ENV]: 'http://127.0.0.1:3999' } });
+        expect(await launcher.open()).toBe('http://127.0.0.1:3999');
+        await launcher.close();
+    });
+
+    it('otherwise starts one launcher on a free port and stops it on close', async () => {
+        const root = makeTempProject('LaunchedHere');
+        const launcher = projectLauncher({ projectRoot: root, cliEntry: '/fake/memo-architect.js', env: {} });
+        const [first, second] = await Promise.all([launcher.open(), launcher.open()]);
+        expect(first).toBe(second);
+        expect(first).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+        expect(first).not.toBe('http://127.0.0.1:3000');
+        const state = await (await fetch(`${first}/api/state`)).json() as { project: { name: string } };
+        expect(state.project.name).toBe('LaunchedHere');
+        await launcher.close();
+        await expect(fetch(`${first}/api/state`)).rejects.toThrow();
     });
 });

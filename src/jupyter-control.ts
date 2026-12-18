@@ -1,11 +1,12 @@
-// ─── The page's way to ask for Jupyter ───────────────────────────────────────
+// ─── The page's way to ask for Jupyter and the launcher ───────────────────────
 //
 // MEMO Tools hosts the project server and has no route for starting a process,
 // so the supervisor — which already owns the session's life — runs this small
 // endpoint beside it. It binds 127.0.0.1 on a free port and answers only the
 // Architect page: the origin must match and the per-session token must be sent.
 // The page learns both from `window.__MEMO_JUPYTER__`, spliced into the HTML
-// next to the feature grants.
+// next to the feature grants. The same endpoint opens the launcher dashboard
+// (`memo-architect dashboard`), from which the other apps are started.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createServer, type Server } from 'node:http';
@@ -24,6 +25,8 @@ export interface JupyterControl extends JupyterControlInfo {
 export interface JupyterControlOptions {
     /** This machine's chosen `jupyter` executable, read and saved from Settings. */
     setting?: { get(): string | undefined; set(bin: string | undefined): void };
+    /** Opens the launcher dashboard for this project and returns its address. */
+    launcher?: { open(): Promise<string> };
 }
 
 export async function startJupyterControl(manager: JupyterManager, appOrigins: string[], options: JupyterControlOptions = {}): Promise<JupyterControl> {
@@ -64,6 +67,12 @@ export async function startJupyterControl(manager: JupyterManager, appOrigins: s
         } else if (request.method === 'POST' && request.url === '/jupyter/stop') {
             // A server Architect did not start is left running; the report says it is not Architect's.
             void manager.stop().then(() => send(200, report()));
+        } else if (request.method === 'POST' && request.url === '/launcher/open') {
+            if (!options.launcher) return send(404, { error: 'This Architect has no launcher.' });
+            void options.launcher.open().then(
+                url => send(200, { url }),
+                error => send(500, { error: error instanceof Error ? error.message : String(error) }),
+            );
         } else if (request.method === 'GET' && request.url === '/jupyter/status') {
             send(200, report());
         } else if (request.method === 'POST' && request.url === '/jupyter/settings') {

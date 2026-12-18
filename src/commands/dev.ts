@@ -11,6 +11,7 @@ import { JupyterManager } from '../jupyter.js';
 import {
     injectJupyterControl, JUPYTER_CONTROL_ENV, startJupyterControl, type JupyterControlInfo,
 } from '../jupyter-control.js';
+import { projectLauncher } from './dashboard.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -170,8 +171,13 @@ export async function architectDevCommand(options: ArchitectDevOptions): Promise
             set: (bin: string | undefined) => { setUserSetting(['jupyter', 'bin'], bin); },
         };
         const jupyter = new JupyterManager({ root: resolve(process.cwd(), 'analysis'), appOrigins, setting: jupyterSetting.get });
-        const jupyterControl = await startJupyterControl(jupyter, appOrigins, { setting: jupyterSetting });
-        process.once('exit', () => jupyter.stopSync());
+        // Tools › Launcher: the launcher that started this Architect, else one started on request.
+        const launcher = projectLauncher({
+            experimental: options.featureGrants?.experimental === true,
+            toolchainArgv: options.toolchainArgv,
+        });
+        const jupyterControl = await startJupyterControl(jupyter, appOrigins, { setting: jupyterSetting, launcher });
+        process.once('exit', () => { jupyter.stopSync(); launcher.closeSync(); });
         let stopping = false;
         let firstStart = true;
         let restartStartedAt: number | undefined;
@@ -179,7 +185,7 @@ export async function architectDevCommand(options: ArchitectDevOptions): Promise
         const stop = () => {
             // A second signal means "now": the default action would skip the exit handler and
             // leave Jupyter, which has its own process group, running.
-            if (stopping) { jupyter.stopSync(); process.exit(1); }
+            if (stopping) { jupyter.stopSync(); launcher.closeSync(); process.exit(1); }
             stopping = true;
             child?.kill('SIGTERM');
         };
@@ -210,6 +216,7 @@ export async function architectDevCommand(options: ArchitectDevOptions): Promise
             }
         } finally {
             await jupyter.stop();
+            await launcher.close();
             await jupyterControl.close();
         }
         return;
