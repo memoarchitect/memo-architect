@@ -104,13 +104,20 @@ export function dataTraceIndex(model: MemoModelDTO) {
     // The links no flow is written for: an output whose type, or a part of it, is what an input takes. What carries
     // one between two parts is any interface between them; the trace names its topic, the rules judge it.
     const semantic = dtoToModel(model);
-    for (const link of dataFlow(semantic).links) {
+    const flow = dataFlow(semantic);
+    const wires = wiresByMapping(semantic, flow);
+    for (const link of flow.links) {
         if (link.relationship) continue;
         const from = model.elements[link.source.function], to = model.elements[link.target.function];
         if (!from || !to) continue;
         const nodesOf = (el: MemoElement) => step(el).nodes.map(node => node.id);
-        const carried = nodesOf(from).flatMap(a => nodesOf(to).flatMap(b => a === b ? [] : linksBetween(semantic, a, b)))
+        const between = nodesOf(from).flatMap(a => nodesOf(to).flatMap(b => a === b ? [] : linksBetween(semantic, a, b)))
             .map(rel => ({ link: rel, topic: topicOfLink(model, rel) }));
+        // Of the topics between the two nodes, those whose message type a DataMapping says carries this data, or a
+        // part of it. With no mapping for the data, or none that fits, every topic between them is shown.
+        const wireTypes = wires(link.target.type);
+        const fitting = wireTypes.length ? between.filter(c => c.topic && wireTypes.some(w => flow.conforms(c.topic!.typedBy ?? c.topic!.kind, w))) : [];
+        const carried = fitting.length ? fitting : between;
         const item = transfer(`derived:${from.id}.${link.source.parameter}->${to.id}.${link.target.parameter}`, link.target.type, carried);
         item.derived = true;
         if (link.source.path.length) item.via = [link.source.parameter, ...link.source.path].join('.');
@@ -153,4 +160,28 @@ export function queryDataTrace(index: ReturnType<typeof dataTraceIndex>, query: 
         return [{ action: step.action, nodes, status, path, companion: labels(others), topics, open, within, via, derived }];
     });
     return { rows, nodes: new Set(rows.flatMap(row => row.nodes.map(node => node.id))).size };
+}
+
+/**
+ * The message types that carry a data type, from the DataMappings: a mapping's wire carries its data, every part of
+ * that data, and any data that holds it as a part.
+ */
+function wiresByMapping(model: ReturnType<typeof dtoToModel>, flow: ReturnType<typeof dataFlow>): (type: string) => string[] {
+    const isMapping = (el: MemoElement): boolean => {
+        const seen = new Set<string>();
+        const stack = [...(el.specializes ?? [])];
+        while (stack.length) {
+            const id = stack.pop()!;
+            if (id.split('::').pop() === 'DataMapping') return true;
+            if (seen.has(id)) continue;
+            seen.add(id);
+            stack.push(...(model.elements.get(id)?.specializes ?? []));
+        }
+        return false;
+    };
+    const pairs = [...model.elements.values()]
+        .filter(el => el.isDefinition && el.attributes?.data && el.attributes?.wire && isMapping(el))
+        .map(el => ({ data: flow.resolve(el.attributes.data, el.id), wire: flow.resolve(el.attributes.wire, el.id) }));
+    return (type: string) => pairs.filter(pair => flow.conforms(type, pair.data)
+        || flow.pathsTo(type, pair.data).length > 0 || flow.pathsTo(pair.data, type).length > 0).map(pair => pair.wire);
 }

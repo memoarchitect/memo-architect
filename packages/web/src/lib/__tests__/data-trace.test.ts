@@ -61,3 +61,41 @@ it('traces links no flow is written for, through a part of what the sender gives
     // Host to display, and no interface between them: nothing carries the compensated tracking.
     expect(rows[2].open).toEqual(['CompensatedTracking']);
 });
+
+it('names, of the topics between two nodes, those whose message type a data mapping says carries the data', () => {
+    const def = (name: string, kind: string, extra: object = {}) =>
+        ({ id: 'p::' + name, shortName: name, name, kind, isDefinition: true, construct: 'item', package: 'p', attributes: {}, ...extra });
+    const action = (name: string, parameters: object[]) => ['p::' + name, { id: 'p::' + name, name, construct: 'action', kind: 'ActionUsage', attributes: {}, parameters }];
+    const topic = (name: string, message: string) => ({ id: 'p::' + name, shortName: name, name, kind: message, typedBy: 'p::' + message, construct: 'item', package: 'p', attributes: {} });
+    const port = (id: string, owner: string, topicName: string) => ({ id, name: id, construct: 'port', kind: 'PortUsage', owner, attributes: { topic: 'p::' + topicName } });
+    const model = {
+        elements: {
+            'p::TrackingData': def('TrackingData', 'DataItem'),
+            'p::PoseMsg': def('PoseMsg', 'MessagingMessage'),
+            'p::SplineMsg': def('SplineMsg', 'MessagingMessage'),
+            'p::TrackingInPose': { id: 'p::TrackingInPose', shortName: 'TrackingInPose', name: 'TrackingInPose', kind: 'DataMapping', isDefinition: true,
+                construct: 'occurrence', package: 'p', specializes: ['memo::DataMapping'], attributes: { data: 'TrackingData', wire: 'PoseMsg' } },
+            'p::poseTopic': topic('poseTopic', 'PoseMsg'),
+            'p::splineTopic': topic('splineTopic', 'SplineMsg'),
+            ...Object.fromEntries([
+                action('track', [{ name: 'tracking', direction: 'out', type: 'TrackingData' }]),
+                action('draw', [{ name: 'tracking', direction: 'in', type: 'TrackingData' }]),
+            ]),
+            host: { id: 'host', name: 'host', construct: 'part', kind: 'RosNode', attributes: {} },
+            display: { id: 'display', name: 'display', construct: 'part', kind: 'RosNode', attributes: {} },
+            hostPose: port('hostPose', 'host', 'poseTopic'), displayPose: port('displayPose', 'display', 'poseTopic'),
+            hostSpline: port('hostSpline', 'host', 'splineTopic'), displaySpline: port('displaySpline', 'display', 'splineTopic'),
+        },
+        relationships: [
+            { type: 'allocatedTo', id: 'a1', sourceId: 'p::track', targetId: 'host' },
+            { type: 'allocatedTo', id: 'a2', sourceId: 'p::draw', targetId: 'display' },
+            { type: 'interface', id: 'i1', sourceId: 'hostPose', targetId: 'displayPose' },
+            { type: 'interface', id: 'i2', sourceId: 'hostSpline', targetId: 'displaySpline' },
+        ],
+    } as unknown as MemoModelDTO;
+    const rows = queryDataTrace(dataTraceIndex(model), 'tracking', 'All', true).rows;
+    const sink = rows.find(row => row.action.id === 'p::draw')!;
+    // Both topics join the nodes; only the pose message carries tracking data.
+    expect(sink.topics.join(' | ')).toContain('poseTopic');
+    expect(sink.topics.join(' | ')).not.toContain('splineTopic');
+});
