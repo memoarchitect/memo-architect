@@ -7,15 +7,15 @@ engineering model.
 
 ## Finding your way
 
-Open the navigation with **☰** in the top-left corner. It has five sections:
+Use the tool switcher at the right of the top bar to change tools. **☰** toggles navigation.
 
-| Section | Pages |
+| Task | Where to start |
 |---|---|
-| **Home** | Dashboard (custom dashboards are tiles on it); Guided Pathways |
-| **Views** | Viewpoints, Use Cases, UI Screens, Interfaces, Design History |
-| **Model** | Architecture and Assurance explorers, Traceability Matrix, Documents, AI Tools; Model Diff when switched on |
-| **Advanced** | Variability, Projects and Impact, Suspect Links, Design Structure Matrix, Analysis Notebooks; Design Review and Statistics when switched on |
-| **Settings** | Settings (including Rules and Methodology); Import Model and Ontology Explorer when switched on |
+| Explore a system and its constituents | **Home → Explore** or **System Explorer** |
+| Read a curated set of views | **Books** |
+| Inspect elements and relationships | **Model Explorer** |
+| Check a document or trace | **Documents** or **Traceability Matrix** |
+| Combine live diagrams and commentary | **Dashboards** |
 
 Every page has its own URL, so you can bookmark or share any view, element or
 matrix.
@@ -38,22 +38,13 @@ features carries no design-control provenance; review it before committing it.
 
 ## Home
 
-### Dashboard
+### System Explorer
 
-**Purpose:** see the model's size, coverage and the most important next review
-action.
+Choose **Explore** to open the system overview. Pick a system to review its own architecture, assurance or documents. **View references** lists diagrams for the selected scope. In **Hardware**, use the diagram selector when several internal block diagrams are available.
 
-The Dashboard shows element and relationship totals, completeness, violations
-and layer coverage, with shortcuts into common review tasks. Start here after
-loading a project or after a large import.
+### Dashboards
 
-- Which layers contain model content?
-- Where is coverage absent or unexpectedly low?
-- Are there validation issues that should block the next review?
-
-With the Guide switched on, the Dashboard also shows the next step of the
-project's method. See [Custom Dashboards](dashboards.md) for markdown
-dashboards with live embeds.
+Open **Dashboards** to work with live diagrams and commentary. See [Custom Dashboards](dashboards.md).
 
 ## Views
 
@@ -61,8 +52,7 @@ dashboards with live embeds.
 
 **Purpose:** review one concern without putting the whole model on one canvas.
 
-**Sidebar › Views › Viewpoints** lists the ontology's viewpoints and their views. The
-renderer follows the view's kind: general (BDD, requirements, risk chain),
+Open **Books**, select the system and book, then choose a viewpoint tile. Switch to **Book** for the write-up and diagram. The renderer follows the view's kind: general (BDD, requirements, risk chain),
 interconnection (IBD), action flow, state transition, sequence, grid and
 browser. The **Role** control narrows the list to the viewpoints written for
 your role.
@@ -161,7 +151,7 @@ document (see [DHF Workbench](dhf-workbench.md#interfaces-in-a-document)). From 
 
 **Purpose:** browse the model as typed engineering content instead of raw files.
 
-**Sidebar › Model › Architecture** and **Assurance** open the explorer on one domain,
+**Sidebar › Model Explorer › Architecture** and **Assurance** open the explorer on one domain,
 with a system filter. The explorer groups elements by kind (requirements by
 requirement type, use cases by declared level) and, if you switch it on, by
 package. Search by name or id, select an element, and follow its relationships
@@ -185,7 +175,7 @@ See [Analysis Tools](analysis-tools.md#1b-traceability).
 
 **Purpose:** produce reviewable engineering documents from model content.
 
-**Sidebar › Model › Documents** lists the DHF documents and their readiness.
+**Sidebar › Views › Documents** lists the DHF documents and their readiness.
 Documents pull requirements, risks, architecture and verification evidence
 into controlled review artifacts, with the document's diagrams drawn in.
 Download as HTML, PDF or Word.

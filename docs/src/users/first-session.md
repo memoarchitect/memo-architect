@@ -1,30 +1,14 @@
 # First Workbench Session
 
-Use the bundled GPCA pump to learn the workbench before opening your own model.
+Use the GPCA pump to follow one concern through the model.
 
 ## 1. Launch the example
 
-With Architect installed:
-
-```bash
-memo-architect --example gpca
-```
-
-From a development checkout of this repository, build first and use the
-`example:dev` script:
-
-```bash
-pnpm install
-pnpm run build
-pnpm run example:dev
-```
-
-Open `http://localhost:3000` if the browser does not open by itself. The
-example runs from a disposable copy, so you can edit freely.
+Clone the [GPCA repository](https://github.com/memoarchitect/memo-gpca-example) and run `memo-architect dev` in its root. Open the local URL printed in the terminal. Edits are saved in that checkout. Use a separate branch for experiments.
 
 ## 2. Orient yourself
 
-Open **Sidebar › Model › Architecture** or **Assurance** and use the explorer's
+Open **Sidebar › Model Explorer › Architecture** or **Assurance** and use the explorer's
 search to find `actorPatient`, `needSafeTherapy` and `fcPatientBolus`. Select
 each one and look at the Properties panel:
 
@@ -56,7 +40,7 @@ what claim each relationship makes.
 
 ## 4. Change the viewpoint
 
-Open **Sidebar › Views › Viewpoints** and compare:
+Open **Books**. Start in **GPCA Pump Architecture**, then use **All books** to open **GPCA Safety and Verification**. Compare these views.
 
 - the **context** view, for what lies outside the pump;
 - a **functional flow** view, for behavior;

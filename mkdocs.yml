@@ -103,7 +103,7 @@ nav:
           - Worked GPCA Example: users/gpca-example.md
       - Use the Workbench:
           - Workbench UI: users/ui-usage.md
-          - Viewpoints and Diagrams: users/viewpoints-diagrams.md
+          - Books, Viewpoints and Diagrams: users/viewpoints-diagrams.md
           - Validation and Closure: users/validation.md
           - Analysis Tools: users/analysis-tools.md
           - Features and Design Options: users/variability.md

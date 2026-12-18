@@ -14,6 +14,11 @@ const model = {
 } as unknown as MemoModelDTO;
 
 describe('Viewpoints reader', () => {
+    it('keeps the book order and ignores stale and repeated links', () => {
+        const catalog = viewpointChapters(model, [view('a', 'parts'), view('b', 'parts'), view('c', 'flow')], null);
+        const book = { chapters: ['parts', 'flow', 'parts'], sections: { parts: ['b', 'a', 'b', 'c'], flow: ['c'] } };
+        expect(linkedChapters(book, catalog).map(c => c.sections.map(d => d.id))).toEqual([['b', 'a'], ['c']]);
+    });
     it('keeps shared sections once per chapter and omits empty and restricted chapters', () => {
         const chapters = viewpointChapters(model, [view('shared', 'parts', ['parts', 'flow']),
             view('hidden', 'risk'), view('loose', '__unassigned')], 'designer');

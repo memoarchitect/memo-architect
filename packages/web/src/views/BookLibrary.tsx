@@ -1,3 +1,4 @@
+import { isStaticViewer } from '../config/feature-flags';
 import { useState, type ReactNode } from 'react';
 import { loadSavedImage, saveImage, useProjectAssets } from '../lib/explore-images';
 import { useModelStore } from '../store/model-store';
@@ -17,6 +18,7 @@ function useLibraryIcons(bookId?: string) {
     const assets = useProjectAssets();
     const [target, setTarget] = useState<string>();
     const icon = (id: string, title: string, path: string) => {
+        if (isStaticViewer()) return <span className="library-icon"><Glyph path={path} /></span>;
         const key = JSON.stringify(['books', project, bookId, id]);
         const saved = loadSavedImage(key);
         const image = saved && assets.some(a => a.url === saved) ? saved : null;
@@ -67,7 +69,7 @@ export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
                 <div><h1>Books</h1><div className="library-scope">{scope}</div></div>
                 <div className="library-actions">
                     <SearchField value={search} onChange={setSearch} placeholder="Search books" />
-                    <button className="library-new" disabled={!chapters.length} onClick={onNew}>+ New book</button>
+                    {!isStaticViewer() && <button className="library-new" disabled={!chapters.length} onClick={onNew}>+ New book</button>}
                 </div>
             </header>
             {!books.length ? <p>No books linked to this selection.</p> : <>

@@ -36,7 +36,7 @@ A MEMO model is a single SysML v2 source. Three ideas organize it:
 | See the relationships that make up a traceability argument | [Connecting Elements](../users/relationships.md) |
 
 !!! tip "Learn on the reference model"
-    Every example in this section comes from, or is modeled on, the bundled GPCA
+    Every example in this section comes from, or is modeled on, the GPCA reference
     infusion pump. Open it with `memo-architect --example gpca` and look up the
     element names used on these pages in the Model Explorer.
 

@@ -14,7 +14,7 @@ from an empty folder to a design review with complete traceability.
 
 !!! tip "New to MEMO?"
     Start with the **[End-to-End Tutorial](medical-device-tutorial.md)**: it
-    follows one scenario through the bundled GPCA pump, makes a change, and
+    follows one scenario through the GPCA reference pump, makes a change, and
     validates it.
 
 ## Guides
@@ -26,7 +26,7 @@ from an empty folder to a design review with complete traceability.
 | [Model Your Device](modeling-guide.md) | Write one need-to-evidence slice in SysML with MEMO kinds |
 | [Import Existing Data](importing-data.md) | Bring requirements, hazards and components in from CSV |
 | [Validation and Closure](validation.md) | Run `memo validate`, read findings, close traceability gaps |
-| [Viewpoints and Diagrams](viewpoints-diagrams.md) | Add views, edit diagram layouts, export |
+| [Books, Viewpoints and Diagrams](viewpoints-diagrams.md) | Select a system, curate a book, edit a view and export a chapter |
 | [Modeling](../modeling/index.md) | What each layer, extension and view kind lets you model |
 
 ## Typical workflow
@@ -42,7 +42,7 @@ from an empty folder to a design review with complete traceability.
 5. **Close the gaps.** `memo validate .` (and the Problems bar) report what the
    closure rules still expect.
 6. **Publish a review snapshot.** `memo-architect build` writes a static viewer;
-   **Sidebar › Model › Documents** produces the DHF documents.
+   **Sidebar › Views › Documents** produces the DHF documents.
 
 !!! tip "Already have requirements in Excel?"
     Jump to [Import Existing Data](importing-data.md): generate a CSV template

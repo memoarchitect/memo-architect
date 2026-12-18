@@ -42,10 +42,7 @@ pnpm architect --example gpca
 pnpm architect --example standard-sysml-diagrams
 ```
 
-In a standalone clone the ontology resolves from `node_modules`, so the example opens in
-a disposable copy and your edits are discarded on exit. In the `memo-meta` workspace the
-ontology is a linked checkout, so the same command edits the example in place — pass
-`--read-only` if you only want to look around.
+For GPCA, clone [the pump repository](https://github.com/memoarchitect/memo-gpca-example) beside your working directory or set `MEMO_EXAMPLES_ROOT` to its parent. Architect opens writable checkouts in place. It copies installed examples to a temporary directory. Pass `--read-only` to request a disposable copy of a local example.
 
 ## Work in any folder
 

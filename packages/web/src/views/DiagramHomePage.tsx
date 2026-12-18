@@ -1,3 +1,4 @@
+import { isStaticViewer } from '../config/feature-flags';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { MemoModelDTO } from '@engine/browser';
@@ -68,8 +69,9 @@ export function DiagramHomePage() {
         });
     }, [whole, scoped, system]);
     const subsystem = subsystems.find(s => s.id === params.get('subsystem'));
-    const systemId = system?.root ?? (system ? system.key : whole?.workspaceMembership?.workspaces.find(w => w.scope === 'system')?.root);
-    const scopeLabel = [system?.label, subsystem?.label].filter(Boolean).join(' / ') || 'Model';
+    const singleSystem = system ? undefined : whole?.workspaceMembership?.workspaces.find(w => w.scope === 'system');
+    const systemId = system?.root ?? (system ? system.key : singleSystem?.root);
+    const scopeLabel = [system?.label ?? singleSystem?.name, subsystem?.label].filter(Boolean).join(' / ') || 'Model';
     const libraries = useMemo(() => systemLibraries(systems, catalog.chapters, templates, whole), [systems, catalog, templates, whole]);
     const books = useMemo(() => booksForSystem(templates, systemId, subsystem?.id), [templates, systemId, subsystem]);
     const requestedBook = params.get('book');
@@ -171,7 +173,7 @@ export function DiagramHomePage() {
         {reading && <header className="book-toolbar">
             <button className="all-libraries" onClick={backToBooks}>‹ All books</button>
             <strong title={book.title}>{book.title}</strong>
-            {book.id && <button className="all-libraries" onClick={() => setEditing(book)}>Edit book</button>}
+            {!isStaticViewer() && book.id && <button className="all-libraries" onClick={() => setEditing(book)}>Edit book</button>}
             {!tiles && <button className="book-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Contents'}</button>}
             {!tiles && <button className="book-focus" aria-pressed={focus} title={focus ? 'Show navigation' : 'Focus on reading'}
                 aria-label="Focus on reading" onClick={() => setFocus(!focus)}>
@@ -249,7 +251,7 @@ export function DiagramHomePage() {
                         <Link className="book-edit" to={diagramUrl(section.diagramType, section.shortId ?? section.id)}
                             onClick={() => setReturn({ diagramId: section.id, label: 'Books', path: '/viewpoints?' + address(chapter.id, section.id) })}>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                                <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/></svg>Edit view
+                                <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/></svg>{isStaticViewer() ? 'Open view' : 'Edit view'}
                         </Link>
                     </div>
                     <div className="book-meta">{[section.shortId, viewNaming(section)?.fullName ?? section.diagramType].filter(Boolean).join(' · ')}</div>

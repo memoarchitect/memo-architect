@@ -155,7 +155,7 @@ for *reading* the dependency structure, traceability is for *establishing* it.
 
 ### Usage
 
-1. Open **Sidebar › Model › Traceability Matrix**. The panel on the left lists the
+1. Open **Sidebar › Views › Traceability Matrix**. The panel on the left lists the
    saved matrices under the system each one traces; those tied to no system are
    under **Whole model**. Select one to open it, or choose **New**; **New** on a
    system's heading starts a matrix for that system.

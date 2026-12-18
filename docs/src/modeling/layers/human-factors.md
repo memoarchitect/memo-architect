@@ -49,7 +49,7 @@ hazards a use error can cause.
   label each as a `UIElement` and accept it into the model. Each region links to
   its traceability.
 - A **usability engineering** view comes with the usability viewpoint, and
-  **Sidebar › Model › Documents** generates the usability engineering file.
+  **Sidebar › Views › Documents** generates the usability engineering file.
 
 ## Review checklist
 

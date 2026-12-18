@@ -9,6 +9,7 @@ import {
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { agentIndex, agentModelMarkdown, buildProjectSnapshot, serializeForInlineScript } from '../engine/index.js';
+import { sharedBookPages } from '../engine/server/dashboard-store.js';
 import { injectFeatureGrants, type FeatureGrants } from '../feature-grants.js';
 
 function architectPackageRoot(): string {
@@ -47,6 +48,7 @@ export async function architectBuildCommand(options: {
         model: snapshot.model,
         validation: snapshot.validation,
         completeness: snapshot.completeness,
+        dashboards: sharedBookPages(snapshot.projectRoot),
     });
     // Replacer function, not a replacement string: model text containing `$&`
     // or ``$` `` would otherwise be read as a substitution pattern and splice

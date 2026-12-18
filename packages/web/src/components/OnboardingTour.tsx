@@ -18,13 +18,13 @@ interface TourStep {
 const TOUR_STEPS: TourStep[] = [
     {
         title: 'Welcome to MEMO Architect',
-        description: 'MEMO is a model-based systems engineering tool for medical devices. You\'ll land on the Dashboard — it shows your model health and suggests the next action. Let\'s take a quick tour.',
+        description: 'Start in System Explorer to see how the system fits together. Choose Books to read its viewpoints and views.',
         target: 'center',
         position: 'center',
     },
     {
         title: 'Model Explorer',
-        description: 'Browse your model elements organized by architecture layer. Switch to Views tab to see diagrams grouped by viewpoint.',
+        description: 'Browse your model elements organized by architecture layer. Select an element to inspect its relationships and supporting views.',
         target: 'left panel',
         position: 'left',
     },
@@ -71,6 +71,7 @@ export function OnboardingTour() {
     const [stepIndex, setStepIndex] = useState(0);
 
     useEffect(() => {
+        if (window.__MEMO_DATA__) return;
         try {
             const completed = localStorage.getItem(TOUR_STORAGE_KEY);
             if (!completed) {

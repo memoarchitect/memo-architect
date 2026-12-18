@@ -528,8 +528,11 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             : resolve(webDistPath, 'index.html');
         // Only the SPA shell goes through the client's rewrite; every other
         // asset streams untouched.
-        if (transformClientHtml && extname(fullPath) === '.html') {
-            const html = transformClientHtml(readFileSync(fullPath, 'utf8'));
+        if (extname(fullPath) === '.html') {
+            // The live server uses path routing. Resolve relative bundle URLs from
+            // the server root even on a direct visit to a nested diagram route.
+            const shell = readFileSync(fullPath, 'utf8').replace('<head>', '<head><base href="/">');
+            const html = transformClientHtml ? transformClientHtml(shell) : shell;
             const body = Buffer.from(html, 'utf8');
             res.writeHead(200, { 'Content-Type': STATIC_MIME['.html'], 'Content-Length': body.byteLength });
             res.end(body);

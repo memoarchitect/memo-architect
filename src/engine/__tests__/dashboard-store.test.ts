@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
-    loadDashboards, saveDashboard, deleteDashboard, moveDashboard, dashboardTitle, ensureUserDashboardsIgnored,
+    sharedBookPages, loadDashboards, saveDashboard, deleteDashboard, moveDashboard, dashboardTitle, ensureUserDashboardsIgnored,
 } from '../server/dashboard-store.js';
 
 let root: string;
@@ -23,6 +23,18 @@ describe('dashboard persistence', () => {
         expect(saveDashboard(root, 'user', 'mine', '# Mine\n')).toBe(join('dashboards', 'user', 'mine.md'));
         expect(readFileSync(join(root, 'dashboards', 'team.md'), 'utf8')).toBe('# Team\n');
         expect(readFileSync(join(root, 'dashboards', 'user', 'mine.md'), 'utf8')).toBe('# Mine\n');
+    });
+
+    it('exports only shared books, viewpoint articles and model appendices', () => {
+        for (const id of ['viewpoint-book-pump', 'viewpoint-logical', 'model-glossary', 'model-references', 'scratch']) {
+            saveDashboard(root, 'shared', id, '# Shared');
+            saveDashboard(root, 'user', id, '# Private');
+        }
+        const pages = sharedBookPages(root);
+        expect(pages.every(page => page.scope === 'shared')).toBe(true);
+        expect(pages.map(page => page.id).sort()).toEqual([
+            'model-glossary', 'model-references', 'viewpoint-book-pump', 'viewpoint-logical',
+        ]);
     });
 
     it('explains the folders in dashboards/README.md, and never lists the README', () => {

@@ -95,7 +95,7 @@ part gpcaSoftware : SoftwareSystem {
   of runtime components and their ports.
 - **Sidebar › Views › UI Screens** maps screenshots to `UIElement`s: detect regions,
   label them and accept them into the model.
-- **Sidebar › Model › Documents** generates the IEC 62304 software documents from this
+- **Sidebar › Views › Documents** generates the IEC 62304 software documents from this
   layer.
 
 ## Review checklist

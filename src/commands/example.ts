@@ -33,7 +33,9 @@ function isBundledExample(examplesRoot: string, candidate: string): boolean {
 const EXTERNAL_EXAMPLES: Record<string, string> = {
     gpca: 'memo-gpca-example',
     'gpca-pump': 'memo-gpca-example',
-    'surgical-robotics': 'memo-surgical-robotics-example',
+    'surgical-robotics': 'memo-surgical-robotics-example/surgical-robotic-system',
+    'surgical-robotic-system': 'memo-surgical-robotics-example/surgical-robotic-system',
+    'robot-cell-family': 'memo-surgical-robotics-example/robot-cell-family',
 };
 
 /**
@@ -41,9 +43,9 @@ const EXTERNAL_EXAMPLES: Record<string, string> = {
  * MEMO_EXAMPLES_ROOT, beside the ontology checkout (the memo-meta layout), or
  * in or beside the current directory.
  */
-function resolveExternalExample(ontologyRoot: string, name: string): string | undefined {
-    const repo = EXTERNAL_EXAMPLES[name];
-    if (!repo) return undefined;
+export function resolveExternalExample(ontologyRoot: string, name: string): string | undefined {
+    if (!Object.hasOwn(EXTERNAL_EXAMPLES, name)) return undefined;
+    const [repo, folder = ''] = EXTERNAL_EXAMPLES[name].split('/');
     const roots = [
         process.env.MEMO_EXAMPLES_ROOT,
         dirname(realpathSync(ontologyRoot)),
@@ -51,8 +53,8 @@ function resolveExternalExample(ontologyRoot: string, name: string): string | un
         dirname(process.cwd()),
     ].filter((root): root is string => Boolean(root));
     const candidates = [
-        ...(process.cwd().split(sep).pop() === repo ? [process.cwd()] : []),
-        ...roots.map(root => resolve(root, repo)),
+        ...(process.cwd().split(sep).pop() === repo ? [resolve(process.cwd(), folder)] : []),
+        ...roots.map(root => resolve(root, repo, folder)),
     ];
     return candidates.find(dir => existsSync(resolve(dir, 'memo.package.yaml')));
 }
@@ -82,8 +84,8 @@ function resolveExampleDir(ontologyRoot: string, name: string): string {
     if (existsSync(direct)) return direct;
     const external = resolveExternalExample(ontologyRoot, name);
     if (external) return external;
-    if (EXTERNAL_EXAMPLES[name]) {
-        const repo = EXTERNAL_EXAMPLES[name];
+    if (Object.hasOwn(EXTERNAL_EXAMPLES, name)) {
+        const [repo] = EXTERNAL_EXAMPLES[name].split('/');
         throw new Error(
             `Example '${name}' lives in its own repository. Clone ` +
             `https://github.com/memoarchitect/${repo} beside this directory, or set ` +
@@ -114,7 +116,9 @@ function listManifestKeys(ontologyRoot: string, section: 'examples'): string[] {
 
 /** IDs accepted by `memo-architect --example`. */
 export function listArchitectExamples(): string[] {
-    return listManifestKeys(resolveOntologyRoot(), 'examples');
+    const root = resolveOntologyRoot();
+    const available = Object.keys(EXTERNAL_EXAMPLES).filter(name => resolveExternalExample(root, name));
+    return [...new Set([...listManifestKeys(root, 'examples'), ...available])];
 }
 
 /**

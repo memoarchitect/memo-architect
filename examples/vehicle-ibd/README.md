@@ -26,3 +26,7 @@ In the diagram:
   onto or past another port, it takes the nearest free place.
 - Connectors reroute with right-angled (Manhattan) routes whenever a part or
   port moves, and keep clear of the parts and ports they do not connect.
+
+## Read in Architect
+
+Open **Books → Vehicle Interconnection**. Use **Tiles** to find a viewpoint and **Book** to read its sections.

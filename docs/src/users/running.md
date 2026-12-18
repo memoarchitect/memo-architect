@@ -32,7 +32,7 @@ or a demonstration, open it read-only. It still reloads as the files change:
 memo-architect dev --read-only
 ```
 
-To read the model as a book rather than work in it, open it in the viewer, or
+Open **Books** inside Architect to read the books linked to the selected system. For the separate generated viewer, run the command below or
 let `memo-architect open` ask which of the three you want (see
 [Command Line Usage](cli-usage.md#choose-how-to-open-a-project)):
 
@@ -73,7 +73,9 @@ memo-architect build --output review-site
 Use a static build for a bounded review snapshot. Keep the source commit,
 resolved dependency lock, and build command with the review record.
 
-## Run the bundled example
+Static builds include system navigation, shared books, shared viewpoint articles and the model glossary and references. Review those files before distribution. Personal pages in `dashboards/user/` stay local. In a static book use **Open view** to inspect a diagram. Return to the live project to edit the selection or diagram and rebuild to distribute changes.
+
+## Run an example
 
 Where the example opens from depends on how the ontology resolves. An **installed
 package** under `node_modules` is copied to a disposable directory, so edits never touch
@@ -82,7 +84,7 @@ is printed on startup. Pass `--read-only` to force the disposable copy either wa
 
 ```bash
 memo-architect --example gpca
-memo-architect --example standard-sysml-diagrams
+memo-architect --example sysml-diagram-samples
 memo-architect --example gpca --read-only
 ```
 

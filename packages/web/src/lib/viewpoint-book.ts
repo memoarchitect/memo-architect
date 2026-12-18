@@ -133,10 +133,12 @@ export function chapterReading(chapter: BookChapter, article = '', packageArticl
 
 /** Only a saved chapter-to-view link contributes sections to a book. */
 export function linkedChapters(book: { chapters: string[]; sections?: Record<string, string[]> }, catalog: BookChapter[]) {
-    return catalog.flatMap(c => {
-        if (!book.chapters.includes(c.id)) return [];
-        const ids = new Set(book.sections?.[c.id]);
-        const sections = c.sections.filter(d => ids.has(d.id));
+    const byId = new Map(catalog.map(c => [c.id, c]));
+    return [...new Set(book.chapters)].flatMap(id => {
+        const c = byId.get(id);
+        if (!c) return [];
+        const views = new Map(c.sections.map(d => [d.id, d]));
+        const sections = [...new Set(book.sections?.[id])].flatMap(ref => views.get(ref) ?? []);
         return sections.length ? [{ ...c, sections }] : [];
     });
 }

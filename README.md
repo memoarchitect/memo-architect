@@ -75,6 +75,10 @@ installed (`pip install jupyterlab`); set `MEMO_JUPYTER_BIN` if `jupyter` is not
 The notebooks use the licensed Syside Python API and automatically locate the
 project's nearest `model/` or `src/` tree.
 
+## Explore and read
+
+Start in **System Explorer** to inspect one system. Open **Books** to choose a book linked to that system. **Tiles** presents the available viewpoints. **Book** opens a searchable reader with one section per selected view. See [reading, editing and exporting books](docs/src/users/viewpoints-diagrams.md).
+
 ## Opening a project
 
 From any MEMO project directory:

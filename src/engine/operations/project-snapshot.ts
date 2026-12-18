@@ -2,13 +2,14 @@ import { resolve } from 'node:path';
 import {
     computeCompleteness, deriveModelViews, findConfigFile, persistIdentities, validateModel, dtoToModel, modelToDTO,
     loadAndResolveConfig, defaultRegistry, resolveToolchain, mergeDiagnostics, runLowering, runValidator,
-    loadProjectModel, validateProject, computeWorkspaceMembership, workspaceMembershipToDTO,
+    apiProjectSourcePackages, loadProjectModel, validateProject, computeWorkspaceMembership, workspaceMembershipToDTO,
 } from '@memoarchitect/tools';
 import type {
     BuilderRegistries, MEMOConfig, MemoModel, MemoModelDTO, KindRegistry, CompletenessReport, ValidationResult,
     Diagnostic, ProviderRegistry,
 } from '@memoarchitect/tools';
-import { findProjectRoot, loadProjectSettings } from '../index.js';
+import { computeSystemHomes, homesToDTO, systemHomeSettings, type HomePackage, type SystemHomeSettings } from '../model/system-home.js';
+import { findProjectRoot, loadProjectSettings, readPackageManifest } from '../index.js';
 
 
 export interface ProjectSnapshot {
@@ -73,7 +74,10 @@ export function viewerModel(semanticModel: MemoModel, kindRegistry?: KindRegistr
  * `select: diagram` block, a `{{diagram:…}}` directive and an interfaces section all read it; without the derived
  * views every diagram reference is reported missing.
  */
-export function documentModelView(semanticModel: MemoModel, registries?: BuilderRegistries): MemoModelDTO {
+export function documentModelView(semanticModel: MemoModel, registries?: BuilderRegistries,
+    settings: SystemHomeSettings & { packages?: readonly HomePackage[] } = {}): MemoModelDTO {
+    const membership = registries?.kindRegistry && registries.relationshipRegistry
+        ? computeWorkspaceMembership(semanticModel, registries) : undefined;
     const derived = deriveModelViews(semanticModel, registries?.kindRegistry);
     return modelToDTO(semanticModel, {
         viewpoints: [...derived.viewpoints],
@@ -82,9 +86,10 @@ export function documentModelView(semanticModel: MemoModel, registries?: Builder
             relationships: registries.relationshipRegistry?.toDefinitionDTOs() ?? [],
             kinds: registries.kindRegistry?.toDefinitionDTOs() ?? [],
         } : undefined,
-        workspaceMembership: registries?.kindRegistry && registries.relationshipRegistry
-            ? workspaceMembershipToDTO(computeWorkspaceMembership(semanticModel, registries), semanticModel)
-            : undefined,
+        workspaceMembership: membership ? {
+            ...workspaceMembershipToDTO(membership, semanticModel),
+            ...homesToDTO(computeSystemHomes(semanticModel, membership, { ...settings, kinds: registries?.kindRegistry })),
+        } : undefined,
     });
 }
 
@@ -101,12 +106,15 @@ async function snapshotValidation(
     model: MemoModel,
     registries: BuilderRegistries | undefined,
     registry: ProviderRegistry,
-): Promise<ValidationResult> {
+): Promise<{ validation: ValidationResult; packages?: HomePackage[] }> {
     try {
         const project = await loadProjectModel({ projectRoot, config, registry });
-        return (await validateProject(projectRoot, { ...project, model, registries: registries ?? project.registries })).validation;
+        const validation = (await validateProject(projectRoot, { ...project, model, registries: registries ?? project.registries })).validation;
+        const packages = apiProjectSourcePackages(project.api, projectRoot).packages.map(({ qualifiedName }) =>
+            ({ qualifiedName, publicImports: project.resolution?.publicImports.get(qualifiedName) }));
+        return { validation, packages };
     } catch {
-        return validateModel(model, [], registries?.kindRegistry, undefined, undefined, undefined, undefined, registries?.relationshipRegistry);
+        return { validation: validateModel(model, [], registries?.kindRegistry, undefined, undefined, undefined, undefined, registries?.relationshipRegistry) };
     }
 }
 
@@ -162,10 +170,12 @@ export async function buildProjectSnapshot(
     ontologyRegistries = loweringRun.registries ?? ontologyRegistries;
 
     const semanticModel = dtoToModel(loweringRun.ir.model);
-    const validation = await snapshotValidation(cwd, config, semanticModel, ontologyRegistries, registry);
+    const { validation, packages } = await snapshotValidation(cwd, config, semanticModel, ontologyRegistries, registry);
     const completeness = computeCompleteness(semanticModel, validation);
 
-    const model = viewerModel(semanticModel, ontologyRegistries?.kindRegistry);
+    const model = documentModelView(semanticModel, ontologyRegistries, {
+        ...systemHomeSettings(readPackageManifest(cwd).manifest.raw), packages,
+    });
 
     // "Built" means lowering produced a model without ingest failures. A
     // revision that lowered cleanly becomes the new last good picture; one that

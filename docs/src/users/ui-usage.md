@@ -9,28 +9,29 @@ answers it.
 
 | Area | Where | Use it for |
 |---|---|---|
-| **Sidebar** | Left edge; **☰** shows or hides it | Home and the method map; the method's layers grouped as Architecture and Assurance, with the open layer's pages under it; the extensions the model uses; then Views, Model, Advanced and Settings. Click a group heading to fold it; right-click a layer to hide it. Both are kept for you only, in `memo.user.yaml` |
-| **Explorer** | Left side of Model, Viewpoints, Use Cases and Documents pages | Find elements by kind, package or name; pick a view |
+| **Tool switcher** | Right end of the top bar | Open System Explorer, Model Explorer, Books or another tool |
+| **Navigation** | Left edge | Use **☰** to toggle the panel |
+| **Books** | Contents panel in a book | Search chapters and sections or switch to Tiles |
 | **Main view** | Centre | Read the selected diagram, table, matrix or document |
 | **Properties** | Right side, when something is selected | Attributes, relationships, the views an element appears in |
 | **Problems bar** | Bottom | Validation and consistency findings |
-| **Top bar** | Top | Role, compiler, search (command palette), workspace |
+| **Top bar** | Top | Search, project status, branch and active tool |
 
 See the [Feature Tour](features.md) for every page in the navigation.
 
 ## A five-minute review
 
-Use the bundled GPCA model (`memo-architect --example gpca`) and follow one
+Use the GPCA reference model (`memo-architect --example gpca`) and follow one
 patient-bolus concern.
 
-1. Open **Sidebar › Assurance › All assurance elements**, filter to `Need`, and select
+1. Open **Model Explorer › Assurance**, filter to `Need`, and select
    `needSafeTherapy`.
 2. Read its relationships in the Properties panel: what derives from it, and
    what it is validated by.
-3. Open **Sidebar › Views › Viewpoints** and choose a requirements or functional
+3. Open **Books → GPCA Safety and Verification** and choose a requirements
    view to see the design response.
 4. Switch to the risk viewpoint to find the related hazard and its controls.
-5. Open **Sidebar › Model › Traceability Matrix**, choose the quick trace
+5. Open **Sidebar › Views › Traceability Matrix**, choose the quick trace
    *Requirement → Test case*, and filter to **Missing** to see what has no
    verification yet.
 
@@ -89,13 +90,11 @@ vocabulary, read the [Modeling](../modeling/index.md) section.
 - **Documents** and **AI assistant** — document export and LLM provider
   settings.
 
-The **Compiler** control in the top bar sets the project's compiler, and
-separately your own default ("just for me").
+See [Command Line Usage](cli-usage.md) for compiler selection.
 
 ## Optional assistance
 
-Where a provider is configured, **Sidebar › Model ›
-AI Tools** can answer questions about the model and draft SysML. The assistant
+Where a provider is configured, **AI Tools** can answer questions about the model and draft SysML. The assistant
 cannot write to the model on its own: suggested edits are staged as proposals
 and written only when you approve them. Review generated text as carefully as
 any other engineering input; assistance does not approve a requirement, a risk

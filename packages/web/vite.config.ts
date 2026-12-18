@@ -26,6 +26,8 @@ function layoutCodeStamp(): string {
 }
 
 export default defineConfig({
+    // Exported sites can be mounted under a project subdirectory.
+    base: './',
     root: fileURLToPath(new URL('.', import.meta.url)),
     plugins: [react()],
     // Identifies the layout code to the layout answers kept in the browser (`diagram/layout-answers.ts`): code that

@@ -46,25 +46,13 @@ views are part of the SysML model, while a dashboard is prose that *cites*
 views by id. A dashboard can therefore draw on any number of viewpoints, and
 never affects what the model means.
 
-## The home dashboard
+## Books and dashboards
 
-The landing page is the dashboard with id `home`. Until someone customizes it,
-MEMO Architect shows its built-in page. **Customize** copies that page into a
-file you can edit — only-me by default, or shared for the whole team.
-**Reset to built-in** deletes the file.
-
-The built-in page opens with the model's name and its four numbers, then these sections: **Project
-notes**, **Model health** (layer coverage and the method's next step), **Jump back in** (what you
-opened last, or starred), **Viewpoints** (one section per viewpoint category, such as global and feature
-viewpoints, in the category's `order`; viewpoints in no category go under **Other viewpoints**), **Feature dashboards** (Architect's own pages built from the
-model, such as the traceability matrix and design review) and **Custom dashboards**. **Arrange** hides sections and puts them in
-another order for you alone; once the Home is customized into a file, change its markdown instead.
+Use a dashboard to combine live views with commentary. Use [Books](viewpoints-diagrams.md) to select the sections a reader should see under each viewpoint. A chapter can draw its introduction from a viewpoint dashboard. Adding a diagram to dashboard prose does not change the book's section list.
 
 ## Viewpoint dashboards
 
-Every viewpoint has a dashboard, listed first under the viewpoint in the
-**Viewpoints** tree and on the **Dashboards** page. Until someone writes one,
-Architect generates it from the model:
+Open **Dashboards** to find the page for a viewpoint. Until someone writes one, Architect generates it from the model:
 
 - the viewpoint's description;
 - a **Stakeholders and concerns** table — filled from the viewpoint's
