@@ -7,13 +7,13 @@ import { buildViewpointFilter, computeDiagramScene } from '../renderers/maxgraph
 
 describe('buildScene', () => {
     // The scene is projected from a compiled model, so it needs a stage 1 compiler.
-    it.runIf(process.env.OPENSYSML_BINARY || process.env.MEMO_SYSIDE_PYTHON)('lowers FulfillOrder and projects its real action-flow scene', async () => {
+    it('lowers FulfillOrder and projects its real action-flow scene', async () => {
         const ontologyRoot = dirname(createRequire(import.meta.url).resolve('@memoarchitect/ontology/package.json'));
         // The single copy of the activity fixture, in the sample project's
         // model alongside the rest of its SysML.
         const project = await loadProjectModel({
             projectRoot: resolve(ontologyRoot, 'examples/sysml-diagram-samples'),
-            config: { modelName: 'FulfillOrder', toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER ?? (process.env.MEMO_SYSIDE_PYTHON ? 'syside' : 'opensysml') } } as never,
+            config: { modelName: 'FulfillOrder', toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER } } as never,
             cache: false,
         });
         const model = modelToDTO(project.model);

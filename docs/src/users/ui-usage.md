@@ -19,6 +19,16 @@ answers it.
 
 See the [Feature Tour](features.md) for every page in the navigation.
 
+## Read a system book
+
+Open **Books**, choose the system of systems, a system or a subsystem, then
+choose a linked book. **Tiles** lets you scan its viewpoints. **Book** opens
+the contents and write-ups. Each viewpoint is a chapter and each view is a
+section. Select **Edit view** to work on the diagram.
+
+If a book is missing, check its system ID in `dashboards/`. A view that
+mentions another system does not attach the book to that system.
+
 ## A five-minute review
 
 Use the GPCA reference model (`memo-architect --example gpca`) and follow one

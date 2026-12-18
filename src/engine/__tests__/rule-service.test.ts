@@ -3,15 +3,13 @@
 // What the dev server does for the rule editor: a condition from a form becomes
 // the rule expression; a preview says what the rule would flag; a write goes
 // through the compiler and refuses a file that changed. The conditions always
-// run; the service runs against a real compile when a compiler is configured
-// (`MEMO_SYSIDE_PYTHON`; `OPENSYSML_BINARY`, and `MEMO_OPENSYSML_CLIENT` only to override the pinned client).
+// run; the service runs against a real compile.
 // (plans/memo-rules-domain-trace-and-editor.md)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { openSysMLFlags, openSysMLUnderTest } from '@memoarchitect/tools/testing';
 import { describe, expect, it } from 'vitest';
 import { discoverProjectSources, compileResolvedProject, collectApiConstraints, readClauseFacts } from '../index.js';
 import { createRule, previewRule, revisionOf, type RuleFormRequest, type RuleServiceContext } from '../server/rule-service.js';
@@ -36,8 +34,6 @@ describe('conditionExpression', () => {
 
 import { EXAMPLES } from '@memoarchitect/tools/testing';
 const example = join(EXAMPLES, 'temperature-alarm');
-const python = process.env.MEMO_SYSIDE_PYTHON;
-const opensysml = openSysMLUnderTest;
 const FILE = 'model/catalog/temperature_alarm.sysml';
 
 function service(name: string, toolchain: Record<string, unknown>): void {
@@ -97,5 +93,4 @@ function service(name: string, toolchain: Record<string, unknown>): void {
     });
 }
 
-if (python && existsSync(example)) service('SysIDE', { compiler: 'syside', syside: { python } });
-if (opensysml && existsSync(example)) service('OpenSysML', { compiler: 'opensysml', opensysml });
+service(process.env.MEMO_TOOLCHAIN_COMPILER!, { compiler: process.env.MEMO_TOOLCHAIN_COMPILER });

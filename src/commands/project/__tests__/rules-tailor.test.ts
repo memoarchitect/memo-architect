@@ -2,8 +2,7 @@
 //
 // `memo-architect rules tailor` writes one policy that reaches every rule
 // enforcing a clause of the standard; `rules tailoring` records it as one
-// decision; `memo validate --rules` still lists every rule, switched off. With
-// a compiler configured (`MEMO_SYSIDE_PYTHON`; `OPENSYSML_BINARY`).
+// decision; `memo validate --rules` still lists every rule, switched off.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { execFileSync } from 'node:child_process';
@@ -12,11 +11,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ARCHITECT_BIN, clisBuilt, MEMO_BIN } from './helpers/cli.js';
-import { EXAMPLES, openSysMLFlags, openSysMLUnderTest } from '@memoarchitect/tools/testing';
+import { EXAMPLES } from '@memoarchitect/tools/testing';
 
 const example = join(EXAMPLES, 'temperature-alarm');
-const python = process.env.MEMO_SYSIDE_PYTHON;
-const opensysml = openSysMLUnderTest;
 
 function run(root: string, args: string[], flags: string[]): string {
     try {
@@ -61,11 +58,6 @@ function tailorStandard(name: string, flags: string[]): void {
     });
 }
 
-const sysmlToolkit = process.env.MEMO_TEST_COMPILER === 'sysml-toolkit' || Boolean(process.env.MEMO_SYSML_TOOLKIT_WASM);
-if (clisBuilt && python && existsSync(example)) tailorStandard('SysIDE', ['--toolchain.compiler=syside', `--toolchain.syside.python=${python}`]);
-if (clisBuilt && opensysml && existsSync(example)) {
-    tailorStandard('OpenSysML', openSysMLFlags(opensysml));
-}
-if (clisBuilt && !python && !opensysml && sysmlToolkit && existsSync(example)) {
-    tailorStandard('sysml-toolkit', ['--toolchain.compiler=sysml-toolkit']);
+if (clisBuilt && existsSync(example)) {
+    tailorStandard(process.env.MEMO_TOOLCHAIN_COMPILER!, [`--toolchain.compiler=${process.env.MEMO_TOOLCHAIN_COMPILER}`]);
 }

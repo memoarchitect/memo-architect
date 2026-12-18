@@ -17,6 +17,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  MEMO_TEST_COMPILER: sysml-toolkit
+  MEMO_TOOLCHAIN_COMPILER: sysml-toolkit
+  MEMO_VALIDATOR: sysml-toolkit
   SYSML_TOOLKIT_VERSION: 0.13.1
 
 jobs:
@@ -51,9 +54,6 @@ jobs:
       - name: Run web tests
         run: pnpm run test:web
       - name: Run CLI tests with sysml-toolkit
-        env:
-          MEMO_TEST_COMPILER: sysml-toolkit
-          MEMO_TOOLCHAIN_COMPILER: sysml-toolkit
         run: |
           git config --global init.defaultBranch main
           pnpm run test:cli

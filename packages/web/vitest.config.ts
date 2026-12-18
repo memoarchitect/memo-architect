@@ -1,3 +1,4 @@
+import { RECOMMENDED_COMPILER } from '@memoarchitect/tools';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { searchForWorkspaceRoot } from 'vite';
@@ -26,6 +27,9 @@ export default defineConfig({
     },
     test: {
         exclude: ['dist/**', 'node_modules/**'],
+        env: {
+            MEMO_TOOLCHAIN_COMPILER: process.env.MEMO_TEST_COMPILER ?? process.env.MEMO_TOOLCHAIN_COMPILER ?? RECOMMENDED_COMPILER,
+        },
         projects: [
             {
                 extends: true,
