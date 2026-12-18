@@ -17,6 +17,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { useGuideEvaluation } from '../lib/use-guide';
+import { layerZooms } from '../lib/layer-read-view';
 import { currentStep, layerOfAddress, diagramTypeFor, elementsOfKinds, kindsOfLayer, layerRulePlacement, layerViews, scopePath, scopeTree, stepsOfLayer, type GuideLayer } from '../lib/pathways';
 import type { FixDestination } from './OpenItemFix';
 import { words, type GuideStepStatus } from '../lib/guide-view';
@@ -85,7 +86,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
     useSidePanel(steps.length > 0 && railOpen);
     // What a layer placing by allocation starts from: the layers read as nesting, each with its kinds.
     const nestingLayers = useMemo(() => guide ? guide.layers.filter(candidate => candidate.workbench === 'architecture' && !candidate.placedBy?.length)
-        .map(candidate => ({ label: candidate.label, treeKinds: candidate.treeKinds, kinds: kindsOfLayer(guide, candidate) })) : [], [guide]);
+        .map(candidate => ({ name: candidate.name, label: candidate.label, treeKinds: candidate.treeKinds, kinds: kindsOfLayer(guide, candidate) })) : [], [guide]);
     const step = currentStep(steps, lastStep);
     const options = useMemo(() => workspaceOptions(model?.workspaceMembership), [model?.workspaceMembership]);
     const chosen = options.find(candidate => candidate.root === workspace);
@@ -276,6 +277,33 @@ export function GuidedLayer({ layer }: { layer: string }) {
         setActiveView(view);
         navigate(scope ? `${path}&workspace=${encodeURIComponent(savedRef(model, scope))}` : path);
     };
+    // An element opened on a layer's read view, selected, in a system that holds it. It rides in the address as the
+    // page's artifact, as on the other layers' pages, and the read view selects it and opens the tree that draws it.
+    const openOnReadView = (layerName: string, elementId: string) => {
+        if (!model) return;
+        useModelStore.getState().inspectElement(null);
+        let scope = workspace;
+        const memberships = functionalScopes(model).roots.get(elementId) ?? new Set(model.workspaceMembership?.membership[elementId]);
+        if (!scope || (memberships.size && !memberships.has(scope))) scope = memberships.values().next().value ?? scope;
+        if (scope !== workspace) setWorkspace(scope);
+        const view = { type: 'pathway' as const, layer: layerName, artifactId: elementId };
+        setActiveView(view);
+        navigate(scope ? `${viewToPath(view)}&workspace=${encodeURIComponent(savedRef(model, scope))}` : viewToPath(view)!);
+    };
+    // What a cross-layer tag counts, opened where it is modelled: a read view, the Functional pages, or its own page.
+    const goToCounterpart = (elementId: string) => {
+        if (!guide || !model) return;
+        const element = model.elements[elementId];
+        const registry = indexKinds(model.registries?.kinds ?? []);
+        const holds = (candidate: GuideLayer) => !!element && kindsOfLayer(guide, candidate).some(kind => kindConformsTo(element.kind, kind, registry));
+        const target = guide.layers.find(candidate => candidate.name !== layer && holds(candidate));
+        if (target?.workbench === 'functional') { goToFunctional(elementId); return; }
+        if (target?.workbench === 'architecture') { openOnReadView(target.name, elementId); return; }
+        openElement(elementId);
+    };
+    // The trees the chosen system has on the layers that nest: what the Context page zooms into.
+    const zooms = useMemo(() => contextWorkbench && model && boundaryId ? layerZooms(model, nestingLayers, boundaryId) : [],
+        [contextWorkbench, model, boundaryId, nestingLayers]);
     const goToLogical = (id: string) => goToStructuralArtifact('layerLogical', id);
     const goToImplementation = (id: string) => goToStructuralArtifact('layerImplementation', id);
     const goToDeployment = (id: string) => goToStructuralArtifact('layerRealization', id);
@@ -343,6 +371,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 diagram={contextDiagram} diagramSubject={contextView?.distance ? contextView.subject : undefined}
                 diagramHref={contextDiagram ? `${diagramUrl(contextDiagram.diagramType ?? 'context', contextDiagram.id)}${workspace ? `?workspace=${encodeURIComponent(savedRef(model, workspace))}` : ''}` : undefined}
                 onOperational={operationalLayer ? goToOperational : undefined}
+                zooms={zooms.map(zoom => ({ label: zoom.label, parts: zoom.parts, onOpen: () => openOnReadView(zoom.layer, zoom.elementId) }))}
                 onView={!contextDiagram && canWrite && boundaryId && row.viewpoints[0] && !creating ? () => void newView(row.viewpoints[0]) : undefined}
                 canvas={contextDiagram ? <Suspense fallback={<p role="status">Opening context diagram…</p>}>
                     <DiagramCanvas key={contextDiagram.id} />
@@ -358,7 +387,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
             } : undefined} /> : row.workbench === 'functional' ? <FunctionalWorkbench key={operationalKey} model={model} row={row} workspace={workspace} canWrite={canWrite}
             page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); } : undefined} /> : readView ? (chosen
             ? <LayerReadView key={chosen.root} model={model} layer={row} kinds={kindsOfLayer(guide, row)} nestingLayers={nestingLayers} workspace={chosen.root} systemName={chosen.name}
-                canWrite={canWrite} onEdit={() => onPage('edit')} placement={rulePlacement} onGo={goToFix} />
+                canWrite={canWrite} onEdit={() => onPage('edit')} placement={rulePlacement} onGo={goToFix} onOpenElsewhere={goToCounterpart} requested={requestedArtifact} />
             : <p style={{ padding: 20 }}>Choose a system to read its {row.label.toLowerCase()} architecture.</p>) : <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
             {steps.length > 0 && railOpen && <aside aria-label="Layer guidance" data-testid="guide-rail" style={{ ...panel, width: 270, borderRight: `1px solid ${COLOR.border}` }}>
                 <h1 style={{ fontSize: 20, margin: '0 0 8px' }}>{row.label}</h1><p style={{ fontSize: FONT.sm, color: COLOR.muted }}>{row.purpose}</p>

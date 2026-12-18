@@ -8,7 +8,7 @@ import { COLOR } from '../styles/tokens';
 import { authoredBoundaryContext } from '../lib/context-boundary';
 import { DiagramEmbedContext, type DiagramEmbed } from '../diagram/diagram-embed-context';
 import { ControlIcon } from '../components/TraceControls';
-import { GuidedContextSetup } from './GuidedContextSetup';
+import { GuidedContextSetup, type ContextZoom } from './GuidedContextSetup';
 import './pathway-workbench.css';
 
 const kinds = [
@@ -20,7 +20,7 @@ const kinds = [
 ] as const;
 const boundary = { border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: 16, background: 'white' };
 
-export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, canWrite, guided, diagram, diagramSubject, diagramHref, onView, onOperational, canvas }: {
+export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, canWrite, guided, diagram, diagramSubject, diagramHref, onView, onOperational, canvas, zooms }: {
     model: MemoModelDTO;
     workspace: string | null;
     boundaryId?: string;
@@ -32,6 +32,8 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
     diagramHref?: string;
     onView?: () => void;
     canvas?: ReactNode;
+    /** The system's trees on the layers that nest, each opening its read view: zooming into the system. */
+    zooms?: readonly ContextZoom[];
     onOperational?: (level: 'clinical' | 'operational', artifactId?: string, createCase?: boolean) => void;
 }) {
     const [adding, setAdding] = useState(false);
@@ -87,7 +89,7 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
             </div>
         </header>}
         {showSetup && <GuidedContextSetup key={system.id} model={model} system={system} canWrite={canWrite}
-            diagram={diagram} diagramSubject={diagramSubject} diagramHref={diagramHref} onCreateDiagram={onView}
+            diagram={diagram} diagramSubject={diagramSubject} diagramHref={diagramHref} onCreateDiagram={onView} zooms={zooms}
             onClinical={onOperational && (() => onOperational('clinical'))}
             onSystemGoals={onOperational && (() => onOperational('operational'))} />}
         {!showSetup && diagram && system && <section className="pathway-context-diagram" aria-label="Context diagram">

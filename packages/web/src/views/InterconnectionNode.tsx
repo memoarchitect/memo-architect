@@ -21,6 +21,7 @@ import { isPersonKind, PersonGlyph } from './PersonGlyph';
 import { setConnectorHover, useConnectorHoverActive, useEndpointHighlighted } from './connector-hover';
 import { BaseHandle } from '../components/base-handle';
 import { useModelStore } from '../store/model-store';
+import { useDiagramEmbed } from '../diagram/diagram-embed-context';
 import { labelTextOverrides, usePortLabelStyle, VERTICAL_TEXT } from './label-style';
 import { CHANGE_MARKS, type DiagramBadge, type PortInfo, type PortSide } from './templates/interconnection-view';
 import {
@@ -86,14 +87,23 @@ export interface InterconnectionNodeData extends Record<string, unknown> {
 export { CHANGE_COLOR, CHANGE_MARKS, changeMarkLegend } from './templates/interconnection-view';
 
 /** The counts a read view puts on a box, stacked at the header's end so the name keeps its width. */
-function NodeBadges({ badges, color }: { badges: readonly DiagramBadge[]; color: string }) {
+function NodeBadges({ badges, color, elementId }: { badges: readonly DiagramBadge[]; color: string; elementId: string }) {
+    // A tag that names what it counts opens it where it is modelled, when the page offers that.
+    const onBadge = useDiagramEmbed()?.onBadge;
     return <span data-ibd-badges style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2, flex: '0 0 auto' }}>
-        {badges.map(badge => <span key={badge.text} title={badge.title} data-badge-tone={badge.tone} style={{
-            fontSize: 9, lineHeight: '12px', fontWeight: 650, padding: '0 5px', borderRadius: 6, whiteSpace: 'nowrap',
-            ...(badge.tone
-                ? { color: CHANGE_MARKS[badge.tone].color, background: CHANGE_MARKS[badge.tone].background, border: `1px solid ${CHANGE_MARKS[badge.tone].color}` }
-                : { color, background: '#F1F5F9', border: '1px solid #E2E8F0' }),
-        }}>{badge.text}</span>)}
+        {badges.map(badge => {
+            const style = {
+                fontSize: 9, lineHeight: '12px', fontWeight: 650, padding: '0 5px', borderRadius: 6, whiteSpace: 'nowrap' as const,
+                ...(badge.tone
+                    ? { color: CHANGE_MARKS[badge.tone].color, background: CHANGE_MARKS[badge.tone].background, border: `1px solid ${CHANGE_MARKS[badge.tone].color}` }
+                    : { color, background: '#F1F5F9', border: '1px solid #E2E8F0' }),
+            };
+            return onBadge && badge.targets?.length
+                ? <button type="button" key={badge.text} className="nodrag nopan" title={`${badge.title ?? badge.text}. Open where it is modelled.`}
+                    data-badge-tone={badge.tone} style={{ ...style, cursor: 'pointer', fontFamily: 'inherit' }}
+                    onClick={event => { event.stopPropagation(); onBadge(elementId, badge); }}>{badge.text}</button>
+                : <span key={badge.text} title={badge.title} data-badge-tone={badge.tone} style={style}>{badge.text}</span>;
+        })}
     </span>;
 }
 
@@ -734,7 +744,7 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                 }}>
                     <span style={{ padding: '2px 6px', borderRadius: 4, background: renderer.frameBadgeBackground(color), color: '#FFFFFF', fontSize: 9, fontWeight: 800, letterSpacing: '0.08em' }}>IBD</span>
                     <ElementHeading name={label} kind={kind} color={color} frame style={headingStyle} />
-                    {badges?.length ? <NodeBadges badges={badges} color={color} /> : null}
+                    {badges?.length ? <NodeBadges badges={badges} color={color} elementId={id} /> : null}
                     {/* The frame is already the diagram's root, so it offers no
                         drill-in — descending into it would change nothing. */}
                     {hasChildren && onToggleCollapse && (
@@ -760,7 +770,7 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                         }} />
                     )}
                     <ElementHeading name={label} kind={kind} color={color} singleLine={showsParts} style={headingStyle} />
-                    {badges?.length ? <NodeBadges badges={badges} color={color} /> : null}
+                    {badges?.length ? <NodeBadges badges={badges} color={color} elementId={id} /> : null}
                     {/* The drill button is the template's decision: it sets onDrillIn only for a part that opens a level. Both controls sit on a part that owns parts, folded or
                         not: a collapsed part is still worth descending into. */}
                     {onDrillIn && (

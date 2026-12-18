@@ -901,7 +901,14 @@ export interface InterconnectionOptions {
 /** What a box is marked with against a baseline: a status, not an element type, so it keeps its own colours. */
 export type ChangeMark = 'added' | 'changed' | 'affected' | 'holds';
 
-export interface DiagramBadge { text: string; title?: string; /** A mark against a baseline, drawn in that mark's colour (`CHANGE_MARKS`). */ tone?: ChangeMark }
+export interface DiagramBadge {
+    text: string;
+    title?: string;
+    /** A mark against a baseline, drawn in that mark's colour (`CHANGE_MARKS`). */
+    tone?: ChangeMark;
+    /** The elements the tag counts, by id: set, a page can open them where they are modelled. */
+    targets?: readonly string[];
+}
 
 /** The colour a change against a baseline is marked in, on lines. */
 export const CHANGE_COLOR = '#B45309';
