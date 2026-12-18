@@ -7,6 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
+import { Glyph, GLYPHS } from './ui/Cards';
 import './tools-app-launcher.css';
 
 interface AppTile {
@@ -76,17 +77,10 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         },
         {
             id: 'viewpoints',
-            label: 'Viewpoints',
+            label: 'Books',
             path: '/viewpoints',
             color: '#0284C7',
-            icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                </svg>
-            ),
+            icon: <Glyph path={GLYPHS.book} />,
             onLaunch: () => {
                 setActiveMode('diagram');
                 setExplorerTab('views');

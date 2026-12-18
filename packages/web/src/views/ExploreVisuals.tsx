@@ -5,6 +5,8 @@
 // Deployment, Function, Operational, and External Systems.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { ReactNode } from 'react';
+import { loadSavedImage } from '../lib/explore-images';
 import type { ExploreTier } from '../lib/hierarchy-explore';
 
 /** Modern, unmistakable isometric/engineering illustration for each tier. */
@@ -246,4 +248,20 @@ export function TierCardIcon({ tier }: { tier: ExploreTier }) {
                 </svg>
             );
     }
+}
+
+
+export function posterImage(id: string, targetId: string) {
+    return loadSavedImage(id) ?? (targetId !== id ? loadSavedImage(targetId) : null);
+}
+
+/** Shared poster art for System Explorer and the book library. */
+export function ExplorePosterStage({ image, name, tier, children }: {
+    image: string | null; name: string; tier: ExploreTier; children?: ReactNode;
+}) {
+    return <div className="se-poster-stage">
+        {image ? <img src={image} alt={name} className="se-poster-img" />
+            : <div className="se-poster-illus" aria-hidden="true"><TierHeroSchematic tier={tier} /></div>}
+        {children}
+    </div>;
 }

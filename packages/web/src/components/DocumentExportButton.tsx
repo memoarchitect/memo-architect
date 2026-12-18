@@ -3,13 +3,14 @@
 // The one Export menu a document has, wherever it is shown: the Documents workbench and the Interfaces page. Word,
 // PDF (the print dialog), HTML and the markdown source, each drawn from the model as it is now.
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { MemoModelDTO } from '@engine/browser';
 import type { DhfDoc, DhfSettings } from '../store/model-store';
 import { exportDocumentWord, exportDocumentPdf, exportDocumentHtml, exportDocumentMarkdown } from '../dhf/document-export';
 import { alertDialog } from './AppDialogs';
 
-export function DocumentExportButton({ doc, model, settings }: {
+export function DocumentExportButton({ doc, model, settings, options }: {
+    options?: ReactNode;
     doc: DhfDoc;
     model: MemoModelDTO | null;
     settings: DhfSettings;
@@ -60,6 +61,7 @@ export function DocumentExportButton({ doc, model, settings }: {
                         background: '#fff', borderRadius: '8px', border: '1px solid #E5E7EB',
                         boxShadow: '0 8px 24px rgba(0,0,0,0.12)', padding: '4px 0', minWidth: '200px',
                     }}>
+                        {options && <div style={{ padding: 8 }}>{options}</div>}
                         {items.map(item => (
                             <button key={item.label}
                                 onClick={() => { setOpen(false); item.run(); }}

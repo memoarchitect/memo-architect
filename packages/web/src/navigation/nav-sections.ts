@@ -125,7 +125,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'domain-assurance', label: 'Assurance', icon: '⚖', section: 'model', target: { mode: 'catalog', domain: 'assurance' } },
     { id: 'model-diff', label: 'Model Diff', icon: '⇄', section: 'model', target: { view: { type: 'model-diff' } }, feature: 'model-tools' },
 
-    { id: 'diagram', label: 'Viewpoints', icon: '⊟', section: 'views', target: { mode: 'diagram' } },
+    { id: 'diagram', label: 'Books', icon: '⊟', section: 'views', target: { mode: 'diagram' } },
     { id: 'scenario', label: 'Use Cases', icon: '▶', section: 'views', target: { mode: 'scenario' } },
     { id: 'ui-screens', label: 'UI Screens', icon: '▣', section: 'views', target: { mode: 'ui-screens' } },
     { id: 'interfaces', label: 'Interfaces', icon: '⇌', section: 'views', target: { view: { type: 'interfaces' } } },

@@ -1,3 +1,6 @@
+import { bookLink } from '../lib/book-document';
+import { listsBySystem } from '../lib/system-sections';
+import { viewWriteup } from '../lib/viewpoint-book';
 // ─── MEMO Explore — Symmetric Recursive Architecture Explorer ──────────────────
 //
 // Starting point for MEMO Explore (/, /explore, /explore?node=<id>).
@@ -16,14 +19,16 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import type { MemoElement, MemoModelDTO, ViewpointDTO } from '@engine/browser';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import type { DiagramDTO, MemoElement, MemoModelDTO, ViewpointDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { saveDashboard } from '../store/ws-client';
 import { renderDashboardHtml } from '../dhf/document-renderer';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { LiveDiagramEmbed } from '../components/memo-markdown/LiveDiagramEmbed';
+import { DisclosureButton } from '../components/ui/DisclosureButton';
+import { ProjectImagePicker } from './ProjectImagePicker';
 import { loadSavedImage, resolveElementImageUrl, saveImage, useProjectAssets } from '../lib/explore-images';
 import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { overviewContent } from '../lib/overview-content';
@@ -34,6 +39,7 @@ import { requestDocumentAdd } from '../store/ws-client';
 import { designHistoryFile, documentName } from '../lib/design-history-view';
 import { attributeLabel } from '../lib/ontology-labels';
 import { releaseDocuments } from '../lib/design-history-view';
+import { savedRef } from '../lib/element-refs';
 import { diagramUrl, elementUrl } from '../router';
 import { viewpointDashboardId } from '../dashboard/viewpoint-dashboard';
 import { releaseRecords } from '../lib/releases-view';
@@ -52,6 +58,7 @@ import {
     exploreSoftwareOverview,
     exploreViewReferences,
     exploreGroupedSystems,
+    systemShelves,
     exploreInterfaces,
     exploreNodeInfo,
     exploreRoots,
@@ -63,7 +70,7 @@ import {
     type ExploreTier,
     type ExploreViewItem,
 } from '../lib/hierarchy-explore';
-import { TierCardIcon, TierHeroSchematic } from './ExploreVisuals';
+import { ExplorePosterStage, posterImage, TierCardIcon, TierHeroSchematic } from './ExploreVisuals';
 import './symmetric-explore.css';
 
 type AssuranceSubTab =
@@ -261,15 +268,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         'assurance', 'documents',
     ]), []);
 
-    const [activeTab, setActiveTab] = useState<SymmetricTab>(() => {
-        const params = new URLSearchParams(window.location.search);
-        const sec = params.get('section') as SymmetricTab | null;
-        if (sec && (['overview', 'structure', 'capabilities', 'features', 'behavior', 'logical', 'hardware', 'software', 'interfaces', 'relations', 'properties', 'viewpoints', 'assurance', 'documents'] as string[]).includes(sec)) {
-            return sec;
-        }
-        if (params.get('mode') === 'documents') return 'documents';
-        return 'overview';
-    });
+    const [activeTab, setActiveTab] = useState<SymmetricTab>('overview');
     const prevNodeIdRef = useRef<string | null>(resolvedNodeId);
     const [lastArchTab, setLastArchTab] = useState<'behavior' | 'logical' | 'hardware' | 'software' | 'interfaces' | 'relations' | 'properties' | 'viewpoints'>('behavior');
     const [drawerOpen, setDrawerOpen] = useState(false);
@@ -372,7 +371,9 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         setActiveTab(tab);
         const params = new URLSearchParams(location.search);
         params.delete('sub');
-        if (params.get('mode') === 'documents') params.delete('mode');
+        params.delete('tab');
+        params.delete('domain');
+        params.delete('mode');
         if (tab === 'overview') params.delete('section');
         else params.set('section', tab);
         const search = params.toString();
@@ -412,12 +413,19 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     // Sync activeTab (and optional ?sub= deep-link) whenever URL query changes
     useEffect(() => {
         const params = new URLSearchParams(location.search);
-        const sec = params.get('section') as SymmetricTab | null;
+        const tab = params.get('tab');
+        const fallback = tab === 'functions' ? 'behavior' : tab === 'views' ? 'viewpoints'
+            : tab || params.get('domain') || params.get('mode');
+        const sec = (params.get('section') || fallback) as SymmetricTab | null;
         const sub = params.get('sub');
         const targetTab: SymmetricTab = sec && VALID_TABS.has(sec)
             ? sec
             : (params.get('mode') === 'documents' ? 'documents' : 'overview');
         setActiveTab(prev => (prev === targetTab ? prev : targetTab));
+        if (targetTab === 'behavior' && tab === 'functions') {
+            setBehView('table');
+            setBehPage('functions');
+        }
         if (targetTab === 'software' && sub === 'cybersecurity') {
             setSwSection('cybersecurity');
         }
@@ -579,7 +587,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         [model, node],
     );
     const hwOverview = useMemo(
-        () => (model && node ? exploreHardwareOverview(model, node.id) : { directBreakdown: [], immediateIbd: null, hardwareInterfaces: [], bomRows: [] }),
+        () => (model && node ? exploreHardwareOverview(model, node.id) : { directBreakdown: [], hardwareIbds: [], hardwareInterfaces: [], bomRows: [] }),
         [model, node],
     );
     const behOverview = useMemo(
@@ -742,6 +750,16 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         [model, node],
     );
 
+    const libraryLink = useMemo(() => {
+        if (!model || !node || (node.level === 'node' && node.tier !== 'subsystem')) return null;
+        const membership = model.workspaceMembership;
+        const subsystemId = node.tier === 'subsystem' ? node.id : undefined;
+        const systemId = listsBySystem(membership)
+            ? node.workspaceRoot ?? membership.home?.[node.id] ?? membership.home?.[node.definitionId ?? '']
+            : model.workspaceMembership?.workspaces.find(w => w.scope === 'system')?.root;
+        return bookLink(systemId, subsystemId);
+    }, [model, node]);
+
     const clubbedViewpoints = useMemo(
         () => (model ? clubLevelViewsByViewpoint(model, levelViews) : []),
         [model, levelViews],
@@ -759,7 +777,10 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     };
 
     const openElementDetail = (elementId: string) => {
-        setActiveView({ type: 'element-detail', elementId });
+        if (!model?.elements[elementId]) return;
+        const workspace = node?.workspaceRoot;
+        const query = workspace ? '?' + new URLSearchParams({ workspace: savedRef(model, workspace) }) : '';
+        navigate(elementUrl(model.elements[elementId]) + query);
     };
 
     const openViewpointArticle = (viewpointId: string) => {
@@ -954,6 +975,27 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     function openDiagram(diagram: { id: string; diagramType?: string }) {
         setActiveView({ type: 'diagram', diagramId: diagram.id });
         navigate(`/viewpoints/${encodeURIComponent(diagram.diagramType || 'diagram')}/${encodeURIComponent(diagram.id)}`);
+    }
+
+    function renderDiagramList(label: string, diagrams: DiagramDTO[]) {
+        const selected = diagrams.find(d => d.id === selectedViewRefId) ?? diagrams[0];
+        if (!model || !selected) return <p className="se-muted">No diagrams for this selection.</p>;
+        const preview = <InlineDiagramWithWriteup key={selected.id} diagramRef={selected.id}
+            model={model} height="560" connected={connected} dhfSettings={dhfSettings} onSaveAttr={updateElementAttribute} />;
+        return <section className="se-group">
+            {diagrams.length === 1 ? preview : <CollapsibleDiagramPicker label={label}
+                items={diagrams.map(d => ({
+                    id: d.id, title: d.name || d.id,
+                    subtitle: (d.diagramType || 'diagram').toUpperCase() + (d.elementIds?.length ? ' · ' + d.elementIds.length + ' elements' : ''),
+                }))}
+                activeId={selected.id} collapsed={pickerCollapsed}
+                onToggleCollapse={() => setPickerCollapsed(c => !c)} onSelect={id => {
+                    setSelectedViewRefId(id);
+                    if (window.matchMedia('(max-width: 900px)').matches) setPickerCollapsed(true);
+                }}>
+                {preview}
+            </CollapsibleDiagramPicker>}
+        </section>;
     }
 
     const isArchitectureTab = (['behavior', 'logical', 'hardware', 'software', 'interfaces', 'relations', 'properties', 'viewpoints'] as SymmetricTab[]).includes(activeTab);
@@ -1412,6 +1454,12 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                 Explore the {activeDomainObj.label.toLowerCase()} structure realizing {node.name}.
                             </p>
                         )}
+                        {activeTab === 'overview' && libraryLink && <nav className="se-crosslinks" aria-label="Books">
+                            <Link className="se-crosslink" to={libraryLink}
+                                onClick={() => { setActiveMode('diagram'); setActiveView({ type: 'welcome' }); }}>
+                                Browse books →
+                            </Link>
+                        </nav>}
                         {saving?.elementId === node.id && (
                             <p className="se-muted" style={{ fontSize: 12, marginTop: 6 }} role="status">{saving.message}</p>
                         )}
@@ -2228,28 +2276,12 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                                             <td className="se-td-strong">
                                                                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingLeft: depth * 22 }}>
                                                                     {hasKids ? (
-                                                                        <button
-                                                                            type="button"
+                                                                        <DisclosureButton expanded={isExpanded}
                                                                             onClick={() => toggleFnExpand(fn.id)}
                                                                             aria-label={isExpanded ? `Collapse ${fn.name}` : `Expand ${fn.name}`}
                                                                             title={isExpanded ? 'Collapse subfunctions' : 'Expand subfunctions'}
-                                                                            style={{
-                                                                                display: 'inline-flex',
-                                                                                alignItems: 'center',
-                                                                                justifyContent: 'center',
-                                                                                width: 20,
-                                                                                height: 20,
-                                                                                border: '1px solid #E2E8F0',
-                                                                                borderRadius: 5,
-                                                                                background: '#FFFFFF',
-                                                                                color: '#475569',
-                                                                                fontSize: 11,
-                                                                                cursor: 'pointer',
-                                                                                flexShrink: 0,
-                                                                            }}
-                                                                        >
-                                                                            {isExpanded ? '▾' : '▸'}
-                                                                        </button>
+                                                                            style={{ width: 20, height: 20, flexShrink: 0, cursor: 'pointer' }}
+                                                                        />
                                                                     ) : (
                                                                         <span style={{ display: 'inline-block', width: 20, textAlign: 'center', color: '#CBD5E1', flexShrink: 0 }}>
                                                                             {depth > 0 ? '└' : '·'}
@@ -2851,7 +2883,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                     {/* ── HARDWARE TAB (Schematic tiles → dedicated Breakdown / IBD / Interfaces / BOM pages) ── */}
                     {activeTab === 'hardware' && (() => {
                         const hasBreakdown = hwOverview.directBreakdown.length > 0;
-                        const hasIbd = !!hwOverview.immediateIbd;
+                        const hasIbd = hwOverview.hardwareIbds.length > 0;
                         const hasIfaces = hwOverview.hardwareInterfaces.length > 0;
                         const hasBom = hwOverview.bomRows.length > 0;
                         const bq = hwBomSearch.trim().toLowerCase();
@@ -3120,28 +3152,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                             );
                         }
 
-                        if (hwSection === 'ibd' && hwOverview.immediateIbd) {
-                            const ibd = hwOverview.immediateIbd;
-                            return (
-                                <section className="se-group">
-                                    <div className="se-group-head">
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                            <h2 className="se-group-title">{ibd.name || 'Block diagram'}</h2>
-                                        </div>
-                                        <button type="button" className="se-crosslink" onClick={() => openDiagram(ibd)}>
-                                            Open in diagram editor ↗
-                                        </button>
-                                    </div>
-                                    <InlineDiagramWithWriteup
-                                        diagramRef={ibd.id}
-                                        model={model}
-                                        height="600"
-                                        connected={connected}
-                                        dhfSettings={dhfSettings}
-                                        onSaveAttr={updateElementAttribute}
-                                    />
-                                </section>
-                            );
+                        if (hwSection === 'ibd' && hasIbd) {
+                            return renderDiagramList('Hardware diagrams', hwOverview.hardwareIbds);
                         }
 
                         if (hwSection === 'breakdown') {
@@ -3269,7 +3281,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                     type="button"
                                     className={`se-wb-tile${hasIbd ? ' is-available' : ' is-disabled'}`}
                                     disabled={!hasIbd}
-                                    title={hasIbd ? `View ${hwOverview.immediateIbd!.name || 'Block diagram'}` : 'No block diagram created yet'}
+                                    title={hasIbd ? 'View hardware diagrams' : 'No block diagram created yet'}
                                     onClick={() => setHwSection('ibd')}
                                 >
                                     <div className="se-wb-schematic" aria-hidden="true">
@@ -3285,7 +3297,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                     </div>
                                     <div className="se-wb-tile-title">Block diagram</div>
                                     <div className="se-wb-tile-sub">
-                                        {hasIbd ? (hwOverview.immediateIbd!.name || 'View interconnection') : 'Not created yet'}
+                                        {hasIbd ? (hwOverview.hardwareIbds.length === 1 ? hwOverview.hardwareIbds[0].name : hwOverview.hardwareIbds.length + ' diagrams') : 'Not created yet'}
                                     </div>
                                 </button>
 
@@ -4646,57 +4658,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         );
                     })()}
 
-                    {/* ── VIEW REFERENCES TAB (All diagrams where this element is used) ── */}
-                    {activeTab === 'viewpoints' && (() => {
-                        const activeRef = viewReferences.find(d => d.id === selectedViewRefId)
-                            ?? viewReferences[0]
-                            ?? null;
-                        return (
-                            <section className="se-group">
-                                <div className="se-group-head">
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                        <h2 className="se-group-title">View references</h2>
-                                        <span className="se-tab-count">{viewReferences.length}</span>
-                                    </div>
-                                    {activeRef && (
-                                        <button type="button" className="se-crosslink" onClick={() => openDiagram(activeRef)}>
-                                            Open in diagram editor ↗
-                                        </button>
-                                    )}
-                                </div>
-                                {viewReferences.length > 0 ? (
-                                    <CollapsibleDiagramPicker
-                                        label="View references"
-                                        items={viewReferences.map(d => ({
-                                            id: d.id,
-                                            title: d.name || d.id,
-                                            subtitle: `${(d.diagramType || 'diagram').toUpperCase()}${d.elementIds?.length ? ` · ${d.elementIds.length} elements` : ''}`,
-                                        }))}
-                                        activeId={activeRef?.id ?? null}
-                                        collapsed={pickerCollapsed}
-                                        onToggleCollapse={() => setPickerCollapsed(c => !c)}
-                                        onSelect={id => {
-                                            setSelectedViewRefId(id);
-                                            setPickerCollapsed(true);
-                                        }}
-                                    >
-                                        {activeRef && (
-                                            <InlineDiagramWithWriteup
-                                                diagramRef={activeRef.id}
-                                                model={model}
-                                                height="560"
-                                                connected={connected}
-                                                dhfSettings={dhfSettings}
-                                                onSaveAttr={updateElementAttribute}
-                                            />
-                                        )}
-                                    </CollapsibleDiagramPicker>
-                                ) : (
-                                    <div className="se-empty">{node.name} is not referenced in any diagram yet.</div>
-                                )}
-                            </section>
-                        );
-                    })()}
+                    {activeTab === 'viewpoints' && renderDiagramList('View references', viewReferences)}
 
                     {/* ── ASSURANCE SUBMENU TABS (Tabular with filters) ────────── */}
                     {activeTab === 'assurance' && assuranceTabs && (() => {
@@ -4917,7 +4879,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                                                 onClick={() => {
                                                                     if (doc.workbenchId) openDocument(doc.workbenchId, 'preview');
                                                                     else if (doc.definitionId && model.elements[doc.definitionId]) {
-                                                                        window.location.href = elementUrl(model.elements[doc.definitionId]);
+                                                                        openElementDetail(doc.definitionId);
                                                                     }
                                                                 }}
                                                             >
@@ -4942,7 +4904,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                                                                         openDocument(doc.workbenchId, 'preview');
                                                                                     } else if (doc.definitionId && model.elements[doc.definitionId]) {
                                                                                         openElementDetail(doc.definitionId);
-                                                                                        navigate(elementUrl(model.elements[doc.definitionId]));
                                                                                     }
                                                                                 }}
                                                                             >
@@ -5006,7 +4967,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                                                     {doc.workbenchId ? <button type="button" className="se-inline-link"
                                                                         onClick={() => openDocument(doc.workbenchId!)}>{doc.title}</button>
                                                                         : doc.definitionId && model.elements[doc.definitionId]
-                                                                            ? <button type="button" className="se-inline-link" onClick={() => { openElementDetail(doc.definitionId!); navigate(elementUrl(model.elements[doc.definitionId!])); }}>{doc.title}</button>
+                                                                            ? <button type="button" className="se-inline-link" onClick={() => { openElementDetail(doc.definitionId!); }}>{doc.title}</button>
                                                                             : doc.title}
                                                                 </td>
                                                                 <td className="se-muted">{doc.group}</td>
@@ -5025,7 +4986,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                                                                         openDocument(doc.workbenchId, 'preview');
                                                                                     } else if (doc.definitionId && model.elements[doc.definitionId]) {
                                                                                         openElementDetail(doc.definitionId);
-                                                                                        navigate(elementUrl(model.elements[doc.definitionId]));
                                                                                     }
                                                                                 }}
                                                                             >
@@ -5082,63 +5042,16 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
             </main>
             </div>
 
-            {/* Asset Image Picker Modal */}
-            {pickerTargetId && (
-                <div className="se-modal-backdrop" onClick={() => setPickerTargetId(null)}>
-                    <div className="se-modal" onClick={e => e.stopPropagation()}>
-                        <div className="se-modal-head">
-                            <h3>Choose image from project assets</h3>
-                            <button type="button" className="se-modal-close" onClick={() => setPickerTargetId(null)}>✕</button>
-                        </div>
-                        {assets.length === 0 ? (
-                            <p className="se-muted" style={{ padding: '16px 0' }}>
-                                No image files found in <code>assets/</code>. Drop PNG/JPG/SVG files into your project&apos;s <code>assets/</code> folder.
-                            </p>
-                        ) : (
-                            <div className="se-asset-grid">
-                                {assets.map(asset => (
-                                    <button
-                                        key={asset.url}
-                                        type="button"
-                                        className="se-asset-card"
-                                        onClick={() => {
-                                            saveImage(pickerTargetId, asset.url);
-                                            if (connected && model.elements[pickerTargetId]?.attributes?.image !== undefined) {
-                                                updateElementAttribute(pickerTargetId, 'image', asset.url.replace(/^\//, ''));
-                                                applyEdit(pickerTargetId);
-                                            }
-                                            setImageVersion(v => v + 1);
-                                            setPickerTargetId(null);
-                                        }}
-                                    >
-                                        <div className="se-asset-thumb">
-                                            <img src={asset.url} alt={asset.name} />
-                                        </div>
-                                        <span className="se-asset-name">{asset.name}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                        <div className="se-modal-foot">
-                            <button
-                                type="button"
-                                className="se-btn-secondary"
-                                onClick={() => {
-                                    saveImage(pickerTargetId, null);
-                                    if (connected && model.elements[pickerTargetId]?.attributes?.image !== undefined) {
-                                        updateElementAttribute(pickerTargetId, 'image', '');
-                                        applyEdit(pickerTargetId);
-                                    }
-                                    setImageVersion(v => v + 1);
-                                    setPickerTargetId(null);
-                                }}
-                            >
-                                Use default image
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            {pickerTargetId && <ProjectImagePicker assets={assets} onClose={() => setPickerTargetId(null)}
+                onSelect={url => {
+                    saveImage(pickerTargetId, url);
+                    if (connected && model.elements[pickerTargetId]?.attributes?.image !== undefined) {
+                        updateElementAttribute(pickerTargetId, 'image', url?.replace(/^\//, '') ?? '');
+                        applyEdit(pickerTargetId);
+                    }
+                    setImageVersion(v => v + 1);
+                    setPickerTargetId(null);
+                }} />}
         </div>
     );
 }
@@ -5392,12 +5305,6 @@ function OriginSystemsSection({
     onSelect: (item: ExploreCardItem) => void;
     onEditImage: (id: string) => void;
 }) {
-    const singletons = groups.filter(g => g.systems.length === 1);
-    const multiGroups = groups.filter(g => g.systems.length > 1);
-    const packSingletons = singletons.length >= 2;
-    const standaloneGroups = packSingletons ? multiGroups : groups;
-    const packedItems = packSingletons ? singletons.flatMap(g => g.systems) : [];
-
     return (
         <div className={`se-origin-section ${tone === 'external' ? 'se-origin-section--external' : ''}`}>
             <div className="se-origin-banner">
@@ -5406,30 +5313,14 @@ function OriginSystemsSection({
                 <span className="se-tab-count">{totalCount}</span>
             </div>
 
-            {packedItems.length > 0 && (
-                <SymmetricShelf heading={tone === 'internal' ? 'Core systems' : 'External systems'} count={packedItems.length}>
-                    {packedItems.map(item => (
-                        <AppleTvCard
-                            key={item.id}
-                            item={item}
-                            eyebrowOverride={item.categoryLabel}
-                            activeCategory={activeCategory}
-                            onSelectCategory={onSelectCategory}
-                            imageVersion={imageVersion}
-                            onSelect={() => onSelect(item)}
-                            onEditImage={() => onEditImage(item.targetId)}
-                        />
-                    ))}
-                </SymmetricShelf>
-            )}
-
-            {standaloneGroups.map(group => (
+            {systemShelves(groups, tone).map(group => (
                 <SymmetricShelf key={group.key} heading={group.label} count={group.systems.length}>
                     {group.systems.map(item => (
                         <AppleTvCard
                             key={item.id}
                             item={item}
-                            excludeTag={group.label}
+                            eyebrowOverride={group.packed ? item.categoryLabel : undefined}
+                            excludeTag={group.packed ? undefined : group.label}
                             activeCategory={activeCategory}
                             onSelectCategory={onSelectCategory}
                             imageVersion={imageVersion}
@@ -5464,7 +5355,7 @@ function AppleTvCard({
     onEditImage: () => void;
 }) {
     void imageVersion;
-    const img = loadSavedImage(item.id) ?? loadSavedImage(item.targetId);
+    const img = posterImage(item.id, item.targetId);
     const snippet = item.doc || item.subtitle || `${item.kindLabel}${item.childCount > 0 ? ` · ${item.childCount} elements` : ''}`;
     const visibleTags = (item.categories ?? []).filter(cat => cat !== excludeTag);
 
@@ -5482,14 +5373,7 @@ function AppleTvCard({
                     }
                 }}
             >
-                <div className="se-poster-stage">
-                    {img ? (
-                        <img src={img} alt={item.name} className="se-poster-img" />
-                    ) : (
-                        <div className="se-poster-illus">
-                            <TierHeroSchematic tier={item.tier} />
-                        </div>
-                    )}
+                <ExplorePosterStage image={img} name={item.name} tier={item.tier}>
                     {item.badge && (
                         <span className={`se-poster-badge se-poster-badge--${item.badgeTone ?? 'slate'}`}>
                             {item.badge}
@@ -5498,7 +5382,7 @@ function AppleTvCard({
                     {item.childCount > 0 && (
                         <span className="se-poster-pill">{item.childCount}</span>
                     )}
-                </div>
+                </ExplorePosterStage>
                 <div className="se-poster-meta">
                     <div className="se-poster-eyebrow">{eyebrowOverride ?? item.kindLabel}</div>
                     <div className="se-poster-title">{item.name}</div>
@@ -5879,27 +5763,7 @@ function InlineDiagramWithWriteup({
         () => model.diagrams?.find(d => d.id === diagramRef || d.shortId === diagramRef) ?? null,
         [model.diagrams, diagramRef],
     );
-    const viewEl = useMemo<MemoElement | null>(() => {
-        if (diagram?.elementId && model.elements[diagram.elementId]) return model.elements[diagram.elementId];
-        if (model.elements[diagramRef]) return model.elements[diagramRef];
-        return null;
-    }, [diagram, model.elements, diagramRef]);
-
-    const shortDesc = (
-        viewEl?.attributes?.shortDescription?.trim()
-        || diagram?.description?.trim()
-        || ''
-    );
-    const rawLong = (
-        viewEl?.attributes?.longDescription?.trim()
-        || viewEl?.attributes?.viewWriteup?.trim()
-        || viewEl?.attributes?.writeup?.trim()
-        || viewEl?.doc?.trim()
-        || ''
-    );
-    const longDesc = rawLong && rawLong.replace(/\s+/g, ' ') === shortDesc.replace(/\s+/g, ' ')
-        ? ''
-        : rawLong;
+    const { viewEl, shortDesc, longDesc } = viewWriteup(model, diagram, diagramRef);
 
     const [editingShort, setEditingShort] = useState(false);
     const [shortDraft, setShortDraft] = useState(shortDesc);

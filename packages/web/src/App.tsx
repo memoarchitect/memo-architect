@@ -372,7 +372,8 @@ export function App() {
         && !isCatalogRoute
         && location.pathname !== '/viewpoints';
 
-    const showExplorer = isCatalogRoute
+    const readingBook = pathname === '/viewpoints';
+    const showExplorer = readingBook ? false : isCatalogRoute
         ? true
         : isArchitectureHome
             ? treeOutlineOpen
@@ -546,7 +547,7 @@ export function App() {
 
                 {/* Right: Properties Panel — hidden in element-detail, catalog, DHF, scenario, and ontology modes */}
                 {/* Switches to BulkEditPanel when 2+ elements selected */}
-                {activeView.type !== 'element-detail'
+                {!readingBook && activeView.type !== 'element-detail'
                     && activeView.type !== 'scenario-editor'
                     && activeView.type !== 'ontology'
                     && activeView.type !== 'ontology-detail'
@@ -615,6 +616,9 @@ function ElementPermalinkRoute() {
             el => (el.shortId ?? el.id) === shortId
         );
         if (element) {
+            const store = useModelStore.getState();
+            store.setActiveMode('catalog');
+            store.setExplorerTab('model');
             selectElement(element.id);
             setActiveView({ type: 'element-detail', elementId: element.id });
         }
@@ -642,11 +646,16 @@ function DiagramReturnBar() {
             const [pathname, search = ''] = target.path.split('?');
             const view = pathToView(pathname, search ? `?${search}` : '');
             useModelStore.getState().setDiagramReturn(null);
-            if (view) useModelStore.getState().setActiveView(view);
+            if (pathname === '/viewpoints') {
+                setActiveView({ type: 'welcome' });
+                navigate(target.path, { replace: true });
+                return;
+            }
+            if (view) setActiveView(view);
             navigate(target.path);
         }}
             style={{ border: 0, background: 'transparent', color: '#503688', fontWeight: 600, cursor: 'pointer', padding: 0, font: 'inherit' }}>‹ Back to {target.label}</button>
-        <span style={{ color: '#6B7280' }}>Edits here are saved to the model; the scenario page shows them when you return.</span>
+        <span style={{ color: '#6B7280' }}>Saved changes appear when you return.</span>
     </div>;
 }
 
@@ -796,16 +805,10 @@ function UrlNavigationSync() {
         if (!isInitial && navigationType !== 'POP') return;
 
         const view = pathToView(location.pathname, location.search);
-        // The Viewpoints index is route-owned, so it has no `ActiveView` to
-        // restore. It must still restore the accompanying workbench state:
-        // otherwise a browser refresh can leave /viewpoints with the persisted
-        // explorer collapsed and no visible way to browse its views.
+        // The book owns its contents panel. Leave the editor's sidebar preference alone.
         if (location.pathname === '/viewpoints') {
             setActiveMode('diagram');
             useModelStore.getState().setExplorerTab('views');
-            if (useModelStore.getState().sidebarCollapsed) {
-                useModelStore.getState().toggleSidebar();
-            }
             if (activeView.type !== 'welcome') {
                 suppressPush.current = true;
                 setActiveView({ type: 'welcome' });

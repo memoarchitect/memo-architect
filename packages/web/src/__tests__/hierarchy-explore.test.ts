@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MemoModelDTO } from '@engine/browser';
 import {
     buildFullHierarchyTree,
+    systemShelves, type ExploreCardItem,
     exploreAssurance,
     exploreBreadcrumb,
     exploreDirectChildren,
@@ -12,6 +13,7 @@ import {
     exploreSoSSystems,
     exploreSystemArchitecture,
     exploreViews,
+    exploreViewReferences, exploreHardwareOverview,
     groupViewsByViewpoint,
 } from '../lib/hierarchy-explore';
 import { pathToView, viewToPath } from '../view-routes';
@@ -303,4 +305,33 @@ describe('systems-centered hierarchy-explore', () => {
         const [pathname, search] = path.split('?');
         expect(pathToView(pathname, `?${search}`)).toEqual(deep);
     });
+});
+
+it('packs single-system categories before multi-system shelves', () => {
+    const group = (label: string, ...names: string[]) => ({
+        key: label, label, systems: names.map(name => ({ name } as ExploreCardItem)),
+    });
+    const shelves = systemShelves([group('Drives', 'A'), group('Sensors', 'B', 'C'), group('Displays', 'D')], 'internal');
+    expect(shelves.map(g => [g.label, g.systems.map(s => s.name)])).toEqual([
+        ['Core systems', ['A', 'D']], ['Sensors', ['B', 'C']],
+    ]);
+});
+
+it('lists owned internal diagrams once and keeps a logical diagram out of hardware', () => {
+    const model = makeSampleModel();
+    const fixture = {
+        ...model,
+        elements: { ...model.elements, board: { id: 'board', construct: 'part', kind: 'HardwareAssembly', attributes: {} } },
+        workspaceMembership: { ...model.workspaceMembership, home: { ...model.workspaceMembership?.home, board: 'pump' } },
+        diagrams: [
+            { id: 'context', elementIds: ['sos', 'pump'], package: 'shared', diagramType: 'bdd' },
+            { id: 'logical', elementIds: ['fluidSubUsage'], diagramType: 'ibd' },
+            { id: 'internal', elementIds: ['board'], diagramType: 'ibd' },
+        ],
+    } as unknown as MemoModelDTO;
+    const membership = fixture.workspaceMembership!;
+    Object.assign(membership, { packageHome: { shared: 'sos' }, sharedPackages: ['shared'] });
+    expect(exploreViewReferences(fixture, 'sos').map(d => d.id)).toEqual(['context']);
+    expect(exploreViewReferences(fixture, 'pump').map(d => d.id)).toEqual(['internal', 'logical']);
+    expect(exploreHardwareOverview(fixture, 'pump').hardwareIbds.map(d => d.id)).toEqual(['internal']);
 });

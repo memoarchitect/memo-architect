@@ -479,6 +479,17 @@ export interface ExploreSystemGroup {
     systems: ExploreCardItem[];
 }
 
+/** Share the same shelf labels and ordering between Explorer and Books. */
+export function systemShelves(groups: readonly { key: string; label: string; systems: ExploreCardItem[] }[], tone: 'internal' | 'external') {
+    const singles = groups.filter(g => g.systems.length === 1);
+    if (singles.length < 2) return groups.map(g => ({ ...g, packed: false }));
+    return [
+        { key: 'packed', label: tone === 'internal' ? 'Core systems' : 'External systems',
+            systems: singles.flatMap(g => g.systems), packed: true },
+        ...groups.filter(g => g.systems.length > 1).map(g => ({ ...g, packed: false })),
+    ];
+}
+
 /**
  * Group all systems under an SoS cleanly:
  *   1. Internal systems segregated by system type (VirtualSystem group, specialized
@@ -1141,14 +1152,14 @@ export interface HardwareBomRow {
 
 export interface ExploreHardwareOverview {
     directBreakdown: ExploreCardItem[];
-    immediateIbd: DiagramDTO | null;
+    hardwareIbds: DiagramDTO[];
     hardwareInterfaces: ExploreInterfaceItem[];
     bomRows: HardwareBomRow[];
 }
 
 export function exploreHardwareOverview(model: MemoModelDTO, nodeId: string): ExploreHardwareOverview {
     const el = model.elements[nodeId];
-    if (!el) return { directBreakdown: [], immediateIbd: null, hardwareInterfaces: [], bomRows: [] };
+    if (!el) return { directBreakdown: [], hardwareIbds: [], hardwareInterfaces: [], bomRows: [] };
 
     const bucket = classifyBucket(model, el);
     const defId = drillTarget(model, nodeId) ?? nodeId;
@@ -1164,25 +1175,12 @@ export function exploreHardwareOverview(model: MemoModelDTO, nodeId: string): Ex
         );
     const directBreakdown = directRaw.map(c => toCardItem(model, c));
 
-    // 2. Immediate IBD diagram for this node (hardware / interconnection / ibd)
-    const scopeIds = new Set<string>([nodeId, defId]);
-    for (const [u, d] of Object.entries(defOf)) {
-        if (d === defId) scopeIds.add(u);
-    }
-    const membership = model.workspaceMembership;
-    const candidateDiagrams = (model.diagrams ?? []).filter(d => {
-        const dt = `${d.diagramType ?? ''} ${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase();
-        const isIbd = dt.includes('ibd') || dt.includes('interconnection') || dt.includes('internal');
-        if (!isIbd) return false;
-        if (membership?.home) {
-            const vh = homeOfView(d, membership);
-            if (vh && scopeIds.has(vh)) return true;
-        }
-        if (d.elementIds?.some(nid => scopeIds.has(nid))) return true;
-        return false;
-    });
-    const hwPreferred = candidateDiagrams.find(d => `${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase().includes('hw') || `${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase().includes('hardware') || `${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase().includes('physical'));
-    const immediateIbd = hwPreferred ?? candidateDiagrams[0] ?? null;
+    // Diagram ownership and hardware content are separate requirements.
+    const hardwareIbds = exploreViewReferences(model, nodeId).filter(d =>
+        /^(ibd|interconnection)$/i.test(d.diagramType ?? '') && d.elementIds?.some(id => {
+            const part = model.elements[id];
+            return part?.construct === 'part' && classifyBucket(model, part) === 'hardware';
+        }));
 
     // 3. Hardware interfaces directly on this node
     const allIfaces = exploreInterfaces(model, nodeId);
@@ -1232,7 +1230,7 @@ export function exploreHardwareOverview(model: MemoModelDTO, nodeId: string): Ex
 
     const bomRows = [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
 
-    return { directBreakdown, immediateIbd, hardwareInterfaces, bomRows };
+    return { directBreakdown, hardwareIbds, hardwareInterfaces, bomRows };
 }
 
 // ─── Behavior Overview (1-level allocated functions, functional flows, clinical scenarios) ─
@@ -1758,6 +1756,13 @@ export function exploreViewReferences(model: MemoModelDTO, nodeId: string): Diag
     const el = model.elements[nodeId];
     if (!el) return [];
     const defId = drillTarget(model, nodeId) ?? nodeId;
+    const membership = model.workspaceMembership;
+    const root = membership?.workspaces.find(w => w.scope !== 'virtual' && (w.root === nodeId || w.root === defId))?.root;
+    // A system lists diagrams at their canonical home. A part lists direct references.
+    if (root && membership?.home) {
+        return (model.diagrams ?? []).filter(d => homeOfView(d, membership) === root)
+            .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
+    }
     const defOf = model.workspaceMembership?.definitionOf ?? {};
     const scopeIds = new Set<string>([nodeId, defId]);
     for (const [u, d] of Object.entries(defOf)) {

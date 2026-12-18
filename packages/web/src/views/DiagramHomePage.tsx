@@ -1,751 +1,280 @@
-// ─── MEMO Explore — Viewpoints Gallery ───────────────────────────────────────
-//
-// Renders at /viewpoints:
-//   - Strict level isolation: defaults to the active workspace's own level
-//     (SoS or System) via `systemSections` + `homeOfView`, so at each level
-//     ONLY diagrams belonging to that level are shown. Switch levels cleanly
-//     using the MEMO Explore teal-underlined tabs.
-//   - Clubbed architectural viewpoints: child viewpoints (e.g. Software → ROS
-//     → Pub/Sub / Sequence / Node Deployment / Table / SOUP) are rolled up
-//     under their top-level architectural viewpoint (Operational, Functional,
-//     Logical, Physical/Hardware, Software, Traceability, Features), with
-//     inline sub-group filter pills inside each shelf.
-//   - Netflix-style horizontal scrolling tile rails with visual schematic
-//     previews, concise description snippets (…), full-description hover
-//     reveal, and 1-click `Read viewpoint article ↗` links.
-// ─────────────────────────────────────────────────────────────────────────────
-
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { homeOfView, type DiagramDTO, type MemoModelDTO, type ViewpointDTO } from '@engine/browser';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
+import { BookEditor } from './BookControls';
+import { BookLibrary, BookTiles, SystemLibraries } from './BookLibrary';
+import { DisclosureButton } from '../components/ui/DisclosureButton';
+import { SearchField, Segmented } from '../components/ui/Controls';
+import { DocumentExportButton } from '../components/DocumentExportButton';
+import { appendices, appendixTitle, bookAppendix, bookDocument, booksForSystem, systemLibraries, readBook, type ExportPart, type Book } from '../lib/book-document';
+import { classifyTier } from '../lib/hierarchy-explore';
+import { SystemSelect } from '../components/ui/SystemSelect';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
+import { LiveDiagramEmbed } from '../components/memo-markdown/LiveDiagramEmbed';
+import { documentThemeCss } from '../dhf/document-theme';
+import { renderDashboardHtml } from '../dhf/document-renderer';
+import { resolveDashboard, viewpointDashboardId } from '../dashboard/dashboards';
+import { bookVolumes, linkedChapters, selectedVolume, volumeArticle, chapterReading, viewpointChapters, viewWriteup } from '../lib/viewpoint-book';
 import { viewNaming } from '../constants';
 import { diagramUrl } from '../router';
-import {
-    UNCATEGORIZED_ID,
-    sortViewpointsByOntologyLayer,
-    stripSharedLabelPrefix,
-} from '../components/ExplorerPanel';
-import { listsBySystem, systemSections } from '../lib/system-sections';
-import { featureViewpoints, featureViewpointsAmong } from '../lib/feature-viewpoints';
-import { viewpointsVisibleToRole } from '../lib/role-viewpoints';
-import { viewpointDashboardId } from '../dashboard/viewpoint-dashboard';
-import './diagram-home-netflix.css';
+import { COLOR } from '../styles/tokens';
+import './viewpoint-book.css';
 
-interface TaggedDiagram {
-    diagram: DiagramDTO;
-    /** Sub-viewpoint key when rolled up under a parent viewpoint (e.g. `VPG-04-SW-ROS-PS`), or `clubId` for direct views. */
-    subKey: string;
-    /** Human label of the sub-viewpoint (e.g. `Pub/Sub Views`, `SOUP`), omitted when directly in the clubbed viewpoint. */
-    subLabel?: string;
-}
-
-interface SubGroupOption {
-    key: string;
-    label: string;
-    count: number;
-    featureId?: string;
-}
-
-interface ClubbedViewpointGroup {
-    id: string;
-    label: string;
-    description?: string;
-    items: TaggedDiagram[];
-    subGroups: SubGroupOption[];
-    isFeatureClub?: boolean;
-}
-
-interface SystemViewpointSection {
-    key: string;
-    root?: string;
-    label: string;
-    eyebrow: string;
-    totalViews: number;
-    groups: ClubbedViewpointGroup[];
-}
-
-function descriptionOfDiagram(model: MemoModelDTO | null, diagram: DiagramDTO): string {
-    const raw = (diagram as DiagramDTO & { description?: string }).description
-        || model?.elements[diagram.id]?.doc
-        || model?.elements[diagram.id]?.attributes?.shortDescription
-        || model?.elements[diagram.id]?.attributes?.description;
-    if (raw && raw.trim()) return raw.replace(/\s+/g, ' ').trim();
-    const meta = viewNaming(diagram);
-    const count = diagram.elementIds?.length ?? 0;
-    return `${meta?.fullName ?? diagram.diagramType}${count > 0 ? ` showing ${count} model ${count === 1 ? 'element' : 'elements'}.` : '.'}`;
-}
-
-function descriptionOfViewpoint(model: MemoModelDTO | null, vpId: string): string | undefined {
-    if (!model) return undefined;
-    const el = Object.values(model.elements).find(
-        e => e.construct === 'viewpoint' && (e.attributes?.providedId === vpId || e.attributes?.id === vpId || e.id === vpId),
-    );
-    const text = el?.attributes?.shortDescription || el?.attributes?.description || el?.doc;
-    return text ? text.replace(/\s+/g, ' ').trim() : undefined;
-}
-
-/**
- * Roll up child viewpoints under their top-level architectural viewpoint
- * (direct children of a framing root like `VPG-GLOBAL`, or standalone roots
- * like `VPT-TRACEABILITY`), so e.g. Software + ROS Pub/Sub + Sequence +
- * Node Deployment + Table + SOUP are clubbed together in one `Software Viewpoint`
- * shelf with inline sub-group pills.
- */
-function clubDiagramsByArchitecturalViewpoint(
-    diagrams: readonly DiagramDTO[],
-    model: MemoModelDTO,
-    wholeModel: MemoModelDTO | null,
-    role: string | null,
-    roleViews: Parameters<typeof viewpointsVisibleToRole>[2],
-): ClubbedViewpointGroup[] {
-    const allViewpoints = viewpointsVisibleToRole(model.viewpoints ?? [], role, roleViews);
-    const byId = new Map<string, ViewpointDTO>(allViewpoints.map(vp => [vp.id, vp]));
-
-    // Framing roots are top-level container viewpoints that have child viewpoints
-    // (e.g. Global Viewpoint framing Operational/Functional/Logical/Physical/Software,
-    // or Feature Viewpoint framing individual features).
-    const hasChildren = new Set<string>();
-    for (const vp of allViewpoints) {
-        if (vp.parentId && byId.has(vp.parentId)) hasChildren.add(vp.parentId);
-    }
-    const framingRoots = new Set<string>();
-    for (const vp of allViewpoints) {
-        if ((!vp.parentId || !byId.has(vp.parentId)) && hasChildren.has(vp.id)) {
-            // A root with children is a framing container unless it's itself an architectural layer
-            // (Global Viewpoint, Feature Viewpoint). Check if it has NO direct views of its own.
-            const hasDirect = diagrams.some(d => d.viewpointId === vp.id);
-            if (!hasDirect) framingRoots.add(vp.id);
-        }
-    }
-
-    const resolveClub = (vpId: string): { clubId: string; subKey: string; subLabel?: string } => {
-        let cur = byId.get(vpId);
-        if (!cur) return { clubId: UNCATEGORIZED_ID, subKey: UNCATEGORIZED_ID };
-        const original = cur;
-        const visited = new Set<string>();
-        while (cur.parentId && byId.has(cur.parentId) && !framingRoots.has(cur.parentId) && !visited.has(cur.id)) {
-            visited.add(cur.id);
-            cur = byId.get(cur.parentId)!;
-        }
-        return {
-            clubId: cur.id,
-            subKey: original.id,
-            subLabel: original.id !== cur.id ? original.label : undefined,
-        };
-    };
-
-    const { features, featureSpecific } = featureViewpointsAmong(
-        featureViewpoints(wholeModel),
-        [...diagrams],
-        id => Boolean(model.elements[id]),
-    );
-
-    const regularDiagrams = diagrams.filter(d => !featureSpecific.has(d.id));
-    const clubBuckets = new Map<string, TaggedDiagram[]>();
-
-    for (const diagram of regularDiagrams) {
-        const vpIds = (diagram as DiagramDTO & { viewpointIds?: string[] }).viewpointIds;
-        // Prefer the primary non-feature viewpoint so each diagram appears once in its home layer
-        const primaryVpId =
-            (diagram.viewpointId && byId.has(diagram.viewpointId) ? diagram.viewpointId : undefined)
-            ?? vpIds?.find(id => byId.has(id))
-            ?? UNCATEGORIZED_ID;
-        const { clubId, subKey, subLabel } = resolveClub(primaryVpId);
-        const list = clubBuckets.get(clubId) ?? [];
-        list.push({ diagram, subKey, subLabel });
-        clubBuckets.set(clubId, list);
-    }
-
-    // Order clubs in canonical MEMO ontology layer order (Operational → Functional → Logical → Physical → Software → ...)
-    const clubVps = sortViewpointsByOntologyLayer(
-        [...clubBuckets.keys()]
-            .filter(id => id !== UNCATEGORIZED_ID && byId.has(id))
-            .map(id => byId.get(id)!),
-    );
-    const strippedLabels = stripSharedLabelPrefix(clubVps.map(vp => vp.label));
-
-    const result: ClubbedViewpointGroup[] = clubVps.map((vp, idx) => {
-        const items = [...(clubBuckets.get(vp.id) ?? [])].sort((a, b) =>
-            (a.subLabel ?? '').localeCompare(b.subLabel ?? '') || a.diagram.name.localeCompare(b.diagram.name),
-        );
-        const subMap = new Map<string, { label: string; count: number }>();
-        for (const item of items) {
-            const label = item.subLabel ?? 'Core';
-            const prev = subMap.get(item.subKey);
-            if (prev) prev.count += 1;
-            else subMap.set(item.subKey, { label, count: 1 });
-        }
-        const subGroups: SubGroupOption[] = subMap.size > 1
-            ? [...subMap.entries()].map(([key, v]) => ({ key, label: v.label, count: v.count }))
-            : [];
-        return {
-            id: vp.id,
-            label: strippedLabels[idx],
-            description: descriptionOfViewpoint(model, vp.id),
-            items,
-            subGroups,
-        };
-    });
-
-    // Club feature-only views into one clean `Feature Viewpoints` shelf with per-feature pills
-    const nonEmptyFeatures = features.filter(f => f.diagrams.length > 0);
-    if (nonEmptyFeatures.length > 0) {
-        const seenDiagrams = new Set<string>();
-        const featureItems: TaggedDiagram[] = [];
-        const featureSubs: SubGroupOption[] = [];
-        for (const f of nonEmptyFeatures) {
-            featureSubs.push({
-                key: f.featureId,
-                label: f.label,
-                count: f.diagrams.length,
-                featureId: f.featureId,
-            });
-            for (const d of f.diagrams) {
-                if (!seenDiagrams.has(d.id)) {
-                    seenDiagrams.add(d.id);
-                    featureItems.push({ diagram: d, subKey: f.featureId, subLabel: f.label });
-                }
-            }
-        }
-        if (featureItems.length > 0) {
-            result.push({
-                id: 'club:features',
-                label: 'Feature Viewpoints',
-                description: 'Cross-cutting views organized by system feature.',
-                items: featureItems,
-                subGroups: featureSubs.length > 1 ? featureSubs : [],
-                isFeatureClub: true,
-            });
-        }
-    }
-
-    const leftover = clubBuckets.get(UNCATEGORIZED_ID);
-    if (leftover && leftover.length > 0) {
-        result.push({
-            id: UNCATEGORIZED_ID,
-            label: 'Uncategorized',
-            items: [...leftover].sort((a, b) => a.diagram.name.localeCompare(b.diagram.name)),
-            subGroups: [],
-        });
-    }
-
-    return result;
+function Prose({ text, model }: { text: string; model: MemoModelDTO }) {
+    const settings = useModelStore(s => s.dhfSettings);
+    const html = useMemo(() => renderDashboardHtml(text, model, settings), [text, model, settings]);
+    return <MemoMarkdownView className="memo-doc book-prose" html={html} model={model} />;
 }
 
 export function DiagramHomePage() {
-    const model = useScopedModel();
-    const wholeModel = useModelStore(s => s.model);
     const workspace = useModelStore(s => s.workspace);
+    const whole = useModelStore(s => s.model);
     const role = useModelStore(s => s.role);
-    const roleViews = useModelStore(s => s.methodology?.roleViews);
-    const setActiveView = useModelStore(s => s.setActiveView);
-    const navigate = useNavigate();
-
-    const [selectedSystemKey, setSelectedSystemKey] = useState<string | null>(null);
-    const [activeViewpointFilter, setActiveViewpointFilter] = useState<string>('all');
-    const [query, setQuery] = useState('');
-
-    // Keep the left explorer sidebar minimized by default on /viewpoints
+    const roles = useModelStore(s => s.methodology?.roleViews);
+    const dashboards = useModelStore(s => s.dashboards);
+    const setReturn = useModelStore(s => s.setDiagramReturn);
+    const settings = useModelStore(s => s.dhfSettings);
+    const theme = useMemo(() => documentThemeCss(settings), [settings]);
+    const [editing, setEditing] = useState<Book>();
+    const [part, setPart] = useState<ExportPart>('Book');
+    const [appendix, setAppendix] = useState<typeof appendices[number]>();
+    const [params, setParams] = useSearchParams();
+    const [search, setSearch] = useState('');
+    const [open, setOpen] = useState(false);
+    const [expanded, setExpanded] = useState<string | null>(null);
+    const [focus, setFocus] = useState(false);
+    const toc = useRef<HTMLElement>(null);
+    const templates = useMemo(() => dashboards.map(readBook).filter((g): g is Book => !!g), [dashboards]);
+    const catalog = useMemo(() => {
+        if (!whole) return { chapters: [], volumes: [] };
+        const chapters = viewpointChapters(whole, whole.diagrams ?? [], role, roles);
+        return { chapters, volumes: bookVolumes(whole, templates) };
+    }, [whole, role, roles, templates]);
+    const systems = catalog.volumes;
+    const system = selectedVolume(systems, params, workspace);
+    const scoped = useScopedModel(system ? system.root ?? null : undefined);
     useEffect(() => {
-        const state = useModelStore.getState();
-        if (!state.sidebarCollapsed) {
-            state.toggleSidebar();
-        }
-    }, []);
-
-    const openDiagram = (diagram: DiagramDTO) =>
-        navigate(diagramUrl(diagram.diagramType, diagram.shortId ?? diagram.id));
-
-    const openViewpointArticle = (viewpointId: string) => {
-        const dashId = viewpointDashboardId(viewpointId);
-        setActiveView({ type: 'custom-dashboard', dashboardId: dashId });
-        navigate(`/dashboards/${encodeURIComponent(dashId)}`);
-    };
-
-    const openFeatureArticle = (featureId: string) => {
-        setActiveView({ type: 'feature', featureId });
-        navigate(`/features/${encodeURIComponent(featureId)}`);
-    };
-
-    const openSystemNode = (rootId: string) => {
-        setActiveView({ type: 'explore', nodeId: rootId });
-        navigate(`/explore?node=${encodeURIComponent(rootId)}`);
-    };
-
-    const membership = model?.workspaceMembership;
-    const bySystem = listsBySystem(membership);
-
-    // Build strict per-level sections (SoS, each System, etc.) using `homeOfView`
-    const sections = useMemo<SystemViewpointSection[]>(() => {
-        if (!model) return [];
-        const allDiagrams = model.diagrams ?? [];
-        if (allDiagrams.length === 0) return [];
-
-        if (!bySystem) {
-            const groups = clubDiagramsByArchitecturalViewpoint(allDiagrams, model, wholeModel, role, roleViews);
-            return [{
-                key: 'all-views',
-                label: 'System Views',
-                eyebrow: 'ARCHITECTURE VIEWPOINTS',
-                totalViews: allDiagrams.length,
-                groups,
-            }];
-        }
-
-        const sysSecs = systemSections(allDiagrams, view => homeOfView(view, membership), membership, 'Shared Views');
-        return sysSecs.map(sec => ({
-            key: sec.key,
-            root: sec.root,
-            label: sec.label,
-            eyebrow: sec.scope === 'sos'
-                ? 'SYSTEM OF SYSTEMS'
-                : sec.scope === 'system'
-                    ? 'SYSTEM'
-                    : sec.scope === 'virtual'
-                        ? 'SYSTEM GROUP'
-                        : 'SHARED VIEWS',
-            totalViews: sec.items.length,
-            groups: clubDiagramsByArchitecturalViewpoint(sec.items, model, wholeModel, role, roleViews),
-        })).filter(sec => sec.groups.length > 0);
-    }, [model, wholeModel, bySystem, membership, role, roleViews]);
-
-    // Default strictly to the active workspace's own level (e.g. SoS when viewing SoS),
-    // never mixing SoS diagrams and child-system diagrams on the same view.
-    const defaultSectionKey = useMemo(() => {
-        if (sections.length === 0) return null;
-        if (workspace) {
-            const match = sections.find(s => s.root === workspace || s.key === `ws:${workspace}`);
-            if (match) return match.key;
-        }
-        return sections[0].key;
-    }, [sections, workspace]);
-
-    // Reset manual selection if the workspace changes or the selected tab no longer exists
+        setAppendix(undefined);
+    }, [system?.key, params.get('subsystem'), params.get('book')]);
+    const subsystems = useMemo(() => {
+        if (!whole || !scoped || (system && system.scope !== 'system')) return [];
+        return Object.values(scoped.elements).flatMap(el => {
+            if (!el.kind.toLowerCase().includes('subsystem') || classifyTier(whole, el) !== 'subsystem'
+                || el.attributes?.origin?.split('::').pop() === 'external') return [];
+            return [{ id: el.id, label: el.attributes?.label || el.name }];
+        });
+    }, [whole, scoped, system]);
+    const subsystem = subsystems.find(s => s.id === params.get('subsystem'));
+    const systemId = system?.root ?? (system ? system.key : whole?.workspaceMembership?.workspaces.find(w => w.scope === 'system')?.root);
+    const scopeLabel = [system?.label, subsystem?.label].filter(Boolean).join(' / ') || 'Model';
+    const libraries = useMemo(() => systemLibraries(systems, catalog.chapters, templates, whole), [systems, catalog, templates, whole]);
+    const books = useMemo(() => booksForSystem(templates, systemId, subsystem?.id), [templates, systemId, subsystem]);
+    const requestedBook = params.get('book');
+    const selected = books.find(b => b.id === requestedBook);
+    const book: Book = selected ?? { id: '', title: '', systemId, subsystemId: subsystem?.id, chapters: [], sections: {}, glossary: '', references: '' };
+    const wrongScope = (params.has('bookSystem') && params.get('bookSystem') !== (system?.key ?? 'ws:' + systemId))
+        || (params.has('subsystem') && !subsystem)
+        || (requestedBook && requestedBook !== 'all' && !selected);
+    const chapters = useMemo(() => {
+        if (!whole || !selected) return [];
+        return linkedChapters(selected, catalog.chapters).map(c => {
+            const owned = new Set(c.sections.map(d => d.id));
+            const article = resolveDashboard(dashboards, viewpointDashboardId(c.id))?.content.trim() ?? '';
+            return chapterReading(c, volumeArticle(article, whole, owned), id => resolveDashboard(dashboards, id)?.content);
+        });
+    }, [whole, selected, catalog, dashboards]);
+    const model = useMemo(() => whole && ({ ...whole, diagrams: chapters.flatMap(c => c.sections) }), [whole, chapters]);
+    const chapter = params.has('chapter') ? chapters.find(c => c.id === params.get('chapter')) : chapters[0];
+    const section = params.has('section') ? chapter?.sections.find(d => d.id === params.get('section')) : chapter?.sections[0];
+    const article = chapter?.article;
+    const reading = !!selected;
+    const directory = systems.length > 0 && !reading && !params.has('bookSystem') && !params.has('subsystem') && params.get('library') !== 'system';
+    const tiles = reading && params.get('layout') === 'tiles';
+    const exportDoc = useMemo(() => reading && !tiles && !wrongScope && chapter && section && model
+        ? bookDocument(part, book, chapters, chapter, section.id, model, scopeLabel, dashboards, systemId)
+        : undefined, [reading, tiles, wrongScope, chapter, section, model, part, book, chapters, scopeLabel, dashboards, systemId]);
+    useEffect(() => setExpanded(null), [chapter?.id, section?.id, book.id]);
+    const overview = !!article && params.get('overview') === '1';
+    const query = search.trim().toLowerCase();
     useEffect(() => {
-        setSelectedSystemKey(null);
-        setActiveViewpointFilter('all');
-    }, [workspace]);
+        if (!query) toc.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    }, [chapter, section, overview, query, open, tiles]);
+    if (!model) return <p role="status">Loading viewpoints…</p>;
+    if (wrongScope) return <div className="library-inner">
+        <p role="status">This selection is unavailable for this system.</p>
+        <Link to="/viewpoints" className="all-libraries">‹ All systems</Link>
+    </div>;
 
-    const activeSystemKey = (selectedSystemKey && sections.some(s => s.key === selectedSystemKey))
-        ? selectedSystemKey
-        : defaultSectionKey;
-
-    const activeSection = useMemo(
-        () => sections.find(s => s.key === activeSystemKey) ?? sections[0] ?? null,
-        [sections, activeSystemKey],
-    );
-
-    const viewpointFilterOptions = useMemo(() => {
-        if (!activeSection) return [];
-        return activeSection.groups.map(g => ({ id: g.id, label: g.label }));
-    }, [activeSection]);
-
-    const q = query.trim().toLowerCase();
-
-    const visibleGroups = useMemo(() => {
-        if (!activeSection) return [];
-        return activeSection.groups
-            .filter(g => activeViewpointFilter === 'all' || g.id === activeViewpointFilter)
-            .map(g => ({
-                ...g,
-                items: !q ? g.items : g.items.filter(item =>
-                    item.diagram.name.toLowerCase().includes(q)
-                    || g.label.toLowerCase().includes(q)
-                    || (item.subLabel?.toLowerCase().includes(q) ?? false)
-                    || descriptionOfDiagram(model, item.diagram).toLowerCase().includes(q),
-                ),
-            }))
-            .filter(g => g.items.length > 0);
-    }, [activeSection, activeViewpointFilter, q, model]);
-
-    if (!model) {
-        return (
-            <div className="vp-page" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <p style={{ color: '#64748B', fontSize: 14 }}>Loading viewpoints…</p>
-            </div>
-        );
+    function changeScope(key: 'subsystem' | 'book' | 'library', value: string) {
+        const next = new URLSearchParams(params);
+        for (const name of ['book', 'chapter', 'section', 'overview', 'layout']) next.delete(name);
+        if (key === 'book') {
+            next.set(key, value);
+            next.set('layout', 'tiles');
+        }
+        else if (value) next.set(key, value);
+        else if (key !== 'library') next.delete(key);
+        if (system) next.set('bookSystem', system.key);
+        setParams(next);
+        setSearch('');
+        setAppendix(undefined);
+        setEditing(undefined);
+        setOpen(false);
     }
-
-    const levelTotal = activeSection?.totalViews ?? 0;
-
-    return (
-        <div className="vp-page" data-testid="viewpoints-netflix-page">
-            <div className="vp-inner">
-                {/* Header */}
-                <header className="vp-header">
-                    <div>
-                        <div className="vp-eyebrow">{activeSection?.eyebrow ?? 'ARCHITECTURE VIEWPOINTS'}</div>
-                        <h1 className="vp-title">{activeSection ? `${activeSection.label} — Viewpoints` : 'Viewpoints'}</h1>
-                        <p className="vp-subtitle">
-                            {levelTotal} {levelTotal === 1 ? 'view' : 'views'} at this level across {activeSection?.groups.length ?? 0}{' '}
-                            {(activeSection?.groups.length ?? 0) === 1 ? 'viewpoint' : 'viewpoints'}. Hover any card for its full description, or open a viewpoint article.
-                        </p>
+    function address(id: string, view: string) {
+        const next = new URLSearchParams(params);
+        if (system) next.set('bookSystem', system.key);
+        next.delete('layout');
+        next.set('chapter', id);
+        next.delete('overview');
+        next.set('section', view);
+        return next;
+    }
+    function read(id: string, view: string) {
+        setAppendix(undefined);
+        setParams(address(id, view));
+        setOpen(false);
+        setSearch('');
+    }
+    function toggleOverview() {
+        if (!chapter || !section) return;
+        const next = address(chapter.id, section.id);
+        if (!overview) next.set('overview', '1');
+        setParams(next);
+    }
+    const pages = chapters.flatMap(c => c.sections.map(d => ({ c, d })));
+    const index = pages.findIndex(p => p.c === chapter && p.d === section);
+    const number = chapter ? chapters.indexOf(chapter) + 1 : 0;
+    const { shortDesc, longDesc } = viewWriteup(model, section);
+    const passage = section && chapter?.passages.get(section.id);
+    const chapterNumber = (n: number) => String(n).padStart(2, '0');
+    let lastGroup: string | undefined;
+    const colors = { '--ink': COLOR.accentDark, '--sub': COLOR.secondary, '--muted': COLOR.muted,
+        '--line': COLOR.borderLight, '--spot': COLOR.accent, '--paper': COLOR.surface } as CSSProperties;
+    const backToBooks = () => changeScope('library', 'system');
+    const layout = <Segmented label="Book layout" options={[{ value: 'book', label: 'Book' }, { value: 'tiles', label: 'Tiles' }]}
+        value={tiles ? 'tiles' : 'book'} onChange={value => {
+            if (tiles === (value === 'tiles')) return;
+            const next = new URLSearchParams(params);
+            if (value === 'tiles') next.set('layout', 'tiles');
+            else next.delete('layout');
+            setOpen(false);
+            setParams(next);
+        }} />;
+    return <div className="book-reader" style={colors} data-open={open} data-focus={focus}>
+        <style>{theme}</style>
+        {editing && <BookEditor book={editing} chapters={catalog.chapters} templates={templates}
+            onClose={() => setEditing(undefined)} onSaved={id => changeScope('book', id)} />}
+        {reading && <header className="book-toolbar">
+            <button className="all-libraries" onClick={backToBooks}>‹ All books</button>
+            <strong title={book.title}>{book.title}</strong>
+            {book.id && <button className="all-libraries" onClick={() => setEditing(book)}>Edit book</button>}
+            {!tiles && <button className="book-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Contents'}</button>}
+            {!tiles && <button className="book-focus" aria-pressed={focus} title={focus ? 'Show navigation' : 'Focus on reading'}
+                aria-label="Focus on reading" onClick={() => setFocus(!focus)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d={focus ? 'M3 8h5V3m8 0v5h5M3 16h5v5m8 0v-5h5' : 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6'} />
+                </svg>
+            </button>}
+            {layout}
+        </header>}
+        {directory ? <SystemLibraries libraries={libraries} /> : !reading ? <BookLibrary books={books} chapters={catalog.chapters}
+            onOpen={id => changeScope('book', id)}
+            onNew={() => setEditing(book)}
+            scope={<>
+                {system ? <><Link className="all-libraries" to="/viewpoints">‹ All systems</Link><strong>{system.label}</strong></> : scopeLabel}
+                {!!subsystems.length && <SystemSelect label="Choose subsystem" searchable value={subsystem?.id ?? ''}
+                    leading={[{ label: 'Whole system', value: '' }]}
+                    choices={subsystems.map(s => ({ key: s.id, value: s.id, label: s.label, depth: 1, tag: 'Subsystem' }))}
+                    onChange={value => changeScope('subsystem', value)} />}
+            </>} /> : tiles ? <BookTiles key={book.id} bookId={book.id} chapters={chapters}
+                onOpen={c => read(c.id, c.sections[0].id)} /> : <div className="book-body">
+        <aside className="book-index">
+            <h2>Contents</h2>
+            <SearchField value={search} onChange={setSearch} placeholder="Search chapters and views" />
+            <nav ref={toc} aria-label="Table of contents">
+                {chapters.map((c, i) => {
+                    const active = c === chapter;
+                    const matches = c.sections.map((d, j) => ({ d, j })).filter(({ d }) => {
+                        if (!query || [c.group, c.title].join(' ').toLowerCase().includes(query)) return true;
+                        const prose = viewWriteup(model, d);
+                        return [d.name, d.shortId, d.id, prose.shortDesc, prose.longDesc, c.passages.get(d.id)].join(' ').toLowerCase().includes(query);
+                    });
+                    if (!matches.length) return null;
+                    const unfolded = !!query || (expanded ?? chapter?.id) === c.id;
+                    const first = lastGroup !== c.group;
+                    lastGroup = c.group;
+                    return <div key={c.id}>
+                        {first && <h3>{c.group}</h3>}
+                        {query ? <button className="book-chapter" onClick={() => read(c.id, matches[0].d.id)}>
+                            <span>{i + 1}.</span>{c.title}
+                        </button> : <DisclosureButton className="book-chapter" data-active={active} expanded={unfolded}
+                            onClick={() => setExpanded(unfolded ? '' : c.id)}>
+                            <span>{i + 1}.</span>{c.title}
+                        </DisclosureButton>}
+                        {unfolded && matches.map(({ d, j }) =>
+                            <button className="book-section" key={d.id} aria-current={active && d === section && !overview && !appendix ? 'page' : undefined}
+                                onClick={() => read(c.id, d.id)}><span>{i + 1}.{j + 1}</span>{d.name}</button>)}
+                    </div>;
+                })}
+                {!query && appendices.map(name => bookAppendix(book, dashboards, name) &&
+                    <button key={name} className="book-appendix" aria-current={appendix === name ? 'page' : undefined}
+                        onClick={() => { setAppendix(name); setOpen(false); }}>{appendixTitle[name]}</button>)}
+                {query && <p className="book-empty">No matching views</p>}
+            </nav>
+        </aside>
+        {appendix ? <article className="book-page"><div className="book-sheet">
+            <button onClick={() => setAppendix(undefined)}>← Back to {book.title}</button>
+            <h1>{appendixTitle[appendix]}</h1>
+            <Prose model={model} text={bookAppendix(book, dashboards, appendix)} />
+        </div></article> : chapter && section ? <article key={JSON.stringify([system?.key, chapter.id, section.id, overview])} className="book-page">
+            <div className="book-sheet">
+                <header>
+                    <div><small>{chapter.group} · Chapter {chapterNumber(number)}</small><h2>{chapter.title}</h2></div>
+                    <div className="book-export">
+                        {exportDoc && <DocumentExportButton settings={settings} model={model} doc={exportDoc}
+                            options={<Segmented<ExportPart> label="Export scope" value={part} onChange={setPart}
+                                options={[{ value: 'Book', label: 'Whole book' }, { value: 'Viewpoint', label: 'Chapter' }, { value: 'View', label: 'View' }]} />} />}
                     </div>
-                    <div className="vp-controls">
-                        {activeSection?.root && (
-                            <button
-                                type="button"
-                                className="vp-system-link"
-                                onClick={() => openSystemNode(activeSection.root!)}
-                            >
-                                Explore {activeSection.eyebrow === 'SYSTEM OF SYSTEMS' ? 'systems' : 'system'} ↗
-                            </button>
-                        )}
-                        {viewpointFilterOptions.length > 1 && (
-                            <select
-                                className="vp-select"
-                                aria-label="Filter by viewpoint"
-                                value={activeViewpointFilter}
-                                onChange={e => setActiveViewpointFilter(e.target.value)}
-                            >
-                                <option value="all">All viewpoints</option>
-                                {viewpointFilterOptions.map(opt => (
-                                    <option key={opt.id} value={opt.id}>{opt.label}</option>
-                                ))}
-                            </select>
-                        )}
-                        <input
-                            type="search"
-                            className="vp-search"
-                            placeholder="Search views at this level…"
-                            value={query}
-                            onChange={e => setQuery(e.target.value)}
-                        />
-                    </div>
+                    {article && <button onClick={toggleOverview}>{overview ? 'Read sections' : 'Chapter overview'}</button>}
+                    {chapter.featureId && <Link to={'/features/' + encodeURIComponent(chapter.featureId)}>Feature details</Link>}
                 </header>
-
-                {/* Signature MEMO Explore Teal-Underlined Level Tabs (1 level active at a time) */}
-                {bySystem && sections.length > 1 && (
-                    <nav className="vp-tabs" aria-label="Switch system level">
-                        {sections.map(sec => (
-                            <button
-                                key={sec.key}
-                                type="button"
-                                className={`vp-tab ${activeSystemKey === sec.key ? 'vp-tab--active' : ''}`}
-                                onClick={() => {
-                                    setSelectedSystemKey(sec.key);
-                                    setActiveViewpointFilter('all');
-                                }}
-                            >
-                                <span className="vp-tab-badge">
-                                    {sec.eyebrow === 'SYSTEM OF SYSTEMS' ? 'SoS' : 'System'}
-                                </span>
-                                {sec.label}
-                                <span className="vp-tab-count">{sec.totalViews}</span>
-                            </button>
-                        ))}
-                    </nav>
-                )}
-
-                {levelTotal === 0 && (
-                    <div className="vp-empty">
-                        This level defines no model views yet.
+                {overview && article ? <Prose model={model} text={article.replace(/^# (.+)$/m, (line, title) => title.trim() === chapter.title ? '' : line)} /> : <>
+                    {chapter.intro && section === chapter.sections[0] && <div className="book-intro">{chapter.intro}</div>}
+                    <div className="book-heading" id="book-section">
+                        <h1><span>{number}.{chapter.sections.indexOf(section) + 1}</span> {section.name}</h1>
+                        <Link className="book-edit" to={diagramUrl(section.diagramType, section.shortId ?? section.id)}
+                            onClick={() => setReturn({ diagramId: section.id, label: 'Books', path: '/viewpoints?' + address(chapter.id, section.id) })}>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/></svg>Edit view
+                        </Link>
                     </div>
-                )}
-
-                {/* Clubbed Architectural Viewpoint Shelves */}
-                {visibleGroups.map(group => (
-                    <ViewpointShelf
-                        key={`${activeSection?.key}-${group.id}`}
-                        group={group}
-                        model={model}
-                        onOpenDiagram={openDiagram}
-                        onOpenViewpointArticle={openViewpointArticle}
-                        onOpenFeatureArticle={openFeatureArticle}
-                    />
-                ))}
-
-                {(q || activeViewpointFilter !== 'all') && visibleGroups.length === 0 && levelTotal > 0 && (
-                    <div className="vp-empty">
-                        No views at this level match your current filter.
-                    </div>
-                )}
+                    <div className="book-meta">{[section.shortId, viewNaming(section)?.fullName ?? section.diagramType].filter(Boolean).join(' · ')}</div>
+                    {shortDesc && <Prose text={shortDesc} model={model} />}
+                    {longDesc && <Prose text={longDesc} model={model} />}
+                    {!longDesc && passage && passage !== shortDesc && <Prose text={passage} model={model} />}
+                    <div id="book-figure"><ErrorBoundary label="This diagram" resetKey={section.id}>
+                        <LiveDiagramEmbed diagramRef={section.id} model={model} options={{ height: '440', caption: 'false' }} showOpenButton={false} />
+                    </ErrorBoundary></div>
+                    <footer>{[-1, 1].map(delta => {
+                        const page = pages[index + delta];
+                        return page && <button data-next={delta > 0} key={delta} onClick={() => read(page.c.id, page.d.id)}>
+                            <small>{delta < 0 ? '← Previous section' : 'Next section →'}</small>{page.d.name}
+                        </button>;
+                    })}</footer>
+                </>}
             </div>
-        </div>
-    );
-}
-
-function ViewpointShelf({
-    group,
-    model,
-    onOpenDiagram,
-    onOpenViewpointArticle,
-    onOpenFeatureArticle,
-}: {
-    group: ClubbedViewpointGroup;
-    model: MemoModelDTO;
-    onOpenDiagram: (diagram: DiagramDTO) => void;
-    onOpenViewpointArticle: (viewpointId: string) => void;
-    onOpenFeatureArticle: (featureId: string) => void;
-}) {
-    const railRef = useRef<HTMLDivElement>(null);
-    const [activeSub, setActiveSub] = useState<string>('all');
-
-    const visibleItems = useMemo(
-        () => (activeSub === 'all' ? group.items : group.items.filter(i => i.subKey === activeSub)),
-        [group.items, activeSub],
-    );
-
-    const activeSubOption = group.subGroups.find(s => s.key === activeSub);
-
-    const handleArticleClick = () => {
-        if (group.isFeatureClub) {
-            const fid = activeSubOption?.featureId ?? group.subGroups[0]?.featureId ?? group.items[0]?.subKey;
-            if (fid) onOpenFeatureArticle(fid);
-        } else if (group.id !== UNCATEGORIZED_ID) {
-            // If a specific sub-viewpoint pill is selected, open that sub-viewpoint's article; otherwise open the parent viewpoint article
-            const targetId = activeSub !== 'all' ? activeSub : group.id;
-            onOpenViewpointArticle(targetId);
-        }
-    };
-
-    const showArticleButton = group.id !== UNCATEGORIZED_ID;
-    const articleLabel = group.isFeatureClub
-        ? (activeSubOption ? `Open ${activeSubOption.label} article ↗` : 'Open feature article ↗')
-        : 'Read viewpoint article ↗';
-
-    const scrollByCards = (dir: -1 | 1) => {
-        const el = railRef.current;
-        if (!el) return;
-        el.scrollBy({ left: dir * Math.max(320, el.clientWidth * 0.72), behavior: 'smooth' });
-    };
-
-    return (
-        <section className="vp-shelf">
-            <div className="vp-shelf-head">
-                <div className="vp-shelf-title-block">
-                    <div className="vp-shelf-title-wrap">
-                        <button
-                            type="button"
-                            className="vp-shelf-title"
-                            onClick={handleArticleClick}
-                            disabled={!showArticleButton}
-                            title={showArticleButton ? 'Open viewpoint article' : undefined}
-                        >
-                            {group.label}
-                        </button>
-                        <span className="vp-shelf-count">{visibleItems.length}</span>
-                    </div>
-                    {group.description && <p className="vp-shelf-desc">{group.description}</p>}
-                </div>
-
-                {showArticleButton && (
-                    <button
-                        type="button"
-                        className="vp-article-btn"
-                        onClick={handleArticleClick}
-                    >
-                        {articleLabel}
-                    </button>
-                )}
-            </div>
-
-            {/* Inline sub-viewpoint filter pills when child viewpoints are clubbed (e.g. Software → Pub/Sub · Sequence · SOUP) */}
-            {group.subGroups.length > 1 && (
-                <div className="vp-subpills" role="tablist" aria-label={`${group.label} sub-categories`}>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeSub === 'all'}
-                        className={`vp-subpill ${activeSub === 'all' ? 'vp-subpill--active' : ''}`}
-                        onClick={() => setActiveSub('all')}
-                    >
-                        All ({group.items.length})
-                    </button>
-                    {group.subGroups.map(sub => (
-                        <button
-                            key={sub.key}
-                            type="button"
-                            role="tab"
-                            aria-selected={activeSub === sub.key}
-                            className={`vp-subpill ${activeSub === sub.key ? 'vp-subpill--active' : ''}`}
-                            onClick={() => setActiveSub(sub.key)}
-                        >
-                            {sub.label} ({sub.count})
-                        </button>
-                    ))}
-                </div>
-            )}
-
-            {/* Subtle teal architectural bracket from Structure.png */}
-            <div className="vp-connector" aria-hidden="true">
-                <span className="vp-connector-stem" />
-            </div>
-
-            <div className="vp-rail-wrap">
-                {visibleItems.length > 3 && (
-                    <button
-                        type="button"
-                        className="vp-rail-nav vp-rail-nav--left"
-                        onClick={() => scrollByCards(-1)}
-                        aria-label={`Scroll ${group.label} left`}
-                    >
-                        ‹
-                    </button>
-                )}
-
-                <div ref={railRef} className="vp-rail">
-                    {visibleItems.map(item => (
-                        <DiagramTile
-                            key={`${item.subKey}-${item.diagram.id}`}
-                            diagram={item.diagram}
-                            subLabel={item.subLabel}
-                            model={model}
-                            onClick={() => onOpenDiagram(item.diagram)}
-                        />
-                    ))}
-                </div>
-
-                {visibleItems.length > 3 && (
-                    <button
-                        type="button"
-                        className="vp-rail-nav vp-rail-nav--right"
-                        onClick={() => scrollByCards(1)}
-                        aria-label={`Scroll ${group.label} right`}
-                    >
-                        ›
-                    </button>
-                )}
-            </div>
-        </section>
-    );
-}
-
-/** Crisp MEMO Explore schematic preview matching Scenario Views.png & Functions.png */
-function DiagramSchematicPreview({ code }: { code: string }) {
-    const k = code.toUpperCase();
-
-    if (k === 'BDD' || k === 'PKG' || k === 'STR') {
-        return (
-            <svg viewBox="0 0 220 72" fill="none" className="vp-schematic-svg" aria-hidden="true">
-                <rect x="78" y="8" width="64" height="18" rx="4" fill="#CCFBF1" stroke="#0D9488" strokeWidth="1.4" />
-                <line x1="110" y1="26" x2="110" y2="38" stroke="#0D9488" strokeWidth="1.4" />
-                <path d="M40 46V38H180V46" stroke="#0D9488" strokeWidth="1.4" strokeLinecap="round" />
-                <line x1="110" y1="38" x2="110" y2="46" stroke="#0D9488" strokeWidth="1.4" />
-                <rect x="14" y="46" width="52" height="18" rx="4" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.3" />
-                <rect x="84" y="46" width="52" height="18" rx="4" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.3" />
-                <rect x="154" y="46" width="52" height="18" rx="4" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.3" />
-            </svg>
-        );
-    }
-
-    if (k === 'IBD' || k === 'INT' || k === 'CON') {
-        return (
-            <svg viewBox="0 0 220 72" fill="none" className="vp-schematic-svg" aria-hidden="true">
-                <rect x="14" y="14" width="48" height="44" rx="5" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.3" />
-                <rect x="86" y="10" width="48" height="52" rx="5" fill="#CCFBF1" stroke="#0D9488" strokeWidth="1.5" />
-                <rect x="158" y="14" width="48" height="44" rx="5" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.3" />
-                <line x1="62" y1="26" x2="86" y2="26" stroke="#0D9488" strokeWidth="1.5" />
-                <line x1="62" y1="46" x2="86" y2="46" stroke="#64748B" strokeWidth="1.3" strokeDasharray="3 2" />
-                <line x1="134" y1="36" x2="158" y2="36" stroke="#0D9488" strokeWidth="1.5" />
-                <rect x="59" y="23" width="5" height="6" rx="1" fill="#0D9488" />
-                <rect x="83" y="23" width="5" height="6" rx="1" fill="#0D9488" />
-                <rect x="131" y="33" width="5" height="6" rx="1" fill="#0D9488" />
-                <rect x="155" y="33" width="5" height="6" rx="1" fill="#0D9488" />
-            </svg>
-        );
-    }
-
-    if (k === 'FFD' || k === 'ACT' || k === 'OFD' || k === 'FLOW') {
-        return (
-            <svg viewBox="0 0 220 72" fill="none" className="vp-schematic-svg" aria-hidden="true">
-                <rect x="16" y="22" width="48" height="28" rx="6" fill="#FFFFFF" stroke="#0D9488" strokeWidth="1.4" />
-                <rect x="86" y="22" width="48" height="28" rx="6" fill="#CCFBF1" stroke="#0D9488" strokeWidth="1.5" />
-                <rect x="156" y="22" width="48" height="28" rx="6" fill="#FFFFFF" stroke="#0D9488" strokeWidth="1.4" />
-                <path d="M64 36H83M79 32L84 36L79 40" stroke="#0D9488" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M134 36H153M149 32L154 36L149 40" stroke="#0D9488" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-        );
-    }
-
-    if (k === 'SEQ' || k === 'SD') {
-        return (
-            <svg viewBox="0 0 220 72" fill="none" className="vp-schematic-svg" aria-hidden="true">
-                <line x1="42" y1="10" x2="42" y2="62" stroke="#CBD5E1" strokeWidth="1.3" strokeDasharray="3 3" />
-                <line x1="110" y1="10" x2="110" y2="62" stroke="#CBD5E1" strokeWidth="1.3" strokeDasharray="3 3" />
-                <line x1="178" y1="10" x2="178" y2="62" stroke="#CBD5E1" strokeWidth="1.3" strokeDasharray="3 3" />
-                <rect x="38" y="16" width="68" height="9" rx="4.5" fill="#99F6E4" />
-                <rect x="84" y="32" width="68" height="9" rx="4.5" fill="#2DD4BF" />
-                <rect x="132" y="48" width="52" height="9" rx="4.5" fill="#0D9488" />
-            </svg>
-        );
-    }
-
-    if (k === 'TBL' || k === 'REQ' || k === 'MTX') {
-        return (
-            <svg viewBox="0 0 220 72" fill="none" className="vp-schematic-svg" aria-hidden="true">
-                <rect x="24" y="10" width="172" height="52" rx="5" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.3" />
-                <rect x="24" y="10" width="172" height="14" rx="5" fill="#F1F5F9" />
-                <line x1="24" y1="24" x2="196" y2="24" stroke="#CBD5E1" strokeWidth="1.2" />
-                <line x1="24" y1="37" x2="196" y2="37" stroke="#E2E8F0" strokeWidth="1" />
-                <line x1="24" y1="50" x2="196" y2="50" stroke="#E2E8F0" strokeWidth="1" />
-                <line x1="82" y1="10" x2="82" y2="62" stroke="#E2E8F0" strokeWidth="1" />
-                <line x1="142" y1="10" x2="142" y2="62" stroke="#E2E8F0" strokeWidth="1" />
-                <rect x="32" y="28" width="38" height="5" rx="2.5" fill="#0D9488" opacity="0.65" />
-                <rect x="90" y="41" width="42" height="5" rx="2.5" fill="#0D9488" opacity="0.45" />
-            </svg>
-        );
-    }
-
-    return (
-        <svg viewBox="0 0 220 72" fill="none" className="vp-schematic-svg" aria-hidden="true">
-            <rect x="22" y="16" width="52" height="40" rx="5" fill="#CCFBF1" stroke="#0D9488" strokeWidth="1.4" />
-            <rect x="94" y="12" width="104" height="20" rx="4" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.3" />
-            <rect x="94" y="40" width="104" height="20" rx="4" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.3" />
-            <path d="M74 28H94M74 44H94" stroke="#0D9488" strokeWidth="1.4" />
-        </svg>
-    );
-}
-
-function DiagramTile({
-    diagram,
-    subLabel,
-    model,
-    onClick,
-}: {
-    diagram: DiagramDTO;
-    subLabel?: string;
-    model: MemoModelDTO;
-    onClick: () => void;
-}) {
-    const meta = viewNaming(diagram);
-    const code = meta?.code ?? diagram.diagramType;
-    const desc = descriptionOfDiagram(model, diagram);
-    const count = diagram.elementIds?.length ?? 0;
-
-    return (
-        <button type="button" className="vp-tile" onClick={onClick}>
-            <div className="vp-tile-preview">
-                <DiagramSchematicPreview code={code} />
-                <span className="vp-tile-code">{code}</span>
-                {diagram.shortId && <span className="vp-tile-id">{diagram.shortId}</span>}
-            </div>
-
-            <div className="vp-tile-body">
-                {subLabel && <div className="vp-tile-sub">{subLabel}</div>}
-                <div className="vp-tile-name">{diagram.name}</div>
-                <p className="vp-tile-snippet">{desc}</p>
-            </div>
-
-            <div className="vp-tile-foot">
-                <span>{meta?.fullName ?? diagram.diagramType}</span>
-                <span className="vp-tile-foot-right">
-                    {count > 0 && <span>{count} el</span>}
-                    <span className="vp-tile-chevron">›</span>
-                </span>
-            </div>
-
-            <div className="vp-tile-hover" aria-hidden="true">
-                <div className="vp-tile-hover-top">
-                    <span className="vp-tile-code">{subLabel ? `${code} · ${subLabel}` : code}</span>
-                    {diagram.shortId && <span className="vp-tile-id">{diagram.shortId}</span>}
-                </div>
-                <div className="vp-tile-hover-name">{diagram.name}</div>
-                <p className="vp-tile-hover-desc">{desc}</p>
-                <div className="vp-tile-hover-cta">Open view →</div>
-            </div>
-        </button>
-    );
+        </article> : <p role="status">No linked views in this selection.</p>}
+        {chapter && section && !appendix && !overview && <nav className="book-outline" aria-label="On this page">
+            <h3>On this page</h3>
+            <button onClick={() => document.getElementById('book-section')?.closest('article')?.scrollTo({ top: 0 })}>{section.name}</button>
+            <button onClick={() => document.getElementById('book-figure')?.scrollIntoView({ block: 'start' })}>
+                {viewNaming(section)?.fullName ?? 'Diagram'}
+            </button>
+        </nav>}
+        </div>}
+    </div>;
 }

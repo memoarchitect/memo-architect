@@ -37,6 +37,7 @@ describe('one explorer row', () => {
     it('the fold chevron is drawn by the explorer pieces and the few controls that are not lists', () => {
         expect(offenders(/<ChevronIcon\b/, {
             'components/ExplorerTreeRow.tsx': 'the row itself',
+            'components/ui/DisclosureButton.tsx': 'section headings and table cells that reveal content',
             'components/ui/Shelf.tsx': 'a shelf of panels that folds, not a list of items',
             'components/ui/FilterSection.tsx': 'a filter heading, not a list of items',
             'components/Breadcrumb.tsx': 'the separator between crumbs',

@@ -26,6 +26,7 @@ export function Glyph({ path, size = 20 }: { path: string; size?: number }) {
 }
 
 export const GLYPHS = {
+    book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
     view: 'M3 5h18v14H3zM3 10h18M9 10v9',
     element: 'M5 5h14v14H5z',
     viewpoint: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',

@@ -1,3 +1,5 @@
+import { sortViewpointsByOntologyLayer } from '../lib/viewpoint-order';
+export { sortViewpointsByOntologyLayer } from '../lib/viewpoint-order';
 import { componentFunctionWorkspace, createComponentFunction } from '../lib/functional-authoring';
 import { Fragment, createContext, lazy, Suspense, useContext, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { alertDialog, askConfirm, askText } from './AppDialogs';
@@ -2403,29 +2405,6 @@ const FEATURE_VP_PREFIX = 'fvp:';
 /** Pixels a composed element sits to the right of the element that composes it. */
 const ELEMENT_INDENT = 16;
 export const UNCATEGORIZED_ID = '__uncategorized';
-
-/**
- * Order viewpoints by their authored MEMO V-model placement. Architecture is
- * read top-to-bottom, followed by the left-to-right assurance disciplines.
- * Viewpoints outside those lanes remain alphabetic rather than receiving a
- * UI-invented place in the ontology.
- */
-export function sortViewpointsByOntologyLayer(viewpoints: ViewpointDTO[]): ViewpointDTO[] {
-    const laneRank = (viewpoint: ViewpointDTO) =>
-        viewpoint.explorerLane === 'architecture' ? 0
-            : viewpoint.explorerLane === 'assurance' ? 1
-                : 2;
-    return viewpoints.slice().sort((a, b) => {
-        const laneDifference = laneRank(a) - laneRank(b);
-        if (laneDifference !== 0) return laneDifference;
-        if (laneRank(a) < 2) {
-            const orderDifference = (a.explorerOrder ?? Number.MAX_SAFE_INTEGER)
-                - (b.explorerOrder ?? Number.MAX_SAFE_INTEGER);
-            if (orderDifference !== 0) return orderDifference;
-        }
-        return a.label.localeCompare(b.label);
-    });
-}
 
 /**
  * Drop the leading word every viewpoint label shares.

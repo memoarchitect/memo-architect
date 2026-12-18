@@ -2314,6 +2314,9 @@
 }
 
 .se-flow-list {
+    max-height: min(600px, 66vh);
+    overflow-y: auto;
+    scroll-padding-top: 52px;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -2323,7 +2326,12 @@
     border-radius: 12px;
 }
 
+.se-flow-list > * { flex: none; }
 .se-flow-list-head {
+    position: sticky;
+    top: -10px;
+    background: inherit;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -3031,3 +3039,8 @@
     font-weight: 600;
     cursor: pointer;
 }
+
+dialog.project-image-picker { margin: auto; border: 0; gap: 12px; max-width: min(640px, 94vw); }
+dialog.project-image-picker::backdrop { background: color-mix(in srgb, currentColor 32%, transparent); }
+.project-image-picker .se-modal-head { margin-bottom: 0; }
+.project-image-picker .se-asset-thumb { width: 100%; }

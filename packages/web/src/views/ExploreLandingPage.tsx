@@ -63,7 +63,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
         setPickerOpen(false);
     }
 
-    function openViewpoints() {
+    function openBooks() {
         setActiveMode('diagram');
         setExplorerTab('views');
         setActiveView({ type: 'welcome' });
@@ -96,7 +96,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                             <p>{overviewContent(rootInfo.element, rootInfo.summary).summary || rootInfo.summary}</p>
                             <div className="el-actions">
                                 <button type="button" className="el-primary" onClick={() => explore(rootInfo.id)}>Explore</button>
-                                <button type="button" className="el-link" onClick={openViewpoints}>Explore viewpoints <span aria-hidden="true">→</span></button>
+                                <button type="button" className="el-link" onClick={openBooks}>Explore books <span aria-hidden="true">→</span></button>
                             </div>
                         </div>
                     </section>

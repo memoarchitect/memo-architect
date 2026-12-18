@@ -44,7 +44,7 @@ const PLACEHOLDER = {
 /** A table cell must stay on one line and must not open a new column. */
 const cell = (text: string) => text.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
 
-function viewpointElement(model: MemoModelDTO, viewpoint: Viewpoint): Element | undefined {
+export function viewpointElement(model: MemoModelDTO, viewpoint: Viewpoint): Element | undefined {
     return Object.values(model.elements).find(el =>
         el.construct === 'viewpoint'
         && (el.attributes?.providedId === viewpoint.id || el.attributes?.id === viewpoint.id || el.id === viewpoint.id));

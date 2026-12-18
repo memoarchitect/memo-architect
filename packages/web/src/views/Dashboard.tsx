@@ -428,7 +428,7 @@ function NextStepsWidget() {
                         all. The layer-coverage cards above always got
                         this right; these did not. */}
                     <QuickActionButton icon="🗂️" label="Browse Model" onClick={() => { setExplorerTab('model'); navigate('/catalog'); }} />
-                    <QuickActionButton icon="📊" label="Open Viewpoints" onClick={() => { setExplorerTab('views'); navigate('/viewpoints'); }} />
+                    <QuickActionButton icon="📖" label="Open Books" onClick={() => { setExplorerTab('views'); navigate('/viewpoints'); }} />
                     <QuickActionButton icon="↔️" label="Traceability Matrix" onClick={() => setActiveView({ type: 'traceability' })} />
                     <QuickActionButton icon="📋" label="First Review Dashboard" onClick={() => setActiveView({ type: 'review-dashboard' })} />
                     <QuickActionButton icon="✅" label="Check Completeness" onClick={() => toggleGapBar()} />

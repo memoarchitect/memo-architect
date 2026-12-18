@@ -19,7 +19,7 @@ it('keeps the tool name, icon and current tile together across nested routes and
     }
     try {
         act(() => root.render(<MemoryRouter initialEntries={['/viewpoints/ibd/example']}><WorkbenchToolbar /></MemoryRouter>));
-        checkTool('Viewpoints');
+        checkTool('Books');
         const tables = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
             .find(tile => tile.textContent === 'Tables')!;
         act(() => tables.click());

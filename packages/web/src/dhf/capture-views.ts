@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Suspense, createElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { createRoot } from 'react-dom/client';
 import type { MemoModelDTO } from '@engine/browser';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
@@ -44,8 +45,9 @@ export async function captureViews(refs: string[], model: MemoModelDTO | null): 
         document.body.appendChild(host);
         const root = createRoot(host);
         try {
-            root.render(createElement(Suspense, { fallback: null },
-                createElement(DiagramEmbedContext.Provider, { value: { diagramId: diagram.id, readOnly: true }, children: createElement(DiagramCanvas) })));
+            // Export mounts a separate React root. Canvas controls still read the route.
+            root.render(createElement(MemoryRouter, null, createElement(Suspense, { fallback: null },
+                createElement(DiagramEmbedContext.Provider, { value: { diagramId: diagram.id, readOnly: true }, children: createElement(DiagramCanvas) }))));
             if (!await settled()) { notDrawn.set(ref, 'it did not finish drawing'); continue; }
             const { dataUrl, width, height } = await captureSvgDataUrl(host);
             const canvas = await rasterize(dataUrl, width, height, PNG_SCALE);

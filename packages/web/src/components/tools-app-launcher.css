@@ -166,7 +166,6 @@
 
 .tal-tile[aria-current="page"] {
     background: var(--tal-selected);
-    box-shadow: inset 3px 0 var(--tal-accent);
 }
 
 .tal-tile[aria-current="page"] .tal-tile-label {
