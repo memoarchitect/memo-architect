@@ -30,3 +30,34 @@ it('uses item ancestry, not function names, and keeps internal steps and both me
     expect(result.rows[1].path).toBe('Current + Voltage → Reading');
     expect(queryDataTrace(index, 'settings', 'All', true).rows).toHaveLength(2);
 });
+
+it('traces links no flow is written for, through a part of what the sender gives, and names what carries them', () => {
+    const def = (name: string, kind: string, extra: object = {}) =>
+        ({ id: 'p::' + name, shortName: name, name, kind, isDefinition: true, construct: 'item', package: 'p', attributes: {}, ...extra });
+    const action = (name: string, parameters: object[], node: string) => ['p::' + name, { id: 'p::' + name, name, construct: 'action', kind: 'ActionUsage', attributes: {}, parameters, node }];
+    const model = {
+        elements: {
+            'p::TrackingData': def('TrackingData', 'DataItem'),
+            'p::SensorSample': def('SensorSample', 'DataItem'),
+            'p::SensorSample::tracking': { id: 'p::SensorSample::tracking', shortName: 'tracking', name: 'tracking', kind: 'TrackingData', typedBy: 'p::TrackingData', construct: 'item', owner: 'p::SensorSample', attributes: {} },
+            'p::CompensatedTracking': def('CompensatedTracking', 'TrackingData', { specializes: ['p::TrackingData'] }),
+            ...Object.fromEntries([
+                action('acquire', [{ name: 'sample', direction: 'out', type: 'SensorSample' }], 'host'),
+                action('compensate', [{ name: 'tracking', direction: 'in', type: 'TrackingData' }, { name: 'out', direction: 'out', type: 'CompensatedTracking' }], 'host'),
+                action('draw', [{ name: 'tracking', direction: 'in', type: 'CompensatedTracking' }], 'display'),
+            ]),
+            host: { id: 'host', name: 'host', construct: 'part', kind: 'RosNode', attributes: {} },
+            display: { id: 'display', name: 'display', construct: 'part', kind: 'RosNode', attributes: {} },
+        },
+        relationships: [
+            { type: 'allocatedTo', id: 'a1', sourceId: 'p::acquire', targetId: 'host' },
+            { type: 'allocatedTo', id: 'a2', sourceId: 'p::compensate', targetId: 'host' },
+            { type: 'allocatedTo', id: 'a3', sourceId: 'p::draw', targetId: 'display' },
+        ],
+    } as unknown as MemoModelDTO;
+    const rows = queryDataTrace(dataTraceIndex(model), 'tracking', 'All', true).rows;
+    expect(rows.map(row => [row.action.id, row.status])).toEqual([['p::acquire', 'Source'], ['p::compensate', 'Process'], ['p::draw', 'Sink']]);
+    expect(rows[1]).toMatchObject({ via: ['sample.tracking'], derived: true, open: [] });
+    // Host to display, and no interface between them: nothing carries the compensated tracking.
+    expect(rows[2].open).toEqual(['CompensatedTracking']);
+});

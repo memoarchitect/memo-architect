@@ -19,7 +19,8 @@ function model(): MemoModelDTO {
             'p::rawStream': { id: 'p::rawStream', shortName: 'rawStream', name: 'rawStream', construct: 'item', kind: 'PoseMsg', attributes: { label: '/pose/raw' } },
             'other::rawStream': { id: 'other::rawStream', shortName: 'rawStream', name: 'rawStream', construct: 'item', kind: 'PoseMsg', attributes: { label: '/elsewhere' } },
             'p::PoseMsg': def('PoseMsg', 'RosMessage'),
-            'p::Pose': def('Pose', 'DataItem'), 'p::RawPose': def('RawPose', 'Pose'), 'p::FilteredPose': def('FilteredPose', 'Pose'),
+            'p::Pose': def('Pose', 'DataItem'), 'p::Heading': def('Heading', 'MemoItem', { label: 'Heading' }),
+            'p::Pose::heading': { id: 'p::Pose::heading', name: 'heading', construct: 'item', kind: 'Heading', owner: 'p::Pose', attributes: {} }, 'p::RawPose': def('RawPose', 'Pose'), 'p::FilteredPose': def('FilteredPose', 'Pose'),
             'p::sense': action('p::sense'), 'p::smooth': action('p::smooth'), 'p::show': action('p::show'),
         },
         relationships: [
@@ -60,4 +61,12 @@ it('shows what a bare interface carries when its message has no field list', () 
     const payload = flowPayloads(model()).get('p::link');
     expect(payload?.items.map(item => item.type)).toEqual(['RawPose']);
     expect(payload?.fields).toEqual([]);
+});
+
+it('finds the item that travels by a part it carries, and says which part', () => {
+    const result = queryDataTrace(dataTraceIndex(model()), 'heading', 'All', false);
+    expect(result.rows.map(row => row.status)).toEqual(['Source', 'Process', 'Sink']);
+    expect(result.rows[1].path).toBe('RawPose → FilteredPose');
+    expect(result.rows[1].within).toEqual(['Heading']);
+    expect(queryDataTrace(dataTraceIndex(model()), 'pose', 'All', false).rows[1].within).toEqual([]);
 });

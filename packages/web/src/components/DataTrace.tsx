@@ -58,6 +58,9 @@ function TraceResults({ model, index, close }: {
                             {!row.nodes.length && 'Unallocated'}
                         </div>
                         <span>{row.path}</span>
+                        {row.within.length > 0 && <span style={{ color: COLOR.muted }}>Carries {row.within.join(' + ')} as a part</span>}
+                        {row.via.length > 0 && <span style={{ color: COLOR.muted }}>Takes {row.via.join(' + ')}</span>}
+                        {row.derived && <span style={{ color: COLOR.muted }} title="No flow is written for this link: it is worked out from what the functions take and give">Worked out from types</span>}
                         {row.companion && <span style={{ color: COLOR.muted }}>Also uses {row.companion}</span>}
                         {row.open.length > 0 && <span style={{ color: COLOR.warning }}>Nothing carries {row.open.join(' + ')} from the step on another part</span>}
                         {row.topics.length > 0 && <code style={{ fontSize: FONT.xs, overflowWrap: 'anywhere' }}>{row.topics.join(' · ')}</code>}
