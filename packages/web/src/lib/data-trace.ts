@@ -13,6 +13,8 @@ interface Transfer {
     terms: string;
     /** The item's parts, by what a reader calls each: an item is found by a part it carries. */
     parts: { label: string; terms: string }[];
+    /** The data that holds the item as a part, at any depth: an item is found by the data it is a part of. */
+    holders: { label: string; terms: string }[];
     /** What the transfer is allocated to, and the topic each of those links names. */
     carriers: Carrier[];
     /** Each carrying topic as a reader names it, with the message type it is declared with. */
@@ -49,6 +51,8 @@ export function dataTraceIndex(model: MemoModelDTO) {
         const terms = [el.name, label, type?.attributes.label, type?.name].filter(Boolean).join(' ').toLowerCase();
         partsOf.set(el.owner, [...(partsOf.get(el.owner) ?? []), { label: type?.attributes.label || label, terms }]);
     }
+    const semantic = dtoToModel(model);
+    const flow = dataFlow(semantic);
     const steps = new Map<string, Step>();
     const edges: { source: string; target: string }[] = [];
     const families = new Map<string, number>();
@@ -63,6 +67,24 @@ export function dataTraceIndex(model: MemoModelDTO) {
     }
     // The definition a definition specializes: its project supertype, else its MEMO kind.
     const parentOf = (def: MemoElement) => definitions.get(def.specializes?.[0] ?? '') ?? definitions.get(def.kind);
+    // The data definitions that hold a type as a part, at any depth, cached by type.
+    const itemDefs = Object.values(model.elements).filter(el => el.isDefinition && el.construct === 'item');
+    const holdersCache = new Map<string, Transfer['holders']>();
+    const holdersOf = (type: string): Transfer['holders'] => {
+        const known = holdersCache.get(type);
+        if (known) return known;
+        // The type and every definition it is a form of: data that holds TrackingData holds its raw form too.
+        const wanted = flow.resolve(type);
+        const lineage = itemDefs.filter(def => flow.conforms(wanted, def.id)).map(def => def.id);
+        const out = itemDefs.filter(def => !lineage.includes(def.id)
+            && lineage.some(form => flow.pathsTo(def.id, form).some(path => path.length > 0)))
+            .map(def => {
+                const label = def.attributes.label || def.name;
+                return { label, terms: [def.name, label, def.shortName].filter(Boolean).join(' ').toLowerCase() };
+            });
+        holdersCache.set(type, out);
+        return out;
+    };
     function transfer(id: string, type: string, carried: Carrier[]): Transfer {
         const label = definitions.get(type)?.attributes.label || typeLabel(model, type);
         const names = new Set([type, label]);
@@ -76,7 +98,7 @@ export function dataTraceIndex(model: MemoModelDTO) {
             names.add(family);
             names.add(def.shortName ?? def.id);
         }
-        const out: Transfer = { type, label, family, id, terms: [...names].join(' ').toLowerCase(), parts, carriers: carried, carried: [] };
+        const out: Transfer = { type, label, family, id, terms: [...names].join(' ').toLowerCase(), parts, holders: holdersOf(type), carriers: carried, carried: [] };
         // The topic, and the message type it is declared with: the carrier and the wire format, never the meaning.
         out.carried = carried.flatMap(c => c.topic
             ? [`${topicLabel(c.topic)} · ${definitions.get(c.topic.kind)?.attributes.label || typeLabel(model, c.topic.kind)}`] : []);
@@ -92,19 +114,22 @@ export function dataTraceIndex(model: MemoModelDTO) {
         item.open = apart && !item.carriers.length;
         families.set(item.family, (families.get(item.family) ?? 0) + 1);
     }
+    // A written flow of a part (`tracking.tipLocation`) travels inside the data the receiving function takes: it is
+    // listed as that data, with the part it takes, so a search for the data finds it.
+    const writtenInto = new Map(flow.links.flatMap(link => link.relationship ? [[link.relationship, link.target] as const] : []));
     for (const r of relationshipsOfType(model, 'flow')) {
-        if (!r.flowItem) continue;
+        const into = writtenInto.get(r.id);
+        const type = into ? (into.path.length ? into.parameterType : r.flowItem ?? into.type) : r.flowItem;
+        if (!type) continue;
         const from = model.elements[r.sourceId], to = model.elements[r.targetId];
         if (from?.construct !== 'action' || to?.construct !== 'action') continue;
-        const item = transfer(r.id, r.flowItem, carriers.get(r.id) ?? []);
+        const item = transfer(r.id, type, carriers.get(r.id) ?? []);
         const path = r.sourceEnd?.split('.').filter(Boolean) ?? [];
         if (path.length > 1) item.via = path.join('.');
         connect(from, to, item);
     }
     // The links no flow is written for: an output whose type, or a part of it, is what an input takes. What carries
     // one between two parts is any interface between them; the trace names its topic, the rules judge it.
-    const semantic = dtoToModel(model);
-    const flow = dataFlow(semantic);
     const wires = wiresByMapping(semantic, flow);
     for (const link of flow.links) {
         if (link.relationship) continue;
@@ -137,7 +162,9 @@ export function queryDataTrace(index: ReturnType<typeof dataTraceIndex>, query: 
     const whole = (item: Transfer) => words.every(word => item.terms.includes(word));
     // A question names the information, or one part of it: either finds the item that travels.
     const part = (item: Transfer) => item.parts.find(p => words.every(word => p.terms.includes(word)));
-    const matches = (item: Transfer) => whole(item) || part(item) !== undefined;
+    // Or the data the item is a part of: a question about the whole finds each of its parts on its own path.
+    const holder = (item: Transfer) => item.holders.find(h => words.every(word => h.terms.includes(word)));
+    const matches = (item: Transfer) => whole(item) || part(item) !== undefined || holder(item) !== undefined;
     const rows = index.steps.flatMap(step => {
         const inputs = step.inputs.filter(matches), outputs = step.outputs.filter(matches);
         if (!inputs.length && !outputs.length) return [];
@@ -148,7 +175,9 @@ export function queryDataTrace(index: ReturnType<typeof dataTraceIndex>, query: 
         const others = step.inputs.filter(item => !matches(item));
         const topics = [...new Set([...inputs, ...outputs].flatMap(item => item.carried))];
         // Found by a part: say which, so the row reads as the part travelling inside its item.
-        const within = [...new Set([...inputs, ...outputs].filter(item => !whole(item)).map(item => part(item)!.label))];
+        const within = [...new Set([...inputs, ...outputs].filter(item => !whole(item) && part(item)).map(item => part(item)!.label))];
+        // Found as a part of the data asked for: say of which.
+        const partOf = [...new Set([...inputs, ...outputs].filter(item => !whole(item) && !part(item)).map(item => holder(item)!.label))];
         // Taken as a part of what the sender gives (`sample.trackingData`).
         const via = [...new Set(inputs.flatMap(item => item.via ? [item.via] : []))];
         // Worked out from the types: no flow is written for it.
@@ -157,7 +186,7 @@ export function queryDataTrace(index: ReturnType<typeof dataTraceIndex>, query: 
         const open = [...new Set(inputs.filter(item => item.open).map(item => item.label))];
         const labels = (items: Transfer[]) => items.map(item => item.label).join(' + ');
         const path = [labels(inputs), labels(outputs)].filter(Boolean).join(' → ');
-        return [{ action: step.action, nodes, status, path, companion: labels(others), topics, open, within, via, derived }];
+        return [{ action: step.action, nodes, status, path, companion: labels(others), topics, open, within, partOf, via, derived }];
     });
     return { rows, nodes: new Set(rows.flatMap(row => row.nodes.map(node => node.id))).size };
 }

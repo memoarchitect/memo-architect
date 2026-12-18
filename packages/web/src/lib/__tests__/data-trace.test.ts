@@ -99,3 +99,35 @@ it('names, of the topics between two nodes, those whose message type a data mapp
     expect(sink.topics.join(' | ')).toContain('poseTopic');
     expect(sink.topics.join(' | ')).not.toContain('splineTopic');
 });
+
+it('lists a written flow of a part as the data the receiving function takes', () => {
+    const def = (name: string, kind: string, extra: object = {}) =>
+        ({ id: 'p::' + name, shortName: name, name, kind, isDefinition: true, construct: 'item', package: 'p', attributes: {}, ...extra });
+    const action = (name: string, parameters: object[]) => ['p::' + name, { id: 'p::' + name, name, construct: 'action', kind: 'ActionUsage', attributes: {}, parameters }];
+    const model = {
+        elements: {
+            'p::Location': def('Location', 'DataItem'),
+            'p::TrackingData': def('TrackingData', 'DataItem'),
+            'p::TrackingData::tip': { id: 'p::TrackingData::tip', shortName: 'tip', name: 'tip', kind: 'Location', typedBy: 'p::Location', construct: 'item', owner: 'p::TrackingData', attributes: {} },
+            'p::CatheterData': def('CatheterData', 'DataItem'),
+            'p::CatheterData::tracking': { id: 'p::CatheterData::tracking', shortName: 'tracking', name: 'tracking', kind: 'TrackingData', typedBy: 'p::TrackingData', construct: 'item', owner: 'p::CatheterData', attributes: {} },
+            ...Object.fromEntries([
+                action('track', [{ name: 'tracking', direction: 'out', type: 'TrackingData' }]),
+                action('filter', [{ name: 'tracking', direction: 'in', type: 'RawTracking' }]),
+            ]),
+            'p::RawTracking': def('RawTracking', 'TrackingData', { specializes: ['p::TrackingData'] }),
+        },
+        relationships: [
+            // Written with no item type: the ends say what it carries.
+            { type: 'flow', id: 'f1', sourceId: 'p::track', targetId: 'p::filter', sourceEnd: 'tracking.tip', targetEnd: 'tracking.tip' },
+        ],
+    } as unknown as MemoModelDTO;
+    const rows = queryDataTrace(dataTraceIndex(model), 'TrackingData', 'All', false).rows;
+    expect(rows.map(row => [row.action.id, row.status])).toEqual([['p::track', 'Source'], ['p::filter', 'Sink']]);
+    // The filter takes a form of the tracking data: data that holds TrackingData holds that form too.
+    expect(rows[1]).toMatchObject({ via: ['tracking.tip'], derived: false });
+    // Asked for the data that holds it, each part is found on its own path, and said to be a part of it.
+    const whole = queryDataTrace(dataTraceIndex(model), 'CatheterData', 'All', false).rows;
+    expect(whole.map(row => row.action.id)).toEqual(['p::track', 'p::filter']);
+    expect(whole[1].partOf).toEqual(['CatheterData']);
+});
