@@ -26,6 +26,7 @@ import { CatalogHomePage } from './views/CatalogHomePage';
 import { DiagramHomePage } from './views/DiagramHomePage';
 import { ElementCollectionPage } from './views/ElementCollectionPage';
 import { ontologyLabel } from './lib/ontology-labels';
+import { routerAddress } from './lib/router-address';
 
 // ─── Lazy-loaded views (code splitting for large deps like ReactFlow/ELK) ──
 const DiagramEditor = lazy(() => import('./views/DiagramEditor').then(m => ({ default: m.DiagramEditor })));
@@ -724,7 +725,7 @@ function ScopeUrlSync() {
     useEffect(() => {
         // The address as the browser has it now: the router's `location` can still be the previous page for a
         // render after a push, and replacing that would undo the push.
-        const here = window.location;
+        const here = routerAddress();
         if (!preferencesLoaded && !window.__MEMO_DATA__) return;
         // On the first run the router's location is the link that was opened; the window's address may already
         // have been rewritten by the view sync, which does not carry query parameters it does not own.
@@ -921,9 +922,7 @@ function UrlNavigationSync() {
         // be at the destination while React Router still reports the origin.
         // Pushing the same destination twice makes the first Back appear inert.
         if ((activeView.type === 'pathway' || activeView.type === 'explore') && url) {
-            const address = window.location.hash.startsWith('#/')
-                ? new URL(window.location.hash.slice(1), window.location.href)
-                : window.location;
+            const address = routerAddress();
             const current = pathToView(address.pathname, address.search);
             if (current?.type === activeView.type && viewToPath(current) === url
                 && address.pathname + address.search !== location.pathname + location.search) return;

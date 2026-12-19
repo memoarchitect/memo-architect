@@ -2,6 +2,10 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## 0.30.1
+
+- In a hosted or standalone Architect, such as the live example sites, the system cards, Explore and other links open their page again. Before, each click added the site's folder to the address and the page did not change.
+
 ## 0.30.0
 
 - Start at Home and choose a system in System Explorer to browse its architecture, documents and related views.

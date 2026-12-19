@@ -23,6 +23,7 @@ import { UseCaseProfile } from './UseCaseProfile';
 import { ElementChip } from '../components/ElementChip';
 import { confirmDialog } from '../components/AppDialogs';
 import './pathway-workbench.css';
+import { routerAddress } from '../lib/router-address';
 const DiagramCanvas = lazy(() => import('./DiagramCanvas').then(module => ({ default: module.DiagramCanvas })));
 const DiagramEditor = lazy(() => import('./DiagramEditor').then(module => ({ default: module.DiagramEditor })));
 const button: CSSProperties = { padding: '7px 11px', border: `1px solid ${COLOR.border}`, borderRadius: 6, color: COLOR.primary, background: 'white', cursor: 'pointer', font: 'inherit' };
@@ -521,7 +522,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     const editDiagram = (id: string) => {
         const diagram = useModelStore.getState().model?.diagrams?.find(candidate => candidate.id === id);
         if (!diagram || !pageScenario) return;
-        useModelStore.getState().setDiagramReturn({ diagramId: diagram.id, label: pageScenario.name, path: `${window.location.pathname}${window.location.search}` });
+        useModelStore.getState().setDiagramReturn({ diagramId: diagram.id, label: pageScenario.name, path: `${routerAddress().pathname}${routerAddress().search}` });
         navigate(diagramUrl(diagram.diagramType, diagram.shortId ?? diagram.id));
     };
     useEffect(() => { if (editWhenSaved && diagramId) { setEditWhenSaved(false); editDiagram(diagramId); } }, [editWhenSaved, diagramId]);

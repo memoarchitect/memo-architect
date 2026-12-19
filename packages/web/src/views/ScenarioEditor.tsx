@@ -12,6 +12,7 @@ import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
+import { routerAddress } from '../lib/router-address';
 
 const SCENARIO_VIEW_GROUPS = [
     { label: 'Activity diagram', types: new Set(['act']) },
@@ -179,7 +180,7 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
         const row = focusKey ? scenarioTree.find(candidate => `${candidate.group.id}:${candidate.useCase.id}` === focusKey) : undefined;
         const value = row ? (row.useCase.shortId ?? row.useCase.id) : null;
         // The address as the browser has it: the router's copy can still hold a link the view sync has since rewritten.
-        if ((new URLSearchParams(window.location.search).get('focus') ?? null) === value) return;
+        if ((new URLSearchParams(routerAddress().search).get('focus') ?? null) === value) return;
         setSearchParams(previous => {
             const next = new URLSearchParams(previous);
             if (value) next.set('focus', value); else next.delete('focus');

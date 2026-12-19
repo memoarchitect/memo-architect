@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <code>memo-architect 0.30.0</code> &middot; MIT &middot; SysML v2 &middot;
+  <code>memo-architect 0.30.1</code> &middot; MIT &middot; SysML v2 &middot;
   ISO 14971 &middot; IEC 62304 &middot; ISO/IEC/IEEE 42010
 </p>
 
@@ -24,6 +24,16 @@
 
 > **Pre-1.0 notice:** APIs, views, and model semantics may still change before 1.0.
 > Pin an exact version for reproducible project work.
+
+## MEMO on the web
+
+| URL | What it shows |
+|---|---|
+| [memoarchitect.com](https://memoarchitect.com/) | The MEMO website: the products, the install commands and the release notes |
+| [memoarchitect.com/memo](https://memoarchitect.com/memo/) | The ontology and tools documentation |
+| [memoarchitect.com/memo-architect](https://memoarchitect.com/memo-architect/) | The MEMO Architect documentation |
+| [memoarchitect.com/memo-gpca-example](https://memoarchitect.com/memo-gpca-example/) | The live GPCA infusion pump model in a read-only Architect |
+| [memoarchitect.com/memo-surgical-robotics-example](https://memoarchitect.com/memo-surgical-robotics-example/) | The live surgical robot and robot cell models in a read-only Architect |
 
 ## Adopt only what you need
 
