@@ -430,19 +430,41 @@ const LAYERS=[
  ['unknown','Other','Other model content','box']];
 const LAYER=Object.fromEntries(LAYERS.map(([k,t,s,i])=>[k,{t,s,i}]));
 const layerInfo=l=>LAYER[l]||{t:human(l),s:'',i:'box'};
-// [outgoing phrase, incoming phrase]
+// How each relationship reads from the element being shown, in the direction it is stored (source to target):
+// [heading when it points out, heading when it points in, sentence when it points out, sentence when it points in].
+// Two kinds share a phrase only when they are each other's inverse, so one heading never mixes unrelated links.
 const REL={
- mitigates:['Reduces','Reduced by'],verifiedBy:['Checked by','Checks'],validates:['Validates','Validated by'],
- satisfiedBy:['Met by','Meets'],derivesFrom:['Leads to','Comes from'],realizedBy:['Built as','Builds'],realizes:['Builds','Built as'],
- allocatedTo:['Assigned to','Responsible for'],tracesRisk:['Leads to','Comes from'],causes:['Can cause','Caused by'],
- performs:['Performs','Performed by'],producesEvidence:['Produces evidence','Evidence from'],conformsTo:['Conforms to','Followed by'],
- independentOf:['Independent of','Independent of'],succession:['Followed by','Follows'],flow:['Sends to','Receives from'],
- requires:['Requires','Required by'],dependency:['Depends on','Needed by'],buildsInto:['Builds into','Built from'],
- deployedOn:['Runs on','Runs'],deploysTo:['Deploys to','Receives'],hostedBy:['Hosted by','Hosts'],
- hasFailureMode:['Can fail by','Failure mode of'],detectedBy:['Detected by','Detects'],reducedBy:['Reduced by','Reduces'],
- estimatedFor:['Estimated for','Estimate'],assessedAgainst:['Assessed against','Assesses'],tracesToDocument:['Recorded in','Records'],
- realizesUseCase:['Carries out','Carried out by'],containsEvent:['Contains','Part of'],participatesIn:['Takes part in','Involves'],
- impactsSafety:['Affects safety of','Safety affected by'],threatenedBy:['Threatened by','Threatens'],exploits:['Exploits','Exploited by']};
+ mitigates:['Reduces','Reduced by','reduces','is reduced by'],reducedBy:['Reduced by','Reduces','is reduced by','reduces'],
+ verifiedBy:['Checked by','Checks','is checked by','checks'],validates:['Validated by','Validates','is validated by','validates'],
+ satisfiedBy:['Met by','Meets','is met by','meets'],
+ derivesFrom:['Basis for','Derived from','is the basis for','is derived from'],derivesCyberRequirement:['Basis for','Derived from','is the basis for','is derived from'],
+ realizedBy:['Built as','Builds','is built as','builds'],realizes:['Builds','Built as','builds','is built as'],
+ allocatedTo:['Assigned to','Responsible for','is assigned to','is responsible for'],
+ tracesRisk:['Leads to','Comes from','can lead to','can come from'],causes:['Can cause','Caused by','can cause','can be caused by'],
+ performs:['Performs','Performed by','performs','is performed by'],producesEvidence:['Produces evidence','Evidence from','produces evidence for','has evidence from'],
+ conformsTo:['Conforms to','Conformed to by','conforms to','is conformed to by'],
+ independentOf:['Independent of','Independent of','is independent of','is independent of'],succession:['Followed by','Follows','is followed by','follows'],
+ flow:['Sends to','Receives from','sends to','receives from'],requires:['Requires','Required by','requires','is required by'],
+ dependency:['Depends on','Needed by','depends on','is needed by'],buildsInto:['Builds into','Built from','builds into','is built from'],
+ deployedOn:['Runs on','Runs','runs on','runs'],deploysTo:['Deploys to','Receives','deploys to','receives'],hostedBy:['Hosted by','Hosts','is hosted by','hosts'],
+ hasFailureMode:['Can fail by','Failure mode of','can fail by','is a way to fail for'],detectedBy:['Detected by','Detects','is detected by','detects'],
+ estimatedFor:['Estimated for','Estimate','estimates the risk of','has its risk estimated in'],assessedAgainst:['Assessed against','Assesses','is assessed against','is used to assess'],
+ tracesToDocument:['Recorded in','Records','is recorded in','records'],realizesUseCase:['Carries out','Carried out by','carries out','is carried out by'],
+ realizedByScenario:['Carried out by','Carries out','is carried out by','carries out'],containsEvent:['Contains','Part of','contains','is part of'],
+ participatesIn:['Takes part in','Involves','takes part in','involves'],impactsSafety:['Affects safety of','Safety affected by','affects the safety of','has its safety affected by'],
+ threatenedBy:['Threatened by','Threatens','is threatened by','threatens'],exploits:['Exploits','Exploited by','exploits','is exploited by'],
+ heldBy:['Held by','Holds','is held by','holds'],hasSubject:['About','Subject of','is about','is the subject of'],
+ scopedTo:['Applies to','Covered by','applies to','is covered by'],subsets:['Refines','Refined by','refines','is refined by'],
+ testedByUsability:['Usability tested by','Tests usability of','has its usability tested by','tests the usability of'],
+ commitsUseError:['Can make use error','Use error made by','can make the use error','can be made by'],
+ evaluatedIn:['Evaluated in','Evaluates','is evaluated in','evaluates'],inputToGate:['Feeds','Fed by','feeds','is fed by'],
+ includesStep:['Includes','Step of','includes','is a step of'],enablesUseCase:['Enables','Enabled by','enables','is enabled by'],
+ requiresCapability:['Needs capability','Capability needed by','needs the capability','is a capability needed by'],
+ appliesInContext:['Context for','Used in context','is the context for','is used in'],
+ interactsInContext:['Interacts with','Interacted with by','interacts with','is interacted with by'],
+ crossesTrustBoundary:['Crossed by','Crosses','is crossed by','crosses'],governs:['Governs','Governed by','governs','is governed by'],
+ weighedAgainst:['Weighed against','Weighed against','is weighed against','is weighed against'],producesEvent:['Produces','Produced by','produces','is produced by'],
+ assumes:['Assumes','Assumed by','assumes','is assumed by'],variant:['Has variant','Variant of','has the variant','is a variant of']};
 const CONNECT=/interface|exchange|connect|transfer|connector|bind/i;
 const relPhrase=(k,out)=>CONNECT.test(k)?'Connects to':REL[k]?REL[k][out?0:1]:(out?human(k):human(k)+' (from)');
 const SEV=v=>/catastroph|critical|serious|high|major/i.test(v)?'hi':/moderate|medium/i.test(v)?'md':/minor|negligible|low/i.test(v)?'lo':'';
@@ -1020,19 +1042,6 @@ function appendixPage(){
 }
 
 /* ---------- docs: one page per section, written out from the model ---------- */
-// how each relationship reads in a sentence about the element: [when it points out, when it points in]
-const SENT={mitigates:['reduces','is reduced by'],reducedBy:['is reduced by','reduces'],verifiedBy:['is checked by','checks'],validates:['validates','is validated by'],
- satisfiedBy:['is met by','meets'],derivesFrom:['leads to','comes from'],derivesCyberRequirement:['leads to','comes from'],realizedBy:['is built as','builds'],realizes:['builds','is built as'],
- allocatedTo:['is assigned to','is responsible for'],tracesRisk:['can lead to','can come from'],causes:['can cause','can be caused by'],performs:['performs','is performed by'],
- heldBy:['is held by','holds'],participatesIn:['takes part in','involves'],hasSubject:['is about','is the subject of'],realizesUseCase:['carries out','is carried out by'],
- realizedByScenario:['is carried out by','carries out'],scopedTo:['applies to','is covered by'],independentOf:['is independent of','is independent of'],estimatedFor:['estimates the risk of','has its risk estimated in'],
- assessedAgainst:['is assessed against','is used to assess'],hasFailureMode:['can fail by','is a way to fail for'],detectedBy:['is detected by','detects'],producesEvidence:['produces evidence for','has evidence from'],
- requires:['requires','is required by'],dependency:['depends on','is needed by'],subsets:['refines','is refined by'],deployedOn:['runs on','runs'],deploysTo:['deploys to','receives'],hostedBy:['is hosted by','hosts'],
- buildsInto:['builds into','is built from'],threatenedBy:['is threatened by','threatens'],exploits:['exploits','is exploited by'],testedByUsability:['has its usability tested by','tests the usability of'],
- commitsUseError:['can make the use error','can be made by'],evaluatedIn:['is evaluated in','evaluates'],inputToGate:['feeds','is fed by'],includesStep:['includes','is a step of'],
- enablesUseCase:['enables','is enabled by'],requiresCapability:['requires','is required by'],appliesInContext:['applies in','is the context for'],interactsInContext:['interacts in','is the context for'],
- crossesTrustBoundary:['crosses','is crossed by'],governs:['governs','is governed by'],weighedAgainst:['is weighed against','is weighed against'],producesEvent:['produces','is produced by'],
- assumes:['assumes','is assumed by'],variant:['is a variant of','has the variant'],containsEvent:['contains','is part of'],impactsSafety:['affects the safety of','has its safety affected by'],conformsTo:['conforms to','is followed by']};
 const link=e=>`<a class="xl" href="#${href(e)}">${esc(e.name)}</a>`;
 const links=a=>listWords(uniq(a).map(link));
 const cap=s=>s.replace(/^./,c=>c.toUpperCase());
@@ -1043,11 +1052,11 @@ const adm=(kind,title,body)=>`<div class="adm ${kind}"><p class="admt">${esc(tit
 function relProse(e,skip=/^$/){
  const g=new Map(),other=new Map();
  const add=(m,k,x)=>{if(!x||x===e)return;(m.get(k)||m.set(k,[]).get(k)).push(x)};
- for(const r of out.get(e.id)||[]){if(/succession|composes/.test(r.kind)||skip.test(r.kind))continue;const x=byId.get(r.target);if(CONNECT.test(r.kind)||r.kind==='flow')add(g,'connects to',x);else if(SENT[r.kind])add(g,SENT[r.kind][0],x);else add(other,human(r.kind),x)}
+ for(const r of out.get(e.id)||[]){if(/succession|composes/.test(r.kind)||skip.test(r.kind))continue;const x=byId.get(r.target);if(CONNECT.test(r.kind)||r.kind==='flow')add(g,'connects to',x);else if(REL[r.kind])add(g,REL[r.kind][2],x);else add(other,human(r.kind),x)}
  for(const r of inc.get(e.id)||[]){if(/succession|composes/.test(r.kind)||skip.test(r.kind))continue;let x=byId.get(r.source);
   // a step of a flow that performs this element: say which flow it runs in
   if(r.kind==='subsets'&&x&&STEPOF.test(byId.get(x.owner)?.kind||'')){add(g,'runs as a step in',byId.get(x.owner));continue}
-  if(CONNECT.test(r.kind)||r.kind==='flow')add(g,'connects to',x);else if(SENT[r.kind])add(g,SENT[r.kind][1],x);else add(other,human(r.kind)+' (from)',x)}
+  if(CONNECT.test(r.kind)||r.kind==='flow')add(g,'connects to',x);else if(REL[r.kind])add(g,REL[r.kind][3],x);else add(other,human(r.kind)+' (from)',x)}
  const s=[...g].map(([v,a])=>`It ${v} ${links(a)}.`);
  return {text:s.join(' '),other};
 }
