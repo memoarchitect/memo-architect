@@ -45,9 +45,11 @@ hazards a use error can cause.
 
 ## In Architect
 
-- **Sidebar › Views › UI Screens** loads screen captures, detects regions, lets you
-  label each as a `UIElement` and accept it into the model. Each region links to
-  its traceability.
+- **Sidebar › Views › UI Screens** reads each screen as a chapter and its regions as
+  numbered sections, each cut out of the capture with its summary (`shortDescription`)
+  and description (`doc`). **Edit screen** loads screen captures, detects regions, lets
+  you label and describe each as a `UIElement` and accept it into the model. Each
+  region links to its traceability.
 - A **usability engineering** view comes with the usability viewpoint, and
   **Sidebar › Views › Documents** generates the usability engineering file.
 

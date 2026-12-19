@@ -109,11 +109,22 @@ See the [Operational layer](../modeling/layers/operational.md).
 
 ### UI Screens
 
-**Purpose:** connect the user interface to the model.
+**Purpose:** connect the user interface to the model, and read it as a manual.
 
-Load screen captures, detect regions, label each as a UI element and accept it
-into the model. A region shows **Saving…** until the rebuilt model brings it back.
-Each region links to its traceability. See
+UI Screens opens as a reader, laid out like the Books: the software (under its
+system, when the model has several) heads its screens, each screen is a chapter
+and the regions it holds are its sections, numbered 2, 2.1, 2.1.1. A screen's page
+shows the whole capture with its regions numbered on it; a region's page shows
+the region cut out of the capture, with its summary and description. A region
+with no description says so. The screen and region are in the address, so a page
+can be linked.
+
+**Edit screen** opens the editor on the same screen and region. Load screen
+captures, draw or detect regions, label each as a UI element and accept it into
+the model. A region shows **Saving…** until the rebuilt model brings it back. The
+**Regions** panel beside the canvas lists the screen's regions with their name,
+summary and description; text is saved when you leave a region. **Done** returns
+to the reader. Each region links to its traceability. See
 [Human factors](../modeling/layers/human-factors.md).
 
 ### Interfaces

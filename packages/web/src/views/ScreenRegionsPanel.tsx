@@ -5,7 +5,7 @@
 // native `doc`). The selected region is open for editing; choosing another selects it on the canvas too.
 //
 // One save per region: every write rebuilds the model, so the changed fields are staged together and applied once.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MemoElement } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { COLOR, FONT } from '../styles/tokens';
@@ -30,14 +30,27 @@ function RegionForm({ element }: { element: MemoElement }) {
     // Take up saved text that changed (this save coming back, or an edit elsewhere); an unrelated rebuild leaves a draft alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     useEffect(() => setDraft(proseOf(element)), [element.id, saved.name, saved.summary, saved.description]);
-    const changed = draft.name.trim() !== saved.name || draft.summary.trim() !== saved.summary.trim() || draft.description.trim() !== saved.description.trim();
-    const submit = () => {
-        if (!changed || !draft.name.trim()) return;
-        if (draft.name.trim() !== saved.name) updateElementField(element.id, 'name', draft.name.trim());
-        if (draft.summary.trim() !== saved.summary.trim()) updateElementAttribute(element.id, 'shortDescription', draft.summary.trim());
-        if (draft.description.trim() !== saved.description.trim()) updateElementField(element.id, 'doc', draft.description.trim());
+    const differs = (text: typeof draft) => text.name.trim() !== saved.name || text.summary.trim() !== saved.summary.trim()
+        || text.description.trim() !== saved.description.trim();
+    const changed = differs(draft);
+    /** Stage what changed and write it once. */
+    // What was last sent, so text already on its way is not written a second time while the model rebuilds.
+    const written = useRef<string>();
+    const persist = (text: typeof draft, from: typeof saved) => {
+        if (!text.name.trim() || written.current === JSON.stringify(text)) return;
+        written.current = JSON.stringify(text);
+        if (text.name.trim() !== from.name) updateElementField(element.id, 'name', text.name.trim());
+        if (text.summary.trim() !== from.summary.trim()) updateElementAttribute(element.id, 'shortDescription', text.summary.trim());
+        if (text.description.trim() !== from.description.trim()) updateElementField(element.id, 'doc', text.description.trim());
         void applyEdit(element.id);
     };
+    const submit = () => { if (changed) persist(draft, saved); };
+    // Text typed and not saved is saved when the form closes — Done, another region, a box on the canvas — rather than
+    // lost without a word. Discard is the way to drop it.
+    const pending = useRef({ draft, saved, changed });
+    pending.current = { draft, saved, changed };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useEffect(() => () => { if (pending.current.changed) persist(pending.current.draft, pending.current.saved); }, [element.id]);
     return <div style={{ padding: '2px 12px 12px' }}>
         <label style={caption} htmlFor={`region-name-${element.id}`}>Name</label>
         <input id={`region-name-${element.id}`} style={field} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
@@ -85,7 +98,7 @@ export function ScreenRegionsPanel({ chapter, selectedId, onSelect }: {
                 }}>›</button>
             </div>
             <div style={{ fontSize: 10, color: COLOR.muted, marginTop: 2, lineHeight: 1.4 }}>
-                Name and describe each region. The reader shows this text beside the region cut out of the capture.
+                Name and describe each region. The reader shows this text beside the region cut out of the capture. Text is saved when you leave a region.
             </div>
         </div>
         {!chapter && <p style={{ padding: 12, fontSize: FONT.xs, color: COLOR.muted }}>Choose a screen.</p>}

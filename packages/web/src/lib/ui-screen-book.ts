@@ -7,12 +7,12 @@
 // Nothing here is stored. A region's picture is the screen's capture cropped at the region's frame rectangle, which
 // is recomputed from the authored bounds every time, so a bounds edit or a new capture is reflected at once.
 //
-// Which capture a region is cropped from is the capture of its nearest captured ancestor
-// (`captureForSelectionContext`): a region inside a focused capture is cropped from that capture, not from the
+// Which capture a region is cropped from is the capture of its nearest captured ancestor (the rule of
+// `captureForSelectionContext`, answered here from maps built once per call, since a model has many regions): a region inside a focused capture is cropped from that capture, not from the
 // screen's. A region that has a capture of its own is shown whole, as that capture, and its children are cropped
 // from it.
 import { relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
-import { captureForScreen, captureForSelectionContext, computeScreenLayout, readBounds, type Rect } from '../views/templates/geometry-view';
+import { computeScreenLayout, readBounds, type Rect } from '../views/templates/geometry-view';
 
 /** The picture a page shows: one capture, and the part of it in view. */
 export interface ScreenFigure {
@@ -116,11 +116,28 @@ export function screenChapters(
 ): ScreenChapter[] {
     const byId = new Map(Object.values(model.elements).map(element => [element.id, element]));
     const children = new Map<string, string[]>();
+    const parentOf = new Map<string, string>();
     for (const relationship of relationshipsOfType(model, 'composes')) {
+        parentOf.set(relationship.targetId, relationship.sourceId);
         const child = byId.get(relationship.targetId);
         if (child?.kind !== 'UIElement') continue;
         children.set(relationship.sourceId, [...(children.get(relationship.sourceId) ?? []), child.id]);
     }
+    const captureOf = new Map<string, MemoElement>();
+    for (const relationship of relationshipsOfType(model, 'capturesScreen')) {
+        const capture = model.elements[relationship.sourceId] ?? byId.get(relationship.sourceId);
+        if (capture && !captureOf.has(relationship.targetId)) captureOf.set(relationship.targetId, capture);
+    }
+    /** The capture whose frame holds `id`: its nearest captured ancestor below the screen, else the screen's. */
+    const frameCaptureOf = (screenId: string, id: string) => {
+        const seen = new Set<string>();
+        for (let ancestor = parentOf.get(id); ancestor && ancestor !== screenId && !seen.has(ancestor); ancestor = parentOf.get(ancestor)) {
+            seen.add(ancestor);
+            const capture = captureOf.get(ancestor);
+            if (capture) return capture;
+        }
+        return captureOf.get(screenId);
+    };
     const layouts = new Map<string, Map<string, Rect>>();
     const rectsIn = (captureId: string) => {
         let rects = layouts.get(captureId);
@@ -140,9 +157,9 @@ export function screenChapters(
             ids.forEach((id, position) => {
                 seen.add(id);
                 const element = byId.get(id)!;
-                const frameCapture = captureForSelectionContext(model, screen.id, id);
+                const frameCapture = frameCaptureOf(screen.id, id);
                 const rect = frameCapture && readBounds(element) ? rectsIn(frameCapture.id).get(id) : undefined;
-                const own = captureForScreen(model, id);
+                const own = captureOf.get(id);
                 const section: ScreenSection = {
                     element,
                     number: `${prefix}.${position + 1}`,
@@ -164,7 +181,7 @@ export function screenChapters(
             screen,
             layoutId: layout.id,
             number: chapterNumber,
-            figure: figureFor(captureForScreen(model, screen.id), WHOLE),
+            figure: figureFor(captureOf.get(screen.id), WHOLE),
             sections,
             childIds,
         };

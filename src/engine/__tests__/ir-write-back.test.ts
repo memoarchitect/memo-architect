@@ -233,6 +233,27 @@ describe.runIf(compilerConfigured)('element write-back', () => {
         expect(source).not.toContain('attribute :>> shortDescription');
     });
 
+    it('takes a cleared short description out of the identity annotation', async () => {
+        writeProjectFile('model/plant.sysml', `package Plant {
+    part pump : Component {
+        @MemoIdentity { :>> providedId = "P-1"; :>> shortDescription = "Moves the fluid."; :>> label = "Pump"; }
+    }
+}
+`);
+        const index = await compile();
+        const result = await saveElementToFile(projectRoot, {
+            id: 'Plant::pump', shortName: 'pump', name: 'Pump', kind: 'Component', construct: 'part',
+            attributes: { providedId: 'P-1', label: 'Pump' }, file: 'model/plant.sysml',
+            current: { name: 'Pump', attributes: { providedId: 'P-1', label: 'Pump', shortDescription: 'Moves the fluid.' } },
+            irIdentity: index.byMemoElement['Plant::pump'],
+        }, index);
+
+        expect(result.success).toBe(true);
+        const source = readProjectFile('model/plant.sysml');
+        expect(source).toContain('@MemoIdentity { :>> providedId = "P-1"; :>> label = "Pump"; }');
+        expect(source).not.toContain('Moves the fluid');
+    });
+
     it('changes one attribute where it stands, keeping the head, the identity first and every other line as written', async () => {
         const before = `package Plant {
     part slots : Component[*];

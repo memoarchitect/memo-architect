@@ -410,6 +410,12 @@ function retargetAnnotationField(text: string, field: string, value: string): st
     return text.slice(0, target.index) + target[1] + quoted + text.slice(target.index! + target[0].length);
 }
 
+/** Take a field out of an annotation: every `:>> field = "…";` it states, since a cleared field states nothing. */
+function dropAnnotationField(text: string, field: string): string {
+    const escaped = field.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return text.replace(new RegExp(`\\s*(?::>>|redefines)\\s+${escaped}\\s*=\\s*"(?:[^"\\\\]|\\\\.)*"\\s*;`, 'g'), '');
+}
+
 /** The value an attribute member states, as written (`= 4 [s];` → `4 [s]`). */
 function statedValue(source: string, member: OutlineNode): string | undefined {
     return /=\s*([\s\S]*?)\s*;?\s*$/.exec(source.slice(member.start, member.end))?.[1];
@@ -482,7 +488,8 @@ function updateEdits(source: string, node: OutlineNode, element: ElementWriteReq
     const providedId = element.attributes?.providedId;
     if (providedId !== undefined && (current ? current.attributes?.providedId !== providedId : true)) identity.push(['providedId', providedId]);
     for (const field of IDENTITY_TEXT_FIELDS) {
-        const value = element.attributes?.[field];
+        // Absent from the request but held before is a removal, as for any other attribute: written as '' and dropped.
+        const value = element.attributes?.[field] ?? (current?.attributes?.[field] !== undefined ? '' : undefined);
         if (value !== undefined && (current ? (current.attributes?.[field] ?? '') !== value : value !== '')) identity.push([field, value]);
     }
     const annotation = members.find(member => member.role === 'metadata' && /MemoIdentity/.test(source.slice(member.start, member.end)));
@@ -498,7 +505,8 @@ function updateEdits(source: string, node: OutlineNode, element: ElementWriteReq
     edits.push(...memberEdits(source, node, changes));
     if (annotation) {
         const text = source.slice(annotation.start, annotation.end);
-        const next = identity.reduce((written, [field, value]) => retargetAnnotationField(written, field, value), text);
+        const next = identity.reduce((written, [field, value]) => (value === '' && (IDENTITY_TEXT_FIELDS as readonly string[]).includes(field)
+            ? dropAnnotationField(written, field) : retargetAnnotationField(written, field, value)), text);
         if (next !== text) edits.push({ start: annotation.start, end: annotation.end, text: next });
     } else if (newAnnotation) {
         // Pushed last, so where the members above also insert at the body's start it lands before them.

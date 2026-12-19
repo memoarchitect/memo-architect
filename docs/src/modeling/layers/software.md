@@ -93,8 +93,9 @@ part gpcaSoftware : SoftwareSystem {
 - A **software architecture view** is either a [general view](../views/general.md)
   of the module tree or an [interconnection view](../views/interconnection.md)
   of runtime components and their ports.
-- **Sidebar › Views › UI Screens** maps screenshots to `UIElement`s: detect regions,
-  label them and accept them into the model.
+- **Sidebar › Views › UI Screens** reads each screen and its regions, cut out of the
+  capture with their descriptions. **Edit screen** maps screenshots to `UIElement`s:
+  detect regions, label and describe them and accept them into the model.
 - **Sidebar › Views › Documents** generates the IEC 62304 software documents from this
   layer.
 

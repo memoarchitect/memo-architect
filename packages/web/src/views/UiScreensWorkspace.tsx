@@ -12,7 +12,7 @@ import { detectBoundariesFromImage } from './templates/boundary-detection';
 import type { ScreenRegionProposal } from './ScreenLayoutView';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
-import { listsBySystem, systemSections } from '../lib/system-sections';
+import { listsBySystem, systemSections, UNCATEGORIZED } from '../lib/system-sections';
 import { SystemSectionRow } from '../components/SystemSectionRow';
 import { filterScreenGroups, groupScreensBySoftware, screenSystemOptions, UNCATEGORIZED_SCREENS_NOTE } from '../lib/ui-screen-groups';
 import { SearchField } from '../components/ui/Controls';
@@ -287,7 +287,7 @@ export function UiScreensWorkspace() {
             rows: group.items,
         })));
         if (allScreenGroups.uncategorized.length) {
-            ordered.push({ key: 'software:__uncategorized__', heading: 'Not composed by any software', rows: allScreenGroups.uncategorized });
+            ordered.push({ key: 'software:__uncategorized__', heading: UNCATEGORIZED, rows: allScreenGroups.uncategorized });
         }
         let next = 1;
         return ordered.map(group => {
