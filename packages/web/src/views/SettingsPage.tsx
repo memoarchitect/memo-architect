@@ -184,7 +184,7 @@ function DocumentsSection() {
     const setMemoTemplates = useModelStore(s => s.setMemoTemplates);
     const projectMemoTemplates = useModelStore(s => s.projectMemoTemplates);
     const setProjectMemoTemplates = useModelStore(s => s.setProjectMemoTemplates);
-    const text = (key: Exclude<keyof DhfSettings, 'compactMode' | 'phase' | 'primaryColor'>, placeholder?: string, mono?: boolean) => (
+    const text = (key: Exclude<keyof DhfSettings, 'compactMode' | 'phase' | 'primaryColor' | 'paperSize' | 'showPageBreaks'>, placeholder?: string, mono?: boolean) => (
         <input aria-label={key} value={settings[key]} placeholder={placeholder} onChange={e => update({ [key]: e.target.value })}
             style={{ ...inputStyle, fontFamily: mono ? 'ui-monospace, Menlo, monospace' : undefined }} />
     );
@@ -234,6 +234,22 @@ function DocumentsSection() {
                 </Row>
             </Group>
             <Group title="Layout">
+                <Row title="Paper size" hint="Page dimensions used for document preview and page-break guides.">
+                    <select
+                        aria-label="Paper size"
+                        value={settings.paperSize ?? 'letter'}
+                        onChange={e => update({ paperSize: e.target.value as DhfSettings['paperSize'] })}
+                        style={selectStyle}
+                    >
+                        <option value="letter">US Letter (8.5 × 11 in)</option>
+                        <option value="a4">A4 (210 × 297 mm)</option>
+                        <option value="legal">US Legal (8.5 × 14 in)</option>
+                        <option value="tabloid">Tabloid (11 × 17 in)</option>
+                    </select>
+                </Row>
+                <Row title="Show page breaks" hint="Display page-break guides in document preview.">
+                    <Switch label="Show page breaks" checked={settings.showPageBreaks ?? true} onChange={on => update({ showPageBreaks: on })} />
+                </Row>
                 <Row title="Compact mode" hint="Tighter line spacing and smaller headings, useful for regulatory submissions.">
                     <Switch label="Compact mode" checked={settings.compactMode} onChange={on => update({ compactMode: on })} />
                 </Row>

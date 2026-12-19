@@ -17,11 +17,11 @@ importers:
   .:
     dependencies:
       '@memoarchitect/ontology':
-        specifier: 0.26.2
-        version: 0.26.2
+        specifier: 0.30.1
+        version: 0.30.1
       '@memoarchitect/tools':
-        specifier: 0.26.2
-        version: 0.26.2
+        specifier: 0.30.1
+        version: 0.30.1
       chalk:
         specifier: ^5.3.0
         version: 5.6.2
@@ -517,12 +517,12 @@ packages:
   '@maxgraph/core@0.24.0':
     resolution: {integrity: sha512-OgzCL86pTEa/8MpxbIX44S+xk0qAfmlAu0yZhQ9RFaEB8E5M2rJlPHNWeFpsD/ybWb5J5oPmZYszIcvzG/Kg4g==}
 
-  '@memoarchitect/ontology@0.26.2':
-    resolution: {integrity: sha512-kkUiXjcZRsdCtlRI7OWH0kHLmFlePAHIRg1gEh9NtHjtFP/PciH34cFF3Gf0AfDMRXLnHgbsrCfXf8k7uvwZNw==}
+  '@memoarchitect/ontology@0.30.1':
+    resolution: {integrity: sha512-W4FB+7X6URjxDn5AyDxuJoQYOGu+xBqRoRYI1KYjcZmBVJExEDQ7QAuqAJ/3zTbWSMKJbMXqW6fiTNHoj77Y1w==}
     engines: {node: '>=26.0.0'}
 
-  '@memoarchitect/tools@0.26.2':
-    resolution: {integrity: sha512-9FvGnuqWWOOS67AIMmNfvdb7/gx3m5Avxu+cp/OxxNK80UmTpe0svRiaN/q0JbHb3Om8M4+YT+E9+EpbB+a94w==}
+  '@memoarchitect/tools@0.30.1':
+    resolution: {integrity: sha512-qSX1jHO0eymYBc2ftpLWSqGn0HHbIY7y0XnT7/g/0jyR7yigEW16u4bz9HnbnI+iSpqs78nQJ6ALKqs3W03aBA==}
     engines: {node: '>=26.0.0'}
     hasBin: true
 
@@ -2226,29 +2226,23 @@ snapshots:
 
   '@maxgraph/core@0.24.0': {}
 
-  '@memoarchitect/ontology@0.26.2': {}
+  '@memoarchitect/ontology@0.30.1': {}
 
-  '@memoarchitect/tools@0.26.2':
+  '@memoarchitect/tools@0.30.1':
     dependencies:
-      '@memoarchitect/ontology': 0.26.2
+      '@memoarchitect/ontology': 0.30.1
       '@openmbee/opensysml': 0.13.0
       chalk: 5.6.2
-      chokidar: 4.0.3
       commander: 12.1.0
-      docx: 9.15.3
-      open: 10.2.0
       ora: 8.2.0
       uuid: 11.1.1
       vscode-jsonrpc: 8.2.1
       vscode-languageserver: 9.0.1
       vscode-languageserver-textdocument: 1.0.16
-      ws: 8.23.0
       yaml: 2.9.1
     transitivePeerDependencies:
       - '@openmbee/opensysml-wasm'
-      - bufferutil
       - supports-color
-      - utf-8-validate
 
   '@monaco-editor/loader@1.7.0':
     dependencies:

@@ -31,7 +31,7 @@ memo-architect init my-device
 `init` always creates a new, empty project; to look at a worked model, open an
 example with `--example` instead. `init` creates `package.json`, `memo.package.yaml`, `memo.lock.yaml`,
 `syside.toml`, the `model/` skeleton and `analysis/Samples`, then installs the
-ontology. `--no-install` skips the install; `--toolchain.compiler syside` or
+ontology. `--no-install` skips the install; `--toolchain.compiler sysml-toolkit`, `syside` or
 `opensysml` chooses the compiler. See [Start a New Project](new-project.md).
 
 ## Open a project
@@ -124,11 +124,15 @@ the dashboard (`Ctrl-C`) stops every session it started.
 memo-architect --example standard-sysml-diagrams --read-only
 ```
 
-Complete reference models such as GPCA (`memo-gpca-example`) and surgical
-robotics (`memo-surgical-robotics-example`) live in their own repositories
-rather than being embedded in `@memoarchitect/ontology`. Clone the repository
-and run `memo-architect dashboard` (or `dev` / `view`) inside it, or set
-`MEMO_EXAMPLES_ROOT` to the parent folder containing the clone.
+Clone [GPCA](https://github.com/memoarchitect/memo-gpca-example) and [robotics](https://github.com/memoarchitect/memo-surgical-robotics-example) into a common parent directory. Run these commands from that directory or set `MEMO_EXAMPLES_ROOT` to its path. Start one example at a time.
+
+| Command | Project folder |
+|---|---|
+| `memo-architect --example gpca` | `memo-gpca-example/` |
+| `memo-architect --example surgical-robotics` | `memo-surgical-robotics-example/surgical-robotic-system/` |
+| `memo-architect --example robot-cell-family` | `memo-surgical-robotics-example/robot-cell-family/` |
+
+Use **Books** in the workbench to read a linked book. Use `memo-architect --list` to see bundled keys and locally available reference projects.
 
 An example from an installed package opens in a disposable copy, so the
 dependency is never modified. A writable local ontology checkout opens in
@@ -162,7 +166,7 @@ The job needs the git history back to the base (`fetch-depth: 0` on GitHub).
 ## Choose the compiler
 
 ```bash
-memo-architect config set compiler opensysml            # just for you
+memo-architect config set compiler sysml-toolkit            # just for you
 memo-architect config set compiler syside --project     # for everyone on the project
 memo-architect config get
 ```

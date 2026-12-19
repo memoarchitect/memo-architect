@@ -25,6 +25,7 @@ import type { ActiveView } from './store/model-store';
  */
 const STATIC_VIEW_PATHS: Record<string, string> = {
     dashboard: '/',
+    explore: '/explore',
     dsm: '/dsm',
     ontology: '/ontology',
     traceability: '/traceability',
@@ -89,6 +90,15 @@ export function viewToPath(view: ActiveView): string | null {
         // gives way to, so loading '/' never changes the URL under the user.
         case 'welcome':
             return '/';
+        case 'explore': {
+            const params = new URLSearchParams();
+            if (view.nodeId) params.set('node', view.nodeId);
+            if (view.tab && view.tab !== 'overview') params.set('tab', view.tab);
+            if (view.mode && view.mode !== 'architecture') params.set('mode', view.mode);
+            if (view.domain) params.set('domain', view.domain);
+            const query = params.toString();
+            return query ? `/explore?${query}` : '/explore';
+        }
         // The selected definition rides in the query, as on /table: the bare
         // path stays valid and means "nothing selected".
         case 'dsm':
@@ -129,7 +139,7 @@ export function viewToPath(view: ActiveView): string | null {
         case 'feature':
             return `/features/${encodeURIComponent(view.featureId)}`;
         case 'dhf-document':
-            return `/documents/${encodeURIComponent(view.docId)}`;
+            return `/documents/${encodeURIComponent(view.docId)}${view.initialMode ? `?mode=${view.initialMode}` : ''}`;
         // The scope is only spelled out when it pins a shadowed copy; a bare
         // /dashboards/:id resolves user-then-shared like the list does.
         case 'custom-dashboard':
@@ -161,6 +171,20 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
     const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
 
     const staticView = PATH_TO_STATIC_VIEW[path];
+    if (staticView === 'explore') {
+        const params = new URLSearchParams(search);
+        const nodeId = params.get('node') ?? undefined;
+        const tab = params.get('tab') as 'overview' | 'functions' | 'interfaces' | 'views' | 'assurance' | null;
+        const mode = params.get('mode') as 'architecture' | 'operational' | 'assurance' | 'documents' | null;
+        const domain = params.get('domain') as 'hardware' | 'software' | 'deployment' | null;
+        return {
+            type: 'explore',
+            ...(nodeId ? { nodeId } : {}),
+            ...(tab ? { tab } : {}),
+            ...(mode ? { mode } : {}),
+            ...(domain ? { domain } : {}),
+        };
+    }
     if (staticView === 'dsm' || staticView === 'traceability') {
         const definitionId = new URLSearchParams(search).get('definition') ?? undefined;
         return { type: staticView, ...(definitionId ? { definitionId } : {}) } as ActiveView;
@@ -203,7 +227,13 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
 
     // /documents/:docId — but /documents and /documents/legacy are static and matched above.
     if (segments[0] === 'documents' && segments.length === 2) {
-        return { type: 'dhf-document', docId: decodeURIComponent(segments[1]) };
+        const mode = new URLSearchParams(search).get('mode');
+        const initialMode = mode === 'preview' || mode === 'edit' || mode === 'split' ? mode : undefined;
+        return {
+            type: 'dhf-document',
+            docId: decodeURIComponent(segments[1]),
+            ...(initialMode ? { initialMode } : {}),
+        };
     }
 
     // /settings/:section

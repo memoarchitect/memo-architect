@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
 import { loadProjectModel, modelToDTO } from '@memoarchitect/tools';
 import { buildScene } from '../renderers/maxgraph/scene';
 import { buildViewpointFilter, computeDiagramScene } from '../renderers/maxgraph/scene-source';
 
 describe('buildScene', () => {
     // The scene is projected from a compiled model, so it needs a stage 1 compiler.
-    it.runIf(process.env.OPENSYSML_BINARY || process.env.MEMO_SYSIDE_PYTHON)('lowers FulfillOrder and projects its real action-flow scene', async () => {
-        const workspaceRoot = resolve(import.meta.dirname, '../../../../../../');
+    it('lowers FulfillOrder and projects its real action-flow scene', async () => {
+        const ontologyRoot = dirname(createRequire(import.meta.url).resolve('@memoarchitect/ontology/package.json'));
         // The single copy of the activity fixture, in the sample project's
         // model alongside the rest of its SysML.
         const project = await loadProjectModel({
-            projectRoot: resolve(workspaceRoot, 'memo/examples/sysml-diagram-samples'),
-            config: { modelName: 'FulfillOrder', toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER ?? 'opensysml' } } as never,
+            projectRoot: resolve(ontologyRoot, 'examples/sysml-diagram-samples'),
+            config: { modelName: 'FulfillOrder', toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER } } as never,
             cache: false,
         });
         const model = modelToDTO(project.model);

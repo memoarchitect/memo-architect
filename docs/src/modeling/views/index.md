@@ -55,9 +55,8 @@ The ontology ships a viewpoint for each layer, with ready-made views:
 
 ## Open and author views
 
-- **Sidebar › Views › Viewpoints** lists every viewpoint and its views. The **Role**
-  control in the top bar narrows the list to the viewpoints written for your
-  role.
+- Open **Books** and choose the system, book and viewpoint. Select a section to read the view or use **Edit view** to open its editor.
+
 - Each view lives in SysML source, so it is reviewed and versioned with the
   model. Its layout (positions, sizes, connector routes) is saved inside the
   view's own source too.

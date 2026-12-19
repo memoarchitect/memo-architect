@@ -10,9 +10,9 @@ import { scopeModel, validationForWorkspace } from '../lib/workspace-scope';
 import { useModelStore } from './model-store';
 
 /** The model as the chosen workspace shows it, whatever domain the explorer is on. */
-export function useWorkspaceModel(): MemoModelDTO | null {
+export function useWorkspaceModel(override?: string | null): MemoModelDTO | null {
     const model = useModelStore(s => s.model);
-    const workspace = useModelStore(s => s.workspace);
+    const workspace = useModelStore(s => override === undefined ? s.workspace : override);
     return useMemo(() => (model ? scopeModel(model, workspace) : null), [model, workspace]);
 }
 
@@ -46,8 +46,8 @@ function scopeToDomain(model: MemoModelDTO, domain: string, ontologies: Ontology
 }
 
 /** The model as the workspace and the explorer's domain show it: what every listing and count reads. */
-export function useScopedModel(): MemoModelDTO | null {
-    const model = useWorkspaceModel();
+export function useScopedModel(workspace?: string | null): MemoModelDTO | null {
+    const model = useWorkspaceModel(workspace);
     const domain = useModelStore(s => s.explorerDomain);
     const ontologies = useModelStore(s => s.availableOntologies);
     return useMemo(() => (model && domain ? scopeToDomain(model, domain, ontologies) : model), [model, domain, ontologies]);

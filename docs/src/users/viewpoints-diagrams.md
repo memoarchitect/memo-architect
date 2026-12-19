@@ -11,16 +11,32 @@ methodology packages; a project can add its own. For what each kind of diagram
 shows and how to read it, see [Views and diagrams](../modeling/views/index.md).
 This page is about working with views in Architect.
 
-## What appears in Architect
+## Read a book
 
-Open **Sidebar › Views › Viewpoints**. The left explorer shows one
-authoritative hierarchy:
+Open **Books** from the tool switcher. In a multi-system project, choose the system of systems or one constituent system first. Choose **Whole system** or a subsystem when the selector is available. A project with one system can open directly on its shelf.
 
-```text
-Viewpoint title                         VP-LOG
-  View title                           VIEW-BHV-003
-  View title                           VIEW-LOG-001
-```
+1. Select a book by title. **Tiles** groups its viewpoints by discipline or layer.
+2. Open a tile to read the chapter. Each section is one linked view. **Contents** lets you search chapter and view titles.
+3. Switch between **Book** and **Tiles** in the header. Use **Focus on reading** to hide navigation and press it again to restore it. **All books** returns to the same shelf.
+4. Use **Edit view** for the source diagram. A change to that view appears everywhere it is reused. Use **Edit book** for the selection of chapters and sections.
+
+In **Book**, choose **Whole book**, **Chapter** or **View** and open **Export**. Choose Word, HTML, Markdown or PDF. For PDF, save from the print dialog. Check any warning about diagrams that could not be drawn.
+
+![The Robot Cell Architecture reader with the logical viewpoint, section text and constituent diagram](../images/screenshots/book-reader.png)
+
+## Create a book
+
+On the intended shelf, choose **+ New book**. Enter a title, expand a viewpoint and select at least one view. You can start from a discipline or an existing book. Review the selected views before saving, especially when starting from another system's book.
+
+The glossary and references in a book supplement the shared model glossary and references. Use the model entries for terms common to all teams and the book entries for local context. Whole-book export includes both when populated.
+
+## How links work
+
+Architect saves each book in a shared `dashboards/viewpoint-book-*.md` file. Commit it with the model. The first heading names the book. The `viewpoint-book` line records the system root ID, optional subsystem ID, viewpoint IDs in `chapters` and explicit view IDs under each viewpoint in `sections`. A model without a system root can have a model-wide book.
+
+A SysML `viewpointDefinition` makes a view eligible for a chapter. Selecting the view in the book includes it. A new view, a matching title or a diagram that mentions the system does not enroll it. Empty chapters are hidden. If a section is missing, check the selected scope, role and viewpoint binding, then inspect **Edit book**. Keep IDs stable when renaming a label.
+
+## View identity
 
 The ID is the stable identity used by source, routing, persistence, and review
 references. The title is the readable label. A view URL therefore ends in its
@@ -139,8 +155,8 @@ In an interconnection (IBD) view:
   view to its default layout**) is a single step that Undo reverses.
 
 The layout is saved inside the view's own source, so it travels with the model.
-`examples/vehicle-ibd` in the Architect repository is a dense IBD to try this
-on: run `pnpm example:vehicle`.
+The `infusion-system-ibd` example is a dense IBD to try this on: run
+`memo-architect --example infusion-system-ibd`.
 
 ## Behaviour navigation
 

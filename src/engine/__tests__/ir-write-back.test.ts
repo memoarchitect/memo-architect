@@ -13,13 +13,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, relative } from 'node:path';
 import { outlineIdentityIndex, outlinesFromHandoff } from '../authoring/outline-source.js';
 import { indexFromIdentityTable, requireIrIdentity, StaleIrIdentityError, type IrIdentityIndex, modelToDTO } from '../index.js';
-import { compilerConfigured, withCompiled } from '@memoarchitect/tools/testing';
+import { compilerConfigured, compileSources, withCompiled } from '@memoarchitect/tools/testing';
 import { directoryOutlines } from './helpers/directory-outlines.js';
 import type { MEMOConfig, RelationshipDefinitionDTO, DiagramDTO } from '../index.js';
 import { saveElementToFile as save, RENAME_IS_TEXT_ONLY } from '../server/persistor.js';
@@ -701,23 +700,8 @@ describe('one action, one store', () => {
     });
 });
 
-// ─── Optional: the external validator, when the user has one ────────────────
-//
-// §1.3 rule 1 — the whole suite passes with zero external tools, so this is a
-// bonus check rather than a gate. When `syside` is on PATH it answers the exit
-// test as written: it, not only MEMO's parser, accepts what the canvas wrote.
-
-function sysideAvailable(): boolean {
-    try {
-        execFileSync('syside', ['--version'], { stdio: 'ignore' });
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-describe.runIf(sysideAvailable())('the configured external validator', () => {
-    it('accepts the guarded succession the canvas writes', () => {
+describe('the selected compiler', () => {
+    it('accepts the guarded succession the canvas writes', async () => {
         const declaration = renderRelationship({
             id: 'rel_1', definition: succession, sourceId: 'routeOrder', targetId: 'processOrder', guard: 'true',
         });
@@ -729,12 +713,6 @@ describe.runIf(sysideAvailable())('the configured external validator', () => {
     }
 }
 `);
-        expect(() => execFileSync(
-            'syside',
-            // `project`, not `all`: `all` also diagnoses SysIDE's bundled standard
-            // library, which 1.0.0 itself fails (see validator-exceptions.json).
-            ['check', '--diagnose', 'project', resolve(projectRoot, 'model/flow.sysml')],
-            { stdio: 'pipe' },
-        )).not.toThrow();
+        await compileSources([{ filePath: 'flow.sysml', source: readProjectFile('model/flow.sysml') }], { asGiven: true });
     });
 });

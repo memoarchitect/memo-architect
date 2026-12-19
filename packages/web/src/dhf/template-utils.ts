@@ -48,3 +48,17 @@ export function insertMarkdownBlock(
     const { selectionStart: start, selectionEnd: end } = el;
     return { value: value.slice(0, start) + block + value.slice(end), caret: start + block.length };
 }
+
+/** Legacy workbench documents belong to the DHF unless explicitly excluded. */
+export function isDHF(content: string): boolean {
+    return extractFrontmatterScalar(content, 'dhf')?.toLowerCase() !== 'false';
+}
+
+export function setDHF(content: string, include: boolean): string {
+    const block = content.match(FRONTMATTER_RE);
+    const field = 'dhf: ' + include;
+    if (!block) return '---\n' + field + '\n---\n' + content;
+    const meta = /^dhf:.*$/m.test(block[1])
+        ? block[1].replace(/^dhf:.*$/m, field) : block[1] + '\n' + field;
+    return '---\n' + meta + '\n---\n' + stripFrontmatterBlock(content);
+}

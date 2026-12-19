@@ -7,6 +7,7 @@
 //   - Dedicated Viewer (book view)         `memo-architect view`
 //   - JupyterLab (analysis notebooks)      `memo-architect jupyter`
 //   - Architect at a Git SHA / tag / ref   `memo-architect dev --at <ref>`
+//   - A MEMO example, in a disposable copy `memo-architect --example <id> --read-only`
 // as well as run model validation and export static bundles (Architect,
 // Viewer, or a combined site with a landing page for both).
 
@@ -20,8 +21,12 @@ import { parse as parseYaml } from 'yaml';
 import { defaultRegistry, loadProjectSettings, userSettingReports } from '../engine/index.js';
 import { JupyterManager, type JupyterStatus } from '../jupyter.js';
 import { renderDashboardHtml } from './dashboard-ui.js';
+import { listExamples, type ArchitectExample } from './example.js';
 
-export type DashboardSessionKind = 'dev' | 'read-only' | 'viewer' | 'repl' | 'jupyter' | 'pinned';
+/** Carries the launcher's address to the apps it starts, so each can open it again. */
+export const LAUNCHER_URL_ENV = 'MEMO_ARCHITECT_LAUNCHER_URL';
+
+export type DashboardSessionKind = 'dev' | 'read-only' | 'viewer' | 'repl' | 'jupyter' | 'pinned' | 'example';
 export type DashboardSessionStatus = 'starting' | 'running' | 'stopped' | 'error';
 
 export interface DashboardSession {
@@ -93,6 +98,8 @@ export interface DashboardControllerOptions {
     };
     runCli?: (args: string[], cwd: string, env: NodeJS.ProcessEnv) => Promise<DashboardActionResult>;
     pickFolder?: (initialDir: string) => Promise<string | undefined>;
+    /** The examples `--example` opens; MEMO's own are offered. */
+    listExamples?: () => ArchitectExample[];
 }
 
 const MAX_LOG_LINES = 80;
@@ -342,9 +349,19 @@ export class DashboardController {
     private readonly options: DashboardControllerOptions;
     private readonly runtimes = new Map<string, ManagedRuntime>();
     private nextSeq = 1;
+    /** This launcher's own address, once it listens. */
+    launcherUrl?: string;
 
     constructor(options: DashboardControllerOptions) {
         this.options = options;
+    }
+
+    private examples?: ArchitectExample[];
+
+    /** MEMO's own examples, each opened in a disposable copy. */
+    getExamples(): ArchitectExample[] {
+        this.examples ??= (this.options.listExamples ?? listExamples)().filter(example => example.source === 'memo');
+        return this.examples;
     }
 
     getProjectInfo(): DashboardProjectInfo {
@@ -363,10 +380,13 @@ export class DashboardController {
         if (kind === 'pinned' && !cleanRef) {
             throw new Error('A git SHA, tag, or branch is required to launch a pinned session.');
         }
+        if (kind === 'example' && !this.getExamples().some(example => example.id === cleanRef)) {
+            throw new Error(`Unknown example "${cleanRef ?? ''}".`);
+        }
 
-        // Reuse an active session of the same kind (and same ref if pinned).
+        // Reuse an active session of the same kind (and same ref if pinned or an example).
         for (const rt of this.runtimes.values()) {
-            const sameTarget = rt.session.kind === kind && (kind !== 'pinned' || rt.session.ref === cleanRef);
+            const sameTarget = rt.session.kind === kind && ((kind !== 'pinned' && kind !== 'example') || rt.session.ref === cleanRef);
             if (sameTarget && (rt.session.status === 'running' || rt.session.status === 'starting')) {
                 return { ...rt.session, logs: [...rt.session.logs] };
             }
@@ -428,7 +448,8 @@ export class DashboardController {
             : kind === 'read-only' ? 'Architect (Read-only)'
                 : kind === 'viewer' ? 'Dedicated Viewer'
                     : kind === 'repl' ? 'SysML Query REPL'
-                        : `Architect @ ${ref}`;
+                        : kind === 'example' ? `Example: ${this.getExamples().find(example => example.id === ref)?.title ?? ref}`
+                            : `Architect @ ${ref}`;
 
         const extra = [
             ...(this.options.toolchainArgv ?? []),
@@ -442,7 +463,10 @@ export class DashboardController {
                     ? ['view', '--port', String(port), '--no-open']
                     : kind === 'repl'
                         ? ['repl', '--port', String(port), '--no-open', ...(this.options.toolchainArgv ?? [])]
-                        : ['dev', '--at', ref!, '--port', String(port), '--no-open', '--keep-alive', ...extra];
+                        // A disposable copy: an example is MEMO's, never edited in place.
+                        : kind === 'example'
+                            ? ['--example', ref!, '--read-only', '--port', String(port), '--no-open', '--keep-alive', ...(this.options.experimental ? ['--experimental'] : [])]
+                            : ['dev', '--at', ref!, '--port', String(port), '--no-open', '--keep-alive', ...extra];
 
         const session: DashboardSession = {
             id,
@@ -456,7 +480,8 @@ export class DashboardController {
             logs: [`$ memo-architect ${args.join(' ')}`],
         };
 
-        const env = this.options.env ?? process.env;
+        const baseEnv = this.options.env ?? process.env;
+        const env = this.launcherUrl ? { ...baseEnv, [LAUNCHER_URL_ENV]: this.launcherUrl } : baseEnv;
         const child = this.options.spawnChild
             ? this.options.spawnChild(args, this.options.projectRoot, env)
             : defaultSpawnChild(this.options.cliEntry, args, this.options.projectRoot, env);
@@ -631,7 +656,7 @@ function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
     });
 }
 
-const VALID_KINDS: ReadonlySet<string> = new Set(['dev', 'read-only', 'viewer', 'repl', 'jupyter', 'pinned']);
+const VALID_KINDS: ReadonlySet<string> = new Set(['dev', 'read-only', 'viewer', 'repl', 'jupyter', 'pinned', 'example']);
 
 export interface StartedDashboardServer {
     url: string;
@@ -659,6 +684,7 @@ export async function startDashboardServer(options: DashboardControllerOptions &
         if (method === 'GET' && url.pathname === '/api/state') {
             sendJson(res, 200, {
                 project: controller.getProjectInfo(),
+                examples: controller.getExamples(),
                 sessions: controller.listSessions(),
             });
             return;
@@ -738,6 +764,7 @@ export async function startDashboardServer(options: DashboardControllerOptions &
     const addr = server.address();
     const port = typeof addr === 'object' && addr ? addr.port : requestedPort;
     const url = `http://127.0.0.1:${port}`;
+    controller.launcherUrl = url;
 
     return {
         url,
@@ -747,6 +774,42 @@ export async function startDashboardServer(options: DashboardControllerOptions &
         async close() {
             await controller.stopAll();
             await new Promise<void>(resolveClose => server.close(() => resolveClose()));
+        },
+    };
+}
+
+export interface ProjectLauncher {
+    /** The launcher's address: the one that started this Architect, else one started now. */
+    open(): Promise<string>;
+    /** Stops a launcher this one started, and the apps it started. */
+    close(): Promise<void>;
+    closeSync(): void;
+}
+
+/** The launcher a running Architect opens from its Tools menu. */
+export function projectLauncher(options: Omit<DashboardControllerOptions, 'projectRoot' | 'cliEntry'> & { projectRoot?: string; cliEntry?: string } = {}): ProjectLauncher {
+    const given = (options.env ?? process.env)[LAUNCHER_URL_ENV];
+    let started: Promise<StartedDashboardServer> | undefined;
+    let running: StartedDashboardServer | undefined;
+    return {
+        async open() {
+            if (given) return given;
+            started ??= startDashboardServer({
+                ...options,
+                projectRoot: options.projectRoot ?? process.cwd(),
+                cliEntry: options.cliEntry ?? process.argv[1],
+                port: 0,
+            }).then(
+                server => { running = server; return server; },
+                error => { started = undefined; throw error; },
+            );
+            return (await started).url;
+        },
+        async close() {
+            if (started) await (await started.catch(() => undefined))?.close();
+        },
+        closeSync() {
+            running?.controller.stopAllSync();
         },
     };
 }

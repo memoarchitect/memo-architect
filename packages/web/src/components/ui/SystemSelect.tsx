@@ -28,12 +28,13 @@ export interface SystemSelectProps {
     label: string;
     /** Lines above the systems: "Whole model", or a placeholder while nothing is chosen. */
     leading?: readonly { value: string; label: string }[];
+    searchable?: boolean;
     disabled?: boolean;
     style?: CSSProperties;
     title?: string;
 }
 
-export function SystemSelect({ choices, value, onChange, label, leading = [], disabled, style, title }: SystemSelectProps) {
+export function SystemSelect({ choices, value, onChange, label, leading = [], searchable, disabled, style, title }: SystemSelectProps) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const lines = useMemo(() => [
@@ -55,7 +56,7 @@ export function SystemSelect({ choices, value, onChange, label, leading = [], di
             {/* At the page's root: a caller may hold the button in a <label>, whose clicks would reach it. */}
             {open && createPortal(
                 <Sheet title={label} onClose={close}>
-                    {lines.length > 8 && (
+                    {(searchable || lines.length > 8) && (
                         <input className="ui-system-search" aria-label={`Search ${label}`} placeholder="Find a system…" autoFocus
                             value={search} onChange={event => setSearch(event.target.value)} />
                     )}

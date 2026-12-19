@@ -1,272 +1,282 @@
-// ─── Diagram Home Page ────────────────────────────────────────────────────────
-//
-// Renders at /viewpoints — the index of every model view, grouped by
-// viewpoint. Clicking Viewpoints used to leave the main pane on the generic app
-// splash, with the diagram list only reachable in the side explorer; this gives
-// the mode a real landing page, and each card is a permalink.
-// ─────────────────────────────────────────────────────────────────────────────
-
-import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import type { DiagramDTO, ViewKind } from '@engine/browser';
+import { isStaticViewer } from '../config/feature-flags';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
+import { BookEditor } from './BookControls';
+import { BookLibrary, BookTiles, SystemLibraries } from './BookLibrary';
+import { DisclosureButton } from '../components/ui/DisclosureButton';
+import { SearchField, Segmented } from '../components/ui/Controls';
+import { DocumentExportButton } from '../components/DocumentExportButton';
+import { appendices, appendixTitle, bookAppendix, bookDocument, booksForSystem, systemLibraries, readBook, type ExportPart, type Book } from '../lib/book-document';
+import { classifyTier } from '../lib/hierarchy-explore';
+import { SystemSelect } from '../components/ui/SystemSelect';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
+import { LiveDiagramEmbed } from '../components/memo-markdown/LiveDiagramEmbed';
+import { documentThemeCss } from '../dhf/document-theme';
+import { renderDashboardHtml } from '../dhf/document-renderer';
+import { resolveDashboard, viewpointDashboardId } from '../dashboard/dashboards';
+import { bookVolumes, linkedChapters, selectedVolume, volumeArticle, chapterReading, viewpointChapters, viewWriteup } from '../lib/viewpoint-book';
 import { viewNaming } from '../constants';
-import { FONT, COLOR } from '../styles/tokens';
 import { diagramUrl } from '../router';
-import { UNCATEGORIZED_ID, buildViewPackageTree, buildViewpointTree, sortViewpointsByOntologyLayer, stripSharedLabelPrefix } from '../components/ExplorerPanel';
-import { featureViewpoints, featureViewpointsAmong } from '../lib/feature-viewpoints';
-import { useModelStore as useStore } from '../store/model-store';
-import { MemoBrandMark } from '../components/MemoBrandMark';
-import { viewpointsVisibleToRole } from '../lib/role-viewpoints';
+import { COLOR } from '../styles/tokens';
+import './viewpoint-book.css';
+
+function Prose({ text, model }: { text: string; model: MemoModelDTO }) {
+    const settings = useModelStore(s => s.dhfSettings);
+    const html = useMemo(() => renderDashboardHtml(text, model, settings), [text, model, settings]);
+    return <MemoMarkdownView className="memo-doc book-prose" html={html} model={model} />;
+}
 
 export function DiagramHomePage() {
-    const model = useScopedModel();
+    const workspace = useModelStore(s => s.workspace);
+    const whole = useModelStore(s => s.model);
     const role = useModelStore(s => s.role);
-    const roleViews = useModelStore(s => s.methodology?.roleViews);
-    const navigate = useNavigate();
-    const setActiveView = useStore(s => s.setActiveView);
-    const open = (diagram: DiagramDTO) => navigate(diagramUrl(diagram.diagramType, diagram.shortId ?? diagram.id));
+    const roles = useModelStore(s => s.methodology?.roleViews);
+    const dashboards = useModelStore(s => s.dashboards);
+    const setReturn = useModelStore(s => s.setDiagramReturn);
+    const settings = useModelStore(s => s.dhfSettings);
+    const theme = useMemo(() => documentThemeCss(settings), [settings]);
+    const [editing, setEditing] = useState<Book>();
+    const [part, setPart] = useState<ExportPart>('Book');
+    const [appendix, setAppendix] = useState<typeof appendices[number]>();
+    const [params, setParams] = useSearchParams();
+    const [search, setSearch] = useState('');
+    const [open, setOpen] = useState(false);
+    const [expanded, setExpanded] = useState<string | null>(null);
+    const [focus, setFocus] = useState(false);
+    const toc = useRef<HTMLElement>(null);
+    const templates = useMemo(() => dashboards.map(readBook).filter((g): g is Book => !!g), [dashboards]);
+    const catalog = useMemo(() => {
+        if (!whole) return { chapters: [], volumes: [] };
+        const chapters = viewpointChapters(whole, whole.diagrams ?? [], role, roles);
+        return { chapters, volumes: bookVolumes(whole, templates) };
+    }, [whole, role, roles, templates]);
+    const systems = catalog.volumes;
+    const system = selectedVolume(systems, params, workspace);
+    const scoped = useScopedModel(system ? system.root ?? null : undefined);
+    useEffect(() => {
+        setAppendix(undefined);
+    }, [system?.key, params.get('subsystem'), params.get('book')]);
+    const subsystems = useMemo(() => {
+        if (!whole || !scoped || (system && system.scope !== 'system')) return [];
+        return Object.values(scoped.elements).flatMap(el => {
+            if (!el.kind.toLowerCase().includes('subsystem') || classifyTier(whole, el) !== 'subsystem'
+                || el.attributes?.origin?.split('::').pop() === 'external') return [];
+            return [{ id: el.id, label: el.attributes?.label || el.name }];
+        });
+    }, [whole, scoped, system]);
+    const subsystem = subsystems.find(s => s.id === params.get('subsystem'));
+    const singleSystem = system ? undefined : whole?.workspaceMembership?.workspaces.find(w => w.scope === 'system');
+    const systemId = system?.root ?? (system ? system.key : singleSystem?.root);
+    const scopeLabel = [system?.label ?? singleSystem?.name, subsystem?.label].filter(Boolean).join(' / ') || 'Model';
+    const libraries = useMemo(() => systemLibraries(systems, catalog.chapters, templates, whole), [systems, catalog, templates, whole]);
+    const books = useMemo(() => booksForSystem(templates, systemId, subsystem?.id), [templates, systemId, subsystem]);
+    const requestedBook = params.get('book');
+    const selected = books.find(b => b.id === requestedBook);
+    const book: Book = selected ?? { id: '', title: '', systemId, subsystemId: subsystem?.id, chapters: [], sections: {}, glossary: '', references: '' };
+    const wrongScope = (params.has('bookSystem') && params.get('bookSystem') !== (system?.key ?? 'ws:' + systemId))
+        || (params.has('subsystem') && !subsystem)
+        || (requestedBook && requestedBook !== 'all' && !selected);
+    const chapters = useMemo(() => {
+        if (!whole || !selected) return [];
+        return linkedChapters(selected, catalog.chapters).map(c => {
+            const owned = new Set(c.sections.map(d => d.id));
+            const article = resolveDashboard(dashboards, viewpointDashboardId(c.id))?.content.trim() ?? '';
+            return chapterReading(c, volumeArticle(article, whole, owned), id => resolveDashboard(dashboards, id)?.content);
+        });
+    }, [whole, selected, catalog, dashboards]);
+    const model = useMemo(() => whole && ({ ...whole, diagrams: chapters.flatMap(c => c.sections) }), [whole, chapters]);
+    const chapter = params.has('chapter') ? chapters.find(c => c.id === params.get('chapter')) : chapters[0];
+    const section = params.has('section') ? chapter?.sections.find(d => d.id === params.get('section')) : chapter?.sections[0];
+    const article = chapter?.article;
+    const reading = !!selected;
+    const directory = systems.length > 0 && !reading && !params.has('bookSystem') && !params.has('subsystem') && params.get('library') !== 'system';
+    const tiles = reading && params.get('layout') === 'tiles';
+    const exportDoc = useMemo(() => reading && !tiles && !wrongScope && chapter && section && model
+        ? bookDocument(part, book, chapters, chapter, section.id, model, scopeLabel, dashboards, systemId)
+        : undefined, [reading, tiles, wrongScope, chapter, section, model, part, book, chapters, scopeLabel, dashboards, systemId]);
+    useEffect(() => setExpanded(null), [chapter?.id, section?.id, book.id]);
+    const overview = !!article && params.get('overview') === '1';
+    const query = search.trim().toLowerCase();
+    useEffect(() => {
+        if (!query) toc.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+    }, [chapter, section, overview, query, open, tiles]);
+    if (!model) return <p role="status">Loading viewpoints…</p>;
+    if (wrongScope) return <div className="library-inner">
+        <p role="status">This selection is unavailable for this system.</p>
+        <Link to="/viewpoints" className="all-libraries">‹ All systems</Link>
+    </div>;
 
-    /** Model views grouped by the viewpoint they conform to, Uncategorized last. */
-    // Each feature is a viewpoint of its own; a view a feature lists is shown there, not under a global viewpoint.
-    const wholeModel = useModelStore(s => s.model);
-    const { features, featureSpecific } = useMemo(
-        () => featureViewpointsAmong(featureViewpoints(wholeModel), model?.diagrams ?? [], id => Boolean(model?.elements[id])),
-        [wholeModel, model],
-    );
-
-    const groups = useMemo(() => {
-        const diagrams = (model?.diagrams ?? []).filter(diagram => !featureSpecific.has(diagram.id));
-        const byViewpoint = new Map<string, { id: string; label: string; items: DiagramDTO[] }>();
-        const viewpointMetadata = new Map((model?.viewpoints ?? []).map(vp => [vp.id, vp]));
-        for (const diagram of diagrams) {
-            const viewpointIds = (diagram as DiagramDTO & { viewpointIds?: string[] }).viewpointIds;
-            for (const rawKey of viewpointIds?.length ? viewpointIds : [diagram.viewpointId]) {
-                const viewpoint = model?.viewpoints?.find(candidate => candidate.id === rawKey);
-                // Anything no real viewpoint claims is Uncategorized — the
-                // synthetic '__model' / '__unassigned' buckets, and a key that
-                // resolves to nothing. Matches the Explorer tree; showing a raw
-                // storage id as if it were a viewpoint label helps nobody.
-                const key = viewpoint ? rawKey : UNCATEGORIZED_ID;
-                const group = byViewpoint.get(key);
-                if (group) group.items.push(diagram);
-                else byViewpoint.set(key, {
-                    id: key,
-                    label: viewpoint?.label ?? 'Uncategorized',
-                    items: [diagram],
-                });
-            }
+    function changeScope(key: 'subsystem' | 'book' | 'library', value: string) {
+        const next = new URLSearchParams(params);
+        for (const name of ['book', 'chapter', 'section', 'overview', 'layout']) next.delete(name);
+        if (key === 'book') {
+            next.set(key, value);
+            next.set('layout', 'tiles');
         }
-        // Order, label and NEST exactly as the Explorer tree does, so the two
-        // agree. A viewpoint frames viewpoints in a system-of-systems model,
-        // and a page that lists the constituents beside the whole says the
-        // model is flat when it is not.
-        const declared = sortViewpointsByOntologyLayer(viewpointsVisibleToRole([...viewpointMetadata.values()], role, roleViews));
-        const { rootViewpoints, viewpointChildren } = buildViewpointTree(declared);
-        const flattened: { viewpoint: (typeof declared)[number]; depth: number }[] = [];
-        const walk = (viewpoint: (typeof declared)[number], depth: number, seen: Set<string>) => {
-            if (seen.has(viewpoint.id)) return;
-            seen.add(viewpoint.id);
-            flattened.push({ viewpoint, depth });
-            for (const child of viewpointChildren.get(viewpoint.id) ?? []) walk(child, depth + 1, seen);
-        };
-        const seen = new Set<string>();
-        for (const root of rootViewpoints) walk(root, 0, seen);
-
-        const labels = stripSharedLabelPrefix(flattened.map(entry => entry.viewpoint.label));
-        // A viewpoint that binds no view of its own is kept when it frames one
-        // that does: it is the heading its constituents sit under.
-        const framesViews = (id: string): boolean =>
-            (byViewpoint.get(id)?.items.length ?? 0) > 0
-            || (viewpointChildren.get(id) ?? []).some(child => framesViews(child.id));
-        const ordered = flattened
-            .map((entry, index) => ({
-                ...(byViewpoint.get(entry.viewpoint.id) ?? { id: entry.viewpoint.id, label: entry.viewpoint.label, items: [] }),
-                ...entry.viewpoint,
-                label: labels[index],
-                depth: entry.depth,
-                childCount: (viewpointChildren.get(entry.viewpoint.id) ?? []).length,
-                items: [...(byViewpoint.get(entry.viewpoint.id)?.items ?? [])]
-                    .sort((a, b) => a.name.localeCompare(b.name)),
-            }))
-            .filter(group => framesViews(group.id));
-        const leftover = byViewpoint.get(UNCATEGORIZED_ID);
-        return leftover
-            ? [...ordered, {
-                ...leftover, depth: 0, childCount: 0,
-                items: [...leftover.items].sort((a, b) => a.name.localeCompare(b.name)),
-            }]
-            : ordered;
-    }, [model, role, roleViews, featureSpecific]);
-
-    if (!model) {
-        return (
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F7F7F5' }}>
-                <p style={{ color: COLOR.muted, fontSize: FONT.sm }}>Loading…</p>
-            </div>
-        );
+        else if (value) next.set(key, value);
+        else if (key !== 'library') next.delete(key);
+        if (system) next.set('bookSystem', system.key);
+        setParams(next);
+        setSearch('');
+        setAppendix(undefined);
+        setEditing(undefined);
+        setOpen(false);
     }
-
-    const total = model.diagrams?.length ?? 0;
-
-    return (
-        <div style={{ flex: 1, overflow: 'auto', background: '#F7F7F5', padding: '32px 40px' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '24px' }}>
-                <div><h1 style={{ fontSize: '20px', fontWeight: 700, color: COLOR.primary, margin: '0 0 4px' }}>Viewpoints</h1><p style={{ color: COLOR.muted, fontSize: FONT.sm, margin: 0 }}>{total} model {total === 1 ? 'view' : 'views'} across {groups.length}{' '}{groups.length === 1 ? 'viewpoint' : 'viewpoints'}</p></div>
-                <MemoBrandMark size={132} />
+    function address(id: string, view: string) {
+        const next = new URLSearchParams(params);
+        if (system) next.set('bookSystem', system.key);
+        next.delete('layout');
+        next.set('chapter', id);
+        next.delete('overview');
+        next.set('section', view);
+        return next;
+    }
+    function read(id: string, view: string) {
+        setAppendix(undefined);
+        setParams(address(id, view));
+        setOpen(false);
+        setSearch('');
+    }
+    function toggleOverview() {
+        if (!chapter || !section) return;
+        const next = address(chapter.id, section.id);
+        if (!overview) next.set('overview', '1');
+        setParams(next);
+    }
+    const pages = chapters.flatMap(c => c.sections.map(d => ({ c, d })));
+    const index = pages.findIndex(p => p.c === chapter && p.d === section);
+    const number = chapter ? chapters.indexOf(chapter) + 1 : 0;
+    const { shortDesc, longDesc } = viewWriteup(model, section);
+    const passage = section && chapter?.passages.get(section.id);
+    const chapterNumber = (n: number) => String(n).padStart(2, '0');
+    let lastGroup: string | undefined;
+    const colors = { '--ink': COLOR.accentDark, '--sub': COLOR.secondary, '--muted': COLOR.muted,
+        '--line': COLOR.borderLight, '--spot': COLOR.accent, '--paper': COLOR.surface } as CSSProperties;
+    const backToBooks = () => changeScope('library', 'system');
+    const layout = <Segmented label="Book layout" options={[{ value: 'book', label: 'Book' }, { value: 'tiles', label: 'Tiles' }]}
+        value={tiles ? 'tiles' : 'book'} onChange={value => {
+            if (tiles === (value === 'tiles')) return;
+            const next = new URLSearchParams(params);
+            if (value === 'tiles') next.set('layout', 'tiles');
+            else next.delete('layout');
+            setOpen(false);
+            setParams(next);
+        }} />;
+    return <div className="book-reader" style={colors} data-open={open} data-focus={focus}>
+        <style>{theme}</style>
+        {editing && <BookEditor book={editing} chapters={catalog.chapters} templates={templates}
+            onClose={() => setEditing(undefined)} onSaved={id => changeScope('book', id)} />}
+        {reading && <header className="book-toolbar">
+            <button className="all-libraries" onClick={backToBooks}>‹ All books</button>
+            <strong title={book.title}>{book.title}</strong>
+            {!isStaticViewer() && book.id && <button className="all-libraries" onClick={() => setEditing(book)}>Edit book</button>}
+            {!tiles && <button className="book-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Contents'}</button>}
+            {!tiles && <button className="book-focus" aria-pressed={focus} title={focus ? 'Show navigation' : 'Focus on reading'}
+                aria-label="Focus on reading" onClick={() => setFocus(!focus)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d={focus ? 'M3 8h5V3m8 0v5h5M3 16h5v5m8 0v-5h5' : 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6'} />
+                </svg>
+            </button>}
+            {layout}
+        </header>}
+        {directory ? <SystemLibraries libraries={libraries} /> : !reading ? <BookLibrary books={books} chapters={catalog.chapters}
+            onOpen={id => changeScope('book', id)}
+            onNew={() => setEditing(book)}
+            scope={<>
+                {system ? <><Link className="all-libraries" to="/viewpoints">‹ All systems</Link><strong>{system.label}</strong></> : scopeLabel}
+                {!!subsystems.length && <SystemSelect label="Choose subsystem" searchable value={subsystem?.id ?? ''}
+                    leading={[{ label: 'Whole system', value: '' }]}
+                    choices={subsystems.map(s => ({ key: s.id, value: s.id, label: s.label, depth: 1, tag: 'Subsystem' }))}
+                    onChange={value => changeScope('subsystem', value)} />}
+            </>} /> : tiles ? <BookTiles key={book.id} bookId={book.id} chapters={chapters}
+                onOpen={c => read(c.id, c.sections[0].id)} /> : <div className="book-body">
+        <aside className="book-index">
+            <h2>Contents</h2>
+            <SearchField value={search} onChange={setSearch} placeholder="Search chapters and views" />
+            <nav ref={toc} aria-label="Table of contents">
+                {chapters.map((c, i) => {
+                    const active = c === chapter;
+                    const matches = c.sections.map((d, j) => ({ d, j })).filter(({ d }) => {
+                        if (!query || [c.group, c.title].join(' ').toLowerCase().includes(query)) return true;
+                        const prose = viewWriteup(model, d);
+                        return [d.name, d.shortId, d.id, prose.shortDesc, prose.longDesc, c.passages.get(d.id)].join(' ').toLowerCase().includes(query);
+                    });
+                    if (!matches.length) return null;
+                    const unfolded = !!query || (expanded ?? chapter?.id) === c.id;
+                    const first = lastGroup !== c.group;
+                    lastGroup = c.group;
+                    return <div key={c.id}>
+                        {first && <h3>{c.group}</h3>}
+                        {query ? <button className="book-chapter" onClick={() => read(c.id, matches[0].d.id)}>
+                            <span>{i + 1}.</span>{c.title}
+                        </button> : <DisclosureButton className="book-chapter" data-active={active} expanded={unfolded}
+                            onClick={() => setExpanded(unfolded ? '' : c.id)}>
+                            <span>{i + 1}.</span>{c.title}
+                        </DisclosureButton>}
+                        {unfolded && matches.map(({ d, j }) =>
+                            <button className="book-section" key={d.id} aria-current={active && d === section && !overview && !appendix ? 'page' : undefined}
+                                onClick={() => read(c.id, d.id)}><span>{i + 1}.{j + 1}</span>{d.name}</button>)}
+                    </div>;
+                })}
+                {!query && appendices.map(name => bookAppendix(book, dashboards, name) &&
+                    <button key={name} className="book-appendix" aria-current={appendix === name ? 'page' : undefined}
+                        onClick={() => { setAppendix(name); setOpen(false); }}>{appendixTitle[name]}</button>)}
+                {query && <p className="book-empty">No matching views</p>}
+            </nav>
+        </aside>
+        {appendix ? <article className="book-page"><div className="book-sheet">
+            <button onClick={() => setAppendix(undefined)}>← Back to {book.title}</button>
+            <h1>{appendixTitle[appendix]}</h1>
+            <Prose model={model} text={bookAppendix(book, dashboards, appendix)} />
+        </div></article> : chapter && section ? <article key={JSON.stringify([system?.key, chapter.id, section.id, overview])} className="book-page">
+            <div className="book-sheet">
+                <header>
+                    <div><small>{chapter.group} · Chapter {chapterNumber(number)}</small><h2>{chapter.title}</h2></div>
+                    <div className="book-export">
+                        {exportDoc && <DocumentExportButton settings={settings} model={model} doc={exportDoc}
+                            options={<Segmented<ExportPart> label="Export scope" value={part} onChange={setPart}
+                                options={[{ value: 'Book', label: 'Whole book' }, { value: 'Viewpoint', label: 'Chapter' }, { value: 'View', label: 'View' }]} />} />}
+                    </div>
+                    {article && <button onClick={toggleOverview}>{overview ? 'Read sections' : 'Chapter overview'}</button>}
+                    {chapter.featureId && <Link to={'/features/' + encodeURIComponent(chapter.featureId)}>Feature details</Link>}
+                </header>
+                {overview && article ? <Prose model={model} text={article.replace(/^# (.+)$/m, (line, title) => title.trim() === chapter.title ? '' : line)} /> : <>
+                    {chapter.intro && section === chapter.sections[0] && <div className="book-intro">{chapter.intro}</div>}
+                    <div className="book-heading" id="book-section">
+                        <h1><span>{number}.{chapter.sections.indexOf(section) + 1}</span> {section.name}</h1>
+                        <Link className="book-edit" to={diagramUrl(section.diagramType, section.shortId ?? section.id)}
+                            onClick={() => setReturn({ diagramId: section.id, label: 'Books', path: '/viewpoints?' + address(chapter.id, section.id) })}>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                <path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/></svg>{isStaticViewer() ? 'Open view' : 'Edit view'}
+                        </Link>
+                    </div>
+                    <div className="book-meta">{[section.shortId, viewNaming(section)?.fullName ?? section.diagramType].filter(Boolean).join(' · ')}</div>
+                    {shortDesc && <Prose text={shortDesc} model={model} />}
+                    {longDesc && <Prose text={longDesc} model={model} />}
+                    {!longDesc && passage && passage !== shortDesc && <Prose text={passage} model={model} />}
+                    <div id="book-figure"><ErrorBoundary label="This diagram" resetKey={section.id}>
+                        <LiveDiagramEmbed diagramRef={section.id} model={model} options={{ height: '440', caption: 'false' }} showOpenButton={false} />
+                    </ErrorBoundary></div>
+                    <footer>{[-1, 1].map(delta => {
+                        const page = pages[index + delta];
+                        return page && <button data-next={delta > 0} key={delta} onClick={() => read(page.c.id, page.d.id)}>
+                            <small>{delta < 0 ? '← Previous section' : 'Next section →'}</small>{page.d.name}
+                        </button>;
+                    })}</footer>
+                </>}
             </div>
-
-            {total === 0 && (
-                <p style={{ color: COLOR.muted, fontSize: FONT.sm }}>
-                    This model defines no model views yet.
-                </p>
-            )}
-
-            {features.length > 0 && (
-                <>
-                    <h2 style={SECTION_LABEL}>Feature viewpoints</h2>
-                    {features.map(feature => (
-                        <section key={feature.featureId} data-testid="feature-section" style={{ marginBottom: '28px' }}>
-                            <h3 style={{ fontSize: FONT.sm, fontWeight: 700, color: COLOR.primary, margin: '0 0 8px' }}>
-                                <button
-                                    type="button"
-                                    onClick={() => { setActiveView({ type: 'feature', featureId: feature.featureId }); navigate(`/features/${encodeURIComponent(feature.featureId)}`); }}
-                                    style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', font: 'inherit', color: COLOR.accent }}
-                                >
-                                    {feature.label}
-                                </button>
-                                <span style={{ marginLeft: 8, fontWeight: 400, color: COLOR.muted }}>{feature.diagrams.length}</span>
-                            </h3>
-                            {feature.diagrams.length === 0
-                                ? <p style={{ color: COLOR.faint, fontSize: FONT.sm, margin: 0 }}>No views chosen yet. Open the feature to choose them.</p>
-                                : <CardsByPackage diagrams={feature.diagrams} onOpen={open} />}
-                        </section>
-                    ))}
-                    <h2 style={SECTION_LABEL}>Global viewpoints</h2>
-                </>
-            )}
-
-            {groups.map(group => (
-                <section
-                    key={group.id}
-                    style={{
-                        marginBottom: '28px',
-                        // A framed viewpoint is indented under the one that
-                        // frames it, with a rule down the left so the nesting
-                        // survives a section long enough to scroll.
-                        marginLeft: group.depth ? `${group.depth * 20}px` : 0,
-                        paddingLeft: group.depth ? '14px' : 0,
-                        borderLeft: group.depth ? `2px solid ${COLOR.border}` : 'none',
-                    }}
-                >
-                    <h2 style={{
-                        fontSize: '11px', fontWeight: 700, color: COLOR.muted,
-                        letterSpacing: '0.06em',
-                        margin: '0 0 10px 0',
-                    }}>
-                        {group.label}
-                        {/* The Uncategorized key is ours, not the model's — show
-                            why the views are here instead of an internal id. */}
-                        <code style={{ marginLeft: 8, color: COLOR.faint, textTransform: 'none' }}>
-                            {group.id === UNCATEGORIZED_ID ? 'no viewpoint' : group.id}
-                        </code>
-                        <span style={{ marginLeft: 8, fontWeight: 400 }}>{group.items.length}</span>
-                        {group.childCount > 0 && (
-                            <span style={{ marginLeft: 8, fontWeight: 400, textTransform: 'none', color: COLOR.faint }}>
-                                frames {group.childCount} {group.childCount === 1 ? 'viewpoint' : 'viewpoints'}
-                            </span>
-                        )}
-                    </h2>
-                    {group.items.length === 0 ? (
-                        // A framing viewpoint draws nothing itself; say so
-                        // rather than leaving a heading over blank space.
-                        <p style={{ color: COLOR.faint, fontSize: FONT.sm, margin: '0 0 4px' }}>
-                            No views of its own — the viewpoints it frames are below.
-                        </p>
-                    ) : (
-                        <CardsByPackage diagrams={group.items} onOpen={open} />
-                    )}
-                </section>
-            ))}
-        </div>
-    );
-}
-
-const SECTION_LABEL = {
-    fontSize: '11px', fontWeight: 700, color: COLOR.muted,
-    letterSpacing: '0.06em', margin: '0 0 12px 0',
-};
-
-/**
- * Cards in the package folders that declare their views, the grouping the Explorer tree
- * uses. A list with no package among its views is one grid.
- */
-function CardsByPackage({ diagrams, onOpen }: { diagrams: DiagramDTO[]; onOpen: (diagram: DiagramDTO) => void }) {
-    const grid = (items: DiagramDTO[]) => (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '12px' }}>
-            {items.map(diagram => <DiagramCard key={diagram.id} diagram={diagram} onClick={() => onOpen(diagram)} />)}
-        </div>
-    );
-    if (!diagrams.some(d => (d as DiagramDTO & { package?: string }).package)) return grid(diagrams);
-    const render = (nodes: ReturnType<typeof buildViewPackageTree>, depth: number): React.ReactNode => nodes.map(node => (
-        <div key={node.id} data-testid="package-folder" style={{ marginLeft: depth ? 14 : 0, marginBottom: 10 }}>
-            <div style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.muted, margin: '0 0 6px' }}>▸ {node.name}</div>
-            {node.diagrams.length > 0 && grid(node.diagrams)}
-            {render(node.children, depth + 1)}
-        </div>
-    ));
-    return <>{render(buildViewPackageTree(diagrams as (DiagramDTO & { package?: string })[]), 0)}</>;
-}
-
-function DiagramCard({ diagram, onClick }: { diagram: DiagramDTO; onClick: () => void }) {
-    const meta = viewNaming(diagram);
-    const badgeCode = meta?.code;
-    const color = meta?.color ?? '#6B7280';
-    const elementCount = diagram.elementIds?.length ?? 0;
-
-    return (
-        <div
-            onClick={onClick}
-            role="button"
-            tabIndex={0}
-            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
-            style={{
-                background: COLOR.surface,
-                border: `1px solid ${COLOR.border}`,
-                borderRadius: '10px',
-                padding: '14px 16px',
-                cursor: 'pointer',
-                transition: 'box-shadow 0.15s',
-                borderTop: `3px solid ${color}`,
-            }}
-            onMouseEnter={e => { e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)'; }}
-            onMouseLeave={e => { e.currentTarget.style.boxShadow = 'none'; }}
-        >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                {meta && (
-                    <span style={{
-                        background: color + '18', color,
-                        borderRadius: 4, padding: '1px 5px',
-                        fontSize: '10px', fontWeight: 700,
-                    }}>
-                        {badgeCode}
-                    </span>
-                )}
-                {diagram.auto && (
-                    <span style={{ fontSize: '10px', color: COLOR.muted }}>auto</span>
-                )}
-            </div>
-            <div style={{ fontWeight: 600, fontSize: '14px', color: COLOR.primary, marginBottom: 4 }}>
-                {diagram.name}
-            </div>
-            <div style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '10px', color: COLOR.faint, marginBottom: 4 }}>
-                {diagram.shortId ?? diagram.id}
-            </div>
-            <div style={{ fontSize: '11px', color: COLOR.muted, lineHeight: 1.5 }}>
-                {meta?.fullName ?? diagram.diagramType}
-                {elementCount > 0 && ` · ${elementCount} element${elementCount === 1 ? '' : 's'}`}
-            </div>
-        </div>
-    );
+        </article> : <p role="status">No linked views in this selection.</p>}
+        {chapter && section && !appendix && !overview && <nav className="book-outline" aria-label="On this page">
+            <h3>On this page</h3>
+            <button onClick={() => document.getElementById('book-section')?.closest('article')?.scrollTo({ top: 0 })}>{section.name}</button>
+            <button onClick={() => document.getElementById('book-figure')?.scrollIntoView({ block: 'start' })}>
+                {viewNaming(section)?.fullName ?? 'Diagram'}
+            </button>
+        </nav>}
+        </div>}
+    </div>;
 }

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <code>memo-architect 0.27.0</code> &middot; MIT &middot; SysML v2 &middot;
+  <code>memo-architect 0.30.0</code> &middot; MIT &middot; SysML v2 &middot;
   ISO 14971 &middot; IEC 62304 &middot; ISO/IEC/IEEE 42010
 </p>
 
@@ -59,7 +59,7 @@ interaction; it does not maintain a second engineering model.
 - Read the model as a book in the dedicated companion viewer (`memo-architect view`).
 - Launch and manage Dev, Read-only, Viewer, JupyterLab, and pinned Git commits from one local browser dashboard (`memo-architect dashboard`).
 - Author and export Design History File documents from the versioned model.
-- Open a live JupyterLab workspace with model-independent Syside sample notebooks.
+- Open a live JupyterLab workspace with model-independent sample notebooks.
 - Run the same validation and export operations through the CLI or the workbench.
 
 ### Jupyter analysis
@@ -72,8 +72,11 @@ JupyterLab for the project itself (on a free port, protected by a token) and sto
 Architect exits. `memo-architect jupyter` starts only JupyterLab. JupyterLab must be
 installed (`pip install jupyterlab`); set `MEMO_JUPYTER_BIN` if `jupyter` is not on `PATH`.
 
-The notebooks use the licensed Syside Python API and automatically locate the
-project's nearest `model/` or `src/` tree.
+The model notebooks follow the project's compiler setting.
+
+## Explore and read
+
+Start in **System Explorer** to inspect one system. Open **Books** to choose a book linked to that system. **Tiles** presents the available viewpoints. **Book** opens a searchable reader with one section per selected view. See [reading, editing and exporting books](docs/src/users/viewpoints-diagrams.md).
 
 ## Opening a project
 
@@ -170,6 +173,11 @@ pnpm install
 pnpm run build
 pnpm run test
 ```
+
+Local tests use `MEMO_TEST_COMPILER`, then `MEMO_TOOLCHAIN_COMPILER`, then the
+recommended compiler. To match CI, set `MEMO_TEST_COMPILER=sysml-toolkit` and
+point `MEMO_SYSML_TOOLKIT_WASM` at the extracted WASM package directory.
+Shared tests run with the selected compiler. Dedicated OpenSysML suites are disabled.
 
 For coordinated changes across Ontology, Tools, and Architect, use the private
 `memo-meta` workspace. It checks out the product repositories as sibling

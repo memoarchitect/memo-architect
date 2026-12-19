@@ -20,13 +20,15 @@
 //   - All other {{include:...}}, {{toc}}, {{glossary}} → grey placeholder
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useMemo, useRef, useCallback, useDeferredValue, lazy, Suspense } from 'react';
+import { isDHF, setDHF } from '../dhf/template-utils';
+import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue, lazy, Suspense, type CSSProperties } from 'react';
 import { useModelStore } from '../store/model-store';
 import { sendLlmDraft } from '../store/ws-client';
 import type { MemoModelDTO } from '@engine/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 import { INTERFACES_PREVIEW_LIMIT, renderDhfDocumentHtml } from '../dhf/document-renderer';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
+import './design-history.css';
 import { DASHBOARD_WIDGETS } from './Dashboard';
 import { documentThemeCss } from '../dhf/document-theme';
 import { DocumentExportButton } from '../components/DocumentExportButton';
@@ -34,7 +36,7 @@ import { MemoBrandMark } from '../components/MemoBrandMark';
 import { SaveAsTemplateModal } from '../dhf/SaveAsTemplateModal';
 import { InsertFromModelModal } from '../dhf/InsertFromModelModal';
 import { insertMarkdownBlock } from '../dhf/template-utils';
-import { renderDocumentFooterHtml, renderDocumentHeaderHtml, resolveDocumentChrome } from '../dhf/document-chrome';
+import { resolveDocumentChrome } from '../dhf/document-chrome';
 import { kindParents } from '../analysis/kind-hierarchy';
 import { isSystemKind } from '../lib/system-grouping';
 
@@ -105,6 +107,7 @@ export function DhfWorkbench() {
     const llmAvailable = useModelStore(s => s.llmAvailable);
     const registerLlmRequest = useModelStore(s => s.registerLlmRequest);
     const dhfSettings = useModelStore(s => s.dhfSettings);
+    const updateDhfSettings = useModelStore(s => s.updateDhfSettings);
     const connected = useModelStore(s => s.connected);
     const availableOntologies = useModelStore(s => s.availableOntologies);
     const systems = useMemo(() => {
@@ -114,7 +117,15 @@ export function DhfWorkbench() {
             .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
     }, [model, availableOntologies]);
 
-    const [editMode, setEditMode] = useState<EditMode>('split');
+    const initialViewMode: EditMode = activeView.type === 'dhf-document' && activeView.initialMode
+        ? activeView.initialMode
+        : 'split';
+    const [editMode, setEditMode] = useState<EditMode>(initialViewMode);
+    useEffect(() => {
+        if (activeView.type === 'dhf-document' && activeView.initialMode) {
+            setEditMode(activeView.initialMode);
+        }
+    }, [activeView]);
     const editorRef = useRef<HTMLTextAreaElement>(null);
     const [draftLoading, setDraftLoading] = useState(false);
     const [draftError, setDraftError] = useState<string | null>(null);
@@ -211,116 +222,193 @@ export function DhfWorkbench() {
             <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#fff', overflow: 'hidden' }}>
 
                 {/* ── Toolbar ── */}
-                <div style={{
-                    height: '40px', display: 'flex', alignItems: 'center', gap: '6px',
-                    padding: '0 12px', borderBottom: '1px solid #e5e7eb', background: '#fff', flexShrink: 0,
-                }}>
-                    <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-                        <span style={{ fontSize: '12px', fontWeight: 700, color: '#6B7280', fontFamily: 'monospace' }}>{doc.id}</span>
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: '#1B3A4B' }}>{doc.title}</span>
+                <div className="dh-tb">
+                    <button
+                        type="button"
+                        className="dh-tb-icon-btn"
+                        title="Go back"
+                        aria-label="Go back"
+                        onClick={() => {
+                            if (window.history.length > 1) {
+                                window.history.back();
+                            } else {
+                                useModelStore.getState().setActiveView({ type: 'explore', mode: 'documents' });
+                            }
+                        }}
+                    >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12" />
+                            <polyline points="12 19 5 12 12 5" />
+                        </svg>
+                    </button>
+
+                    <div className="dh-tb-title">
+                        <span className="dh-tb-id">{doc.id}</span>
+                        <span className="dh-tb-name">{doc.title}</span>
                     </div>
 
-                    {/* Document properties toggle */}
-                    <button onClick={() => setPropsOpen(v => !v)} title="Document properties (system, authors, approvers)" style={{
-                        padding: '3px 10px', borderRadius: '6px', border: '1px solid',
-                        borderColor: propsOpen ? '#6366F1' : '#E5E7EB',
-                        background: propsOpen ? '#EEF2FF' : '#fff',
-                        color: propsOpen ? '#4338CA' : '#6B7280',
-                        fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px',
-                    }}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
-                        </svg>
-                        Properties
-                    </button>
+                    {/* Authoring tools (shown when editing) */}
+                    {(editMode === 'edit' || editMode === 'split') && (
+                        <>
+                            <div className="dh-tb-group">
+                                <button
+                                    type="button"
+                                    className="dh-tb-icon-btn"
+                                    onClick={() => setInsertPickerTab('diagram')}
+                                    disabled={!model}
+                                    title="Insert diagram or interface table from model"
+                                    aria-label="Insert from model"
+                                >
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                                        <line x1="12" y1="8" x2="12" y2="16" />
+                                        <line x1="8" y1="12" x2="16" y2="12" />
+                                    </svg>
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`dh-tb-icon-btn${snippetsOpen ? ' is-active' : ''}`}
+                                    onClick={() => setSnippetsOpen(v => !v)}
+                                    title="Scriptlets & snippets library"
+                                    aria-label="Snippets"
+                                >
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <polyline points="16 18 22 12 16 6" />
+                                        <polyline points="8 6 2 12 8 18" />
+                                    </svg>
+                                </button>
+                                <button
+                                    type="button"
+                                    className="dh-tb-icon-btn"
+                                    onClick={() => draftWithAI(doc.id, doc.templateId)}
+                                    disabled={!llmAvailable || draftLoading}
+                                    title={llmAvailable ? 'Draft empty sections with AI' : 'Set ANTHROPIC_API_KEY or OPENAI_API_KEY to enable AI drafting'}
+                                    aria-label="Draft with AI"
+                                >
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <span className="dh-tb-sep" aria-hidden="true" />
+                        </>
+                    )}
 
-                    {/* Insert diagram or interface from model */}
-                    <button
-                        onClick={() => setInsertPickerTab('diagram')}
-                        disabled={!model}
-                        title="Insert a live diagram, diagram description, or interface table from the model"
-                        style={{
-                            padding: '3px 10px', borderRadius: '6px', border: '1px solid #E5E7EB',
-                            background: '#fff', color: model ? '#1B3A4B' : '#9CA3AF',
-                            fontSize: '11px', fontWeight: 600, cursor: model ? 'pointer' : 'not-allowed',
-                            display: 'flex', alignItems: 'center', gap: '4px', opacity: model ? 1 : 0.6,
-                        }}
-                    >
-                        <span>+</span>
-                        Insert from Model
-                    </button>
+                    {/* Document actions */}
+                    <div className="dh-tb-group">
+                        <button
+                            type="button"
+                            className={`dh-tb-icon-btn${propsOpen ? ' is-active' : ''}`}
+                            onClick={() => setPropsOpen(v => !v)}
+                            title="Document properties (system, authors, approvers)"
+                            aria-label="Document properties"
+                        >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+                                <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+                                <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+                                <line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" />
+                            </svg>
+                        </button>
+                        <button
+                            type="button"
+                            className="dh-tb-icon-btn"
+                            onClick={() => setSaveTemplateOpen(true)}
+                            disabled={!connected}
+                            title={connected ? 'Save as reusable template' : 'Connect dev server to save templates'}
+                            aria-label="Save as template"
+                        >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                            </svg>
+                        </button>
+                        <DocumentExportButton doc={doc} model={model} settings={dhfSettings} />
+                    </div>
 
-                    {/* Snippets toggle */}
-                    <button onClick={() => setSnippetsOpen(v => !v)} title="Scriptlets & snippets library" style={{
-                        padding: '3px 10px', borderRadius: '6px', border: '1px solid',
-                        borderColor: snippetsOpen ? '#2DD4A8' : '#E5E7EB',
-                        background: snippetsOpen ? '#F0FDF9' : '#fff',
-                        color: snippetsOpen ? '#065F46' : '#6B7280',
-                        fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px',
-                    }}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
-                        </svg>
-                        Snippets
-                    </button>
+                    <span className="dh-tb-sep" aria-hidden="true" />
 
-                    {/* Draft with AI */}
-                    <button onClick={() => draftWithAI(doc.id, doc.templateId)} disabled={!llmAvailable || draftLoading}
-                        title={llmAvailable ? 'Use AI to draft empty sections from model data' : 'Set ANTHROPIC_API_KEY or OPENAI_API_KEY to enable AI drafting'}
-                        style={{
-                            padding: '3px 10px', borderRadius: '6px', border: 'none',
-                            background: llmAvailable ? '#2DD4A815' : '#f3f4f6',
-                            color: llmAvailable ? '#065F46' : '#9CA3AF',
-                            fontSize: '11px', fontWeight: 600,
-                            cursor: llmAvailable && !draftLoading ? 'pointer' : 'not-allowed',
-                            display: 'flex', alignItems: 'center', gap: '4px', opacity: draftLoading ? 0.6 : 1,
-                        }}>
-                        <span>✦</span>{draftLoading ? 'Drafting…' : 'Draft with AI'}
-                    </button>
+                    {/* Single doc / Pages segmented toggle */}
+                    {(editMode === 'preview' || editMode === 'split') && (() => {
+                        const paged = dhfSettings.showPageBreaks ?? false;
+                        const paper = PAPER_SIZES[dhfSettings.paperSize ?? 'letter'];
+                        return (
+                            <div
+                                className="dh-tb-seg"
+                                title={`Document layout (${paper.label} — change paper size in Settings)`}
+                            >
+                                <button
+                                    type="button"
+                                    className={`dh-tb-seg-btn${!paged ? ' is-active' : ''}`}
+                                    onClick={() => updateDhfSettings({ showPageBreaks: false })}
+                                    title="Continuous single document"
+                                >
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                        <polyline points="14 2 14 8 20 8" />
+                                    </svg>
+                                    Single
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`dh-tb-seg-btn${paged ? ' is-active' : ''}`}
+                                    onClick={() => updateDhfSettings({ showPageBreaks: true })}
+                                    title={`Paginated sheets (${paper.shortLabel})`}
+                                >
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <rect x="4" y="2" width="16" height="7" rx="1" />
+                                        <rect x="4" y="15" width="16" height="7" rx="1" />
+                                        <line x1="2" y1="12" x2="22" y2="12" strokeDasharray="2 2" />
+                                    </svg>
+                                    Pages
+                                </button>
+                            </div>
+                        );
+                    })()}
 
-                    {/* Save as project template */}
-                    <button
-                        onClick={() => setSaveTemplateOpen(true)}
-                        disabled={!connected}
-                        title={connected ? 'Save a reusable copy of this document in dhf/templates/' : 'Connect dev server to save project templates'}
-                        style={{
-                            padding: '3px 10px', borderRadius: '6px', border: '1px solid #E5E7EB',
-                            background: '#fff', color: connected ? '#374151' : '#9CA3AF',
-                            fontSize: '11px', fontWeight: 600, cursor: connected ? 'pointer' : 'not-allowed',
-                            display: 'flex', alignItems: 'center', gap: '4px', opacity: connected ? 1 : 0.6,
-                        }}
-                    >
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                        </svg>
-                        Save as Template
-                    </button>
-
-                    {/* Export dropdown */}
-                    <DocumentExportButton doc={doc} model={model} settings={dhfSettings} />
-
-                    {/* Edit/Split/Preview toggle */}
-                    <div style={{ display: 'flex', gap: '2px', background: '#f3f4f6', borderRadius: '6px', padding: '2px' }}>
-                        {(['edit', 'split', 'preview'] as EditMode[]).map(mode => (
-                            <button key={mode} onClick={() => setEditMode(mode)} style={{
-                                padding: '3px 10px', borderRadius: '4px', border: 'none',
-                                fontSize: '11px', fontWeight: 500, cursor: 'pointer',
-                                background: editMode === mode ? '#fff' : 'transparent',
-                                color: editMode === mode ? '#1B3A4B' : '#6B7280',
-                                boxShadow: editMode === mode ? '0 1px 2px rgba(0,0,0,0.08)' : 'none',
-                            }}>
-                                {mode.charAt(0).toUpperCase() + mode.slice(1)}
+                    {/* Preview / Split / Edit segmented toggle */}
+                    <div className="dh-tb-seg">
+                        {([
+                            { id: 'preview', label: 'View', title: 'Preview mode' },
+                            { id: 'split', label: 'Split', title: 'Split editor and preview' },
+                            { id: 'edit', label: 'Edit', title: 'Markdown editor' },
+                        ] as { id: EditMode; label: string; title: string }[]).map(m => (
+                            <button
+                                key={m.id}
+                                type="button"
+                                className={`dh-tb-seg-btn${editMode === m.id ? ' is-active' : ''}`}
+                                onClick={() => setEditMode(m.id)}
+                                title={m.title}
+                            >
+                                {m.id === 'preview' && (
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />
+                                    </svg>
+                                )}
+                                {m.id === 'split' && (
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <rect x="3" y="3" width="18" height="18" rx="2" /><line x1="12" y1="3" x2="12" y2="21" />
+                                    </svg>
+                                )}
+                                {m.id === 'edit' && (
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M12 20h9" /><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                                    </svg>
+                                )}
+                                {m.label}
                             </button>
                         ))}
                     </div>
 
                     {/* Settings gear */}
-                    <button onClick={() => setSettingsOpen(true)} title="DHF global settings" style={{
-                        padding: '4px', borderRadius: '6px', border: '1px solid #E5E7EB',
-                        background: '#fff', cursor: 'pointer', color: '#6B7280',
-                        display: 'flex', alignItems: 'center',
-                    }}>
-                        <GearIcon size={14} />
+                    <button
+                        type="button"
+                        className="dh-tb-icon-btn"
+                        onClick={() => setSettingsOpen(true)}
+                        title="Document & page settings (paper size, branding, headers)"
+                        aria-label="Document settings"
+                    >
+                        <GearIcon size={15} />
                     </button>
                 </div>
 
@@ -353,7 +441,10 @@ export function DhfWorkbench() {
                     <DocPropertiesBar
                         doc={doc}
                         systems={systems}
-                        onUpdate={(patch) => updateDhfDocumentMeta(doc.id, patch)}
+                        onUpdate={patch => {
+                            if (patch.content !== undefined) updateDhfDocumentContent(doc.id, patch.content);
+                            else updateDhfDocumentMeta(doc.id, patch);
+                        }}
                     />
                 )}
 
@@ -373,8 +464,8 @@ export function DhfWorkbench() {
 
                     {/* Preview pane */}
                     {(editMode === 'preview' || editMode === 'split') && (
-                        <div style={{ flex: 1, overflowY: 'auto', padding: '20px 32px', background: '#fff' }}>
-                            <MarkdownPreview content={doc.content} model={model} settings={dhfSettings} doc={doc} />
+                        <div style={{ flex: 1, overflowY: 'auto', padding: '24px 28px 40px', background: 'var(--color-bg, #f3f4f6)' }}>
+                            <MarkdownPreview content={doc.content} model={model} settings={dhfSettings} doc={doc} centered={editMode === 'preview'} />
                         </div>
                     )}
 
@@ -457,13 +548,18 @@ export function DhfWorkbench() {
 function DocPropertiesBar({ doc, systems, onUpdate }: {
     doc: DhfDoc;
     systems: { id: string; name?: string }[];
-    onUpdate: (patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'systemId'>>) => void;
+    onUpdate: (patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'systemId' | 'content'>>) => void;
 }) {
     return (
         <div style={{
             borderBottom: '1px solid #E5E7EB', background: '#F9FAFB', padding: '10px 16px',
             display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', flexShrink: 0,
         }}>
+            <label className="flex items-center gap-2" style={{ gridColumn: '1 / -1' }}>
+                <input type="checkbox" checked={isDHF(doc.content)}
+                    onChange={e => onUpdate({ content: setDHF(doc.content, e.target.checked) })} />
+                Include in design history file (DHF)
+            </label>
             {systems.length > 0 && (
                 <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <label style={{ fontSize: '10px', fontWeight: 700, color: '#6B7280', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
@@ -571,27 +667,176 @@ function GearIcon({ size }: { size: number }) {
 // are filled with live content by MemoMarkdownView — the same component that
 // renders dashboards.
 
-function MarkdownPreview({ content, model, settings, doc }: {
+const PAPER_SIZES: Record<NonNullable<DhfSettings['paperSize']>, { label: string; shortLabel: string; widthPx: number; heightPx: number }> = {
+    letter: { label: 'US Letter (8.5 × 11 in)', shortLabel: 'Letter', widthPx: 816, heightPx: 1056 },
+    a4: { label: 'A4 (210 × 297 mm)', shortLabel: 'A4', widthPx: 794, heightPx: 1123 },
+    legal: { label: 'US Legal (8.5 × 14 in)', shortLabel: 'Legal', widthPx: 816, heightPx: 1344 },
+    tabloid: { label: 'Tabloid (11 × 17 in)', shortLabel: 'Tabloid', widthPx: 1056, heightPx: 1632 },
+};
+
+const EMBED_SPLIT_RE = /(<!--memo-embed:[\s\S]*?-->)/g;
+const HEADING_TAG_RE = /^<h[1-4]\b/i;
+
+/** Splits rendered document HTML into atomic top-level blocks (preserving embed markers). */
+function splitHtmlBlocks(html: string): string[] {
+    if (typeof document === 'undefined') return [html];
+    const blocks: string[] = [];
+    for (const part of html.split(EMBED_SPLIT_RE)) {
+        if (!part || !part.trim()) continue;
+        if (part.startsWith('<!--memo-embed:')) {
+            blocks.push(part);
+            continue;
+        }
+        const host = document.createElement('div');
+        host.innerHTML = part;
+        for (const child of Array.from(host.childNodes)) {
+            if (child.nodeType === Node.ELEMENT_NODE) {
+                blocks.push((child as HTMLElement).outerHTML);
+            } else if (child.nodeType === Node.TEXT_NODE && child.textContent?.trim()) {
+                blocks.push(`<p>${child.textContent.trim()}</p>`);
+            }
+        }
+    }
+    return blocks.length > 0 ? blocks : [html];
+}
+
+function MarkdownPreview({ content, model, settings, doc, centered = true }: {
     content: string;
     model: MemoModelDTO | null;
     settings: DhfSettings;
     doc: DhfDoc;
+    centered?: boolean;
 }) {
     // A section over a part with thousands of interfaces takes a noticeable moment to draw; deferred, the preview
     // catches up after the keystrokes instead of holding each one back.
     const shown = useDeferredValue(content);
-    const html = useMemo(() => renderDhfDocumentHtml(shown, model, settings, doc, { previewLimit: INTERFACES_PREVIEW_LIMIT }), [shown, model, settings, doc]);
+    const html = useMemo(() => renderDhfDocumentHtml(shown, model, settings, doc, { previewLimit: INTERFACES_PREVIEW_LIMIT, resolveToc: true }), [shown, model, settings, doc]);
     const chrome = useMemo(() => resolveDocumentChrome(shown, model, settings, doc), [shown, model, settings, doc]);
-    const headerHtml = useMemo(() => renderDocumentHeaderHtml(chrome), [chrome]);
-    const footerHtml = useMemo(() => renderDocumentFooterHtml(chrome), [chrome]);
     const css = useMemo(() => documentThemeCss(settings), [settings]);
 
-    return (
-        <div className="memo-doc">
-            <style>{css}</style>
-            {headerHtml && <div dangerouslySetInnerHTML={{ __html: headerHtml }} />}
-            <MemoMarkdownView html={html} model={model} widgets={DASHBOARD_WIDGETS} />
-            {footerHtml && <div dangerouslySetInnerHTML={{ __html: footerHtml }} />}
+    const paper = PAPER_SIZES[settings.paperSize ?? 'letter'];
+    const showPageBreaks = settings.showPageBreaks ?? false;
+    const blocks = useMemo(() => (showPageBreaks ? splitHtmlBlocks(html) : [html]), [html, showPageBreaks]);
+    const measureRef = useRef<HTMLDivElement>(null);
+    const [pages, setPages] = useState<string[]>([html]);
+
+    // Measure atomic block heights at the exact paper width and pack into discrete pages
+    useEffect(() => {
+        if (!showPageBreaks) {
+            setPages([html]);
+            return;
+        }
+        const host = measureRef.current;
+        if (!host) {
+            setPages([html]);
+            return;
+        }
+        // Available body height per sheet: paper height minus sheet padding (72px), header (~82px), footer (~86px)
+        const maxBodyHeight = Math.max(360, paper.heightPx - 240);
+        const children = Array.from(host.children) as HTMLElement[];
+        const heights = blocks.map((blk, i) => {
+            if (blk.startsWith('<!--memo-embed:')) return 380;
+            const el = children[i];
+            if (!el) return 40;
+            const style = window.getComputedStyle(el);
+            const mt = parseFloat(style.marginTop) || 0;
+            const mb = parseFloat(style.marginBottom) || 0;
+            return el.offsetHeight + mt + mb;
+        });
+
+        const packed: string[][] = [];
+        let cur: string[] = [];
+        let curH = 0;
+
+        for (let i = 0; i < blocks.length; i++) {
+            const blk = blocks[i];
+            const h = heights[i];
+            const isHeading = HEADING_TAG_RE.test(blk);
+            const nextH = i + 1 < blocks.length ? Math.min(heights[i + 1], 120) : 0;
+            const needed = isHeading ? h + nextH : h;
+
+            if (cur.length > 0 && curH + needed > maxBodyHeight) {
+                packed.push(cur);
+                cur = [blk];
+                curH = h;
+            } else {
+                cur.push(blk);
+                curH += h;
+            }
+        }
+        if (cur.length > 0) packed.push(cur);
+        setPages(packed.length > 0 ? packed.map(p => p.join('\n')) : [html]);
+    }, [blocks, html, paper.heightPx, paper.widthPx, showPageBreaks]);
+
+    const logoUrl = chrome.compactLogoUrl || chrome.logoUrl || settings.compactLogoUrl || settings.logoUrl;
+    const company = settings.company?.trim() || '';
+    const docId = doc.id;
+    const rev = settings.version;
+    const prefix = [docId, rev ? `Rev ${rev}` : undefined].filter(Boolean).join(' ');
+    const headerBanner = prefix ? `${prefix} : ${doc.title}` : doc.title;
+    const confidentiality = settings.confidentialityNotice?.trim()
+        || `This document and all information contained herein is the sole property of ${company || 'the organization'}. Any reproduction in whole or in part without written permission is prohibited.`;
+    const uncontrolled = settings.uncontrolledNotice?.trim()
+        || 'This document is UNCONTROLLED in printed form.';
+
+    const sheetVars = {
+        maxWidth: `${paper.widthPx}px`,
+        ...(settings.fontFamily ? { '--doc-font': `${settings.fontFamily}, Arial, sans-serif` } : {}),
+        ...(settings.primaryColor ? { '--doc-heading': settings.primaryColor } : {}),
+        ...(settings.tableHeaderFill ? { '--doc-th-fill': settings.tableHeaderFill } : {}),
+    } as CSSProperties;
+
+    const renderSheet = (pageHtml: string, pageIndex: number, totalPages: number) => (
+        <div
+            key={pageIndex}
+            className={`dh-sheet${centered ? ' dh-sheet--centered' : ''}${showPageBreaks ? ' dh-sheet--page' : ''}`}
+            style={{ ...sheetVars, ...(showPageBreaks ? { minHeight: `${paper.heightPx}px` } : {}) }}
+        >
+            <header className="dh-chrome-header">
+                <div className="dh-chrome-logo">
+                    {logoUrl ? <img src={logoUrl} alt={company || 'Organization logo'} /> : <span>{company || 'MEMO'}</span>}
+                </div>
+                <div className="dh-chrome-title">{headerBanner}</div>
+            </header>
+            <div className="dh-document memo-doc dh-sheet-body">
+                <MemoMarkdownView html={pageHtml} model={model} widgets={DASHBOARD_WIDGETS} />
+            </div>
+            <footer className="dh-chrome-footer">
+                <div className="dh-chrome-footer-left">
+                    <strong>SENSITIVE AND CONFIDENTIAL</strong>
+                    <span>{confidentiality}</span>
+                </div>
+                <div className="dh-chrome-footer-center">
+                    {showPageBreaks
+                        ? <>Page {pageIndex + 1} of {totalPages}{rev ? ` · Rev ${rev}` : ''}</>
+                        : (rev ? `Rev ${rev}` : 'Draft')}
+                </div>
+                <div className="dh-chrome-footer-right">{uncontrolled}</div>
+            </footer>
         </div>
+    );
+
+    return (
+        <>
+            <style>{css}</style>
+            {/* Hidden offscreen measurer at exact paper width for clean block-level pagination */}
+            {showPageBreaks && (
+                <div
+                    ref={measureRef}
+                    className="dh-document memo-doc dh-page-measurer"
+                    style={{ ...sheetVars, width: `${paper.widthPx - 88}px` }}
+                    aria-hidden="true"
+                >
+                    {blocks.map((blk, i) => (
+                        blk.startsWith('<!--memo-embed:')
+                            ? <div key={i} style={{ height: 380 }} />
+                            : <div key={i} dangerouslySetInnerHTML={{ __html: blk }} />
+                    ))}
+                </div>
+            )}
+            <div className={showPageBreaks ? 'dh-pages-stack' : undefined}>
+                {pages.map((pageHtml, idx) => renderSheet(pageHtml, idx, pages.length))}
+            </div>
+        </>
     );
 }

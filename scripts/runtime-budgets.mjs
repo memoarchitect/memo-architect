@@ -18,10 +18,10 @@
 //                             model — exactly what a runtime restart redoes.
 //                             Includes node startup, so it over-reports.
 //   incrementalProjectRebuild a real edit to one GPCA catalog file, recompiled
-//                             through the OpenSysML provider with the rest of
+//                             through the selected compiler with the rest of
 //                             the closure warm — the save-to-revision path.
 //                             Run on a copy of GPCA, so the checkout is never
-//                             edited. Needs OPENSYSML_BINARY.
+//                             edited.
 //
 // `supervisedRestart` is deliberately NOT simulated here. It is a process
 // teardown plus the cold-bootstrap path, and inventing a number for it would
@@ -55,12 +55,10 @@ if (!existsSync(gpca)) {
 }
 
 const { RUNTIME_BUDGET_MS } = await import(resolve(architectRoot, 'lib/engine/server/runtime-budget.js'));
-const { findSysmlFiles, discoverProjectSources, compileWithOpenSysML } = await import('@memoarchitect/tools');
+const { findSysmlFiles, discoverProjectSources, RECOMMENDED_COMPILER, compileModelWithSelected } = await import('@memoarchitect/tools');
 
-if (!process.env.OPENSYSML_BINARY) {
-    console.error('OPENSYSML_BINARY is not set: the incremental rebuild is measured through OpenSysML.');
-    process.exit(1);
-}
+const compiler = process.env.MEMO_TEST_COMPILER ?? process.env.MEMO_TOOLCHAIN_COMPILER ?? RECOMMENDED_COMPILER;
+process.env.MEMO_TOOLCHAIN_COMPILER = compiler;
 
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
@@ -88,7 +86,7 @@ async function measureIncrementalRebuild() {
     try {
         const sources = discoverProjectSources(root);
         const options = {
-            config: { modelName: 'x', toolchain: { compiler: 'opensysml', opensysml: { binary: process.env.OPENSYSML_BINARY } } },
+            config: { modelName: 'x', toolchain: { compiler } },
             projectDir: root,
             libraryDirs: [...new Set(sources.libraryRoots.map(r => r.sysmlDir))],
             projectFiles: new Set(sources.projectFiles.map(file => relative(root, file))),
@@ -100,12 +98,12 @@ async function measureIncrementalRebuild() {
         const target = files.find(f => f.endsWith('gpca_risk.sysml')) ?? files[0];
         const original = readFileSync(target, 'utf-8');
         const compile = async () => {
-            const result = await compileWithOpenSysML(options);
+            const result = await compileModelWithSelected(options);
             if (!result.accepted) throw new Error('GPCA did not compile; the budget cannot be measured.');
         };
 
         await compile();   // warm the closure — not measured
-        // The service reports an edit narrow only once it has seen the documents twice, so two unmeasured edits first.
+        // Warm up with two unmeasured edits.
         for (let i = 0; i < 2; i++) { writeFileSync(target, `${original}\n// budget warm-up ${i}\n`); await compile(); }
 
         const samples = [];

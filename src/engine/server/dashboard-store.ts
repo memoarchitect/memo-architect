@@ -117,6 +117,12 @@ export function dashboardTitle(content: string, id: string): string {
     return heading ? heading[1].trim() : id;
 }
 
+/** Include shared reading material only. Personal pages stay on the author's machine. */
+export function sharedBookPages(projectRoot: string): DashboardDTO[] {
+    return loadDashboards(projectRoot).filter(page => page.scope === 'shared' &&
+        (page.id.startsWith('viewpoint-') || page.id === 'model-glossary' || page.id === 'model-references'));
+}
+
 /** Every dashboard in both scopes, shared first, each sorted by title. */
 export function loadDashboards(projectRoot: string): DashboardDTO[] {
     const out: DashboardDTO[] = [];

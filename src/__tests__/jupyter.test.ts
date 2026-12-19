@@ -164,6 +164,33 @@ describe.skipIf(!posix)('control endpoint', () => {
     });
 });
 
+describe('control endpoint: launcher', () => {
+    const origin = 'http://127.0.0.1:3211';
+    const manager = {} as JupyterManager;
+    const post = (url: string, token: string) => fetch(url, { method: 'POST', headers: { origin, 'x-memo-token': token } });
+
+    it('returns the launcher address to the Architect page only', async () => {
+        const control = await startJupyterControl(manager, [origin], { launcher: { open: async () => 'http://127.0.0.1:4555' } });
+        try {
+            expect((await fetch(`${control.url}/launcher/open`, { method: 'POST', headers: { origin } })).status).toBe(403);
+            const response = await post(`${control.url}/launcher/open`, control.token);
+            expect(response.status).toBe(200);
+            expect(await response.json()).toEqual({ url: 'http://127.0.0.1:4555' });
+        } finally { await control.close(); }
+    });
+
+    it('answers 404 without a launcher and 500 when it fails to start', async () => {
+        const none = await startJupyterControl(manager, [origin]);
+        const failing = await startJupyterControl(manager, [origin], { launcher: { open: async () => { throw new Error('port in use'); } } });
+        try {
+            expect((await post(`${none.url}/launcher/open`, none.token)).status).toBe(404);
+            const response = await post(`${failing.url}/launcher/open`, failing.token);
+            expect(response.status).toBe(500);
+            expect(await response.json()).toEqual({ error: 'port in use' });
+        } finally { await none.close(); await failing.close(); }
+    });
+});
+
 describe('injectJupyterControl', () => {
     it('splices the endpoint once', () => {
         const html = '<html><head></head><body></body></html>';

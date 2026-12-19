@@ -27,6 +27,7 @@ import { Donut } from '../components/ui/Donut';
 import { Sparkline } from '../components/ui/Sparkline';
 import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
 import * as elementColors from '../lib/element-colors';
+import { ExploreLandingPage } from './ExploreLandingPage';
 
 // ─── Dashboard — Home View (#36 + #131) ────────────────────────────────────
 //
@@ -427,7 +428,7 @@ function NextStepsWidget() {
                         all. The layer-coverage cards above always got
                         this right; these did not. */}
                     <QuickActionButton icon="🗂️" label="Browse Model" onClick={() => { setExplorerTab('model'); navigate('/catalog'); }} />
-                    <QuickActionButton icon="📊" label="Open Viewpoints" onClick={() => { setExplorerTab('views'); navigate('/viewpoints'); }} />
+                    <QuickActionButton icon="📖" label="Open Books" onClick={() => { setExplorerTab('views'); navigate('/viewpoints'); }} />
                     <QuickActionButton icon="↔️" label="Traceability Matrix" onClick={() => setActiveView({ type: 'traceability' })} />
                     <QuickActionButton icon="📋" label="First Review Dashboard" onClick={() => setActiveView({ type: 'review-dashboard' })} />
                     <QuickActionButton icon="✅" label="Check Completeness" onClick={() => toggleGapBar()} />
@@ -451,15 +452,13 @@ function ViewpointDashboardsWidget({ category, loose }: { category?: string; loo
         [model, category, loose],
     );
     useShelfNote(viewpoints.length ? `${viewpoints.length} viewpoint${viewpoints.length === 1 ? '' : 's'}` : null);
-    if (viewpoints.length === 0) {
-        return <p className="memo-widget" style={{ fontSize: 12, color: '#6B7280' }}><em>This model declares no viewpoints yet.</em></p>;
-    }
+    if (!viewpoints.length) return null;
     return (
         <Rail label="Viewpoint dashboards" per={4.25}>
             {viewpoints.map((vp, index) => {
                 const id = viewpointDashboardId(vp.id);
                 const file = dashboards.find(d => d.id === id);
-                const views = (model?.diagrams ?? []).filter(d => d.viewpointId === vp.id || d.viewpointIds?.includes(vp.id)).length;
+                const views = vp.viewCount;
                 return <ArtCard key={vp.id} icon={GLYPHS.viewpoint} tone={toneOf(index)} kicker="Viewpoint" title={vp.label}
                     onOpen={() => setActiveView({ type: 'custom-dashboard', dashboardId: id })}
                     caption={`${views} view${views === 1 ? '' : 's'} · ${file ? (file.scope === 'shared' ? 'written by the team' : 'your notes') : 'not written yet'}`} />;
@@ -656,7 +655,20 @@ const DASHBOARD_PAGE_WIDGETS = { ...DASHBOARD_WIDGETS, ...PERSONAL_WIDGETS };
 export function Dashboard() {
     // Re-render when a feature is switched on or off in Settings: isFeatureEnabled reads the saved list.
     useModelStore(state => state.features);
-    return <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, minHeight: 0 }}><DashboardPage dashboardId={HOME_DASHBOARD_ID} widgets={DASHBOARD_PAGE_WIDGETS} /></div>;
+    const model = useModelStore(state => state.model);
+    const hasRecent = useModelStore(state => !!(state.recentViews.length || state.recentlyVisited.length));
+    const hasFavorites = useModelStore(state => state.favorites.length > 0);
+    const viewpoints = useMemo(() => listedViewpoints(model), [model]);
+    return (
+        <ExploreLandingPage>
+            {(hasRecent || hasFavorites) && (
+                <section><h2>Jump back in</h2>{hasRecent ? <JumpBackInWidget /> : <FavoritesWidget />}</section>
+            )}
+            {isFeatureEnabled('custom-dashboards') && viewpoints.length > 0 && (
+                <section><h2>Viewpoint dashboards</h2><ViewpointDashboardsWidget /></section>
+            )}
+        </ExploreLandingPage>
+    );
 }
 
 /** Any custom dashboard, by id; `scope` pins a shadowed shared copy. */

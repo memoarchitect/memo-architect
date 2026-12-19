@@ -48,8 +48,8 @@ function useNarrow(): boolean {
     return narrow;
 }
 
-/** `overPanel`: a side panel is open beside the page, so the menu opens over it instead of beside it. */
-export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
+/** `overPanel`: a side panel is open beside the page, so the menu opens over it instead of beside it. `hideRail`: hide the collapsed icon strip (the page provides its own ☰ button). */
+export function AppSidebar({ overPanel = false, hideRail = false }: { overPanel?: boolean; hideRail?: boolean }) {
     // Re-render when a feature is switched on or off in Settings: isFeatureEnabled reads the saved list.
     useModelStore(s => s.features);
     const activeView = useModelStore(s => s.activeView);
@@ -109,7 +109,7 @@ export function AppSidebar({ overPanel = false }: { overPanel?: boolean }) {
         {icon}<span className="sb-label">{label}</span>
     </button>;
     const entries = (section: NavSectionId) => NAV_ENTRIES.filter(entry => entry.section === section && (!entry.feature || isFeatureEnabled(entry.feature)));
-    if (!shown) return <SidebarRail entries={entries} isActive={isActiveEntry} onPick={entry => openEntry(entry)}
+    if (!shown) return hideRail ? null : <SidebarRail entries={entries} isActive={isActiveEntry} onPick={entry => openEntry(entry)}
         onMenu={() => window.dispatchEvent(new Event('memo:toggle-navigation'))} />;
     const currentSection = sectionOf(activeView, activeMode);
 

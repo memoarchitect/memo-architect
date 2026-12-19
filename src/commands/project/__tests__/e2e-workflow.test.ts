@@ -26,7 +26,7 @@ function run(cmd: string, cwd: string): string {
         cwd,
         encoding: 'utf-8',
         timeout: 30_000,
-        env: { MEMO_TOOLCHAIN_COMPILER: 'opensysml', ...process.env, NO_COLOR: '1' },
+        env: { ...process.env, NO_COLOR: '1' },
     });
 }
 
@@ -36,7 +36,7 @@ function runMayFail(cmd: string, cwd: string): { stdout: string; exitCode: numbe
             cwd,
             encoding: 'utf-8',
             timeout: 30_000,
-            env: { MEMO_TOOLCHAIN_COMPILER: 'opensysml', ...process.env, NO_COLOR: '1' },
+            env: { ...process.env, NO_COLOR: '1' },
             stdio: ['pipe', 'pipe', 'pipe'],
         });
         return { stdout, exitCode: 0 };

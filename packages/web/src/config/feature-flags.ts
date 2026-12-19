@@ -108,7 +108,7 @@ declare global {
 }
 
 /** A viewer built by `memo-architect build` carries its model inline and has no server behind it. */
-function isStaticViewer(): boolean {
+export function isStaticViewer(): boolean {
     return typeof window !== 'undefined' && Boolean((window as { __MEMO_DATA__?: unknown }).__MEMO_DATA__);
 }
 

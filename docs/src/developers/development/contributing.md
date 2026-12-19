@@ -3,7 +3,7 @@
 Thank you for helping improve the MEMO visual workbench. Architect contains
 React presentation code and the thin `memo-architect` composition CLI —
 model behavior belongs in
-[memo-tools](https://github.com/memoarchitect/memo-tools), and ontology
+[memo-tools](https://github.com/memoarchitect/memo/tree/main/packages/tools), and ontology
 content belongs in [memo](https://github.com/memoarchitect/memo).
 
 ## Set up
@@ -30,7 +30,7 @@ lower layers must not import from higher layers.
 | Diagram rendering, layout, or interaction | `packages/web/src/views/` |
 | UI components, panels, or navigation | `packages/web/src/components/` |
 | Client state or WebSocket handling | `packages/web/src/store/` |
-| Validation, operations, protocol, or anything the CLI also needs | `../memo-tools` (sibling checkout in `memo-meta`) |
+| Validation, operations, protocol, or anything the CLI also needs | `../memo/packages/tools` (Tools package in `memo-meta`) |
 | Element meanings, relationships, or rules | `../memo` |
 
 Two boundaries are enforced:
@@ -51,19 +51,24 @@ pnpm run example:dev     # workbench on the GPCA example, hot-reloading
 When changing `@memoarchitect/tools` alongside Architect:
 
 ```bash
-cd ../memo-tools
+cd ../memo/packages/tools
 pnpm run build           # rebuild after changes; grammar edits rerun langium generate
 pnpm run test
 ```
 
 ## Testing
 
-All tests use **Vitest**:
+Local tests use `MEMO_TEST_COMPILER`, then `MEMO_TOOLCHAIN_COMPILER`, then the
+recommended compiler. To match CI, set `MEMO_TEST_COMPILER=sysml-toolkit` and
+point `MEMO_SYSML_TOOLKIT_WASM` at the extracted WASM package directory.
+Shared tests run with the selected compiler. Dedicated OpenSysML suites are disabled.
+
+Run the Vitest suites from the Architect checkout.
 
 ```bash
 pnpm run test                    # all Architect tests
 pnpm run test:coverage           # with coverage
-pnpm --dir ../memo-tools test    # Tools suite from the sibling repository
+pnpm --dir ../memo/packages/tools test    # Tools suite from the memo checkout
 ```
 
 Add or update tests for changed behavior. Workbench behavior, renderer, and

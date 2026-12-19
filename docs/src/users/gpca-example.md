@@ -7,6 +7,8 @@ use its organization, traceability patterns and review views, but never copy
 its requirements, risk estimates, acceptance criteria or evidence as a claim
 about another product.
 
+In **Books**, use **GPCA Pump Architecture** for the context, behavior and implementation. In **GPCA Safety and Verification**, compare requirements, risk, usability, cybersecurity and verification. Both books reuse the views in the pump model.
+
 Clone it beside the folder you work in, then open it:
 
 ```bash

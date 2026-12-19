@@ -25,6 +25,8 @@ export interface DiagramEmbed {
     highlightIds?: readonly string[];
     /** Counts a page puts on boxes, by element id (a read view's cross-layer allocations). */
     nodeBadges?: ReadonlyMap<string, readonly DiagramBadge[]>;
+    /** A tag that names what it counts (`targets`) clicked, on the box with this element id. */
+    onBadge?: (elementId: string, badge: DiagramBadge) => void;
     /**
      * How deep the drawing is open: boxes this many levels below the frame and deeper are folded. Undefined leaves
      * the view's own folding. Applied whenever a new object is passed, so choosing the same depth again refolds

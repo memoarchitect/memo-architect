@@ -1648,6 +1648,10 @@ function DiagramCanvasInner() {
         if (layoutAnimatingRef.current || portGestureRef.current || routeGestureRef.current || ibdResizeStartRef.current || !selectedDiagramId || isLayouting || nodes.length === 0 || layoutEditVersion === 0) return;
         const commit = () => {
             pendingLayoutSaveRef.current = null;
+            // Write the diagram as it is when the save runs, not as it was when the save was queued: a
+            // routing change saves at once and skips the next queued save, so a queued save can outlive
+            // later edits and, flushed on leaving, would put the older connectors back.
+            const nodes = nodesRef.current, edges = edgesRef.current;
             const previous = useModelStore.getState().diagramLayouts[selectedDiagramId] ?? { nodes: {}, edges: {} };
             const viewport = getViewport();
             const layout = withContextChildCoordinates(mergeRenderedLayout(previous, {

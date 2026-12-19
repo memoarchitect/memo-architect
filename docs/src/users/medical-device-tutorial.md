@@ -1,6 +1,6 @@
 # End-to-End Medical Device Tutorial
 
-This tutorial uses the bundled GPCA pump to teach the complete workflow without
+This tutorial uses the GPCA reference pump to teach the complete workflow without
 inventing a second, inconsistent example model.
 
 ## Outcome
@@ -16,12 +16,12 @@ You will:
 ## 1. Launch the example
 
 ```bash
-memo-architect --example gpca
+git clone https://github.com/memoarchitect/memo-gpca-example.git
+cd memo-gpca-example
+memo-architect dev
 ```
 
-The example opens in a disposable copy: you can edit it freely, and the edits
-are discarded when Architect exits. The copy's folder is printed on startup;
-you will need it in steps 3 and 4.
+Work in this clone throughout the tutorial. Edits persist when Architect exits. Open **Books → GPCA Pump Architecture** and start with the context view.
 
 ## 2. Follow the patient-bolus scenario
 
@@ -42,23 +42,23 @@ meet.
 
 ## 3. Read the source
 
-Open the `model/catalog` folder of the copy in your editor:
+Open the `model/catalog` folder of the checkout in your editor:
 
-- `catalog/gpca_context.sysml`
-- `catalog/gpca_operational.sysml`
-- `catalog/gpca_system.sysml`
-- `catalog/gpca_requirements.sysml`
-- `catalog/gpca_architecture.sysml`
-- `catalog/gpca_risk.sysml`
-- `catalog/gpca_verification.sysml`
-- `catalog/gpca_trace.sysml`
+- `gpca_context.sysml`
+- `gpca_operational.sysml`
+- `gpca_system.sysml`
+- `gpca_requirements.sysml`
+- `gpca_architecture.sysml`
+- `gpca_risk.sysml`
+- `gpca_verification.sysml`
+- `gpca_trace.sysml`
 
 Search for one selected element name in `gpca_trace.sysml` and read every
 connection around it.
 
 ## 4. Validate
 
-In a second terminal, from the copy's folder:
+In a second terminal, from the project root:
 
 ```bash
 memo validate .

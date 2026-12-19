@@ -1,6 +1,6 @@
 // ─── Writing a rule of one's own, through the command line ──────────────────
 //
-// With a compiler configured (`MEMO_SYSIDE_PYTHON`; `OPENSYSML_BINARY`) a rule is
+// A rule is
 // written into a copy of temperature-alarm with `memo-architect new rule`,
 // listed by `memo validate --rules`, and flags the hazard. The checks, the
 // rendering and the clause lookup are MEMO Tools' and tested there.
@@ -12,11 +12,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ARCHITECT_BIN, clisBuilt, MEMO_BIN } from './helpers/cli.js';
-import { EXAMPLES, openSysMLFlags, openSysMLUnderTest } from '@memoarchitect/tools/testing';
+import { EXAMPLES } from '@memoarchitect/tools/testing';
 
 const example = join(EXAMPLES, 'temperature-alarm');
-const python = process.env.MEMO_SYSIDE_PYTHON;
-const opensysml = openSysMLUnderTest;
 
 function integration(name: string, flags: string[]): void {
     describe(`a rule written through ${name}`, () => {
@@ -61,11 +59,6 @@ function integration(name: string, flags: string[]): void {
     });
 }
 
-const sysmlToolkit = process.env.MEMO_TEST_COMPILER === 'sysml-toolkit' || Boolean(process.env.MEMO_SYSML_TOOLKIT_WASM);
-if (clisBuilt && python && existsSync(example)) integration('SysIDE', ['--toolchain.compiler=syside', `--toolchain.syside.python=${python}`]);
-if (clisBuilt && opensysml && existsSync(example)) {
-    integration('OpenSysML', openSysMLFlags(opensysml));
-}
-if (clisBuilt && !python && !opensysml && sysmlToolkit && existsSync(example)) {
-    integration('sysml-toolkit', ['--toolchain.compiler=sysml-toolkit']);
+if (clisBuilt && existsSync(example)) {
+    integration(process.env.MEMO_TOOLCHAIN_COMPILER!, [`--toolchain.compiler=${process.env.MEMO_TOOLCHAIN_COMPILER}`]);
 }

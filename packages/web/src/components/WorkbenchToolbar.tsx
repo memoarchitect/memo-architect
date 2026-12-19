@@ -1,11 +1,24 @@
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { PinnedBanner } from './PinnedBanner';
-import { isFeatureEnabled } from '../config/feature-flags';
 import { ARCHITECT_VERSION } from '../config/app-version';
 import { SidebarIcon } from './sidebar-icons';
 
-export function WorkbenchToolbar() {
+import { useRef, type ReactNode } from 'react';
+import { OPEN_COMMAND_PALETTE } from './CommandPalette';
+import { ToolsAppLauncher, useToolMenu } from './ToolsAppLauncher';
+import './unified-shell.css';
+
+interface ToolbarProps {
+    drawerButton?: ReactNode;
+    children?: ReactNode;
+    explorerTool?: Parameters<typeof useToolMenu>[0];
+    health?: ReactNode;
+}
+
+export function WorkbenchToolbar({ drawerButton, children, explorerTool, health }: ToolbarProps) {
+    const menu = useToolMenu(explorerTool);
+    const project = useRef<HTMLDetailsElement>(null);
     const model = useModelStore(s => s.model);
     const setActiveView = useModelStore(s => s.setActiveView);
     const setActiveMode = useModelStore(s => s.setActiveMode);
@@ -22,12 +35,7 @@ export function WorkbenchToolbar() {
         return own.length === explorerKinds.length && own.every(kind => explorerKinds.includes(kind)) ? extension.label : undefined;
     })();
     const metadata = model?.metadata;
-
-    function openMethodMap() {
-        setActiveMode('diagram');
-        setActiveView({ type: 'guide' });
-        navigate('/method');
-    }
+    const projectLabel = metadata?.gitDirty ? 'Current model and Git revision (modified)' : 'Current model and Git revision';
 
     function goHome() {
         setActiveMode('dashboard');
@@ -37,69 +45,61 @@ export function WorkbenchToolbar() {
 
     return (
         <>
-        <div
-            className="flex items-center gap-3 px-4 py-2"
-            style={{ background: '#0B1E2D', borderBottom: '1px solid rgba(255,255,255,0.06)', position: 'relative', zIndex: 10 }}
-        >
-            {/* The brand on the left: the logo and name go home; the version links to memoarchitect.com. */}
-            <button
-                onClick={goHome}
-                className="flex items-center transition-opacity"
-                style={{ gap: 10, background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                onMouseEnter={e => e.currentTarget.style.opacity = '0.75'}
-                onMouseLeave={e => e.currentTarget.style.opacity = '1'}
-                title="Go to home"
-            >
-                <img src="/logo.png" alt="" aria-hidden="true" style={{ height: 40, opacity: 0.9 }} />
-                <span className="text-sm font-bold" style={{ color: '#2DD4A8', letterSpacing: '0.04em' }}>MEMO Architect</span>
-            </button>
-            {ARCHITECT_VERSION && (
-                <a href="https://memoarchitect.com" target="_blank" rel="noopener noreferrer" data-testid="architect-version"
-                    title={`MEMO Architect ${ARCHITECT_VERSION} · memoarchitect.com`}
-                    style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', textDecoration: 'none' }}>
-                    v{ARCHITECT_VERSION}
-                </a>
-            )}
-
-            <div className="flex-1" />
-
-            {isFeatureEnabled('guide') && (
-                // An icon, the sidebar's compass for Guided Pathways: one click to the method map while the sidebar is shut.
-                <button
-                    type="button"
-                    data-testid="open-method-map"
-                    onClick={openMethodMap}
-                    aria-label="Guided Pathways"
-                    title="Guided Pathways: the method map, every layer and discipline, and where to start"
-                    className="flex items-center justify-center"
-                    style={{ width: 32, height: 32, background: 'transparent', border: 'none', color: '#2DD4A8', borderRadius: 8, cursor: 'pointer' }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(45,212,168,0.14)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                >
-                    <span style={{ display: 'inline-flex', width: 20, height: 20 }}><SidebarIcon name="guide" className="" /></span>
+        <header className="us-header" data-testid="unified-topbar">
+            {drawerButton}
+            <div className="us-product">
+                <button type="button" className="us-home" onClick={goHome} title="Go to home" aria-label="MEMO Architect home">
+                    <img src="/logo.png" alt="" />
+                    <span>MEMO Architect</span>
                 </button>
-            )}
-
-            {(metadata?.modelName || metadata?.gitUser) && (
-                <span
-                    title="Current model and Git revision"
-                    style={{ color: 'rgba(255,255,255,0.62)', fontSize: '12px', whiteSpace: 'nowrap' }}
-                >
-                    {metadata?.modelName && <span style={{ color: 'rgba(255,255,255,0.8)', fontWeight: 600 }}>{metadata.modelName}</span>}
-                    {metadata?.modelName && metadata?.gitUser && <span style={{ margin: '0 8px', color: 'rgba(255,255,255,0.32)' }}>|</span>}
-                    {metadata?.gitUser && <>
-                        @{metadata.gitUser}
-                        {metadata.gitBranch && <> · {metadata.gitBranch}</>}
-                        {metadata.gitCommitShort && (
-                            <span style={{ marginLeft: 4, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
-                                {metadata.gitCommitShort}{metadata.gitDirty ? '*' : ''}
-                            </span>
-                        )}
-                    </>}
-                </span>
-            )}
-
-        </div>
+                {ARCHITECT_VERSION && (
+                    <a href="https://memoarchitect.com" target="_blank" rel="noopener noreferrer" data-testid="architect-version"
+                        title={`MEMO Architect ${ARCHITECT_VERSION} · memoarchitect.com`}>
+                        v{ARCHITECT_VERSION}
+                    </a>
+                )}
+            </div>
+            <div className="us-context">{children}</div>
+            <div className="us-actions">
+                <button type="button" className="us-action us-search" aria-label="Search model" title="Search model (⌘K)"
+                    onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE))}>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7" /><path d="m16 16 5 5" />
+                    </svg>
+                    <span>Search</span><kbd>⌘K</kbd>
+                </button>
+                {menu.guide && (
+                    <button type="button" data-testid="open-method-map" className="us-action us-guide"
+                        onClick={menu.guide.onLaunch}
+                        aria-label="Guided Pathways" title="Guided Pathways">
+                        <SidebarIcon name="guide" className="" />
+                    </button>
+                )}
+                {health}
+                {(metadata?.modelName || metadata?.gitUser) && (
+                    <details className="us-project" ref={project}
+                        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
+                        onKeyDown={event => { if (event.key === 'Escape' && project.current) project.current.open = false; }}>
+                        <summary aria-label={projectLabel} title={projectLabel}>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                                <circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/>
+                                <path d="M6 8v8m12-8q0 6-6 6t-6 2"/>
+                            </svg>
+                            <span>{metadata.modelName ?? metadata.gitUser}</span>
+                            {metadata.gitDirty && <strong className="us-modified" aria-hidden="true">*</strong>}
+                            <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2"/></svg>
+                        </summary>
+                        <dl>
+                            {metadata.modelName && <><dt>Model</dt><dd>{metadata.modelName}</dd></>}
+                            {metadata.gitBranch && <><dt>Branch</dt><dd>{metadata.gitBranch}</dd></>}
+                            {metadata.gitCommitShort && <><dt>Revision</dt><dd><code>{metadata.gitCommitShort}</code>{metadata.gitDirty && ' · Modified'}</dd></>}
+                            {metadata.gitUser && <><dt>Author</dt><dd>{metadata.gitUser}</dd></>}
+                        </dl>
+                    </details>
+                )}
+            </div>
+            <ToolsAppLauncher {...menu} />
+        </header>
         {/* The explorer lists only some kinds (an extension's, or types ticked in its filter) wherever it is reached from. */}
         {explorerKinds.length > 0 && (
             <div role="status" className="flex items-center gap-2 px-4 py-1" style={{ background: '#E6F7F2', borderBottom: '1px solid #BFE9DD', fontSize: 12, color: '#0B3B2E' }}>

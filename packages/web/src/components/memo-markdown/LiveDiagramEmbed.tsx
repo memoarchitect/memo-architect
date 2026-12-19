@@ -42,7 +42,8 @@ function useNearViewport<T extends Element>(): [React.RefObject<T>, boolean] {
     return [ref, near];
 }
 
-export function LiveDiagramEmbed({ diagramRef, model, options }: {
+export function LiveDiagramEmbed({ diagramRef, model, options, showOpenButton = true }: {
+    showOpenButton?: boolean;
     diagramRef: string;
     model: MemoModelDTO | null;
     options: Record<string, string>;
@@ -105,7 +106,7 @@ export function LiveDiagramEmbed({ diagramRef, model, options }: {
                 </figcaption>
             )}
             <div ref={containerRef} style={{ height, display: 'flex', position: 'relative' }}>
-                {hideCaption && (
+                {hideCaption && showOpenButton && (
                     <button type="button" onClick={openDiagram} style={{
                         position: 'absolute', top: '8px', right: '8px', zIndex: 10,
                         padding: '4px 10px', borderRadius: '6px', border: '1px solid #D8E0E4',

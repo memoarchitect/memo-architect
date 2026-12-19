@@ -1,6 +1,6 @@
 {
   "name": "@memoarchitect/architect",
-  "version": "0.27.0",
+  "version": "0.30.0",
   "description": "Interactive workbench, diagram viewer, and project CLI for MEMO SysML v2 models",
   "type": "module",
   "bin": {
@@ -42,13 +42,12 @@
     "setup": "pnpm install && pnpm run build && pdm install",
     "test:web": "cd packages/web && vitest run",
     "test:cli": "vitest run --config vitest.cli.config.ts",
-    "example:vehicle": "node scripts/run-vehicle-example.mjs",
     "test:browser": "playwright test",
     "check:budgets": "node scripts/runtime-budgets.mjs"
   },
   "dependencies": {
-    "@memoarchitect/ontology": "0.27.0",
-    "@memoarchitect/tools": "0.27.0",
+    "@memoarchitect/ontology": "0.30.1",
+    "@memoarchitect/tools": "0.30.1",
     "chalk": "^5.3.0",
     "chokidar": "^4.0.0",
     "class-variance-authority": "^0.7.1",

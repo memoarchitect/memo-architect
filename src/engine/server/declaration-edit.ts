@@ -37,14 +37,14 @@ export function memberEdits(source: string, node: OutlineNode, edits: readonly M
     for (const { key, text } of edits) {
         const existing = memberFor(node, key);
         // A member of several lines is indented, line by line, to where the member stands.
-        if (existing && text) changes.push({ start: existing.start, end: existing.end, text: text.replace(/\n/g, `\n${source.slice(lineStart(existing.start), existing.start).replace(/\S.*$/, '')}`) });
+        if (existing && text) changes.push({ start: existing.start, end: existing.end, text: text.replace(/\n(?=.)/g, `\n${source.slice(lineStart(existing.start), existing.start).replace(/\S.*$/, '')}`) });
         else if (existing) {
             const end = source.indexOf('\n', existing.end);
             changes.push({ start: lineStart(existing.start), end: end < 0 ? existing.end : end + 1, text: '' });
         } else if (text) added.push(text);
     }
     if (!added.length) return changes;
-    const lines = added.map(text => `\n${indent}${text.replace(/\n/g, `\n${indent}`)}`).join('');
+    const lines = added.map(text => `\n${indent}${text.replace(/\n(?=.)/g, `\n${indent}`)}`).join('');
     if (!node.body) {
         // `part x : T;` → `part x : T {` … `}`: the semicolon becomes the body.
         const semicolon = source.lastIndexOf(';', node.end);

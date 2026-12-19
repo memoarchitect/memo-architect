@@ -1,3 +1,5 @@
+import { sortViewpointsByOntologyLayer } from '../lib/viewpoint-order';
+export { sortViewpointsByOntologyLayer } from '../lib/viewpoint-order';
 import { componentFunctionWorkspace, createComponentFunction } from '../lib/functional-authoring';
 import { Fragment, createContext, lazy, Suspense, useContext, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { alertDialog, askConfirm, askText } from './AppDialogs';
@@ -30,7 +32,7 @@ import { ExplorerElementIdentity } from './ExplorerElementIdentity';
 import { ExplorerCountBadge } from './ExplorerCountBadge';
 import { homeOfView, isSysmlMetaclass, type FavoriteDTO, type OperationalLevel, type MemoElement, type DiagramDTO, type KindDefinitionDTO, type MemoModelDTO, type ViewpointDTO, type ViewKind } from '@engine/browser';
 import type { OntologyPackageInfo } from '../types/ontology';
-import { getBuiltInTemplate } from '../dhf/built-in-templates';
+import { createWorkbenchDocuments } from '../dhf/workbench-documents';
 import { DHF_GROUPS, groupColorForLabel } from '../dhf/dhf-groups';
 import { NewDocumentWizard, type NewDocSpec } from '../dhf/NewDocumentWizard';
 import { isFeatureEnabled } from '../config/feature-flags';
@@ -2405,29 +2407,6 @@ const ELEMENT_INDENT = 16;
 export const UNCATEGORIZED_ID = '__uncategorized';
 
 /**
- * Order viewpoints by their authored MEMO V-model placement. Architecture is
- * read top-to-bottom, followed by the left-to-right assurance disciplines.
- * Viewpoints outside those lanes remain alphabetic rather than receiving a
- * UI-invented place in the ontology.
- */
-export function sortViewpointsByOntologyLayer(viewpoints: ViewpointDTO[]): ViewpointDTO[] {
-    const laneRank = (viewpoint: ViewpointDTO) =>
-        viewpoint.explorerLane === 'architecture' ? 0
-            : viewpoint.explorerLane === 'assurance' ? 1
-                : 2;
-    return viewpoints.slice().sort((a, b) => {
-        const laneDifference = laneRank(a) - laneRank(b);
-        if (laneDifference !== 0) return laneDifference;
-        if (laneRank(a) < 2) {
-            const orderDifference = (a.explorerOrder ?? Number.MAX_SAFE_INTEGER)
-                - (b.explorerOrder ?? Number.MAX_SAFE_INTEGER);
-            if (orderDifference !== 0) return orderDifference;
-        }
-        return a.label.localeCompare(b.label);
-    });
-}
-
-/**
  * Drop the leading word every viewpoint label shares.
  *
  * Inside one product's model the system name is on every label ("Pump
@@ -3206,40 +3185,9 @@ function DhfExplorerContent({ wizard, setWizard }: {
 
     function createDocuments(specs: NewDocSpec[]) {
         const prefix = dhfSettings.documentNumberingPrefix || 'DOC';
-        const created: DhfDoc[] = [];
-        for (const spec of specs) {
-            // Compute next sequential ID for this prefix
-            const idPrefix = `${prefix}-${spec.prefix}-`;
-            const existing = [...dhfDocuments, ...created].filter(d => d.id.startsWith(idPrefix));
-            const docId = `${idPrefix}${String(existing.length + 1).padStart(3, '0')}`;
-
-            // Wizard-resolved content (blank/repo) or prefilled MEMO template
-            const stripFm = (md: string) => md.replace(/^---[\s\S]*?---\n?/, '');
-            const body = spec.content !== null
-                ? stripFm(spec.content)
-                : (() => {
-                    const tpl = getBuiltInTemplate(spec.templateId);
-                    return tpl ? stripFm(tpl) : `# ${spec.title}\n\n_[TODO: Add content]_\n`;
-                })();
-            const content = `---\nid: ${docId}\ntitle: ${spec.title}\ntemplate: ${spec.templateId}\n---\n\n${body}`;
-
-            const doc: DhfDoc = {
-                id: docId,
-                title: spec.title,
-                group: spec.groupLabel,
-                templateId: spec.templateId,
-                content,
-                createdAt: Date.now(),
-                authors: '',
-                approvers: '',
-            };
-            addDhfDocument(doc);
-            created.push(doc);
-            // Open the first created doc
-            if (created.length === 1) {
-                setActiveView({ type: 'dhf-document', docId: doc.id });
-            }
-        }
+        const created = createWorkbenchDocuments(dhfDocuments, prefix, specs);
+        created.forEach(addDhfDocument);
+        if (created.length) setActiveView({ type: 'dhf-document', docId: created[0].id });
         setWizard(null);
     }
 

@@ -18,8 +18,11 @@ const labels = { actor: 'actor', system: 'external system', setting: 'location',
 
 const creationKinds = { actor: ['MemoActor', 'User'], system: ['System'], setting: ['UseContext'], environment: ['UseEnvironment'] };
 
-export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSubject, diagramHref, onCreateDiagram, onClinical, onSystemGoals }: {
-    model: MemoModelDTO; system: Element; canWrite: boolean;
+/** A tree the system has on a layer that nests, and how to open it. */
+export interface ContextZoom { label: string; parts: number; onOpen: () => void }
+
+export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSubject, diagramHref, onCreateDiagram, onClinical, onSystemGoals, zooms = [] }: {
+    model: MemoModelDTO; system: Element; canWrite: boolean; zooms?: readonly ContextZoom[];
     diagram?: { id: string; name: string }; diagramSubject?: string; diagramHref?: string;
     onCreateDiagram?: () => void; onClinical?: () => void; onSystemGoals?: () => void;
 }) {
@@ -281,6 +284,13 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
                     {childSystems.length > 0 && <details open className="pathway-context-properties-section">
                         <summary>Owned systems ({childSystems.length})</summary>
                         {childSystems.map(child => <Link key={child.root} to={elementUrl(model.elements[child.root])}>{ControlIcon.system}{child.name}</Link>)}
+                    </details>}
+                    {zooms.length > 0 && <details open className="pathway-context-properties-section">
+                        <summary>Inside this system</summary>
+                        {zooms.map(zoom => <button type="button" key={zoom.label} onClick={zoom.onOpen}
+                            title={`Open the ${zoom.label.toLowerCase()} read view of ${system.name}`}>
+                            {ControlIcon.system}{zoom.label}<small style={{ marginLeft: 'auto' }}>{zoom.parts} {zoom.parts === 1 ? 'part' : 'parts'}</small>
+                        </button>)}
                     </details>}
                     <details open className="pathway-context-properties-section">
                         <summary>Direct context links ({interactions.length + settings.length})</summary>

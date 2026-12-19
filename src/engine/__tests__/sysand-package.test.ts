@@ -4,7 +4,7 @@
 // `.meta.json`), which a MEMO project is not. Packaging stages a scratch copy,
 // states what the project says about itself, lets `sysand include` index and
 // checksum the sources, and builds. The identity tests need nothing; the
-// packaging test runs the real `sysand` and OpenSysML, and is skipped without them.
+// packaging test runs the real `sysand` and the selected compiler, and is skipped without them.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,6 @@ import {
     runPackager,
 } from '../index.js';
 import { reportStagedPackage } from '../commands/sysand-publish.js';
-import { openSysMLUnderTest } from '@memoarchitect/tools/testing';
 
 const dirs: string[] = [];
 const scratch = (): string => { const d = mkdtempSync(join(tmpdir(), 'memo-sysand-pkg-')); dirs.push(d); return d; };
@@ -176,7 +175,7 @@ const unzip = spawnSync('unzip', ['-v'], { encoding: 'utf8' }).status === 0;
 import { EXAMPLES } from '@memoarchitect/tools/testing';
 const example = join(EXAMPLES, 'temperature-alarm');
 
-describe.runIf(sysand && unzip && Boolean(openSysMLUnderTest) && existsSync(example))('packing with the sysand packager', () => {
+describe.runIf(sysand && unzip && existsSync(example))('packing with the sysand packager', () => {
     it('builds a real KPAR with the project\'s sources, .project.json and an indexed, checksummed .meta.json, and leaves the project alone', async () => {
         const project = scratch();
         cpSync(example, project, { recursive: true, filter: s => !s.includes(`${example}/.memo`) });
@@ -188,7 +187,7 @@ describe.runIf(sysand && unzip && Boolean(openSysMLUnderTest) && existsSync(exam
         const sources = findSysmlFiles(join(project, 'model')).length;
         const output = join(scratch(), 'out.kpar');
         const result = await runPackager({
-            config: { modelName: 'temperature-alarm', toolchain: { compiler: 'opensysml', packager: 'sysand', opensysml: openSysMLUnderTest } } as never,
+            config: { modelName: 'temperature-alarm', toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER, packager: 'sysand' } } as never,
             projectDir: project,
             outputPath: output,
         });
@@ -217,7 +216,7 @@ describe.runIf(sysand && unzip && Boolean(openSysMLUnderTest) && existsSync(exam
         const project = scratch();
         writeFileSync(join(project, 'memo.package.yaml'), 'name: empty\n');
         const failure = await runPackager({
-            config: { modelName: 'empty', toolchain: { compiler: 'opensysml', packager: 'sysand', opensysml: openSysMLUnderTest } } as never,
+            config: { modelName: 'empty', toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER, packager: 'sysand' } } as never,
             projectDir: project,
             outputPath: join(project, 'x.kpar'),
         }).catch(error => error);
@@ -228,7 +227,7 @@ describe.runIf(sysand && unzip && Boolean(openSysMLUnderTest) && existsSync(exam
         const project = scratch();
         cpSync(example, project, { recursive: true, filter: s => !s.includes(`${example}/.memo`) });
         const failure = await runPackager({
-            config: { modelName: 'temperature-alarm', toolchain: { compiler: 'opensysml', packager: 'sysand', opensysml: openSysMLUnderTest, sysand: { executable: 'definitely-not-sysand' } } } as never,
+            config: { modelName: 'temperature-alarm', toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER, packager: 'sysand', sysand: { executable: 'definitely-not-sysand' } } } as never,
             projectDir: project,
             outputPath: join(scratch(), 'x.kpar'),
         }).catch(error => error);

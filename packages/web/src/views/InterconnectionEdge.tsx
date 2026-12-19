@@ -1,3 +1,5 @@
+import { FlowPayloadLabel } from '../components/FlowPayloadLabel';
+import type { FlowPayload } from '../lib/flow-payload';
 import { attachedRoute, cubicRoutePath, arcRoutePath, polylinePath, type IbdRoutingType } from '../diagram/ibd-routing';
 import { CHANGE_COLOR } from './InterconnectionNode';
 import { crossoverGaps } from '../diagram/ibd-crossovers';
@@ -89,6 +91,8 @@ function InterconnectionEdgeInner(props: EdgeProps) {
     const moveLabel = useMoveEdgeLabel();
     // Where the label is while it is being dragged; it is committed on release.
     const [labelDrag, setLabelDrag] = useState<Point | null>(null);
+    const payload = props.data?.payload as FlowPayload | undefined;
+    const dragged = useRef(false);
     const cancelLabelDrag = useRef<(() => void) | null>(null);
     useEffect(() => () => cancelLabelDrag.current?.(), []);
     const clipId = `ibd-hit-${useId().replaceAll(':', '')}`;
@@ -150,6 +154,7 @@ function InterconnectionEdgeInner(props: EdgeProps) {
     // The view's own choice wins over the diagram-wide connection-text toggle.
     const labelShown = Boolean(props.label) && (labelStyle?.labelVisible ?? props.data?.showLabel !== false);
     const beginLabelDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+        dragged.current = false;
         if (!moveLabel || event.button !== 0) return;
         event.stopPropagation();
         const start = screenToFlowPosition({ x: event.clientX, y: event.clientY });
@@ -158,7 +163,7 @@ function InterconnectionEdgeInner(props: EdgeProps) {
         const move = (next: PointerEvent) => {
             // A click or double-click is not a drag.
             if (!moved && Math.hypot(next.clientX - event.clientX, next.clientY - event.clientY) <= 3) return;
-            moved = true;
+            dragged.current = moved = true;
             const at = screenToFlowPosition({ x: next.clientX, y: next.clientY });
             last = { x: origin.x + at.x - start.x, y: origin.y + at.y - start.y };
             setLabelDrag(last);
@@ -385,11 +390,11 @@ function InterconnectionEdgeInner(props: EdgeProps) {
             )}
             {labelShown ? (
                 <EdgeLabelRenderer>
-                    <div className="nodrag nopan" onPointerDown={beginLabelDrag} title={moveLabel ? 'Drag to move the label' : undefined} onDoubleClick={event => { event.stopPropagation();
+                    <div className="nodrag nopan" onPointerDown={beginLabelDrag} title={payload ? 'Show or hide data items' : moveLabel ? 'Drag to move the label' : undefined} onDoubleClick={event => { event.stopPropagation();
                         (props.data?.onInspect as (() => void) | undefined)?.(); }} style={{
                         position: 'absolute',
                         transform: `translate(-50%, -50%) translate(${anchor.x}px, ${anchor.y}px)${labelRotation}`,
-                        fontSize: FONT.badge, fontWeight: highlighted ? 700 : 600,
+                        fontSize: payload ? FONT.lg : FONT.badge, fontWeight: highlighted ? 700 : 600,
                         color: highlighted ? '#0F172A' : '#475569',
                         ...labelTextOverrides(labelStyle),
                         background: 'rgba(255,255,255,0.96)',
@@ -399,9 +404,10 @@ function InterconnectionEdgeInner(props: EdgeProps) {
                         cursor: moveLabel ? 'move' : undefined, touchAction: 'none',
                         // Above the parts, as the connector itself is: a link between two nested parts is labelled
                         // over its container, and without this the container's fill hid the label.
-                        zIndex: 20,
+                        // The disclosure must stay clickable above the segment's drag target.
+                        zIndex: payload ? 22 : 20,
                     }}>
-                        {props.label}
+                        {payload ? <FlowPayloadLabel payload={payload} label={props.label} wasDragged={() => dragged.current} /> : props.label}
                     </div>
                 </EdgeLabelRenderer>
             ) : null}

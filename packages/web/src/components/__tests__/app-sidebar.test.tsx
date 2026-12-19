@@ -101,7 +101,7 @@ describe('the sidebar', () => {
         await render({ open: false });
         const rail = () => container.querySelector('[data-testid="app-sidebar-rail"]')!;
         const labels = [...rail().querySelectorAll('.sb-rail-btn')].map(button => button.getAttribute('aria-label'));
-        expect(labels).toEqual(expect.arrayContaining(['Show the menu', 'Dashboard', 'Architecture', 'Assurance', 'Viewpoints', 'Settings', 'Help']));
+        expect(labels).toEqual(expect.arrayContaining(['Show the menu', 'Dashboard', 'Architecture', 'Assurance', 'Books', 'Settings', 'Help']));
         expect(labels).not.toContain('Variability');
         expect(rail().querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toBe('Dashboard');
         act(() => (rail().querySelector('[aria-label="Interfaces"]') as HTMLButtonElement).click()); await settle();

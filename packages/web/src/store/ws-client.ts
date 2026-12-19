@@ -19,7 +19,7 @@ import type {
     RelationshipUpdateRequest, RelationshipUpdateResultMessage,
     ElementDeleteResultMessage,
 } from '@engine/browser';
-import type { ChatMessage, ProposedChange, UserPreferencesDTO } from '@engine/browser';
+import type { DashboardDTO, ChatMessage, ProposedChange, UserPreferencesDTO } from '@engine/browser';
 
 type ExtendedServerMessage = ServerMessage | {
     type: 'dhf:template:save:result';
@@ -28,6 +28,7 @@ type ExtendedServerMessage = ServerMessage | {
 
 /** Embedded data injected by `memo-architect build` */
 interface EmbeddedData {
+    dashboards?: DashboardDTO[];
     model: any;
     validation: any;
     completeness: any;
@@ -266,6 +267,7 @@ export function loadEmbeddedData(): boolean {
 
     const store = useModelStore.getState();
     store.setConnected(true);
+    store.setDashboards(data.dashboards ?? []);
     if (data.model) store.setModel(data.model);
     if (data.validation) store.setValidation(data.validation);
     if (data.completeness) store.setCompleteness(data.completeness);
