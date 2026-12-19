@@ -1,9 +1,9 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 import { readIbdGeometry, type IbdGeometry } from './ibd-geometry';
 
 // Manual editing of an internal block diagram, on memo's infusion-system-ibd example. Each
-// test reloads the page, but edits persist in the served copy, so tests read
-// positions afresh rather than assuming the authored layout.
+// test has its own server and copy of the example (fixtures.ts), so it starts from
+// the view as authored; tests still read positions rather than assume them.
 // The view is opened from its book, as a person reaches it: Books › section › Edit view.
 // Parts may overlap in an IBD (only a parent contains a child, but a drop or a
 // resize is not stopped by a sibling), so no test expects a drop to land beside one.
@@ -18,8 +18,7 @@ const autoRouteAll = (page: Page) => page.getByTitle('Auto-route every connector
 const spacing = (page: Page, target: 'parts' | 'ports', more: boolean) =>
     page.getByTitle(`${more ? 'Add' : 'Remove'} space between ${target === 'parts' ? 'the selected parts' : 'the ports on the selected parts'}`);
 
-/** Open the diagram; unless `keep`, start from its default layout and routing,
- * since every test edits the same served copy. */
+/** Open the diagram; unless `keep` (reopening it), set automatic Manhattan routing. */
 async function openDiagram(page: Page, keep = false) {
     await page.goto(BOOK_SECTION);
     const skip = page.getByRole('button', { name: 'Skip tour' });
@@ -29,7 +28,6 @@ async function openDiagram(page: Page, keep = false) {
     if (!keep) {
         await automaticRouting(page).click();
         await page.getByTitle('Manhattan connectors', { exact: true }).click();
-        await page.getByTitle('Reset this view to its default layout').click();
     }
     await settle(page);
 }
@@ -49,14 +47,25 @@ async function settle(page: Page) {
 
 const geometry = (page: Page) => page.evaluate(readIbdGeometry);
 
-/** Follow layout saves over the app's socket; `saved()` waits until the server has written every save sent so far. */
+/**
+ * Follow layout saves over the app's socket. Each save carries the whole layout, and the
+ * server drops one a newer save has overtaken without answering it, so `saved()` waits
+ * until the newest save sent has been written.
+ */
 function trackLayoutSaves(page: Page) {
-    let sent = 0, acknowledged = 0;
+    let newest: string | undefined;
+    const written = new Set<string>();
     page.on('websocket', socket => {
-        socket.on('framesent', frame => { if (String(frame.payload).includes('"type":"diagram:layout:update"')) sent++; });
-        socket.on('framereceived', frame => { if (String(frame.payload).includes('"type":"diagram:layout:saved"')) acknowledged++; });
+        socket.on('framesent', frame => {
+            const text = String(frame.payload);
+            if (text.includes('"type":"diagram:layout:update"')) newest = JSON.parse(text).payload?.requestId;
+        });
+        socket.on('framereceived', frame => {
+            const text = String(frame.payload);
+            if (text.includes('"type":"diagram:layout:saved"')) written.add(JSON.parse(text).payload?.requestId);
+        });
     });
-    return { saved: () => expect.poll(() => sent > 0 && acknowledged >= sent, { timeout: 60_000 }).toBe(true) };
+    return { saved: () => expect.poll(() => newest !== undefined && written.has(newest), { timeout: 60_000 }).toBe(true) };
 }
 
 function expectCleanConnectors(g: IbdGeometry) {
@@ -246,8 +255,7 @@ test('selected connectors take their own routing type, and undo', async ({ page 
 test('a connector\'s own routing type is kept when the view is reopened, after an undo', async ({ page }) => {
     const saves = trackLayoutSaves(page);
     await openDiagram(page);
-    // Not a connector the test above routes: Reset does not yet clear a connector's own routing on screen (memoarchitect/memo-architect#12).
-    const a = await selectConnector(page, 20);
+    const a = await selectConnector(page, 0);
     const control = page.getByLabel('Selected connector routing');
     await control.selectOption('straight');
     await settle(page);

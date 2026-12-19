@@ -1,7 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures';
 
 // End-to-end behavioral coverage of every cataloged IBD toolbar & canvas feature.
-// Runs against the Playwright dev server (playwright.config.ts).
+// Each test has its own server and copy of the example (fixtures.ts).
 
 async function openIbd(page: Page) {
     await page.goto('/viewpoints?book=viewpoint-book-infusion-system-interconnection&chapter=logicalArchitectureViewpoint&section=infusionSystemInterconnection');
