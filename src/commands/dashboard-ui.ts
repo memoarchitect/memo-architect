@@ -571,6 +571,8 @@ export function renderDashboardHtml(token: string): string {
   .rail-arrow--left { left: -12px; }
   .rail-arrow--right { right: -12px; }
   .rail-arrow[hidden] { display: none; }
+  .example-rail { gap: 14px; }
+  .example-rail > .ui-art-card { flex: 0 0 280px; scroll-snap-align: start; }
   .ref-card {
     flex: 0 0 280px;
     scroll-snap-align: start;
@@ -963,7 +965,11 @@ export function renderDashboardHtml(token: string): string {
       <h2>Examples from MEMO</h2>
       <span class="section-note">Each opens in a disposable copy, so the example itself never changes</span>
     </div>
-    <div class="art-grid" id="example-grid"></div>
+    <div class="rail-wrap">
+      <button id="example-prev" class="rail-arrow rail-arrow--left" type="button" aria-label="Scroll examples left" hidden>&lsaquo;</button>
+      <div class="ref-grid example-rail" id="example-grid"></div>
+      <button id="example-next" class="rail-arrow rail-arrow--right" type="button" aria-label="Scroll examples right" hidden>&rsaquo;</button>
+    </div>
   </section>
 
   <section>
@@ -1253,6 +1259,7 @@ function render() {
       return artCard(card, active, 'data-launch-example="' + escapeHtml(example.id) + '"', ICONS.example);
     }).join('')
     : '<p class="hd-empty">No MEMO examples were found beside this Architect.</p>';
+  updateRailArrows();
 
   document.getElementById('session-count-note').textContent = runningCount + ' running · ' + state.sessions.length + ' total';
   const list = document.getElementById('session-list');
@@ -1404,14 +1411,19 @@ function renderRefGrid() {
   updateRailArrows();
 }
 
+// The horizontal rails: Git refs, and the examples. Each scrolls one row, with arrows at its ends.
+const RAILS = [['ref-grid', 'rail-prev', 'rail-next'], ['example-grid', 'example-prev', 'example-next']];
+
 function updateRailArrows() {
-  const rail = document.getElementById('ref-grid');
-  const prev = document.getElementById('rail-prev');
-  const next = document.getElementById('rail-next');
-  if (!rail || !prev || !next) return;
-  const maxScroll = rail.scrollWidth - rail.clientWidth;
-  prev.hidden = rail.scrollLeft <= 4;
-  next.hidden = maxScroll <= 4 || rail.scrollLeft >= maxScroll - 4;
+  for (const [railId, prevId, nextId] of RAILS) {
+    const rail = document.getElementById(railId);
+    const prev = document.getElementById(prevId);
+    const next = document.getElementById(nextId);
+    if (!rail || !prev || !next) continue;
+    const maxScroll = rail.scrollWidth - rail.clientWidth;
+    prev.hidden = rail.scrollLeft <= 4;
+    next.hidden = maxScroll <= 4 || rail.scrollLeft >= maxScroll - 4;
+  }
 }
 
 async function openFolderBrowser(startPath) {
@@ -1512,13 +1524,12 @@ document.getElementById('folder-modal-select').addEventListener('click', () => {
   document.getElementById('folder-modal').classList.remove('open');
 });
 
-document.getElementById('rail-prev').addEventListener('click', () => {
-  document.getElementById('ref-grid').scrollBy({ left: -580, behavior: 'smooth' });
-});
-document.getElementById('rail-next').addEventListener('click', () => {
-  document.getElementById('ref-grid').scrollBy({ left: 580, behavior: 'smooth' });
-});
-document.getElementById('ref-grid').addEventListener('scroll', updateRailArrows, { passive: true });
+for (const [railId, prevId, nextId] of RAILS) {
+  const rail = document.getElementById(railId);
+  document.getElementById(prevId).addEventListener('click', () => rail.scrollBy({ left: -580, behavior: 'smooth' }));
+  document.getElementById(nextId).addEventListener('click', () => rail.scrollBy({ left: 580, behavior: 'smooth' }));
+  rail.addEventListener('scroll', updateRailArrows, { passive: true });
+}
 window.addEventListener('resize', updateRailArrows);
 
 document.getElementById('refresh-btn').addEventListener('click', refresh);
