@@ -1241,6 +1241,10 @@ function DiagramCanvasInner() {
         try { localStorage.setItem('memo.diagram.toolbar.placement', toolbarPlacement); } catch { /* storage disabled */ }
     }, [toolbarPlacement]);
     const [isCanvasFullscreen, setIsCanvasFullscreen] = useState(false);
+    // A canvas that fills the screen owns the wheel and the drag; one inside a scrolling page leaves them to the page,
+    // and on a touch screen a finger drag scrolls the page.
+    const fillsScreen = isCanvasFullscreen || embed?.fullWindow === true;
+    const touchScreen = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
     const actionFlowToolbarPlacement: 'left' = 'left';
 
     const [snapEnabled, setSnapEnabled] = useState(true);
@@ -5407,6 +5411,10 @@ function DiagramCanvasInner() {
                                     or add an `expose` member for the elements you want visible.
                                 </div>
                             </div>
+                        ) : readOnly ? (
+                            <div className="text-center" style={{ fontSize: FONT.sm, color: '#6B7280' }}>
+                                Nothing is drawn in this view yet.
+                            </div>
                         ) : (
                             <div className="text-center" style={{ opacity: 0.4 }}>
                                 <div style={{ fontSize: '32px', marginBottom: 8 }}>🖱️</div>
@@ -5474,7 +5482,7 @@ function DiagramCanvasInner() {
                 <ActionFlowVariantContext.Provider value={variantState}>
                 <DiagramLabelStyleContext.Provider value={labelStyles}>
                 <ReactFlow
-                    className="memo-diagram-canvas"
+                    className={embedReadOnly && touchScreen && !fillsScreen ? 'memo-diagram-canvas memo-page-scroll' : 'memo-diagram-canvas'}
                     onMoveStart={(event) => { setCanvasMoving(event, true); }}
                     onMoveEnd={(event) => { setCanvasMoving(event, false); }}
 
@@ -5487,6 +5495,11 @@ function DiagramCanvasInner() {
                     onNodeClick={embed?.onExplore ? (_, node) => { if (Date.now() >= suppressInspectUntilRef.current) embed.onExplore?.({ type: 'element', id: node.id }); }
                         : embedReadOnly ? undefined : onNodeClick}
                     onNodeDoubleClick={readOnly ? undefined : onNodeDoubleClick}
+                    // A box reached with Tab opens with Enter, as a click opens it.
+                    onKeyDown={embed?.onExplore ? event => {
+                        const id = event.key === 'Enter' ? (event.target as Element).closest?.('.react-flow__node')?.getAttribute('data-id') : null;
+                        if (id) { event.preventDefault(); embed.onExplore?.({ type: 'element', id }); }
+                    } : undefined}
                     onEdgeClick={embed?.onExplore ? (_, edge) => embed.onExplore?.({ type: 'relationship', id: edge.id, members: edge.data?.members as string[] | undefined })
                         : embedReadOnly ? undefined : onEdgeClick}
                     onEdgeDoubleClick={readOnly ? undefined : onEdgeDoubleClick}
@@ -5523,18 +5536,18 @@ function DiagramCanvasInner() {
                     maxZoom={3}
                     // An embed sits in a scrolling page: a wheel over it must
                     // scroll the page, so zoom there is pinch or ⌘/Ctrl-wheel.
-                    zoomOnScroll={viewKind === 'interconnection' ? false : !embedReadOnly || isCanvasFullscreen}
+                    zoomOnScroll={viewKind === 'interconnection' ? false : !embedReadOnly || fillsScreen}
                     panOnScroll={!embedReadOnly}
                     zoomOnPinch
                     zoomOnDoubleClick={viewKind === 'interconnection' ? false : !embedReadOnly}
-                    preventScrolling={!embedReadOnly || isCanvasFullscreen}
+                    preventScrolling={!embedReadOnly || fillsScreen}
                     panOnScrollMode={'free' as any}
                     // Board-tool convention: dragging empty canvas rubber-bands a
                     // selection, and panning moves to the middle and right buttons
                     // (trackpad two-finger scroll still pans, via panOnScroll).
                     // Shift or Cmd/Ctrl extends a selection one block at a time.
                     selectionOnDrag={!readOnly}
-                    panOnDrag={readOnly ? true : [1, 2]}
+                    panOnDrag={readOnly ? !(embedReadOnly && touchScreen && !fillsScreen) : [1, 2]}
                     multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
                     selectionKeyCode={null}
                     proOptions={RF_PRO_OPTIONS}

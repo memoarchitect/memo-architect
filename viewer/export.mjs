@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildProjectSnapshot, loadViewLayouts, portKeyCodec, savedNodeIdResolver } from '../lib/engine/index.js';
+import { buildProjectSnapshot, modelViewLayouts } from '../lib/engine/index.js';
 import { readBook } from '../lib/engine/model/book-page.js';
 import { sharedBookPages } from '../lib/engine/server/dashboard-store.js';
 import { viewDiagram } from './diagram.mjs';
@@ -165,7 +165,7 @@ async function exportModel(dir, outDir) {
     }
 
     const model = snapshot.model;
-    const layouts = loadViewLayouts(snapshot.projectRoot, diagrams, id => savedNodeIdResolver(model)(id), portKeyCodec(model));
+    const layouts = modelViewLayouts(snapshot.projectRoot, model);
 
     const names = v => String(v ?? '').replace(/[()]/g, '').split(',').map(x => x.trim()).filter(Boolean);
     const humanName = n => n.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, c => c.toUpperCase());
@@ -177,7 +177,7 @@ async function exportModel(dir, outDir) {
     const name = binding?.attributes?.modelName?.replace(/^"|"$/g, '') || snapshot.config?.name || basename(root);
     const slug = (snapshot.config?.name || basename(root)).replace(/[^A-Za-z0-9]+/g, '-').toLowerCase();
     const data = {
-        format: 'memo-viewer/2',
+        format: 'memo-viewer/3',
         slug,
         name,
         generatedAt: new Date().toISOString(),
@@ -213,10 +213,14 @@ async function exportModel(dir, outDir) {
             diagram: viewDiagram(d, layouts[d.id], snapshot.model, id => (keptIds.has(canon(id)) ? canon(id) : null)),
         })),
     };
+    // What Architect's canvas reads to draw the views, as a static build carries it, with each view's stored layout.
+    data.canvas = { model, validation: snapshot.validation, completeness: snapshot.completeness, layouts };
     data.picture = picture(root, data.elements);
     data.books = exportBooks(sharedBookPages(root), viewpoints, diagrams);
     // The same content gives the same revision, whenever and wherever it is exported.
+    // The time each export ran, here and in the validation, is no part of the content.
     const { generatedAt, ...content } = data;
+    content.canvas = { ...data.canvas, validation: { ...data.canvas.validation, timestamp: undefined } };
     data.revision = { content: createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 12), ...(commit && { commit }) };
     const file = resolve(outDir, `${slug}.js`);
     writeFileSync(file, `// Exported by memo-architect view from ${basename(root)}. Do not edit.\n(window.MEMO_MODELS = window.MEMO_MODELS || {})[${JSON.stringify(slug)}] = ${JSON.stringify(data)};\n`);

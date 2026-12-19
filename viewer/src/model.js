@@ -2,6 +2,7 @@ import { ic } from './icons.js';
 import { esc, plural } from './text.js';
 import { LAYER, LAYERS, layerInfo } from './vocabulary.js';
 import { buildBook } from './book.js';
+import { showCanvasModel } from './canvas.js';
 
 /* ---------- state ---------- */
 export const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -18,7 +19,7 @@ export function load(slug){
  for(const e of E)if(e.owner&&byId.has(e.owner))(kids.get(e.owner)||kids.set(e.owner,[]).get(e.owner)).push(e);
  for(const r of D.relationships){if(!byId.has(r.source)||!byId.has(r.target))continue;
   (out.get(r.source)||out.set(r.source,[]).get(r.source)).push(r);(inc.get(r.target)||inc.set(r.target,[]).get(r.target)).push(r)}
- computeRoots();buildBook();
+ computeRoots();buildBook();showCanvasModel(D);
 }
 // the structure tree: top-level elements that contain others, plus systems; systems first, then by layer
 export const isSys=e=>/^(System|SystemOfSystems)$/.test(e.kind);

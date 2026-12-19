@@ -1,3 +1,4 @@
+import { canvasReady } from './canvas.js';
 import { ic } from './icons.js';
 import { cut, esc, human, plural } from './text.js';
 import { KEYATTR, SEV, layerInfo, relPhrase } from './vocabulary.js';
@@ -170,30 +171,12 @@ const CHAPTERS=[
 
 export let BOOK=[],WHERE=new Map(),BOOKSRC='built-in';
 // the book as the model defines it: each viewpoint the project orders is a chapter,
-// A view's drawing: its saved layout, or the export's placement when the view saves none
-function wrapText(t,max){const w=String(t).split(/\s+/),out=[];let cur='';for(const x of w){if((cur+' '+x).trim().length>max&&cur){out.push(cur);cur=x}else cur=(cur+' '+x).trim()}if(cur)out.push(cur);return out.length>2?[out[0],out.slice(1).join(' ').slice(0,max-1)+'…']:out}
-function diagramSvg(g){
- const at=id=>{const e=byId.get(id);return e?`#${href(e)}`:null};
- const box=n=>{const a=n.el&&at(n.el),k=n.kind?human(n.kind):'';let body;
-  if(n.role==='section')body=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="6" style="fill:var(--soft);stroke:var(--line)" stroke-width="1"/>`;
-  else if(n.role==='lifeline'){const cx=n.x+n.w/2,hh=Math.min(64,n.h),lines=wrapText(n.label,Math.floor((n.w-24)/7.3));
-   body=`<line x1="${cx}" y1="${n.y+hh}" x2="${cx}" y2="${n.y+n.h}" style="stroke:var(--shade)" stroke-width="1.3" stroke-dasharray="6 5"/><rect class="box" x="${n.x+8}" y="${n.y}" width="${n.w-16}" height="${hh}" rx="9" style="fill:var(--card);stroke:var(--blue)" stroke-width="1.3"/>${k?`<text x="${cx}" y="${n.y+18}" text-anchor="middle" font-size="11" style="fill:var(--mute)">«${esc(k)}»</text>`:''}${lines.map((l,i)=>`<text x="${cx}" y="${n.y+(k?34:26)+i*15}" text-anchor="middle" font-size="13" font-weight="600" style="fill:var(--ink)">${esc(l)}</text>`).join('')}`}
-  else if(n.boundary)body=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="14" fill="none" style="stroke:var(--shade)" stroke-width="1.5" stroke-dasharray="7 5"/>${n.label?`<text x="${n.x+14}" y="${n.y+22}" font-size="13" font-weight="600" style="fill:var(--mute)">${esc(n.label)}</text>`:''}`;
-  else if(n.frame)body=`<rect class="box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12" style="fill:var(--soft);stroke:var(--shade)" stroke-width="1.3"/><text x="${n.x+14}" y="${n.y+21}" font-size="13.5" font-weight="600" style="fill:var(--ink)">${esc(n.label)}${k?`<tspan font-size="11.5" font-weight="400" style="fill:var(--mute)"> «${esc(k)}»</tspan>`:''}</text>`;
-  else{const lines=wrapText(n.label,Math.max(10,Math.floor((n.w-20)/7.3))),cy=n.y+n.h/2,top=cy-(lines.length*16+(k?14:0))/2+12;
-   body=`<rect class="box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9" style="fill:var(--card);stroke:var(--blue)" stroke-width="1.3"/>${k?`<text x="${n.x+n.w/2}" y="${top}" text-anchor="middle" font-size="11" style="fill:var(--mute)">«${esc(k)}»</text>`:''}${lines.map((l,i)=>`<text x="${n.x+n.w/2}" y="${top+(k?16:0)+i*16}" text-anchor="middle" font-size="13" font-weight="600" style="fill:var(--ink)">${esc(l)}</text>`).join('')}`}
-  return a?`<a href="${a}"><title>${esc(n.label)}${k?` (${esc(k)})`:''}</title>${body}</a>`:`<g>${body}</g>`};
- const mid=pts=>{let best=null,bl=-1;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=Math.hypot(b.x-a.x,b.y-a.y);if(l>bl){bl=l;best={x:(a.x+b.x)/2,y:(a.y+b.y)/2}}}return best};
- const edge=e=>{if(e.points.length<2)return '';const m=e.label&&mid(e.points);
-  return `<g><title>${esc(human(e.kind))}${e.label?': '+esc(e.label):''}</title><polyline points="${e.points.map(p=>p.x+','+p.y).join(' ')}" fill="none" style="stroke:var(--mute)" stroke-width="1.4"${e.dashed?' stroke-dasharray="6 4"':''} marker-end="url(#dgah)"/></g>`};
- const elabel=e=>{const m=e.label&&e.points.length>1&&mid(e.points);return m?`<text x="${m.x}" y="${m.y-5}" text-anchor="middle" font-size="11" style="fill:var(--ink);stroke:var(--bg);stroke-width:4px;paint-order:stroke"><title>${esc(e.label)}</title>${esc(cut(e.label,48))}</text>`:''};
- const port=p=>`<rect x="${p.x-6}" y="${p.y-6}" width="12" height="12" rx="2" style="fill:var(--card);stroke:var(--ink)" stroke-width="1.2"><title>${esc(p.label)}</title></rect>`;
- const note=n=>`<g><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="4" style="fill:var(--ambSoft);stroke:var(--amb)"/>${wrapText(n.text,Math.floor(n.w/7)).map((l,i)=>`<text x="${n.x+8}" y="${n.y+18+i*15}" font-size="12" style="fill:var(--ink)">${esc(l)}</text>`).join('')}</g>`;
- return `<svg viewBox="0 0 ${g.width} ${g.height}" width="${g.width}" height="${g.height}" style="max-width:${g.width}px" role="img"><defs><marker id="dgah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--mute)"/></marker></defs>${g.nodes.filter(n=>n.frame).map(box).join('')}${g.edges.map(edge).join('')}${g.nodes.filter(n=>!n.frame).map(box).join('')}${g.ports.map(port).join('')}${g.edges.map(elabel).join('')}${(g.notes||[]).map(note).join('')}</svg>`;
-}
-export function viewFigure(v,no){const g=v.diagram;if(!g)return '';
- return `<figure class="dg" aria-label="${esc(human(v.name))}"><div class="dgbar"><b>${esc(human(v.name))}</b><span>${esc(human(v.kind))} view</span><button data-dgmax aria-label="Maximize ${esc(human(v.name))}" title="Maximize (pan and zoom)">⤢ Maximize</button></div><div class="dgscroll">${diagramSvg(g)}</div>
- <figcaption>${no?`<b>Figure ${esc(no)}.</b> `:''}${esc(v.description?dot(v.description):human(v.name))}<span class="note">${g.authored?'Drawn from the layout saved in the view.':'Arranged by the viewer: the model saves no layout for this view.'}${g.untraced?.length?` Not drawn, with no connector of these kinds: ${links(g.untraced.map(id=>byId.get(id)).filter(Boolean))}.`:''} Select a box to read about it.</span></figcaption></figure>
+// A view, drawn by Architect's canvas. An export too old to carry the canvas shows the view as a gap.
+export function viewFigure(v,no){if(!v.diagram)return '';
+ const body=canvasReady(D)?`<div class="dgcanvas" data-canvas="${esc(v.ref)}"></div>`
+  :`<p class="dggap">This export has no drawing of the view. Export the model again with <code>memo-architect view</code> to see it.</p>`;
+ return `<figure class="dg" aria-label="${esc(human(v.name))}"><div class="dgbar"><b>${esc(human(v.name))}</b><span>${esc(human(v.kind))} view</span>${canvasReady(D)?`<button data-dgmax aria-expanded="false" aria-label="Maximize ${esc(human(v.name))}" title="Use the whole window (Esc to close)">⤢ Maximize</button>`:''}</div>${body}
+ <figcaption>${no?`<b>Figure ${esc(no)}.</b> `:''}${esc(v.description?dot(v.description):human(v.name))}${canvasReady(D)?'<span class="note">Drawn by Architect from the model. Select a box to read about it.</span>':''}</figcaption></figure>
  ${v.doc?`<p class="dgdoc">${esc(dot(v.doc))}</p>`:''}`}
 
 // each view that conforms to it is a section, and the view's presentation kind says how it is drawn

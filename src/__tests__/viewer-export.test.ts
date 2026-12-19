@@ -65,7 +65,11 @@ describe.skipIf(!built)('viewer export', () => {
         const [first] = await viewer.exportViewer({ out, projects: [good] });
         const a = read(out, first.slug);
         await viewer.exportViewer({ out, projects: [good] });
-        expect(a.format).toBe('memo-viewer/2');
+        expect(a.format).toBe('memo-viewer/3');
+        // What Architect's canvas draws the views from: the model, and each stored layout by view id.
+        expect(Object.keys(a.canvas.model.elements).length).toBeGreaterThan(0);
+        for (const id of Object.keys(a.canvas.layouts)) expect(a.canvas.model.diagrams.some((d: any) => d.id === id)).toBe(true);
+        expect(readFileSync(join(out, 'index.html'), 'utf8')).toContain('MemoViewerCanvas');
         expect(new Set(a.elements.map((e: any) => e.key)).size).toBe(a.elements.length);
         expect(read(out, first.slug).revision.content).toBe(a.revision.content);
     }, 120_000);

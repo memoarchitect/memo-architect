@@ -15,6 +15,7 @@ node_modules/
 dist/
 dist-standalone/
 dist-viewer/
+dist-viewer-canvas/
 lib/
 out/
 *.tsbuildinfo

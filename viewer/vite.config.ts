@@ -9,9 +9,18 @@
 // Nothing is minified, so the shipped page reads like its source.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createLogger, defineConfig } from 'vite';
 import { singleFileHtml } from '../packages/web/single-file-html';
+
+// Architect's canvas, built first by packages/web/vite.viewer-canvas.config.ts. A classic script, so it has set
+// `window.MemoViewerCanvas` before the viewer's module runs. Escaped so nothing in it ends the script element.
+const CANVAS = fileURLToPath(new URL('../dist-viewer-canvas/viewer-canvas.js', import.meta.url));
+function canvasScript(): string {
+    if (!existsSync(CANVAS)) throw new Error('The viewer canvas is not built. Run pnpm run build:viewer.');
+    return readFileSync(CANVAS, 'utf8').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+}
 
 // Vite warns that it cannot bundle `models/index.js`; leaving it out of the bundle is the point.
 const logger = createLogger();
@@ -26,7 +35,9 @@ export default defineConfig({
     customLogger: logger,
     // No PostCSS: the stylesheet is plain CSS and is shipped as written.
     css: { postcss: {} },
-    plugins: [singleFileHtml()],
+    plugins: [singleFileHtml({
+        html: html => html.replace('<script type="module">', () => `<script>${canvasScript()}</script>\n<script type="module">`),
+    })],
     build: {
         outDir: '../dist-viewer',
         emptyOutDir: true,

@@ -1,5 +1,6 @@
 import { CHROUTE, D, MODELS, byId, byKey, load, open, thread } from './model.js';
 import { side, topnav } from './chrome.js';
+import { mountCanvases, unmountCanvases } from './canvas.js';
 import { authoredBook, checks, clinical, element, empty, explore, interfacesPage, layer, levelPage, missing, overview, regulatoryPage, risks, view, viewsPage } from './pages.js';
 import { WHERE, appendixPage, chOf, contentsPage } from './book.js';
 import { chapterIndex, onThisPage, sectionPage } from './docs.js';
@@ -42,7 +43,9 @@ export function render(){
  else if(r==='ask')html=ask();
  else html=overview();
  topnav(r);side(r);
+ unmountCanvases();
  document.getElementById('main').innerHTML=html;
+ mountCanvases(document.getElementById('main'));
  document.body.classList.remove('nav');onThisPage();const fe=focus&&document.getElementById(focus);if(fe)fe.scrollIntoView({block:'start'});else window.scrollTo(0,0);
  const af=document.getElementById('askf');if(af)af.addEventListener('submit',ev=>{ev.preventDefault();const q=document.getElementById('askq').value.trim();if(q)doAsk(q)});
  const lf=document.getElementById('lfilter');if(lf)lf.addEventListener('input',()=>{const q=lf.value.toLowerCase().trim();let any=0;
