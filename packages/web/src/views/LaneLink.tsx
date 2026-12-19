@@ -6,6 +6,7 @@
 import { useEffect, type MutableRefObject } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { ActionFlowLaneGrouping, ActionFlowLaneStyle } from './templates/actionflow-view';
+import { routerAddress } from '../lib/router-address';
 
 const GROUPING_PARAM = 'lanes';
 const STYLE_PARAM = 'laneStyle';
@@ -14,7 +15,7 @@ const STYLES: readonly string[] = ['lanes', 'boxes'] satisfies ActionFlowLaneSty
 
 /** What the page's address asks for, with the defaults for anything it does not. */
 export function linkedLanes(): { grouping: ActionFlowLaneGrouping; style: ActionFlowLaneStyle } {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(routerAddress().search);
     const grouping = params.get(GROUPING_PARAM);
     const style = params.get(STYLE_PARAM);
     return {

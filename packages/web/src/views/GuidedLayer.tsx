@@ -34,6 +34,7 @@ import { useSystemChoices } from '../store/system-choices';
 import { useSidePanel } from '../components/side-panel';
 import { ExplorerActionRow, ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
+import { routerAddress } from '../lib/router-address';
 
 const DiagramCanvas = lazy(() => import('./DiagramCanvas').then(module => ({ default: module.DiagramCanvas })));
 const DiagramEditor = lazy(() => import('./DiagramEditor').then(module => ({ default: module.DiagramEditor })));
@@ -75,7 +76,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
         if (!row || row.name === layer) return;
         const current = useModelStore.getState().activeView;
         useModelStore.getState().setActiveView({ ...(current.type === 'pathway' ? current : {}), type: 'pathway', layer: row.name });
-        navigate(`/method/${row.name}${window.location.search}`, { replace: true });
+        navigate(`/method/${row.name}${routerAddress().search}`, { replace: true });
     }, [row, layer, navigate]);
     const contextWorkbench = row?.name === 'layerContext';
     const operationalLayer = guide?.layers.find(candidate => candidate.workbench === 'operational');
