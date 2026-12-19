@@ -2,6 +2,12 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## 0.30.2
+
+- UI Screens opens as a reader, laid out like the Books: the software heads its screens, each screen is a chapter and its regions are numbered sections. A region's page shows the region cut out of the screen capture, with its summary and description; a region with no description says so.
+- **Edit screen** opens the editor on the same screen and region. The **Regions** panel beside the canvas names and describes each region; text is saved when you leave a region, and **Done** returns to the reader.
+- Adding a short description to an element is saved again. Before, the first one was written where the compiler refused it; clearing one now removes it.
+
 ## 0.30.1
 
 - In a hosted or standalone Architect, such as the live example sites, the system cards, Explore and other links open their page again. Before, each click added the site's folder to the address and the page did not change.
