@@ -24,6 +24,11 @@ import { groupParentPath, siblingGroups, waitForPackage } from '../lib/element-p
 import { relationshipsOfType } from '@engine/browser';
 import { ExplorerShell, NewButton } from '../components/ExplorerShell';
 import { usePlaceName } from '../navigation/place-name';
+import { useSearchParams } from 'react-router-dom';
+import { isStaticViewer } from '../config/feature-flags';
+import { citedId, screenChapters } from '../lib/ui-screen-book';
+import { UiScreensBook, type ScreenBookGroup } from './UiScreensBook';
+import { ScreenRegionsPanel } from './ScreenRegionsPanel';
 
 /**
  * Split a screen's children into the grouping packages that label them and the
@@ -225,6 +230,12 @@ export function UiScreensWorkspace() {
     // One save per proposal, however many clicks or children ask for it.
     const proposalSaves = useRef(new Map<string, Promise<string | undefined>>());
     const uploadInputRef = useRef<HTMLInputElement>(null);
+    /**
+     * Read is the page's default, as the viewpoint book is; Edit is the screen editor. Both, and the screen and region
+     * being read, live in the address so a page can be linked and Back works.
+     */
+    const [params, setParams] = useSearchParams();
+    const editing = !isStaticViewer() && params.get('mode') === 'edit';
 
     const layouts = useMemo(
         () => (model?.diagrams ?? []).filter(diagram => diagram.viewKind === 'geometry'),
@@ -265,6 +276,30 @@ export function UiScreensWorkspace() {
         () => systemSections(screenGroups.groups, group => (bySystem ? membership?.home?.[group.owner.id] : undefined), membership),
         [screenGroups, bySystem, membership],
     );
+    /** The reader's contents: every screen, unfiltered, under its software, numbered in the order listed. */
+    const bookGroups = useMemo((): ScreenBookGroup[] => {
+        if (!model) return [];
+        const sections = systemSections(allScreenGroups.groups, group => (bySystem ? membership?.home?.[group.owner.id] : undefined), membership);
+        const softwareName = (owner: MemoElement) => owner.attributes?.['label']?.trim() || owner.name;
+        const ordered = sections.flatMap(section => section.items.map(group => ({
+            key: `software:${group.owner.id}`,
+            heading: bySystem ? `${section.label} · ${softwareName(group.owner)}` : softwareName(group.owner),
+            rows: group.items,
+        })));
+        if (allScreenGroups.uncategorized.length) {
+            ordered.push({ key: 'software:__uncategorized__', heading: 'Not composed by any software', rows: allScreenGroups.uncategorized });
+        }
+        let next = 1;
+        return ordered.map(group => {
+            const chapters = screenChapters(model, group.rows, next);
+            next += chapters.length;
+            return { key: group.key, heading: group.heading, chapters };
+        });
+    }, [model, allScreenGroups, bySystem, membership]);
+    const bookChapters = useMemo(() => bookGroups.flatMap(group => group.chapters), [bookGroups]);
+    /** An element named in the address by the id a reader sees, or by its element id. */
+    const named = (value: string | null, among: MemoElement[]) =>
+        value ? among.find(element => element.id === value) ?? among.find(element => citedId(element) === value) : undefined;
     const toggleGroup = (key: string) => setCollapsedGroups(current => {
         const next = new Set(current);
         if (!next.delete(key)) next.add(key);
@@ -303,6 +338,33 @@ export function UiScreensWorkspace() {
         setProposals([]);
         proposalElementIds.current.clear();
     }, [captureId]);
+    /**
+     * Opening the editor from a link, or from the reader, opens the screen and region the address names. Selecting
+     * happens here, after the address has changed, and not in the click that changes it: a selection rewrites the
+     * address too, and made in the same moment it rewrote it from the old one and dropped `mode=edit`.
+     */
+    const screenParam = params.get('screen');
+    const regionParam = params.get('region');
+    const chaptersReady = bookChapters.length > 0;
+    useEffect(() => {
+        if (!editing || !model) return;
+        const screenElement = named(screenParam, bookChapters.map(chapter => chapter.screen));
+        const chapter = bookChapters.find(candidate => candidate.screen === screenElement);
+        if (!chapter) return;
+        setSelectedId(chapter.layoutId);
+        const region = named(regionParam, chapter.sections.map(section => section.element));
+        const capture = region ? captureForSelectionContext(model, chapter.screen.id, region.id) : captureForScreen(model, chapter.screen.id);
+        if (capture) setCaptureId(capture.id);
+        inspectElement((region ?? chapter.screen).id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editing, screenParam, regionParam, chaptersReady]);
+    /** The reader shows no Properties: leaving the editor lets go of its selection, once the address has changed. */
+    const wasEditing = useRef(editing);
+    useEffect(() => {
+        if (wasEditing.current && !editing) inspectElement(null);
+        wasEditing.current = editing;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editing]);
 
     if (!model) return null;
     const scene = computeScreenLayout(model, { captureId });
@@ -318,6 +380,14 @@ export function UiScreensWorkspace() {
 
     const selectLayout = (layoutId: string, screenElement?: MemoElement, element?: MemoElement) => {
         setSelectedId(layoutId);
+        // The address follows the screen being edited, so Done returns the reader to it.
+        if (editing && screenElement) setParams(current => {
+            const next = new URLSearchParams(current);
+            next.set('screen', citedId(screenElement));
+            if (element && element.id !== screenElement.id) next.set('region', citedId(element));
+            else next.delete('region');
+            return next;
+        }, { replace: true });
         const contextCapture = screenElement && element
             ? captureForSelectionContext(model, screenElement.id, element.id)
             : screenElement ? captureForScreen(model, screenElement.id) : undefined;
@@ -804,6 +874,31 @@ export function UiScreensWorkspace() {
         setStatus(`Rejected ${rejected.size} proposal${rejected.size === 1 ? '' : 's'}.`);
     };
 
+    /** Move between Read and Edit, keeping the screen and region in the address. */
+    const goTo = (next: { edit?: boolean; screen?: MemoElement; region?: MemoElement }) => {
+        const query = new URLSearchParams(params);
+        for (const name of ['mode', 'screen', 'region']) query.delete(name);
+        if (next.edit) query.set('mode', 'edit');
+        if (next.screen) query.set('screen', citedId(next.screen));
+        if (next.region) query.set('region', citedId(next.region));
+        setParams(query);
+    };
+    const readScreen = named(params.get('screen'), bookChapters.map(chapter => chapter.screen));
+    const readChapter = bookChapters.find(chapter => chapter.screen === readScreen) ?? bookChapters[0];
+    const readRegion = readChapter ? named(params.get('region'), readChapter.sections.map(section => section.element)) : undefined;
+    if (!editing) {
+        const elementById = (id?: string) => (id ? Object.values(model.elements).find(element => element.id === id) : undefined);
+        return <UiScreensBook model={model} groups={bookGroups} chapterId={readChapter?.screen.id} sectionId={readRegion?.id}
+            onRead={(screenId, regionId) => goTo({ screen: elementById(screenId), region: elementById(regionId) })}
+            onEdit={(chapter, section) => goTo({ edit: true, screen: chapter.screen, region: section?.element })} />;
+    }
+    /** The chapter of the screen being edited: its regions, numbered as the reader numbers them. */
+    const editChapter = screen ? bookChapters.find(chapter => chapter.screen.id === screen.id) : undefined;
+    const finishEditing = () => {
+        const region = editChapter?.sections.find(section => section.element.id === selectedElementId)?.element;
+        goTo({ screen: editChapter?.screen, region });
+    };
+
     return (
         <div className="flex flex-1 min-h-0 relative" style={{ background: '#F7F7F5' }}>
             <ExplorerShell
@@ -875,6 +970,10 @@ export function UiScreensWorkspace() {
                               width: 'fit-content', maxWidth: '100%', background: '#FFFFFF', border: '1px solid #E5E5E0',
                               boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
                           }}>
+                            <button type="button" onClick={finishEditing} title="Back to reading this screen" style={{
+                                border: 0, borderRadius: 6, padding: '5px 11px', background: '#1B3A4B', color: '#FFFFFF', fontSize: 11, fontWeight: 600, cursor: 'pointer',
+                            }}>Done</button>
+                            <ToolbarSep />
                             <span title="Choose the independent capture asset used as the canvas backdrop"><Icon.capture /></span>
                             <select aria-label="Attached screen capture" value={captureId ?? '__none__'} onChange={e => setCaptureId(e.target.value)}
                                 className="text-xs font-semibold rounded-lg px-2 py-1" style={{ color: '#5B6470', background: '#FFFFFF', border: '1px solid #E2E1DB', maxWidth: 220 }}>
@@ -933,6 +1032,7 @@ export function UiScreensWorkspace() {
                                 </div>
                             </div>
                         ) : (
+                            <div className="flex flex-1 min-h-0">
                             <ScreenLayoutView
                                 diagram={selected}
                                 model={model}
@@ -951,6 +1051,9 @@ export function UiScreensWorkspace() {
                                 }}
                                 onBoundsChange={(id, bounds) => persistElementAttributes(id, boundsAttributes(bounds))}
                             />
+                            <ScreenRegionsPanel chapter={editChapter} selectedId={selectedElementId}
+                                onSelect={element => { if (editChapter && selected) selectLayout(selected.id, editChapter.screen, element); }} />
+                            </div>
                         )}
                         {assetLibraryOpen && (
                             <div className="absolute inset-0 flex items-start justify-center" onMouseDown={event => { if (event.target === event.currentTarget) setAssetLibraryOpen(false); }} style={{
