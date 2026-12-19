@@ -47,7 +47,7 @@ const STATUS_TEXT = { satisfied: 'Met', partly: 'Partly met', not: 'Not met', un
 /** The rule's reason, to its first sentence: the strip names the rule, the detail is one click away. */
 const firstSentence = (text: string) => text.match(/^.*?[.!?](\s|$)/)?.[0].trim() ?? text;
 
-export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, systemName, canWrite, onEdit, placement: rulePlacement, onGo }: {
+export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, systemName, canWrite, onEdit, placement: rulePlacement, onGo, onOpenElsewhere, requested }: {
     model: MemoModelDTO;
     layer: GuideLayer;
     kinds: readonly string[];
@@ -61,6 +61,10 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     placement?: LayerRulePlacement;
     /** Takes the reader to the page where a fix lives (Allocate to…, Realize by…). */
     onGo?: (fix: FixDestination, violation: Violation) => void;
+    /** Opens an element of another layer where it is modelled, selected: what a cross-layer tag counts. */
+    onOpenElsewhere?: (elementId: string) => void;
+    /** The element the page was opened on (the address's artifact): selected once, in the tree that draws it. */
+    requested?: string;
 }) {
     const validation = useModelStore(s => s.validation);
     const inspectElement = useModelStore(s => s.inspectElement);
@@ -72,6 +76,8 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const [editing, setEditing] = useState(false);
     const tabs = useMemo(() => layerTrees(model, layer, workspace, kinds), [model, layer, workspace, kinds]);
     const [tabIndex, setTabIndex] = useState(0);
+    // A tag that counts several elements of other layers, listed beside the drawing to open one.
+    const [jump, setJump] = useState<{ from: string; label: string; targets: readonly string[] }>();
     const tab = tabs[Math.min(tabIndex, tabs.length - 1)];
     const placedBy = layer.placedBy?.length ? layer.placedBy : undefined;
     const placement = useMemo(() => placedBy && placementForest(model, systemParts(model, nestingLayers ?? [], workspace), placedBy, kinds),
@@ -109,10 +115,22 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         if (!selectedId && hadSelection.current && state.selectedElementId) useModelStore.setState({ selectedElementId: null });
         hadSelection.current = Boolean(selectedId);
     }, [selectedId]);
+    // The element the page was opened on is selected once; after that the app's selection leads.
+    const consumed = useRef<string>();
     useEffect(() => {
-        if (storeSelection && storeSelection !== selectedId && tree?.parts.some(part => part.id === storeSelection)) setSelectedId(storeSelection);
+        const opening = requested && consumed.current !== requested ? requested : undefined;
+        const wanted = opening ?? storeSelection;
+        if (!wanted || (!opening && wanted === selectedId)) return;
+        // A tree is drawn from its roots' definitions: a root usage selected elsewhere is the box its definition is.
+        const asDrawn = (parts: readonly MemoElement[] | undefined) => parts?.find(part => part.id === wanted
+            || part.id === model.workspaceMembership?.definitionOf?.[wanted])?.id;
+        const here = asDrawn(tree?.parts);
+        if (here) { consumed.current = requested; if (here !== selectedId) setSelectedId(here); return; }
+        // Opened on an element of another of this layer's trees (from another layer, or a link): show that tree.
+        const holding = tabs.findIndex(candidate => asDrawn(candidate.tree?.parts));
+        if (holding >= 0 && holding !== tabIndex) setTabIndex(holding);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [storeSelection, tree]);
+    }, [storeSelection, requested, tree, tabs]);
     const selected = selectedId && tree?.parts.some(part => part.id === selectedId) ? model.elements[selectedId] : undefined;
     const acrossLevels = useMemo(() => across && tree && selected ? connectionsAcrossLevels(model, tree, selected.id) : undefined,
         [across, tree, selected, model]);
@@ -167,6 +185,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const otherLayerKinds = useMemo(() => new Set((nestingLayers ?? []).filter(other => other.label !== layer.label).flatMap(other => other.kinds)), [nestingLayers, layer.label]);
     const explore = (selection: { type: 'element' | 'relationship'; id: string; members?: readonly string[] }) => {
         // In Edit mode the panel is the box's detail; the inspector opening as well would narrow the canvas.
+        setJump(undefined);
         if (selection.type === 'element') { setLine(undefined); setSelectedId(selection.id); if (!editing) inspectElement(selection.id); return; }
         const members = selection.members?.length ? selection.members : [selection.id];
         if (members.length === 1 && !editing) { setLine(undefined); inspectRelationship(members[0]); return; }
@@ -426,7 +445,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         </header>
         {tabs.length > 1 && <div role="tablist" aria-label={`${layer.label} trees`} className="pathway-operational-tabs layer-read-tabs">
             {tabs.map((candidate, index) => <button type="button" role="tab" key={candidate.kind ?? index} aria-selected={candidate === tab}
-                onClick={() => { setTabIndex(index); setMessage(undefined); setLine(undefined); setSelectedId(undefined); setAcross(false); setOnlyId(''); }}>{candidate.label}</button>)}
+                onClick={() => { setTabIndex(index); setMessage(undefined); setLine(undefined); setJump(undefined); setSelectedId(undefined); setAcross(false); setOnlyId(''); }}>{candidate.label}</button>)}
         </div>}
         <section aria-label="Open items" className="layer-read-open">
             <h2>{open === 0 ? 'No open items' : `${open} open ${open === 1 ? 'item' : 'items'}${rules.length > 1 ? ` under ${rules.length} rules` : ''}`}</h2>
@@ -488,13 +507,27 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                         },
                         nodeBadges: shownBadges, markedRelationshipIds: marked?.marks.links, nesting: placed?.parentOf, openToDepth: acrossLevels || onlyIds ? allOpen : opened, exportNotes,
                         onExplore: explore, highlightIds: selected ? [selected.id] : undefined,
+                        // A tag counting one element of another layer opens it there; one counting several lists them.
+                        onBadge: onOpenElsewhere ? (elementId, badge) => {
+                            const targets = badge.targets ?? [];
+                            if (targets.length === 1) { onOpenElsewhere(targets[0]); return; }
+                            setLine(undefined); setJump({ from: elementId, label: badge.text, targets });
+                        } : undefined,
                         onDropOnto: editing && canWrite ? (elementId, targetId) => { if (targetId !== elementId) void place(elementId, targetId); } : undefined,
                     }}><DiagramCanvas key={canvasId} /></DiagramEmbedContext.Provider>
                 </Suspense>
             </div>
             <aside aria-label="Selected part" className="layer-read-panel">
                 {editing && message && <p role={message.error ? 'alert' : 'status'} className={message.error ? 'layer-read-error' : 'layer-read-notice'}>{message.text}</p>}
-                {!selected ? !line && <p className="layer-edit-hint">{editing
+                {jump && <section aria-label="Open in another layer" className="layer-edit-section">
+                    <header className="layer-read-panel-head"><h3>{model.elements[jump.from]?.name ?? systemName} · {jump.label}</h3>
+                        <button type="button" aria-label="Close" className="layer-read-selected-close" onClick={() => setJump(undefined)}>×</button></header>
+                    <ul>{jump.targets.flatMap(id => model.elements[id] ? [model.elements[id]] : []).map(element =>
+                        <li key={element.id}><button type="button" className="layer-edit-row" onClick={() => onOpenElsewhere?.(element.id)}>
+                            {element.name}<span className="layer-read-line-label">{ontologyLabel(model.registries, element.kind)}</span>
+                        </button></li>)}</ul>
+                </section>}
+                {!selected ? !line && !jump && <p className="layer-edit-hint">{editing
                     ? 'Select a box to name, move or delete it; drop a box onto another to move it there. Select a line to see its connections.'
                     : 'Select a box to see what it connects to.'}</p> : <>
                     <div className="layer-read-panel-head">

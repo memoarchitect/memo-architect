@@ -37,6 +37,7 @@ import { planOffThread } from '../../diagram/route-off-thread';
 import { buildCompositionTree, COMPOSITION_REL_TYPES, nestedTree } from './composition-tree';
 import { edgeAttachment, toModelType } from '@engine/browser';
 import * as elementColors from '../../lib/element-colors';
+import { flowPayloads } from '../../lib/flow-payload';
 import { typeLabel } from '../../lib/ontology-labels';
 
 /**
@@ -900,7 +901,14 @@ export interface InterconnectionOptions {
 /** What a box is marked with against a baseline: a status, not an element type, so it keeps its own colours. */
 export type ChangeMark = 'added' | 'changed' | 'affected' | 'holds';
 
-export interface DiagramBadge { text: string; title?: string; /** A mark against a baseline, drawn in that mark's colour (`CHANGE_MARKS`). */ tone?: ChangeMark }
+export interface DiagramBadge {
+    text: string;
+    title?: string;
+    /** A mark against a baseline, drawn in that mark's colour (`CHANGE_MARKS`). */
+    tone?: ChangeMark;
+    /** The elements the tag counts, by id: set, a page can open them where they are modelled. */
+    targets?: readonly string[];
+}
 
 /** The colour a change against a baseline is marked in, on lines. */
 export const CHANGE_COLOR = '#B45309';
@@ -2266,6 +2274,7 @@ export async function computeInterconnectionLayout(
         }
         return undefined;
     };
+    const payloads = flowPayloads(model);
     const edgeDrafts: EdgeDraft[] = connectors.flatMap((rel, i) => {
         const ownSource = portEls.has(rel.sourceId) ? portOwner.get(rel.sourceId)! : rel.sourceId;
         const ownTarget = portEls.has(rel.targetId) ? portOwner.get(rel.targetId)! : rel.targetId;
@@ -2379,6 +2388,7 @@ export async function computeInterconnectionLayout(
             }),
             data: {
                 flowCategory: flowKind,
+                payload: payloads.get(id),
                 /** The connectors this line stands for, so a click can list them. */
                 members: bundleMembers(rel),
                 sourceOffset: { x: sourcePoint.x - sourceAbs.x, y: sourcePoint.y - sourceAbs.y },

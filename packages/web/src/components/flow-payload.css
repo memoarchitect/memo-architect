@@ -1,0 +1,67 @@
+.flow-popover {
+    position: fixed;
+    z-index: 1000;
+    width: min(360px, calc(100vw - 16px));
+    box-sizing: border-box;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+}
+.flow-popover :is(.flow-packet, .flow-heading) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-right: 16px;
+}
+.flow-popover .flow-packet {
+    padding: 10px 16px;
+    font-size: 12px;
+    background: var(--flow-hover);
+    color: var(--flow-muted);
+}
+.flow-packet > span:last-child { flex-shrink: 0; }
+.flow-item + .flow-item { border-top: 1px solid var(--flow-line); }
+.flow-popover :is(.flow-heading, .flow-rules) button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: inherit;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    width: 100%;
+    cursor: pointer;
+}
+.flow-heading button {
+    padding: 9px 0 9px 12px;
+    font-weight: 600;
+    font-size: 14px;
+    flex: 1;
+}
+.flow-item .flow-heading:hover, .flow-rules button:hover { background: var(--flow-hover); }
+.flow-popover .flow-type {
+    color: var(--color-hero-to);
+    text-decoration: none;
+    font-size: 12px;
+}
+.flow-popover .flow-type:hover { text-decoration: underline; }
+.flow-heading .flow-type { max-width: 48%; text-align: right; }
+.flow-details { padding: 0 16px 10px; }
+.flow-details p { margin: 0 0 10px; color: var(--flow-secondary); }
+.flow-details .ui-segmented { width: 100%; }
+.flow-details .ui-segment { padding: 5px 6px; }
+.flow-message { margin: 10px 0 5px; color: var(--flow-muted); }
+.flow-message .flow-type { font-size: inherit; color: var(--flow-primary); font-weight: 600; }
+.flow-details table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.flow-details th, .flow-rules h4 { text-align: left; font-size: 12px; color: var(--flow-muted); font-weight: 500; }
+.flow-details th { padding: 1px 0 4px; }
+.flow-details th:first-child { width: 44%; }
+.flow-details td { font-size: 12px; font-family: ui-monospace, monospace; border-top: 1px solid var(--flow-line); padding: 3px 0; }
+.flow-details td + td { color: var(--flow-secondary); }
+.flow-rules h4 { margin: 12px 0 3px; }
+.flow-rules button { padding: 7px 0; font-size: inherit; line-height: inherit; }
+.flow-rules > div { border-top: 1px solid var(--flow-line); }
+.flow-rule-detail { margin: 0 0 8px 21px; font-size: 12px; color: var(--flow-muted); }
+.flow-rule-detail code { display: block; margin: 4px 0; color: var(--flow-primary); }

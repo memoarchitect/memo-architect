@@ -99,6 +99,29 @@ export function layerForest(model: MemoModelDTO, rootIds: readonly string[], kin
     return { elementIds: [...new Set(trees.flatMap(tree => tree.elementIds))], parts, depth: Math.max(...trees.map(tree => tree.depth)), parentOf };
 }
 
+/** One tree a system has on another layer, for opening it from the system's context: where C4 zooms in. */
+export interface LayerZoom {
+    layer: string;
+    /** The layer's label, and the tree's where the layer nests families apart (`Implementation · Software`). */
+    label: string;
+    /** What to select so the layer opens on this tree: the first box it draws (a root's definition, as drawn). */
+    elementId: string;
+    /** How many parts the tree holds below its roots. */
+    parts: number;
+}
+
+/**
+ * The trees a system has on the layers that nest, in method order, each with parts: what opening the system from
+ * its context leads to. A tree with nothing in it is left out, so every entry opens something to read.
+ */
+export function layerZooms(model: MemoModelDTO, layers: readonly (NestingLayer & { name: string })[], systemId: string): LayerZoom[] {
+    return layers.flatMap(layer => layerTrees(model, layer, systemId, layer.kinds).flatMap(tab => {
+        const below = tab.tree?.parts.filter(part => !tab.roots.includes(part.id) && part.id !== tab.tree?.frameId).length ?? 0;
+        if (!tab.tree || below === 0 || !tab.roots[0]) return [];
+        return [{ layer: layer.name, label: tab.kind ? `${layer.label} · ${tab.label}` : layer.label, elementId: tab.tree.parts[0].id, parts: below }];
+    }));
+}
+
 /** One tree of a layer's read view: the whole layer, or one family the layer nests apart. */
 export interface LayerTreeTab {
     /** The family this tree holds; none when the layer is one tree. */
@@ -307,10 +330,11 @@ export function crossLayerBadges(model: MemoModelDTO, partIds: Iterable<string>,
     const allocations = allocationTypes(model);
     const definitionOf = model.workspaceMembership?.definitionOf ?? {};
     const shownAs = (id: string) => parts.has(id) ? id : parts.has(definitionOf[id] ?? '') ? definitionOf[id] : undefined;
-    const groups = new Map<string, Map<string, Set<string>>>();
-    const count = (partId: string, label: string, counterpart: string) => {
+    // Each counterpart by name, with its id: the tag shows the names and opens the elements.
+    const groups = new Map<string, Map<string, Map<string, string>>>();
+    const count = (partId: string, label: string, counterpart: string, counterpartId: string) => {
         const byLabel = groups.get(partId) ?? groups.set(partId, new Map()).get(partId)!;
-        (byLabel.get(label) ?? byLabel.set(label, new Set()).get(label)!).add(counterpart);
+        (byLabel.get(label) ?? byLabel.set(label, new Map()).get(label)!).set(counterpart, counterpartId);
     };
     for (const relationship of model.relationships) {
         if (!allocations.has(toModelType(relationship.type))) continue;
@@ -318,11 +342,14 @@ export function crossLayerBadges(model: MemoModelDTO, partIds: Iterable<string>,
         if (!source || !target) continue;
         const sourcePart = shownAs(source.id), targetPart = shownAs(target.id);
         const through = ontologyLabel(model.registries, relationship.type);
-        if (targetPart && !member(source)) count(targetPart, typeLabel(model, source.kind), `${source.name} (${through})`);
-        if (sourcePart && !member(target)) count(sourcePart, through, target.name);
+        if (targetPart && !member(source)) count(targetPart, typeLabel(model, source.kind), `${source.name} (${through})`, source.id);
+        if (sourcePart && !member(target)) count(sourcePart, through, target.name, target.id);
     }
     return new Map([...groups].map(([partId, byLabel]) => [partId, [...byLabel].sort(([a], [b]) => a.localeCompare(b))
-        .map(([label, names]) => ({ text: `${label} ${names.size}`, title: [...names].sort().join(', ') }))]));
+        .map(([label, names]) => {
+            const sorted = [...names].sort(([a], [b]) => a.localeCompare(b));
+            return { text: `${label} ${names.size}`, title: sorted.map(([name]) => name).join(', '), targets: [...new Set(sorted.map(([, id]) => id))] };
+        })]));
 }
 
 /**

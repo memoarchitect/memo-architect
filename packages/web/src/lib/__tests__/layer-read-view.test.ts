@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO, ValidationResult } from '@engine/browser';
-import { addableKinds, changeMarks, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, partFilters, proposedConnections, roughConnections, shownOnly, crossLayerBadges, layerOpenItems, layerTree, layerTrees, placementForest, placementTarget, placementTree, type PlacementNode } from '../layer-read-view';
+import { addableKinds, changeMarks, connectionKindsBetween, connectionsAcrossLevels, innerParts, interfaceOptions, partFilters, proposedConnections, roughConnections, shownOnly, crossLayerBadges, layerOpenItems, layerTree, layerTrees, layerZooms, placementForest, placementTarget, placementTree, type PlacementNode } from '../layer-read-view';
 import { bundleMembers, connectorLabelText, foldedAtDepth, shownBoxOf, summarizeConnectors } from '../../views/templates/interconnection-view';
 
 const kinds = [
@@ -444,11 +444,11 @@ describe('cross-layer badges', () => {
         const tree = layerTree(linked, 'p::pump', ['LogicalComponent'])!;
         const badges = crossLayerBadges(linked, tree.parts.map(part => part.id), ['LogicalComponent']);
         expect(badges.get('p::PumpSystem::safety')).toEqual([
-            { text: 'Realized by 1', title: 'swSafety' },
-            { text: 'System function 1', title: 'fnSafe (Allocated to)' },
+            { text: 'Realized by 1', title: 'swSafety', targets: [sw.id] },
+            { text: 'System function 1', title: 'fnSafe (Allocated to)', targets: [fn.id] },
         ]);
         // The frame is the definition; the model allocates from the usage.
-        expect(badges.get('p::PumpSystem')).toEqual([{ text: 'Realized by 1', title: 'swSafety' }]);
+        expect(badges.get('p::PumpSystem')).toEqual([{ text: 'Realized by 1', title: 'swSafety', targets: [sw.id] }]);
         expect(badges.has('p::PumpSystem::delivery')).toBe(false);
     });
 });
@@ -469,6 +469,24 @@ describe('a layer nested per family', () => {
         // Walked within its family only: the firmware it owns is software's, and a part realizing nothing is no root.
         expect(hardware.tree!.parts.map(part => part.name)).toEqual(['device', 'motor']);
         expect(software).toMatchObject({ roots: [], tree: undefined });
+    });
+
+    it('lists the trees a system has on each nesting layer, leaving out the empty ones, for zooming in from its context', () => {
+        const base = model();
+        const add = (...items: MemoElement[]) => { for (const item of items) base.elements[item.id] = item; };
+        add(element('p::device', 'HardwareComponent'), element('p::device::motor', 'HardwareComponent', { owner: 'p::device' }));
+        base.relationships.push(...[composes('p::device', 'p::device::motor'),
+            { id: 'r:device', type: 'realizedBy', sourceId: 'p::pump', targetId: 'p::device' }] as unknown as MemoModelDTO['relationships']);
+        const zooms = layerZooms(base, [
+            { name: 'layerLogical', label: 'Logical', kinds: ['LogicalComponent'] },
+            { name: 'layerImplementation', label: 'Implementation', treeKinds: ['PhysicalElement', 'SoftwareElement'], kinds: ['PhysicalElement', 'SoftwareElement'] },
+        ], 'p::PumpSystem');
+        // Software realizes nothing here, so it is not offered; each entry opens on the first box its tree draws.
+        expect(zooms.map(zoom => [zoom.layer, zoom.label, zoom.elementId])).toEqual([
+            ['layerLogical', 'Logical', 'p::PumpSystem'],
+            ['layerImplementation', 'Implementation · Physical element', 'p::device'],
+        ]);
+        expect(zooms[1].parts).toBe(1);
     });
 
     it('is one tree, the system tree, when the layer nests no family apart', () => {

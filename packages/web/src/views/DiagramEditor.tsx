@@ -19,6 +19,7 @@ import { useDiagramDisplayModel } from '../diagram/display-scope';
 // another editor, another client, or the relationship writer.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { DataTrace } from '../components/DataTrace';
 import { FavoriteToggle } from '../components/FavoriteToggle';
 import { lazy, Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
@@ -638,6 +639,8 @@ export function DiagramEditor({ diagramId }: DiagramEditorProps) {
                         Return to diagram
                     </button>
                 )}
+                {mode === 'visual' && ['interconnection', 'actionflow'].includes(diagram.viewKind ?? '') &&
+                    <div className="absolute left-3"><DataTrace /></div>}
                 <span className="truncate" style={{ color: COLOR.primary, fontSize: FONT.md, fontWeight: 700 }}>
                     {diagram.name}
                 </span>
