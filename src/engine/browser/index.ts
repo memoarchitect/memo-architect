@@ -52,3 +52,4 @@ export { docxToBlob, buildDocxDocument, fitToPage, WORD_TEXT_WIDTH_PX } from '..
 export type {
     DhfDocument, DhfDocumentStyle, DhfBlock, DhfDocumentSection, DhfFrontmatter, DhfInline, DhfImage, DhfLogoImage, DhfCell, DhfRow,
 } from '../dhf/document-ir.js';
+export * from './diagram-creation.js';

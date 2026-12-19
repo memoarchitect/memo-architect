@@ -497,6 +497,13 @@ describe('computeActionFlowViewLayout: card sizing', () => {
         return style;
     };
 
+    it('wraps simple previews in a wide pane and stacks them in a narrow pane', async () => {
+        const wide = await computeActionFlowViewLayout(cards(), { previewWidth: 1100 });
+        const narrow = await computeActionFlowViewLayout(cards(), { previewWidth: 280 });
+        expect(sizeOf(wide.nodes, 'long').height).toBeGreaterThan(sizeOf(wide.nodes, 'short').height);
+        expect(sizeOf(narrow.nodes, 'long').width).toBeGreaterThan(sizeOf(narrow.nodes, 'short').width);
+    });
+
     it('gives every card one width when the flow reads left-to-right', async () => {
         const { nodes } = await computeActionFlowViewLayout(cards(), { direction: 'horizontal' });
         const short = sizeOf(nodes, 'short');

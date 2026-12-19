@@ -1,3 +1,4 @@
+import { DIAGRAM_TYPE_META } from '../../constants';
 // ─── LiveDiagramEmbed ────────────────────────────────────────────────────────
 //
 // A `{{diagram:ref}}` in a dashboard or document: the real canvas, read-only,
@@ -10,7 +11,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import type { MemoModelDTO } from '@engine/browser';
+import { DiagramActionSubject } from '../../diagram/display-scope';
+import type { DiagramDTO, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../../store/model-store';
 import { DiagramEmbedContext } from '../../diagram/diagram-embed-context';
 import { resolveDiagramRef } from '@engine/browser';
@@ -42,7 +44,8 @@ function useNearViewport<T extends Element>(): [React.RefObject<T>, boolean] {
     return [ref, near];
 }
 
-export function LiveDiagramEmbed({ diagramRef, model, options, showOpenButton = true }: {
+export function LiveDiagramEmbed({ diagramRef, model, options, preview, showOpenButton = !preview }: {
+    preview?: DiagramDTO;
     showOpenButton?: boolean;
     diagramRef: string;
     model: MemoModelDTO | null;
@@ -52,7 +55,7 @@ export function LiveDiagramEmbed({ diagramRef, model, options, showOpenButton = 
     const setActiveView = useModelStore(s => s.setActiveView);
     const [containerRef, near] = useNearViewport<HTMLDivElement>();
 
-    const diagram = resolveDiagramRef(model, diagramRef);
+    const diagram = preview ?? resolveDiagramRef(model, diagramRef);
     const height = embedHeight(options.height);
 
     if (!model) {
@@ -93,16 +96,16 @@ export function LiveDiagramEmbed({ diagramRef, model, options, showOpenButton = 
                             {diagram.name}
                         </div>
                         <div style={{ fontSize: '11px', color: '#6B7280' }}>
-                            {diagram.viewKind || diagram.diagramType}
+                            {DIAGRAM_TYPE_META[diagram.diagramType]?.fullName ?? diagram.diagramType}
                             <span style={{ marginLeft: 6, color: '#94A3B8' }}>· live · read-only</span>
                         </div>
                     </div>
-                    <button type="button" onClick={openDiagram} style={{
+                    {showOpenButton && <button type="button" onClick={openDiagram} style={{
                         padding: '5px 12px', borderRadius: '6px', border: '1px solid #D8E0E4', background: '#FFFFFF',
                         color: '#1B3A4B', fontSize: '11px', fontWeight: 600, cursor: 'pointer', flexShrink: 0,
                     }}>
                         Open diagram →
-                    </button>
+                    </button>}
                 </figcaption>
             )}
             <div ref={containerRef} style={{ height, display: 'flex', position: 'relative' }}>
@@ -118,8 +121,10 @@ export function LiveDiagramEmbed({ diagramRef, model, options, showOpenButton = 
                 )}
                 {near ? (
                     <Suspense fallback={<div className="memo-embed-note" style={{ margin: 'auto' }}>Loading diagram…</div>}>
-                        <DiagramEmbedContext.Provider value={{ diagramId: diagram.id, readOnly: true }}>
-                            <DiagramCanvas />
+                        <DiagramEmbedContext.Provider value={{ diagramId: diagram.id, readOnly: true, previewDiagram: preview }}>
+                            {preview?.viewKind === 'actionflow'
+                                ? <DiagramActionSubject.Provider value={preview.properties?.subjectElement ?? null}><DiagramCanvas /></DiagramActionSubject.Provider>
+                                : <DiagramCanvas />}
                         </DiagramEmbedContext.Provider>
                     </Suspense>
                 ) : null}

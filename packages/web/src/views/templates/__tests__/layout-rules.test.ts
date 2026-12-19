@@ -10,7 +10,7 @@ import {
     packHostColumns, packLayeredRight, arrangeSiblings,
     isHumanKind, isStakeholderKind, compassSide, parseContextSide,
     assertSiblingGutters, portInTitleBand,
-    contextCategory, straightSpokes, spokeLabelPoints, spokesCross,
+    contextCategory, straightSpokes, spokeLabelPoint, spokesCross,
 } from '../layout-rules';
 import { balancedGridColumns } from '../../layout';
 
@@ -172,9 +172,11 @@ describe('context straight spokes', () => {
         expectEqual(spokesCross(drafts[i], drafts[j]), false);
       }
     }
-    const labels = spokeLabelPoints(drafts, system);
-    const mid0 = labels.get('e0')!;
-    expect(mid0.x < (drafts[0].source.x + drafts[0].target.x) / 2 + 1).toBe(true);
+    expect(spokeLabelPoint(drafts[0].source, drafts[0].target, system).x).toBe(240);
+    const target = { x: 520, y: 260 };
+    expect(spokeLabelPoint({ x: 520, y: 100 }, target, system).y).toBe(150);
+    expect(spokeLabelPoint({ x: 520, y: 440 }, target, system).y).toBe(380);
+    expect(spokeLabelPoint({ x: 840, y: 260 }, target, system).x).toBe(740);
   });
 });
 

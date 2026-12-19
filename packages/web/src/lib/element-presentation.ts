@@ -62,6 +62,13 @@ export function stereotypeOf(model: MemoModelDTO, element: Pick<Element, 'kind'>
     return typeLabel(model, ontologyKindOf(model, model.registries, element.kind));
 }
 
+/** Keep a usage's own label, falling back to the declared type's label for a bare usage name. */
+export function usageDisplayName(model: MemoModelDTO, usage: Element): string {
+    if (usage.attributes?.label || usage.name !== usage.shortName) return usage.name;
+    const definitionId = usage.typedBy ?? model.workspaceMembership?.definitionOf?.[usage.id];
+    return (definitionId && model.elements[definitionId]?.attributes?.label) || usage.name;
+}
+
 /** An element's name, stereotype, declared type and colour. */
 export function presentElement(model: Model, element: Pick<Element, 'kind' | 'name'>): ElementPresentation {
     return {

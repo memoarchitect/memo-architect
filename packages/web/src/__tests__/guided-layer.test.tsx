@@ -171,7 +171,7 @@ describe('the guided layer workspace', () => {
         expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/method/layerWork?artifact=fn&workspace=SYS-1');
     });
 
-    it('switches between function BDDs, flow activity diagrams and the step table', async () => {
+    it('switches between functional trees, functional flows and the step table', async () => {
         prepareFunctionalWorkbench();
         const originalCreate = useModelStore.getState().createDiagram;
         const createDiagram = vi.fn(async ({ diagramType }: { diagramType: string }) => diagramType);
@@ -182,14 +182,14 @@ describe('the guided layer workspace', () => {
             expect(createDiagram).not.toHaveBeenCalled();
             await click('Create diagram');
             expect(createDiagram).toHaveBeenLastCalledWith(expect.objectContaining({
-                diagramType: 'bdd', elementIds: ['root', 'fn'],
+                diagramType: 'ftd', elementIds: ['root', 'fn'],
                 properties: { autoPopulate: 'false', layoutHint: 'tree', styleHint: 'expanded:root' },
             }));
             await click('Function flows');
             expect(buttons('Visual')[0].getAttribute('aria-pressed')).toBe('true');
             expect(createDiagram).toHaveBeenCalledTimes(1);
             await click('Create diagram');
-            expect(createDiagram).toHaveBeenLastCalledWith(expect.objectContaining({ diagramType: 'afd', elementIds: ['flow', 'step'] }));
+            expect(createDiagram).toHaveBeenLastCalledWith(expect.objectContaining({ diagramType: 'ffd', elementIds: ['flow', 'step'] }));
             await click('Table');
             await click('Run measurement');
             expect(container.querySelector('table')?.textContent).toContain('Compute signal');

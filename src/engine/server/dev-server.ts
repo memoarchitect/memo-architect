@@ -1,3 +1,4 @@
+import { diagramNotations, DiagramKind, contextRelationTypes } from '@memoarchitect/tools';
 import { elementPath } from '../serializer/element-reference.js';
 import { readElementDeclaration, writeElementDeclaration } from './element-source.js';
 import { isPreviewing, previewWrites, unifiedDiff } from './source-writes.js';
@@ -911,6 +912,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             ontology = ontologyViewFrom(built.kindRegistry, built.relationshipRegistry);
             if (built.kindRegistry && built.relationshipRegistry) {
                 registries = {
+                    diagramNotations: diagramNotations(built.kindRegistry),
                     kinds: built.kindRegistry.toDefinitionDTOs(),
                     relationships: built.relationshipRegistry.toDefinitionDTOs(),
                 };
@@ -1131,11 +1133,16 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const registries = serverRegistries();
         const writerOptions = await relationshipWriterOptions();
 
-        // The active view's profile only downgrades to a warning, so a
-        // relationship the view cannot draw is still created in the model.
+        // A context view restricts both the relation and the target boundary.
         const diagram = payload.diagramId
             ? currentDiagrams().find(d => d.id === payload.diagramId)
             : undefined;
+        if (diagram?.diagramKind === DiagramKind.Context) {
+            const types = contextRelationTypes(registries.relationships);
+            if (!types.has(payload.type.split('::').pop()!.toLowerCase())
+                || payload.targetId !== diagram.properties?.subjectElement || payload.sourceId === payload.targetId)
+                return reject('A context interaction must connect a participant to the system of interest using InteractsInContext.');
+        }
         const viewProfile = diagram
             ? {
                 diagramId: diagram.id,

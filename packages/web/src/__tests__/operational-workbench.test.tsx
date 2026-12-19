@@ -1,3 +1,4 @@
+import { DiagramKind } from '@engine/browser';
 // @vitest-environment jsdom
 import { StrictMode, useContext } from 'react';
 import { act } from 'react-dom/test-utils';
@@ -49,7 +50,7 @@ const model = (): MemoModelDTO => ({ elements: {
 }, relationships: [edge('clinicalGoal', 'realizesUseCase', 'clinicalWork', 'clinical'), edge('systemGoal', 'realizesUseCase', 'systemWork', 'system'), edge('subject', 'hasSubject', 'system', 'host'), edge('clinicalSubject', 'hasSubject', 'clinical', 'team'),
     edge('includes', 'includesStep', 'system', 'foreign'), edge('baseline', 'realizes', 'system', 'clinical'), edge('refineStep', 'realizes', 'systemStep', 'clinicalStep'), edge('flowRealization', 'realizes', 'flow', 'systemStep'), edge('functionPerformance', 'performs', 'systemStep', 'fn'),
     edge('root', 'functionalRoot', 'host', 'functionRoot'), edge('functionChild', 'composes', 'functionRoot', 'fn'), edge('flowChild', 'composes', 'functionRoot', 'flow'), edge('stepChild', 'composes', 'flow', 'flowStep'), edge('subset', 'subsets', 'flowStep', 'fn'), edge('ordering', 'succession', 'systemStep', 'report'),
-], diagrams: [{ id: 'scenarioView', name: 'Monitoring scenario', diagramType: 'afd', viewKind: 'actionflow', elementIds: ['systemPath', 'systemStep', 'report', 'systemWork', 'system', 'team'], auto: false }],
+], diagrams: [{ id: 'scenarioView', name: 'Monitoring scenario', diagramType: 'ofd', viewKind: 'actionflow', elementIds: ['systemPath', 'systemStep', 'report', 'systemWork', 'system', 'team'], auto: false }],
     registries: { kinds: ['UseCase', 'ClinicalUseCase', 'OperationalUseCase', 'Workflow', 'ClinicalWorkflow', 'OperationalWorkflow', 'OperativeScenario', 'OperativeAction', 'OperationalEntity', 'System', 'MemoFunction', 'SystemFunction', 'FunctionalFlow'].map(name => ({ name, ...(name.endsWith('UseCase') && name !== 'UseCase' ? { superType: 'UseCase' } : name.endsWith('Workflow') && name !== 'Workflow' ? { superType: 'Workflow' } : name === 'SystemFunction' ? { superType: 'MemoFunction' } : {}) })), relationships: [] },
     workspaceMembership: { workspaces: [{ root: 'host', name: 'Host', scope: 'system' }, { root: 'other', name: 'Other', scope: 'system' }], membership: Object.fromEntries(['host', 'system', 'systemWork', 'systemPath', 'systemStep', 'report', 'functionRoot', 'fn', 'flow', 'flowStep'].map(id => [id, ['host']]).concat([['other', ['other']], ['foreign', ['other']]])), shared: [], unassigned: ['team', 'clinical', 'clinicalWork', 'clinicalPath', 'clinicalStep'], definitionOf: {}, missingSystem: false }, errors: [], revision: 1,
 } as unknown as MemoModelDTO);
@@ -92,7 +93,7 @@ describe('guided operational work', () => {
             act(() => { select.value = 'other'; select.dispatchEvent(new Event('change', { bubbles: true })); });
             await click('Add link');
             expect(createRelationship).toHaveBeenCalledWith({
-                type: 'interactsInContext', direction: 'incoming', sourceId: 'other', targetId: 'hostUsage',
+                type: 'interactsInContext', contextSide: 'externalSystem', direction: 'incoming', sourceId: 'other', targetId: 'hostUsage',
             });
             await click('Table');
             await click('Remove');
@@ -266,7 +267,7 @@ describe('guided operational work', () => {
                 elements: { ...before.elements, hostUsage: { ...before.elements.host, id: 'hostUsage' }, useSetting: { ...before.elements.team, id: 'useSetting', kind: 'UseContext', name: 'Shared care setting', attributes: { careSetting: 'Outpatient clinic' } } },
                 relationships: [...before.relationships.map(relationship => relationship.id === 'subject' ? { ...relationship, targetId: 'hostUsage' } : relationship), edge('context-team', 'interactsInContext', 'team', 'hostUsage'), edge('context-setting', 'appliesInContext', 'useSetting', 'hostUsage')],
                 workspaceMembership: { ...before.workspaceMembership!, definitionOf: { hostUsage: 'host' } },
-                diagrams: [...before.diagrams!, { id: 'boundary', name: 'Existing boundary', diagramType: 'context',
+                diagrams: [...before.diagrams!, { id: 'boundary', name: 'Existing boundary', diagramType: 'context', diagramKind: DiagramKind.Context,
                     viewKind: 'general', elementIds: ['hostUsage'], auto: false } as never] } });
         await render(true);
         expect(container.querySelector('[aria-label="Boundary overview"]')?.textContent).toContain('Care team');

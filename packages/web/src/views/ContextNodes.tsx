@@ -6,7 +6,7 @@ import { PersonGlyph } from './PersonGlyph';
 interface ContextNodeData extends Record<string, unknown> {
     label: string;
     kind?: string;
-    category?: 'person' | 'system' | 'environment';
+    category?: 'person' | 'system' | 'environment' | 'constraint';
     minWidth?: number;
     minHeight?: number;
 }
@@ -66,7 +66,7 @@ export const ContextExternalNode = memo(function ContextExternalNode({ id, data,
         ? { border: '#7C3AED', fill: '#F5F3FF', text: '#4C1D95', tag: 'ENVIRONMENT' }
         : d.category === 'person'
             ? { border: '#2563EB', fill: '#EFF6FF', text: '#1E3A8A', tag: 'ACTOR' }
-            : { border: '#64748B', fill: '#F8FAFC', text: '#334155', tag: 'EXTERNAL SYSTEM' };
+            : { border: '#64748B', fill: '#F8FAFC', text: '#334155', tag: d.category === 'constraint' ? 'CONSTRAINT' : 'EXTERNAL SYSTEM' };
     return <div className={`memo-context-external-node memo-context-external-node--${d.category ?? 'system'}`} style={{
         width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3,
         padding: '10px 14px', textAlign: 'center', border: `1.5px solid var(--context-participant-border, ${palette.border})`, borderRadius: 10,
@@ -103,6 +103,6 @@ export const ContextBoundaryNode = memo(function ContextBoundaryNode({ id, data,
             lineStyle={{ borderWidth: 1 }}
             handleStyle={{ width: 10, height: 10, borderRadius: 2 }}
         />
-        {d.label}
+        <span style={{ display: 'block', marginLeft: '54%', whiteSpace: 'nowrap' }}>{d.label}</span>
     </div>;
 });

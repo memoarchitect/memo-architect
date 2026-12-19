@@ -180,6 +180,8 @@ export interface DiagramToolbarContext {
     setActionFlowMode: (mode: 'flow' | 'table') => void;
 
     // ── General ──────────────────────────────────────────────────────────────
+    isOutline?: boolean;
+    readOnly?: boolean;
     allowedGeneralModes: readonly GeneralViewMode[];
     generalMode: GeneralViewMode;
     setGeneralMode: Dispatch<SetStateAction<GeneralViewMode>>;
@@ -928,17 +930,19 @@ export class GeneralToolbar extends BaseDiagramToolbar {
                         {levels.length > 1 && (
                             <div style={{ gridColumn: '1 / -1' }}>
                                 <ToolbarSelect ariaLabel="Level" value={ctx.outlineLevel ? String(ctx.outlineLevel) : 'custom'}
-                                    title="Show the outline down to this level (Level 1 is the root only)"
+                                    title={ctx.isOutline ? 'Levels below the root' : 'Show the outline down to this level (Level 1 is the root only)'}
                                     options={[
                                         ...(ctx.outlineLevel ? [] : [{ value: 'custom', label: 'Custom' }]),
-                                        ...levels.map(level => ({ value: String(level), label: `Level ${level}` })),
+                                        ...levels.map(level => ({ value: String(level), label: ctx.isOutline
+                                            ? level === 1 ? 'Root only' : `Level ${level - 1}`
+                                            : `Level ${level}` })),
                                     ]}
                                     onChange={value => { if (value !== 'custom') ctx.setOutlineLevel(Number(value)); }} />
                             </div>
                         )}
                     </>
                 )}
-                {ctx.generalMode === 'tree' && (
+                {!ctx.readOnly && ctx.generalMode === 'tree' && (
                     <IconButton icon={<Icon.arrange />} label="Reset layout" onClick={ctx.resetLayout}
                         title="Re-lay the tree out from scratch" ariaLabel="Reset layout" />
                 )}

@@ -1,11 +1,12 @@
+import { DiagramKind } from '@engine/browser';
 import { describe, expect, it } from 'vitest';
 import { resolveDiagramProfile } from '../diagram-profile';
 
 describe('resolveDiagramProfile', () => {
-    it('a legacy ucd/context diagramType wins ahead of viewKind', () => {
+    it('resolves use cases and typed context diagrams', () => {
         expect(resolveDiagramProfile({ diagramType: 'ucd', viewKind: 'interconnection', generalMode: 'graph' }))
             .toBe('usecase');
-        expect(resolveDiagramProfile({ diagramType: 'context', viewKind: 'general', generalMode: 'tree' }))
+        expect(resolveDiagramProfile({ diagramType: 'context', diagramKind: DiagramKind.Context, viewKind: 'general', generalMode: 'tree' }))
             .toBe('context');
     });
 
@@ -26,4 +27,18 @@ describe('resolveDiagramProfile', () => {
         expect(resolveDiagramProfile({ viewKind: 'grid', generalMode: 'graph' })).toBe('standard');
         expect(resolveDiagramProfile({ viewKind: undefined, generalMode: 'graph' })).toBe('standard');
     });
+});
+
+it('selects all seven drawing families and rejects a context route on an untyped graph', () => {
+    const input = { diagramType: 'context', viewKind: 'general', generalMode: 'graph' } as const;
+    expect(resolveDiagramProfile(input)).toBe('standard');
+    const profiles: Record<DiagramKind, string> = {
+        [DiagramKind.General]: 'standard', [DiagramKind.Context]: 'context',
+        [DiagramKind.Sequence]: 'sequence', [DiagramKind.StateMachine]: 'statetransition',
+        [DiagramKind.Tree]: 'general', [DiagramKind.Activity]: 'actionflow',
+        [DiagramKind.InternalBlock]: 'interconnection',
+    };
+    for (const diagramKind of Object.values(DiagramKind)) {
+        expect(resolveDiagramProfile({ ...input, diagramKind })).toBe(profiles[diagramKind]);
+    }
 });

@@ -1,3 +1,4 @@
+import { ContextSide, contextRelationTypes } from '@engine/browser';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { NewElementForm } from './NewElementForm';
@@ -49,7 +50,8 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
         : [system];
     const scopeIds = new Set([system.id, ...targets.map(item => item.id)]);
     const relations = model.relationships.filter(edge => scopeIds.has(edge.targetId) && model.elements[edge.sourceId]);
-    const interactions = relations.filter(edge => edge.type.toLowerCase() === 'interactsincontext');
+    const types = contextRelationTypes(model.registries?.relationships);
+    const interactions = relations.filter(edge => types.has(edge.type.split('::').pop()!.toLowerCase()));
     const settings = relations.filter(edge => edge.type.toLowerCase() === 'appliesincontext');
     const systemIds = new Set(['System', 'SystemOfSystems'].flatMap(kind => operationalCatalog(model, kind).map(element => element.id)));
     const forSetting = (id: string) => model.relationships.filter(edge => edge.sourceId === id
@@ -99,6 +101,7 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
             ? { type: 'situatedIn', direction: 'outgoing', sourceId: picker.settingId, targetId: id }
             : targets.some(target => target.id === boundaryId)
                 ? { type: picker.category === 'setting' ? 'appliesInContext' : 'interactsInContext',
+                    ...(picker.category === 'setting' ? {} : { contextSide: picker.category === 'system' ? ContextSide.ExternalSystem : ContextSide.Actor }),
                     direction: 'incoming', sourceId: id, targetId: boundaryId }
                 : undefined;
         if (!request) return;

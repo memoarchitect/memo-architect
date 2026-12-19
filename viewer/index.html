@@ -678,14 +678,14 @@ function viewsPage(){
  <div class="sec"><h2>By layer</h2><div class="cards">${presentLayers().map(([k,n])=>`<button class="card" data-go="layer-${esc(k)}">${ic(layerInfo(k).i)}<div><b>${esc(layerInfo(k).t)}</b><span>${esc(layerInfo(k).s)} · ${n}</span></div></button>`).join('')}
   ${hazards().length?`<button class="card" data-go="risks">${ic('shield')}<div><b>Risk chains</b><span>From cause to harm, with the controls</span></div></button>`:''}
   ${reqs().length?`<button class="card" data-go="checks">${ic('check')}<div><b>Verification coverage</b><span>Which requirements have a check</span></div></button>`:''}</div></div>
- ${D.views.length?`<div class="sec"><h2>The model's views</h2>${Object.entries(by).map(([p,a])=>`<h3 style="margin:18px 0 10px">${esc(human(vp.get(p)?.name||p||'Other views').replace(/ viewpoint$/i,''))}</h3><div class="list">${a.map(([v,i])=>`<button class="li" data-go="view-${i}">${ic('grid')}<div class="t"><b>${esc(human(v.name))}</b><span>${esc(v.description||human(v.kind)+' view')} · ${plural(v.elements.length,'element')}</span></div>${ic('chev')}</button>`).join('')}</div>`).join('')}</div>`:'<p class="note sec">This model defines no views of its own.</p>'}`;
+ ${D.views.length?`<div class="sec"><h2>The model's views</h2>${Object.entries(by).map(([p,a])=>`<h3 style="margin:18px 0 10px">${esc(human(vp.get(p)?.name||p||'Other views').replace(/ viewpoint$/i,''))}</h3><div class="list">${a.map(([v,i])=>`<button class="li" data-go="view-${i}">${ic('grid')}<div class="t"><b>${esc(human(v.name))}</b><span>${esc(v.description||human(v.diagramKind||v.kind)+' view')} · ${plural(v.elements.length,'element')}</span></div>${ic('chev')}</button>`).join('')}</div>`).join('')}</div>`:'<p class="note sec">This model defines no views of its own.</p>'}`;
 }
 
 function view(i){
  const v=D.views[i];if(!v)return viewsPage();
  const els=v.elements.map(id=>byId.get(id)).filter(Boolean),by={};
  for(const e of els)(by[e.kind]=by[e.kind]||[]).push(e);
- return `<div class="crumbs"><button data-go="views">Viewpoints</button>›<span>${esc(human(v.name))}</span></div><div class="eyebrow">${esc(human(v.kind))} view</div><h1>${esc(human(v.name))}</h1>${v.description?`<p class="lede">${esc(v.description)}</p>`:''}
+ return `<div class="crumbs"><button data-go="views">Viewpoints</button>›<span>${esc(human(v.name))}</span></div><div class="eyebrow">${esc(human(v.diagramKind||v.kind))} view</div><h1>${esc(human(v.name))}</h1>${v.description?`<p class="lede">${esc(v.description)}</p>`:''}
  ${v.diagram?viewFigure(v):v.doc?`<p>${esc(dot(v.doc))}</p>`:''}
  ${Object.entries(by).map(([k,a])=>`<div class="sec"><h2>${esc(human(k))} <span class="note">${a.length}</span></h2><div class="chips">${a.map(chip).join('')}</div></div>`).join('')||'<p class="note sec">This view selects no elements.</p>'}`;
 }
@@ -772,13 +772,21 @@ function trees(pool,take){
   return S(r.name,[r,...all],r.text||`${plural(c.length,'part')}: ${names(c.slice(0,6))}${c.length>6?' and more':''}.`)});
 }
 // a context diagram: who and what is outside the boundary, and what is inside it
-function contextDiagram(t,people,things){
- const box=(a,cls)=>a.map(e=>`<a class="xl ${cls}" href="#${href(e)}">${esc(e.name)}</a>`).join('');
- const l1=kids.get(t.id)||[];
- return `<div class="ctx c${1+!!people.length+!!things.length}" role="img" aria-label="Context diagram of ${esc(t.name)}">
-  ${people.length?`<div class="ctxcol"><span class="ctxh">Users</span>${box(people,'ctxp')}</div>`:''}
-  <div class="ctxsys"><span class="ctxh">System boundary</span><a class="xl ctxt" href="#${href(t)}">${esc(t.name)}</a>${l1.length?`<div class="ctxin">${box(l1,'ctxs')}</div>`:''}</div>
-  ${things.length?`<div class="ctxcol"><span class="ctxh">Around it</span>${box(things,'ctxe')}</div>`:''}</div>`;
+function contextDiagram(g){
+ const t=byId.get(g.subject);if(!t)return '';
+ const group=(side,title,cls)=>{
+  const rows=g.interactions.filter(r=>r.side===side&&byId.has(r.participant));
+  if(!rows.length)return '';
+  return `<div class="ctxcol"><span class="ctxh">${title}</span>${rows.map(r=>{
+   const e=byId.get(r.participant);
+   return `<a class="xl ${cls}" href="#${href(e)}">${esc(e.name)}${r.label?`<br><small>${esc(r.label)}</small>`:''}</a>`;
+  }).join('')}</div>`;
+ };
+ const left=group('actor','Users','ctxp');
+ const right=group('externalSystem','External systems','ctxe')+group('environment','Environment','ctxe')+group('constraint','Constraints','ctxe');
+ return `<div class="ctx c${1+!!left+!!right}" aria-label="Context diagram of ${esc(t.name)}">
+  ${left}<div class="ctxsys"><span class="ctxh">System boundary</span><a class="xl ctxt" href="#${href(t)}">${esc(t.name)}</a></div>
+  ${right?`<div class="ctxcol">${right}</div>`:''}</div>`;
 }
 const CHAPTERS=[
  {id:'context',title:'System context',q:'What the system is, who uses it, where, and what lies outside its boundary',icon:'target',
@@ -788,7 +796,7 @@ const CHAPTERS=[
    const lead=[t&&`${t.name}${t.text&&t.text!==t.name?` — ${t.text.replace(/\.$/,'').replace(/^./,c=>c.toLowerCase())}`:''}.`,
     iu[0]&&`It is intended for ${(iu[0].attrs.indication||iu[0].text||iu[0].name).replace(/\.$/,'').replace(/^./,c=>c.toLowerCase())}.`,us.length&&`It is used by ${names(us)}.`].filter(Boolean).join(' ');
    return {lead,sections:[
-    t&&S('System boundary',[],bd||`What is inside ${t.name}, and who and what is outside it.`,()=>`${contextDiagram(t,us,[...env,...ext])}
+    t&&S('System boundary',[],bd||`What is inside ${t.name}, and who and what is outside it.`,()=>`
      ${bd?'':t.text?`<p>${esc(dot(t.text))}</p>`:''}${(kids.get(t.id)||[]).length?`<p>Inside the boundary: ${links(kids.get(t.id))}.</p>`:''}${us.length||ext.length?`<p>Outside it: ${links([...us,...ext])}.</p>`:''}
      <p class="note">The parts inside are described in the Logical architecture chapter.</p>`,[t]),
     iu.length&&S('Intended use',iu),
@@ -826,7 +834,7 @@ const CHAPTERS=[
    const others=take(pool.filter(e=>!e.owner&&isSys(e)&&e!==t));others.forEach(o=>take(kids.get(o.id)||[]));
    const items=take(byKindIn(pool,'InterfaceItem'));
    return {lead:t?`${t.name} is made of ${plural(l1.length,'subsystem')}: ${names(l1)}.${it.length?` ${plural(it.length,'interface')} connect them.`:''}`:'',sections:[...secs,
-    it.length&&S('Interfaces',[],`${plural(it.length,'interface')}, read from sender to receiver.`,()=>`<table class="tbl"><thead><tr><th>Interface</th><th>From</th><th>To</th></tr></thead><tbody>${it.map(r=>`<tr><td>${esc(human(r.name||'')||human(r.kind))}</td><td>${link(byId.get(r.source))}</td><td>${link(byId.get(r.target))}</td></tr>`).join('')}</tbody></table>`),
+    it.length&&S('Interfaces',[],`${plural(it.length,'connection')}.`,()=>`<table class="tbl"><thead><tr><th>Connection</th><th>From</th><th>To</th></tr></thead><tbody>${it.map(r=>`<tr><td>${esc(human(r.name||'')||human(r.kind))}</td><td>${link(byId.get(r.source))}</td><td>${link(byId.get(r.target))}</td></tr>`).join('')}</tbody></table>`),
     items.length&&S('Data and signals exchanged',items,'What flows across the interfaces.'),
     ind.length&&S('Independence',[],'Parts declared independent of each other, so one failure cannot take out both.',()=>`<ul>${ind.map(r=>`<li>${link(byId.get(r.source))} is independent of ${link(byId.get(r.target))}.</li>`).join('')}</ul>`),
     ...others.map(o=>S(o.name,[o],o.text||''))]}}},
@@ -892,13 +900,16 @@ function diagramSvg(g){
  const mid=pts=>{let best=null,bl=-1;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=Math.hypot(b.x-a.x,b.y-a.y);if(l>bl){bl=l;best={x:(a.x+b.x)/2,y:(a.y+b.y)/2}}}return best};
  const edge=e=>{if(e.points.length<2)return '';const m=e.label&&mid(e.points);
   return `<g><title>${esc(human(e.kind))}${e.label?': '+esc(e.label):''}</title><polyline points="${e.points.map(p=>p.x+','+p.y).join(' ')}" fill="none" style="stroke:var(--mute)" stroke-width="1.4"${e.dashed?' stroke-dasharray="6 4"':''} marker-end="url(#dgah)"/></g>`};
- const elabel=e=>{const m=e.label&&e.points.length>1&&mid(e.points);return m?`<text x="${m.x}" y="${m.y-5}" text-anchor="middle" font-size="11" style="fill:var(--ink);stroke:var(--bg);stroke-width:4px;paint-order:stroke"><title>${esc(e.label)}</title>${esc(cut(e.label,48))}</text>`:''};
+ const elabel=e=>{const m=e.label&&e.points.length>1&&mid(e.points);
+  if(m&&!g.authored&&g.nodes.some(n=>!n.frame&&m.y>n.y&&m.y-17<n.y+n.h&&m.x+e.label.length*3>n.x&&m.x-e.label.length*3<n.x+n.w))return '';
+  return m?`<text x="${m.x}" y="${m.y-5}" text-anchor="middle" font-size="11" style="fill:var(--ink);stroke:var(--bg);stroke-width:4px;paint-order:stroke"><title>${esc(e.label)}</title>${esc(cut(e.label,48))}</text>`:''};
  const port=p=>`<rect x="${p.x-6}" y="${p.y-6}" width="12" height="12" rx="2" style="fill:var(--card);stroke:var(--ink)" stroke-width="1.2"><title>${esc(p.label)}</title></rect>`;
  const note=n=>`<g><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="4" style="fill:var(--ambSoft);stroke:var(--amb)"/>${wrapText(n.text,Math.floor(n.w/7)).map((l,i)=>`<text x="${n.x+8}" y="${n.y+18+i*15}" font-size="12" style="fill:var(--ink)">${esc(l)}</text>`).join('')}</g>`;
  return `<svg viewBox="0 0 ${g.width} ${g.height}" width="${g.width}" height="${g.height}" style="max-width:${g.width}px" role="img"><defs><marker id="dgah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--mute)"/></marker></defs>${g.nodes.filter(n=>n.frame).map(box).join('')}${g.edges.map(edge).join('')}${g.nodes.filter(n=>!n.frame).map(box).join('')}${g.ports.map(port).join('')}${g.edges.map(elabel).join('')}${(g.notes||[]).map(note).join('')}</svg>`;
 }
 function viewFigure(v,no){const g=v.diagram;if(!g)return '';
- return `<figure class="dg" aria-label="${esc(human(v.name))}"><div class="dgbar"><b>${esc(human(v.name))}</b><span>${esc(human(v.kind))} view</span><button data-dgmax aria-label="Maximize ${esc(human(v.name))}" title="Maximize (pan and zoom)">⤢ Maximize</button></div><div class="dgscroll">${diagramSvg(g)}</div>
+ if(v.diagramKind==='context')return contextDiagram(g);
+ return `<figure class="dg" aria-label="${esc(human(v.name))}"><div class="dgbar"><b>${esc(human(v.name))}</b><span>${esc(human(v.diagramKind||v.kind))} view</span><button data-dgmax aria-label="Maximize ${esc(human(v.name))}" title="Maximize (pan and zoom)">⤢ Maximize</button></div><div class="dgscroll">${diagramSvg(g)}</div>
  <figcaption>${no?`<b>Figure ${esc(no)}.</b> `:''}${esc(v.description?dot(v.description):human(v.name))}<span class="note">${g.authored?'Drawn from the layout saved in the view.':'Arranged by the viewer: the model saves no layout for this view.'}${g.untraced?.length?` Not drawn, with no connector of these kinds: ${links(g.untraced.map(id=>byId.get(id)).filter(Boolean))}.`:''} Select a box to read about it.</span></figcaption></figure>
  ${v.doc?`<p class="dgdoc">${esc(dot(v.doc))}</p>`:''}`}
 
@@ -909,10 +920,15 @@ function viewSection0(v){
  const set=new Set(v.elements),all=v.elements.map(id=>byId.get(id)).filter(Boolean);if(!all.length)return null;
  const inside=e=>{let p=byId.get(e.owner);while(p){if(set.has(p.id)||STEPOF.test(p.kind))return true;p=byId.get(p.owner)}return false};
  const rootsV=all.filter(e=>!inside(e)),pk=v.presentation||'',lead=v.description||'',title=human(v.name);
- if(pk==='blockDiagram'&&all.some(e=>/^(UseContext|OperationalEntity)$/.test(e.kind))&&all.every(e=>/^(User|UseContext|OperationalEntity)$/.test(e.kind))&&top()){const t=top(),us=all.filter(e=>e.kind==='User'),ot=all.filter(e=>e.kind!=='User');
-  return Object.assign(S(title,[],lead,()=>`${v.diagram?.authored?'':contextDiagram(t,us,ot)}${t.text?`<p>${esc(dot(t.text))}</p>`:''}${(kids.get(t.id)||[]).length?`<p>Inside the boundary: ${links(kids.get(t.id))}.</p>`:''}${all.length?`<p>Outside it: ${links(all)}.</p>`:''}`,[t]),{ctx:true})}
- if(v.kind==='interconnection'||pk==='internalDiagram'){const ids=new Set(all.map(e=>e.id));let it=interfaces().filter(r=>ids.has(r.source)||ids.has(r.target));if(!it.length)return null;
-  return S(title,[],lead||`${plural(it.length,'interface')}, read from sender to receiver.`,()=>`<table class="tbl"><thead><tr><th>Interface</th><th>From</th><th>To</th></tr></thead><tbody>${it.map(r=>`<tr><td>${esc(human(r.name||'')||human(r.kind))}</td><td>${link(byId.get(r.source))}</td><td>${link(byId.get(r.target))}</td></tr>`).join('')}</tbody></table>`)}
+ if(v.diagramKind==='context')return S(title,[],lead,()=>'',all);
+ const selected=new Set((v.relationshipTypes||[]).map(k=>k.toLowerCase()));
+ const within=r=>set.has(r.source)&&set.has(r.target)&&(!selected.size||selected.has(r.kind.toLowerCase()));
+ if(v.diagramType==='alloc'||v.diagramType==='trace'){
+  const rows=D.relationships.filter(within);
+  return S(title,[],lead,()=>`<table class="tbl"><thead><tr><th>From</th><th>Relationship</th><th>To</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${link(byId.get(r.source))}</td><td>${esc(human(r.kind))}</td><td>${link(byId.get(r.target))}</td></tr>`).join('')}</tbody></table>`,all);
+ }
+ if(v.kind==='interconnection'||pk==='internalDiagram'){const it=D.relationships.filter(r=>within(r)&&!/^composes$/i.test(r.kind)&&(selected.size||CONNECT.test(r.kind)||/^(flow|independentOf)$/i.test(r.kind)));if(!it.length)return null;
+  return S(title,[],lead||`${plural(it.length,'connection')}.`,()=>`<table class="tbl"><thead><tr><th>Connection</th><th>From</th><th>To</th></tr></thead><tbody>${it.map(r=>`<tr><td>${esc(human(r.name||'')||human(r.kind))}</td><td>${link(byId.get(r.source))}</td><td>${link(byId.get(r.target))}</td></tr>`).join('')}</tbody></table>`)}
  if(pk==='traceMatrix'){const by={};for(const r of all)(by[r.kind]=by[r.kind]||[]).push(r);const miss=all.filter(r=>!checkedReq(r));
   return S(title,[],lead,()=>`${Object.entries(by).map(([k,a])=>{const n=a.filter(checkedReq).length;return `<div class="bar"><b>${esc(kindTitle(k))}</b><div class="track"><i style="width:${n/a.length*100}%;background:var(--grn)"></i></div><span>${n}/${a.length}</span></div>`}).join('')}
    ${miss.length?`<h2 id="miss">Not yet checked</h2><table class="tbl"><thead><tr><th>ID</th><th>Item</th></tr></thead><tbody>${miss.map(e=>`<tr><td><span class="ref">${esc(e.ref)}</span></td><td>${link(e)}</td></tr>`).join('')}</tbody></table>`:'<p>Every item here has a check.</p>'}`)}
@@ -937,7 +953,7 @@ function modelBook(){
  // An element belongs to the first written page that describes it; a drawing
  // claims only what no written page does, so a trace diagram never takes over
  // the components it points at.
- const drawing=s=>!!s.view?.diagram&&s.view.presentation==='blockDiagram'&&uniq(s.els.map(e=>e.kind)).length>1;
+ const drawing=s=>!!s.view?.diagram&&s.view.kind==='general'&&uniq(s.els.map(e=>e.kind)).length>1;
  for(const pass of [false,true])for(const ch of BOOK)ch.sections.forEach((s,i)=>{if(drawing(s)!==pass)return;
   const walk=e=>{if(!WHERE.has(e.id))WHERE.set(e.id,[ch,i]);(kids.get(e.id)||[]).forEach(walk)};s.els.forEach(walk);s.refs.forEach(e=>{if(!WHERE.has(e.id))WHERE.set(e.id,[ch,i])})});
  return BOOK.length>0;
@@ -963,7 +979,7 @@ function buildBook(){
  const vpn=new Map((D.viewpoints||[]).map(p=>[p.id,p.name||p.id]));
  for(const v of D.views||[]){if(!v.diagram)continue;
   const words=`${vpn.get(v.viewpoint)||v.viewpoint||''} ${v.name}`;
-  const want=v.kind==='statetransition'?'functional':(VIEWCH.find(([re])=>re.test(words))||[])[1];
+  const want=v.diagramKind==='context'?'context':v.kind==='statetransition'?'functional':(VIEWCH.find(([re])=>re.test(words))||[])[1];
   const n=new Map();
   for(const id of v.elements){const w=WHERE.get(id);if(w&&(!want||w[0].id===want||!chOf(want))){const k=w[0].id+'|'+w[1];n.set(k,(n.get(k)||0)+1)}}
   let best=[...n].sort((a,b)=>b[1]-a[1])[0]?.[0];
@@ -1095,7 +1111,7 @@ function chapterIndex(c){
  <h2 id="pages">In this chapter</h2><div class="pagelist">${c.sections.map((s,i)=>`<a href="#${chGo(c,i)}"><span class="secno">${c.n}.${i+1}</span><div><b>${esc(s.title)}</b><span>${esc(cut(s.lead||sectionSummary(s)||'',150))}</span></div>${s.els.length?`<span class="note">${s.els.length}</span>`:''}</a>`).join('')}</div>`);
 }
 function sectionPage(c,i){const s=c.sections[i];if(!s)return chapterIndex(c);
- const figs=[...(s.view?.diagram&&!(s.ctx&&!s.view.diagram.authored)?[s.view]:[]),...(s.views||[])];
+ const figs=[...(s.view?.diagram?[s.view]:[]),...(s.views||[])];
  return docWrap(chGo(c,i),docCrumb(c),`<div class="eyebrow">${c.n}.${i+1}</div><h1>${esc(s.title)}</h1>${s.lead?`<p class="lede">${esc(dot(s.lead))}</p>`:''}${figs.map((v,k)=>viewFigure(v,`${c.n}.${i+1}${figs.length>1?'.'+(k+1):''}`)).join('')}${!s.view?.diagram&&s.view?.doc?`<p>${esc(dot(s.view.doc))}</p>`:''}${(()=>{const t=sectionSummary(s);return t?`<p>${esc(t)}</p>`:''})()}${sectionBody(c,s)}`)}
 
 // "On this page": the page's headings, highlighted as you read

@@ -1,9 +1,11 @@
+import { DiagramKind } from '@engine/browser';
 import { describe, expect, it } from 'vitest';
 import type { MemoModelDTO } from '@engine/browser';
 import {
     buildFullHierarchyTree,
     systemShelves, type ExploreCardItem,
     exploreAssurance,
+    exploreBehaviorOverview,
     exploreBreadcrumb,
     exploreDirectChildren,
     exploreFunctionsTreeForNode,
@@ -334,4 +336,57 @@ it('lists owned internal diagrams once and keeps a logical diagram out of hardwa
     expect(exploreViewReferences(fixture, 'sos').map(d => d.id)).toEqual(['context']);
     expect(exploreViewReferences(fixture, 'pump').map(d => d.id)).toEqual(['internal', 'logical']);
     expect(exploreHardwareOverview(fixture, 'pump').hardwareIbds.map(d => d.id)).toEqual(['internal']);
+});
+
+it('selects context and flow diagrams by notation and subject, independent of titles', () => {
+    const model = makeSampleModel();
+    const base = { ...model.diagrams![0], viewpointId: 'functional', name: 'Functional context' };
+    model.diagrams = [
+        { ...base, id: 'list', diagramType: 'bdd', viewKind: 'browser' },
+        { ...base, id: 'matrix', diagramType: 'alloc' },
+        { ...base, id: 'legacy', diagramType: 'bdd', viewKind: 'general', viewpointId: 'contextViewpoint' },
+        { ...base, id: 'other', diagramType: 'context', diagramKind: DiagramKind.Context, properties: { subjectElement: 'sos' } },
+        { ...base, id: 'boundary', diagramType: 'context', diagramKind: DiagramKind.Context, name: 'Boundary' },
+        { ...base, id: 'steps', diagramType: 'ffd', diagramKind: DiagramKind.Activity, viewKind: 'actionflow', name: 'Steps' },
+    ];
+    const result = exploreBehaviorOverview(model, 'pump');
+    expect(result.contextDiagram?.id).toBe('boundary');
+    expect(result.functionalFlows.map(view => view.id)).toEqual(['steps']);
+    model.diagrams = model.diagrams.filter(view => view.id !== 'boundary');
+    expect(exploreBehaviorOverview(model, 'pump').contextDiagram).toBeNull();
+    model.relationships.push({ ...model.relationships[0], id: 'input', type: 'interactsInContext', sourceId: 'fluidSubUsage', targetId: 'pump' });
+    expect(exploreBehaviorOverview(model, 'pump').contextDiagram).toBeNull();
+    expect(model.diagrams[2].diagramType).toBe('bdd');
+});
+
+it('selects the typed functional tree linked to the current system through its functional root', () => {
+    const model = makeSampleModel();
+    model.elements.rootFunction = { ...model.elements.pumpSelfUsage, id: 'rootFunction', kind: 'SystemFunction', construct: 'action' };
+    model.relationships.push({ ...model.relationships[0], id: 'rootLink', type: 'functionalRoot', sourceId: 'pump', targetId: 'rootFunction' });
+    const base = {
+        ...model.diagrams![0], viewpointId: 'functional', elementIds: ['rootFunction'],
+        properties: { subjectElement: 'rootFunction' }, viewKind: 'general' as const, diagramKind: DiagramKind.Tree,
+    };
+    model.diagrams = [{ ...base, id: 'blocks', diagramType: 'bdd' }, { ...base, id: 'functions', diagramType: 'ftd' }];
+    expect(exploreBehaviorOverview(model, 'pump').functionalTree?.id).toBe('functions');
+    expect(exploreBehaviorOverview(model, 'sos').functionalTree).toBeNull();
+});
+
+it('inherits external origin from the part definition', () => {
+    const model = makeSampleModel();
+    model.elements.fluidSub.attributes.origin = 'Origin::external';
+    expect(exploreDirectChildren(model, 'pump').items.find(item => item.id === 'fluidSubUsage')?.external).toBe(true);
+});
+
+it('renders scoped flow steps as an operative preview and prefers a saved diagram', () => {
+    const model = makeSampleModel();
+    const flow = { ...model.elements.pumpSelfUsage, id: 'chain', name: 'Check input', kind: 'FunctionalFlow', construct: 'action' as const };
+    model.elements.chain = flow;
+    model.elements.check = { ...flow, id: 'check', kind: 'ActionUsage', owner: 'chain' };
+    model.workspaceMembership!.membership.chain = ['pump'];
+    const preview = exploreBehaviorOverview(model, 'pump').functionalFlows;
+    expect(preview).toMatchObject([{ diagramType: 'ffd', diagramKind: DiagramKind.Activity, viewKind: 'actionflow', elementIds: ['chain', 'check'] }]);
+    expect(exploreBehaviorOverview(model, 'sos').functionalFlows).toEqual([]);
+    model.diagrams = [{ ...preview[0], id: 'saved', diagramType: 'ffd' }];
+    expect(exploreBehaviorOverview(model, 'pump').functionalFlows.map(d => d.id)).toEqual(['saved']);
 });

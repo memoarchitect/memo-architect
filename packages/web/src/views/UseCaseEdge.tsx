@@ -1,3 +1,4 @@
+import { CONTEXT_CAPTION_WIDTH } from './templates/layout-rules';
 import { memo } from 'react';
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps } from '@xyflow/react';
 import { useConnectorHighlighted, useConnectorHoverActive } from './connector-hover';
@@ -53,7 +54,9 @@ export const UseCaseEdge = memo(function UseCaseEdge(props: EdgeProps) {
         : orthogonalPath(points, cornerRadius);
     // A template that placed all its labels together supplies the point; a lone
     // edge falls back to its own midpoint.
+    const last = points[points.length - 1];
     const middle = (props.data?.labelPoint as Point | undefined)
+        ?? (routing === 'straight' ? { x: (points[0].x + last.x) / 2, y: (points[0].y + last.y) / 2 } : undefined)
         ?? points[Math.floor(points.length / 2)]
         ?? { x: (props.sourceX + props.targetX) / 2, y: (props.sourceY + props.targetY) / 2 };
     const stroke = String(props.style?.stroke ?? '#64748B');
@@ -80,6 +83,9 @@ export const UseCaseEdge = memo(function UseCaseEdge(props: EdgeProps) {
         {props.label && <EdgeLabelRenderer>
             <div className={props.data?.contextInteraction ? 'nodrag nopan memo-context-edge-label' : 'nodrag nopan'} style={{
                 position: 'absolute', transform: `translate(-50%, -50%) translate(${middle.x}px,${middle.y}px)`,
+                ...(props.data?.contextInteraction ? {
+                    maxWidth: CONTEXT_CAPTION_WIDTH, whiteSpace: 'normal', textAlign: 'center', overflowWrap: 'anywhere',
+                } as const : {}),
                 background: '#FFFFFF', padding: '2px 5px', borderRadius: 3,
                 color: highlighted ? '#0F172A' : '#334155', fontSize: 12, pointerEvents: 'all',
                 fontWeight: highlighted ? 700 : undefined,

@@ -624,7 +624,7 @@ export function UiScreensWorkspace() {
                 // semantic parent between the screen and its child UIElements.
                 id: stableId,
                 name: `${name} — Region Layout`,
-                diagramType: 'bdd',
+                diagramType: 'geometry',
                 viewKind: 'geometry',
                 viewpointId,
                 elementIds: [elementId],

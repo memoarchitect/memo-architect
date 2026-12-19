@@ -1948,7 +1948,7 @@
 .se-view-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    gap: 6px;
     padding: 2px;
     background: #F1F5F9;
     border: 1px solid #E2E8F0;
@@ -2398,6 +2398,18 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+    .se-flow-rail {
+        flex-direction: row;
+        width: fit-content;
+        padding: 6px 10px;
+    }
+    .se-flow-rail-label {
+        writing-mode: horizontal-tb;
+        transform: none;
+    }
 }
 
 .se-flow-main {
@@ -3044,3 +3056,13 @@ dialog.project-image-picker { margin: auto; border: 0; gap: 12px; max-width: min
 dialog.project-image-picker::backdrop { background: color-mix(in srgb, currentColor 32%, transparent); }
 .project-image-picker .se-modal-head { margin-bottom: 0; }
 .project-image-picker .se-asset-thumb { width: 100%; }
+
+.se-poster-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 205px), 1fr));
+}
+
+.se-poster-grid .se-poster-wrap { min-width: 0; }
+.se-poster-grid .se-poster { width: 100%; height: 100%; }
+.se-poster-grid .se-poster-stage { height: 112px; }
+.se-poster-grid .se-poster-illus { height: 100%; }
+.se-poster-grid .se-poster-title { white-space: normal; overflow-wrap: anywhere; }

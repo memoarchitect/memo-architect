@@ -1,3 +1,4 @@
+import { DIAGRAM_NOTATIONS, DiagramKind, isContextViewpoint } from '@engine/browser';
 import { sortViewpointsByOntologyLayer } from '../lib/viewpoint-order';
 export { sortViewpointsByOntologyLayer } from '../lib/viewpoint-order';
 import { componentFunctionWorkspace, createComponentFunction } from '../lib/functional-authoring';
@@ -2334,7 +2335,15 @@ function DiagramTypeBadge({ diagram }: { diagram: DiagramDTO }) {
 function NewDiagramModal({ viewpointId, onClose }: { viewpointId: string; onClose: () => void }) {
     const createDiagram = useModelStore(s => s.createDiagram);
     const [name, setName] = useState('Untitled');
-    const [diagramType, setDiagramType] = useState('bdd');
+    const model = useModelStore(s => s.model);
+    const workspace = useModelStore(s => s.workspace);
+    const choices = (model?.registries?.diagramNotations ?? DIAGRAM_NOTATIONS).filter(entry =>
+        entry.viewKind !== 'geometry' && (!isContextViewpoint(viewpointId) || entry.diagramKind === DiagramKind.Context));
+    const [definition, setDefinition] = useState(choices[0]?.definition);
+    const notation = choices.find(entry => entry.definition === definition);
+    const [subject, setSubject] = useState('');
+    const [error, setError] = useState('');
+    const [saving, setSaving] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -2345,10 +2354,15 @@ function NewDiagramModal({ viewpointId, onClose }: { viewpointId: string; onClos
         return () => document.removeEventListener('mousedown', handler);
     }, [onClose]);
 
-    const handleCreate = () => {
-        if (!name.trim()) return;
-        createDiagram({ name: name.trim(), diagramType, viewpointId });
-        onClose();
+    const handleCreate = async () => {
+        if (!name.trim() || !notation || saving) return;
+        setSaving(true);
+        setError('');
+        const root = notation.diagramKind === DiagramKind.Context ? subject : workspace;
+        const id = await createDiagram({ name: name.trim(), diagramType: notation.diagramType, viewDefinition: definition,
+            viewpointId, elementIds: root ? [root] : [], onError: setError });
+        setSaving(false);
+        if (id) onClose();
     };
 
     return (
@@ -2373,18 +2387,29 @@ function NewDiagramModal({ viewpointId, onClose }: { viewpointId: string; onClos
             />
             <label className="block mb-1" style={{ fontSize: FONT.xs, color: COLOR.secondary }}>Type</label>
             <select
-                value={diagramType}
-                onChange={e => setDiagramType(e.target.value)}
+                value={definition}
+                onChange={e => { setDefinition(e.target.value); setError(''); }}
                 className="w-full px-3 py-2 rounded-lg mb-4 focus:outline-none"
-                style={{ background: '#F9F9F8', border: '1px solid #E5E7EB', color: COLOR.primary, fontSize: '13px' }}
             >
-                {Object.entries(DIAGRAM_TYPE_META).map(([key, meta]) => (
-                    <option key={key} value={key}>{meta.fullName} ({meta.code})</option>
-                ))}
+                {choices.map(entry => {
+                    const meta = DIAGRAM_TYPE_META[entry.diagramType];
+                    const builtin = DIAGRAM_NOTATIONS.some(d => d.definition === entry.definition);
+                    return <option key={entry.definition} value={entry.definition}>
+                        {builtin && meta ? meta.fullName : entry.definition}
+                    </option>;
+                })}
             </select>
+            {notation?.diagramKind === DiagramKind.Context && <label className="block mb-3">System of interest
+                <select className="block w-full" value={subject} onChange={e => setSubject(e.target.value)}>
+                    <option value="">Choose a part usage</option>
+                    {Object.values(model?.elements ?? {}).filter(el => !el.isDefinition && el.construct === 'part')
+                        .map(el => <option key={el.id} value={el.id}>{el.name} ({el.id})</option>)}
+                </select>
+            </label>}
+            {error && <p role="alert">{error}</p>}
             <div className="flex gap-2 justify-end">
                 <button onClick={onClose} className="px-3 py-1.5 rounded" style={{ fontSize: '12px', color: COLOR.secondary, background: '#F0F0ED' }}>Cancel</button>
-                <button onClick={handleCreate} className="px-3 py-1.5 rounded font-medium" style={{ fontSize: '12px', color: '#FFFFFF', background: COLOR.accent }}>Create</button>
+                <button disabled={saving} onClick={handleCreate} className="px-3 py-1.5 rounded font-medium" style={{ fontSize: '12px', color: '#FFFFFF', background: COLOR.accent }}>Create</button>
             </div>
         </div>
     );

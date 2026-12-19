@@ -150,6 +150,7 @@ async function exportModel(dir, outDir) {
             id: d.elementId ?? d.id, ref: d.id, name: d.name, description: d.description ?? '',
             doc: plainValue(elements[d.elementId]?.doc ?? ''),
             viewpoint: d.viewpointId ?? '', kind: d.viewKind ?? d.diagramType ?? '',
+            diagramKind: d.diagramKind, diagramType: d.diagramType, relationshipTypes: d.relationshipTypes,
             presentation: String(d.properties?.presentationKind ?? '').replace(/^.*::/, '').replace(/[()\s]/g, ''),
             elements: [...new Set((d.elementIds ?? []).map(canon))].filter(id => keptIds.has(id)),
             diagram: viewDiagram(d, layouts[d.id], snapshot.model, id => (keptIds.has(canon(id)) ? canon(id) : null)),

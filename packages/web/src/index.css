@@ -432,3 +432,6 @@ body .react-flow {
 .memo-diagram-tools--top > .memo-diagram-tools__caption--source:has(+ #memo-diagram-editor-controls:empty) { display: none; }
 .memo-ibd-strip > .memo-ibd-spacing { display: flex; align-items: center; gap: 6px; }
 .memo-ibd-strip > .memo-ibd-spacing .memo-ibd-spacing__steps { display: flex; gap: 6px; }
+
+/* Context icons are enabled by the guided workspace. */
+.memo-context-node-icon { display: none; }

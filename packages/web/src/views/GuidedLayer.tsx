@@ -1,3 +1,4 @@
+import { DiagramKind } from '@engine/browser';
 import { ContextWorkbench } from './ContextWorkbench';
 import { savedRef } from '../lib/element-refs';
 import { OperationalWorkbench } from './OperationalWorkbench';
@@ -153,7 +154,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
         ?? uniqueViews.find(view => preferredKind && view.diagram.viewKind === preferredKind) ?? uniqueViews[0];
     // A project may attach its authored context diagram to a custom viewpoint.
     const [boundaryChoice, setBoundaryChoice] = useState<string>();
-    const contextDiagrams = contextWorkbench ? model?.diagrams?.filter(diagram => diagram.diagramType === 'context') : undefined;
+    const contextDiagrams = contextWorkbench ? model?.diagrams?.filter(diagram => diagram.diagramKind === DiagramKind.Context) : undefined;
     const diagramBoundary = (diagram: NonNullable<typeof contextDiagrams>[number]) => {
         const ids = [diagram.properties?.subjectElement, ...(diagram.elementIds ?? [])];
         return ids.find(id => id && model && (operationalConforms(model, id, 'SystemOfSystems') || operationalConforms(model, id, 'System')));

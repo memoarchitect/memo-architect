@@ -1,3 +1,4 @@
+import { ContextSide, contextRelationTypes } from '@memoarchitect/tools';
 // ─── Relationship Writer ──────────────────────────────────────────────────────
 //
 // Persists model relationships as typed SysML connection usages, and removes
@@ -351,7 +352,7 @@ export function generateRelationshipDeclaration(
 export async function writeRelationship(
     request: RelationshipCreateRequest,
     definition: RelationshipDefinitionDTO,
-    model: Pick<MemoModelDTO, 'elements' | 'relationships'>,
+    model: Pick<MemoModelDTO, 'elements' | 'relationships' | 'registries'>,
     options: RelationshipWriterOptions,
 ): Promise<RelationshipWriteResult> {
     // Endpoint identities first: a request built against a revision that has
@@ -438,11 +439,23 @@ export async function writeRelationship(
     // definition of that name would take it.
     const spelledDefinition = metadataName && !projectNames(shortNameOf(metadataName))
         ? { ...definition, typedDependency: kindTypeName(site.source, metadataName, shortNameOf(metadataName)) } : definition;
-    const declaration = generateRelationshipDeclaration(
+    let declaration = generateRelationshipDeclaration(
         relationshipId, spelledDefinition,
         endName(request.sourceId, request.sourceFeature),
         endName(request.targetId, request.targetFeature),
         request.flowItem, request.guard, shortTypeIn(site.source, container));
+
+    if (contextRelationTypes(model.registries?.relationships).has(definition.name.toLowerCase())) {
+        if (request.flowItem) return { success: false, error: 'A context interaction cannot transport a flow item.' };
+        if (!request.contextSide || !Object.values(ContextSide).includes(request.contextSide))
+            return { success: false, error: 'Choose the context side of this participant.' };
+        declaration = declaration.replace(/;\s*$/, [
+            ' {',
+            `    attribute :>> contextSide = memo_core_enumerations::ContextSideKind::'${request.contextSide}';`,
+            ...(request.interactionLabel ? [`    attribute :>> interactionLabel = ${JSON.stringify(request.interactionLabel)};`] : []),
+            '}',
+        ].join('\n'));
+    }
 
     let updated: string;
     if (original === undefined || !outline) {
@@ -720,7 +733,7 @@ export async function updateRelationship(
 
     // An existing declaration keeps where it is, so it names its ends from the namespace that holds it.
     const site = { at: enclosingNamespace(outline, located), source };
-    const declaration = generateRelationshipDeclaration(
+    let declaration = generateRelationshipDeclaration(
         declaredNameOf(relationship),
         definition,
         referenceName(model, request.sourceId, site, notationFor(definition) === 'typedDependency' ? 'qualified' : 'feature'),
@@ -728,6 +741,12 @@ export async function updateRelationship(
         relationship.flowItem,
         relationship.attributes?.guard,
     );
+    // Retargeting must preserve the authored side, label and specialization attributes.
+    if (relationship.attributes?.contextSide) {
+        const original = source.slice(located.start, located.end);
+        const body = original.indexOf('{');
+        if (body >= 0) declaration = declaration.replace(/;\s*$/, () => ' ' + original.slice(body));
+    }
     const updated = spliceIndented(source, located.start, located.end, declaration);
     const checked = await verified(outlines, file, updated);
     if (typeof checked === 'string') {

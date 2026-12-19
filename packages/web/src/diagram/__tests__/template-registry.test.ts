@@ -1,3 +1,4 @@
+import { DiagramKind } from '@engine/browser';
 import { describe, expect, it } from 'vitest';
 import { TemplateRegistry } from '../template-registry';
 import { templateRegistry } from '../templates';
@@ -73,7 +74,7 @@ describe('built-in template registration', () => {
     it('selects by the single resolved diagramProfile', () => {
         expect(templateRegistry.select(contextFor({ diagramType: 'ucd', viewKind: 'interconnection' })).descriptor.id)
             .toBe('memo.template.usecase');
-        expect(templateRegistry.select(contextFor({ diagramType: 'context' })).descriptor.id)
+        expect(templateRegistry.select(contextFor({ diagramType: 'context', diagramKind: DiagramKind.Context })).descriptor.id)
             .toBe('memo.template.context');
         expect(templateRegistry.select(contextFor({ viewKind: 'interconnection' })).descriptor.id)
             .toBe('memo.template.interconnection');
@@ -99,7 +100,7 @@ describe('built-in template registration', () => {
         // specialized templates rather than falling into the general template.
         expect(templateRegistry.select(contextFor({ diagramType: 'ucd', viewKind: 'general', generalMode: 'tree' })).descriptor.id)
             .toBe('memo.template.usecase');
-        expect(templateRegistry.select(contextFor({ diagramType: 'context', viewKind: 'general', generalMode: 'tree' })).descriptor.id)
+        expect(templateRegistry.select(contextFor({ diagramType: 'context', diagramKind: DiagramKind.Context, viewKind: 'general', generalMode: 'tree' })).descriptor.id)
             .toBe('memo.template.context');
     });
 });

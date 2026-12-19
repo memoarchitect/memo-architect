@@ -225,6 +225,22 @@ export function dominantRoot(tree: CompositionTree): string | undefined {
     return best;
 }
 
+// A system boundary may own implementation parts from either discipline.
+// The rule applies through project specializations, without treating every
+// MemoPart (for example, a risk) as an architectural block.
+const systemKinds = new Set(['SystemOfSystems', 'System', 'Subsystem']);
+const hardwareKinds = new Set(['PhysicalElement', 'PhysicalAssembly', 'PhysicalComponent', 'HardwareAssembly', 'HardwareComponent']);
+const softwareKinds = new Set(['SoftwareElement', 'SoftwareSystem', 'SoftwareComponent', 'SoftwareModule']);
+function blockFamily(lineage: ReadonlySet<string>) {
+    for (const kind of lineage) {
+        if (systemKinds.has(kind)) return 'system';
+        if (hardwareKinds.has(kind)) return 'hardware';
+        if (softwareKinds.has(kind)) return 'software';
+        if (kind === 'LogicalComponent') return 'logical';
+    }
+    return undefined;
+}
+
 /**
  * Whether one kind OWNS another, or merely relates to it.
  *
@@ -245,8 +261,7 @@ export function dominantRoot(tree: CompositionTree): string | undefined {
  * everything matching everything: `Risk` and `SoftwareSystem` both reach
  * `MemoPart`, and neither owns the other.
  *
- * Measured on a real model: of 2228 `composes` edges, 1266 are ownership and 959 are
- * not.
+ * Systems can also own hardware and software components directly.
  */
 export function buildOwnershipTest(
     kinds: readonly { name: string; superType?: string }[] | undefined,
@@ -270,7 +285,12 @@ export function buildOwnershipTest(
     return (source, target) => {
         if (source.kind === target.kind) return true;
         const family = familyOf(source.kind);
-        for (const ancestor of familyOf(target.kind)) if (family.has(ancestor)) return true;
+        const child = familyOf(target.kind);
+        for (const ancestor of child) if (family.has(ancestor)) return true;
+        if (blockFamily(family) === 'system') {
+            const implementation = blockFamily(child);
+            return implementation === 'hardware' || implementation === 'software';
+        }
         return false;
     };
 }
@@ -415,19 +435,9 @@ export function decompositionLayout(layoutHint: string | undefined): Decompositi
 /** What `mixedKindsIssue` reads from a kind registry entry. */
 type KindHierarchyEntry = Pick<KindDefinitionDTO, 'name' | 'superType' | 'additionalSuperTypes' | 'isAbstract' | 'origin'>;
 
-/**
- * A block definition diagram is of one kind of thing, and the ontology says
- * what a kind is. A project's own definition is a block, not a kind:
- * `part def Pump specializes System` is a System, so each element is judged by
- * the ontology kind it derives from.
- *
- * The kinds agree when all of them are some kind an element can actually be.
- * `System` and `SystemOfSystems` are both a `LogicalComponent`, so a tree of
- * them is uniform. `SystemFunction` and `ComponentFunction` meet only at the
- * abstract `MemoFunction`, and a part and a function only at nothing, so those
- * are mixed. Null when the tree is uniform. Without a registry the kinds are
- * compared as they are written.
- */
+/** A system hierarchy can include logical, hardware and software blocks.
+ * A discipline-specific hierarchy can also mix its assemblies and parts.
+ * Other kinds must still share a concrete ancestor below the ontology roots. */
 export function mixedKindsIssue(
     tree: CompositionTree,
     registry?: readonly KindHierarchyEntry[],
@@ -448,9 +458,7 @@ export function mixedKindsIssue(
         }
         return current;
     };
-    /** The kind and its ancestors that an element can be: concrete, below the roots. */
-    const concreteLineage = (kind: string): Set<string> => {
-        const lineage = new Set<string>();
+    const ancestors = (kind: string): Set<string> => {
         const seen = new Set<string>();
         const pending = [kind];
         while (pending.length > 0) {
@@ -458,10 +466,9 @@ export function mixedKindsIssue(
             if (seen.has(current)) continue;
             seen.add(current);
             const parents = parentsOf(current);
-            if (parents.length > 0 && !byName.get(current)?.isAbstract) lineage.add(current);
             pending.push(...parents);
         }
-        return lineage;
+        return seen;
     };
 
     const counts = new Map<string, number>();
@@ -470,8 +477,12 @@ export function mixedKindsIssue(
         counts.set(kind, (counts.get(kind) ?? 0) + 1);
     }
     if (counts.size < 2) return null;
-    const [first, ...rest] = [...counts.keys()].map(concreteLineage);
-    if ([...first].some(kind => rest.every(lineage => lineage.has(kind)))) return null;
+    const lineages = [...counts.keys()].map(ancestors);
+    const families = new Set(lineages.map(blockFamily));
+    if (!families.has(undefined) && (families.has('system') || families.size === 1)) return null;
+    const [first, ...rest] = lineages;
+    if ([...first].some(kind => parentsOf(kind).length && !byName.get(kind)?.isAbstract
+        && rest.every(lineage => lineage.has(kind)))) return null;
     return { kinds: [...counts].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count) };
 }
 

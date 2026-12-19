@@ -36,10 +36,10 @@ describe('the guided row helpers', () => {
     });
 
     it('chooses the first notation for a standard view kind, with a fallback', () => {
-        expect(diagramTypeFor('general')).toBe('bdd');
+        expect(diagramTypeFor('general')).toBe('general');
         expect(diagramTypeFor('interconnection')).toBe('ibd');
-        expect(diagramTypeFor('unknown')).toBe('bdd');
-        expect(diagramTypeFor(undefined)).toBe('bdd');
+        expect(diagramTypeFor('unknown')).toBe('general');
+        expect(diagramTypeFor(undefined)).toBe('general');
     });
 
     it('selects inherited kinds and shared members within a workspace', () => {

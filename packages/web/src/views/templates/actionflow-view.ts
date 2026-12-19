@@ -598,6 +598,8 @@ export interface ActionFlowViewOptions {
     nesting?: ActionFlowNesting;
     /** The boxes the view saved. When it saved every box this flow draws, the flow is drawn as saved. */
     saved?: Pick<DiagramLayout, 'nodes'>;
+    /** Available width when fitting a functional flow into a read-only page. */
+    previewWidth?: number;
     /** Left-to-right or top-to-bottom reading direction for the flow. */
     direction?: 'horizontal' | 'vertical';
     /** Visible connection categories. Omit to render all flow categories. */
@@ -708,7 +710,6 @@ export async function computeActionFlowViewLayout(
 
     const actionIds = new Set(actions.map(a => a.id));
     const { laneOf, lanes } = assignLanes(actions, model, options?.laneGrouping, options?.displayLevel, options?.usePerformers);
-    const direction = options?.direction ?? 'horizontal';
     // A selected display level can legitimately roll every responsibility up
     // to one common system. Keep that single lane visible instead of dropping
     // the contextual background when the level changes.
@@ -769,6 +770,16 @@ export async function computeActionFlowViewLayout(
     // ── ELK layered left-to-right layout ──
     const definitions = definitionIndex(model.elements);
     const portsByAction = new Map(actions.map(el => [el.id, actionPortNames(el, model, definitions)]));
+    // Simple single-lane previews can use shorter connectors and wrap titles.
+    // Keep the authored geometry and normal clearance for branches and ports.
+    const previewWidth = options?.previewWidth ?? 0;
+    const compact = previewWidth > 0 && !Object.keys(options?.saved?.nodes ?? {}).length
+        && visibleFlows.length === 0 && [...portsByAction.values()].every(p => !p.inPorts.length && !p.outPorts.length)
+        && lanes.length <= 1 && actions.every(action => !isControlNode(action, model.registries));
+    const layerGap = compact ? 36 : 80;
+    const rowWidth = actions.length * (CARD_MIN_WIDTH + layerGap) + LANE_LABEL_WIDTH + PSEUDO_NODE_SIZE * 2;
+    const direction = compact && previewWidth < rowWidth * 0.9
+        ? 'vertical' : options?.direction ?? 'horizontal';
     const actionById = new Map(actions.map(el => [el.id, el]));
 
     // Nested mode: a composite becomes an ELK container. Its own start/done
@@ -820,7 +831,8 @@ export async function computeActionFlowViewLayout(
     // Variants that refine a step show as rows on its card, so the card reserves them.
     const overlay = variantOverlay(model, actions.map(action => action.id));
     const variantRowCount = new Map([...overlay.rows].map(([id, rows]) => [id, rows.length] as const));
-    const cardExtent = uniformCardExtent(actions, portsByAction, direction, model.registries, variantRowCount);
+    const cardExtent = compact && direction === 'horizontal' ? CARD_MIN_WIDTH
+        : uniformCardExtent(actions, portsByAction, direction, model.registries, variantRowCount);
     const leafBox = (id: string) => {
         const el = actionById.get(id);
         return el
@@ -922,7 +934,7 @@ export async function computeActionFlowViewLayout(
             'elk.algorithm': 'layered',
             'elk.direction': direction === 'vertical' ? 'DOWN' : 'RIGHT',
             'elk.spacing.nodeNode': '40',
-            'elk.layered.spacing.nodeNodeBetweenLayers': '80',
+            'elk.layered.spacing.nodeNodeBetweenLayers': String(layerGap),
             'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
             'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
             'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
