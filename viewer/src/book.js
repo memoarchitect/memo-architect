@@ -1,4 +1,4 @@
-import { canvasReady } from './canvas.js';
+import { canvasReady, roles } from './canvas.js';
 import { ic } from './icons.js';
 import { cut, esc, human, plural } from './text.js';
 import { KEYATTR, SEV, layerInfo, relPhrase } from './vocabulary.js';
@@ -169,7 +169,8 @@ const CHAPTERS=[
    return {lead:cls?`Classification: ${cls}`:'',sections:[
     (cls||std.length)&&S('Classification and standards',[],'',()=>`${cls?`<p class="bodytext">${esc(cls)}</p>`:''}${std.length?`<div class="chips" style="margin-top:12px">${std.map(s=>`<span class="chip">${esc(s)}</span>`).join('')}</div>`:''}`)]}}}];
 
-export let BOOK=[],WHERE=new Map(),BOOKSRC='built-in';
+// GAPS: the standard chapters this model has nothing for yet, each with the chapter it would follow.
+export let BOOK=[],WHERE=new Map(),BOOKSRC='built-in',GAPS=[];
 // the book as the model defines it: each viewpoint the project orders is a chapter,
 // A view, drawn by Architect's canvas. An export too old to carry the canvas shows the view as a gap.
 export function viewFigure(v,no){if(!v.diagram)return '';
@@ -220,7 +221,7 @@ function modelBook(){
  return BOOK.length>0;
 }
 export function buildBook(){
- BOOK=[];WHERE=new Map();BOOKSRC='model';if(modelBook())return;BOOK=[];WHERE=new Map();BOOKSRC='built-in';const claimed=new Set();
+ BOOK=[];WHERE=new Map();GAPS=[];BOOKSRC='model';if(modelBook())return;BOOK=[];WHERE=new Map();BOOKSRC='built-in';const claimed=new Set();
  for(const c of CHAPTERS){
   const pool=E.filter(e=>c.has(e)&&!claimed.has(e.id)),used=new Set();
   const take=a=>{a.forEach(e=>used.add(e.id));return a};
@@ -230,7 +231,7 @@ export function buildBook(){
   const by={};for(const e of rest)(by[e.kind]=by[e.kind]||[]).push(e);
   for(const [k,a] of Object.entries(by).sort((x,y)=>y[1].length-x[1].length))secs.push(S(kindTitle(k),a));
   pool.forEach(e=>claimed.add(e.id));
-  if(!secs.length)continue;
+  if(!secs.length){GAPS.push({after:BOOK.length,title:c.title,q:c.q});continue}
   const n=BOOK.length+1;const ch={...c,n,lead:r.lead,sections:secs};
   if(!ch.lead)ch.lead=`This chapter covers ${listWords(secs.map(s=>s.els.length?`${s.title.toLowerCase()} (${s.els.length})`:s.title.toLowerCase()))}.`;
   secs.forEach((s,i)=>{const walk=e=>{if(!WHERE.has(e.id))WHERE.set(e.id,[ch,i]);(kids.get(e.id)||[]).forEach(walk)};s.els.forEach(walk);s.refs.forEach(e=>{if(!WHERE.has(e.id))WHERE.set(e.id,[ch,i])})});
@@ -253,12 +254,25 @@ export const chOf=id=>BOOK.find(c=>c.id===id);
 const VIEWCH=[[/context/i,'context'],[/operational|clinical|use ?case|scenario|workflow/i,'clinical'],[/requirement/i,'requirements'],[/software/i,'software'],[/hardware|physical/i,'hardware'],[/cyber|security|threat/i,'cyber'],[/risk|safety|hazard/i,'safety'],[/verif|validat/i,'verification'],[/function|behavio/i,'functional'],[/logical|architecture|interconnect|decomposition/i,'architecture']];
 export const chGo=(c,i)=>`ch-${c.id}${i!=null?'-'+(i+1):''}`;
 
+// The views a chapter or a section shows, and the viewpoints they belong to.
+const sectionViews=s=>[...(s.views||[]),...(s.view?[s.view]:[])];
+const vpsOf=views=>[...new Set(views.map(v=>v.viewpoint).filter(Boolean))];
+function writtenFor(views){const vp=new Map((D.viewpoints||[]).map(p=>[p.id,p]));
+ const who=[...new Set(vpsOf(views).flatMap(id=>vp.get(id)?.stakeholders||[]))];return who.length?` · For ${who.map(x=>x.toLowerCase()).join(', ')}`:''}
 export function contentsPage(){
+ const who=roles();
+ const gapRow=g=>`<li class="gapch"><div class="gaprow"><span class="tn">·</span><b>${esc(g.title)}</b><span class="note">Not in this model yet. ${esc(dot(g.q))}</span></div></li>`;
+ const gapsAfter=n=>GAPS.filter(g=>g.after===n).map(gapRow).join('');
  return `<div class="book"><div class="eyebrow">${esc(D.name)}</div><h1>Contents</h1><p class="lede">Each chapter looks at the device from one viewpoint. ${BOOKSRC==='model'?'The chapters and sections are the viewpoints and views the model defines.':'Everything in it comes from the model.'}</p>
- <ol class="toc"><li><button data-go="overview"><span class="tn">0</span><b>Overview</b><span class="note">${esc(top()?.name||D.name)} at a glance</span></button></li>
- ${BOOK.map(c=>`<li><button data-go="${chGo(c)}"><span class="tn">${c.n}</span><b>${esc(c.title)}</b><span class="note">${esc(c.q)}</span></button><ol>${c.sections.map((s,i)=>`<li><a href="#${chGo(c,i)}"><span>${c.n}.${i+1}</span>${esc(s.title)}<i></i>${s.els.length?`<em>${s.els.length}</em>`:''}</a></li>`).join('')}</ol></li>`).join('')}
- <li><button data-go="appendix"><span class="tn">A</span><b>Appendix</b><span class="note">Parts list, all layers and the model's own views</span></button></li></ol>${booksList()}</div>`;
+ ${who.length?`<label class="forrole"><span>Views for</span><select id="role" aria-label="Show the chapters with views written for a role"><option value="">Every role</option>${who.map(r=>`<option value="${esc(r.name)}">${esc(r.label)}</option>`).join('')}</select></label><div id="roleviews" hidden></div>`:''}
+ <ol class="toc"><li data-always><button data-go="overview"><span class="tn">0</span><b>Overview</b><span class="note">${esc(top()?.name||D.name)} at a glance</span></button></li>
+ ${gapsAfter(0)}${BOOK.map(c=>{const cv=c.sections.flatMap(sectionViews);return `<li data-vps="${esc(vpsOf(cv).join(' '))}"><button data-go="${chGo(c)}"><span class="tn">${c.n}</span><b>${esc(c.title)}</b><span class="note">${esc(c.q)}${esc(writtenFor(cv))}</span></button><ol>${c.sections.map((s,i)=>`<li data-vps="${esc(vpsOf(sectionViews(s)).join(' '))}"><a href="#${chGo(c,i)}"><span>${c.n}.${i+1}</span>${esc(s.title)}<i></i>${s.els.length?`<em>${s.els.length}</em>`:''}</a></li>`).join('')}</ol></li>${gapsAfter(c.n)}`}).join('')}
+ <li data-always><button data-go="appendix"><span class="tn">A</span><b>Appendix</b><span class="note">Parts list, all layers and the model's own views</span></button></li></ol>${booksList()}</div>`;
 }
+
+// The views written for a role, wherever the book puts them: some views are on no page of it.
+export function roleViews(keep,role,held){const mine=D.views.filter(v=>keep.has(v.viewpoint));
+ return mine.length?`<h2>${plural(mine.length,'view')} for ${esc(role.toLowerCase())}</h2><div class="list">${mine.map(v=>`<button class="li" data-go="view-${viewKey(v)}">${ic('grid')}<div class="t"><b>${esc(human(v.name))}</b><span>${esc(v.description||human(v.kind)+' view')}</span></div>${ic('chev')}</button>`).join('')}</div>${held?'<h2>Chapters with them</h2>':'<p class="note">No chapter of the book shows them; open each from the list.</p>'}`:'<p class="note">No view in this model is written for this role.</p>'}
 
 export function appendixPage(){
  return `<div class="book"><div class="crumbs"><button data-go="contents">Contents</button>›<span>Appendix</span></div><div class="eyebrow">Appendix</div><h1>Reference</h1>

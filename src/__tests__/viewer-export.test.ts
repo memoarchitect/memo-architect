@@ -70,6 +70,9 @@ describe.skipIf(!built)('viewer export', () => {
         expect(Object.keys(a.canvas.model.elements).length).toBeGreaterThan(0);
         for (const id of Object.keys(a.canvas.layouts)) expect(a.canvas.model.diagrams.some((d: any) => d.id === id)).toBe(true);
         expect(readFileSync(join(out, 'index.html'), 'utf8')).toContain('MemoViewerCanvas');
+        // Who each viewpoint is written for, as memo-tools resolves it, the library's own viewpoints included.
+        for (const p of a.viewpoints) expect(p.stakeholders.length).toBe(a.canvas.model.viewpoints.find((v: any) => v.id === p.id)?.stakeholders?.length ?? 0);
+        expect(a.viewpoints.some((p: any) => p.stakeholders.length)).toBe(true);
         expect(new Set(a.elements.map((e: any) => e.key)).size).toBe(a.elements.length);
         expect(read(out, first.slug).revision.content).toBe(a.revision.content);
     }, 120_000);

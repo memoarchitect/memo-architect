@@ -7,7 +7,8 @@ const api=()=>window.MemoViewerCanvas;
 let live=new Map(),watch=null;
 
 // Fill the canvas's store with the model now shown; false when the export cannot be drawn.
-export function showCanvasModel(d){if(!d?.canvas||!api())return false;api().showModel(d.canvas);return true}
+let D_=null;
+export function showCanvasModel(d){D_=d;if(!d?.canvas||!api())return false;api().showModel(d.canvas);return true}
 
 // A box or line the reader clicks opens its element, or the element that holds it.
 function explore(id){let e=byId.get(id);for(let at=id;!e&&at.includes('::');){at=at.slice(0,at.lastIndexOf('::'));e=byId.get(at)}if(e)go(href(e))}
@@ -24,3 +25,6 @@ export function unmountCanvases(){watch?.disconnect();watch=null;for(const c of 
 // A maximized view's canvas takes the wheel and the drag; back in the page, it leaves them to the page.
 export function fillWindow(host,on){if(host&&api())draw(host)?.setFullWindow(on)}
 export const canvasReady=d=>Boolean(d?.canvas&&api());
+// Who the viewpoints are written for, chosen as Architect's own role picker chooses: none from an older export.
+export const roles=()=>canvasReady(D_)?api().roles():[];
+export const viewpointsFor=role=>canvasReady(D_)?new Set(api().viewpointsFor(role||null)):null;

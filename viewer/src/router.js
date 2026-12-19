@@ -1,8 +1,8 @@
 import { CHROUTE, D, MODELS, byId, byKey, load, open, thread } from './model.js';
 import { side, topnav } from './chrome.js';
-import { mountCanvases, unmountCanvases } from './canvas.js';
+import { mountCanvases, unmountCanvases, viewpointsFor } from './canvas.js';
 import { authoredBook, checks, clinical, element, empty, explore, interfacesPage, layer, levelPage, missing, overview, regulatoryPage, risks, view, viewsPage } from './pages.js';
-import { WHERE, appendixPage, chOf, contentsPage } from './book.js';
+import { WHERE, appendixPage, chOf, contentsPage, roleViews } from './book.js';
 import { chapterIndex, onThisPage, sectionPage } from './docs.js';
 import { answer, ask } from './ask.js';
 import { openFile } from './open-file.js';
@@ -51,6 +51,12 @@ export function render(){
  const lf=document.getElementById('lfilter');if(lf)lf.addEventListener('input',()=>{const q=lf.value.toLowerCase().trim();let any=0;
   document.querySelectorAll('#lgroups .lg').forEach(g=>{let n=0;g.querySelectorAll('.li').forEach(li=>{const m=q?li.dataset.q.includes(q):!li.hasAttribute('data-extra');li.hidden=!m;n+=m});g.hidden=!n;any+=n;const b=g.querySelector('[data-showall]');if(b)b.hidden=!!q});
   document.getElementById('lnone').hidden=!!any});
+ // Views for a role: the views of the viewpoints Architect would show that role, and the chapters that hold them; nothing is saved.
+ const rs=document.getElementById('role');if(rs)rs.addEventListener('change',()=>{const keep=rs.value?viewpointsFor(rs.value):null;
+  const shows=el=>!keep||el.dataset.vps.split(' ').some(id=>keep.has(id));
+  let held=0;document.querySelectorAll('.toc [data-vps]').forEach(li=>{li.hidden=!shows(li);if(!li.hidden&&li.parentElement.classList.contains('toc'))held++});
+  document.querySelectorAll('.toc .gapch').forEach(li=>li.hidden=!!keep);
+  const box=document.getElementById('roleviews');box.hidden=!keep;box.innerHTML=keep?roleViews(keep,rs.selectedOptions[0].textContent,held):'';});
  const f2=document.getElementById('file2');if(f2)f2.addEventListener('change',openFile);
 }
 function doAsk(q){thread.push([q,answer(q)]);render();document.getElementById('thread')?.lastElementChild?.scrollIntoView({block:'nearest'});document.getElementById('askq')?.focus()}

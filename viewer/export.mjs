@@ -194,7 +194,8 @@ async function exportModel(dir, outDir) {
                 id: p.id, name: p.label ?? p.name ?? p.id, description: p.description ?? at.shortDescription ?? '',
                 purpose: at.purpose ?? '', doc: el.doc ?? '', group: p.group ?? at.group ?? '',
                 order: order == null || order === '' ? null : Number(order),
-                stakeholders: names(at.memoStakeholders).map(n => byShort(n)?.name || humanName(n)),
+                // As memo-tools resolves them: a library viewpoint has no element here, its stakeholders come from the library.
+                stakeholders: (p.stakeholders?.length ? p.stakeholders : names(at.memoStakeholders)).map(n => byShort(n)?.name || humanName(n)),
                 concerns: names(at.framedConcerns).map(n => {
                     const c = byShort(n);
                     return { name: c?.name || humanName(n), text: plainValue(c?.doc ?? ''), ref: c?.displayId || c?.attributes?.providedId || '', kind: c?.kind ?? '' };

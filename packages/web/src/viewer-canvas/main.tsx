@@ -16,10 +16,11 @@ import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import type { DiagramLayout } from '@engine/browser';
-import { resolveDiagramRef } from '@engine/browser';
+import { resolveDiagramRef, viewpointRoles } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { loadEmbeddedData } from '../store/ws-client';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
+import { roleLabel, viewpointsVisibleToRole } from '../lib/role-viewpoints';
 // The workbench's stylesheet; the build moves it into the script, for each canvas's shadow root.
 import '../index.css';
 
@@ -46,6 +47,17 @@ function showModel(data: CanvasData): void {
     window.__MEMO_DATA__ = data as typeof window.__MEMO_DATA__;
     loadEmbeddedData();
     useModelStore.getState().mergeDiagramLayouts(data.layouts ?? {});
+}
+
+/** The roles the model's viewpoints are written for, each with the label Architect's role picker shows. */
+function roles(): { name: string; label: string }[] {
+    return viewpointRoles(useModelStore.getState().model?.viewpoints ?? []).map(name => ({ name, label: roleLabel(name) }));
+}
+
+/** The ids of the viewpoints a role sees, as Architect's views lists choose them; every viewpoint for no role. */
+function viewpointsFor(role: string | null): string[] {
+    const { model, methodology } = useModelStore.getState();
+    return viewpointsVisibleToRole(model?.viewpoints ?? [], role, methodology?.roleViews ?? []).map(viewpoint => viewpoint.id);
 }
 
 /** A drawn view: remove it, or say whether the page shows it filling the window. */
@@ -83,7 +95,7 @@ function mount(host: HTMLElement, ref: string, onExplore?: (id: string) => void)
 
 declare global {
     interface Window {
-        MemoViewerCanvas?: { showModel: typeof showModel; mount: typeof mount };
+        MemoViewerCanvas?: { showModel: typeof showModel; mount: typeof mount; roles: typeof roles; viewpointsFor: typeof viewpointsFor };
     }
 }
-window.MemoViewerCanvas = { showModel, mount };
+window.MemoViewerCanvas = { showModel, mount, roles, viewpointsFor };
