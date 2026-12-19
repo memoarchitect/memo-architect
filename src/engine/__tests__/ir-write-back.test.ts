@@ -38,7 +38,7 @@ const config: MEMOConfig = { modelName: 'write-back' } as MEMOConfig;
 // What the fixtures use, declared at the root of the model.
 const STUBS = [
     'part def Component { attribute note : ScalarValues::String; attribute feed : ScalarValues::String; }',
-    'metadata def MemoIdentity { attribute providedId : ScalarValues::String; attribute label : ScalarValues::String; }',
+    'metadata def MemoIdentity { attribute providedId : ScalarValues::String; attribute label : ScalarValues::String; attribute shortDescription : ScalarValues::String; }',
 ].join('\n');
 const outlines = () => directoryOutlines(projectRoot, STUBS);
 const saveElementToFile = (root: string, element: Parameters<typeof save>[1], index?: IrIdentityIndex) =>
@@ -210,6 +210,48 @@ describe.runIf(compilerConfigured)('element write-back', () => {
         expect(source).toContain('@MemoIdentity { :>> providedId = "P-1"; :>> label = "New label"; }');
         expect(source).not.toContain('Old label');
         expect(source.match(/@MemoIdentity/g)).toHaveLength(1);
+    });
+
+    it('writes a first short description inside the identity annotation, not as an attribute of the element', async () => {
+        writeProjectFile('model/plant.sysml', `package Plant {
+    part pump : Component {
+        @MemoIdentity { :>> providedId = "P-1"; :>> label = "Pump"; }
+    }
+}
+`);
+        const index = await compile();
+        const result = await saveElementToFile(projectRoot, {
+            id: 'Plant::pump', shortName: 'pump', name: 'Pump', kind: 'Component', construct: 'part',
+            attributes: { providedId: 'P-1', label: 'Pump', shortDescription: 'Moves the fluid.' }, file: 'model/plant.sysml',
+            current: { name: 'Pump', attributes: { providedId: 'P-1', label: 'Pump' } },
+            irIdentity: index.byMemoElement['Plant::pump'],
+        }, index);
+
+        expect(result.success).toBe(true);
+        const source = readProjectFile('model/plant.sysml');
+        expect(source).toContain('@MemoIdentity { :>> providedId = "P-1"; :>> label = "Pump"; :>> shortDescription = "Moves the fluid."; }');
+        expect(source).not.toContain('attribute :>> shortDescription');
+    });
+
+    it('takes a cleared short description out of the identity annotation', async () => {
+        writeProjectFile('model/plant.sysml', `package Plant {
+    part pump : Component {
+        @MemoIdentity { :>> providedId = "P-1"; :>> shortDescription = "Moves the fluid."; :>> label = "Pump"; }
+    }
+}
+`);
+        const index = await compile();
+        const result = await saveElementToFile(projectRoot, {
+            id: 'Plant::pump', shortName: 'pump', name: 'Pump', kind: 'Component', construct: 'part',
+            attributes: { providedId: 'P-1', label: 'Pump' }, file: 'model/plant.sysml',
+            current: { name: 'Pump', attributes: { providedId: 'P-1', label: 'Pump', shortDescription: 'Moves the fluid.' } },
+            irIdentity: index.byMemoElement['Plant::pump'],
+        }, index);
+
+        expect(result.success).toBe(true);
+        const source = readProjectFile('model/plant.sysml');
+        expect(source).toContain('@MemoIdentity { :>> providedId = "P-1"; :>> label = "Pump"; }');
+        expect(source).not.toContain('Moves the fluid');
     });
 
     it('changes one attribute where it stands, keeping the head, the identity first and every other line as written', async () => {
