@@ -1,23 +1,14 @@
 import { exploreGroupedSystems, systemShelves, type ExploreCardItem } from './hierarchy-explore';
 import type { SystemSection } from './system-sections';
-import { diagramDirectiveText, type DiagramDTO, type DashboardDTO, type MemoModelDTO } from '@engine/browser';
+import { diagramDirectiveText, readBook, type Book, type DiagramDTO, type DashboardDTO, type MemoModelDTO } from '@engine/browser';
 import { dashboardIdFromTitle } from '../dashboard/dashboards';
 import { dashboardToDhfDoc } from '../dhf/dashboard-to-doc';
-import { extractFrontmatterScalar, stripFrontmatterBlock } from '../dhf/template-utils';
+import { stripFrontmatterBlock } from '../dhf/template-utils';
 import { linkedChapters, type BookChapter, type chapterReading, viewWriteup } from './viewpoint-book';
 
 export type Reading = ReturnType<typeof chapterReading>;
 export type ExportPart = 'Book' | 'Viewpoint' | 'View';
-export interface Book {
-    id: string;
-    title: string;
-    systemId?: string;
-    subsystemId?: string;
-    chapters: string[];
-    sections?: Record<string, string[]>;
-    glossary: string;
-    references: string;
-}
+export { readBook, type Book };
 export const appendices = ['glossary', 'references'] as const;
 export const appendixTitle = { glossary: 'Glossary', references: 'References' };
 export const modelPage = (name: typeof appendices[number]) => 'model-' + name;
@@ -28,21 +19,6 @@ export function bookMarkdown(book: Book) {
     const header = ['---', 'viewpoint-book: ' + metadata, '---'].join('\n');
     return [header, '# ' + book.title.trim(), '## Glossary', book.glossary.trim(),
         '## References', book.references.trim()].filter(Boolean).join('\n\n') + '\n';
-}
-
-export function readBook(page: Pick<DashboardDTO, 'id' | 'scope' | 'content'>): Book | undefined {
-    if (page.scope !== 'shared' || !page.id.startsWith('viewpoint-book-')) return;
-    const data = extractFrontmatterScalar(page.content, 'viewpoint-book');
-    if (!data) return;
-    try {
-        const { systemId, subsystemId, chapters, sections } = JSON.parse(data);
-        if (sections !== undefined && (!sections || typeof sections !== 'object' || Array.isArray(sections)
-            || !Object.values(sections).every(ids => Array.isArray(ids) && ids.every(id => typeof id === 'string')))) return;
-        const body = stripFrontmatterBlock(page.content).trim().replace(/\r\n/g, '\n');
-        const match = /^# (.+?)\n+## Glossary\n([\s\S]*?)\n## References\n?([\s\S]*)$/.exec(body);
-        if (!match || (systemId != null && typeof systemId !== 'string') || (subsystemId != null && typeof subsystemId !== 'string') || !Array.isArray(chapters) || !chapters.every(id => typeof id === 'string')) return;
-        return { id: page.id, systemId, subsystemId, chapters, sections, title: match[1], glossary: match[2].trim(), references: match[3].trim() };
-    } catch { return; }
 }
 
 export function bookAppendix(book: Book, pages: DashboardDTO[], name: typeof appendices[number]) {

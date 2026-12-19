@@ -69,6 +69,19 @@ it started, so run it again after editing. With `--output` it writes the viewer
 and the exported models to that folder and stops; exporting more projects into
 the same folder adds them to its model list.
 
+The books you save in Architect are in the viewer too, under **Books by the
+project**, with the same chapters and views in the same order. The overview shows
+the model check's errors, warnings and notes, and the sidebar shows the revision:
+a code that changes only when the exported content does, and the Git commit, with
+`+changes` when the files differ from it.
+
+An element's address uses the ID you gave it (`#e-HZ-001`), so a link still opens
+the same element after other elements are added, removed or renamed. An element without its
+own ID uses one from `memo.identity.yaml`, which renaming it in SysML replaces.
+
+If a model compiles to nothing, the command names the file and line, writes the
+other models and ends with an error.
+
 | Option | Default | Meaning |
 |---|---:|---|
 | `[projects...]` | the current folder | Project folders to export. |
