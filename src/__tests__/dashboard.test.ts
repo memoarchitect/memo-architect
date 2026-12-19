@@ -276,3 +276,50 @@ describe('Launcher from a running Architect', () => {
         await expect(fetch(`${first}/api/state`)).rejects.toThrow();
     });
 });
+
+describe('Examples from MEMO', () => {
+    const examples = [
+        { id: 'infusion-system-ibd', title: 'Infusion system internal block diagram', summary: 'A dense IBD.', source: 'memo' as const },
+        { id: 'gpca', title: 'GPCA', summary: 'Its own repository.', source: 'external' as const },
+    ];
+
+    it('offers MEMO\'s own examples and opens one in a disposable copy', async () => {
+        const root = makeTempProject();
+        const spawned: string[][] = [];
+        const controller = new DashboardController({
+            projectRoot: root,
+            cliEntry: '/fake/memo-architect.js',
+            experimental: true,
+            listExamples: () => examples,
+            findPort: async () => 4400,
+            spawnChild: args => { spawned.push(args); return new FakeChild(); },
+            probeReady: async () => true,
+        });
+        expect(controller.getExamples().map(example => example.id)).toEqual(['infusion-system-ibd']);
+
+        const session = await controller.launch('example', 'infusion-system-ibd');
+        expect(session.label).toBe('Example: Infusion system internal block diagram');
+        expect(spawned[0]).toEqual([
+            '--example', 'infusion-system-ibd', '--read-only', '--port', '4400', '--no-open', '--keep-alive', '--experimental',
+        ]);
+        // The same example again reuses its session.
+        expect((await controller.launch('example', 'infusion-system-ibd')).id).toBe(session.id);
+        expect(spawned).toHaveLength(1);
+
+        await expect(controller.launch('example', 'gpca')).rejects.toThrow('Unknown example "gpca"');
+        await expect(controller.launch('example')).rejects.toThrow('Unknown example');
+        await controller.stopAll();
+    });
+
+    it('lists every MEMO example once, by its manifest key where it has one', async () => {
+        const { listExamples } = await import('../commands/example.js');
+        const ids = listExamples().filter(example => example.source === 'memo').map(example => example.id);
+        expect(ids).toContain('infusion-system-ibd');
+        expect(ids).toContain('standard-sysml-diagrams');
+        expect(ids).not.toContain('sysml-diagram-samples');
+        expect(new Set(ids).size).toBe(ids.length);
+        const ibd = listExamples().find(example => example.id === 'infusion-system-ibd')!;
+        expect(ibd.title).toBe('Infusion system internal block diagram');
+        expect(ibd.summary).toMatch(/^A dense internal block diagram/);
+    });
+});

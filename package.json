@@ -42,7 +42,6 @@
     "setup": "pnpm install && pnpm run build && pdm install",
     "test:web": "cd packages/web && vitest run",
     "test:cli": "vitest run --config vitest.cli.config.ts",
-    "example:vehicle": "node scripts/run-vehicle-example.mjs",
     "test:browser": "playwright test",
     "check:budgets": "node scripts/runtime-budgets.mjs"
   },

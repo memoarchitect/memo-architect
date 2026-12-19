@@ -8,6 +8,8 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 - Open Books to see the books explicitly linked to a system. Switch between Tiles and Book to browse viewpoints as chapters and read views as sections.
 - Open **Launcher** from the Tools menu to reach the launcher dashboard: the one that started this Architect, or a new one for the project.
 - Uses MEMO Ontology and MEMO Tools 0.27.1.
+- The launcher lists the examples from MEMO under **Examples from MEMO**; each opens in a disposable copy. `memo-architect --list` names every MEMO example once.
+- The vehicle example is gone: the IBD example is MEMO's `infusion-system-ibd`.
 - Hosted and standalone examples retain their book links. Shared tests use the selected compiler locally and SysML Toolkit in CI.
 
 ## 0.27.0

@@ -1,6 +1,6 @@
 import {
     accessSync, constants, cpSync, existsSync, mkdtempSync,
-    readFileSync, realpathSync, rmSync,
+    readdirSync, readFileSync, realpathSync, rmSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -114,11 +114,69 @@ function listManifestKeys(ontologyRoot: string, section: 'examples'): string[] {
     return keys;
 }
 
+/** An example `memo-architect --example <id>` opens, as the launcher and `--list` show it. */
+export interface ArchitectExample {
+    id: string;
+    title: string;
+    summary: string;
+    /** `memo` for one MEMO ships in its examples/ folder; `external` for one in its own repository. */
+    source: 'memo' | 'external';
+}
+
+/** The README's heading and first paragraph, as plain text. */
+function readExampleSummary(dir: string, id: string): { title: string; summary: string } {
+    const readme = resolve(dir, 'README.md');
+    if (!existsSync(readme)) return { title: id, summary: '' };
+    const lines = readFileSync(readme, 'utf-8').split(/\r?\n/);
+    const heading = lines.findIndex(line => line.startsWith('# '));
+    const title = heading >= 0 ? lines[heading].slice(2).trim() : id;
+    const paragraph: string[] = [];
+    for (const line of lines.slice(heading + 1)) {
+        if (!line.trim()) { if (paragraph.length) break; continue; }
+        if (/^(#|```|[-*] |\|)/.test(line)) { if (paragraph.length) break; continue; }
+        paragraph.push(line.trim());
+    }
+    const plain = paragraph.join(' ')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/[*_`]/g, '');
+    return { title, summary: plain.length > 220 ? `${plain.slice(0, 217).trimEnd()}…` : plain };
+}
+
+/**
+ * Every example `--example` opens, once each: MEMO's own (a manifest key where
+ * the manifest names the folder, else the folder name), then any external
+ * example checked out beside it.
+ */
+export function listExamples(): ArchitectExample[] {
+    const root = resolveOntologyRoot();
+    const examplesRoot = resolve(root, 'examples');
+    const seen = new Set<string>();
+    const entries: ArchitectExample[] = [];
+    const add = (id: string, dir: string, source: ArchitectExample['source']) => {
+        const key = realpathSync(dir);
+        if (seen.has(key)) return;
+        seen.add(key);
+        entries.push({ id, ...readExampleSummary(dir, id), source });
+    };
+    for (const id of listManifestKeys(root, 'examples')) {
+        try { add(id, resolveExampleDir(root, id), 'memo'); } catch { /* a stale manifest key opens nothing */ }
+    }
+    if (existsSync(examplesRoot)) {
+        for (const entry of readdirSync(examplesRoot, { withFileTypes: true })) {
+            const dir = resolve(examplesRoot, entry.name);
+            if (entry.isDirectory() && existsSync(resolve(dir, 'memo.package.yaml'))) add(entry.name, dir, 'memo');
+        }
+    }
+    for (const id of Object.keys(EXTERNAL_EXAMPLES)) {
+        const dir = resolveExternalExample(root, id);
+        if (dir) add(id, dir, 'external');
+    }
+    return entries;
+}
+
 /** IDs accepted by `memo-architect --example`. */
 export function listArchitectExamples(): string[] {
-    const root = resolveOntologyRoot();
-    const available = Object.keys(EXTERNAL_EXAMPLES).filter(name => resolveExternalExample(root, name));
-    return [...new Set([...listManifestKeys(root, 'examples'), ...available])];
+    return listExamples().map(example => example.id);
 }
 
 /**

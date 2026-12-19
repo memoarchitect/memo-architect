@@ -959,6 +959,14 @@ export function renderDashboardHtml(token: string): string {
   </section>
 
   <section>
+    <div class="section-head">
+      <h2>Examples from MEMO</h2>
+      <span class="section-note">Each opens in a disposable copy, so the example itself never changes</span>
+    </div>
+    <div class="art-grid" id="example-grid"></div>
+  </section>
+
+  <section>
     <div class="hd-next">
       <div class="hd-next-head">
         <div>
@@ -1090,6 +1098,7 @@ const ICONS = {
   'read-only': '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
   viewer: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
   repl: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+  example: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>',
   jupyter: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
 };
 
@@ -1156,6 +1165,32 @@ async function api(method, path, body) {
   return data;
 }
 
+/** A launch card: the workspace modes and the examples share it. */
+function artCard(card, active, launchAttr, icon) {
+    const corner = active
+      ? '<span class="status-pill status-pill--' + active.status + '"><span class="status-dot"></span>' + escapeHtml(active.status) + (active.port ? ' :' + active.port : '') + '</span>'
+      : '';
+    let actions = '';
+    if (active && active.status === 'running' && active.url) {
+      actions = '<a class="btn btn--mint" href="' + escapeHtml(active.url) + '" target="_blank" rel="noopener">Open</a>'
+        + '<button class="btn btn--danger" type="button" data-stop="' + escapeHtml(active.id) + '">Stop</button>';
+    } else if (active && active.status === 'starting') {
+      actions = '<button class="btn" type="button" disabled>Starting…</button>'
+        + '<button class="btn btn--danger" type="button" data-stop="' + escapeHtml(active.id) + '">Cancel</button>';
+    } else {
+      actions = '<button class="btn btn--primary" type="button" ' + launchAttr + '>Launch</button>';
+    }
+    return '<div class="ui-art-card' + (active ? ' ui-art-card--active' : '') + '">'
+      + '<div class="ui-art-top ' + card.tone + '"><span class="ui-art-badge ' + card.tone + '" style="background:#fff;">' + icon + '</span>' + corner + '</div>'
+      + '<div class="ui-art-body">'
+      + '<span class="ui-art-kicker">' + escapeHtml(card.cmd) + '</span>'
+      + '<h3 class="ui-art-title">' + escapeHtml(card.title) + '</h3>'
+      + '<p class="ui-art-desc">' + escapeHtml(card.desc) + '</p>'
+      + '<div class="ui-art-actions">' + actions + '</div>'
+      + '</div>'
+      + '</div>';
+}
+
 function render() {
   const project = state.project;
   const runningCount = state.sessions.filter(s => s.status === 'running' || s.status === 'starting').length;
@@ -1207,29 +1242,17 @@ function render() {
 
   document.getElementById('launch-grid').innerHTML = PRIMARY_CARDS.map(card => {
     const active = state.sessions.find(s => s.kind === card.kind && (s.status === 'running' || s.status === 'starting'));
-    const corner = active
-      ? '<span class="status-pill status-pill--' + active.status + '"><span class="status-dot"></span>' + escapeHtml(active.status) + (active.port ? ' :' + active.port : '') + '</span>'
-      : '';
-    let actions = '';
-    if (active && active.status === 'running' && active.url) {
-      actions = '<a class="btn btn--mint" href="' + escapeHtml(active.url) + '" target="_blank" rel="noopener">Open</a>'
-        + '<button class="btn btn--danger" type="button" data-stop="' + escapeHtml(active.id) + '">Stop</button>';
-    } else if (active && active.status === 'starting') {
-      actions = '<button class="btn" type="button" disabled>Starting…</button>'
-        + '<button class="btn btn--danger" type="button" data-stop="' + escapeHtml(active.id) + '">Cancel</button>';
-    } else {
-      actions = '<button class="btn btn--primary" type="button" data-launch="' + escapeHtml(card.kind) + '">Launch</button>';
-    }
-    return '<div class="ui-art-card' + (active ? ' ui-art-card--active' : '') + '">'
-      + '<div class="ui-art-top ' + card.tone + '"><span class="ui-art-badge ' + card.tone + '" style="background:#fff;">' + ICONS[card.kind] + '</span>' + corner + '</div>'
-      + '<div class="ui-art-body">'
-      + '<span class="ui-art-kicker">' + escapeHtml(card.cmd) + '</span>'
-      + '<h3 class="ui-art-title">' + escapeHtml(card.title) + '</h3>'
-      + '<p class="ui-art-desc">' + escapeHtml(card.desc) + '</p>'
-      + '<div class="ui-art-actions">' + actions + '</div>'
-      + '</div>'
-      + '</div>';
+    return artCard(card, active, 'data-launch="' + escapeHtml(card.kind) + '"', ICONS[card.kind]);
   }).join('');
+
+  const examples = state.examples || [];
+  document.getElementById('example-grid').innerHTML = examples.length
+    ? examples.map((example, index) => {
+      const active = state.sessions.find(s => s.kind === 'example' && s.ref === example.id && (s.status === 'running' || s.status === 'starting'));
+      const card = { tone: 'ui-tone-' + (index % 5), title: example.title, cmd: 'memo-architect --example ' + example.id, desc: example.summary };
+      return artCard(card, active, 'data-launch-example="' + escapeHtml(example.id) + '"', ICONS.example);
+    }).join('')
+    : '<p class="hd-empty">No MEMO examples were found beside this Architect.</p>';
 
   document.getElementById('session-count-note').textContent = runningCount + ' running · ' + state.sessions.length + ' total';
   const list = document.getElementById('session-list');
@@ -1419,6 +1442,7 @@ document.addEventListener('click', ev => {
   const btn = ev.target.closest('button');
   if (btn) {
     if (btn.dataset.launch) { launch(btn.dataset.launch); return; }
+    if (btn.dataset.launchExample) { launch('example', btn.dataset.launchExample); return; }
     if (btn.dataset.stop) { stopSession(btn.dataset.stop); return; }
     if (btn.dataset.launchRef) {
       ev.stopPropagation();

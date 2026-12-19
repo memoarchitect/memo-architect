@@ -155,8 +155,8 @@ In an interconnection (IBD) view:
   view to its default layout**) is a single step that Undo reverses.
 
 The layout is saved inside the view's own source, so it travels with the model.
-`examples/vehicle-ibd` in the Architect repository is a dense IBD to try this
-on: run `pnpm example:vehicle`.
+The `infusion-system-ibd` example is a dense IBD to try this on: run
+`memo-architect --example infusion-system-ibd`.
 
 ## Behaviour navigation
 

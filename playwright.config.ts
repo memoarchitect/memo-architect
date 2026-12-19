@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-// Browser tests drive the built Architect (`pnpm build` first) on the vehicle
+// Browser tests drive the built Architect (`pnpm build` first) on memo's infusion-system-ibd
 // example. PLAYWRIGHT_CHROMIUM names a Chromium to use instead of Playwright's
 // own download, for machines that ship one.
 const port = Number(process.env.MEMO_TEST_PORT ?? 32117);

@@ -1,20 +1,21 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readIbdGeometry, type IbdGeometry } from './ibd-geometry';
 
-// Manual editing of an internal block diagram, on the vehicle example. Each
+// Manual editing of an internal block diagram, on memo's infusion-system-ibd example. Each
 // test reloads the page, but edits persist in the served copy, so tests read
 // positions afresh rather than assuming the authored layout.
-const V = 'memo_vehicle_routing::vehicle::';
-const POWERTRAIN = V + 'powertrain', ENGINE = POWERTRAIN + '::engine', TRANSMISSION = POWERTRAIN + '::transmission';
+// The view is opened from its book, as a person reaches it: Books › section › Edit view.
+const BOOK_SECTION = '/viewpoints?book=viewpoint-book-infusion-system-interconnection&chapter=logicalArchitectureViewpoint&section=infusionSystemInterconnection';
+const V = 'memo_examples_infusion_system_ibd::infusionSystem::';
+const PUMPING = V + 'pumpingModule', MOTOR = PUMPING + '::pumpMotor', GEARBOX = PUMPING + '::gearbox';
 
 /** Open the diagram; unless `keep`, start from its default layout and routing,
  * since every test edits the same served copy. */
 async function openDiagram(page: Page, keep = false) {
-    await page.goto('/');
+    await page.goto(BOOK_SECTION);
     const skip = page.getByRole('button', { name: 'Skip tour' });
     if (await skip.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await skip.click();
-    await page.getByText('All views', { exact: true }).click();
-    await page.getByText('Vehicle interconnection', { exact: true }).first().click();
+    await page.getByRole('link', { name: 'Edit view' }).click();
     await expect(page.locator('.react-flow__edge').first()).toBeVisible({ timeout: 30_000 });
     if (!keep) {
         await page.getByLabel('IBD routing mode').selectOption('automatic');
@@ -66,29 +67,29 @@ test('connectors are right-angled and clear of parts and ports they do not conne
 test('moving a part moves its inner parts and ports, and connectors follow', async ({ page }) => {
     await openDiagram(page);
     const before = await geometry(page);
-    const header = (await page.locator(`.react-flow__node[data-id="${POWERTRAIN}"] [data-ibd-header]`).first().boundingBox())!;
+    const header = (await page.locator(`.react-flow__node[data-id="${PUMPING}"] [data-ibd-header]`).first().boundingBox())!;
     const grab = { x: header.x + 40, y: header.y + header.height / 2 };
     await drag(page, grab, { x: grab.x + 30, y: grab.y - 10 });
     const after = await geometry(page);
     const moved = (id: string, boxes: 'parts' | 'ports') =>
         [Math.round(after[boxes][id].x - before[boxes][id].x), Math.round(after[boxes][id].y - before[boxes][id].y)];
-    const delta = moved(POWERTRAIN, 'parts');
+    const delta = moved(PUMPING, 'parts');
     expect(delta).not.toEqual([0, 0]);
-    for (const id of Object.keys(before.parts).filter(id => id.startsWith(POWERTRAIN + '::'))) expect(moved(id, 'parts')).toEqual(delta);
-    for (const id of Object.keys(before.ports).filter(id => id.startsWith(POWERTRAIN + '::'))) expect(moved(id, 'ports')).toEqual(delta);
+    for (const id of Object.keys(before.parts).filter(id => id.startsWith(PUMPING + '::'))) expect(moved(id, 'parts')).toEqual(delta);
+    for (const id of Object.keys(before.ports).filter(id => id.startsWith(PUMPING + '::'))) expect(moved(id, 'ports')).toEqual(delta);
     expectCleanConnectors(after);
 });
 
 test('a port slides round its part and hops over another port', async ({ page }) => {
     await openDiagram(page);
     let g = await geometry(page);
-    const engine = g.parts[ENGINE];
-    const [first, second] = Object.values(g.ports).filter(port => port.owner === ENGINE);
+    const motor = g.parts[MOTOR];
+    const [first, second] = Object.values(g.ports).filter(port => port.owner === MOTOR);
     // Round the corner onto the top wall.
-    await drag(page, centre(first), { x: engine.x + engine.w / 2, y: engine.y - 12 });
+    await drag(page, centre(first), { x: motor.x + motor.w / 2, y: motor.y - 12 });
     g = await geometry(page);
     const onTop = g.ports[first.id];
-    expect(Math.abs(centre(onTop).y - g.parts[ENGINE].y)).toBeLessThan(2);
+    expect(Math.abs(centre(onTop).y - g.parts[MOTOR].y)).toBeLessThan(2);
     expectCleanConnectors(g);
     // Dropped onto the second port, it lands beside it rather than on it.
     await drag(page, centre(onTop), centre(g.ports[second.id]));
@@ -99,15 +100,15 @@ test('a port slides round its part and hops over another port', async ({ page })
 test('a part dropped on a sibling lands beside it', async ({ page }) => {
     await openDiagram(page);
     const before = await geometry(page);
-    const header = (await page.locator(`.react-flow__node[data-id="${ENGINE}"] [data-ibd-header]`).first().boundingBox())!;
-    const target = before.parts[TRANSMISSION];
+    const header = (await page.locator(`.react-flow__node[data-id="${MOTOR}"] [data-ibd-header]`).first().boundingBox())!;
+    const target = before.parts[GEARBOX];
     await drag(page, { x: header.x + 30, y: header.y + header.height / 2 },
-        { x: header.x + 30, y: header.y + header.height / 2 + (target.y + target.h / 2 - before.parts[ENGINE].y) });
+        { x: header.x + 30, y: header.y + header.height / 2 + (target.y + target.h / 2 - before.parts[MOTOR].y) });
     const after = await geometry(page);
-    const engine = after.parts[ENGINE], transmission = after.parts[TRANSMISSION];
-    expect([engine.x, engine.y]).not.toEqual([before.parts[ENGINE].x, before.parts[ENGINE].y]);
-    const overlaps = engine.x < transmission.x + transmission.w && transmission.x < engine.x + engine.w
-        && engine.y < transmission.y + transmission.h && transmission.y < engine.y + engine.h;
+    const motor = after.parts[MOTOR], gearbox = after.parts[GEARBOX];
+    expect([motor.x, motor.y]).not.toEqual([before.parts[MOTOR].x, before.parts[MOTOR].y]);
+    const overlaps = motor.x < gearbox.x + gearbox.w && gearbox.x < motor.x + motor.w
+        && motor.y < gearbox.y + gearbox.h && gearbox.y < motor.y + motor.h;
     expect(overlaps).toBe(false);
     expectCleanConnectors(after);
 });
@@ -118,7 +119,7 @@ test('replacing hand-drawn bends asks first, in the app\'s own dialog', async ({
     await page.getByLabel('IBD routing mode').selectOption('manual');
     await settle(page);
     const before = await geometry(page);
-    const header = (await page.locator(`.react-flow__node[data-id="${ENGINE}"] [data-ibd-header]`).first().boundingBox())!;
+    const header = (await page.locator(`.react-flow__node[data-id="${MOTOR}"] [data-ibd-header]`).first().boundingBox())!;
     const grab = { x: header.x + 30, y: header.y + header.height / 2 };
     await drag(page, grab, { x: grab.x, y: grab.y - 6 });
     const dialog = page.getByRole('dialog', { name: 'Move this part?' });
@@ -126,7 +127,7 @@ test('replacing hand-drawn bends asks first, in the app\'s own dialog', async ({
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await settle(page);
     const kept = await geometry(page);
-    expect(kept.parts[ENGINE].y).toBeCloseTo(before.parts[ENGINE].y, 0);
+    expect(kept.parts[MOTOR].y).toBeCloseTo(before.parts[MOTOR].y, 0);
 });
 
 /** A point on the connector's line that the pointer actually reaches. */
@@ -195,15 +196,15 @@ test('auto-route and reset to the default layout can both be undone', async ({ p
     await page.getByRole('dialog', { name: 'Auto-route connectors?' }).getByRole('button', { name: 'Auto-route' }).click();
     await settle(page);
     expectCleanConnectors(await geometry(page));
-    const DRIVER = 'memo_vehicle_routing::driver', VEHICLE = 'memo_vehicle_routing::vehicle';
-    const header = (await page.locator(`.react-flow__node[data-id="${DRIVER}"] [data-ibd-header]`).first().boundingBox())!;
+    const CLINICIAN = 'memo_examples_infusion_system_ibd::clinician', SYSTEM = 'memo_examples_infusion_system_ibd::infusionSystem';
+    const header = (await page.locator(`.react-flow__node[data-id="${CLINICIAN}"] [data-ibd-header]`).first().boundingBox())!;
     await drag(page, { x: header.x + 30, y: header.y + header.height / 2 }, { x: header.x - 90, y: header.y + header.height / 2 - 20 });
     await page.getByRole('dialog').getByRole('button', { name: 'Replace bends' }).click({ timeout: 3_000 }).catch(() => {});
     await settle(page);
     const moved = await geometry(page);
-    // The viewport refits after each step, so compare the driver's place relative to the vehicle.
-    const offset = (g: IbdGeometry) => [Math.round((g.parts[DRIVER].x - g.parts[VEHICLE].x) / g.parts[VEHICLE].w * 100),
-        Math.round((g.parts[DRIVER].y - g.parts[VEHICLE].y) / g.parts[VEHICLE].w * 100)];
+    // The viewport refits after each step, so compare the clinician's place relative to the system.
+    const offset = (g: IbdGeometry) => [Math.round((g.parts[CLINICIAN].x - g.parts[SYSTEM].x) / g.parts[SYSTEM].w * 100),
+        Math.round((g.parts[CLINICIAN].y - g.parts[SYSTEM].y) / g.parts[SYSTEM].w * 100)];
     await page.getByTitle('Reset this view to its default layout').click();
     await settle(page);
     expect(offset(await geometry(page))).not.toEqual(offset(moved));
@@ -215,8 +216,8 @@ test('auto-route and reset to the default layout can both be undone', async ({ p
 
 test('a part resizes by its sides (one direction) and by its corners (both), never onto a neighbour', async ({ page }) => {
     await openDiagram(page);
-    const DRIVER = 'memo_vehicle_routing::driver';
-    const node = page.locator(`.react-flow__node[data-id="${DRIVER}"]`);
+    const CLINICIAN = 'memo_examples_infusion_system_ibd::clinician';
+    const node = page.locator(`.react-flow__node[data-id="${CLINICIAN}"]`);
     const header = (await node.locator('[data-ibd-header]').first().boundingBox())!;
     await page.mouse.click(header.x + 20, header.y + header.height / 2);
     const grip = async (position: string) => (await node.locator(`.react-flow__resize-control.${position.split(' ').join('.')}`).first().boundingBox())!;
@@ -234,7 +235,7 @@ test('a part resizes by its sides (one direction) and by its corners (both), nev
     after = await size();
     expect(after.h).toBeGreaterThan(before.h + 20); expect(after.w).toBe(before.w);
     before = after;
-    // Driver controls sits above the vehicle, so the free corner is the top one.
+    // Clinician controls sits above the system, so the free corner is the top one.
     await resize('top right', 30, -30);
     after = await size();
     expect(after.w).toBeGreaterThan(before.w + 15); expect(after.h).toBeGreaterThan(before.h + 15);
@@ -243,8 +244,8 @@ test('a part resizes by its sides (one direction) and by its corners (both), nev
 
 test('spacing between parts and between ports grows and shrinks, and undoes', async ({ page }) => {
     await openDiagram(page);
-    // The viewport refits, so measure within the powertrain.
-    const gap = (g: IbdGeometry) => (g.parts[TRANSMISSION].y - (g.parts[ENGINE].y + g.parts[ENGINE].h)) / g.parts[POWERTRAIN].w;
+    // The viewport refits, so measure within the pumping module.
+    const gap = (g: IbdGeometry) => (g.parts[GEARBOX].y - (g.parts[MOTOR].y + g.parts[MOTOR].h)) / g.parts[PUMPING].w;
     const start = await geometry(page);
     await page.getByLabel('More space between parts').click();
     await settle(page);
@@ -255,11 +256,11 @@ test('spacing between parts and between ports grows and shrinks, and undoes', as
     await settle(page);
     expect(gap(await geometry(page))).toBeCloseTo(gap(start), 3);
 
-    const header = (await page.locator(`.react-flow__node[data-id="${ENGINE}"] [data-ibd-header]`).first().boundingBox())!;
+    const header = (await page.locator(`.react-flow__node[data-id="${MOTOR}"] [data-ibd-header]`).first().boundingBox())!;
     await page.mouse.click(header.x + 20, header.y + header.height / 2);
     const portGap = (g: IbdGeometry) => {
-        const ys = Object.values(g.ports).filter(port => port.owner === ENGINE && Math.abs(port.x - g.parts[ENGINE].x) < port.w).map(port => port.y).sort((a, b) => a - b);
-        return (ys[1] - ys[0]) / g.parts[POWERTRAIN].w;
+        const ys = Object.values(g.ports).filter(port => port.owner === MOTOR && Math.abs(port.x - g.parts[MOTOR].x) < port.w).map(port => port.y).sort((a, b) => a - b);
+        return (ys[1] - ys[0]) / g.parts[PUMPING].w;
     };
     const before = await geometry(page);
     await page.getByLabel('More space between ports').click();

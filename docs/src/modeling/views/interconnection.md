@@ -118,8 +118,8 @@ A logical IBD uses the same symbols for implementation-neutral parts:
 - The layout is saved inside the view's own source, so it travels with the
   model.
 
-`examples/vehicle-ibd` in the Architect repository is a dense IBD to practice on:
-run `pnpm example:vehicle`. More editing details are in
+The `infusion-system-ibd` example is a dense IBD to practice on: run
+`memo-architect --example infusion-system-ibd`. More editing details are in
 [Viewpoints and Diagrams](../../users/viewpoints-diagrams.md#editing-an-internal-block-diagram).
 
 ## Related

@@ -4,10 +4,10 @@ import { test, expect, type Page } from '@playwright/test';
 // Runs against the Playwright dev server (playwright.config.ts).
 
 async function openIbd(page: Page) {
-    await page.goto('/viewpoints');
+    await page.goto('/viewpoints?book=viewpoint-book-infusion-system-interconnection&chapter=logicalArchitectureViewpoint&section=infusionSystemInterconnection');
     const skip = page.getByRole('button', { name: 'Skip tour' });
     if (await skip.waitFor({ timeout: 2_000 }).then(() => true, () => false)) await skip.click();
-    await page.getByText('Vehicle interconnection', { exact: true }).first().click();
+    await page.getByRole('link', { name: 'Edit view' }).click();
     await expect(page.locator('.react-flow__edge').first()).toBeVisible({ timeout: 30_000 });
     // Expand the full diagram toolbar if collapsed.
     if (!(await page.getByRole('button', { name: 'Collapse all' }).isVisible())) {
