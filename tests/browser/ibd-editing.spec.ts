@@ -5,9 +5,18 @@ import { readIbdGeometry, type IbdGeometry } from './ibd-geometry';
 // test reloads the page, but edits persist in the served copy, so tests read
 // positions afresh rather than assuming the authored layout.
 // The view is opened from its book, as a person reaches it: Books › section › Edit view.
+// Parts may overlap in an IBD (only a parent contains a child, but a drop or a
+// resize is not stopped by a sibling), so no test expects a drop to land beside one.
 const BOOK_SECTION = '/viewpoints?book=viewpoint-book-infusion-system-interconnection&chapter=logicalArchitectureViewpoint&section=infusionSystemInterconnection';
 const V = 'memo_examples_infusion_system_ibd::infusionSystem::';
 const PUMPING = V + 'pumpingModule', MOTOR = PUMPING + '::pumpMotor', GEARBOX = PUMPING + '::gearbox';
+
+// The IBD toolbar's controls are icon tiles named by their tooltips.
+const automaticRouting = (page: Page) => page.getByTitle('Automatic routing', { exact: true });
+const manualRouting = (page: Page) => page.getByTitle('Manual routing.');
+const autoRouteAll = (page: Page) => page.getByTitle('Auto-route every connector');
+const spacing = (page: Page, target: 'parts' | 'ports', more: boolean) =>
+    page.getByTitle(`${more ? 'Add' : 'Remove'} space between ${target === 'parts' ? 'the selected parts' : 'the ports on the selected parts'}`);
 
 /** Open the diagram; unless `keep`, start from its default layout and routing,
  * since every test edits the same served copy. */
@@ -18,8 +27,8 @@ async function openDiagram(page: Page, keep = false) {
     await page.getByRole('link', { name: 'Edit view' }).click();
     await expect(page.locator('.react-flow__edge').first()).toBeVisible({ timeout: 30_000 });
     if (!keep) {
-        await page.getByLabel('IBD routing mode').selectOption('automatic');
-        await page.getByLabel('IBD routing type').selectOption('manhattan');
+        await automaticRouting(page).click();
+        await page.getByTitle('Manhattan connectors', { exact: true }).click();
         await page.getByTitle('Reset this view to its default layout').click();
     }
     await settle(page);
@@ -39,6 +48,16 @@ async function settle(page: Page) {
 }
 
 const geometry = (page: Page) => page.evaluate(readIbdGeometry);
+
+/** Follow layout saves over the app's socket; `saved()` waits until the server has written every save sent so far. */
+function trackLayoutSaves(page: Page) {
+    let sent = 0, acknowledged = 0;
+    page.on('websocket', socket => {
+        socket.on('framesent', frame => { if (String(frame.payload).includes('"type":"diagram:layout:update"')) sent++; });
+        socket.on('framereceived', frame => { if (String(frame.payload).includes('"type":"diagram:layout:saved"')) acknowledged++; });
+    });
+    return { saved: () => expect.poll(() => sent > 0 && acknowledged >= sent, { timeout: 60_000 }).toBe(true) };
+}
 
 function expectCleanConnectors(g: IbdGeometry) {
     expect(g.edges).toBeGreaterThan(30);
@@ -80,43 +99,47 @@ test('moving a part moves its inner parts and ports, and connectors follow', asy
     expectCleanConnectors(after);
 });
 
+/** Where to grab a port to move it: its centre is a connection handle, so the grip around it. */
+async function portGrip(page: Page, portId: string) {
+    const grip = await page.evaluate(id => {
+        const port = document.querySelector(`[data-ibd-port="${CSS.escape(id)}"]`)!.getBoundingClientRect();
+        const cx = port.x + port.width / 2, cy = port.y + port.height / 2;
+        for (let r = 2; r <= 12; r++) for (const [dx, dy] of [[-r, 0], [r, 0], [0, -r], [0, r], [-r, -r], [r, -r], [-r, r], [r, r]]) {
+            const hit = document.elementFromPoint(cx + dx, cy + dy)?.closest('[data-ibd-port-move]');
+            if (hit?.closest('[data-ibd-port]')?.getAttribute('data-ibd-port') === id) return { x: cx + dx, y: cy + dy };
+        }
+        return null;
+    }, portId);
+    expect(grip, `a grip on ${portId}`).not.toBeNull();
+    return grip!;
+}
+
 test('a port slides round its part and hops over another port', async ({ page }) => {
     await openDiagram(page);
     let g = await geometry(page);
     const motor = g.parts[MOTOR];
     const [first, second] = Object.values(g.ports).filter(port => port.owner === MOTOR);
     // Round the corner onto the top wall.
-    await drag(page, centre(first), { x: motor.x + motor.w / 2, y: motor.y - 12 });
+    await drag(page, await portGrip(page, first.id), { x: motor.x + motor.w / 2, y: motor.y - 12 });
     g = await geometry(page);
     const onTop = g.ports[first.id];
     expect(Math.abs(centre(onTop).y - g.parts[MOTOR].y)).toBeLessThan(2);
     expectCleanConnectors(g);
     // Dropped onto the second port, it lands beside it rather than on it.
-    await drag(page, centre(onTop), centre(g.ports[second.id]));
+    await drag(page, await portGrip(page, first.id), centre(g.ports[second.id]));
     g = await geometry(page);
     expectCleanConnectors(g);
-});
-
-test('a part dropped on a sibling lands beside it', async ({ page }) => {
-    await openDiagram(page);
-    const before = await geometry(page);
-    const header = (await page.locator(`.react-flow__node[data-id="${MOTOR}"] [data-ibd-header]`).first().boundingBox())!;
-    const target = before.parts[GEARBOX];
-    await drag(page, { x: header.x + 30, y: header.y + header.height / 2 },
-        { x: header.x + 30, y: header.y + header.height / 2 + (target.y + target.h / 2 - before.parts[MOTOR].y) });
-    const after = await geometry(page);
-    const motor = after.parts[MOTOR], gearbox = after.parts[GEARBOX];
-    expect([motor.x, motor.y]).not.toEqual([before.parts[MOTOR].x, before.parts[MOTOR].y]);
-    const overlaps = motor.x < gearbox.x + gearbox.w && gearbox.x < motor.x + motor.w
-        && motor.y < gearbox.y + gearbox.h && gearbox.y < motor.y + motor.h;
-    expect(overlaps).toBe(false);
-    expectCleanConnectors(after);
 });
 
 test('replacing hand-drawn bends asks first, in the app\'s own dialog', async ({ page }) => {
     page.on('dialog', dialog => { throw new Error(`browser dialog: ${dialog.message()}`); });
     await openDiagram(page);
-    await page.getByLabel('IBD routing mode').selectOption('manual');
+    await manualRouting(page).click();
+    await settle(page);
+    // Hand-draw a bend on one of the motor's connectors: select it, double-click its line.
+    const line = (await connectorOf(page, MOTOR))!;
+    await page.mouse.click(line.x, line.y);
+    await page.mouse.dblclick(line.x, line.y);
     await settle(page);
     const before = await geometry(page);
     const header = (await page.locator(`.react-flow__node[data-id="${MOTOR}"] [data-ibd-header]`).first().boundingBox())!;
@@ -126,9 +149,31 @@ test('replacing hand-drawn bends asks first, in the app\'s own dialog', async ({
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await settle(page);
+    // Cancel keeps the part where it was. The viewport may refit, so measure within the pumping module.
     const kept = await geometry(page);
-    expect(kept.parts[MOTOR].y).toBeCloseTo(before.parts[MOTOR].y, 0);
+    const inModule = (g: IbdGeometry) => [g.parts[MOTOR].x - g.parts[PUMPING].x, g.parts[MOTOR].y - g.parts[PUMPING].y].map(Math.round);
+    expect(inModule(kept)).toEqual(inModule(before));
 });
+
+/** A reachable point on a connector that ends at a port of `partId`. */
+async function connectorOf(page: Page, partId: string) {
+    return page.evaluate(id => {
+        const part = document.querySelector(`.react-flow__node[data-id="${id}"]`)!.getBoundingClientRect();
+        const near = (p: DOMPoint) => p.x > part.left - 12 && p.x < part.right + 12 && p.y > part.top - 12 && p.y < part.bottom + 12;
+        for (const group of document.querySelectorAll<SVGGElement>('.react-flow__edge')) {
+            const path = group.querySelector<SVGPathElement>('.react-flow__edge-path');
+            const m = path?.getScreenCTM();
+            if (!path || !m) continue;
+            const length = path.getTotalLength(), at = (f: number) => { const q = path.getPointAtLength(length * f); return new DOMPoint(q.x, q.y).matrixTransform(m); };
+            if (!near(at(0)) && !near(at(1))) continue;
+            for (const f of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+                const p = at(f);
+                if (!near(p) && document.elementFromPoint(p.x, p.y)?.closest('.react-flow__edge') === group) return { id: group.dataset.id!, x: p.x, y: p.y };
+            }
+        }
+        return null;
+    }, partId);
+}
 
 /** A point on the connector's line that the pointer actually reaches. */
 async function pointOnConnector(page: Page, index: number | string) {
@@ -145,6 +190,17 @@ async function pointOnConnector(page: Page, index: number | string) {
     }, index);
 }
 
+/** Select a connector by clicking its line. A click just after a gesture is ignored for a moment, so retry. */
+async function selectConnector(page: Page, index: number) {
+    let picked: { id: string; x: number; y: number } | null = null;
+    await expect(async () => {
+        picked = (await pointOnConnector(page, index))!;
+        await page.mouse.click(picked.x, picked.y);
+        await expect(page.getByLabel('Selected connector routing')).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+    return picked!;
+}
+
 const pathOf = (page: Page, id: string) => page.locator(`.react-flow__edge[data-id="${id}"] .react-flow__edge-path`).getAttribute('d');
 /** How far a connector strays from the straight line between its ends; crossing hops stray a few pixels. */
 const deviation = (page: Page, id: string) => page.locator(`.react-flow__edge[data-id="${id}"] .react-flow__edge-path`).evaluate(el => {
@@ -159,19 +215,19 @@ const deviation = (page: Page, id: string) => page.locator(`.react-flow__edge[da
 });
 const isStraight = async (page: Page, id: string) => (await deviation(page, id)) < 10;
 
-test('selected connectors take their own routing type, kept on reload and undoable', async ({ page }) => {
+test('selected connectors take their own routing type, and undo', async ({ page }) => {
     await openDiagram(page);
-    const a = (await pointOnConnector(page, 0))!;
     const untouched = (await pointOnConnector(page, 12))!;
     const untouchedBefore = await pathOf(page, untouched.id);
-    await page.mouse.click(a.x, a.y);
+    const a = await selectConnector(page, 0);
     // Selecting a connector raises it, so find the second one's point afterwards.
     const b = (await pointOnConnector(page, 5))!;
-    await page.keyboard.down('Control'); await page.mouse.click(b.x, b.y); await page.keyboard.up('Control');
+    // Shift adds to the selection; Control-click is a right-click in a Mac's Chrome.
+    await page.keyboard.down('Shift'); await page.mouse.click(b.x, b.y); await page.keyboard.up('Shift');
     expect(await page.locator('.react-flow__edge.selected').evaluateAll(es => es.map(e => (e as HTMLElement).dataset.id).sort()))
         .toEqual([a.id, b.id].sort());
     const control = page.getByLabel('Selected connector routing');
-    await expect(page.getByText('2 selected connectors')).toBeVisible();
+    await expect(page.getByTitle('2 selected connectors', { exact: true })).toBeVisible();
     await control.selectOption('straight');
     await settle(page);
     for (const id of [a.id, b.id]) expect(await isStraight(page, id)).toBe(true);
@@ -183,16 +239,34 @@ test('selected connectors take their own routing type, kept on reload and undoab
     await page.getByTitle('Undo last diagram edit').click();
     await settle(page);
     for (const id of [a.id, b.id]) expect(await isStraight(page, id)).toBe(true);
-    // The choice is saved with the view.
+});
+
+// A connector's own routing survives leaving the view, even when an earlier
+// edit's save was still queued: that save must not write the older connectors back.
+test('a connector\'s own routing type is kept when the view is reopened, after an undo', async ({ page }) => {
+    const saves = trackLayoutSaves(page);
+    await openDiagram(page);
+    // Not a connector the test above routes: Reset does not yet clear a connector's own routing on screen (memoarchitect/memo-architect#12).
+    const a = await selectConnector(page, 20);
+    const control = page.getByLabel('Selected connector routing');
+    await control.selectOption('straight');
+    await settle(page);
+    await control.selectOption('diagram');
+    await settle(page);
+    await page.getByTitle('Undo last diagram edit').click();
+    await settle(page);
+    expect(await isStraight(page, a.id)).toBe(true);
+    await saves.saved();
     await openDiagram(page, true);
-    for (const id of [a.id, b.id]) expect(await isStraight(page, id)).toBe(true);
+    // The saved layout reaches the page over its socket after the first render.
+    await expect.poll(() => isStraight(page, a.id), { timeout: 15_000 }).toBe(true);
 });
 
 test('auto-route and reset to the default layout can both be undone', async ({ page }) => {
     await openDiagram(page);
-    await page.getByLabel('IBD routing mode').selectOption('manual');
+    await manualRouting(page).click();
     await settle(page);
-    await page.getByRole('button', { name: 'Auto-route all' }).click();
+    await autoRouteAll(page).click();
     await page.getByRole('dialog', { name: 'Auto-route connectors?' }).getByRole('button', { name: 'Auto-route' }).click();
     await settle(page);
     expectCleanConnectors(await geometry(page));
@@ -214,7 +288,7 @@ test('auto-route and reset to the default layout can both be undone', async ({ p
     expect(offset(restored)).toEqual(offset(moved));
 });
 
-test('a part resizes by its sides (one direction) and by its corners (both), never onto a neighbour', async ({ page }) => {
+test('a part resizes by its sides (one direction) and by its corners (both)', async ({ page }) => {
     await openDiagram(page);
     const CLINICIAN = 'memo_examples_infusion_system_ibd::clinician';
     const node = page.locator(`.react-flow__node[data-id="${CLINICIAN}"]`);
@@ -227,7 +301,8 @@ test('a part resizes by its sides (one direction) and by its corners (both), nev
         await drag(page, from, { x: from.x + dx, y: from.y + dy });
     };
     let before = await size();
-    await resize('right', 40, 0);
+    // The clinician stands left of the system, so it grows leftwards and upwards, into free space.
+    await resize('left', -40, 0);
     let after = await size();
     expect(after.w).toBeGreaterThan(before.w + 20); expect(after.h).toBe(before.h);
     before = after;
@@ -235,8 +310,7 @@ test('a part resizes by its sides (one direction) and by its corners (both), nev
     after = await size();
     expect(after.h).toBeGreaterThan(before.h + 20); expect(after.w).toBe(before.w);
     before = after;
-    // Clinician controls sits above the system, so the free corner is the top one.
-    await resize('top right', 30, -30);
+    await resize('top left', -30, -30);
     after = await size();
     expect(after.w).toBeGreaterThan(before.w + 15); expect(after.h).toBeGreaterThan(before.h + 15);
     expectCleanConnectors(await geometry(page));
@@ -247,7 +321,7 @@ test('spacing between parts and between ports grows and shrinks, and undoes', as
     // The viewport refits, so measure within the pumping module.
     const gap = (g: IbdGeometry) => (g.parts[GEARBOX].y - (g.parts[MOTOR].y + g.parts[MOTOR].h)) / g.parts[PUMPING].w;
     const start = await geometry(page);
-    await page.getByLabel('More space between parts').click();
+    await spacing(page, 'parts', true).click();
     await settle(page);
     let g = await geometry(page);
     expect(gap(g)).toBeGreaterThan(gap(start));
@@ -263,13 +337,13 @@ test('spacing between parts and between ports grows and shrinks, and undoes', as
         return (ys[1] - ys[0]) / g.parts[PUMPING].w;
     };
     const before = await geometry(page);
-    await page.getByLabel('More space between ports').click();
+    await spacing(page, 'ports', true).click();
     await settle(page);
     g = await geometry(page);
     expect(portGap(g)).toBeGreaterThan(portGap(before));
     expectCleanConnectors(g);
-    await page.getByLabel('Less space between ports').click();
-    await page.getByLabel('Less space between ports').click();
+    await spacing(page, 'ports', false).click();
+    await spacing(page, 'ports', false).click();
     await settle(page);
     expectCleanConnectors(await geometry(page));
 });
