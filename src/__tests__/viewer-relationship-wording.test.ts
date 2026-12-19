@@ -1,18 +1,10 @@
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error the viewer's modules are plain JavaScript, with no type declarations
+import { REL as rel, relPhrase as phrase } from '../../viewer/src/vocabulary.js';
 
-// The viewer is one HTML file, so read its relationship table and heading function straight from it.
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const html = readFileSync(resolve(ROOT, 'viewer/index.html'), 'utf8');
-const block = html.slice(html.indexOf('const REL={'), html.indexOf('\n', html.indexOf('const relPhrase=')));
 type Row = [string, string, string, string];
-// eslint-disable-next-line @typescript-eslint/no-implied-eval
-const { REL, relPhrase } = new Function('human', `${block}; return { REL, relPhrase };`)((k: string) => k) as {
-    REL: Record<string, Row>;
-    relPhrase: (kind: string, out: boolean) => string;
-};
+const REL = rel as Record<string, Row>;
+const relPhrase = phrase as (kind: string, out: boolean) => string;
 
 // Every [kind, direction] that reads as the given phrase, for one column pair (0/1 headings, 2/3 sentences).
 function sharers(col: 0 | 2): Map<string, { kind: string; out: boolean }[]> {
