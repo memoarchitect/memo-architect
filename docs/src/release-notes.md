@@ -7,10 +7,11 @@ Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breakin
 - Start at Home and choose a system in System Explorer to browse its architecture, documents and related views.
 - Open Books to see the books explicitly linked to a system. Switch between Tiles and Book to browse viewpoints as chapters and read views as sections.
 - Open **Launcher** from the Tools menu to reach the launcher dashboard: the one that started this Architect, or a new one for the project.
-- Uses MEMO Ontology and MEMO Tools 0.30.0.
+- Uses MEMO Ontology and MEMO Tools 0.30.1. An attribute typed by an ISQ quantity, such as a duration, is offered with its unit again.
 - The launcher lists the examples from MEMO in one scrolling row under **Examples from MEMO**; each opens in a disposable copy. `memo-architect --list` names every MEMO example once.
 - The vehicle example is gone: the IBD example is MEMO's `infusion-system-ibd`.
 - A connector's own routing type is kept when you leave the view right after changing it; an earlier, still-queued save no longer writes the old connectors back.
+- Diagram editors show where data goes: trace data through the functions that take and give it, inspect a flow's payload on its connector, and move between layers.
 - Hosted and standalone examples retain their book links. Shared tests use the selected compiler locally and SysML Toolkit in CI.
 
 ## 0.27.0
