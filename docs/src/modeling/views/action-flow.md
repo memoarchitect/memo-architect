@@ -3,15 +3,17 @@
 An action flow view shows **behavior as a flow of actions**: what happens, in
 what order, what each step consumes and produces, and who or what performs it.
 
-| `diagramType` | Diagram | Typical content |
+| Definition | Diagram | Typical content |
 |---|---|---|
-| `ofd` | Operational flow | Operative actions of a scenario, by role |
-| `ffd` | Function flow | System functions and the items they exchange |
-| `afd`, `act` | Activity / action flow | Any action with its sub-actions |
+| `MemoOperationalFlowView` | Operational flow | Operative actions of a scenario, by role |
+| `MemoFunctionalFlowView` | Functional flow | Ordered function steps and the items they exchange |
+| `MemoActionFlowView`, `MemoActivityView` | Activity or action flow | Actions and their sub-actions |
 
-These are separate authored views of a scenario, not display modes of one
-diagram: an operational flow and the function flow that supports it are two
-views you can compare side by side.
+Open **Behavior → Functional flows** to follow execution. The list starts
+collapsed to give the diagram more room. Expand it to choose another flow.
+The preview centers the whole flow. Simple flows can stack vertically in a
+narrow pane. A function browser lists functions and an allocation table shows
+which components perform them.
 
 ![Action flow view](../../images/modeling/view-action-flow.svg)
 

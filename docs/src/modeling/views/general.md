@@ -1,18 +1,16 @@
 # General views
 
-A general view shows **elements and the relationships between them**, without
-the port-and-connector detail of an interconnection view or the ordering of a
-behavior view. It is the SysML v2 view kind behind several familiar diagrams:
+Several diagram families share the general presentation. Choose
+`MemoGeneralView` when you want a free-form graph. For a hierarchy, use a
+tree definition. For a system boundary, use a [context view](use-case-and-context.md#context-view).
 
-| `diagramType` | Diagram | Typical content |
-|---|---|---|
-| `bdd` | Block definition diagram | Definitions, composition, specialization |
-| `pkg` | Package diagram | Packages and their imports |
-| `req` | Requirements diagram | Needs, requirements and their derivation |
-| `ucd` | Use case diagram | See [Use case and context views](use-case-and-context.md) |
-| `context` | System context | See [Use case and context views](use-case-and-context.md) |
-| `risk` | Risk chain | Causes, hazards, situations, harms and controls |
-| `threat-model` | Threat model | Assets, threats, vulnerabilities, mitigations |
+## Functional tree
+
+A `MemoFunctionalTreeView` shows how a function decomposes into subfunctions.
+Link the system to its root function with `FunctionalRoot` and select the
+functions and their `Composes` relationships. Open **Behavior → Functional tree**
+to inspect the hierarchy. To follow execution order, open
+[Functional flows](action-flow.md) instead.
 
 ## Block definition diagram
 
@@ -43,19 +41,20 @@ and `ThreatenedBy` in a threat model. The figures on the
 
 ## In Architect
 
-- The general view has a **level** dropdown and one **Expand / Collapse all**
-  toggle. Tree and containment modes lay a decomposition out top-down or nested.
-- Architect warns when a block diagram mixes element kinds that do not belong
-  together, which usually means a view's selection is too wide.
+- Block definition diagrams and functional trees open with the root and its
+  immediate children visible by default. Use **Tree** to follow branches,
+  **Nested** to see containment, or **Table** to inspect expandable rows.
+- A system, subsystem or system of systems can include hardware and software
+  components in the same decomposition. A warning indicates an incompatible
+  selection of element kinds.
 - A view selects what it shows with `expose` and a selection query (element
   kinds and layers to include). Views can also select declared relationship
   types such as `verifiedBy`, `derivesFrom` and `realizes`.
 
 ```sysml
-view logicalArchitectureView : MemoDiagramView {
+view logicalArchitectureView : MemoBlockDefinitionView {
     @MemoIdentity { :>> providedId = "VIEW-LOG-001"; :>> label = "LogicalArchitectureView"; }
-    attribute :>> diagramType = "bdd";
-    ref :>> viewpointDefinition = logicalViewpoint;
+    ref :>> viewpointDefinition = logicalArchitectureViewpoint;
     expose memo_examples_gpca_pump_gpca_architecture::gpcaPump::**;
 }
 ```

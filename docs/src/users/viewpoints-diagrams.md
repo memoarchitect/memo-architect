@@ -91,10 +91,10 @@ grouping remains ontology-authored metadata.
 A view binds to that viewpoint and owns a separate stable ID:
 
 ```sysml
-view gpcaActionFlowView : MemoDiagramView {
+view gpcaActionFlowView : MemoFunctionalFlowView {
     @MemoIdentity { :>> providedId = "VIEW-BHV-003"; :>> label = "GPCA_InfusionDeliveryActionFlowView"; }
-    attribute :>> diagramType = "afd";
-    ref :>> viewpointDefinition = logicalViewpoint;
+    ref :>> viewpointDefinition = functionalViewpoint;
+    expose memo_examples_gpca_pump_gpca_behavior_actions::infusionDeliveryFlow;
     expose memo_examples_gpca_pump_gpca_behavior_actions::infusionDeliveryFlow::**;
 }
 ```
@@ -116,11 +116,11 @@ its own page in [Views and diagrams](../modeling/views/index.md):
 | [Sequence](../modeling/views/sequence.md) | ordered interactions and messages |
 | [Grid](../modeling/views/grid.md) | matrices and tabular analysis |
 | [Browser](../modeling/views/browser.md) | document-backed or hierarchical model browsing |
-| Geometry | reserved by the model; renderer support is deferred |
+| Geometry | screen layouts |
 
-Diagram codes such as `bdd`, `ibd`, `ucd`, `context`, `afd`, `ofd`, `ffd`,
-`stm` and `seq` select a familiar diagram within those kinds. To read an IBD,
-see [Interconnection views](../modeling/views/interconnection.md).
+Short codes such as `bdd`, `ibd` and `ffd` identify diagrams in links.
+Use the [declared view definition](../modeling/views/index.md#diagram-families-and-presentation)
+to choose the family when authoring a model.
 
 ## Editing an internal block diagram
 
@@ -183,8 +183,12 @@ memo-architect export dot --output model.dot --viewpoint VP-LOG
 
 ## Add a view
 
-Create a `MemoDiagramView` (or a `MemoView`) in a SysML source file, give it a
-`providedId` and `label` with `@MemoIdentity`, set its `diagramType`, bind
-`viewpointDefinition` to at least one viewpoint, and `expose` what it shows.
+Choose the view definition for the review question. Give the view a
+`providedId` and `label` with `@MemoIdentity`, bind `viewpointDefinition` to
+a viewpoint, and `expose` what the view shows. For an existing diagram,
+replace the generic `MemoDiagramView` declaration with the specific type,
+remove the old `diagramType` string and keep its stable ID. Review the selection
+query and run `memo validate` to check the relationships.
+
 Restarting Architect is not required for project source changes; the project
 watcher rebuilds the model and refreshes the view.

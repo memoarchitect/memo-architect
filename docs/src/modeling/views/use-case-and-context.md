@@ -8,7 +8,7 @@ black box in its surroundings, with what it exchanges.
 
 ## Use case view
 
-Set `diagramType = "ucd"`.
+Declare a `MemoUseCaseView`.
 
 1. **System boundary** — the rectangle is the subject of the use cases, usually
    the system of interest. Use cases sit inside it; actors stand outside.
@@ -25,20 +25,18 @@ is realized by workflows and scenarios in the
 
 ## Context view
 
-Set `diagramType = "context"` and the view's `subjectElement` to the system of
-interest.
+Declare a `MemoContextView` and set `subjectElement` to a single part usage.
+Expose that subject and the external participants. Include `InteractsInContext`
+in the relationship selection. Each interaction runs from a participant to
+the subject. Its `contextSide` identifies an actor, external system,
+environment or constraint. Use `interactionLabel` to explain the interaction.
 
-4. **System of interest** — drawn as a single filled box. Its inside is
-   deliberately hidden.
-5. **Context exchanges** — each spoke to an actor or external system is labelled
-   with what crosses the boundary: a bolus request, a prescription, a drug
-   library, infusate. Every spoke becomes an interface someone must design.
-6. **Use context** — the dashed region names where this picture applies (a
-   hospital ward). A device used in several contexts gets one context view per
-   context.
+For example, a clinician can program a device through several interfaces.
+One context interaction can describe that responsibility. The ports and
+connections belong in an [internal block diagram](interconnection.md).
 
-Architect lays out a context view with the system in the middle and spokes
-bent around each other; spokes keep the bends you give them.
+Architect checks the declared view type, subject and relationships.
+A title containing “context” cannot turn a free-form graph into a context view.
 
 ## Related
 

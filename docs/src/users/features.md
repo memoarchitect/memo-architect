@@ -42,6 +42,10 @@ features carries no design-control provenance; review it before committing it.
 
 Choose **Explore** to open the system overview. Pick a system to review its own architecture, assurance or documents. **View references** lists diagrams for the selected scope. In **Hardware**, use the diagram selector when several internal block diagrams are available.
 
+In **Behavior**, choose **Context diagram** to review boundary interactions,
+**Functional tree** for decomposition, or **Functional flows** for execution
+order. The flow list starts collapsed. Expand it to select a different diagram.
+
 ### Dashboards
 
 Open **Dashboards** to work with live diagrams and commentary. See [Custom Dashboards](dashboards.md).

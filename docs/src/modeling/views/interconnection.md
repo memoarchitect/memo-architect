@@ -9,7 +9,7 @@ interface, and what passes between them?"
 The same notation serves every layer. A **physical IBD** shows hardware wired
 together; a **logical IBD** shows responsibilities exchanging information; a
 **software IBD** shows runtime components and their software ports. In SysML v2
-terms the view kind is *interconnection*; set `diagramType = "ibd"`.
+terms the view kind is *interconnection*. Declare a `MemoInternalBlockView`.
 
 ## Physical interconnection
 
