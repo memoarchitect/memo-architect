@@ -110,7 +110,7 @@ export function MethodMap() {
 
                 {isFeatureEnabled('next-step') && <NextStepPanel />}
 
-                {next && (
+                {next && !isFeatureEnabled('next-step') && (
                     <div data-testid="continue-card" style={{ display: 'flex', alignItems: 'center', gap: 16, border: `1.5px solid ${COLOR.accent}`, background: '#fff', borderRadius: 10, padding: '12px 18px', margin: '0 0 14px', maxWidth: 1100 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 11, color: INK, fontWeight: 600, letterSpacing: '0.06em' }}>{next.step.id === lastStep ? 'CONTINUE WHERE YOU LEFT OFF' : 'A PLACE TO START'}</div>

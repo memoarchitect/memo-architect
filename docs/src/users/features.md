@@ -36,22 +36,26 @@ Experimental features are Ontology Explorer, Import Model, the Model Tools
 (Model Diff, Design Review, Statistics) and Next step. Transformed content from these
 features carries no design-control provenance; review it before committing it.
 
-**Next step** puts one question at the top of Guided Pathways for the chosen system:
-the next thing to model, about one element, with the action that answers it.
+**Next step** puts one question at the top of Guided Pathways for the chosen system,
+with the one control that answers it and a line showing which layer is being built.
+It builds the model top down, one layer at a time:
 
-- **Use cases first.** The first goal, who takes part, the workflow that realizes each
-  use case, its nominal path, the first step, and who performs the steps of each path
-  (one form per path). A workflow of alternate paths only, such as an alarm workflow,
-  is complete; a step broken down into sub-steps is performed through them.
-- **Then every rule finding, as a question.** The risk file is worked hazard by hazard
-  in the order ISO 14971 takes it: severity, hazardous situation and harm, risk
-  estimate, control, the requirement derived from the hazard, verification of the
-  control, residual risk. Requirement and verification traceability, function
-  allocation, data flow, realization and software classification follow, in the
-  method's order. A finding is answered with the fix its rule names, by linking an
-  existing element, or by opening the element.
-- **One thread at a time.** It finishes the use case or hazard being worked on before
-  moving to the next, and **Skip for now** sets a question aside for that element.
+1. **Context:** who uses the system, where, and what it is intended for.
+2. **Clinical flows:** the care team or setting, its clinical goals, their workflows,
+   paths and steps, and who performs each step.
+3. **Operational flows:** the same with the system, each goal serving a clinical one.
+4. **Functional flows and tree:** the parent function, the function each system step
+   calls, and the functional flows.
+5. **Logical architecture:** the components, and every function allocated to one.
+6. **Software and hardware:** what realizes each component, the requirements and what
+   satisfies them, and the software safety class.
+7. **Realization:** deployment onto processing nodes.
+8. **Risk and verification:** the risk file hazard by hazard, in ISO 14971 order, then
+   cybersecurity and verification.
+
+A layer's rule findings are asked with that layer, never before it. **Skip** sets a
+question aside for that element; skipping every question of a layer moves on to the
+next one.
 
 ## Home
 
