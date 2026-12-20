@@ -132,6 +132,17 @@ export function loadViewLayouts(
     return layouts;
 }
 
+/**
+ * Every view's stored layout, read for a whole model at once: what a page that draws the model's views
+ * without a server (a rendered document, the companion viewer) puts into the canvas's store.
+ */
+export function modelViewLayouts(
+    projectRoot: string,
+    model: { elements: Record<string, { shortName?: string }>; diagrams?: DiagramDTO[] },
+): Record<string, DiagramLayout> {
+    return loadViewLayouts(projectRoot, model.diagrams ?? [], savedNodeIdResolver(model), portKeyCodec(model));
+}
+
 export interface ViewLayoutSave {
     success: boolean;
     /** Why the layout was not written. Never a reason to write it elsewhere. */

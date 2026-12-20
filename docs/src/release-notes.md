@@ -2,6 +2,14 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## Unreleased
+
+- The viewer (`memo-architect view`) shows the books the project saved in Architect, page by page in the author's order.
+- The viewer shows the real number of errors, warnings and notes from the model check. Before, it always said 0 errors and 0 warnings.
+- A model that compiles to nothing fails `memo-architect view` and `memo-architect site` with the compiler's error. Before, an empty model was exported without a message.
+- Links to elements and views in the viewer use their IDs, not their position, so they keep working when the model changes. Links saved from an earlier viewer open a page that says the element isn't there.
+- The viewer names the revision and Git commit it was exported from.
+
 ## 0.30.2
 
 - UI Screens opens as a reader, laid out like the Books: the software heads its screens, each screen is a chapter and its regions are numbered sections. A region's page shows the region cut out of the screen capture, with its summary and description; a region with no description says so.

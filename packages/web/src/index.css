@@ -227,6 +227,12 @@ body .react-flow {
     cursor: grabbing !important;
 }
 
+/* A drawing inside a scrolling page, on a touch screen: a finger drag scrolls
+   the page, where React Flow's own stylesheet keeps every touch for the pane. */
+.memo-diagram-canvas.memo-page-scroll .react-flow__pane {
+    touch-action: pan-x pan-y;
+}
+
 /* Other diagram controls retain their existing proximity presentation. */
 .memo-diagram-canvas .react-flow__resize-control {
     opacity: 0;

@@ -13,17 +13,19 @@
   "files": [
     "dist/",
     "dist-standalone/",
+    "dist-viewer/",
     "lib/",
     "viewer/",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "pnpm run generate:notation && pnpm run check:cache && pnpm run build:client && pnpm run check:bundle && pnpm run build:client:standalone && pnpm run build:cli",
+    "build": "pnpm run generate:notation && pnpm run check:cache && pnpm run build:client && pnpm run check:bundle && pnpm run build:client:standalone && pnpm run build:viewer && pnpm run build:cli",
     "generate:notation": "node scripts/generate-notation-registry.mjs",
     "prepack": "pnpm run clean && pnpm run build",
     "build:client": "vite build --config packages/web/vite.config.ts",
     "build:client:standalone": "vite build --config packages/web/vite.standalone.config.ts",
+    "build:viewer": "vite build --config packages/web/vite.viewer-canvas.config.ts && vite build --config viewer/vite.config.ts",
     "build:cli": "tsc -p tsconfig.architect.json && node scripts/make-bin-executable.mjs",
     "check:cache": "node scripts/check-no-ontology-cache.mjs",
     "check:bundle": "node scripts/check-no-bare-imports.mjs",

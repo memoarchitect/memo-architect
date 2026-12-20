@@ -12,6 +12,7 @@ export * from '../analysis/interfaces-document.js';
 export * from '../analysis/port-reading.js';
 export * from '../analysis/suspect-links.js';
 export * from '../model/contract-changes.js';
+export { readBook, type Book } from '../model/book-page.js';
 // The model and its workspaces with the homes Architect adds, in place of MEMO Tools' own two types.
 export { systemUse } from '../model/system-use.js';
 export { homeOfView, type MemoModelDTO, type WorkspaceMembershipDTO } from '../model/system-home.js';

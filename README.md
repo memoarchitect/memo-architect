@@ -167,7 +167,9 @@ diagram. Back and Forward work as expected.
 package.json                   @memoarchitect/architect — the sole package in this repo
 packages/web/                  internal React workbench source
 src/                           Architect CLI, launcher dashboard, and engine commands
-viewer/                        dedicated companion book viewer (`memo-architect view`)
+viewer/                        dedicated companion book viewer (`memo-architect view`); modules in viewer/src/,
+                               built into one offline page, dist-viewer/index.html, with
+                               Architect's read-only canvas (packages/web/src/viewer-canvas) for views
 docs/                          MkDocs documentation source (`docs/src/`) and architecture notes
 ```
 
