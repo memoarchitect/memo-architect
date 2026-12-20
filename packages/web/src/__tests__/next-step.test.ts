@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoModelDTO } from '@engine/browser';
-import { choicesFor, nextStepPrompts, threadMembers, threadOf, threadRoots, threadSummary } from '../lib/next-step';
+import type { Violation } from '@engine/browser';
+import { choicesFor, nextStepPrompts, riskThreadOf, stageOf, threadMembers, threadOf, threadRoots, threadSummary } from '../lib/next-step';
 
 // A small system, built up one answer at a time the way a person would.
 const kinds = [
@@ -9,6 +10,9 @@ const kinds = [
     { name: 'UseCase' }, { name: 'OperationalUseCase', superType: 'UseCase' }, { name: 'ClinicalUseCase', superType: 'UseCase' },
     { name: 'Workflow' }, { name: 'OperationalWorkflow', superType: 'Workflow' },
     { name: 'OperativeScenario' }, { name: 'OperativeAction' },
+    { name: 'RiskItem' }, { name: 'Hazard', superType: 'RiskItem' }, { name: 'CyberHazard', superType: 'Hazard' },
+    { name: 'RiskControlMeasure' }, { name: 'MemoRequirementElement' }, { name: 'Requirement', superType: 'MemoRequirementElement' },
+    { name: 'MemoFunction' }, { name: 'SystemFunction', superType: 'MemoFunction' }, { name: 'MemoVerificationCase' }, { name: 'VerificationCase', superType: 'MemoVerificationCase' },
 ];
 
 type Element = { id: string; name: string; kind: string; construct?: string; owner?: string; attributes?: Record<string, string>; isDefinition?: boolean };
@@ -70,7 +74,10 @@ describe('next step prompts', () => {
         expect(ids(m)).toEqual(['step:nominal']);
 
         m = model([pump, nurse, bolus, delivery, nominal, program, confirm], [...linked, { type: 'succession', sourceId: 'program', targetId: 'confirm' }]);
-        expect(ids(m)).toEqual(['performer:program', 'performer:confirm']);
+        // One question for the path, listing the steps nobody performs.
+        expect(ids(m)).toEqual(['performer:nominal']);
+        expect(nextStepPrompts(m, { workspace: 'pump' })[0].action).toEqual({ operation: 'performers', scenarioId: 'nominal', stepIds: ['program', 'confirm'] });
+        expect(nextStepPrompts(m, { workspace: 'pump' })[0].question).toBe('Who performs the steps of “Nominal bolus”? Pick the user or the system for each.');
 
         m = model([pump, nurse, bolus, delivery, nominal, program, confirm], [...linked,
             { type: 'succession', sourceId: 'program', targetId: 'confirm' },
@@ -79,12 +86,19 @@ describe('next step prompts', () => {
         expect(ids(m)).toEqual([]);
     });
 
-    it('treats a scenario that names no kind as nominal, and an alternate one as not', () => {
+    it('accepts a workflow of alternate paths only, as an alarm workflow is, and asks for the steps of any path', () => {
         const linked: Edge[] = [{ type: 'participatesIn', sourceId: 'nurse', targetId: 'bolus' }, { type: 'realizesUseCase', sourceId: 'delivery', targetId: 'bolus' }];
         const unnamed = { ...nominal, attributes: {} };
         expect(ids(model([pump, nurse, bolus, delivery, unnamed], linked))).toEqual(['step:nominal']);
         const alternate = { ...nominal, attributes: { scenarioKind: 'ScenarioKind::alternate' } };
-        expect(ids(model([pump, nurse, bolus, delivery, alternate], linked))).toEqual(['scenario:delivery']);
+        expect(ids(model([pump, nurse, bolus, delivery, alternate], linked))).toEqual(['step:nominal']);
+        expect(ids(model([pump, nurse, bolus, delivery], linked))).toEqual(['scenario:delivery']);
+    });
+
+    it('asks no performer for a step broken down into sub-steps', () => {
+        const linked: Edge[] = [{ type: 'participatesIn', sourceId: 'nurse', targetId: 'bolus' }, { type: 'realizesUseCase', sourceId: 'delivery', targetId: 'bolus' }];
+        const call: Element = { id: 'call', name: 'deliverWithinLimits', kind: 'ActionUsage', construct: 'action', owner: 'program' };
+        expect(ids(model([pump, nurse, bolus, delivery, nominal, program, call], linked))).toEqual([]);
     });
 
     it('finishes the focused thread before the others', () => {
@@ -105,7 +119,7 @@ describe('next step prompts', () => {
     it('summarizes a thread for the strip', () => {
         const linked: Edge[] = [{ type: 'realizesUseCase', sourceId: 'delivery', targetId: 'bolus' }, { type: 'succession', sourceId: 'program', targetId: 'confirm' }];
         const m = model([pump, nurse, bolus, delivery, nominal, program, confirm], linked);
-        expect(threadSummary(m, 'bolus')).toEqual({ useCaseId: 'bolus', workflowId: 'delivery', scenarioId: 'nominal', steps: 2, open: 3 });
+        expect(threadSummary(m, 'bolus')).toEqual({ useCaseId: 'bolus', workflowId: 'delivery', scenarioId: 'nominal', steps: 2, open: 2 });
         expect([...threadMembers(m, 'bolus')]).toEqual(['bolus', 'delivery', 'nominal', 'program', 'confirm']);
     });
 
@@ -115,5 +129,71 @@ describe('next step prompts', () => {
         expect(choicesFor(m, actor, 'pump').map(element => element.id)).toEqual(['nurse']);
         const performer = { ...actor, check: 'performer' as const };
         expect(choicesFor(m, performer, 'pump').map(element => element.id)).toEqual(['pump', 'nurse']);
+    });
+});
+
+// The risk file of a device: hazards, controls and verification, as the rule findings report them.
+describe('next step prompts from rule findings', () => {
+    const hazard: Element = { id: 'air', name: 'Air embolism', kind: 'Hazard' };
+    const cyber: Element = { id: 'tamper', name: 'Unsafe configuration', kind: 'CyberHazard' };
+    const control: Element = { id: 'detector', name: 'Air in line detector', kind: 'RiskControlMeasure' };
+    const requirement: Element = { id: 'req', name: 'Detect air', kind: 'Requirement', construct: 'requirement' };
+    const fn: Element = { id: 'pumpFn', name: 'Pump fluid', kind: 'SystemFunction', construct: 'action' };
+    const test: Element = { id: 'airTest', name: 'Air detection test', kind: 'VerificationCase' };
+    const other: Element = { id: 'otherFn', name: 'Other system function', kind: 'SystemFunction', construct: 'action' };
+    const finding = (ruleId: string, elementId: string, severity: Violation['severity'] = 'warning', description = 'A rule.'): Violation =>
+        ({ ruleId, elementId, severity, description, elementKind: '', elementName: '', layer: '' }) as Violation;
+    const risky = () => {
+        const m = model([pump, nurse, bolus, hazard, cyber, control, requirement, fn, test, other],
+            [{ type: 'participatesIn', sourceId: 'nurse', targetId: 'bolus' }, { type: 'realizesUseCase', sourceId: 'gone', targetId: 'bolus' },
+                { type: 'mitigates', sourceId: 'detector', targetId: 'air' }]);
+        // The other system's function is that system's work, not this one's.
+        (m.workspaceMembership!.membership as Record<string, string[]>).otherFn = ['elsewhere'];
+        return m;
+    };
+    const findings = [
+        finding('CR-MED-022', 'pumpFn'),
+        finding('CR-MED-032', 'airTest'),
+        finding('CR-MED-003', 'detector', 'error'),
+        finding('CR-MED-001', 'tamper', 'error'),
+        finding('CR-MED-002', 'tamper', 'error'),
+        finding('CR-MED-005', 'tamper'),
+        finding('XL-002', 'req'),
+        finding('MC-001', 'req', 'info'),
+        finding('CR-MED-022', 'otherFn'),
+        finding('CR-NEW-1', 'pumpFn', 'warning', 'pumpFn does a new thing. More detail here.'),
+    ];
+
+    it('works the risk file hazard by hazard in ISO 14971 order, then requirements, functions and verification', () => {
+        const prompts = nextStepPrompts(risky(), { workspace: 'pump', findings });
+        expect(prompts.map(item => item.id)).toEqual([
+            'workflow:bolus',
+            'CR-MED-003:detector',
+            'CR-MED-002:tamper', 'CR-MED-005:tamper', 'CR-MED-001:tamper',
+            'XL-002:req',
+            'CR-MED-022:pumpFn', 'CR-NEW-1:pumpFn',
+            'CR-MED-032:airTest',
+        ]);
+        expect(prompts[1].threadId).toBe('air');
+        expect(prompts[1].question).toBe('How will you show the control “Air in line detector” works? Link the verification case.');
+        expect(prompts[1].action).toEqual({ operation: 'fix', finding: findings[2] });
+    });
+
+    it('asks a rule it has no words for in the rule\'s own first sentence', () => {
+        const prompts = nextStepPrompts(risky(), { workspace: 'pump', findings });
+        expect(prompts.find(item => item.id === 'CR-NEW-1:pumpFn')?.question).toBe('Fix “Pump fluid”: pumpFn does a new thing.');
+        expect(prompts.find(item => item.id === 'CR-NEW-1:pumpFn')?.why).toBe('pumpFn does a new thing. More detail here.');
+    });
+
+    it('starts with the hazard a person is working on', () => {
+        const prompts = nextStepPrompts(risky(), { workspace: 'pump', findings, focusId: 'detector' });
+        expect(prompts.slice(0, 2).map(item => item.id)).toEqual(['CR-MED-003:detector', 'workflow:bolus']);
+        expect(riskThreadOf(risky(), 'detector')).toBe('air');
+        expect(riskThreadOf(risky(), 'req')).toBeUndefined();
+    });
+
+    it('places a kind by the method\'s rows when it has them', () => {
+        expect(stageOf(risky(), 'pumpFn')).toBe('functional');
+        expect(stageOf(risky(), 'pumpFn', [{ stages: ['logical'], elementKinds: ['SystemFunction'] }])).toBe('logical');
     });
 });

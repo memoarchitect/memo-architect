@@ -37,11 +37,21 @@ Experimental features are Ontology Explorer, Import Model, the Model Tools
 features carries no design-control provenance; review it before committing it.
 
 **Next step** puts one question at the top of Guided Pathways for the chosen system:
-the next thing to model, about one element, with a small form that answers it. It
-covers the use case chain today: the first goal, who takes part, the workflow that
-realizes each use case, its nominal scenario, the first step and who performs each
-step. It finishes one use case before moving to the next, and **Skip for now** sets a
-question aside for that element.
+the next thing to model, about one element, with the action that answers it.
+
+- **Use cases first.** The first goal, who takes part, the workflow that realizes each
+  use case, its nominal path, the first step, and who performs the steps of each path
+  (one form per path). A workflow of alternate paths only, such as an alarm workflow,
+  is complete; a step broken down into sub-steps is performed through them.
+- **Then every rule finding, as a question.** The risk file is worked hazard by hazard
+  in the order ISO 14971 takes it: severity, hazardous situation and harm, risk
+  estimate, control, the requirement derived from the hazard, verification of the
+  control, residual risk. Requirement and verification traceability, function
+  allocation, data flow, realization and software classification follow, in the
+  method's order. A finding is answered with the fix its rule names, by linking an
+  existing element, or by opening the element.
+- **One thread at a time.** It finishes the use case or hazard being worked on before
+  moving to the next, and **Skip for now** sets a question aside for that element.
 
 ## Home
 
