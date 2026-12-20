@@ -25,6 +25,7 @@ import { isFeatureEnabled } from '../config/feature-flags';
 import { COLOR, FONT } from '../styles/tokens';
 import { useSidePanel } from '../components/side-panel';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { NextStepPanel } from './NextStepPanel';
 
 // Architect's tokens (index.css :root) where it has them; the teal shades are the mockup's.
 const INK = '#0f766e';
@@ -106,6 +107,8 @@ export function MethodMap() {
                     </button>
                 </div>
                 {problem && <p data-testid="map-problem" style={{ fontSize: FONT.sm, color: '#B42318' }}>{problem}</p>}
+
+                {isFeatureEnabled('next-step') && <NextStepPanel />}
 
                 {next && (
                     <div data-testid="continue-card" style={{ display: 'flex', alignItems: 'center', gap: 16, border: `1.5px solid ${COLOR.accent}`, background: '#fff', borderRadius: 10, padding: '12px 18px', margin: '0 0 14px', maxWidth: 1100 }}>

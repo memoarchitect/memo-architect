@@ -32,9 +32,16 @@ who does not use one can switch it off in **Settings › Features**; the choice 
 their `memo.user.yaml` as `featuresOff`, and a project can make that the team's default with
 `preferences: featuresOff: [...]` in `memo.package.yaml`.
 
-Experimental features are Ontology Explorer, Import Model and the Model Tools
-(Model Diff, Design Review, Statistics). Transformed content from these
+Experimental features are Ontology Explorer, Import Model, the Model Tools
+(Model Diff, Design Review, Statistics) and Next step. Transformed content from these
 features carries no design-control provenance; review it before committing it.
+
+**Next step** puts one question at the top of Guided Pathways for the chosen system:
+the next thing to model, about one element, with a small form that answers it. It
+covers the use case chain today: the first goal, who takes part, the workflow that
+realizes each use case, its nominal scenario, the first step and who performs each
+step. It finishes one use case before moving to the next, and **Skip for now** sets a
+question aside for that element.
 
 ## Home
 

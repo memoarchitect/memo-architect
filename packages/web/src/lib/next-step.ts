@@ -44,8 +44,9 @@ export interface NextStepPrompt {
     /** `<check>:<subject id>`: stable, so a skip survives a reload. */
     id: string;
     check: NextStepCheck;
-    /** The default methodology's step this check belongs to. */
+    /** The default methodology's step this check belongs to, by its provided id and by its usage name. */
     methodStep: string;
+    methodStepName: string;
     /** The element the question is about; for a first use case, the system. */
     subjectId: string;
     /** The use case whose thread this prompt is on; absent for the first use case. */
@@ -70,6 +71,7 @@ export interface NextStepOptions {
 
 interface CheckText {
     methodStep: string;
+    methodStepName: string;
     why: string;
     answer: NextStepPrompt['answer'];
     question: (name: string) => string;
@@ -77,27 +79,27 @@ interface CheckText {
 
 const TEXT: Record<NextStepCheck, CheckText> = {
     'use-case': {
-        methodStep: 'STEP-SYS-03', answer: 'create', why: 'Each use of the system is a use case.',
+        methodStep: 'STEP-SYS-03', methodStepName: 'stepSysOperational', answer: 'create', why: 'Each use of the system is a use case.',
         question: name => `What is ${name} used for? State the first goal.`,
     },
     actor: {
-        methodStep: 'STEP-SYS-03', answer: 'choose', why: 'A use case names who takes part in it.',
+        methodStep: 'STEP-SYS-03', methodStepName: 'stepSysOperational', answer: 'choose', why: 'A use case names who takes part in it.',
         question: name => `Who takes part in “${name}”? Pick a user or an external system.`,
     },
     workflow: {
-        methodStep: 'STEP-SYS-04', answer: 'create', why: 'Each use case is realized by a workflow.',
+        methodStep: 'STEP-SYS-04', methodStepName: 'stepSysWorkflows', answer: 'create', why: 'Each use case is realized by a workflow.',
         question: name => `How is “${name}” carried out? Add the workflow that realizes it.`,
     },
     scenario: {
-        methodStep: 'STEP-SYS-05', answer: 'create', why: 'Each workflow has its nominal scenario.',
+        methodStep: 'STEP-SYS-05', methodStepName: 'stepSysScenarios', answer: 'create', why: 'Each workflow has its nominal scenario.',
         question: name => `Walk through “${name}” step by step: name its nominal scenario.`,
     },
     step: {
-        methodStep: 'STEP-SYS-05', answer: 'create', why: 'A scenario is the steps of one path through the work.',
+        methodStep: 'STEP-SYS-05', methodStepName: 'stepSysScenarios', answer: 'create', why: 'A scenario is the steps of one path through the work.',
         question: name => `What happens first in “${name}”? Add the first step.`,
     },
     performer: {
-        methodStep: 'STEP-SYS-05', answer: 'choose', why: 'A scenario says who performs each step.',
+        methodStep: 'STEP-SYS-05', methodStepName: 'stepSysScenarios', answer: 'choose', why: 'A scenario says who performs each step.',
         question: name => `Who performs “${name}”? Pick the user or the system.`,
     },
 };
@@ -148,7 +150,7 @@ export function threadMembers(model: MemoModelDTO, useCaseId: string): Set<strin
 function prompt(model: MemoModelDTO, check: NextStepCheck, subjectId: string, action: NextStepAction, threadId?: string): NextStepPrompt {
     const text = TEXT[check];
     return {
-        id: `${check}:${subjectId}`, check, methodStep: text.methodStep, subjectId, threadId,
+        id: `${check}:${subjectId}`, check, methodStep: text.methodStep, methodStepName: text.methodStepName, subjectId, threadId,
         question: text.question(nameOf(model, subjectId)), why: text.why, answer: text.answer, action,
     };
 }

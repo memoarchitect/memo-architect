@@ -42,7 +42,7 @@ export interface FeatureFlag {
     canTurnOff?: boolean;
 }
 
-export type FeatureId = 'ai-tools' | 'ontology' | 'import' | 'model-tools' | 'analysis' | 'guide' | 'custom-dashboards';
+export type FeatureId = 'ai-tools' | 'ontology' | 'import' | 'model-tools' | 'analysis' | 'guide' | 'next-step' | 'custom-dashboards';
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     {
@@ -79,6 +79,12 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
         description: 'Open the model’s method, its layer workbenches, and guidance for the next step.',
         stage: 'stable',
         canTurnOff: true,
+    },
+    {
+        id: 'next-step',
+        label: 'Next step',
+        description: 'Guided Pathways asks one question at a time about one element, picked from what the model holds, starting with the use case chain.',
+        stage: 'experimental',
     },
     {
         id: 'custom-dashboards',
