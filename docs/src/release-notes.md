@@ -2,13 +2,13 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
-## Unreleased
+## 0.30.3
 
+- This release uses MEMO Ontology and Tools 0.30.2.
 - Architect checks new diagrams against their declared MEMO view definitions. Context diagrams select explicit boundary interactions.
 - Explore shows functional decomposition and execution order separately. Flow previews start centered with the list collapsed.
 - Block definition diagrams and functional trees support Tree, Nested and Table displays. They open one level deep by default.
 - The offline viewer uses the Architect canvas. Contents shows each viewpoint’s audience and the chapters missing from the model.
-
 - The viewer (`memo-architect view`) shows the books the project saved in Architect, page by page in the author's order.
 - The viewer shows the real number of errors, warnings and notes from the model check. Before, it always said 0 errors and 0 warnings.
 - A model that compiles to nothing fails `memo-architect view` and `memo-architect site` with the compiler's error. Before, an empty model was exported without a message.

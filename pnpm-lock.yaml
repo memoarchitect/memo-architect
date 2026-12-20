@@ -17,11 +17,11 @@ importers:
   .:
     dependencies:
       '@memoarchitect/ontology':
-        specifier: 0.30.1
-        version: 0.30.1
+        specifier: 0.30.2
+        version: 0.30.2
       '@memoarchitect/tools':
-        specifier: 0.30.1
-        version: 0.30.1
+        specifier: 0.30.2
+        version: 0.30.2
       chalk:
         specifier: ^5.3.0
         version: 5.6.2
@@ -517,12 +517,12 @@ packages:
   '@maxgraph/core@0.24.0':
     resolution: {integrity: sha512-OgzCL86pTEa/8MpxbIX44S+xk0qAfmlAu0yZhQ9RFaEB8E5M2rJlPHNWeFpsD/ybWb5J5oPmZYszIcvzG/Kg4g==}
 
-  '@memoarchitect/ontology@0.30.1':
-    resolution: {integrity: sha512-W4FB+7X6URjxDn5AyDxuJoQYOGu+xBqRoRYI1KYjcZmBVJExEDQ7QAuqAJ/3zTbWSMKJbMXqW6fiTNHoj77Y1w==}
+  '@memoarchitect/ontology@0.30.2':
+    resolution: {integrity: sha512-UoEGSUcHUtDSio1f3zcfP0ya117U692E3CPXSioklvE+y53AiCmyS1dtoH/cmpUxAuVYqxUljGd6GYFDKlwNcg==}
     engines: {node: '>=26.0.0'}
 
-  '@memoarchitect/tools@0.30.1':
-    resolution: {integrity: sha512-qSX1jHO0eymYBc2ftpLWSqGn0HHbIY7y0XnT7/g/0jyR7yigEW16u4bz9HnbnI+iSpqs78nQJ6ALKqs3W03aBA==}
+  '@memoarchitect/tools@0.30.2':
+    resolution: {integrity: sha512-4sU4BxRVBr3hgD978ra98qGHj9WgfnNnyaiqNaA+DfT6emhTY5siNqzP6VP3toDJg75OZAKB8wj1R/YtoavJ2w==}
     engines: {node: '>=26.0.0'}
     hasBin: true
 
@@ -2226,11 +2226,11 @@ snapshots:
 
   '@maxgraph/core@0.24.0': {}
 
-  '@memoarchitect/ontology@0.30.1': {}
+  '@memoarchitect/ontology@0.30.2': {}
 
-  '@memoarchitect/tools@0.30.1':
+  '@memoarchitect/tools@0.30.2':
     dependencies:
-      '@memoarchitect/ontology': 0.30.1
+      '@memoarchitect/ontology': 0.30.2
       '@openmbee/opensysml': 0.13.0
       chalk: 5.6.2
       commander: 12.1.0
