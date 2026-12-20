@@ -172,7 +172,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         if (!viewpoint) { if (create) setNotice('The method has no viewpoint for this presentation.'); return; }
         const members = as === 'case' ? useCaseMembers(model, subject.id) : actionMembers(model, subject.id);
         const allowed = new Set(members); const diagramType = as === 'case' ? 'ucd' : viewpoint.viewKind === 'actionflow' ? 'ofd' : diagramTypeFor(viewpoint.viewKind);
-        const existing = model.diagrams?.find(diagram => (as === 'case' ? diagram.diagramType === 'ucd' : diagram.viewKind === viewpoint.viewKind)
+        const existing = model.diagrams?.find(diagram => diagram.diagramType === diagramType
             && diagram.elementIds?.includes(subject.id) && members.every(id => diagram.elementIds?.includes(id))
             && diagram.elementIds.every(id => allowed.has(id) || as === 'scenario' && model.elements[id]?.construct !== 'action'));
         if (existing) { setDiagramId(existing.id); return; }

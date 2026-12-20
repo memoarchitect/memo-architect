@@ -1,3 +1,4 @@
+import { DiagramKind } from '@engine/browser';
 // ─── Diagram profile resolution — single source of truth ─────────────────────
 //
 // "Which template renders this diagram?" used to be answered three times,
@@ -42,22 +43,24 @@ export interface DiagramProfileInput {
     viewKind?: ViewKind | string;
     /** Legacy per-view type key ('ucd', 'context', …) — see constants.ts DIAGRAM_TYPE_META. */
     diagramType?: string;
+    diagramKind?: DiagramKind;
     /** The general template's own presentation mode; irrelevant to every other profile. */
     generalMode: GeneralViewMode;
 }
 
-/**
- * Resolve which template a diagram renders through. `ucd`/`context` are
- * legacy diagramType keys that both resolve to the `general` view kind (see
- * memo-tools view-kinds.ts DIAGRAM_TYPE_TO_VIEW_KIND) but get their own
- * specialized layout, so they are checked ahead of the viewKind switch.
- * `general` only takes over from `standard` once it has left graph mode —
- * graph mode is the plain relationship-graph rendering `standard` already
- * gives every other view kind, so there is nothing specialized to switch to.
- */
-export function resolveDiagramProfile({ viewKind, diagramType, generalMode }: DiagramProfileInput): DiagramProfile {
+// A typed drawing family wins over a legacy route or a standard SysML view kind.
+// Only an explicit context drawing may use the context template.
+export function resolveDiagramProfile({ viewKind, diagramType, diagramKind, generalMode }: DiagramProfileInput): DiagramProfile {
+    switch (diagramKind) {
+        case DiagramKind.Sequence: return 'sequence';
+        case DiagramKind.StateMachine: return 'statetransition';
+        case DiagramKind.Context: return 'context';
+        case DiagramKind.Activity: return 'actionflow';
+        case DiagramKind.InternalBlock: return 'interconnection';
+        case DiagramKind.Tree: return 'general';
+        case DiagramKind.General: return diagramType === 'ucd' ? 'usecase' : 'standard';
+    }
     if (diagramType === 'ucd') return 'usecase';
-    if (diagramType === 'context') return 'context';
     if (viewKind === 'interconnection') return 'interconnection';
     if (viewKind === 'actionflow') return 'actionflow';
     if (viewKind === 'statetransition') return 'statetransition';

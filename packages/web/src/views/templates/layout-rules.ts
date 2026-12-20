@@ -415,21 +415,17 @@ export function straightSpokes(drafts: SpokeDraft[]): Map<string, { x: number; y
     return new Map(drafts.map(d => [d.id, [d.source, d.target]]));
 }
 
-/** The label sits on its spoke, nudged outward so it is off the system's hull. */
-export function spokeLabelPoints(drafts: SpokeDraft[], system: Box): Map<string, { x: number; y: number }> {
-    const cx = system.x + system.width / 2;
-    const cy = system.y + system.height / 2;
-    const labels = new Map<string, { x: number; y: number }>();
-    for (const draft of drafts) {
-        const mx = (draft.source.x + draft.target.x) / 2;
-        const my = (draft.source.y + draft.target.y) / 2;
-        const dx = mx - cx;
-        const dy = my - cy;
-        const len = Math.hypot(dx, dy) || 1;
-        labels.set(draft.id, { x: mx + (dx / len) * 22, y: my + (dy / len) * 16 });
-    }
-    return labels;
+/** Centre a caption on the portion of the participant-to-system line outside the frame. */
+export function spokeLabelPoint(source: SpokeDraft['source'], target: SpokeDraft['target'], frame: Box) {
+    const dx = target.x - source.x, dy = target.y - source.y;
+    const enterX = dx ? ((dx > 0 ? frame.x : frame.x + frame.width) - source.x) / dx : 0;
+    const enterY = dy ? ((dy > 0 ? frame.y : frame.y + frame.height) - source.y) / dy : 0;
+    const entry = Math.max(enterX, enterY);
+    const fraction = entry > 0 && entry <= 1 ? entry / 2 : 0.5;
+    return { x: source.x + dx * fraction, y: source.y + dy * fraction };
 }
+
+export const CONTEXT_CAPTION_WIDTH = 160;
 
 /** Whether two spokes cross, by orientation test. */
 export function spokesCross(a: SpokeDraft, b: SpokeDraft): boolean {

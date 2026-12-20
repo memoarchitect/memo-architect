@@ -12,10 +12,14 @@
 // .jpg or .webp) and picture.json, which places callouts on it:
 //   { "callouts": [ { "element": "<provided ID or name>", "x": 24, "y": 30 } ] }
 // x and y are percentages of the picture's width and height.
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { basename, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildProjectSnapshot, loadViewLayouts, portKeyCodec, savedNodeIdResolver } from '../lib/engine/index.js';
+import { buildProjectSnapshot, modelViewLayouts } from '../lib/engine/index.js';
+import { readBook } from '../lib/engine/model/book-page.js';
+import { sharedBookPages } from '../lib/engine/server/dashboard-store.js';
 import { viewDiagram } from './diagram.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -39,9 +43,61 @@ function picture(root, els) {
     return { src, callouts };
 }
 
+/** The findings by severity, as `memo validate` reports them. */
+export function countFindings(validation) {
+    const n = severity => (validation?.violations ?? []).filter(v => v.severity === severity).length;
+    return { errors: n('error'), warnings: n('warning'), infos: n('info') };
+}
+
+/** Why a project that compiled to nothing did: its compiler errors, by file and line. */
+function emptyModelMessage(root, snapshot) {
+    const errors = (snapshot.diagnostics ?? []).filter(d => d.severity === 'error');
+    const at = d => [d.file && relative(root, d.file), d.range?.start?.line].filter(x => x != null && x !== '').join(':');
+    const list = errors.slice(0, 5).map(d => `\n    ${at(d) || d.provider}: ${d.message}`).join('');
+    const more = errors.length > 5 ? `\n    and ${errors.length - 5} more` : '';
+    return `${basename(root)}: the model is empty, so nothing was exported (compiler: ${snapshot.lowering}).`
+        + (errors.length ? list + more : ' The compiler reported no error; check `include` in memo.package.yaml.');
+}
+
+/** The Git commit the project was read at, marked when its files differ from it. Undefined outside Git. */
+function gitCommit(root) {
+    const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    try {
+        return git('rev-parse', '--short=10', 'HEAD') + (git('status', '--porcelain', '--', '.') ? '+changes' : '');
+    } catch { return undefined; }
+}
+
+/**
+ * The address of each element in the viewer: the ID its author gave it (`HZ-001`), which a rename keeps, else its
+ * UUID. An ID that two elements share addresses neither.
+ */
+export function addressKeys(elements) {
+    const count = new Map();
+    for (const e of elements) count.set(e.displayId, (count.get(e.displayId) ?? 0) + 1);
+    return new Map(elements.map(e => [e.id,
+        e.displayId && count.get(e.displayId) === 1 && /^[\w.-]+$/.test(e.displayId) ? e.displayId : e.uuid]));
+}
+
+/** The project's own books, with only the chapters and views the model still has. */
+export function exportBooks(pages, viewpoints, diagrams, warn = console.warn) {
+    const viewpointIds = new Set(viewpoints.map(p => p.id)), viewIds = new Set(diagrams.map(d => d.id));
+    return pages.map(readBook).filter(Boolean).map(book => {
+        const missing = [];
+        const keep = (ids, known) => [...new Set(ids)].filter(id => known.has(id) || (missing.push(id), false));
+        const chapters = keep(book.chapters, viewpointIds)
+            .map(id => ({ viewpoint: id, views: keep(book.sections?.[id] ?? [], viewIds) }))
+            .filter(c => c.views.length);
+        if (missing.length) warn(`${book.title}: not in the model, left out of the book: ${missing.join(', ')}`);
+        return { id: book.id.replace(/^viewpoint-book-/, ''), title: book.title, chapters, glossary: book.glossary, references: book.references };
+    }).filter(b => b.chapters.length);
+}
+
 async function exportModel(dir, outDir) {
     const root = resolve(dir);
+    // Read before the compile, which may add new elements to memo.identity.yaml.
+    const commit = gitCommit(root);
     const snapshot = await buildProjectSnapshot(root);
+    if (!Object.keys(snapshot.model.elements).length) throw new Error(emptyModelMessage(root, snapshot));
     const { elements, relationships, diagrams = [], viewpoints = [] } = snapshot.model;
     const all = Object.values(elements);
     // Some nested usages (actions inside a scenario, for one) come without an
@@ -70,6 +126,8 @@ async function exportModel(dir, outDir) {
     const kept = all.filter(e => !isPort(e) && !alias.has(e.id));
     const keptIds = new Set(kept.map(e => e.id));
 
+    const keys = addressKeys(all);
+
     const element = e => {
         const a = {};
         for (const [k, v] of Object.entries(e.attributes ?? {})) {
@@ -79,6 +137,7 @@ async function exportModel(dir, outDir) {
             || e.attributes?.systemBoundaryDescription || e.attributes?.description || '';
         return {
             id: e.id,
+            key: keys.get(e.id),
             name: e.name || e.attributes?.label || e.shortName,
             kind: e.kind,
             construct: e.construct,
@@ -106,7 +165,7 @@ async function exportModel(dir, outDir) {
     }
 
     const model = snapshot.model;
-    const layouts = loadViewLayouts(snapshot.projectRoot, diagrams, id => savedNodeIdResolver(model)(id), portKeyCodec(model));
+    const layouts = modelViewLayouts(snapshot.projectRoot, model);
 
     const names = v => String(v ?? '').replace(/[()]/g, '').split(',').map(x => x.trim()).filter(Boolean);
     const humanName = n => n.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, c => c.toUpperCase());
@@ -117,13 +176,12 @@ async function exportModel(dir, outDir) {
     const binding = all.find(e => e.kind === 'ModelMethodBinding');
     const name = binding?.attributes?.modelName?.replace(/^"|"$/g, '') || snapshot.config?.name || basename(root);
     const slug = (snapshot.config?.name || basename(root)).replace(/[^A-Za-z0-9]+/g, '-').toLowerCase();
-    const v = snapshot.validation ?? {};
     const data = {
-        format: 'memo-viewer/1',
+        format: 'memo-viewer/3',
         slug,
         name,
         generatedAt: new Date().toISOString(),
-        validation: { errors: v.errors?.length ?? 0, warnings: v.warnings?.length ?? 0 },
+        validation: countFindings(snapshot.validation),
         elements: kept.map(element),
         relationships: rels,
         // A viewpoint the project orders (explorerOrder) is a chapter of the
@@ -136,7 +194,8 @@ async function exportModel(dir, outDir) {
                 id: p.id, name: p.label ?? p.name ?? p.id, description: p.description ?? at.shortDescription ?? '',
                 purpose: at.purpose ?? '', doc: el.doc ?? '', group: p.group ?? at.group ?? '',
                 order: order == null || order === '' ? null : Number(order),
-                stakeholders: names(at.memoStakeholders).map(n => byShort(n)?.name || humanName(n)),
+                // As memo-tools resolves them: a library viewpoint has no element here, its stakeholders come from the library.
+                stakeholders: (p.stakeholders?.length ? p.stakeholders : names(at.memoStakeholders)).map(n => byShort(n)?.name || humanName(n)),
                 concerns: names(at.framedConcerns).map(n => {
                     const c = byShort(n);
                     return { name: c?.name || humanName(n), text: plainValue(c?.doc ?? ''), ref: c?.displayId || c?.attributes?.providedId || '', kind: c?.kind ?? '' };
@@ -150,12 +209,21 @@ async function exportModel(dir, outDir) {
             id: d.elementId ?? d.id, ref: d.id, name: d.name, description: d.description ?? '',
             doc: plainValue(elements[d.elementId]?.doc ?? ''),
             viewpoint: d.viewpointId ?? '', kind: d.viewKind ?? d.diagramType ?? '',
+            diagramKind: d.diagramKind, diagramType: d.diagramType, relationshipTypes: d.relationshipTypes,
             presentation: String(d.properties?.presentationKind ?? '').replace(/^.*::/, '').replace(/[()\s]/g, ''),
             elements: [...new Set((d.elementIds ?? []).map(canon))].filter(id => keptIds.has(id)),
             diagram: viewDiagram(d, layouts[d.id], snapshot.model, id => (keptIds.has(canon(id)) ? canon(id) : null)),
         })),
     };
+    // What Architect's canvas reads to draw the views, as a static build carries it, with each view's stored layout.
+    data.canvas = { model, validation: snapshot.validation, completeness: snapshot.completeness, layouts };
     data.picture = picture(root, data.elements);
+    data.books = exportBooks(sharedBookPages(root), viewpoints, diagrams);
+    // The same content gives the same revision, whenever and wherever it is exported.
+    // The time each export ran, here and in the validation, is no part of the content.
+    const { generatedAt, ...content } = data;
+    content.canvas = { ...data.canvas, validation: { ...data.canvas.validation, timestamp: undefined } };
+    data.revision = { content: createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 12), ...(commit && { commit }) };
     const file = resolve(outDir, `${slug}.js`);
     writeFileSync(file, `// Exported by memo-architect view from ${basename(root)}. Do not edit.\n(window.MEMO_MODELS = window.MEMO_MODELS || {})[${JSON.stringify(slug)}] = ${JSON.stringify(data)};\n`);
     return { name, slug, file, elements: data.elements.length, relationships: rels.length, views: data.views.length };
@@ -164,19 +232,32 @@ async function exportModel(dir, outDir) {
 /**
  * Export each project folder for the viewer into `out`: the viewer page, and
  * models/<name>.js per project plus models/index.js listing every model there.
- * Returns the models written, for the caller to report.
+ * Returns the models written, for the caller to report. Throws, after writing the
+ * others, when a project compiles to an empty model.
  */
 export async function exportViewer({ out, projects }) {
     const outDir = resolve(out);
     const modelsDir = resolve(outDir, 'models');
     mkdirSync(modelsDir, { recursive: true });
     const written = [];
-    for (const dir of projects) written.push(await exportModel(dir, modelsDir));
+    const failed = [];
+    for (const dir of projects) {
+        try { written.push(await exportModel(dir, modelsDir)); }
+        catch (error) {
+            const message = error instanceof Error ? error.message : String(error), name = basename(resolve(dir));
+            failed.push(message.startsWith(`${name}: `) ? message : `${name}: ${message}`);
+        }
+    }
     // The viewer loads models/index.js, which loads every exported model.
     const files = readdirSync(modelsDir).filter(f => f.endsWith('.js') && f !== 'index.js').sort();
     writeFileSync(resolve(modelsDir, 'index.js'),
         `// Generated by memo-architect view: the exported models the viewer lists.\n` +
         files.map(f => `document.write('<script src="models/${f}"><\\/script>');`).join('\n') + '\n');
-    copyFileSync(resolve(here, 'index.html'), resolve(outDir, 'index.html'));
+    // The built viewer: one page with its modules and styles folded in (viewer/vite.config.ts).
+    const page = resolve(here, '../dist-viewer/index.html');
+    if (!existsSync(page)) throw new Error('The viewer is not built. Run pnpm run build:viewer first.');
+    copyFileSync(page, resolve(outDir, 'index.html'));
+    // The models that compiled are written; one that did not still fails the command.
+    if (failed.length) throw Object.assign(new Error(`Not every model could be exported.\n  ${failed.join('\n  ')}`), { name: 'ViewerExportError' });
     return written;
 }

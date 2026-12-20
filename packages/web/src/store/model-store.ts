@@ -1,3 +1,4 @@
+import { prepareDiagramCreation } from '@engine/browser';
 import { retainRendererModel } from '../diagram/renderer-model';
 // ─── Model Store (Zustand) ────────────────────────────────────────────────────
 //
@@ -540,6 +541,7 @@ export interface ModelState {
 
     // ─── Diagram actions ──────────────────────────────────────────────
     createDiagram: (opts: {
+        viewDefinition?: string;
         id?: string;
         name: string;
         diagramType: string;
@@ -1643,17 +1645,22 @@ export const useModelStore = create<ModelState>((set, get) => ({
         userViewpoints: s.userViewpoints.filter(v => v.id !== id),
         selectedViewpointId: s.selectedViewpointId === id ? null : s.selectedViewpointId,
     })),
-    createDiagram: ({ id: requestedId, name, diagramType, viewKind, viewpointId, elementIds = [], elementKinds, properties, relationshipTypes, activate = true, onError }) => {
+    createDiagram: ({ id: requestedId, viewDefinition, name, diagramType, viewKind, viewpointId, elementIds = [], elementKinds, properties, relationshipTypes, activate = true, onError }) => {
         const selection = {
             ...(elementKinds?.length ? { elementKinds } : {}),
             ...(relationshipTypes?.length ? { relationshipTypes } : {}),
         };
+        const model = get().model;
+        if (!model) return Promise.resolve(undefined);
+        const prepared = prepareDiagramCreation(model, { name, viewDefinition, diagramType, viewKind, viewpointId, elementIds, properties, ...selection });
+        if (!prepared.success) { onError?.(prepared.reason); return Promise.resolve(undefined); }
+        const draft = prepared.diagram;
         if (requestedId === undefined) {
             // Architect generates no ids: the server declares the view and names
             // it, and the model then reports the element it made.
             return (async () => {
                 try {
-                    const result = await requestDiagramCreate({ name, diagramType, viewKind, viewpointId, elementIds, properties, ...selection });
+                    const result = await requestDiagramCreate(draft);
                     if (!result.success) { onError?.(result.error ?? 'The server refused the new view.'); return undefined; }
                     const elementId = result.qualifiedName;
                     const listed = () => get().model?.diagrams?.find(d => d.elementId === elementId);
@@ -1676,14 +1683,14 @@ export const useModelStore = create<ModelState>((set, get) => ({
         }
         const id = requestedId;
         const diagram: DiagramDTO = {
-            id, name, diagramType, viewKind, viewpointId, auto: false, elementIds, properties, ...selection,
+            ...draft, id, auto: false,
         };
         set((s) => ({
             model: s.model ? { ...s.model, diagrams: [...(s.model.diagrams ?? []), diagram] } : null,
             selectedDiagramId: activate ? id : s.selectedDiagramId,
             activeView: activate ? { type: 'diagram', diagramId: id } : s.activeView,
         }));
-        sendDiagramCreate({ id, name, diagramType, viewKind, viewpointId, elementIds, properties, ...selection });
+        sendDiagramCreate({ ...draft, id });
         return id;
     },
     /**

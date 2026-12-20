@@ -13,11 +13,13 @@
 // two parts typed by one definition are two boxes. `link(id)` says which
 // element of the export a box opens, if any.
 
+import { DiagramKind, ContextSide, contextRelationTypes } from '@memoarchitect/tools';
+
 const NON_CANVAS = new Set(['browser', 'grid', 'geometry']);
 
 // Which connectors a view of each kind shows when it names no relationship types.
 const DEFAULT_TYPES = {
-    interconnection: /^(interface|flow|connect|connection|bind|binding)$/i,
+    interconnection: /^(interface|logicalConnector|flow|connect|connection|bind|binding|independentOf)$/i,
     actionflow: /^(succession|flow)$/i,
     statetransition: /^(transition|succession)$/i,
     sequence: /^(message|flow|succession)$/i,
@@ -35,6 +37,24 @@ const r1 = n => Math.round(n * 10) / 10;
 export function viewDiagram(d, layout, model, link) {
     const kind = d.viewKind ?? '';
     if (NON_CANVAS.has(kind)) return null;
+    if (d.diagramKind === DiagramKind.Context) {
+        const subject = d.properties?.subjectElement;
+        const members = new Set(d.elementIds);
+        if (!subject || !members.has(subject) || !link(subject)) return null;
+        const types = contextRelationTypes(model.registries?.relationships);
+        const selected = new Set(d.relationshipTypes?.map(t => t.split('::').pop().toLowerCase()));
+        const interactions = [];
+        for (const edge of model.relationships) {
+            const type = edge.type.split('::').pop().toLowerCase();
+            if (edge.targetId !== subject || !members.has(edge.sourceId) || !types.has(type)
+                || (!selected.has('interactsincontext') && !selected.has(type))) continue;
+            const participant = link(edge.sourceId);
+            const side = edge.attributes?.contextSide?.split('::').pop().replaceAll("'", '');
+            if (participant && Object.values(ContextSide).includes(side))
+                interactions.push({ participant, side, label: edge.attributes.interactionLabel ?? '' });
+        }
+        return { subject: link(subject), interactions };
+    }
     const E = model.elements;
     const label = id => {
         const e = E[id];
@@ -182,7 +202,9 @@ function placed(d, model, h) {
         if (!h.shown(r)) continue;
         const s = r.sourcePortId ?? r.sourceId, t = r.targetPortId ?? r.targetId;
         const sn = nodeOf(s), tn = nodeOf(t);
-        if (!sn || !tn || sn === tn || under(sn, tn) || under(tn, sn)) continue;
+        if (!sn || !tn || sn === tn) continue;
+        // A binding can run from the boundary of a part to a nested port.
+        if ((under(sn, tn) || under(tn, sn)) && !(h.isPort(s) && h.isPort(t))) continue;
         const key = `${r.type}|${s}|${t}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -273,8 +295,13 @@ function placed(d, model, h) {
         const bySide = { left: [], right: [] };
         for (const p of set) {
             const others = links.filter(l => l.sp === p || l.tp === p).map(l => (l.sp === p ? l.tn : l.sn));
-            const ox = others.length ? others.reduce((a, o) => a + center(o), 0) / others.length : box.x + box.w;
-            bySide[ox >= box.x + box.w / 2 ? 'right' : 'left'].push(p);
+            const outside = others.filter(o => !under(n, o) && !under(o, n));
+            const child = others.find(o => under(n, o));
+            const parent = others.find(o => under(o, n));
+            // The outside connection determines the boundary port side when a port also delegates inward.
+            const right = outside.length ? outside.reduce((a, o) => a + center(o), 0) / outside.length >= center(n)
+                : child ? center(child) >= center(n) : parent ? center(n) >= center(parent) : true;
+            bySide[right ? 'right' : 'left'].push(p);
         }
         for (const side of ['left', 'right']) {
             const list = bySide[side];
@@ -359,8 +386,20 @@ function route(a, b, pa, pb, lane = 0) {
     const horizontal = pa || pb || Math.abs(bc.x - ac.x) >= Math.abs(bc.y - ac.y) * 0.6;
     if (horizontal) {
         const right = bc.x >= ac.x;
-        const s = pa ? { x: pa.x + (pa.side === 'left' ? -PORT / 2 : PORT / 2), y: pa.y } : { x: right ? a.x + a.w : a.x, y: ac.y };
-        const t = pb ? { x: pb.x + (pb.side === 'left' ? -PORT / 2 : PORT / 2), y: pb.y } : { x: right ? b.x : b.x + b.w, y: bc.y };
+        const contains = (owner, other) => other.x > owner.x && other.x + other.w < owner.x + owner.w
+            && other.y > owner.y && other.y + other.h < owner.y + owner.h;
+        const portEdge = (p, owner, other) => {
+            const inside = contains(owner, other);
+            return p.x + (p.side === 'left' ? -1 : 1) * (inside ? -1 : 1) * PORT / 2;
+        };
+        const s = pa ? { x: portEdge(pa, a, b), y: pa.y } : { x: right ? a.x + a.w : a.x, y: ac.y };
+        const t = pb ? { x: portEdge(pb, b, a), y: pb.y } : { x: right ? b.x : b.x + b.w, y: bc.y };
+        // A delegation across a frame follows the gap beside the nested box.
+        if (pa && pb && pa.side !== pb.side && (contains(a, b) || contains(b, a))) {
+            const child = contains(a, b) ? pb : pa;
+            const x = child.x + (child.side === 'left' ? -1 : 1) * (PORT / 2 + 3);
+            return [s, { x, y: s.y }, { x, y: t.y }, t];
+        }
         if (Math.abs(s.y - t.y) < 1) return [s, t].map(p => ({ x: r1(p.x), y: r1(p.y) }));
         const mx = (s.x + t.x) / 2;
         return [s, { x: mx, y: s.y }, { x: mx, y: t.y }, t].map(p => ({ x: r1(p.x), y: r1(p.y) }));

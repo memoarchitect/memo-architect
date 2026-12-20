@@ -1221,7 +1221,6 @@
     cursor: pointer;
 }
 
-.memo-context-node-icon { display: none; }
 
 .pathway-context-stage .pathway-context-canvas {
     --context-system-border: #8a64e5;

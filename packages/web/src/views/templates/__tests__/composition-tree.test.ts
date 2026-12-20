@@ -574,6 +574,27 @@ describe('mixedKindsIssue', () => {
         it('treats project definitions as the ontology kind they derive from', () => {
             expect(mixedKindsIssue(tree(['PumpSystem', 'System', 'SystemOfSystems', 'ValveComponent']), registry)).toBeNull();
         });
+        it.each(['System', 'Subsystem', 'SystemOfSystems', 'PumpSystem'])('allows hardware and software under %s', root => {
+            const kinds = [
+                ...registry,
+                { name: 'Subsystem', superType: 'LogicalComponent' },
+                { name: 'PhysicalComponent', superType: 'PhysicalElement' },
+                { name: 'SensorBoard', superType: 'PhysicalComponent', origin: 'project' as const },
+                { name: 'SoftwareElement', superType: 'MemoPart', isAbstract: true },
+                { name: 'SoftwareComponent', superType: 'SoftwareElement' },
+                { name: 'ControllerCode', superType: 'SoftwareComponent', origin: 'project' as const },
+            ];
+            const blocks = [root, 'SensorBoard', 'ControllerCode'].map(kind => el(kind, { kind }));
+            const links = blocks.slice(1).map(child => rel('composes', root, child.id));
+            const hierarchy = buildCompositionTree(blocks, links, undefined, buildOwnershipTest(kinds));
+            expect(hierarchy.roots).toEqual([root]);
+            expect(mixedKindsIssue(hierarchy, kinds)).toBeNull();
+            expect(mixedKindsIssue(tree([root, 'SensorBoard', 'SystemFunction']), kinds)).not.toBeNull();
+        });
+        it('accepts a software system and its components, and physical assemblies and their parts', () => {
+            expect(mixedKindsIssue(tree(['SoftwareSystem', 'SoftwareComponent']), registry)).toBeNull();
+            expect(mixedKindsIssue(tree(['PhysicalAssembly', 'HardwareComponent']), registry)).toBeNull();
+        });
         it('does not treat an abstract meeting point as one kind', () => {
             expect(mixedKindsIssue(tree(['SystemFunction', 'ComponentFunction']), registry)?.kinds).toHaveLength(2);
         });

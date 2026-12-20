@@ -309,12 +309,12 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     const [newSwRollupKey, setNewSwRollupKey] = useState('');
     const [newSwRollupAgg, setNewSwRollupAgg] = useState<'sum' | 'max' | 'min' | 'avg'>('sum');
     const [selectedViewRefId, setSelectedViewRefId] = useState<string | null>(null);
-    const [behPage, setBehPage] = useState<'tiles' | 'context' | 'functions' | 'flows' | 'scenarios'>('tiles');
+    const [behPage, setBehPage] = useState<'tiles' | 'context' | 'tree' | 'functions' | 'flows' | 'scenarios'>('tiles');
     const [selectedFlowId, setSelectedFlowId] = useState<string | null>(null);
     const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
     const [pickerCollapsed, setPickerCollapsed] = useState(false);
     useEffect(() => {
-        setPickerCollapsed(false);
+        setPickerCollapsed(behPage === 'flows');
     }, [resolvedNodeId, activeTab, behPage]);
     const [behView, setBehView] = useState<'cards' | 'table'>('table');
     const [behGroupByPkg, setBehGroupByPkg] = useState(false);
@@ -591,7 +591,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         [model, node],
     );
     const behOverview = useMemo(
-        () => (model && node ? exploreBehaviorOverview(model, node.id) : { contextDiagram: null, directFunctions: [], functionalFlows: [], clinicalScenarios: [] }),
+        () => (model && node ? exploreBehaviorOverview(model, node.id) : { contextDiagram: null, functionalTree: null, directFunctions: [], functionalFlows: [], clinicalScenarios: [] }),
         [model, node],
     );
     const logicalOverview = useMemo(
@@ -1484,7 +1484,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                 </section>
 
                 {isArchitectureTab && <SectionTabs label="Architecture" tabs={([
-                            ['behavior', 'Behavior', behOverview.directFunctions.length + behOverview.functionalFlows.length + behOverview.clinicalScenarios.length],
+                            ['behavior', 'Behavior', Number(!!behOverview.functionalTree) + behOverview.directFunctions.length + behOverview.functionalFlows.length + behOverview.clinicalScenarios.length],
                             ...(showLogicalTab ? [['logical', 'Logical', logicalOverview.directBreakdown.length] as const] : []),
                             ...(!isFunctionNode ? [
                                 ['hardware', 'Hardware', hwOverview.bomRows.length] as const,
@@ -1913,60 +1913,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                         </>
                                     ) : (
                                         <div className="se-rel-groups">
-                                            {structureGroupByPkg ? (() => {
-                                                const allRows = [
-                                                    ...((originFilter === 'all' || originFilter === 'internal') ? sosGrouped.internalGroups : []),
-                                                    ...((originFilter === 'all' || originFilter === 'external') ? sosGrouped.externalGroups : []),
-                                                ].flatMap(g => g.systems.map(sys => ({ sys, groupLabel: g.label })));
-                                                const byPkg = groupByPackagePath(allRows, r => r.sys.id);
-                                                return byPkg.map(([pkgName, rows]) => (
-                                                    <div key={pkgName} className="se-rel-group">
-                                                        <div className="se-rel-group-head">
-                                                            <PackageHeading label={pkgName} />
-                                                            <span className="se-tab-count">{rows.length}</span>
-                                                        </div>
-                                                        <div className="se-table-wrap">
-                                                            <table className="se-table">
-                                                                <thead>
-                                                                    <tr>
-                                                                        <th style={{ width: 120 }}>ID</th>
-                                                                        <th style={{ width: 240 }}>Name</th>
-                                                                        <th style={{ width: 220 }}>Category</th>
-                                                                        <th>Description</th>
-                                                                    </tr>
-                                                                </thead>
-                                                                <tbody>
-                                                                    {rows.map(({ sys, groupLabel }) => (
-                                                                        <tr key={sys.id}>
-                                                                            <td><code>{sys.shortId || '—'}</code></td>
-                                                                            <td className="se-td-strong">
-                                                                                <button type="button" className="se-inline-link" onClick={() => openNode(sys.targetId)}>
-                                                                                    {sys.name}
-                                                                                </button>
-                                                                            </td>
-                                                                            <td>
-                                                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'flex-start' }}>
-                                                                                    {(sys.categories && sys.categories.length > 0 ? sys.categories : [groupLabel]).map(cat => (
-                                                                                        <button
-                                                                                            key={cat}
-                                                                                            type="button"
-                                                                                            className={`se-pill se-pill-btn${categoryFilter === cat ? ' se-pill--active' : ''}`}
-                                                                                            onClick={() => toggleCategoryFilter(cat)}
-                                                                                        >
-                                                                                            {cat}
-                                                                                        </button>
-                                                                                    ))}
-                                                                                </div>
-                                                                            </td>
-                                                                            <td className="se-muted">{sys.doc || sys.subtitle || '—'}</td>
-                                                                        </tr>
-                                                                    ))}
-                                                                </tbody>
-                                                            </table>
-                                                        </div>
-                                                    </div>
-                                                ));
-                                            })() : [
+                                            {[
                                                 ...((originFilter === 'all' || originFilter === 'internal') && sosGrouped.internalGroups.length > 0
                                                     ? [{ key: 'internal', label: 'Internal systems', groups: sosGrouped.internalGroups }]
                                                     : []),
@@ -1974,11 +1921,15 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                                     ? [{ key: 'external', label: 'External systems', groups: sosGrouped.externalGroups }]
                                                     : []),
                                             ].map(section => {
-                                                const rows = section.groups.flatMap(g => g.systems.map(sys => ({ sys, groupLabel: g.label })));
-                                                return (
-                                                    <div key={section.key} className="se-rel-group">
+                                                const systems = section.groups.flatMap(g => g.systems.map(sys => ({ sys, groupLabel: g.label })));
+                                                const groups: [string, typeof systems][] = structureGroupByPkg
+                                                    ? groupByPackagePath(systems, row => row.sys.id)
+                                                    : [['', systems]];
+                                                return groups.map(([pkg, rows]) => (
+                                                    <div key={section.key + pkg} className="se-rel-group">
                                                         <div className="se-rel-group-head">
                                                             <span className="se-vp-title">{section.label}</span>
+                                                            {pkg && <PackageHeading label={pkg} />}
                                                             <span className="se-tab-count">{rows.length}</span>
                                                         </div>
                                                         <div className="se-table-wrap">
@@ -2025,7 +1976,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                                             </table>
                                                         </div>
                                                     </div>
-                                                );
+                                                ));
                                             })}
                                         </div>
                                     )}
@@ -2126,20 +2077,22 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         const hasFlows = behOverview.functionalFlows.length > 0;
                         const hasScenarios = behOverview.clinicalScenarios.length > 0;
 
-                        if (behPage === 'context' && behOverview.contextDiagram) {
-                            const ctx = behOverview.contextDiagram;
+                        const hasTree = !!behOverview.functionalTree || hasFns;
+                        const diagram = behPage === 'context' ? behOverview.contextDiagram
+                            : behPage === 'tree' ? behOverview.functionalTree : null;
+                        if (diagram) {
                             return (
                                 <section className="se-group">
                                     <div className="se-group-head">
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                            <h2 className="se-group-title">{ctx.name || 'Context diagram'}</h2>
+                                            <h2 className="se-group-title">{diagram.name || (behPage === 'tree' ? 'Functional tree' : 'Context diagram')}</h2>
                                         </div>
-                                        <button type="button" className="se-crosslink" onClick={() => openDiagram(ctx)}>
+                                        {model.diagrams?.includes(diagram) && <button type="button" className="se-crosslink" onClick={() => openDiagram(diagram)}>
                                             Open in diagram editor ↗
-                                        </button>
+                                        </button>}
                                     </div>
                                     <InlineDiagramWithWriteup
-                                        diagramRef={ctx.id}
+                                        diagramRef={diagram.id}
                                         model={model}
                                         height="600"
                                         connected={connected}
@@ -2456,7 +2409,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             <h2 className="se-group-title">Functional flows</h2>
                                             <span className="se-tab-count">{behOverview.functionalFlows.length}</span>
                                         </div>
-                                        {activeFlow && (
+                                        {activeFlow && model.diagrams?.includes(activeFlow) && (
                                             <button type="button" className="se-crosslink" onClick={() => openDiagram(activeFlow)}>
                                                 Open in diagram editor ↗
                                             </button>
@@ -2468,7 +2421,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             items={behOverview.functionalFlows.map(d => ({
                                                 id: d.id,
                                                 title: d.name || d.id,
-                                                subtitle: d.diagramType || 'Functional flow',
+                                                subtitle: d.diagramType === 'ffd' ? 'Functional flow' : d.diagramType.toUpperCase(),
                                             }))}
                                             activeId={activeFlow?.id ?? null}
                                             collapsed={pickerCollapsed}
@@ -2480,7 +2433,9 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                         >
                                             {activeFlow && (
                                                 <InlineDiagramWithWriteup
+                                                    key={activeFlow.id}
                                                     diagramRef={activeFlow.id}
+                                                    preview={model.diagrams?.includes(activeFlow) ? undefined : activeFlow}
                                                     model={model}
                                                     height="540"
                                                     connected={connected}
@@ -2580,7 +2535,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                         type="button"
                                         className={`se-wb-tile${hasContext ? ' is-available' : ' is-disabled'}`}
                                         disabled={!hasContext}
-                                        title={hasContext ? `View ${behOverview.contextDiagram!.name || 'Context diagram'}` : 'No context diagram modeled yet'}
+                                        title={hasContext ? `View ${behOverview.contextDiagram!.name || 'Context diagram'}` : 'No context diagram defined for this system'}
                                         onClick={() => setBehPage('context')}
                                     >
                                         <div className="se-wb-schematic" aria-hidden="true">
@@ -2595,17 +2550,18 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                         </div>
                                         <div className="se-wb-tile-title">Context diagram</div>
                                         <div className="se-wb-tile-sub">
-                                            {hasContext ? (behOverview.contextDiagram!.name || 'View system context') : 'Not created yet'}
+                                            {hasContext ? (behOverview.contextDiagram!.name || 'View system context') : 'No context diagram defined'}
                                         </div>
                                     </button>
                                 )}
 
                                 <button
                                     type="button"
-                                    className={`se-wb-tile${hasFns ? ' is-available' : ' is-disabled'}`}
-                                    disabled={!hasFns}
-                                    title={hasFns ? `View functions tree for ${node.name}` : 'No child functions modeled yet'}
+                                    className={`se-wb-tile${hasTree ? ' is-available' : ' is-disabled'}`}
+                                    disabled={!hasTree}
+                                    title={hasTree ? `View functional tree for ${node.name}` : 'No child functions modeled yet'}
                                     onClick={() => {
+                                        if (behOverview.functionalTree) { setBehPage('tree'); return; }
                                         setBehView('table');
                                         setBehPage('functions');
                                     }}
@@ -2619,13 +2575,13 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             <rect x="124" y="48" width="44" height="18" rx="4" fill="#F0FDFA" stroke="#0D9488" strokeWidth="1.2" />
                                         </svg>
                                     </div>
-                                    <div className="se-wb-tile-title">Functions tree</div>
+                                    <div className="se-wb-tile-title">Functional tree</div>
                                     <div className="se-wb-tile-sub">
-                                        {hasFns
+                                        {behOverview.functionalTree ? 'View function decomposition' : (hasFns
                                             ? isFunctionNode
                                                 ? `${behOverview.directFunctions.length} child ${behOverview.directFunctions.length === 1 ? 'subfunction' : 'subfunctions'}`
                                                 : `${behOverview.directFunctions.length} top-level ${behOverview.directFunctions.length === 1 ? 'function' : 'functions'}`
-                                            : 'Not modeled yet'}
+                                            : 'Not modeled yet')}
                                     </div>
                                 </button>
 
@@ -5356,7 +5312,7 @@ function AppleTvCard({
 }) {
     void imageVersion;
     const img = posterImage(item.id, item.targetId);
-    const snippet = item.doc || item.subtitle || `${item.kindLabel}${item.childCount > 0 ? ` · ${item.childCount} elements` : ''}`;
+    const snippet = item.doc || item.subtitle;
     const visibleTags = (item.categories ?? []).filter(cat => cat !== excludeTag);
 
     return (
@@ -5386,7 +5342,7 @@ function AppleTvCard({
                 <div className="se-poster-meta">
                     <div className="se-poster-eyebrow">{eyebrowOverride ?? item.kindLabel}</div>
                     <div className="se-poster-title">{item.name}</div>
-                    <p className="se-poster-desc">{snippet}</p>
+                    {snippet && snippet !== item.kindLabel && <p className="se-poster-desc">{snippet}</p>}
                     {visibleTags.length > 0 && (
                         <div className="se-poster-tags">
                             {visibleTags.slice(0, 6).map(cat => {
@@ -5514,28 +5470,11 @@ function PackageGroupToggle({
         <div className="se-view-toggle" role="group" aria-label="Package grouping">
             <button
                 type="button"
-                className={`se-view-toggle-btn${!grouped ? ' is-active' : ''}`}
-                title="Flat table"
-                aria-label="Flat table"
-                aria-pressed={!grouped}
-                onClick={() => onChange(false)}
-            >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="8" y1="6" x2="21" y2="6" />
-                    <line x1="8" y1="12" x2="21" y2="12" />
-                    <line x1="8" y1="18" x2="21" y2="18" />
-                    <line x1="3" y1="6" x2="3.01" y2="6" />
-                    <line x1="3" y1="12" x2="3.01" y2="12" />
-                    <line x1="3" y1="18" x2="3.01" y2="18" />
-                </svg>
-            </button>
-            <button
-                type="button"
                 className={`se-view-toggle-btn${grouped ? ' is-active' : ''}`}
                 title="Group by package"
                 aria-label="Group by package"
                 aria-pressed={grouped}
-                onClick={() => onChange(true)}
+                onClick={() => onChange(!grouped)}
             >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
@@ -5568,78 +5507,39 @@ function SymmetricCardGroup({
 }) {
     if (items.length === 0) return null;
 
-    if (viewMode === 'table') {
-        const renderTable = (rows: readonly ExploreCardItem[]) => (
-            <div className="se-table-wrap">
-                <table className="se-table">
-                    <thead>
-                        <tr>
-                            <th style={{ width: 120 }}>ID</th>
-                            <th style={{ width: 240 }}>Name</th>
-                            <th style={{ width: 180 }}>Type</th>
-                            <th>Description</th>
+    const renderTable = (rows: readonly ExploreCardItem[]) => (
+        <div className="se-table-wrap">
+            <table className="se-table">
+                <thead>
+                    <tr>
+                        <th style={{ width: 120 }}>ID</th>
+                        <th style={{ width: 240 }}>Name</th>
+                        <th style={{ width: 180 }}>Type</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map(item => (
+                        <tr key={item.id}>
+                            <td><code>{item.shortId || '—'}</code></td>
+                            <td className="se-td-strong">
+                                <button type="button" className="se-inline-link" onClick={() => onSelect(item)}>
+                                    {item.name}
+                                </button>
+                            </td>
+                            <td><span className="se-pill">{item.kindLabel || item.tier}</span></td>
+                            <td className="se-muted">{item.doc || item.subtitle || '—'}</td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        {rows.map(item => (
-                            <tr key={item.id}>
-                                <td><code>{item.shortId || '—'}</code></td>
-                                <td className="se-td-strong">
-                                    <button type="button" className="se-inline-link" onClick={() => onSelect(item)}>
-                                        {item.name}
-                                    </button>
-                                </td>
-                                <td><span className="se-pill">{item.kindLabel || item.tier}</span></td>
-                                <td className="se-muted">{item.doc || item.subtitle || '—'}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        );
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
 
-        return (
-            <section className="se-group">
-                <div className="se-group-head">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <h2 className="se-group-title">{heading}</h2>
-                        <span className="se-tab-count">{items.length}</span>
-                    </div>
-                    <div className="se-group-actions">
-                        {onChangeViewMode && <ViewModeToggle mode={viewMode} onChange={onChangeViewMode} />}
-                        {onChangeGroupByPackage && (
-                            <PackageGroupToggle grouped={groupByPackage} onChange={onChangeGroupByPackage} />
-                        )}
-                    </div>
-                </div>
-                {groupByPackage ? (
-                    <div className="se-rel-groups">
-                        {groupByPackagePath(items, it => it.id).map(([pkgName, rows]) => (
-                            <div key={pkgName} className="se-rel-group">
-                                <div className="se-rel-group-head">
-                                    <PackageHeading label={pkgName} />
-                                    <span className="se-tab-count">{rows.length}</span>
-                                </div>
-                                {renderTable(rows)}
-                            </div>
-                        ))}
-                    </div>
-                ) : renderTable(items)}
-            </section>
-        );
-    }
-
-    return (
-        <section className="se-group">
-            <div className="se-group-head">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <h2 className="se-group-title">{heading}</h2>
-                    <span className="se-tab-count">{items.length}</span>
-                </div>
-                {onChangeViewMode && <ViewModeToggle mode={viewMode} onChange={onChangeViewMode} />}
-            </div>
-            <div className="se-shelf-row">
-                {items.map(item => (
+    const renderRows = (rows: readonly ExploreCardItem[]) => {
+        if (viewMode === 'cards') return (
+            <div className="se-grid se-poster-grid">
+                {rows.map(item => (
                     <AppleTvCard
                         key={item.id}
                         item={item}
@@ -5647,6 +5547,47 @@ function SymmetricCardGroup({
                         onSelect={() => onSelect(item)}
                         onEditImage={() => onEditImage(item.targetId)}
                     />
+                ))}
+            </div>
+        );
+        if (!groupByPackage) return renderTable(rows);
+        return groupByPackagePath(rows, item => item.id).map(([pkg, members]) => (
+            <div key={pkg} className="se-rel-group">
+                <div className="se-rel-group-head">
+                    <PackageHeading label={pkg} />
+                    <span className="se-tab-count">{members.length}</span>
+                </div>
+                {renderTable(members)}
+            </div>
+        ));
+    };
+    const groups = [
+        { label: 'Internal', rows: items.filter(item => !item.external) },
+        { label: 'External', rows: items.filter(item => item.external) },
+    ].filter(group => group.rows.length);
+    return (
+        <section className="se-group">
+            <div className="se-group-head">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <h2 className="se-group-title">{heading}</h2>
+                    <span className="se-tab-count">{items.length}</span>
+                </div>
+                <div className="se-group-actions">
+                    {onChangeViewMode && <ViewModeToggle mode={viewMode} onChange={onChangeViewMode} />}
+                    {viewMode === 'table' && onChangeGroupByPackage && (
+                        <PackageGroupToggle grouped={groupByPackage} onChange={onChangeGroupByPackage} />
+                    )}
+                </div>
+            </div>
+            <div className="se-rel-groups">
+                {groups.map(({ label, rows }) => (
+                    <div className="se-rel-group" key={label}>
+                        {(groups.length > 1 || label === 'External') && <div className="se-rel-group-head">
+                            <span className="se-vp-title">{label}</span>
+                            <span className="se-tab-count">{rows.length}</span>
+                        </div>}
+                        {renderRows(rows)}
+                    </div>
                 ))}
             </div>
         </section>
@@ -5745,6 +5686,7 @@ function CollapsibleDiagramPicker({
 }
 
 function InlineDiagramWithWriteup({
+    preview,
     diagramRef,
     model,
     height = '560',
@@ -5752,6 +5694,7 @@ function InlineDiagramWithWriteup({
     dhfSettings,
     onSaveAttr,
 }: {
+    preview?: DiagramDTO;
     diagramRef: string;
     model: MemoModelDTO;
     height?: string;
@@ -5787,13 +5730,14 @@ function InlineDiagramWithWriteup({
         <div className="se-diagram-stack">
             <div className="se-flow-canvas">
                 <LiveDiagramEmbed
+                    preview={preview}
                     diagramRef={diagramRef}
                     model={model}
                     options={{ height }}
                 />
             </div>
 
-            <div className="se-view-writeup">
+            {!preview && <div className="se-view-writeup">
                 {/* Short Description (shortDescription) */}
                 <div className="se-view-writeup-block">
                     <div className="se-view-writeup-head">
@@ -5937,7 +5881,7 @@ function InlineDiagramWithWriteup({
                         </p>
                     )}
                 </div>
-            </div>
+            </div>}
         </div>
     );
 }

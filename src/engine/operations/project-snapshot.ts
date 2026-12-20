@@ -1,3 +1,4 @@
+import { diagramNotations } from '@memoarchitect/tools';
 import { resolve } from 'node:path';
 import {
     computeCompleteness, deriveModelViews, findConfigFile, persistIdentities, validateModel, dtoToModel, modelToDTO,
@@ -84,6 +85,7 @@ export function documentModelView(semanticModel: MemoModel, registries?: Builder
         diagrams: [...derived.diagrams],
         registries: registries ? {
             relationships: registries.relationshipRegistry?.toDefinitionDTOs() ?? [],
+            diagramNotations: diagramNotations(registries.kindRegistry),
             kinds: registries.kindRegistry?.toDefinitionDTOs() ?? [],
         } : undefined,
         workspaceMembership: membership ? {

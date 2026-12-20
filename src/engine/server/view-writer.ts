@@ -1,9 +1,11 @@
+import { prepareDiagramCreation } from '../browser/diagram-creation.js';
+import { isContextViewpoint } from '@memoarchitect/tools';
 // ─── View write-back ─────────────────────────────────────────────────────────
 //
 // Declaring a view in SysML, instead of recording it in a JSON sidecar.
 //
 // A view IS model content, and MEMO says so everywhere else: `view … :
-// MemoDiagramView { … }` is an ontology construct, `view-deriver.ts` turns one
+// MemoGeneralView { … }` is an ontology construct, `view-deriver.ts` turns one
 // into a diagram, and `saveViewLayout()` keeps a view's layout in the
 // `@MemoLayout…` statements of the view itself — and keeps none for a diagram
 // with no `sourceFile`, which is to say one that was never declared.
@@ -50,18 +52,6 @@ export interface ViewWriteResult {
     /** The new view's qualified name: its element id once the model recompiles. */
     qualifiedName?: string;
 }
-
-/**
- * The ontology's view definition for a kind, used only when no sibling exists to
- * copy one from. `geometry` has a dedicated definition that fixes the kind;
- * everything else is a `MemoDiagramView` that declares its own `viewKind`.
- */
-const VIEW_DEFINITION_FOR_KIND: Record<string, { def: string; declaresKind: boolean }> = {
-    geometry: { def: 'MemoScreenLayoutView', declaresKind: false },
-};
-
-const viewDefinitionFor = (viewKind: string) =>
-    VIEW_DEFINITION_FOR_KIND[viewKind] ?? { def: 'MemoDiagramView', declaresKind: true };
 
 /** `IMS Login Screen` -> `ims_login_screen`, for a file name. */
 const slug = (value: string) =>
@@ -207,7 +197,7 @@ export function replaceMatrixStatements(declaration: string, matrix: MatrixDefin
  *
  * Keyed on the DERIVED view kind rather than the definition's name, so a screen
  * layout finds its siblings whether they were declared as
- * `MemoScreenLayoutView` or as a `MemoDiagramView` with an explicit `viewKind`.
+ * `MemoScreenLayoutView` or as the concrete view definition selected by the author.
  * `null` asks for views of ANY kind — used when bootstrapping the first view of
  * a kind, where the question is only "where do views live".
  */
@@ -322,6 +312,15 @@ export async function writeViewDeclaration(
     // A matrix with no package joins the project's commonest home for views of ANY kind: there is rarely a
     // sibling matrix, and a package invented for the first one would be a new place to look.
     const isMatrixView = Boolean(diagram.viewDefinition && diagram.matrix);
+    if (isMatrixView) {
+        if (!['MemoTraceabilityMatrixView', 'MemoDependencyMatrixView'].includes(diagram.viewDefinition!)
+            || diagram.diagramType !== 'alloc' || diagram.viewKind !== 'grid' || isContextViewpoint(diagram.viewpointId))
+            return { success: false, reason: 'Choose a matrix definition and a grid viewpoint.' };
+    } else {
+        const prepared = prepareDiagramCreation(model, diagram);
+        if (!prepared.success) return prepared;
+        diagram = prepared.diagram;
+    }
     // One view per file: a view's layout is its own statements and a file of several views is one long scroll
     // of them, so each new view gets a file beside the project's other views.
     const home = undefined as ReturnType<typeof conventionalHome>;
@@ -367,14 +366,12 @@ export async function writeViewDeclaration(
         return { success: false, reason: 'the view has no element whose package it could expose' };
     }
 
-    // A sibling's definition is authoritative; without one, derive it from the
-    // kind so the declaration still states what it is. A matrix names its own.
-    const derived = viewDefinitionFor(diagram.viewKind ?? '');
-    const viewDef = diagram.viewDefinition
-        ?? (home && exemplar ? ((exemplar.attributes?.usageType as string) || derived.def) : derived.def);
+    const viewDef = model.registries?.diagramNotations?.find(entry => entry.definition === diagram.viewDefinition)?.qualifiedName
+        ?? diagram.viewDefinition!;
+    const inherited = exemplar?.attributes?.viewpointDefinition;
     const viewpoint = diagram.viewpointId && diagram.viewpointId !== '__model' && diagram.viewpointId !== '__unassigned'
         ? diagram.viewpointId
-        : (isMatrix ? undefined : exemplar?.attributes?.viewpointDefinition as string | undefined);
+        : (isMatrix || !inherited || isContextViewpoint(inherited) ? undefined : inherited);
     // A matrix is not another kind of view's sibling: it takes neither its viewpoint nor its group.
     const group = isMatrix ? undefined : exemplar?.attributes?.group as string | undefined;
 
@@ -383,7 +380,7 @@ export async function writeViewDeclaration(
     // kind is named for the view; calling a sequence view `…ScreenLayout` would
     // simply be wrong.
     const camel = String(diagram.name).replace(/[^A-Za-z0-9]+(.)?/g, (_, c: string) => (c ? c.toUpperCase() : ''));
-    const preferred = derived.def === 'MemoScreenLayoutView' && primary
+    const preferred = viewDef === 'MemoScreenLayoutView' && primary
         ? `${primary.id}Layout`
         : camel.charAt(0).toLowerCase() + camel.slice(1);
     const identifier = freeIdentifier(preferred, model, targetPackage);
@@ -399,12 +396,12 @@ export async function writeViewDeclaration(
     const exposures = manual ? (diagram.elementIds ?? []).map(id => model.elements[id]?.id).filter((id): id is string => Boolean(id)) : [];
     const body = [
         `view ${identifier} : ${viewDef} {`,
+        ...(diagram.properties?.subjectElement && model.elements[diagram.properties.subjectElement]
+            ? [`    ref :>> subjectElement = ${diagram.properties.subjectElement};`] : []),
         ...(manual ? exposures.map(id => `    expose ${id};`) : exposePackage ? [`    expose ${exposePackage}::*;`] : []),
         ...(manual ? ['    attribute :>> autoPopulate = false;'] : []),
-        ...(diagram.diagramType ? [`    attribute :>> diagramType = ${JSON.stringify(diagram.diagramType)};`] : []),
         ...['layoutHint', 'styleHint'].flatMap(key => diagram.properties?.[key] !== undefined ? [`    attribute :>> ${key} = ${JSON.stringify(diagram.properties[key])};`] : []),
         `    @MemoIdentity { ${identity} }`,
-        ...(!home && !isMatrix && derived.declaresKind ? [`    attribute :>> viewKind = DiagramViewKind::${diagram.viewKind};`] : []),
         ...(group ? [`    attribute group = "${escape(group)}";`] : []),
         ...selectionQueryLines(diagram as DiagramDTO),
         ...matrixLines(diagram.matrix),
@@ -497,6 +494,11 @@ export async function updateViewExpose(
     const view = model.elements[diagram?.elementId ?? ''];
     if (!view?.file) return { success: false, reason: 'the view has no source file to edit' };
 
+    if (diagram.diagramType === 'context') {
+        const checked = prepareDiagramCreation(model, { ...diagram, elementIds });
+        if (!checked.success) return checked;
+        elementIds = checked.diagram.elementIds;
+    }
     const manual = view.attributes.autoPopulate === 'false';
     const packages = [...new Set((elementIds ?? [])
         .map(id => manual ? model.elements[id]?.id : model.elements[id]?.package)

@@ -122,3 +122,24 @@ describe('declaring a view in a new file', () => {
         expect(() => readFileSync(join(root, 'model/views/view_refused.sysml'), 'utf8')).toThrow();
     });
 });
+
+it('writes only a declared context boundary and its explicitly typed interactions', async () => {
+    const { root, model } = project();
+    const { outlines, calls } = countingOutlines();
+    const draft = { name: 'Boundary', viewpointId: 'contextViewpoint', diagramType: 'context', elementIds: ['plant::unit'] };
+    model.elements['plant::unit'] = { id: 'plant::unit', construct: 'part', package: 'plant', file: 'model/catalog/system.sysml' };
+    model.elements['plant::user'] = { id: 'plant::user', construct: 'part', package: 'plant' };
+    model.relationships = [{ type: 'interactsInContext', sourceId: 'plant::user', targetId: 'plant::unit', attributes: { contextSide: 'actor' } }];
+    for (const invalid of [{ viewDefinition: 'MemoGeneralView' }, { diagramType: 'bdd' }, { relationshipTypes: ['Connection'] }, { elementIds: [] }]) {
+        expect(await writeViewDeclaration(root, model, { ...draft, ...invalid }, outlines)).toMatchObject({ success: false });
+    }
+    expect(calls.verify).toBe(0);
+    const written = await writeViewDeclaration(root, model, draft, outlines);
+    expect(written).toMatchObject({ success: true });
+    const source = readFileSync(join(root, written.filePath!), 'utf8');
+    expect(source).toContain('view boundary : MemoContextView');
+    expect(source).toContain('ref :>> subjectElement = plant::unit;');
+    expect(source).toContain('expose plant::user;');
+    expect(source).toContain('includeRelationshipKinds = ("InteractsInContext")');
+    expect(source).not.toContain('diagramType =');
+});

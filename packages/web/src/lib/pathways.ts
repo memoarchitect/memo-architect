@@ -1,3 +1,4 @@
+import { DIAGRAM_NOTATIONS } from '@engine/browser';
 // ─── Pathways: the method map, read from the method ──────────────────────────
 //
 // The rows of the map are the method's `MethodLayer`s (memo-tools' `guide:result` `layers`): the architecture
@@ -86,7 +87,7 @@ export function layerViews(model: MemoModelDTO, layer: GuideLayer): LayerView[] 
 
 /** Use the existing notation catalog, including its ordering for shared view kinds. */
 export function diagramTypeFor(viewKind: string | undefined): string {
-    return Object.entries(DIAGRAM_TYPE_META).find(([, meta]) => meta.viewKind === viewKind)?.[0] ?? 'bdd';
+    return DIAGRAM_NOTATIONS.find(entry => entry.viewKind === viewKind)?.diagramType ?? 'general';
 }
 
 /** The word for an operational level is the label of the method task that works at it. */

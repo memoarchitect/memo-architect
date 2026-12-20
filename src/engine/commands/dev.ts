@@ -1,3 +1,4 @@
+import { diagramNotations } from '@memoarchitect/tools';
 // ─── The project server ────────────────────────────────────────────────────────────────
 //
 // Starts the development server:
@@ -401,6 +402,7 @@ export async function devCommand(options: {
         const registriesDTO: OntologyRegistriesDTO | undefined = stage2Registries
             ? {
                 relationships: stage2Registries.relationshipRegistry?.toDefinitionDTOs() ?? [],
+                diagramNotations: diagramNotations(stage2Registries.kindRegistry),
                 kinds: stage2Registries.kindRegistry?.toDefinitionDTOs() ?? [],
                 unitTable: libraryUnitTable(),
             }

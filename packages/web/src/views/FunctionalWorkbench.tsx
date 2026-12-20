@@ -7,7 +7,7 @@ import { ExplorerTextModeButton, explorerTextClass, useExplorerTextMode } from '
 import { lazy, Suspense, useEffect, useMemo, useState, useRef, type CSSProperties, type FormEvent } from 'react';
 import { canonicalFunctionId, exchangeItemDefinitions, functionTrees, functionalCatalog, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalScopes, functionalStructure, realizingFunctions, operationalWorkLevel, indexKinds, kindConformsTo, type MemoModelDTO, type FunctionalStepInput } from '@engine/browser';
 import type { GuideLayer } from '../lib/pathways';
-import { kindsOfLayer, diagramTypeFor, taskPageId } from '../lib/pathways';
+import { kindsOfLayer, taskPageId } from '../lib/pathways';
 import { useModelStore } from '../store/model-store';
 import { writeFunctionalWork } from '../lib/functional-authoring';
 import { DiagramActionSubject, DiagramDisplayScope } from '../diagram/display-scope';
@@ -117,16 +117,15 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
         const members = flowMode ? actionMembers(model, visualSubject.id) : functionMembers(model, visualSubject.id, new Set(functions.map(fn => fn.id)));
         const allowed = new Set(members);
         const existing = model.diagrams?.find(diagram =>
-            (flowMode ? ['afd', 'act', 'ffd'].includes(diagram.diagramType) && diagram.viewKind === viewpoint.viewKind
-                : diagram.diagramType === 'bdd' && diagram.properties?.layoutHint === 'tree')
+            diagram.diagramType === (flowMode ? 'ffd' : 'ftd')
             && diagram.elementIds?.length === allowed.size && diagram.elementIds.every(id => allowed.has(id))
             && members.every(id => diagram.elementIds?.includes(id)));
         if (existing) { setDiagramId(existing.id); return; }
         if (!create || !canWrite) return;
         void save(async () => {
             let reason: string | undefined; const guide = useModelStore.getState().guide;
-            const id = await useModelStore.getState().createDiagram({ name: `${visualSubject.name} — ${flowMode ? 'Activity diagram' : 'Function BDD'}`, viewpointId: viewpoint.id,
-                viewKind: viewpoint.viewKind ?? (flowMode ? 'actionflow' : 'general'), diagramType: flowMode ? 'afd' : 'bdd',
+            const id = await useModelStore.getState().createDiagram({ name: `${visualSubject.name} — ${flowMode ? 'Functional flow' : 'Functional tree'}`, viewpointId: viewpoint.id,
+                viewKind: flowMode ? 'actionflow' : 'general', diagramType: flowMode ? 'ffd' : 'ftd',
                 elementIds: members, elementKinds: flowMode ? guide ? kindsOfLayer(guide, row) : [] : [treeTask?.subjectKind ?? 'SystemFunction'],
                 properties: { autoPopulate: 'false', ...(!flowMode ? { layoutHint: 'tree', styleHint: `expanded:${visualSubject.id}` } : {}) }, activate: false, onError: error => { reason = error; } });
             if (!id) throw new Error(reason ?? 'The diagram could not be created.'); return id;

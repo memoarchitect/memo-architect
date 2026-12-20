@@ -114,7 +114,7 @@ export async function computeDiagramScene(request: SceneRequest): Promise<Notati
     const wantsUsageLevel = hint === 'tree' || hint === 'containment';
     const generalTree = buildGeneralViewTree(model, viewpointFilter, diagram?.relationshipTypes, undefined, wantsUsageLevel);
     const generalMode = resolveGeneralMode(diagram?.properties, generalTree.childrenMap.size > 0);
-    const diagramProfile = resolveDiagramProfile({ viewKind, diagramType: diagram?.diagramType, generalMode });
+    const diagramProfile = resolveDiagramProfile({ viewKind, diagramKind: diagram?.diagramKind, diagramType: diagram?.diagramType, generalMode });
     const positionCache = new Map<string, { x: number; y: number }>();
 
     let result: { nodes: unknown[]; edges: unknown[] };

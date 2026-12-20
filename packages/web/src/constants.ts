@@ -103,6 +103,12 @@ export interface DiagramTypeMeta {
 }
 
 export const DIAGRAM_TYPE_META: Record<string, DiagramTypeMeta> = {
+    general: { code: 'GEN', label: 'GEN', fullName: 'General diagram', color: VIEW_KIND_META.general.color, viewKind: 'general' },
+    tree: { code: 'TREE', label: 'TREE', fullName: 'Tree diagram', color: VIEW_KIND_META.general.color, viewKind: 'general' },
+    ftd: { code: 'FTD', label: 'FTD', fullName: 'Functional tree', color: VIEW_KIND_META.general.color, viewKind: 'general' },
+    browser: { code: 'BRW', label: 'BRW', fullName: 'Browser', color: VIEW_KIND_META.browser.color, viewKind: 'browser' },
+    grid: { code: 'GRID', label: 'GRID', fullName: 'Grid', color: VIEW_KIND_META.grid.color, viewKind: 'grid' },
+    trace: { code: 'TRC', label: 'TRC', fullName: 'Requirements trace', color: VIEW_KIND_META.grid.color, viewKind: 'grid' },
     bdd:  { code: 'BDD',  label: 'BDD',  fullName: 'Block Definition Diagram', color: '#7B68EE', viewKind: 'general' },
     ibd:  { code: 'IBD',  label: 'IBD',  fullName: 'Internal Block Diagram',   color: '#1ABC9C', viewKind: 'interconnection' },
     req:  { code: 'REQ',  label: 'REQ',  fullName: 'Requirements Diagram',     color: '#4A90D9', viewKind: 'general' },

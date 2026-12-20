@@ -7,19 +7,38 @@ the audience and what the view may contain (ISO/IEC/IEEE 42010).
 
 ![The eight SysML v2 view kinds](../../images/modeling/view-kinds.svg)
 
-Every view resolves to one of the eight SysML v2 **view kinds**. A view's
-`diagramType` picks a familiar diagram within its kind:
+## Diagram families and presentation
+
+Choose the view definition in SysML. Its **diagram family** determines which
+elements and relationships are valid. A project can specialize a definition
+to inherit its rules. For example, a functional tree and a block definition
+diagram both describe hierarchies, but they select different model elements.
+
+| MEMO family | View definitions |
+|---|---|
+| Context | `MemoContextView` |
+| Tree | `MemoTreeView`, `MemoBlockDefinitionView`, `MemoFunctionalTreeView`, `MemoPackageView` |
+| Activity | `MemoActivityView`, `MemoActionFlowView`, `MemoOperationalFlowView`, `MemoFunctionalFlowView` |
+| Internal block | `MemoInternalBlockView`, `MemoParametricView` |
+| General | `MemoGeneralView` for a free-form graph, plus specialized views for requirements, use cases, risks and threats |
+| Sequence | `MemoSequenceView` |
+| State machine | `MemoStateTransitionView` |
+
+The **SysML view kind** determines presentation. Several families can share
+one presentation. For example, both context and tree diagrams use the general
+presentation. Grids, browsers and screen layouts have their own presentations.
+The short codes below identify views in Architect links.
 
 | View kind | Diagram types | Shows | Page |
 |---|---|---|---|
-| General | `bdd`, `pkg`, `req`, `ucd`, `context`, `risk`, `threat-model` | Definitions, structure and relationship graphs | [General](general.md), [Use case and context](use-case-and-context.md) |
+| General | `general`, `tree`, `ftd`, `bdd`, `pkg`, `req`, `ucd`, `context`, `risk`, `threat-model` | Definitions, structure and relationship graphs | [General](general.md), [Use case and context](use-case-and-context.md) |
 | Interconnection | `ibd`, `par` | Parts, ports, connectors and the flows over them | [Interconnection](interconnection.md) |
 | Action flow | `act`, `afd`, `ofd`, `ffd` | Actions, item flows, control flow, swimlanes | [Action flow](action-flow.md) |
 | State transition | `stm` | States, transitions, modes | [State transition](state-transition.md) |
 | Sequence | `seq` | Lifelines exchanging ordered messages | [Sequence](sequence.md) |
 | Grid | `fmea`, `alloc`, matrices, DSM | Tables and matrices | [Grid](grid.md) |
 | Browser | — | The model tree and document views | [Browser](browser.md) |
-| Geometry | — | Reserved; Architect does not draw geometry yet | — |
+| Geometry | `geometry` | Screen layouts | — |
 
 ## Which view for which question
 
@@ -27,7 +46,8 @@ Every view resolves to one of the eight SysML v2 **view kinds**. A view's
 |---|---|
 | What is outside the device boundary? | [Context view](use-case-and-context.md#context-view) |
 | What do users want to achieve? | [Use case view](use-case-and-context.md#use-case-view) |
-| What is the device made of? | [General view (BDD)](general.md) |
+| What is the device made of? | [Block definition diagram](general.md) |
+| How does a function break down into subfunctions? | [Functional tree](general.md#functional-tree) |
 | What is connected to what, and what flows? | [Interconnection view (IBD)](interconnection.md) |
 | What happens, in what order, and who does it? | [Action flow view](action-flow.md) |
 | Which mode is the device in, and what changes it? | [State transition view](state-transition.md) |

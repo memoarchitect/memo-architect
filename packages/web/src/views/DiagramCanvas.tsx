@@ -96,7 +96,7 @@ import {
 } from './templates/interconnection-view';
 import { assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, parameterOfHandle, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting } from './templates/actionflow-view';
 import { isStateElement } from './templates/statetransition-view';
-import { drawsUnsavedGeometry } from './templates/layout-rules';
+import { drawsUnsavedGeometry, spokeLabelPoint } from './templates/layout-rules';
 import { bendConnector, type Wall } from './templates/connector-bend';
 import { useCaseActorOptions, useCaseMaxDepth, useCaseSubjectOptions, useCaseViewOptions, type UseCaseEdgeStyle } from './templates/use-case-view';
 import { templateRegistry } from '../diagram/templates';
@@ -188,6 +188,7 @@ if (typeof document !== 'undefined' && !document.getElementById(LAYOUT_PROGRESS_
 }
 
 const RF_STYLE = { background: '#F7F7F5' } as const;
+const OVERVIEW_MIN_ZOOM = 0.01;
 const RF_FIT_VIEW_OPTIONS = { padding: 0.08, maxZoom: 2 } as const;
 const MINIMAP_STYLE = { background: '#FFFFFF' } as const;
 const RF_PRO_OPTIONS = { hideAttribution: true } as const;
@@ -597,6 +598,11 @@ function reroutePositionedEdges(
         const automaticMovement = movement && (!edge.data?.manualRoute || replacingManual);
         const automaticRoute = automaticMovement || !edge.data?.manualRoute;
         const sourceOrigin = absOf(edge.source), targetOrigin = absOf(edge.target);
+        const parentId = edge.data?.contextInteraction && byId.get(edge.target)?.parentId;
+        const frame = typeof parentId === 'string' ? byId.get(parentId) : undefined;
+        if (frame && !edge.data?.manualLabel && points.length >= 2) {
+            data.labelPoint = spokeLabelPoint(points[0], points[points.length - 1], { ...absOf(frame.id), ...sizeOf(frame) });
+        }
         return { ...edge, data: { ...data, points,
             routingType: automaticRoute ? typeOf(edge.id) : edge.data?.routingType ?? typeOf(edge.id),
             ...(automaticRoute ? { manualRoute: false, manualLanding: undefined, sourceT: undefined, targetT: undefined,
@@ -639,7 +645,7 @@ function reroutePositionedEdges(
         }),
         obstacles,
     );
-    return routed.map(edge => edge.data?.manualLabel || affected && !affected.has(edge.id) || fixedEdgeIds?.has(edge.id) && !staleSaved.has(edge.id) ? edge : labelled.has(edge.id)
+    return routed.map(edge => edge.data?.contextInteraction || edge.data?.manualLabel || affected && !affected.has(edge.id) || fixedEdgeIds?.has(edge.id) && !staleSaved.has(edge.id) ? edge : labelled.has(edge.id)
         ? { ...edge, data: { ...edge.data, labelPoint: labelled.get(edge.id) } }
         : edge);
 }
@@ -1241,6 +1247,10 @@ function DiagramCanvasInner() {
         try { localStorage.setItem('memo.diagram.toolbar.placement', toolbarPlacement); } catch { /* storage disabled */ }
     }, [toolbarPlacement]);
     const [isCanvasFullscreen, setIsCanvasFullscreen] = useState(false);
+    // A canvas that fills the screen owns the wheel and the drag; one inside a scrolling page leaves them to the page,
+    // and on a touch screen a finger drag scrolls the page.
+    const fillsScreen = isCanvasFullscreen || embed?.fullWindow === true;
+    const touchScreen = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
     const actionFlowToolbarPlacement: 'left' = 'left';
 
     const [snapEnabled, setSnapEnabled] = useState(true);
@@ -1353,7 +1363,7 @@ function DiagramCanvasInner() {
             const viewport = getViewport();
             const bounds = flow.getBoundingClientRect();
             const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bounds.height : 1);
-            const zoom = Math.max(0.1, Math.min(3, viewport.zoom * Math.exp(-Math.max(-100, Math.min(100, delta)) * 0.003)));
+            const zoom = Math.max(OVERVIEW_MIN_ZOOM, Math.min(3, viewport.zoom * Math.exp(-Math.max(-100, Math.min(100, delta)) * 0.003)));
             const ratio = zoom / viewport.zoom;
             const x = event.clientX - bounds.left;
             const y = event.clientY - bounds.top;
@@ -1733,101 +1743,53 @@ function DiagramCanvasInner() {
         (operation: Parameters<typeof toolbarOperations.has>[0]) => toolbarOperations.has(operation),
         [toolbarOperations],
     );
-    // IBD text and ports must remain readable on first render. A board can be
-    // panned like Miro; shrinking an entire architecture until labels become
-    // dust is not a useful definition of "fit".
-    // A diagram opens at a size it can be read at. Fitting the whole graph on
-    // screen at any cost meant a wide flow opened at a zoom where the step
-    // names were illegible, and the first thing anyone did was zoom in.
-    // A floor stops a dense diagram fitting itself into illegibility. A general
-    // view earns a lower one: its tree is as wide as the model is broad — the
-    // IMS decomposition spans ~9000px across one level — and at 0.8 the full
-    // fit was rejected, so the diagram opened on its top-left corner with the
-    // rest off-screen. Better small and whole than large and cropped; the user
-    // can zoom, but cannot guess what is out there.
-    // An embed is the opposite trade: it is a fixed-height figure on a page
-    // with an "Open diagram" link beside it, so whole beats legible there.
-    const fitMinZoom = embedReadOnly ? 0.1 : viewKind === 'interconnection' ? 0.72 : viewKind === 'general' ? 0.12 : 0.8;
-
-    /**
-     * Frame a diagram according to how much of it fits at the readable minimum
-     * zoom. Smaller diagrams are centered. Taller diagrams retain a readable
-     * width and begin just below the top edge, so their first content is not
-     * hidden above the viewport.
-     */
+    // React Flow measures the drawable pane and resolves child coordinates
+    // relative to their parents. Fit both axes, including every swimlane.
+    const fitWholeDiagram = embedReadOnly || viewKind === 'actionflow';
+    const minZoom = fitWholeDiagram ? OVERVIEW_MIN_ZOOM : 0.1;
+    const fitMinZoom = fitWholeDiagram ? minZoom : viewKind === 'interconnection' ? 0.72 : viewKind === 'general' ? 0.12 : 0.8;
+    const fitMaxZoom = viewKind === 'general' ? 1 : RF_FIT_VIEW_OPTIONS.maxZoom;
     const fitDiagramFrame = useCallback((duration = 0) => {
         const container = canvasRef.current;
         const visibleNodes = nodesRef.current.filter(node => !node.hidden);
         if (!container || visibleNodes.length === 0) return;
 
-        const { width: containerWidth, height: containerHeight } = container.getBoundingClientRect();
-        // When the legend is above the canvas, React Flow starts below that
-        // strip. Fit to its actual available height, not the outer work area.
-        const legendReserve = viewKind === 'actionflow' && actionFlowLegendOpen && actionFlowLegendPlacement === 'above'
-            ? 112
-            : 0;
-        // The tools dock is outside the drawing surface, so its dimensions do
-        // not consume or obscure the drawable viewport.
-        const viewportWidth = containerWidth;
-        const viewportHeight = containerHeight - legendReserve;
-        const bounds = getNodesBounds(visibleNodes);
-        if (viewportWidth <= 0 || viewportHeight <= 0 || bounds.width <= 0 || bounds.height <= 0) return;
-
-        // Allocation lanes are the primary reading structure of an action
-        // flow. A generic bounds fit makes a long horizontal flow tiny and
-        // leaves most of the canvas blank. Fill the cross-axis instead, then
-        // anchor the reading axis (left for horizontal, top for vertical).
-        if (viewKind === 'actionflow' && swimlanesOn) {
-            if (actionFlowDirection === 'horizontal') {
-                const zoom = Math.max(0.1, Math.min(2, viewportHeight * 0.72 / bounds.height));
-                setViewport({
-                    x: viewportWidth * 0.05 - bounds.x * zoom,
-                    y: (viewportHeight - bounds.height * zoom) / 2 - bounds.y * zoom,
-                    zoom,
-                }, { duration });
-            } else {
-                const zoom = Math.max(0.1, Math.min(2, viewportWidth * 0.78 / bounds.width));
-                setViewport({
-                    x: (viewportWidth - bounds.width * zoom) / 2 - bounds.x * zoom,
-                    y: viewportHeight * 0.06 - bounds.y * zoom,
-                    zoom,
-                }, { duration });
+        // Keep the reading origin of a large editable board when fitting
+        // everything would make its labels too small to work with.
+        if (!fitWholeDiagram) {
+            const { width, height } = container.getBoundingClientRect();
+            const bounds = getNodesBounds(visibleNodes);
+            if (width <= 0 || height <= 0 || bounds.width <= 0 || bounds.height <= 0) return;
+            const { padding } = RF_FIT_VIEW_OPTIONS;
+            const widthZoom = width * (1 - 2 * padding) / bounds.width;
+            const heightZoom = height * (1 - 2 * padding) / bounds.height;
+            if (Math.min(widthZoom, heightZoom) < fitMinZoom) {
+                const zoom = Math.max(minZoom, Math.min(fitMaxZoom, widthZoom));
+                setViewport({ x: width * padding - bounds.x * zoom, y: height * padding - bounds.y * zoom, zoom }, { duration });
+                return;
             }
-            return;
         }
-
-        const sidePadding = 0.08;
-        const topPadding = 0.08;
-        // A decomposition opens collapsed, so the fit is against one or two
-        // boxes and would otherwise magnify them to 2x — filling the screen
-        // with a single block and dropping its children outside the viewport
-        // the moment it is expanded. Cap it at natural size: the camera is
-        // then framed once and the tree grows into the space it left.
-        const fitMaxZoom = viewKind === 'general' ? 1 : 2;
-        const fullFitZoom = Math.min(
-            (viewportWidth * (1 - sidePadding * 2)) / bounds.width,
-            (viewportHeight * (1 - topPadding * 2)) / bounds.height,
-            fitMaxZoom,
-        );
-        if (fullFitZoom >= fitMinZoom) {
-            fitView({ padding: sidePadding, minZoom: fitMinZoom, maxZoom: fitMaxZoom, duration });
-            return;
-        }
-
-        // The diagram is taller than a readable full fit. Preserve its width
-        // and anchor it at 8% from the top, leaving the remaining content to
-        // be reached by normal pan/zoom rather than clipping its beginning.
-        const zoom = Math.max(0.1, Math.min(fitMaxZoom, (viewportWidth * (1 - sidePadding * 2)) / bounds.width));
-        setViewport({
-            x: viewportWidth * sidePadding - bounds.x * zoom,
-            y: viewportHeight * topPadding - bounds.y * zoom,
-            zoom,
-        }, { duration });
-    }, [actionFlowDirection, actionFlowLegendOpen, actionFlowLegendPlacement, actionFlowToolbarPlacement, fitMinZoom, fitView, isCanvasFullscreen, setViewport, swimlanesOn, toolbarCollapsed, viewKind]);
+        fitView({ ...RF_FIT_VIEW_OPTIONS, minZoom: fitMinZoom, maxZoom: fitMaxZoom, duration });
+    }, [fitWholeDiagram, minZoom, fitMinZoom, fitMaxZoom, fitView, setViewport]);
     const fitDiagramFrameRef = useRef(fitDiagramFrame);
     fitDiagramFrameRef.current = fitDiagramFrame;
     // General template mode
     const isGeneralTemplate = viewKind === 'general';
+    const isBdd = selectedDiagram?.diagramType === 'bdd';
+    const isFunctionalTree = selectedDiagram?.diagramType === 'ftd';
+    const isOutline = isBdd || isFunctionalTree;
+    const embeddedFlow = embedReadOnly && selectedDiagram?.diagramType === 'ffd';
+    const [flowWidth, setFlowWidth] = useState<number>();
+    useEffect(() => {
+        const pane = canvasRef.current;
+        if (!embeddedFlow || !pane || typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(([entry]) => {
+            const width = Math.round(entry.contentRect.width);
+            if (width > 0) setFlowWidth(width);
+        });
+        observer.observe(pane);
+        return () => observer.disconnect();
+    }, [embeddedFlow]);
     const isUseCaseDiagram = selectedDiagram?.diagramType === 'ucd';
     const [generalMode, setGeneralMode] = useState<GeneralViewMode>('graph');
     const [actionFlowMode, setActionFlowMode] = useState<'flow' | 'table'>('flow');
@@ -1837,12 +1799,12 @@ function DiagramCanvasInner() {
     // template dispatch uses — one enum, two consumers, so they can never
     // disagree about which diagram this is. See diagram/toolbars/diagram-toolbar.tsx.
     const diagramProfile = resolveDiagramProfile({
-        viewKind, diagramType: selectedDiagram?.diagramType, generalMode,
+        viewKind, diagramKind: selectedDiagram?.diagramKind, diagramType: selectedDiagram?.diagramType, generalMode,
     });
     // A block diagram keeps its own toolbar even while it is the plain graph a view with no hierarchy opens as.
     const activeToolbar = resolveDiagramToolbar(diagramProfile === 'standard' && viewKind === 'general' ? 'general' : diagramProfile);
     // The toolbar holds a block diagram's and a flow's modes, so it opens with one rather than hiding them behind a button.
-    const hasModes = activeToolbar.profile === 'general' || activeToolbar.profile === 'actionflow';
+    const hasModes = (!isOutline && activeToolbar.profile === 'general') || activeToolbar.profile === 'actionflow';
     useEffect(() => { if (hasModes) setToolbarCollapsed(false); }, [hasModes, selectedDiagramId]);
     const [useCaseDisplayLevel, setUseCaseDisplayLevel] = useState<number | 'all'>('all');
     const [useCaseEdgeStyle, setUseCaseEdgeStyle] = useState<UseCaseEdgeStyle>('straight');
@@ -1856,11 +1818,11 @@ function DiagramCanvasInner() {
     // view with no hierarchy opens as (see resolveGeneralMode), never a mode to choose.
     const allowedGeneralModes = useMemo(() => {
         const hierarchical = GENERAL_VIEW_MODES.filter(m => m !== 'graph');
-        if (!declaredModes) return hierarchical;
+        if (isOutline || !declaredModes) return hierarchical;
         const wanted = new Set(declaredModes.split(',').map(s => s.trim()));
         const filtered = hierarchical.filter(m => wanted.has(m));
         return filtered.length ? filtered : hierarchical;
-    }, [declaredModes]);
+    }, [declaredModes, isOutline]);
     const actionFlowDisplayLevels = useMemo(() => {
         if (!model || !selectedDiagram) return [];
         const included = new Set(selectedDiagram.elementIds);
@@ -1998,12 +1960,12 @@ function DiagramCanvasInner() {
         // A `layoutHint: tree` on a selection that composes nothing draws a row
         // of orphan boxes; ask the tree itself whether there is one.
         const hint = selectedDiagram?.properties?.layoutHint;
-        const wantsUsageLevel = hint === 'tree' || hint === 'containment' || hint === 'table';
+        const wantsUsageLevel = isOutline || hint === 'tree' || hint === 'containment' || hint === 'table';
         const generalTree = model
             ? buildGeneralViewTree(model, viewpointFilter, selectedDiagram?.relationshipTypes,
                 viewElementOf(model, selectedDiagram), wantsUsageLevel)
             : undefined;
-        setGeneralMode(resolveGeneralMode(
+        setGeneralMode(isOutline ? decompositionLayout(hint) ?? 'tree' : resolveGeneralMode(
             selectedDiagram?.properties, (generalTree?.childrenMap.size ?? 0) > 0));
         setActionFlowMode(hint === 'table' ? 'table' : 'flow');
         setCollapsedFlowRows(new Set());
@@ -2020,20 +1982,15 @@ function DiagramCanvasInner() {
             setActionFlowLaneStyle('lanes');
         }
         setActionFlowDisplayLevel('all');
-        const expandedHint = selectedDiagram?.properties?.styleHint?.startsWith('expanded:')
-            ? selectedDiagram.properties.styleHint.slice('expanded:'.length).split(',').map(id => id.trim()).filter(Boolean)
-            : [];
-        // A decomposition opens collapsed, at its root, and the reader opens
-        // what they came to look at.
-        //
-        // Auto-expanding whole levels was an attempt to fix a different
-        // problem — a view of 305 unrelated elements really did open as one
-        // box reading "3 parts (collapsed)". Rooting a BDD at its subject fixed
-        // that at the source, and the auto-expansion then became the problem:
-        // one level of the IMS decomposition is ~9000px across, so the diagram
-        // opened far too wide to read. A view that names its own expansion
-        // through `styleHint` still gets it.
-        setExpandedNodes(new Set(expandedHint));
+        // Level 1 in the outline helper is the root itself. Open its children
+        // by default on an outline, preserving any explicit expansion from the model.
+        setNodeDirections(isFunctionalTree && generalTree
+            ? new Map(generalTree.roots.map(id => [id, 'horizontal' as const]))
+            : new Map());
+        const style = selectedDiagram?.properties?.styleHint;
+        setExpandedNodes(style?.startsWith('expanded:')
+            ? new Set(style.slice('expanded:'.length).split(',').map(id => id.trim()).filter(Boolean))
+            : isOutline && generalTree ? branchIdsToLevel(generalTree, 2) : new Set());
         // collapsedInterconnectionNodes / collapsedStateNodes are seeded by the
         // default-collapsed effect below, which owns them outright — clearing
         // them here too would race it and leave the diagram fully expanded.
@@ -2323,7 +2280,7 @@ function DiagramCanvasInner() {
         // is exactly its purpose, so the "no definitions" warning does not
         // apply.
         const hint = selectedDiagram.properties?.layoutHint;
-        if (hint === 'tree' || hint === 'containment') return null;
+        if (selectedDiagram.diagramType === 'bdd' || hint === 'tree' || hint === 'containment') return null;
         const selected = (selectedDiagram.elementIds ?? []).length;
         if (selected === 0) return null;
         const definitions = definitionIndex(model.elements);
@@ -2339,7 +2296,7 @@ function DiagramCanvasInner() {
         () => (model ? resolveLegend(viewElementOf(model, selectedDiagram), model) : undefined),
         [model, selectedDiagram]);
 
-    const decompositionHint = decompositionLayout(selectedDiagram?.properties?.layoutHint);
+    const decompositionHint = decompositionLayout(selectedDiagram?.properties?.layoutHint) ?? (isOutline ? 'tree' : undefined);
 
     const bddTreeIssue = useMemo(() => {
         if (!model || !selectedDiagram || selectedDiagram.diagramType !== 'bdd' || !decompositionHint) return null;
@@ -2352,7 +2309,7 @@ function DiagramCanvasInner() {
         // the strict single-composition-tree rule does not apply.
         if (!usesComposition) return null;
         return validateSingleTree(buildGeneralViewTree(model, viewpointFilter, selectedDiagram.relationshipTypes, viewElementOf(model, selectedDiagram),
-            decompositionHint !== 'table'));
+            true));
     }, [model, selectedDiagram, viewpointFilter, decompositionHint]);
 
     const bddMixedKinds = useMemo(() => {
@@ -2371,8 +2328,8 @@ function DiagramCanvasInner() {
         if (!model) return undefined;
         const hint = selectedDiagram?.properties?.layoutHint;
         return buildGeneralViewTree(model, viewpointFilter, selectedDiagram?.relationshipTypes, viewElementOf(model, selectedDiagram),
-            hint === 'tree' || hint === 'containment' || hint === 'table' || generalMode === 'table');
-    }, [model, viewpointFilter, selectedDiagram?.relationshipTypes, selectedDiagram?.properties?.layoutHint, generalMode]);
+            isOutline || hint === 'tree' || hint === 'containment' || hint === 'table' || generalMode === 'table');
+    }, [model, viewpointFilter, selectedDiagram, isOutline, generalMode]);
 
     const toggleExpand = useCallback((nodeId: string) => {
         setExpandedNodes(prev => {
@@ -3586,6 +3543,7 @@ function DiagramCanvasInner() {
                     showFlowItems: showActionFlowItems,
                     showConnectors: interconnectionConnectionDisplay !== 'none',
                     direction: actionFlowDirection,
+                    previewWidth: embeddedFlow ? flowWidth : undefined,
                     onNavigateToView: navigateToView,
                     canDrillIn: (actionId: string) => !!model && !!actionDrillSource(model, actionId),
                     childViewIds: childViewIndex,
@@ -3647,7 +3605,7 @@ function DiagramCanvasInner() {
         viewKind, isGeneralTemplate, generalMode, diagramProfile, swimlanesOn, relayoutNonce,
         selectedDiagram?.relationshipTypes, selectedDiagram?.diagramType, selectedDiagram?.name, useCaseDisplayLevel, useCaseEdgeStyle, hiddenUseCaseActorIds,
         layoutProviderId,
-        expandedNodes, collapsedInterconnectionNodes, nodeBadges, embed?.nesting, focusedInterconnectionId, interconnectionPortDisplay, interconnectionConnectionDisplay, interconnectionBypassBindings, showIbdPortText, showIbdConnectionText, showActionFlowItems, activeRenderer, portWalls, activeLegend, expandedActionNodes, focusedActionId, useCaseSubject, visibleActionFlowKinds, actionFlowDirection, actionFlowLaneGrouping, actionFlowLaneStyle, actionFlowDisplayLevel, actionFlowNesting, nodeDirections,
+        embeddedFlow, flowWidth, expandedNodes, collapsedInterconnectionNodes, nodeBadges, embed?.nesting, focusedInterconnectionId, interconnectionPortDisplay, interconnectionConnectionDisplay, interconnectionBypassBindings, showIbdPortText, showIbdConnectionText, showActionFlowItems, activeRenderer, portWalls, activeLegend, expandedActionNodes, focusedActionId, useCaseSubject, visibleActionFlowKinds, actionFlowDirection, actionFlowLaneGrouping, actionFlowLaneStyle, actionFlowDisplayLevel, actionFlowNesting, nodeDirections,
         collapsedStateNodes, focusedStateId, toggleStateCollapse, drillIntoState, drillIntoAction,
         toggleExpand, toggleInterconnectionCollapse, toggleActionExpand, toggleDirection, selectedDiagramId,
         drillIntoInterconnection,
@@ -3695,23 +3653,18 @@ function DiagramCanvasInner() {
             // So: hand-placed geometry keeps its camera, derived geometry gets
             // a camera derived the same way.
             const handPlaced = Object.keys(layout?.nodes ?? {}).length > 0;
-            // An action flow deliberately opens at its reading origin (left or
-            // top). Restoring a generic saved camera after its layout completed
-            // shifted the first visible step far to the right.
             // An embed never restores the editor's camera: it was saved for
             // a different viewport size, and a page wants the whole diagram.
-            if (!readOnly && viewKind !== 'actionflow' && handPlaced && saved?.zoom !== undefined && saved.pan) {
+            if (!readOnly && !isOutline && viewKind !== 'actionflow' && handPlaced && saved?.zoom !== undefined && saved.pan) {
                 setViewport({ x: saved.pan.x, y: saved.pan.y, zoom: saved.zoom }, { duration: 300 });
             } else {
                 fitDiagramFrame(500);
             }
         }, 200);
         return () => clearTimeout(timer);
-    }, [layoutVersion, selectedDiagramId, fitDiagramFrame, setViewport, viewKind, readOnly]);
+    }, [layoutVersion, selectedDiagramId, fitDiagramFrame, setViewport, viewKind, readOnly, isOutline]);
 
-    // Moving the legend into or out of its reserved strip changes the usable
-    // React Flow area. Reframe on the next paint so the lanes keep their
-    // intended left/top origin instead of retaining the old viewport height.
+    // Refit after moving the legend into or out of the drawing area.
     useEffect(() => {
         if (viewKind !== 'actionflow' || layoutVersion === 0) return;
         const frame = requestAnimationFrame(() => fitDiagramFrame(180));
@@ -4942,8 +4895,13 @@ function DiagramCanvasInner() {
         viewStyleHint: selectedDiagram?.properties?.styleHint, viewLayoutHint: selectedDiagram?.properties?.layoutHint,
         useCaseActors, hiddenUseCaseActorIds, setHiddenUseCaseActorIds,
         actionFlowMode, setActionFlowMode,
-        allowedGeneralModes, generalMode, setGeneralMode,
-        clearPositionCache: () => positionCacheRef.current.clear(),
+        allowedGeneralModes, generalMode, setGeneralMode, isOutline, readOnly,
+        clearPositionCache: () => {
+            positionCacheRef.current.clear();
+            // Tree and nested presentations have different bounds. Frame the
+            // new layout once, keeping the reader's zoom on branch toggles.
+            if (isOutline) framedDiagramRef.current = null;
+        },
         expandAll, collapseAll, resetLayout, outlineDepth, outlineLevel, allExpanded, setOutlineLevel,
     };
 
@@ -4961,7 +4919,7 @@ function DiagramCanvasInner() {
             (what this kind of diagram shows), Source (editing the SysML), Export (taking it out). */}
         {activeToolbar.renderCommon(toolbarCtx)}
         {(() => {
-            const display = activeToolbar.renderProfileControls(toolbarCtx);
+            const display = isOutline ? null : activeToolbar.renderProfileControls(toolbarCtx);
             const trailing = activeToolbar.renderTrailingProfileControls(toolbarCtx);
             return (hasToolbarContent(display) || hasToolbarContent(trailing)) && (
                 <>
@@ -5044,6 +5002,11 @@ function DiagramCanvasInner() {
                 </aside>}
 
                 <div className="flex-1 flex flex-col min-w-0 min-h-0">
+                {isOutline && (
+                    <div className="memo-diagram-strip shrink-0 border-b bg-white px-3 py-2" style={{ borderColor: COLOR.border }} role="group" aria-label={isFunctionalTree ? 'Functional tree display' : 'Block diagram display'}>
+                        {activeToolbar.renderProfileControls(toolbarCtx)}
+                    </div>
+                )}
                 {!toolbarCollapsed && !readOnly && toolbarPlacement === 'top' && selectedDiagram && !isCanvasFullscreen && (
                     <div className="memo-diagram-strip memo-diagram-tools memo-diagram-tools--top shrink-0 border-b bg-white px-3 py-2" aria-label="Diagram tools">
                         {toolbarBody}
@@ -5293,7 +5256,7 @@ function DiagramCanvasInner() {
                             boxShadow: '0 2px 8px rgba(31,41,55,0.10)', fontSize: FONT.xs,
                         }}>
                         <span style={{ fontWeight: 700 }}>BDD warning:</span>{' '}
-                        a block diagram should hold one kind of element, but this one mixes{' '}
+                        this hierarchy mixes incompatible kinds of elements, including{' '}
                         {bddMixedKinds.kinds.map(k => `${ontologyLabel(useModelStore.getState().model?.registries, k.kind)} (${k.count})`).join(', ')}.
                     </div>
                 )}
@@ -5407,6 +5370,10 @@ function DiagramCanvasInner() {
                                     or add an `expose` member for the elements you want visible.
                                 </div>
                             </div>
+                        ) : readOnly ? (
+                            <div className="text-center" style={{ fontSize: FONT.sm, color: '#6B7280' }}>
+                                Nothing is drawn in this view yet.
+                            </div>
                         ) : (
                             <div className="text-center" style={{ opacity: 0.4 }}>
                                 <div style={{ fontSize: '32px', marginBottom: 8 }}>🖱️</div>
@@ -5474,7 +5441,7 @@ function DiagramCanvasInner() {
                 <ActionFlowVariantContext.Provider value={variantState}>
                 <DiagramLabelStyleContext.Provider value={labelStyles}>
                 <ReactFlow
-                    className="memo-diagram-canvas"
+                    className={embedReadOnly && touchScreen && !fillsScreen ? 'memo-diagram-canvas memo-page-scroll' : 'memo-diagram-canvas'}
                     onMoveStart={(event) => { setCanvasMoving(event, true); }}
                     onMoveEnd={(event) => { setCanvasMoving(event, false); }}
 
@@ -5487,6 +5454,11 @@ function DiagramCanvasInner() {
                     onNodeClick={embed?.onExplore ? (_, node) => { if (Date.now() >= suppressInspectUntilRef.current) embed.onExplore?.({ type: 'element', id: node.id }); }
                         : embedReadOnly ? undefined : onNodeClick}
                     onNodeDoubleClick={readOnly ? undefined : onNodeDoubleClick}
+                    // A box reached with Tab opens with Enter, as a click opens it.
+                    onKeyDown={embed?.onExplore ? event => {
+                        const id = event.key === 'Enter' ? (event.target as Element).closest?.('.react-flow__node')?.getAttribute('data-id') : null;
+                        if (id) { event.preventDefault(); embed.onExplore?.({ type: 'element', id }); }
+                    } : undefined}
                     onEdgeClick={embed?.onExplore ? (_, edge) => embed.onExplore?.({ type: 'relationship', id: edge.id, members: edge.data?.members as string[] | undefined })
                         : embedReadOnly ? undefined : onEdgeClick}
                     onEdgeDoubleClick={readOnly ? undefined : onEdgeDoubleClick}
@@ -5515,26 +5487,24 @@ function DiagramCanvasInner() {
                     defaultEdgeOptions={{ interactionWidth: 24 }}
                     snapToGrid={snapEnabled}
                     snapGrid={SNAP_GRID}
-                    // Action-flow framing anchors the reading direction itself;
-                    // React Flow's initial generic fit would overwrite it.
-                    fitView={viewKind !== 'actionflow'}
-                    fitViewOptions={{ ...RF_FIT_VIEW_OPTIONS, minZoom: fitMinZoom }}
-                    minZoom={0.1}
+                    fitView
+                    fitViewOptions={{ ...RF_FIT_VIEW_OPTIONS, minZoom: fitMinZoom, maxZoom: fitMaxZoom }}
+                    minZoom={minZoom}
                     maxZoom={3}
                     // An embed sits in a scrolling page: a wheel over it must
                     // scroll the page, so zoom there is pinch or ⌘/Ctrl-wheel.
-                    zoomOnScroll={viewKind === 'interconnection' ? false : !embedReadOnly || isCanvasFullscreen}
+                    zoomOnScroll={viewKind === 'interconnection' ? false : !embedReadOnly || fillsScreen}
                     panOnScroll={!embedReadOnly}
                     zoomOnPinch
                     zoomOnDoubleClick={viewKind === 'interconnection' ? false : !embedReadOnly}
-                    preventScrolling={!embedReadOnly || isCanvasFullscreen}
+                    preventScrolling={!embedReadOnly || fillsScreen}
                     panOnScrollMode={'free' as any}
                     // Board-tool convention: dragging empty canvas rubber-bands a
                     // selection, and panning moves to the middle and right buttons
                     // (trackpad two-finger scroll still pans, via panOnScroll).
                     // Shift or Cmd/Ctrl extends a selection one block at a time.
                     selectionOnDrag={!readOnly}
-                    panOnDrag={readOnly ? true : [1, 2]}
+                    panOnDrag={readOnly ? !(embedReadOnly && touchScreen && !fillsScreen) : [1, 2]}
                     multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
                     selectionKeyCode={null}
                     proOptions={RF_PRO_OPTIONS}

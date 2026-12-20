@@ -269,10 +269,19 @@ export function BddTableView({
         </tr>
     );
 
+    const elementLink = (id: string, name: string, weight = 500) => onInspect ? (
+        <button type="button" role="link" onClick={() => onInspect(id)}
+            title={`Inspect ${name}`}
+            className="cursor-pointer text-blue-700 underline underline-offset-2 hover:text-blue-900 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            style={{ fontWeight: weight }}>
+            {name}
+        </button>
+    ) : <span style={{ fontWeight: weight }}>{name}</span>;
+
     const linkList = (entries: RowLink[] | undefined) => (entries ?? []).map(link => (
         <div key={`${link.type}:${link.otherId}:${link.direction}`} title={`${link.label} ${link.direction === 'outgoing' ? '→' : '←'} ${link.otherId}`}>
             <span style={{ color: MUTED }}>{link.label} {link.direction === 'outgoing' ? '→' : '←'}</span>{' '}
-            <a role="link" tabIndex={0} onClick={() => onInspect?.(link.otherId)} style={{ cursor: 'pointer', color: '#1B3A4B' }}>{link.otherName}</a>
+            {elementLink(link.otherId, link.otherName)}
         </div>
     ));
 
@@ -323,11 +332,7 @@ export function BddTableView({
                                                 {row.expanded ? '−' : '+'}
                                             </button>
                                         ) : <span style={{ width: 16, display: 'inline-block' }} />}
-                                        <a role="link" tabIndex={0} onClick={() => onInspect?.(row.id)}
-                                            onKeyDown={event => { if (event.key === 'Enter') onInspect?.(row.id); }}
-                                            style={{ cursor: onInspect ? 'pointer' : 'default', fontWeight: row.depth === 0 ? 700 : 500, color: '#1B3A4B' }}>
-                                            {row.name}
-                                        </a>
+                                        {elementLink(row.id, row.name, row.depth === 0 ? 700 : 500)}
                                         {branch && !row.expanded && (
                                             <span style={{ color: '#8CA0B1', fontSize: 11 }}>{row.childCount} hidden</span>
                                         )}

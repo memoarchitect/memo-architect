@@ -6,6 +6,26 @@ const element = (id: string, kind: string, name = id, attributes: Record<string,
 const model = (elements: Record<string, any>, relationships: any[]) => ({ elements, relationships, errors: [] }) as any;
 
 describe('system context view template', () => {
+    it('keeps captions outside the frame and prefers an authored usage label over its definition', () => {
+        const definition = element('deviceType', 'System', 'Monitoring device', { label: 'Monitoring device' });
+        const device = { ...element('device', 'System'), shortName: 'device', typedBy: definition.id };
+        const actor = element('operator', 'User');
+        const data = model({ device, deviceType: definition, operator: actor }, [{
+            id: 'operate', type: 'interactsInContext', sourceId: actor.id, targetId: device.id,
+            attributes: { interactionLabel: 'Starts acquisition', contextSide: 'actor' },
+        }]);
+        const draw = () => computeContextViewLayout(data, undefined, { subjectElement: device.id });
+        const { nodes, edges } = draw();
+        expect(nodes.find(n => n.id === device.id)?.data.label).toBe('Monitoring device');
+        const frame = nodes.find(n => n.type === 'contextBoundary')!;
+        const person = nodes.find(n => n.id === actor.id)!;
+        const caption = edges[0].data?.labelPoint as { x: number };
+        expect(caption.x - 80).toBeGreaterThan(person.position.x + Number(person.style?.width));
+        expect(caption.x + 80).toBeLessThan(frame.position.x);
+        device.name = 'Bedside monitor';
+        expect(draw().nodes.find(n => n.id === device.id)?.data.label).toBe('Bedside monitor');
+    });
+
     it('reads the glyph from the side, so a device named *Actor is not a person', () => {
         // `InfusionPumpSystemActor` is equipment. Deciding the
         // glyph from the kind string drew it as a stick figure; deciding it
@@ -14,10 +34,11 @@ describe('system context view template', () => {
         const physician = element('doc', 'ClinicianActor', 'Clinician');
         const recorder = element('rec', 'HospitalRecordingSystemActor', 'Recording System');
         const layout = computeContextViewLayout(model({ system, physician, recorder }, [
-            { id: 'r1', type: 'connect', sourceId: 'doc', targetId: 'pump' },
-            { id: 'r2', type: 'flow', sourceId: 'pump', targetId: 'rec' },
+            { id: 'r1', type: 'interactsInContext', sourceId: 'doc', targetId: 'pump' },
+            { id: 'r2', type: 'interactsInContext', sourceId: 'rec', targetId: 'pump' },
         ]), 'Pump Context');
 
+        expect(layout.edges.find(edge => edge.id === 'r1')?.label).toBe('');
         expect(layout.nodes.find(n => n.id === 'doc')?.data).toMatchObject({ category: 'person' });
         expect(layout.nodes.find(n => n.id === 'rec')?.data).toMatchObject({ category: 'system' });
     });
@@ -28,7 +49,7 @@ describe('system context view template', () => {
         const devices = ['c', 'd'].map((id, index) => element(id, 'System', index ? 'External recording and monitoring station' : 'Recorder'));
         const participants = [...people, ...devices];
         const elements = Object.fromEntries([host, ...participants].map(item => [item.id, item]));
-        const links = participants.map(item => ({ id: item.id, type: 'connect', sourceId: item.id, targetId: host.id }));
+        const links = participants.map(item => ({ id: item.id, type: 'interactsInContext', sourceId: item.id, targetId: host.id }));
         const sides = new Map([['a', 'left'], ['b', 'left'], ['c', 'right'], ['d', 'right']] as const);
         const { nodes } = computeContextViewLayout(model(elements, links), undefined, { subjectElement: host.id, participantSides: sides });
         const cards = nodes.filter(node => node.type === 'contextExternal');
@@ -45,7 +66,7 @@ describe('system context view template', () => {
         const system = element('pump', 'OperationalEntity', 'Pump', { contextRole: 'systemOfInterest' });
         const physician = element('doc', 'ClinicianActor', 'Clinician');
         const layout = computeContextViewLayout(model({ system, physician }, [
-            { id: 'r1', type: 'flow', sourceId: 'pump', targetId: 'doc' },
+            { id: 'r1', type: 'interactsInContext', sourceId: 'doc', targetId: 'pump' },
         ]), 'Pump Context');
 
         const doc = layout.nodes.find(n => n.id === 'doc')!;
@@ -61,8 +82,8 @@ describe('system context view template', () => {
         const a = element('a', 'User', 'Operator');
         const b = element('b', 'OperationalEntity', 'Hospital Network');
         const layout = computeContextViewLayout(model({ system, a, b }, [
-            { id: 'r1', type: 'connect', sourceId: 'a', targetId: 'pump' },
-            { id: 'r2', type: 'flow', sourceId: 'pump', targetId: 'b' },
+            { id: 'r1', type: 'interactsInContext', sourceId: 'a', targetId: 'pump' },
+            { id: 'r2', type: 'interactsInContext', sourceId: 'b', targetId: 'pump' },
         ]), 'Pump Context');
 
         expect(layout.edges).toHaveLength(2);
@@ -75,7 +96,7 @@ describe('system context view template', () => {
     it('bends each spoke along the axes when asked, leaving it straight by default', () => {
         const system = element('pump', 'OperationalEntity', 'Pump', { contextRole: 'systemOfInterest' });
         const a = element('a', 'User', 'Operator');
-        const relationships = [{ id: 'r1', type: 'connect', sourceId: 'a', targetId: 'pump' }];
+        const relationships = [{ id: 'r1', type: 'interactsInContext', sourceId: 'a', targetId: 'pump' }];
         const bent = computeContextViewLayout(model({ system, a }, relationships), 'Pump Context', { edgeStyle: 'elbow' });
         const edge = bent.edges[0];
         expect(edge.data?.routing).toBe('elbow');
@@ -91,8 +112,8 @@ describe('system context view template', () => {
         const people = ['p1', 'p2', 'p3', 'p4'].map(id => element(id, 'ClinicianActor', id));
         const equipment = ['e1', 'e2', 'e3', 'e4', 'e5'].map(id => element(id, 'OperationalEntity', id));
         const elements = Object.fromEntries([system, ...people, ...equipment].map(e => [e.id, e]));
-        const relationships = [...people.map((p, i) => ({ id: `a${i}`, type: 'connect', sourceId: p.id, targetId: 'pump' })),
-            ...equipment.map((e, i) => ({ id: `b${i}`, type: 'flow', sourceId: 'pump', targetId: e.id }))];
+        const relationships = [...people.map((p, i) => ({ id: `a${i}`, type: 'interactsInContext', sourceId: p.id, targetId: 'pump' })),
+            ...equipment.map((e, i) => ({ id: `b${i}`, type: 'interactsInContext', sourceId: e.id, targetId: 'pump' }))];
         for (const edgeStyle of ['elbow', 'rounded'] as const) {
             const layout = computeContextViewLayout(model(elements, relationships), 'Pump Context', { edgeStyle });
             for (const edge of layout.edges) {
@@ -113,9 +134,9 @@ describe('system context view template', () => {
         const pharmacy = element('pharmacy', 'OperationalEntity', 'Pharmacy Information System');
         const environment = element('home', 'UseContext', 'Home Care Environment');
         const layout = computeContextViewLayout(model({ system, clinician, pharmacy, environment }, [
-            { id: 'interact', type: 'connect', sourceId: 'clinician', targetId: 'pump' },
-            { id: 'exchange', type: 'flow', sourceId: 'pump', targetId: 'pharmacy' },
-            { id: 'context', type: 'appliesInContext', sourceId: 'home', targetId: 'pump' },
+            { id: 'interact', type: 'interactsInContext', sourceId: 'clinician', targetId: 'pump' },
+            { id: 'exchange', type: 'interactsInContext', sourceId: 'pharmacy', targetId: 'pump' },
+            { id: 'context', type: 'interactsInContext', sourceId: 'home', targetId: 'pump' },
         ]), 'Infusion Pump Context');
 
         const boundary = layout.nodes.find(node => node.id === '__context_boundary__')!;
@@ -124,6 +145,7 @@ describe('system context view template', () => {
         expect(systemNode).toMatchObject({ type: 'contextSystem', parentId: '__context_boundary__', extent: 'parent' });
         expect(layout.nodes.filter(node => node.type === 'contextExternal')).toHaveLength(3);
         expect(layout.nodes.find(node => node.id === 'clinician')?.data).toMatchObject({ category: 'person' });
+        expect(layout.nodes.find(node => node.id === 'pharmacy')?.data).toMatchObject({ category: 'system' });
         expect(layout.nodes.find(node => node.id === 'home')?.data).toMatchObject({ category: 'environment' });
         expect(layout.edges).toHaveLength(3);
         expect(layout.edges.every(edge => edge.type === 'useCaseEdge' && Boolean(edge.data?.sourceOffset))).toBe(true);
@@ -134,7 +156,7 @@ describe('system context view template', () => {
         const patient = element('patient', 'User', 'Patient');
         const internal = element('motor', 'LogicalComponent', 'Motor Controller');
         const layout = computeContextViewLayout(model({ system, patient, internal }, [
-            { id: 'care', type: 'connect', sourceId: 'patient', targetId: 'pump' },
+            { id: 'care', type: 'interactsInContext', sourceId: 'patient', targetId: 'pump' },
         ]));
         expect(layout.nodes.map(node => node.id)).not.toContain('motor');
         expect(layout.nodes.map(node => node.id)).toEqual(expect.arrayContaining(['pump', 'patient']));
@@ -158,7 +180,21 @@ describe('system context view template', () => {
         expect(node('mains').position.x).toBeGreaterThan(pump.position.x);
         expect(node('hospital').position.y).toBeLessThan(pump.position.y);
         expect(node('use').position.y).toBeGreaterThan(pump.position.y);
+        expect(layout.nodes.find(node => node.id === 'use')?.data).toMatchObject({ category: 'constraint' });
         expect(layout.edges.find(edge => edge.id === 'actor')?.label).toBe('Directs procedure');
+    });
+
+    it('excludes generic links, use settings and interactions targeting a different boundary', () => {
+        const elements = Object.fromEntries(['host', 'other', 'device', 'user'].map(id => [id, element(id, 'System')]));
+        const input = model(elements, [
+            ...['connect', 'flow', 'appliesInContext'].map(type => ({ id: type, type, sourceId: 'device', targetId: 'host' })),
+            { id: 'other', type: 'interactsInContext', sourceId: 'device', targetId: 'other' },
+            { id: 'shown', type: 'suppliesPower', sourceId: 'user', targetId: 'host' },
+        ]);
+        input.registries = { relationships: [{ name: 'suppliesPower', sysmlName: 'SuppliesPower', superType: 'InteractsInContext' }] };
+        const layout = computeContextViewLayout(input, 'Context', { subjectElement: 'host' });
+        expect(layout.edges.map(edge => edge.id)).toEqual(['shown']);
+        expect(layout.nodes.map(node => node.id)).not.toContain('device');
     });
 
     it('honors the view selection instead of laying out unrelated context relationships', () => {
@@ -182,8 +218,8 @@ describe('system context view template', () => {
         const product = element('mainSystem', 'OperationalEntity', 'Main System');
         const doc = element('doc', 'User', 'Physician');
         const relationships = [
-            { id: 'r1', type: 'flow', sourceId: 'hospitalEpRecordingSystem', targetId: 'mainSystem' },
-            { id: 'r2', type: 'connect', sourceId: 'doc', targetId: 'mainSystem' },
+            { id: 'r1', type: 'interactsInContext', sourceId: 'hospitalEpRecordingSystem', targetId: 'mainSystem' },
+            { id: 'r2', type: 'interactsInContext', sourceId: 'doc', targetId: 'mainSystem' },
         ];
         const hub = (layout: ReturnType<typeof computeContextViewLayout>) => layout.nodes.find(n => n.type === 'contextSystem')?.id;
 

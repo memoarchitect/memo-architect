@@ -1,12 +1,8 @@
 // ─── System Context View Template ────────────────────────────────────────────
 //
 // The classic context diagram: one black-box system inside its scope boundary,
-// flanked by the external entities it exchanges with. Placement follows the
-// direction of the exchange — entities that feed the system stand to its left,
-// entities it feeds stand to its right — and each entity is ordered down its
-// column so its connector runs straight in. Connection points are spread along
-// the system's faces rather than converging on one spot, so a busy context
-// reads as a set of distinct exchanges instead of a star.
+// flanked by the participants of InteractsInContext. The authored contextSide
+// controls placement. The participant kind supplies a default when omitted.
 //
 // Boundary ports are deliberately excluded: they are internal interface detail
 // that belongs to an IBD, and drawing them here turns the context of a system
@@ -17,7 +13,7 @@ import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../
 import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import {
     contextCategory, isHumanKind, isStakeholderKind, isEnvironmentKind,
-    parseContextSide, straightSpokes, spokeLabelPoints,
+    parseContextSide, straightSpokes, spokeLabelPoint, CONTEXT_CAPTION_WIDTH,
 } from './layout-rules';
 import {
     type LayoutResult, type RoutePoint,
@@ -26,13 +22,9 @@ import { isPortElement } from './interconnection-view';
 import type { UseCaseEdgeStyle } from './use-case-view';
 import { bendConnector } from './connector-bend';
 
-// Native keywords, because the MEMO relations that used to be here are gone:
-// `InteractsWith` and `ConnectsPhysically` are both native `connect` now, and
-// `ExchangesWith` was replaced by `flow`. A kind that no longer exists matches
-// nothing and the context diagram just comes up empty.
-const CONTEXT_RELATIONSHIPS = new Set(['interactsincontext', 'appliesincontext', 'connect', 'flow']);
+import { usageDisplayName } from '../../lib/element-presentation';
+import { contextRelationTypes } from '@engine/browser';
 
-const relationshipType = (type: string) => type.toLowerCase();
 const isEnvironment = (element: MemoElement) => element.kind === 'UseContext'
     || /environment|context/i.test(element.name)
     || /environment/i.test(String(element.attributes['entityKind'] ?? ''));
@@ -45,7 +37,7 @@ const isSystemOfInterest = (element: MemoElement) =>
 const EXTERNAL_H = 76;
 const EXTERNAL_W = 230;
 const COLUMN_GAP = 30;      // vertical gap between entities in one column
-const SIDE_GAP = 104;       // gap between a column and the scope boundary
+const ROW_GAP = 104;
 const SYSTEM_W = 240;
 const SYSTEM_H = 108;
 const BOUNDARY_PAD_X = 92;
@@ -58,7 +50,7 @@ const contextSide = (relationship: MemoRelationship): Side | undefined =>
     parseContextSide(relationship.attributes?.contextSide);
 
 const contextLabel = (relationship: MemoRelationship): string =>
-    relationship.attributes?.interactionLabel || `«${relationship.type}»`;
+    relationship.attributes?.interactionLabel || (relationship.type.toLowerCase() === 'interactsincontext' ? '' : `«${relationship.type}»`);
 
 export interface ContextViewOptions {
     viewpointFilter?: (element: MemoElement) => boolean;
@@ -99,33 +91,6 @@ export function systemOfInterestOf(
 }
 
 /**
- * Which flank an external entity belongs on: what it sends to the system puts
- * it on the left, what it receives puts it on the right. An entity that does
- * both, or neither, joins the lighter column so the two sides stay balanced.
- */
-export function contextEntitySides(
-    externalIds: string[],
-    exchanges: { sourceId: string; targetId: string }[],
-    systemId: string,
-): Map<string, Side> {
-    const sides = new Map<string, Side>();
-    const undecided: string[] = [];
-    for (const id of externalIds) {
-        const feeds = exchanges.some(rel => rel.sourceId === id && rel.targetId === systemId);
-        const isFed = exchanges.some(rel => rel.sourceId === systemId && rel.targetId === id);
-        if (feeds && !isFed) sides.set(id, 'left');
-        else if (isFed && !feeds) sides.set(id, 'right');
-        else undecided.push(id);
-    }
-    for (const id of undecided) {
-        const left = [...sides.values()].filter(side => side === 'left').length;
-        const right = sides.size - left;
-        sides.set(id, left <= right ? 'left' : 'right');
-    }
-    return sides;
-}
-
-/**
  * Build a system-context view: one black-box system inside its scope boundary,
  * with only relevant external entities and boundary-crossing interactions.
  */
@@ -136,48 +101,34 @@ export function computeContextViewLayout(
 ): LayoutResult {
     const allElements = Object.values(model.elements)
         .filter(element => !options.viewpointFilter || options.viewpointFilter(element));
-    const selectedRelationshipTypes = options.relationshipTypes?.length
-        ? new Set(options.relationshipTypes.map(relationshipType))
-        : undefined;
-    const relationships = model.relationships.filter(rel =>
-        CONTEXT_RELATIONSHIPS.has(relationshipType(rel.type))
-        && (!selectedRelationshipTypes || selectedRelationshipTypes.has(relationshipType(rel.type))),
-    );
+    const types = contextRelationTypes(model.registries?.relationships);
+    const selected = options.relationshipTypes?.map(type => type.split('::').pop()!.toLowerCase());
+    const relationships = model.relationships.filter(rel => {
+        const type = rel.type.split('::').pop()!.toLowerCase();
+        return types.has(type) && (!selected?.length || selected.includes('interactsincontext') || selected.includes(type));
+    });
     const referenced = new Set(relationships.flatMap(rel => [rel.sourceId, rel.targetId]));
     const elements = allElements.filter(element => (referenced.has(element.id) || element.id === options.subjectElement) && !isPortElement(element));
     if (elements.length === 0) return { nodes: [], edges: [] };
 
-    const degree = (element: MemoElement) => relationships.filter(rel => rel.sourceId === element.id || rel.targetId === element.id).length;
+    const degree = (element: MemoElement) => relationships.filter(rel => rel.targetId === element.id).length;
     const system = systemOfInterestOf(elements, degree, options.subjectElement);
-    const external = elements.filter(element => element.id !== system.id);
-    const shownIds = new Set([system.id, ...external.map(element => element.id)]);
-    const exchanges = relationships.filter(rel => shownIds.has(rel.sourceId) && shownIds.has(rel.targetId));
+    const shownIds = new Set(elements.map(element => element.id));
+    const exchanges = relationships.filter(rel => rel.targetId === system.id && rel.sourceId !== system.id && shownIds.has(rel.sourceId));
+    const participants = new Set(exchanges.map(rel => rel.sourceId));
+    const external = elements.filter(element => participants.has(element.id));
 
-    // ── Columns: direction decides the flank, then entities of a kind stay
-    // together so the diagram reads as roles rather than a jumble ──
-    const sides = contextEntitySides(external.map(element => element.id), exchanges, system.id);
-    const authored = new Set<string>();
-    // InteractsInContext is intentionally a separate relation: its authored
-    // contextSide controls the diagram, rather than inferred data flow.  The
-    // source endpoint is the contextParticipant in the SysML definition.
-    for (const rel of exchanges) {
-        const side = contextSide(rel);
-        if (side) { sides.set(rel.sourceId, side); authored.add(rel.sourceId); }
-    }
-    // What something IS beats which way its arrows point.
-    //
-    // `contextEntitySides` places by data direction, which puts a physician on
-    // the right the moment the system sends them more than they send it. A
-    // person belongs on the left whatever the flow says. Only positive signals
-    // override — a kind that says nothing keeps the direction-derived side,
-    // because guessing "system" for everything unknown would undo the balance.
+    // Source and target describe roles, not the direction of an exchange.
+    const sides = new Map<string, Side>();
     for (const element of external) {
-        if (authored.has(element.id)) continue;
         if (isHumanKind(element.kind, element.construct)) sides.set(element.id, 'left');
         else if (isStakeholderKind(element.kind)) sides.set(element.id, 'bottom');
-        else if (isEnvironmentKind(element.kind, element.name, element.attributes?.entityKind)) {
-            sides.set(element.id, 'top');
-        }
+        else if (isEnvironmentKind(element.kind, element.name, element.attributes?.entityKind)) sides.set(element.id, 'top');
+        else sides.set(element.id, 'right');
+    }
+    for (const rel of exchanges) {
+        const side = contextSide(rel);
+        if (side) sides.set(rel.sourceId, side);
     }
     for (const [id, side] of options.participantSides ?? []) sides.set(id, side);
     // `ClinicianActor` is a person and `Actor` is not the only spelling
@@ -202,14 +153,16 @@ export function computeContextViewLayout(
         : items.length * EXTERNAL_W + (items.length - 1) * COLUMN_GAP;
     const boundaryWidth = SYSTEM_W + BOUNDARY_PAD_X * 2;
     const boundaryHeight = SYSTEM_H + BOUNDARY_PAD_Y * 2;
+    const sideGap = (side: 'left' | 'right') => exchanges.some(rel =>
+        sides.get(rel.sourceId) === side && contextLabel(rel)) ? CONTEXT_CAPTION_WIDTH + 40 : ROW_GAP;
     const leftWidth = columnWidth(columns.left);
-    const centreX = MARGIN + (leftWidth > 0 ? leftWidth + SIDE_GAP : 0)
+    const centreX = MARGIN + (leftWidth > 0 ? leftWidth + sideGap('left') : 0)
         + Math.max(boundaryWidth, rowWidth(columns.top), rowWidth(columns.bottom)) / 2;
-    const centreY = MARGIN + (columns.top.length > 0 ? EXTERNAL_H + SIDE_GAP : 0)
+    const centreY = MARGIN + (columns.top.length > 0 ? EXTERNAL_H + ROW_GAP : 0)
         + Math.max(boundaryHeight, columnHeight(columns.left), columnHeight(columns.right)) / 2;
     const boundaryX = centreX - boundaryWidth / 2;
     const boundaryY = centreY - boundaryHeight / 2;
-    const rightX = boundaryX + boundaryWidth + (columns.right.length > 0 ? SIDE_GAP : 0);
+    const rightX = boundaryX + boundaryWidth + (columns.right.length > 0 ? sideGap('right') : 0);
 
     const nodes: Node[] = [{
         id: '__context_boundary__', type: 'contextBoundary', position: { x: boundaryX, y: boundaryY },
@@ -220,7 +173,7 @@ export function computeContextViewLayout(
         // the system of interest keeps its place inside the scope.
         style: { width: boundaryWidth, height: boundaryHeight },
         data: {
-            label: `${systemName ?? system.name} — System Boundary`,
+            label: 'System boundary',
             isFrame: true,
             // Floor: the black box it contains, plus the padding laid out
             // around it. Smaller than this would clip the system of interest.
@@ -236,7 +189,7 @@ export function computeContextViewLayout(
         id: system.id, type: 'contextSystem',
         parentId: '__context_boundary__', extent: 'parent',
         position: { x: BOUNDARY_PAD_X, y: BOUNDARY_PAD_Y },
-        data: { label: system.name, kind: system.kind }, style: { width: SYSTEM_W, height: SYSTEM_H },
+        data: { label: usageDisplayName(model, system), kind: system.kind }, style: { width: SYSTEM_W, height: SYSTEM_H },
     }];
 
     const placed = new Map<string, { x: number; y: number; width: number; height: number; side: Side }>();
@@ -265,7 +218,7 @@ export function computeContextViewLayout(
         const items = columns[side];
         const width = rowWidth(items);
         let cursor = centreX - width / 2;
-        const y = side === 'top' ? boundaryY - SIDE_GAP - EXTERNAL_H : boundaryY + boundaryHeight + SIDE_GAP;
+        const y = side === 'top' ? boundaryY - ROW_GAP - EXTERNAL_H : boundaryY + boundaryHeight + ROW_GAP;
         for (const element of items) {
             const itemWidth = EXTERNAL_W;
             placed.set(element.id, { x: cursor, y, width: itemWidth, height: EXTERNAL_H, side });
@@ -276,7 +229,8 @@ export function computeContextViewLayout(
                     // Left is where people go and right is where systems go, so
                     // the glyph reads off the side. Reading it off the kind put
                     // stick figures on `…RecordingSystemActor`, which is a box.
-                    category: contextCategory(side),
+                    category: side === 'bottom' && exchanges.some(edge => edge.sourceId === element.id && contextSide(edge) === 'bottom')
+                        ? 'constraint' : contextCategory(side),
                 },
                 style: { width: itemWidth, height: EXTERNAL_H },
             });
@@ -362,16 +316,7 @@ export function computeContextViewLayout(
     const routes = straightSpokes(drafts.map(draft => ({
         id: draft.rel.id, source: draft.source, target: draft.target,
     })));
-    // Placed together, so two exchanges through the same corridor do not stack
-    // their stereotype labels on top of one another.
-    const labels = new Map(drafts.map(draft => [draft.rel.id, contextLabel(draft.rel)]));
-    // On the spoke and nudged outward, rather than placed by the corridor
-    // packer: with straight segments there are no corridors to share, and the
-    // midpoint of a short spoke sits on the system's own hull.
-    const labelPoints = spokeLabelPoints(
-        drafts.map(draft => ({ id: draft.rel.id, source: draft.source, target: draft.target })),
-        systemRect,
-    );
+    const frame = { x: boundaryX, y: boundaryY, width: boundaryWidth, height: boundaryHeight };
 
     const spokePoints = (draft: typeof drafts[number]): RoutePoint[] => {
         const straight = routes.get(draft.rel.id) ?? [draft.source, draft.target];
@@ -385,13 +330,13 @@ export function computeContextViewLayout(
         };
         return {
             id: draft.rel.id, source: draft.rel.sourceId, target: draft.rel.targetId, type: 'useCaseEdge',
-            label: labels.get(draft.rel.id),
+            label: contextLabel(draft.rel),
             style: { stroke: '#0F766E', strokeWidth: 1.5 },
             data: {
                 routing: options.edgeStyle ?? 'straight',
                 contextInteraction: true,
                 points: spokePoints(draft),
-                labelPoint: labelPoints.get(draft.rel.id),
+                labelPoint: spokeLabelPoint(draft.source, draft.target, frame),
                 sourceSide: draft.sourceSide, targetSide: draft.targetSide,
                 sourceOffset: anchorOffset(draft.rel.sourceId, draft.sourceSide, draft.source),
                 targetOffset: anchorOffset(draft.rel.targetId, draft.targetSide, draft.target),

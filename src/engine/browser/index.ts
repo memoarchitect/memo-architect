@@ -12,6 +12,7 @@ export * from '../analysis/interfaces-document.js';
 export * from '../analysis/port-reading.js';
 export * from '../analysis/suspect-links.js';
 export * from '../model/contract-changes.js';
+export { readBook, type Book } from '../model/book-page.js';
 // The model and its workspaces with the homes Architect adds, in place of MEMO Tools' own two types.
 export { systemUse } from '../model/system-use.js';
 export { homeOfView, type MemoModelDTO, type WorkspaceMembershipDTO } from '../model/system-home.js';
@@ -52,3 +53,4 @@ export { docxToBlob, buildDocxDocument, fitToPage, WORD_TEXT_WIDTH_PX } from '..
 export type {
     DhfDocument, DhfDocumentStyle, DhfBlock, DhfDocumentSection, DhfFrontmatter, DhfInline, DhfImage, DhfLogoImage, DhfCell, DhfRow,
 } from '../dhf/document-ir.js';
+export * from './diagram-creation.js';

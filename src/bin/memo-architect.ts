@@ -316,7 +316,8 @@ const nodeWarning = nodeSecurityWarning();
 if (nodeWarning) console.warn(`⚠️  ${nodeWarning}`);
 
 program.parseAsync().catch((error: unknown) => {
-    if (error instanceof OpenModeError || error instanceof ToolchainNotConfiguredError || error instanceof UnknownProviderError || error instanceof ProjectNamesUserSettingError || error instanceof ConfigSettingError) {
+    if (error instanceof OpenModeError || error instanceof ToolchainNotConfiguredError || error instanceof UnknownProviderError || error instanceof ProjectNamesUserSettingError || error instanceof ConfigSettingError
+        || (error instanceof Error && error.name === 'ViewerExportError')) {
         console.error(`\n❌ ${error.message}\n`);
         process.exit(1);
     }

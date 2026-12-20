@@ -1,6 +1,6 @@
 # State transition views
 
-A state transition view (`diagramType = "stm"`) shows the **modes** a part can
+A state transition view (`MemoStateTransitionView`) shows the **modes** a part can
 be in and **what makes it change** from one to another. Use it for therapy
 modes, alarm handling, startup and shutdown, and any behavior where the same
 input means different things depending on the current state.

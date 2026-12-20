@@ -1,6 +1,6 @@
 # Sequence views
 
-A sequence view (`diagramType = "seq"`) shows **who sends what to whom, in
+A sequence view (`MemoSequenceView`) shows **who sends what to whom, in
 what order**. Time runs down the page. Use it for an interaction across several
 parts: a bolus request travelling from the patient's button to the motor, a
 service call, a ROS action's goal and feedback.

@@ -72,7 +72,7 @@ part hospitalWardContext : UseContext {
 
 ## In Architect
 
-- A **context view** (`diagramType = "context"`) draws the system of interest in
+- A **context view** (`MemoContextView`) draws the system of interest in
   the middle with users and external systems around it. Set the view's
   `subjectElement` to the system of interest. See
   [Use case and context views](../views/use-case-and-context.md).
@@ -81,7 +81,6 @@ part hospitalWardContext : UseContext {
 ## Review checklist
 
 - Is every user named in the intended use modeled as a `User`?
-- Does every line crossing the boundary correspond to an interface you will
-  design or a reason it needs none?
+- Does each boundary interaction link an external participant to the subject through `InteractsInContext` or a specialization?
 - Is the use environment specific enough to drive requirements (temperature,
   noise, lighting, connectivity)?

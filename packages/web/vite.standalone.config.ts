@@ -25,7 +25,8 @@
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig } from 'vite';
+import { singleFileHtml } from './single-file-html';
 import base from './vite.config';
 
 /** Files in `public/`, which Vite copies verbatim and never inlines. */
@@ -42,83 +43,24 @@ function dataUri(name: string): string {
     return `data:${mime};base64,${readFileSync(path).toString('base64')}`;
 }
 
-/**
- * Fold the bundle into `index.html`.
- *
- * Runs in `generateBundle` rather than `transformIndexHtml` because it needs
- * the emitted chunk *contents*, and it deletes what it inlines so the output
- * directory holds a single file.
- *
- * Public assets are handled by string substitution over the finished bundle.
- * That is blunt, but the alternative is worse: `/logo.png` is written as an
- * absolute URL in a dozen components, and rewriting each occurrence to a data:
- * URI would paste the same 700 KB image into the bundle a dozen times. One
- * `const` per asset, substituted for the literal, keeps exactly one copy.
- */
-function singleFileHtml(): Plugin {
-    return {
-        name: 'memo-single-file-html',
-        enforce: 'post',
-        generateBundle(_options, bundle) {
-            const assetConsts: string[] = [];
-            const substitutions: Array<[RegExp, string]> = [];
-            PUBLIC_ASSETS.forEach((name, index) => {
-                const identifier = `__memoAsset${index}`;
-                assetConsts.push(`const ${identifier}=${JSON.stringify(dataUri(name))};`);
-                substitutions.push([new RegExp(`"/${name.replace('.', '\\.')}"`, 'g'), identifier]);
-            });
-
-            let js = '';
-            let css = '';
-            let html = '';
-            for (const [fileName, output] of Object.entries(bundle)) {
-                if (output.type === 'chunk' && output.isEntry) js = output.code;
-                else if (fileName.endsWith('.css') && output.type === 'asset') css = String(output.source);
-                else if (fileName === 'index.html' && output.type === 'asset') html = String(output.source);
-                if (fileName !== 'index.html') delete bundle[fileName];
-            }
-            if (!js) this.error('Standalone build produced no entry chunk to inline.');
-
-            for (const [pattern, identifier] of substitutions) js = js.replace(pattern, identifier);
-
-            // `__VITE_PRELOAD__` is the dependency list Vite substitutes into
-            // each `__vitePreload` call, and it does that in a `generateBundle`
-            // hook that runs after this one — so the token is still a bare
-            // identifier here and the module throws a ReferenceError on load.
-            // With dynamic imports inlined there is no chunk to preload, and
-            // `__vitePreload` treats an undefined dependency list as "none".
-            js = js.replace(/__VITE_PRELOAD__/g, 'void 0');
-
-            html = html
-                // Emitted references to the files just inlined.
-                .replace(/<script[^>]+src="[^"]+"[^>]*><\/script>/g, '')
-                .replace(/<link[^>]+rel="stylesheet"[^>]+>/g, '')
-                .replace(/<link[^>]+rel="modulepreload"[^>]*>/g, '')
-                // The favicon and the web font are the last two network reads in
-                // the document: one becomes a data: URI, the other cannot (a
-                // font must be fetched), and a standalone file must not depend
-                // on being online. Nunito is a brand nicety; the CSS already
-                // names fallbacks.
-                .replace(/<link[^>]+rel="icon"[^>]*>/, `<link rel="icon" type="image/svg+xml" href="${dataUri('favicon.svg')}">`)
-                .replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>/g, '')
-                // Replacer functions, not replacement strings: `$&` and `` $` ``
-                // occur in minified JS and in CSS, and as a replacement string
-                // those are substitution patterns that would splice the
-                // surrounding document into the code and break it.
-                .replace('</head>', () => `<style>${css}</style>\n</head>`)
-                .replace('</body>', () => `<script type="module">${assetConsts.join('')}${js}</script>\n</body>`);
-
-            (bundle['index.html'] as { source: string }).source = html;
-        },
-    };
-}
-
 export default defineConfig({
     ...base,
     // `public/` is inlined by hand above; copying it as well would leave files
     // beside a distribution whose whole point is that there are none.
     publicDir: false,
-    plugins: [...(Array.isArray(base.plugins) ? base.plugins : []), singleFileHtml()],
+    plugins: [...(Array.isArray(base.plugins) ? base.plugins : []), singleFileHtml({
+        // `/logo.png` is written as an absolute URL in a dozen components, and
+        // rewriting each occurrence would paste the same 700 KB image a dozen times.
+        assets: Object.fromEntries(PUBLIC_ASSETS.map(name => [`"/${name}"`, dataUri(name)])),
+        html: html => html
+            // The favicon and the web font are the last two network reads in
+            // the document: one becomes a data: URI, the other cannot (a
+            // font must be fetched), and a standalone file must not depend
+            // on being online. Nunito is a brand nicety; the CSS already
+            // names fallbacks.
+            .replace(/<link[^>]+rel="icon"[^>]*>/, () => `<link rel="icon" type="image/svg+xml" href="${dataUri('favicon.svg')}">`)
+            .replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>/g, ''),
+    })],
     resolve: {
         ...base.resolve,
         alias: {

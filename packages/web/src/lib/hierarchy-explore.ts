@@ -15,6 +15,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import {
+    functionalFlowsInScope,
     homeOfView,
     indexKinds,
     kindConformsTo,
@@ -25,6 +26,8 @@ import {
     type MemoRelationship,
     type ValidationResult,
 } from '@engine/browser';
+import { DiagramKind } from '@engine/browser';
+import { actionMembers } from './operational-presentation';
 import { allocationIndex } from './functional-allocation';
 import { ontologyLabel } from './ontology-labels';
 import { actionDrillSource, childrenOf, definitionSubtree, drillTarget } from './system-navigator';
@@ -71,6 +74,7 @@ export interface ExploreCardItem {
     childCount: number;
     hasChildren: boolean;
     targetId: string;
+    external?: boolean;
     badge?: string;
     badgeTone?: 'teal' | 'amber' | 'blue' | 'slate';
     /** Primary category label (e.g. from root VirtualSystem). */
@@ -629,9 +633,7 @@ export function exploreGroupedSystems(model: MemoModelDTO, sosId: string): {
     let internalCount = 0;
 
     for (const { element, ws } of systemEntries) {
-        const origin = element.attributes?.origin?.split('::').pop()?.toLowerCase();
-        const role = element.attributes?.componentRole?.split('::').pop()?.toLowerCase();
-        const isExternal = origin === 'external' || role === 'externalsystem' || element.kind.toLowerCase().includes('external');
+        const isExternal = externalPart(model, element);
 
         const aliasId = mergedAliasTarget.get(element.id);
         const card = toCardItem(model, element, {
@@ -861,6 +863,13 @@ export function exploreBreadcrumb(model: MemoModelDTO, nodeId: string, trail: re
 
 // ─── Card Builder ────────────────────────────────────────────────────────────
 
+function externalPart(model: MemoModelDTO, element: MemoElement): boolean {
+    const definition = model.elements[model.workspaceMembership?.definitionOf?.[element.id] ?? ''];
+    const attribute = (key: string) => (element.attributes?.[key] || definition?.attributes?.[key])?.split('::').pop()?.toLowerCase();
+    return attribute('origin') === 'external' || attribute('componentRole') === 'externalsystem'
+        || [element, definition].some(part => part?.kind.toLowerCase().includes('external'));
+}
+
 function toCardItem(model: MemoModelDTO, element: MemoElement, extra?: Partial<ExploreCardItem>): ExploreCardItem {
     const bucket = classifyBucket(model, element);
     const tier = classifyTier(model, element);
@@ -895,6 +904,7 @@ function toCardItem(model: MemoModelDTO, element: MemoElement, extra?: Partial<E
         childCount,
         hasChildren: childCount > 0,
         targetId: element.id,
+        external: externalPart(model, element),
         ...extra,
     };
 }
@@ -1247,6 +1257,7 @@ export interface ExploreClinicalScenarioItem {
 export interface ExploreBehaviorOverview {
     contextDiagram: DiagramDTO | null;
     directFunctions: ExploreFunctionTreeNode[];
+    functionalTree: DiagramDTO | null;
     functionalFlows: DiagramDTO[];
     clinicalScenarios: ExploreClinicalScenarioItem[];
 }
@@ -1262,33 +1273,42 @@ export function exploreBehaviorOverview(model: MemoModelDTO, nodeId: string): Ex
     for (const [u, d] of Object.entries(defOf)) {
         if (d === defId) fnIds.add(u);
     }
-    for (const fn of directFunctions) fnIds.add(fn.id);
-
     const membership = model.workspaceMembership;
+    const diagrams = model.diagrams ?? [];
+    const inScope = (d: DiagramDTO, ids: Set<string>) => {
+        const subject = d.properties?.subjectElement;
+        if (subject && model.elements[subject]) return ids.has(subject);
+        const home = homeOfView(d, membership);
+        return Boolean(home && ids.has(home)) || d.elementIds?.some(id => ids.has(id));
+    };
 
-    // Context diagram for this SoS / System / Part
-    const contextDiagrams = (model.diagrams ?? []).filter(d => {
-        const meta = `${d.diagramType ?? ''} ${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase();
-        if (!meta.includes('context')) return false;
-        if (membership?.home) {
-            const vh = homeOfView(d, membership);
-            if (vh && fnIds.has(vh)) return true;
-        }
-        if (d.elementIds?.some(nid => fnIds.has(nid))) return true;
-        return false;
-    });
-    const contextDiagram = contextDiagrams[0] ?? null;
-    const functionalFlows = (model.diagrams ?? []).filter(d => {
-        const meta = `${d.diagramType ?? ''} ${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase();
-        const isFlow = meta.includes('flow') || meta.includes('action') || meta.includes('activity') || meta.includes('functional') || meta.includes('behavior') || meta.includes('state');
-        if (!isFlow || meta.includes('scenario') || meta.includes('sequence')) return false;
-        if (membership?.home) {
-            const vh = homeOfView(d, membership);
-            if (vh && fnIds.has(vh)) return true;
-        }
-        if (d.elementIds?.some(nid => fnIds.has(nid))) return true;
-        return false;
-    });
+    const contextDiagram = diagrams.find(d => d.diagramKind === DiagramKind.Context && inScope(d, fnIds)) ?? null;
+
+    const workspace = membership?.workspaces.find(w => fnIds.has(w.root));
+    const flows = workspace ? functionalFlowsInScope(model, workspace.root) : [];
+    // A functional root links a system to its decomposition independently
+    // of the parts to which individual functions are allocated.
+    const treeIds = new Set(fnIds);
+    for (const rel of model.relationships) {
+        if (rel.type === 'functionalRoot' && fnIds.has(rel.sourceId)) treeIds.add(rel.targetId);
+    }
+    for (const fn of directFunctions) treeIds.add(fn.id);
+    const functionalTree = diagrams.find(d => d.diagramType === 'ftd'
+        && d.diagramKind === DiagramKind.Tree && inScope(d, treeIds)) ?? null;
+    for (const flow of flows) fnIds.add(flow.id);
+    for (const fn of directFunctions) fnIds.add(fn.id);
+    const functionalFlows = diagrams.filter(d => d.diagramType === 'ffd' && d.diagramKind === DiagramKind.Activity
+        && (!d.viewKind || d.viewKind === 'actionflow') && inScope(d, fnIds)
+        && !d.elementIds?.some(id => model.elements[id]?.kind === 'OperativeScenario'));
+    for (const flow of flows) {
+        const elementIds = actionMembers(model, flow.id);
+        if (elementIds.length < 2 || functionalFlows.some(d => d.properties?.subjectElement === flow.id
+            || d.elementIds?.includes(flow.id))) continue;
+        functionalFlows.push({
+            id: 'flow-preview:' + flow.id, name: flow.name, diagramType: 'ffd', diagramKind: DiagramKind.Activity, viewKind: 'actionflow',
+            viewpointId: '__model', auto: true, elementIds, properties: { subjectElement: flow.id },
+        });
+    }
 
     // Build scope of THIS node + its direct children (+ their definitions/usages) + direct functions
     const scenarioScope = new Set<string>([nodeId, defId]);
@@ -1308,11 +1328,7 @@ export function exploreBehaviorOverview(model: MemoModelDTO, nodeId: string): Ex
     for (const fn of directFunctions) scenarioScope.add(fn.id);
 
     // Find all scenario/sequence diagrams referencing anything in scenarioScope
-    const scenarioDiagrams = (model.diagrams ?? []).filter(d => {
-        const meta = `${d.diagramType ?? ''} ${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase();
-        return meta.includes('scenario') || meta.includes('sequence') || meta.includes('clinical') || meta.includes('operational');
-    });
-
+    const scenarioDiagrams = diagrams.filter(d => d.diagramType === 'ofd' || d.diagramKind === DiagramKind.Sequence);
     const clinicalScenarios: ExploreClinicalScenarioItem[] = [];
     const seenIds = new Set<string>();
 
@@ -1367,7 +1383,7 @@ export function exploreBehaviorOverview(model: MemoModelDTO, nodeId: string): Ex
 
     clinicalScenarios.sort((a, b) => a.name.localeCompare(b.name));
 
-    return { contextDiagram, directFunctions, functionalFlows, clinicalScenarios };
+    return { contextDiagram, directFunctions, functionalTree, functionalFlows, clinicalScenarios };
 }
 
 // ─── Logical Overview (SoS / System / Subsystem only) ────────────────────────
@@ -1406,7 +1422,7 @@ export function exploreLogicalOverview(model: MemoModelDTO, nodeId: string): Exp
     const membership = model.workspaceMembership;
     const ibdCandidates = (model.diagrams ?? []).filter(d => {
         const dt = `${d.diagramType ?? ''} ${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase();
-        const isBlock = dt.includes('ibd') || dt.includes('bdd') || dt.includes('interconnection') || dt.includes('logical') || dt.includes('structure');
+        const isBlock = d.diagramType === 'ibd' || d.diagramType === 'bdd';
         if (!isBlock || dt.includes('hardware') || dt.includes('software') || dt.includes('ros')) return false;
         if (membership?.home) {
             const vh = homeOfView(d, membership);
@@ -1415,7 +1431,7 @@ export function exploreLogicalOverview(model: MemoModelDTO, nodeId: string): Exp
         if (d.elementIds?.some(nid => scopeIds.has(nid))) return true;
         return false;
     });
-    const blockDiagram = ibdCandidates.find(d => `${d.diagramType ?? ''} ${d.name ?? ''}`.toLowerCase().includes('ibd') || `${d.diagramType ?? ''} ${d.name ?? ''}`.toLowerCase().includes('interconnection'))
+    const blockDiagram = ibdCandidates.find(d => d.diagramType === 'ibd')
         ?? ibdCandidates[0]
         ?? null;
 
@@ -1530,7 +1546,7 @@ export function exploreSoftwareOverview(model: MemoModelDTO, nodeId: string): Ex
     const swDiagrams = (model.diagrams ?? []).filter(d => {
         const meta = `${d.diagramType ?? ''} ${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase();
         const isSw = meta.includes('software') || meta.includes('sw') || meta.includes('ros') || meta.includes('module');
-        if (!isSw) return false;
+        if (!isSw || !['ibd', 'bdd'].includes(d.diagramType)) return false;
         if (membership?.home) {
             const vh = homeOfView(d, membership);
             if (vh && scopeIds.has(vh)) return true;
@@ -1538,7 +1554,7 @@ export function exploreSoftwareOverview(model: MemoModelDTO, nodeId: string): Ex
         if (d.elementIds?.some(nid => scopeIds.has(nid))) return true;
         return false;
     });
-    const blockDiagram = swDiagrams.find(d => `${d.diagramType ?? ''} ${d.name ?? ''}`.toLowerCase().includes('ibd') || `${d.diagramType ?? ''} ${d.name ?? ''}`.toLowerCase().includes('block'))
+    const blockDiagram = swDiagrams.find(d => d.diagramType === 'ibd')
         ?? swDiagrams[0]
         ?? null;
 
@@ -1673,6 +1689,7 @@ export function exploreSoftwareOverview(model: MemoModelDTO, nodeId: string): Ex
     deploymentRows.sort((a, b) => a.swName.localeCompare(b.swName));
 
     const deploymentDiagram = (model.diagrams ?? []).find(d => {
+        if (!['ibd', 'bdd', 'general'].includes(d.diagramType)) return false;
         const meta = `${d.diagramType ?? ''} ${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase();
         if (!meta.includes('deploy') && !meta.includes('realization') && !meta.includes('compute')) return false;
         if (membership?.home) {
@@ -1703,6 +1720,7 @@ export function exploreSoftwareOverview(model: MemoModelDTO, nodeId: string): Ex
     containmentItems.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
 
     const containmentDiagram = (model.diagrams ?? []).find(d => {
+        if (!['ibd', 'bdd', 'general'].includes(d.diagramType)) return false;
         const meta = `${d.diagramType ?? ''} ${d.viewpointId ?? ''} ${d.name ?? ''}`.toLowerCase();
         if (!meta.includes('contain') && !meta.includes('segregat') && !meta.includes('partition') && !meta.includes('safety')) return false;
         if (membership?.home) {
@@ -1863,8 +1881,8 @@ export function exploreInterfaces(model: MemoModelDTO, nodeId: string): ExploreI
 function viewKindLabel(diagram: DiagramDTO): ExploreViewItem['kindLabel'] {
     const t = diagram.diagramType.toLowerCase();
     if (t.includes('seq')) return 'Sequence';
-    if (t.includes('table') || t.includes('grid') || t.includes('bdd')) return 'Table';
-    if (t.includes('matrix') || t.includes('dsm')) return 'Matrix';
+    if (diagram.viewKind === 'grid' && !diagram.matrix && !['alloc', 'fmea', 'trace'].includes(t)) return 'Table';
+    if (diagram.matrix || diagram.viewKind === 'grid') return 'Matrix';
     return 'Diagram';
 }
 

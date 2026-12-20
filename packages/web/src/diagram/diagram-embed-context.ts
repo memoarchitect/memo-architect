@@ -41,6 +41,8 @@ export interface DiagramEmbed {
     exportNotes?: readonly string[];
     /** A box dropped onto another box, by element id: set, it makes boxes draggable for that one gesture. */
     onDropOnto?: (elementId: string, targetId: string) => void;
+    /** The page shows the canvas filling the window: the wheel zooms and a drag pans, as in the canvas's own full screen. */
+    fullWindow?: boolean;
     /** The step a walkthrough has reached, or undefined when it ends; a page can follow it. */
     onWalkStep?: (id: string | undefined) => void;
 }
