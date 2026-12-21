@@ -84,6 +84,26 @@ function prepareFunctionalWorkbench() {
         useModelStore.setState({ model: next });
 }
 describe('the guided layer workspace', () => {
+    it('asks which system when there are several, and takes the only one without asking', async () => {
+        prepareFunctionalWorkbench();
+        useModelStore.setState({ workspace: null });
+        await render();
+        const chooser = () => container.querySelector('[aria-label="Choose a system"]');
+        expect([...chooser()!.querySelectorAll('.op-card strong')].map(node => node.textContent)).toEqual(['Host', 'Other']);
+        expect(useModelStore.getState().workspace).toBeNull();
+        act(() => [...chooser()!.querySelectorAll<HTMLButtonElement>('.op-card')].find(card => card.textContent?.includes('Other'))!.click()); await settle();
+        expect(useModelStore.getState().workspace).toBe('other');
+        expect(chooser()).toBeNull();
+        // A system already chosen can be changed from the same pictures.
+        await click('See all systems');
+        expect(chooser()).not.toBeNull();
+        await click('← Back to Other');
+        expect(chooser()).toBeNull();
+        const only = model();
+        only.workspaceMembership!.workspaces = only.workspaceMembership!.workspaces.slice(0, 1);
+        act(() => useModelStore.setState({ model: only, workspace: null })); await settle();
+        expect(useModelStore.getState().workspace).toBe('host');
+    });
     it('presents method-defined functional tasks and a contextual realization chain', async () => {
         prepareFunctionalWorkbench(); await render(); await click('List');
         expect(container.querySelector('[data-testid="functional-workbench"]')).not.toBeNull();

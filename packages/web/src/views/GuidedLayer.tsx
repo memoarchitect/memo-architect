@@ -1,5 +1,6 @@
 import { DiagramKind } from '@engine/browser';
 import { ContextWorkbench } from './ContextWorkbench';
+import { SystemChooser } from './SystemChooser';
 import { savedRef } from '../lib/element-refs';
 import { OperationalWorkbench } from './OperationalWorkbench';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
@@ -137,7 +138,11 @@ export function GuidedLayer({ layer }: { layer: string }) {
     // Functions belong to a system or a system of systems; the Functional pages have no whole-model view.
     const requiresSystem = contextWorkbench || row?.workbench === 'functional' || readView || (operationalWorkbench && operationalMode === 'operational');
     const showScope = !operationalWorkbench || requiresSystem;
-    const defaultSystemScope = requiresSystem && !chosen ? options[0] : undefined;
+    // The only system is the one to work on; with several, the person says which, from their pictures.
+    const defaultSystemScope = requiresSystem && !chosen && options.length === 1 ? options[0] : undefined;
+    const [choosing, setChoosing] = useState(false);
+    useEffect(() => setChoosing(false), [workspace, layer, operationalMode]);
+    const choosesSystem = !!model?.workspaceMembership && (choosing || (requiresSystem && !chosen && options.length !== 1));
     useEffect(() => {
         if (defaultSystemScope) setWorkspace(defaultSystemScope.root);
     }, [defaultSystemScope, setWorkspace]);
@@ -362,17 +367,23 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 leading={requiresSystem
                     ? (chosen ? [] : [{ value: workspace ?? '', label: defaultSystemScope ? 'Selecting system…' : 'Choose a system boundary' }])
                     : [{ value: '', label: 'Whole model' }, ...(pending && workspace ? [{ value: workspace, label: 'Selected system (loading…)' }] : [])]} /></label>
-            <span data-testid="layer-scope" style={{ fontSize: FONT.xs, color: COLOR.muted }}>{scope}</span></>}<span style={{ flex: 1 }} />
+            <span data-testid="layer-scope" style={{ fontSize: FONT.xs, color: COLOR.muted }}>{scope}</span>
+            {options.length > 1 && !choosesSystem && <button type="button" style={link} onClick={() => setChoosing(true)}>See all systems</button>}</>}<span style={{ flex: 1 }} />
             {!contextWorkbench && !taskWorkbench && steps.length > 0 && <button type="button" style={button} aria-expanded={railOpen} onClick={() => setRailOpen(value => !value)}>{railOpen ? 'Hide guidance' : 'Show guidance'}</button>}
             {!contextWorkbench && !taskWorkbench && <button type="button" style={button} aria-expanded={viewpointsOpen} onClick={() => setViewpointsOpen(value => !value)}>{viewpointsOpen ? 'Hide layer browser' : 'Show layer browser'}</button>}
         </header>}
         {problem && <p role="alert" style={{ margin: 12, color: '#B42318' }}>{problem}</p>}{notice && <p role="status" style={{ margin: 12 }}>{notice}</p>}
-        {!guide || !model || pending ? <p style={{ padding: 20 }}>Reading the method…</p> : !row ? <p style={{ padding: 20 }}>This layer is not part of the selected method. Choose another layer in the sidebar.</p> : contextWorkbench ? <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
+        {!guide || !model || pending ? <p style={{ padding: 20 }}>Reading the method…</p> : !row ? <p style={{ padding: 20 }}>This layer is not part of the selected method. Choose another layer in the sidebar.</p> : choosesSystem ? <div className="cx-ground">
+            <SystemChooser model={model} tree={scopeTree(model)} current={workspace} canWrite={canWrite} onChoose={root => { setChoosing(false); setWorkspace(root); }}
+                purpose={options.length ? `${row.label} is worked out for one system at a time. Choose the one to work on.` : 'Everything here describes a system. Name the one you are designing.'}
+                back={choosing && chosen ? { label: `Back to ${chosen.name}`, onBack: () => setChoosing(false) }
+                    : operationalWorkbench && !chosen ? { label: 'Clinical work, which needs no system', onBack: () => goToOperational('clinical') } : undefined} />
+        </div> : contextWorkbench ? <div className="cx-ground">
             <ContextWorkbench key={workspace ?? ''} model={model} workspace={workspace} canWrite={canWrite} guided
                 boundaryId={boundaryId} onBoundary={setBoundaryChoice}
                 diagram={contextDiagram} diagramSubject={contextView?.distance ? contextView.subject : undefined}
                 diagramHref={contextDiagram ? `${diagramUrl(contextDiagram.diagramType ?? 'context', contextDiagram.id)}${workspace ? `?workspace=${encodeURIComponent(savedRef(model, workspace))}` : ''}` : undefined}
-                onOperational={operationalLayer ? goToOperational : undefined}
+                onOperational={operationalLayer ? goToOperational : undefined} onSystem={setWorkspace}
                 zooms={zooms.map(zoom => ({ label: zoom.label, parts: zoom.parts, onOpen: () => openOnReadView(zoom.layer, zoom.elementId) }))}
                 onView={!contextDiagram && canWrite && boundaryId && row.viewpoints[0] && !creating ? () => void newView(row.viewpoints[0]) : undefined}
                 canvas={contextDiagram ? <Suspense fallback={<p role="status">Opening context diagram…</p>}>

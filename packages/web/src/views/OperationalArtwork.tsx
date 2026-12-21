@@ -76,3 +76,23 @@ export function FlowArtwork({ steps, variant = 0 }: { steps: number; variant?: n
         </svg>
     );
 }
+
+/** Where a system is used: a building with a door and lit windows. */
+export function PlaceArtwork({ variant = 0 }: { variant?: number }) {
+    const id = useId().replace(/:/g, '');
+    const wide = variant % 2 === 0;
+    return (
+        <svg viewBox="0 0 560 308" aria-hidden="true" fill="none">
+            <ArtDefs id={id} />
+            <Plate id={id} y={206} size={1.7} />
+            <g transform="translate(280 214)">
+                {wide && <path d="M52 0v-74l58-16v68Z" fill={`url(#${id}-edge)`} />}
+                <path d="M-64 0v-128l64-18 64 18V0L0 20Z" fill={`url(#${id}-top)`} stroke="#9db2c5" />
+                <path d="M0-146 64-128V0L0 20Z" fill="#c9d9e6" opacity=".7" />
+                {[-104, -70].map(y => <path key={y} d={`M-50 ${y}l36-9v20l-36 8Z`} fill="currentColor" opacity={y === -104 ? 1 : .55} />)}
+                {[-104, -70, -36].map(y => <path key={y} d={`M14 ${y - 8}l36 9v19l-36-8Z`} fill="white" />)}
+                <path d="M-44-30l24-6v46l-24-7Z" fill="#23415c" />
+            </g>
+        </svg>
+    );
+}

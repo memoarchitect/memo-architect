@@ -77,8 +77,10 @@ describe('guided operational work', () => {
         data.workspaceMembership!.definitionOf = { hostUsage: 'host' };
         data.relationships.push(edge('context-team', 'interactsInContext', 'team', 'hostUsage'),
             edge('wider-team', 'interactsInContext', 'team', 'other'));
-        const createRelationship = vi.fn(async () => ({ success: true as const }));
-        const deleteRelationship = vi.fn(async () => ({ success: true as const }));
+        // Each write brings a rebuilt model, which the page waits for before the next one.
+        const rebuilt = () => { data.revision = (data.revision ?? 0) + 1; return { success: true as const }; };
+        const createRelationship = vi.fn(async () => rebuilt());
+        const deleteRelationship = vi.fn(async () => rebuilt());
         useModelStore.setState({ createRelationship, deleteRelationship });
         vi.mocked(confirmDialog).mockResolvedValue(true);
         container = document.createElement('div');
@@ -86,12 +88,13 @@ describe('guided operational work', () => {
         root = createRoot(container);
         try {
             act(() => root.render(<GuidedContextSetup model={data} system={data.elements.host} canWrite />));
+            await click('Diagram');
             expect(container.querySelector('[data-testid="scoped-context-links"]')?.textContent).toBe('context-team');
-            act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Add external system"]')!.click());
+            await click('Pictures');
+            act(() => [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Add a system it works with'))!.click());
             await settle();
-            const select = container.querySelector<HTMLSelectElement>('form select')!;
-            act(() => { select.value = 'other'; select.dispatchEvent(new Event('change', { bubbles: true })); });
-            await click('Add link');
+            act(() => [...container.querySelectorAll<HTMLButtonElement>('.fm-menu button')].find(button => button.textContent === data.elements.other.name)!.click());
+            await settle();
             expect(createRelationship).toHaveBeenCalledWith({
                 type: 'interactsInContext', contextSide: 'externalSystem', direction: 'incoming', sourceId: 'other', targetId: 'hostUsage',
             });
@@ -101,6 +104,25 @@ describe('guided operational work', () => {
         } finally {
             useModelStore.setState({ createRelationship: state.createRelationship, deleteRelationship: state.deleteRelationship });
         }
+    });
+
+    it('offers the people of the system’s use cases as its context, one click from being linked', async () => {
+        const data = useModelStore.getState().model!;
+        data.relationships.push(edge('caseSubject', 'hasSubject', 'system', 'host'), edge('teamTakesPart', 'participatesIn', 'team', 'system'));
+        const createRelationship = vi.fn(async () => { data.revision = (data.revision ?? 0) + 1; return { success: true as const }; });
+        const before = useModelStore.getState().createRelationship;
+        useModelStore.setState({ createRelationship });
+        container = document.createElement('div');
+        document.body.append(container);
+        root = createRoot(container);
+        try {
+            act(() => root.render(<MemoryRouter><GuidedContextSetup model={data} system={data.elements.host} canWrite /></MemoryRouter>));
+            const people = container.querySelector('section[aria-label="People and organizations"]')!;
+            const card = people.querySelector<HTMLButtonElement>('.cx-card--open')!;
+            expect(card.textContent).toContain('Care team');
+            act(() => card.click()); await settle();
+            expect(createRelationship).toHaveBeenCalledWith({ type: 'interactsInContext', contextSide: 'actor', direction: 'incoming', sourceId: 'team', targetId: 'host' });
+        } finally { useModelStore.setState({ createRelationship: before }); }
     });
 
     it('opens on the people and a row of use cases, and narrows both by a search', async () => {

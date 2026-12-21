@@ -20,7 +20,7 @@ const kinds = [
 ] as const;
 const boundary = { border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: 16, background: 'white' };
 
-export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, canWrite, guided, diagram, diagramSubject, diagramHref, onView, onOperational, canvas, zooms }: {
+export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, canWrite, guided, diagram, diagramSubject, diagramHref, onView, onOperational, onSystem, canvas, zooms }: {
     model: MemoModelDTO;
     workspace: string | null;
     boundaryId?: string;
@@ -31,6 +31,8 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
     diagramSubject?: string;
     diagramHref?: string;
     onView?: () => void;
+    /** Work on another system, such as one inside this one. */
+    onSystem?: (root: string) => void;
     canvas?: ReactNode;
     /** The system's trees on the layers that nest, each opening its read view: zooming into the system. */
     zooms?: readonly ContextZoom[];
@@ -80,19 +82,20 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
                 {context.participants.get(item.id)?.size ? <small style={{ display: 'block' }}>{[...context.participants.get(item.id)!].join(' · ')}</small> : null}
             </button>)}</div>
     </div>;
-    return <section className={`pathway-workspace pathway-context-workspace${showSetup ? ' pathway-context-workspace--studio' : ''}`} aria-label="System context">
-        {!showSetup && <header className="pathway-header">
+    if (showSetup) return <section aria-label="System context"><GuidedContextSetup key={system.id} model={model} system={system} canWrite={canWrite}
+        diagram={diagram} diagramSubject={diagramSubject} diagramHref={diagramHref} onCreateDiagram={onView} zooms={zooms} onSystem={onSystem}
+        onUseCase={onOperational && (id => onOperational('operational', id))}
+        onClinical={onOperational && (() => onOperational('clinical'))}
+        onSystemGoals={onOperational && (() => onOperational('operational'))} /></section>;
+    return <section className="pathway-workspace pathway-context-workspace" aria-label="System context">
+        {<header className="pathway-header">
             <div><h1>System context</h1>
                 <p>{system?.name ?? 'Choose a system to see its setting and interactions.'}</p></div>
             <div className="pathway-context-actions">
-                {onOperational && !diagram && !showSetup && <button type="button" className={`pathway-button${system ? ' pathway-button--primary' : ''}`} onClick={() => onOperational('clinical')}>Continue to clinical use cases <span aria-hidden="true">→</span></button>}
+                {onOperational && !diagram && <button type="button" className={`pathway-button${system ? ' pathway-button--primary' : ''}`} onClick={() => onOperational('clinical')}>Continue to clinical use cases <span aria-hidden="true">→</span></button>}
             </div>
         </header>}
-        {showSetup && <GuidedContextSetup key={system.id} model={model} system={system} canWrite={canWrite}
-            diagram={diagram} diagramSubject={diagramSubject} diagramHref={diagramHref} onCreateDiagram={onView} zooms={zooms}
-            onClinical={onOperational && (() => onOperational('clinical'))}
-            onSystemGoals={onOperational && (() => onOperational('operational'))} />}
-        {!showSetup && diagram && system && <section className="pathway-context-diagram" aria-label="Context diagram">
+        {diagram && system && <section className="pathway-context-diagram" aria-label="Context diagram">
             <header>
                 <div><h2>{diagram.name}</h2>{diagramSubject && <p>Wider context for {diagramSubject}</p>}</div>
                 <button type="button" className="pathway-button" aria-controls="context-facts" aria-expanded={detailsOpen}
@@ -145,7 +148,7 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
                 </aside>
             </div>
         </section>}
-        {!showSetup && <div id="context-facts" hidden={Boolean(diagram && system && !detailsOpen)}>
+        {<div id="context-facts" hidden={Boolean(diagram && system && !detailsOpen)}>
         <div className="pathway-toolbar" style={{ margin: '0 0 16px' }}>
             {boundaryOptions.length > 0 ? <label>Boundary{' '}<select className="pathway-button" value={system?.id ?? ''} onChange={event => onBoundary(event.target.value)}>
                 <option value="">Choose a system boundary…</option>

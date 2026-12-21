@@ -38,10 +38,11 @@ export function ScopedContextDiagram({ model, system, links, systems, label, onE
             elements[participant.id] = { ...participant, name: label(participant) };
             participantSides.set(participant.id, edge.type.toLowerCase() === 'appliesincontext'
                 ? 'bottom' : systems.has(participant.id) ? 'right' : 'left');
+            // A place is drawn as the people are; the layout draws interactions only.
+            const place = edge.type.toLowerCase() === 'appliesincontext';
             return {
-                ...edge, targetId: system.id,
-                attributes: { ...edge.attributes, interactionLabel: edge.attributes?.interactionLabel
-                    || (edge.type.toLowerCase() === 'appliesincontext' ? 'Used in' : 'Interacts with') },
+                ...edge, targetId: system.id, ...(place ? { type: 'interactsInContext' } : {}),
+                attributes: { ...edge.attributes, interactionLabel: edge.attributes?.interactionLabel || (place ? 'Used in' : '') },
             };
         });
         return computeContextViewLayout({ ...model, elements, relationships }, system.name, {
