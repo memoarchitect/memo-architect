@@ -6,8 +6,8 @@ type Element = MemoModelDTO['elements'][string];
 const SHOWN = 7;
 
 /** Find one of many functions by typing: a short list of matches, each with where it is in the tree. */
-export function FunctionPicker({ label, functions, where, disabled, onPick, onNew, newLabel }: {
-    label: string; functions: readonly Element[]; where: (id: string) => string; disabled?: boolean;
+export function FunctionPicker({ label, functions, where, disabled, none = 'No function by that name.', onPick, onNew, newLabel }: {
+    label: string; functions: readonly Element[]; where: (id: string) => string; disabled?: boolean; none?: string;
     onPick: (id: string) => void;
     /** Offers what was typed as a new function. */
     onNew?: (name: string) => void; newLabel?: (name: string) => string;
@@ -23,7 +23,7 @@ export function FunctionPicker({ label, functions, where, disabled, onPick, onNe
         {words && <div className="fm-menu">
             {matches.slice(0, SHOWN).map(fn => <button key={fn.id} type="button" disabled={disabled} onClick={() => choose(() => onPick(fn.id))}>{fn.name}<small>{where(fn.id)}</small></button>)}
             {matches.length > SHOWN && <p>{matches.length - SHOWN} more. Keep typing.</p>}
-            {!matches.length && <p>No function by that name.</p>}
+            {!matches.length && <p>{none}</p>}
             {onNew && <button type="button" disabled={disabled} onClick={() => choose(() => onNew(query.trim()))}>{newLabel ? newLabel(query.trim()) : `Add “${query.trim()}”`}</button>}
         </div>}
     </div>;

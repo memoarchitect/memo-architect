@@ -97,3 +97,6 @@
     .fm-panel { position: fixed; z-index: 40; inset: auto 0 0 0; max-height: 72vh; margin: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px #0b1e2d2e; }
 }
 @media (max-width: 760px) { .fm-flow { padding: 18px 14px; } .fm-station { width: 160px; } }
+.fm-column--block { width: 640px; }
+.fm-block { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.fm-new select { width: 100%; min-height: 36px; border: 1px solid #cfd9e4; border-radius: 10px; background: var(--color-surface); font: inherit; font-size: 14px; }

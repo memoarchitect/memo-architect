@@ -12,6 +12,7 @@ import { DeploymentLinks, DeploymentWorkbench } from './DeploymentWorkbench';
 import { LayerElementBrowser } from './LayerElementBrowser';
 import { NewElementForm } from './NewElementForm';
 import { LayerOpenItems } from './LayerOpenItems';
+import { ArchitecturePage } from './ArchitecturePage';
 import { LayerReadView } from './LayerReadView';
 import { indexKinds, kindConformsTo, type Violation, functionalDisplayIds, functionalScope, functionalStructure, functionalScopes, operationalConforms, operationalWorkLevel, functionalCatalog, functionalFlowsInScope } from '@engine/browser';
 import { createNativeFunction } from '../lib/functional-authoring';
@@ -90,6 +91,8 @@ export function GuidedLayer({ layer }: { layer: string }) {
     // What a layer placing by allocation starts from: the layers read as nesting, each with its kinds.
     const nestingLayers = useMemo(() => guide ? guide.layers.filter(candidate => candidate.workbench === 'architecture' && !candidate.placedBy?.length)
         .map(candidate => ({ name: candidate.name, label: candidate.label, treeKinds: candidate.treeKinds, kinds: kindsOfLayer(guide, candidate) })) : [], [guide]);
+    const layerKinds = useMemo(() => guide && row ? kindsOfLayer(guide, row) : [], [guide, row]);
+    const placingRelations = useMemo(() => guide?.layers.find(candidate => candidate.placedBy?.length)?.placedBy ?? [], [guide]);
     const step = currentStep(steps, lastStep);
     const options = useMemo(() => workspaceOptions(model?.workspaceMembership), [model?.workspaceMembership]);
     const chosen = options.find(candidate => candidate.root === workspace);
@@ -268,7 +271,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
         setActiveView(view);
         navigate(scope ? `${path}${path.includes('?') ? '&' : '?'}workspace=${encodeURIComponent(savedRef(model, scope))}` : path);
     };
-    const goToStructuralArtifact = (layerName: 'layerLogical' | 'layerImplementation' | 'layerRealization', artifactId: string, requested?: 'edit') => {
+    const goToStructuralArtifact = (layerName: 'layerLogical' | 'layerImplementation' | 'layerRealization', artifactId: string, requested?: 'edit' | 'diagram') => {
         // An item chosen on a layer's Edit page opens on that Edit page; a peer on another layer opens on its read view,
         // unless the caller asks for the page where its links are made.
         const page = requested ?? (layerName === layer && activeView.type === 'pathway' && activeView.layer === layer ? activeView.page : undefined);
@@ -333,12 +336,12 @@ export function GuidedLayer({ layer }: { layer: string }) {
             // The read view of the subject's layer, with the subject (an edge: its source part) selected.
             const id = subject ? subject.id : model.relationships.find(relationship => relationship.id === violation.elementId)?.sourceId;
             if (id) selectElement(id);
-            if (target.name === layer) { onPage(undefined); return; }
+            if (target.name === layer) { onPage('diagram'); return; }
         }
         if (target.name === 'layerLogical' || target.name === 'layerImplementation' || target.name === 'layerRealization') {
             // Allocations and realizations are made on the Edit page, beside the selected item; placing and
             // making precise on the read view.
-            goToStructuralArtifact(target.name, subject?.id ?? violation.elementId, fix === 'allocateTo' || fix === 'realizeBy' ? 'edit' : undefined);
+            goToStructuralArtifact(target.name, subject?.id ?? violation.elementId, fix === 'allocateTo' || fix === 'realizeBy' ? 'edit' : fix === 'placeUnder' || fix === 'makePrecise' ? 'diagram' : undefined);
             return;
         }
         openElement(violation.elementId);
@@ -399,8 +402,11 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 navigate(`${viewToPath(view)}?workspace=${encodeURIComponent(savedRef(model, systemId))}`);
             } : undefined} /> : row.workbench === 'functional' ? <FunctionalWorkbench key={operationalKey} model={model} row={row} workspace={workspace} canWrite={canWrite}
             page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); } : undefined} /> : readView ? (chosen
-            ? <LayerReadView key={chosen.root} model={model} layer={row} kinds={kindsOfLayer(guide, row)} nestingLayers={nestingLayers} workspace={chosen.root} systemName={chosen.name}
-                canWrite={canWrite} onEdit={() => onPage('edit')} placement={rulePlacement} onGo={goToFix} onOpenElsewhere={goToCounterpart} requested={requestedArtifact} />
+            ? <ArchitecturePage key={`${row.id}:${chosen.root}`} model={model} layer={row} kinds={layerKinds} nestingLayers={nestingLayers} placedBy={placingRelations} workspace={chosen.root} systemName={chosen.name}
+                canWrite={canWrite} page={requestedPage} onPage={onPage} requested={requestedArtifact} onSelection={follow} onOpenElsewhere={goToCounterpart}
+                onFunctional={guide.layers.some(candidate => candidate.workbench === 'functional') ? () => goToFunctional() : undefined}
+                diagram={<LayerReadView key={chosen.root} model={model} layer={row} kinds={layerKinds} nestingLayers={nestingLayers} workspace={chosen.root} systemName={chosen.name}
+                    canWrite={canWrite} onEdit={() => onPage('edit')} placement={rulePlacement} onGo={goToFix} onOpenElsewhere={goToCounterpart} requested={requestedArtifact} />} />
             : <p style={{ padding: 20 }}>Choose a system to read its {row.label.toLowerCase()} architecture.</p>) : <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
             {steps.length > 0 && railOpen && <aside aria-label="Layer guidance" data-testid="guide-rail" style={{ ...panel, width: 270, borderRight: `1px solid ${COLOR.border}` }}>
                 <h1 style={{ fontSize: 20, margin: '0 0 8px' }}>{row.label}</h1><p style={{ fontSize: FONT.sm, color: COLOR.muted }}>{row.purpose}</p>

@@ -20,6 +20,8 @@ export interface FunctionMap {
     areas: Element[];
     /** The top function, when the tree is small enough to draw in one piece instead of an area at a time. */
     whole?: Element;
+    /** The function it is a part of. */
+    parentOf: (id: string) => string | undefined;
     /** The area a function is in; the top function above several areas is in none. */
     areaOf: (id: string) => string | undefined;
     /** Every function from an area or the whole tree's top down, itself first, in tree order. */
@@ -28,7 +30,7 @@ export interface FunctionMap {
     trail: (id: string) => string;
 }
 
-export function functionMap(functions: readonly Element[], parents: ReadonlyMap<string, string | undefined>): FunctionMap {
+export function functionMap(functions: readonly Element[], parents: ReadonlyMap<string, string | undefined>, topsAreAreas = false): FunctionMap {
     const byId = new Map(functions.map(fn => [fn.id, fn]));
     const below = new Map<string, Element[]>(); const tops: Element[] = [];
     for (const fn of functions) {
@@ -36,9 +38,9 @@ export function functionMap(functions: readonly Element[], parents: ReadonlyMap<
         if (parent && byId.has(parent)) below.set(parent, [...below.get(parent) ?? [], fn]); else tops.push(fn);
     }
     const children = (id: string) => below.get(id) ?? [];
-    const main = tops.length === 1 ? children(tops[0].id) : tops;
+    const main = tops.length === 1 && !topsAreAreas ? children(tops[0].id) : tops;
     const areas = main.length ? main : tops;
-    const whole = tops.length === 1 && main.length && functions.length <= DRAWN_WHOLE ? tops[0] : undefined;
+    const whole = tops.length === 1 && !topsAreAreas && main.length && functions.length <= DRAWN_WHOLE ? tops[0] : undefined;
     const walks = new Map<string, { element: Element; depth: number }[]>(); const areaIds = new Map<string, string>();
     for (const area of areas) {
         const rows: { element: Element; depth: number }[] = [];
@@ -55,7 +57,8 @@ export function functionMap(functions: readonly Element[], parents: ReadonlyMap<
         for (let at = parents.get(id); at && byId.has(at) && !seen.has(at) && areaIds.has(at); at = parents.get(at)) { seen.add(at); names.unshift(byId.get(at)!.name); }
         return names.join(' › ');
     };
-    return { children, areas, whole, areaOf: id => areaIds.get(id), within: id => walks.get(id) ?? [], trail };
+    const parentOf = (id: string) => { const parent = parents.get(id); return parent && byId.has(parent) ? parent : undefined; };
+    return { children, areas, whole, parentOf, areaOf: id => areaIds.get(id), within: id => walks.get(id) ?? [], trail };
 }
 
 // ─── Traces ──────────────────────────────────────────────────────────────────

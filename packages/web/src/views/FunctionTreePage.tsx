@@ -4,8 +4,9 @@ import { AddTile } from '../components/ui/PageTiles';
 import { Rail } from '../components/ui/Rail';
 import { Shelf } from '../components/ui/Shelf';
 import { toneOf } from '../components/ui/Cards';
-import type { FunctionMap, FunctionTraces, TraceGroup } from '../lib/function-map';
+import type { FunctionMap, FunctionTraces } from '../lib/function-map';
 import { FunctionPicker } from './FunctionPicker';
+import { NewPart, PartDrawing, TraceTable } from './PartDrawing';
 import { SystemArtwork } from './SystemArtwork';
 import './explore-landing.css';
 import '../components/ui/cards.css';
@@ -70,6 +71,12 @@ export function FunctionTreePage(props: FunctionTreePageProps) {
     const where = (id: string) => map.trail(id) || (id === root.id ? 'The top function' : 'Main function');
     const step = waiting.find(item => item.step.id === stepId);
     const target = drawn ?? root;
+    const noteOf = (fn: Element) => {
+        const own = traces(fn.id); const linked = own.requirement.length + own.risk.length + own.test.length;
+        const targets = (allocations.get(fn.id) ?? []).map(id => model.elements[id]?.name ?? id);
+        return <>{targets.length ? <small>{targets[0]}{targets.length > 1 ? ` +${targets.length - 1}` : ''}</small> : isLeaf(fn.id) && <small className="op-warn">Not allocated</small>}
+            {!!linked && <small>{many(linked, 'trace')}</small>}</>;
+    };
     return <div className="el-page op-page fm-page">
         <header className="op-hero">
             <div><h1>Function tree</h1>
@@ -103,80 +110,15 @@ export function FunctionTreePage(props: FunctionTreePageProps) {
                     </button>;
                 })}
                 {writable && (adding === 'main'
-                    ? <NewFunction label="New main function" onSave={name => props.onAdd(name, root.id)} onDone={() => setAdding(undefined)} />
+                    ? <NewPart label="New main function" onSave={name => props.onAdd(name, root.id)} onDone={() => setAdding(undefined)} />
                     : <AddTile label="Add a main function" onAdd={() => setAdding('main')} />)}
             </Rail>
         </Shelf>
         <div className={props.panel ? 'fm-with-panel' : undefined}>
-            {drawn && (mode === 'tree' ? <AreaTree key={drawn.id} {...props} area={drawn} kept={show === 'all' ? undefined : kept} adding={adding} setAdding={setAdding} />
-                : <TraceTable {...props} area={drawn} kept={kept} />)}
+            {drawn && (mode === 'tree' ? <PartDrawing key={drawn.id} one="function" area={drawn} map={map} selectedId={selectedId} writable={writable} onSelect={onSelect} onAdd={(name, parentId) => props.onAdd(name, parentId)}
+                    kept={show === 'all' ? undefined : kept} adding={adding} setAdding={setAdding} noteOf={noteOf} />
+                : <TraceTable one="function" placedNote="on what it is allocated to" area={drawn} map={map} traces={traces} kept={kept} selectedId={selectedId} onSelect={onSelect} />)}
             {props.panel}
         </div>
     </div>;
-}
-
-function NewFunction({ label, onSave, onDone }: { label: string; onSave: (name: string) => void; onDone: () => void }) {
-    const [name, setName] = useState('');
-    return <form className="fm-new" onSubmit={event => { event.preventDefault(); if (name.trim()) { onSave(name.trim()); onDone(); } }}>
-        <input autoFocus aria-label={label} placeholder={label} value={name} onChange={event => setName(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') onDone(); }} />
-        <span><button className="op-link" disabled={!name.trim()}>Add</button> <button type="button" className="op-link" onClick={onDone}>Cancel</button></span>
-    </form>;
-}
-
-function AreaTree({ model, area, map, allocations, traces, selectedId, writable, onSelect, onAdd, kept, adding, setAdding }: FunctionTreePageProps & {
-    area: Element; kept?: (id: string) => boolean; adding?: string; setAdding: (id: string | undefined) => void;
-}) {
-    const box = (fn: Element, top = false) => {
-        const parts = map.children(fn.id).length; const own = traces(fn.id);
-        const linked = own.requirement.length + own.risk.length + own.test.length;
-        const targets = (allocations.get(fn.id) ?? []).map(id => model.elements[id]?.name ?? id);
-        return <button type="button" className={`fm-box${top ? ' fm-box--top' : ''}${kept && !kept(fn.id) ? ' fm-box--dim' : ''}`} aria-label={fn.name} aria-pressed={selectedId === fn.id} onClick={() => onSelect(selectedId === fn.id ? undefined : fn.id)}>
-            {fn.name}
-            {targets.length ? <small>{targets[0]}{targets.length > 1 ? ` +${targets.length - 1}` : ''}</small> : !parts && <small className="op-warn">Not allocated</small>}
-            {!!linked && <small>{many(linked, 'trace')}</small>}
-        </button>;
-    };
-    const add = (parent: Element, label: string) => writable && (adding === parent.id
-        ? <NewFunction label={`New part of ${parent.name}`} onSave={name => onAdd(name, parent.id)} onDone={() => setAdding(undefined)} />
-        : <button type="button" className="op-link" aria-label={`Add a part to ${parent.name}`} onClick={() => setAdding(parent.id)}>+ {label}</button>);
-    const below = (fn: Element): ReactNode => { const parts = map.children(fn.id); return <div className="fm-kids">
-        {parts.map(part => <div key={part.id}>{box(part)}{(!!map.children(part.id).length || selectedId === part.id) && below(part)}</div>)}{add(fn, 'Part')}</div>; };
-    const columns = map.children(area.id);
-    return <section className="fm-area" aria-label={`${area.name} and its parts`}>
-        <h2>{area.name}</h2>
-        <div className="fm-diagram"><div className="fm-diagram-inner">
-            {box(area, true)}
-            {(!!columns.length || writable) && <><div className="fm-stem" aria-hidden="true" />
-                <div className="fm-columns">
-                    {columns.map(fn => <div key={fn.id} className="fm-column">{box(fn)}{below(fn)}</div>)}
-                    {writable && <div className="fm-column">{add(area, 'Function')}</div>}
-                </div></>}
-        </div></div>
-    </section>;
-}
-
-const GROUP_LABELS: Record<TraceGroup, string> = { requirement: 'Requirements', risk: 'Risks and controls', test: 'Tests' };
-
-function TraceTable({ area, map, traces, kept, selectedId, onSelect }: FunctionTreePageProps & { area: Element; kept: (id: string) => boolean }) {
-    const rows = map.within(area.id).filter(row => kept(row.element.id));
-    const cell = (found: FunctionTraces, group: TraceGroup, leaf: boolean) => {
-        const own = found[group]; const placed = found.placed[group];
-        return <td key={group}>
-            {own.slice(0, 2).map(trace => <div key={trace.element.id}>{trace.element.name}</div>)}
-            {own.length > 2 && <small>+{own.length - 2} more</small>}
-            {!own.length && <small className={group === 'requirement' && leaf ? 'op-warn' : 'op-quiet'}>None</small>}
-            {!!placed.length && <small className="op-quiet">{placed.length} on what it is allocated to</small>}
-            {group === 'test' && !!found.untested.length && <small className="op-warn">{many(found.untested.length, 'requirement')} without a test</small>}
-        </td>;
-    };
-    return <section className="fm-area" aria-label={`Traces of ${area.name}`}>
-        <h2>{area.name}</h2>
-        {rows.length ? <div className="fm-table"><table>
-            <thead><tr><th scope="col">Function</th>{(['requirement', 'risk', 'test'] as const).map(group => <th key={group} scope="col">{GROUP_LABELS[group]}</th>)}</tr></thead>
-            <tbody>{rows.map(({ element, depth }) => { const found = traces(element.id); const leaf = !map.children(element.id).length;
-                return <tr key={element.id} className={selectedId === element.id ? 'fm-row--on' : undefined}>
-                    <th scope="row" style={{ paddingLeft: 14 + depth * 18 }}><button type="button" className="op-link" aria-pressed={selectedId === element.id} onClick={() => onSelect(element.id)}>{element.name}</button></th>
-                    {(['requirement', 'risk', 'test'] as const).map(group => cell(found, group, leaf))}</tr>; })}</tbody>
-        </table></div> : <p className="op-note">No function here matches.</p>}
-    </section>;
 }
