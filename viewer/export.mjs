@@ -14,9 +14,10 @@
 // x and y are percentages of the picture's width and height.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, relative, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveContentPackageRoot } from '@memoarchitect/tools';
 import { buildProjectSnapshot, modelViewLayouts } from '../lib/engine/index.js';
 import { readBook } from '../lib/engine/model/book-page.js';
 import { sharedBookPages } from '../lib/engine/server/dashboard-store.js';
@@ -92,8 +93,27 @@ export function exportBooks(pages, viewpoints, diagrams, warn = console.warn) {
     }).filter(b => b.chapters.length);
 }
 
+// Keep source references useful offline without publishing checkout or installation paths.
+// Only rewrite compiler metadata. A label, document or link can contain arbitrary text.
+function portableSources(root) {
+    const roots = [[root, ''], [resolveContentPackageRoot(), '@memoarchitect/ontology/']];
+    return (key, value) => {
+        if (typeof value !== 'string' || !['sourceUri', 'sourceFile', 'file'].includes(key)) return value;
+        const file = value.startsWith('file:') ? fileURLToPath(value) : value;
+        if (!isAbsolute(file) && !file.startsWith('..' + sep) && !file.startsWith('../')) return value;
+        const absolute = resolve(root, file);
+        for (const [base, prefix] of roots) {
+            const path = relative(base, absolute);
+            if (!isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep)) {
+                return prefix + path.split(sep).join('/');
+            }
+        }
+        return basename(file);
+    };
+}
+
 async function exportModel(dir, outDir) {
-    const root = resolve(dir);
+    const root = realpathSync(dir);
     // Read before the compile, which may add new elements to memo.identity.yaml.
     const commit = gitCommit(root);
     const snapshot = await buildProjectSnapshot(root);
@@ -223,9 +243,10 @@ async function exportModel(dir, outDir) {
     // The time each export ran, here and in the validation, is no part of the content.
     const { generatedAt, ...content } = data;
     content.canvas = { ...data.canvas, validation: { ...data.canvas.validation, timestamp: undefined } };
-    data.revision = { content: createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 12), ...(commit && { commit }) };
+    const portable = portableSources(root);
+    data.revision = { content: createHash('sha256').update(JSON.stringify(content, portable)).digest('hex').slice(0, 12), ...(commit && { commit }) };
     const file = resolve(outDir, `${slug}.js`);
-    writeFileSync(file, `// Exported by memo-architect view from ${basename(root)}. Do not edit.\n(window.MEMO_MODELS = window.MEMO_MODELS || {})[${JSON.stringify(slug)}] = ${JSON.stringify(data)};\n`);
+    writeFileSync(file, `// Exported by memo-architect view from ${basename(root)}. Do not edit.\n(window.MEMO_MODELS = window.MEMO_MODELS || {})[${JSON.stringify(slug)}] = ${JSON.stringify(data, portable)};\n`);
     return { name, slug, file, elements: data.elements.length, relationships: rels.length, views: data.views.length };
 }
 

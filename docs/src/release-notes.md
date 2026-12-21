@@ -2,6 +2,10 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## 0.30.4
+
+- Offline viewers now show project and ontology source references without local checkout or installation paths. Moving a project to another directory keeps the same content revision. Re-export existing viewers to remove paths from older copies.
+
 ## 0.30.3
 
 - This release uses MEMO Ontology and Tools 0.30.2.
