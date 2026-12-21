@@ -830,13 +830,18 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const { findConfigFile, loadProjectSettings } = await import('../index.js');
         const configPath = findConfigFile(options.projectRoot);
         const config = configPath ? loadAndResolveConfig(configPath) : loadProjectSettings(options.projectRoot);
+        // One outline source for the whole session: it compiles again only when a file it read has changed since,
+        // and the recompile after each write hands it the text that write left, so the next write outlines for free.
+        const key = JSON.stringify(config);
+        if (outlineSource?.key !== key) outlineSource = { key, source: selectedOutlineSource(options.projectRoot, config) };
         return {
             projectDir: options.projectRoot,
             config,
             irIndex: irIndex(),
-            outlines: selectedOutlineSource(options.projectRoot, config),
+            outlines: outlineSource.source,
         };
     }
+    let outlineSource: { key: string; source: OutlineSource } | undefined;
 
     /**
      * Run a write request as a preview: every source write it makes is recorded, not made (`previewWrites`), so the
@@ -855,7 +860,10 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     async function recompileAfterWrite(): Promise<void> {
         if (isPreviewing()) return;
         try {
-            writeBackIndex = addressable((await recompileProject(await authoringContext())).index);
+            const context = await authoringContext();
+            const revision = await recompileProject(context);
+            writeBackIndex = addressable(revision.index);
+            if (outlineSource) outlineSource.source = revision.outlines;
         } catch (e) {
             // A recompile that fails leaves the previous index in place: the
             // write itself already succeeded, and refusing to answer would be
