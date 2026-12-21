@@ -452,14 +452,14 @@ describe('guided operational work', () => {
         const detail = container.querySelector('[aria-label="Current operational task"]')!;
         expect(detail.textContent).toContain('Acquire signal'); expect(detail.textContent).toContain('Realizes clinical work');
         await click('Signal flow'); await settle(); expect(useModelStore.getState().activeView).toMatchObject({ type: 'pathway', layer: 'fn' });
-        expect(container.querySelector('[aria-label="Current functional task"]')!.textContent).toContain('Signal flow'); expect(buttons('Functional flows')[0].getAttribute('aria-pressed')).toBe('true');
+        expect(container.querySelector('[data-testid="functional-workbench"] h1')!.textContent).toBe('Signal flow'); expect(buttons('Functional flows')[0].getAttribute('aria-pressed')).toBe('true');
     });
     it('switches to the flow’s system when opening a flow from clinical context', async () => {
         useModelStore.setState({ workspace: 'other' }); await render();
         await chooseNode('Assess condition'); await chooseNode('Assessment work'); await chooseNode('Assessment path'); await chooseNode('Observe condition'); await chooseNode('Read signal');
         await click('Signal flow'); await settle();
         expect(useModelStore.getState().workspace).toBe('host');
-        expect(container.querySelector('[aria-label="Current functional task"]')!.textContent).toContain('Signal flow');
+        expect(container.querySelector('[data-testid="functional-workbench"] h1')!.textContent).toBe('Signal flow');
     });
 
     it('folds the scenario steps to a rail of numbers', async () => {

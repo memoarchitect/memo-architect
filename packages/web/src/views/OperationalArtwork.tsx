@@ -56,3 +56,23 @@ export function PersonArtwork({ small = false }: { small?: boolean }) {
     if (small) return <svg viewBox="-34 -110 68 124" aria-hidden="true" fill="none"><Person x={0} y={0} size={1} /></svg>;
     return <svg viewBox="0 0 560 308" aria-hidden="true" fill="none"><ArtDefs id={id} /><Plate id={id} y={206} size={1.3} /><Person x={280} y={206} size={1.45} /></svg>;
 }
+
+/** Functions run one after another: a plate for each, the last one bearing what comes out. */
+export function FlowArtwork({ steps, variant = 0 }: { steps: number; variant?: number }) {
+    const id = useId().replace(/:/g, '');
+    const count = steps > 6 ? 4 : Math.min(3, Math.max(2, steps));
+    const at = (index: number) => ({ x: 280 + (index - (count - 1) / 2) * 122, y: 172 + (index % 2 ? 26 : -22) });
+    return (
+        <svg viewBox="0 0 560 308" aria-hidden="true" fill="none">
+            <ArtDefs id={id} />
+            {Array.from({ length: count }, (_, index) => {
+                const { x, y } = at(index);
+                return <g key={index}>
+                    {index < count - 1 && <path d={`M${x + 20} ${y - 6}L${x + 110} ${y + (index % 2 ? -52 : 44)}`} stroke="currentColor" strokeWidth="5" strokeDasharray="3 9" strokeLinecap="round" />}
+                    <g transform={`translate(${x - 280} 0)`}><Plate id={id} y={y} size={.62} /></g>
+                    {index === count - 1 && <g transform={`translate(${x} ${y - 4}) scale(.72)`}>{objects[variant % objects.length](id)}</g>}
+                </g>;
+            })}
+        </svg>
+    );
+}
