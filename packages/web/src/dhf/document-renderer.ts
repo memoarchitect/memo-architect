@@ -31,7 +31,7 @@ import { columnCell, columnLabel } from './query-columns';
 import { documentRows } from './query-context';
 import { executeQuery, interfacesDocument, interfacesLayout, parseColumn, parseInterfacesDirective, parseMemoQuery, resolveColumns, rowField, type QueryRow, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
-import { effectiveProductName, resolveDocumentSystem } from './document-chrome';
+import { effectiveVersion, effectiveProductName, resolveDocumentSystem } from './document-chrome';
 import { extractFrontmatterScalar } from './template-utils';
 import {
     diagramDrawsPicture, diagramEmbedFromDirective, diagramTextMarkdown, parseDiagramQuery, resolveDiagramRef, splitDirectiveOptions,
@@ -264,13 +264,12 @@ function resolveDirectives(
     // {{project.*}} — frontmatter overrides → system-aware product → global settings
     const fmCompany = extractFrontmatterScalar(rawSource, 'company');
     const fmDeviceType = extractFrontmatterScalar(rawSource, 'device_type') ?? extractFrontmatterScalar(rawSource, 'deviceType');
-    const fmVersion = extractFrontmatterScalar(rawSource, 'version');
     const fmPhase = extractFrontmatterScalar(rawSource, 'phase');
     const projectMap: Record<string, string> = {
         company: fmCompany || settings.company,
         product: effectiveProductName(doc, model, settings, rawSource),
         device_type: fmDeviceType || settings.deviceType,
-        version: fmVersion || settings.version,
+        version: effectiveVersion(doc, model, settings, rawSource),
         phase: fmPhase || settings.phase,
         authors: doc.authors?.split('\n').map(l => l.split('|')[0]?.trim()).filter(Boolean).join(', ') || '—',
     };
@@ -281,7 +280,7 @@ function resolveDirectives(
     });
 
     // {{system.*}} — resolved from doc.systemId in the live model
-    const sys = resolveDocumentSystem(doc, model);
+    const sys = resolveDocumentSystem(doc, model, settings);
     content = content.replace(/\{\{system\.([^}]+)\}\}/g, (_m, key: string) => {
         const cleanKey = key.trim();
         let val: string | undefined;

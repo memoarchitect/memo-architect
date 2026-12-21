@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
+import { viewToPath } from '../view-routes';
+import { COLOR } from '../styles/tokens';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
 import { launcherIsAvailable, openLauncher } from '../lib/launcher-client';
 import { Glyph, GLYPHS } from './ui/Cards';
@@ -21,7 +23,8 @@ interface AppTile {
 }
 
 export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'cybersecurity') {
-    const { pathname } = useLocation();
+    const { pathname, search } = useLocation();
+    const layers = useModelStore(s => s.guide?.layers);
     const navigate = useNavigate();
     useModelStore(s => s.features);
     const setActiveMode = useModelStore(s => s.setActiveMode);
@@ -159,7 +162,30 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         }] : []),
     ];
 
+    const operational = layers?.find(layer => layer.workbench === 'operational')?.name ?? 'layerOperational';
+    const safety = layers?.find(layer => layer.standardReference === 'ISO 14971')?.name ?? 'disciplineSafetyRisk';
+    const modelingTool = (id: string, label: string, caption: string, glyph: string, color: string, view: ActiveView) => {
+        const path = viewToPath(view)!;
+        return { id, label, caption, glyph, path, color, icon: <Glyph path={glyph} />,
+            onLaunch: () => openView(view, 'diagram', path) };
+    };
+    const guided = isFeatureEnabled('guide');
+    const useCases = guided ? (['operational', 'clinical'] as const).map(work => modelingTool(
+        work, work === 'clinical' ? 'Clinical Use Cases' : 'Operational Use Cases',
+        work === 'clinical' ? 'Clinical workflows and scenarios' : 'System workflows and scenarios',
+        work === 'clinical' ? 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' : GLYPHS.viewpoint,
+        work === 'clinical' ? COLOR.secondary : COLOR.primary, { type: 'pathway', layer: operational, work },
+    )) : [];
+    const risk = modelingTool('risk-analysis', 'Risk Analysis', guided ? 'ISO 14971 · Hazards, harms and controls' : 'System risks and controls',
+        'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10ZM12 8v4M12 16h.01', COLOR.warning,
+        { type: 'pathway', layer: safety });
+    if (!guided) {
+        risk.path = '/explore?section=assurance&sub=risk';
+        risk.onLaunch = () => openView({ type: 'explore' }, 'diagram', risk.path);
+    }
+    const modeling = [...useCases, risk];
     const architectureApps: AppTile[] = [
+        ...useCases,
         ...(isFeatureEnabled('analysis') ? [{
             id: 'dsm',
             label: 'Design Structure Matrix',
@@ -283,19 +309,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             ),
             onLaunch: () => openView({ type: 'releases' }, 'dashboard', '/releases'),
         },
-        {
-            id: 'risk-analysis',
-            label: 'Risk Analysis',
-            path: '/explore?section=assurance&sub=risk',
-            color: '#E11D48',
-            icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
-                    <path d="M12 8v4M12 16h.01" />
-                </svg>
-            ),
-            onLaunch: () => openView({ type: 'explore' }, 'diagram', '/explore?section=assurance&sub=risk'),
-        },
+        risk,
         {
             id: 'soup',
             label: 'SOUP',
@@ -460,8 +474,10 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
 
     const apps = groups.flatMap(group => group.apps);
     const path = toolPath(pathname);
-    const active = apps.find(app => explorerTool ? app.id === explorerTool : app.path === path);
-    return { groups, active, guide: apps.find(app => app.id === 'method') };
+    const work = new URLSearchParams(search).get('work');
+    const current = modeling.find(tool => tool.path === pathname + (work ? '?work=' + work : ''));
+    const active = current ?? apps.find(app => explorerTool ? app.id === explorerTool : app.path === path);
+    return { groups, active, modeling, guide: apps.find(app => app.id === 'method') };
 }
 
 // Nested routes belong to their launcher's top-level destination.

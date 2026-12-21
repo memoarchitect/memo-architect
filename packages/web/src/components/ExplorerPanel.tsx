@@ -3394,7 +3394,7 @@ function PackageFoldersToggle() {
     );
 }
 
-export function ExplorerPanel() {
+export function ExplorerPanel({ browser }: { browser?: 'catalog' | 'diagram' }) {
     // Re-render when a feature is switched on or off in Settings: isFeatureEnabled reads the saved list.
     useModelStore(state => state.features);
     const explorerTab = useModelStore(s => s.explorerTab);
@@ -3415,13 +3415,13 @@ export function ExplorerPanel() {
     // opening a use case from Use Cases keeps it "Use Cases"; the page's name bar reads the same.
     // What the panel holds, chosen once: the tree below and the title both follow it. The title is the menu's name
     // for that mode (navigation/nav-sections.ts, placeOf), so opening a use case from Use Cases keeps "Use Cases".
-    const content = activeView.type === 'diagram' && !viewpointDiagram ? 'catalog'
+    const content = browser ?? (activeView.type === 'diagram' && !viewpointDiagram ? 'catalog'
         : activeMode === 'dashboard' ? 'dashboard'
         : documentsOpen ? 'dhf'
         : activeMode === 'diagram' || viewpointDiagram ? 'diagram'
         : activeMode === 'ontology' ? 'ontology'
         : activeMode === 'scenario' ? 'scenario'
-        : 'catalog';
+        : 'catalog');
     const explorerLabel = placeOf({ type: 'welcome' }, content)?.label ?? 'Model Explorer';
     // Keep explorerTab store in sync for components that read it (CommandPalette, WorkspaceManager, etc.)
     useEffect(() => {

@@ -1,3 +1,4 @@
+import { DefaultDocumentScope } from '../dhf/DocumentScopeFields';
 // ─── Settings ────────────────────────────────────────────────────────────────
 //
 // One place for the choices a person makes about how Architect shows the model, in sections down the
@@ -205,9 +206,10 @@ function DocumentsSection() {
                     These values fill the {'{{project.*}}'} tokens in every template and the AI drafting context.
                 </p>
                 <Row title="Company" hint="The manufacturer named on documents.">{text('company', 'Acme Medical Devices Inc.')}</Row>
-                <Row title="Program / Default product" hint="Model-wide default; system-scoped documents automatically use their SysML System name for {{project.product}} and {{system.name}}.">{text('product', 'Program or default device name')}</Row>
+                <Row title="Default system and version" hint="New documents start with this system and release.">
+                    <DefaultDocumentScope value={settings} update={update} />
+                </Row>
                 <Row title="Device type" hint="Its class or kind.">{text('deviceType', 'Class II active implantable')}</Row>
-                <Row title="Document version" hint="The version stamped on documents.">{text('version', '1.0.0')}</Row>
                 <Row title="Development phase" hint="Where the product is in its lifecycle.">
                     <select aria-label="Development phase" value={settings.phase} onChange={e => update({ phase: e.target.value as DhfSettings['phase'] })} style={selectStyle}>
                         {PHASES.map(phase => <option key={phase.value} value={phase.value}>{phase.label}</option>)}

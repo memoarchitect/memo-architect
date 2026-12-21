@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router-dom';
+import { useBrowserMode, type BrowserPage } from '../store/browser-mode';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { PinnedBanner } from './PinnedBanner';
 import { ARCHITECT_VERSION } from '../config/app-version';
@@ -18,6 +19,9 @@ interface ToolbarProps {
 
 export function WorkbenchToolbar({ drawerButton, children, explorerTool, health }: ToolbarProps) {
     const menu = useToolMenu(explorerTool);
+    const { pathname } = useLocation();
+    const browser: BrowserPage | undefined = explorerTool ? 'systems' : pathname === '/viewpoints' ? 'books' : undefined;
+    const browsing = useBrowserMode(s => browser ? s[browser] : false);
     const project = useRef<HTMLDetailsElement>(null);
     const model = useModelStore(s => s.model);
     const setActiveView = useModelStore(s => s.setActiveView);
@@ -61,6 +65,18 @@ export function WorkbenchToolbar({ drawerButton, children, explorerTool, health 
             </div>
             <div className="us-context">{children}</div>
             <div className="us-actions">
+                {browser && (
+                    <button type="button" className="us-action us-browser" aria-pressed={browsing}
+                        title={browser === 'books' ? 'Browse viewpoints and views' : 'Browse model elements'}
+                        onClick={() => {
+                            const store = useModelStore.getState();
+                            if (!browsing && store.sidebarCollapsed) store.toggleSidebar();
+                            useBrowserMode.setState({ [browser]: !browsing });
+                        }}>
+                        <SidebarIcon name="diagram" className="" />
+                        Browser
+                    </button>
+                )}
                 <button type="button" className="us-action us-search" aria-label="Search model" title="Search model (⌘K)"
                     onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE))}>
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">

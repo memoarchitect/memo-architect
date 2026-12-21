@@ -1,3 +1,4 @@
+import { DefaultDocumentScope } from '../dhf/DocumentScopeFields';
 // ─── DHF Settings Panel ───────────────────────────────────────────────────────
 //
 // Global settings for DHF document generation:
@@ -89,7 +90,7 @@ export function DhfSettingsPanel({ onClose }: Props) {
     return (
         <div
             style={{
-                position: 'fixed', inset: 0, zIndex: 9999,
+                position: 'fixed', inset: 0, zIndex: 49,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 background: 'rgba(0,0,0,0.45)',
             }}
@@ -153,19 +154,12 @@ export function DhfSettingsPanel({ onClose }: Props) {
                                     <input style={FIELD_STYLE} value={local.company} onChange={e => set('company', e.target.value)} placeholder="Acme Medical Devices Inc." />
                                 </div>
                                 <div>
-                                    <label style={LABEL_STYLE}>Program / Default Product</label>
-                                    <input style={FIELD_STYLE} value={local.product} onChange={e => set('product', e.target.value)} placeholder="Program or default device name" />
-                                    <p style={{ fontSize: '11px', color: '#9CA3AF', marginTop: '3px' }}>
-                                        Used for model-wide docs; system-scoped docs use their SysML System name for <code>{'{{project.product}}'}</code> and <code>{'{{system.name}}'}</code>.
-                                    </p>
+                                    <p style={LABEL_STYLE}>Default system and version</p>
+                                    <DefaultDocumentScope value={local} update={patch => setLocal(prev => ({ ...prev, ...patch }))} />
                                 </div>
                                 <div>
                                     <label style={LABEL_STYLE}>Device Type</label>
                                     <input style={FIELD_STYLE} value={local.deviceType} onChange={e => set('deviceType', e.target.value)} placeholder="Class II active implantable" />
-                                </div>
-                                <div>
-                                    <label style={LABEL_STYLE}>Document Version</label>
-                                    <input style={FIELD_STYLE} value={local.version} onChange={e => set('version', e.target.value)} placeholder="1.0.0" />
                                 </div>
                                 <div style={{ gridColumn: '1 / -1' }}>
                                     <label style={LABEL_STYLE}>Development Phase</label>

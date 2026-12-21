@@ -1464,6 +1464,7 @@ export interface DhfDocDTO {
      * the workbench files those under "Global" rather than under a system.
      */
     systemId?: string;
+    versionId?: string;
     templateId: string;
     /** Full markdown source including YAML frontmatter */
     content: string;
@@ -1476,6 +1477,8 @@ export interface DhfDocDTO {
 
 /** Project-level DHF settings persisted in .memo/dhf-settings.json */
 export interface DhfSettingsDTO {
+    systemId?: string;
+    versionId?: string;
     company?: string;
     product?: string;
     deviceType?: string;

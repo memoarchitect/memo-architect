@@ -20,7 +20,7 @@ export function createWorkbenchDocuments(existing: DhfDoc[], prefix: string, spe
         const content = `---\nid: ${id}\ntitle: ${JSON.stringify(spec.title)}\ntemplate: ${JSON.stringify(spec.templateId)}\ndhf: ${spec.dhf ?? true}\n---\n\n${body}`;
         created.push({
             id, title: spec.title, group: spec.groupLabel, templateId: spec.templateId,
-            systemId: spec.systemId, content, createdAt: Date.now(), authors: '', approvers: '',
+            systemId: spec.systemId, versionId: spec.versionId, content, createdAt: Date.now(), authors: '', approvers: '',
         });
     }
     return created;

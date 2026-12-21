@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { Rail } from '../components/ui/Rail';
-import { toneOf } from '../components/ui/Cards';
+import { useToolMenu } from '../components/ToolsAppLauncher';
+import { toneOf, WideCard } from '../components/ui/Cards';
 import { exploreDirectChildren, exploreGroupedSystems, exploreNodeInfo, exploreRoots } from '../lib/hierarchy-explore';
 import { loadSavedImage, resolveElementImageUrl, saveImage, useProjectAssets } from '../lib/explore-images';
 import { overviewContent } from '../lib/overview-content';
@@ -16,6 +17,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
     const setActiveView = useModelStore(s => s.setActiveView);
     const setExplorerTab = useModelStore(s => s.setExplorerTab);
     const navigate = useNavigate();
+    const { modeling } = useToolMenu();
 
     // Determine landing root: SoS if one exists; otherwise the single System
     const rootInfo = useMemo(() => {
@@ -121,6 +123,15 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                         </Rail>
                     </section>
                 )}
+                <section>
+                    <h2>Modeling</h2>
+                    <Rail label="Modeling" per={3}>
+                        {modeling.map((tool, index) => (
+                            <WideCard key={tool.id} title={tool.label} icon={tool.glyph} tone={toneOf(index)}
+                                caption={tool.caption} onOpen={tool.onLaunch} />
+                        ))}
+                    </Rail>
+                </section>
                 {children}
             </div>
             {pickerOpen && (

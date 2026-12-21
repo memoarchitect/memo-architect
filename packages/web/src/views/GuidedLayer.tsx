@@ -1,3 +1,4 @@
+import { RiskAnalysis } from './RiskAnalysis';
 import { DiagramKind } from '@engine/browser';
 import { ContextWorkbench } from './ContextWorkbench';
 import { SystemChooser } from './SystemChooser';
@@ -424,6 +425,8 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 </li>)}</ol>
             </aside>}
             <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
+                {row.standardReference === 'ISO 14971' && <RiskAnalysis key={workspace} model={model} workspace={workspace}
+                    kinds={paletteKinds} canWrite={canWrite} onOpen={openElement} />}
                 {(!railOpen || steps.length === 0) && <section aria-label="Your work" style={{ padding: 18 }}><h1 style={{ fontSize: 20, marginTop: 0 }}>{row.label}</h1><p>{row.purpose}</p><h2 style={{ fontSize: 18 }}>Your work</h2>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>{steps.map(item => <article key={item.id} style={{ background: '#fff', border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: 14 }}>
                         <h3 style={{ fontSize: FONT.md, marginTop: 0 }}>{item.label ?? words(item.name)}</h3><p style={{ fontSize: FONT.sm }}>{item.objective}</p>
@@ -460,7 +463,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 {admitsSystemFunctions && chosen && <section aria-label="Parent function" style={{ padding: '8px 12px', background: '#eef8f5', fontSize: FONT.sm }}>Parent function: {functionRoot ? elementButton(functionRoot.id) : <button style={button} disabled={!canWrite} onClick={() => void createNativeFunction(chosen.root)}>Set up parent function</button>}</section>}
                 {model && <LayerOpenItems model={model} validation={validation} workspace={workspace} kinds={paletteKinds} placement={rulePlacement} canWrite={canWrite} onOpen={openElement} onGo={goToFix} />}
                 {/* Every kind the layer lists, from the ontology, can be created here, through the one New element form. */}
-                {canWrite && model && creatableKinds.length > 0 && <section aria-label="Create in this layer" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 12px', borderBottom: `1px solid ${COLOR.border}`, background: '#fff' }}>
+                {row.standardReference !== 'ISO 14971' && canWrite && model && creatableKinds.length > 0 && <section aria-label="Create in this layer" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 12px', borderBottom: `1px solid ${COLOR.border}`, background: '#fff' }}>
                     {creatableKinds.map(kind => <button type="button" key={kind.name} style={button} aria-pressed={layerAdding === kind.name} onClick={() => setLayerAdding(current => current === kind.name ? undefined : kind.name)}>+ {kind.label}</button>)}
                     {layerAdding && <div style={{ flexBasis: '100%' }}><NewElementForm key={layerAdding} model={model} kinds={[layerAdding]} inside={workspace ?? undefined} initiallyOpen
                         addLabel={`New ${kindLabel(layerAdding).toLowerCase()}`} onCancel={() => setLayerAdding(undefined)} onCreated={id => { setLayerAdding(undefined); openElement(id); }} /></div>}

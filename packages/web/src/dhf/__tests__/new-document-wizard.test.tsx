@@ -16,7 +16,10 @@ beforeEach(() => {
         memoTemplates: true,
         projectMemoTemplates: true,
         preferencesLoaded: true,
-        model: null,
+        model: {
+            elements: { unit: { id: 'unit', kind: 'System', name: 'Unit' } }, relationships: [],
+        } as unknown as import('@engine/browser').MemoModelDTO,
+        dhfSettings: { ...useModelStore.getState().dhfSettings, systemId: 'unit', versionId: 'working' },
         availableOntologies: [],
     });
     container = document.createElement('div');
@@ -138,6 +141,7 @@ describe('NewDocumentWizard', () => {
         expect(onCreate).toHaveBeenCalledTimes(1);
         expect(onCreate.mock.calls[0][0]).toHaveLength(1);
         expect(onCreate.mock.calls[0][0][0]).toMatchObject({
+            systemId: 'unit', versionId: 'working', dhf: true,
             title: 'Untitled Document',
             templateId: 'blank',
             groupLabel: 'Architecture & Design',

@@ -228,6 +228,7 @@ export interface DhfDoc {
      * Absent means project-wide; the explorer files those under "Global".
      */
     systemId?: string;
+    versionId?: string;
     templateId: string; // e.g. "iso-14971/rmp"
     content: string;
     createdAt: number;
@@ -241,6 +242,8 @@ export interface DhfDoc {
  * Values resolve {{project.*}} directives in templates.
  */
 export interface DhfSettings {
+    systemId?: string;
+    versionId?: string;
     // Project identity
     company: string;
     product: string;
@@ -684,7 +687,7 @@ export interface ModelState {
     updateDhfSettings: (patch: Partial<DhfSettings>) => void;
     /** Merge settings loaded from the server (no persistence echo) */
     hydrateDhfSettings: (patch: Partial<DhfSettings>) => void;
-    updateDhfDocumentMeta: (docId: string, patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'title' | 'systemId'>>) => void;
+    updateDhfDocumentMeta: (docId: string, patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'title' | 'systemId' | 'versionId'>>) => void;
 
     // ─── Bulk import state ────────────────────────────────────────────
     bulkImportOpen: boolean;

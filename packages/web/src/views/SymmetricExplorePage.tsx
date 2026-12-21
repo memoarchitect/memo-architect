@@ -20,7 +20,7 @@ import { viewWriteup } from '../lib/viewpoint-book';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import type { DiagramDTO, MemoElement, MemoModelDTO, ViewpointDTO } from '@engine/browser';
+import { documentInRelease, type DiagramDTO, type MemoElement, type MemoModelDTO, type ViewpointDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { saveDashboard } from '../store/ws-client';
@@ -30,6 +30,8 @@ import { LiveDiagramEmbed } from '../components/memo-markdown/LiveDiagramEmbed';
 import { DisclosureButton } from '../components/ui/DisclosureButton';
 import { ProjectImagePicker } from './ProjectImagePicker';
 import { loadSavedImage, resolveElementImageUrl, saveImage, useProjectAssets } from '../lib/explore-images';
+import { useBrowserMode } from '../store/browser-mode';
+import { ExplorerPanel } from '../components/ExplorerPanel';
 import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { overviewContent } from '../lib/overview-content';
 import { NewDocumentWizard } from '../dhf/NewDocumentWizard';
@@ -298,6 +300,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     const [newRollupAgg, setNewRollupAgg] = useState<'sum' | 'max' | 'min' | 'avg'>('sum');
     const [logicalSection, setLogicalSection] = useState<'tiles' | 'breakdown' | 'ibd' | 'interfaces'>('tiles');
     const [swSection, setSwSection] = useState<'tiles' | 'modules' | 'breakdown' | 'ibd' | 'interfaces' | 'sbom' | 'rollups' | 'soup' | 'cybersecurity' | 'deployment' | 'containment'>('tiles');
+    const browserOpen = useBrowserMode(s => s.systems);
     const explorerTool = (
         activeTab === 'software' && swSection === 'cybersecurity' ? 'cybersecurity'
         : activeTab === 'assurance' && assuranceSubTab === 'risk-analysis' ? 'risk-analysis'
@@ -396,6 +399,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         setBehPage('tiles');
         setSelectedFlowId(null);
         setSelectedScenarioId(null);
+        setDocVersion('working');
         setSelectedViewRefId(null);
         setFnSearch('');
         setEditingOverview(false);
@@ -824,6 +828,10 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         // Use the same definitions, list membership and release revisions as SOUP.
         const records = [...systemIds].flatMap(id => releaseDocuments(model, id, releaseId, undefined).rows);
         const unique = new Map(records.map(row => [row.id, row]));
+        const matchesVersion = (doc: { systemId?: string; versionId?: string }) => documentInRelease(doc, {
+            systemId: doc.systemId && systemIds.has(doc.systemId) ? doc.systemId : undefined,
+            recordId: docVersion, draft: !!release && !release.modelCommit,
+        });
         const authored = new Map(dhfDocuments.map(doc => [doc.id, doc]));
         const written = new Map((assurance?.documents ?? []).map(doc => [doc.id, doc]));
         const entries: {
@@ -832,6 +840,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         }[] = [];
         for (const record of unique.values()) {
             const doc = record.templateId ? authored.get(record.templateId) : undefined;
+            if (doc && !matchesVersion(doc)) continue;
             if (doc) written.delete(doc.id);
             const group = record.kind || doc?.group || 'General';
             const rev = record.revisions[0];
@@ -845,6 +854,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
             });
         }
         for (const doc of written.values()) {
+            if (!matchesVersion(doc)) continue;
             entries.push({
                 id: doc.id, title: doc.title, group: doc.group || 'General', source: 'memo',
                 workbenchId: doc.id, dhf: isDHF(doc.content), phaseKey: classifyVCyclePhase(doc.title, doc.group).key,
@@ -1227,7 +1237,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
             })()}
 
             {newDocument && <NewDocumentWizard
-                initialSystemId={node.definitionId || node.id} initialDHF={docKind === 'dhf'}
+                initialSystemId={node.definitionId || node.id}
+                initialVersionId={nodeReleases.find(row => row.id === docVersion && row.item?.id === (node.definitionId || node.id))?.id ?? 'working'} initialDHF={docKind === 'dhf'}
                 existingDocs={dhfDocuments} numberingPrefix={dhfSettings.documentNumberingPrefix || 'DOC'}
                 onClose={() => { setNewDocument(false); setNewDocStep(null); }}
                 onCreate={specs => {
@@ -1242,6 +1253,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                 }}
             />}
             <div className="se-workspace">
+                {browserOpen && <ExplorerPanel browser="catalog" />}
                 <aside id="explorer-sections" className="se-drawer-dock" aria-label="Node sections" hidden={!drawerOpen}>
                     <div className="se-drawer-head">
                         {drawerOpen && backButton}

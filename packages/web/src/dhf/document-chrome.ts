@@ -11,6 +11,7 @@
 
 import type { MemoModelDTO } from '@engine/browser';
 import type { DhfDoc, DhfSettings } from '../store/model-store';
+import { scopeIdentity } from './scope';
 import { extractFrontmatterScalar } from './template-utils';
 
 export interface ResolvedSystemInfo {
@@ -52,10 +53,11 @@ function readOverride(content: string, keys: string[]): string | undefined {
 }
 
 /** Resolve the SysML System element referenced by `doc.systemId`. */
-export function resolveDocumentSystem(doc: DhfDoc, model: MemoModelDTO | null): ResolvedSystemInfo | null {
-    if (!doc.systemId || !model?.elements) return null;
-    const el = model.elements[doc.systemId]
-        ?? Object.values(model.elements).find(candidate => candidate.shortId === doc.systemId || candidate.name === doc.systemId);
+export function resolveDocumentSystem(doc: DhfDoc, model: MemoModelDTO | null, defaults?: DhfSettings): ResolvedSystemInfo | null {
+    const systemId = doc.systemId ?? defaults?.systemId;
+    if (!systemId || !model?.elements) return null;
+    const el = model.elements[systemId]
+        ?? Object.values(model.elements).find(candidate => candidate.shortId === systemId || candidate.name === systemId);
     if (!el) return null;
     return {
         id: el.id,
@@ -80,9 +82,21 @@ export function effectiveProductName(
         const override = readOverride(content, ['product']);
         if (override && !isOptOut(override)) return override;
     }
-    const sys = resolveDocumentSystem(doc, model);
+    const sys = resolveDocumentSystem(doc, model, settings);
     if (sys?.name) return sys.name;
-    return settings.product || '';
+    if (doc.systemId) return doc.systemId;
+    return settings.systemId ? scopeIdentity(model, settings).product : settings.product || '';
+}
+
+export function effectiveVersion(doc: DhfDoc, model: MemoModelDTO | null, settings: DhfSettings, content: string) {
+    const override = readOverride(content, ['version']);
+    if (override) return override;
+    if (doc.versionId) return scopeIdentity(model, doc).version;
+    if (settings.systemId) {
+        if (doc.systemId && doc.systemId !== settings.systemId) return 'Working';
+        return scopeIdentity(model, settings).version;
+    }
+    return settings.version || '';
 }
 
 function formatChromeInline(escaped: string): string {
@@ -98,10 +112,10 @@ function resolveTokenMap(
     settings: DhfSettings,
     doc: DhfDoc,
 ): Record<string, string> {
-    const sys = resolveDocumentSystem(doc, model);
+    const sys = resolveDocumentSystem(doc, model, settings);
     const company = readOverride(content, ['company']) ?? settings.company ?? '';
     const product = effectiveProductName(doc, model, settings, content);
-    const version = readOverride(content, ['version']) ?? settings.version ?? '';
+    const version = effectiveVersion(doc, model, settings, content);
     const phase = readOverride(content, ['phase']) ?? settings.phase ?? '';
     const deviceType = readOverride(content, ['device_type', 'deviceType']) ?? settings.deviceType ?? '';
     const today = new Date().toISOString().slice(0, 10);

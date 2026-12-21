@@ -1,3 +1,4 @@
+import { DocumentScopeFields } from '../dhf/DocumentScopeFields';
 // ─── DHF Workbench (center canvas) ───────────────────────────────────────────
 //
 // Renders the markdown editor for a selected DHF document.
@@ -36,9 +37,7 @@ import { DhfStart } from './DhfStart';
 import { SaveAsTemplateModal } from '../dhf/SaveAsTemplateModal';
 import { InsertFromModelModal } from '../dhf/InsertFromModelModal';
 import { insertMarkdownBlock } from '../dhf/template-utils';
-import { resolveDocumentChrome } from '../dhf/document-chrome';
-import { kindParents } from '../analysis/kind-hierarchy';
-import { isSystemKind } from '../lib/system-grouping';
+import { effectiveVersion, resolveDocumentChrome } from '../dhf/document-chrome';
 
 const DhfSettingsPanel = lazy(() =>
     import('./DhfSettingsPanel').then(m => ({ default: m.DhfSettingsPanel }))
@@ -109,14 +108,6 @@ export function DhfWorkbench() {
     const dhfSettings = useModelStore(s => s.dhfSettings);
     const updateDhfSettings = useModelStore(s => s.updateDhfSettings);
     const connected = useModelStore(s => s.connected);
-    const availableOntologies = useModelStore(s => s.availableOntologies);
-    const systems = useMemo(() => {
-        const parents = kindParents(availableOntologies);
-        return Object.values(model?.elements ?? {})
-            .filter(el => isSystemKind(el.kind, parents))
-            .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
-    }, [model, availableOntologies]);
-
     const initialViewMode: EditMode = activeView.type === 'dhf-document' && activeView.initialMode
         ? activeView.initialMode
         : 'split';
@@ -421,7 +412,7 @@ export function DhfWorkbench() {
                 {propsOpen && (
                     <DocPropertiesBar
                         doc={doc}
-                        systems={systems}
+                        inheritedVersion={effectiveVersion(doc, model, dhfSettings, doc.content)}
                         onUpdate={patch => {
                             if (patch.content !== undefined) updateDhfDocumentContent(doc.id, patch.content);
                             else updateDhfDocumentMeta(doc.id, patch);
@@ -526,10 +517,10 @@ export function DhfWorkbench() {
 
 // ─── Document Properties Bar ─────────────────────────────────────────────────
 
-function DocPropertiesBar({ doc, systems, onUpdate }: {
+function DocPropertiesBar({ doc, inheritedVersion, onUpdate }: {
+    inheritedVersion: string;
     doc: DhfDoc;
-    systems: { id: string; name?: string }[];
-    onUpdate: (patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'systemId' | 'content'>>) => void;
+    onUpdate: (patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'systemId' | 'versionId' | 'content'>>) => void;
 }) {
     return (
         <div style={{
@@ -541,30 +532,9 @@ function DocPropertiesBar({ doc, systems, onUpdate }: {
                     onChange={e => onUpdate({ content: setDHF(doc.content, e.target.checked) })} />
                 Include in design history file (DHF)
             </label>
-            {systems.length > 0 && (
-                <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#6B7280', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
-                        System / Product Scope
-                    </label>
-                    <select
-                        aria-label="Document system"
-                        value={doc.systemId ?? ''}
-                        onChange={e => onUpdate({ systemId: e.target.value || undefined })}
-                        style={{
-                            flex: 1, maxWidth: '340px', padding: '5px 8px', border: '1px solid #D1D5DB', borderRadius: '5px',
-                            fontSize: '12px', color: '#1B3A4B', background: '#fff', outline: 'none',
-                        }}
-                    >
-                        <option value="">Global — model-wide</option>
-                        {systems.map(sys => (
-                            <option key={sys.id} value={sys.id}>{sys.name || sys.id}</option>
-                        ))}
-                    </select>
-                    <span style={{ fontSize: '11px', color: '#9CA3AF' }}>
-                        Resolves <code>{'{{system.name}}'}</code> and <code>{'{{project.product}}'}</code>
-                    </span>
-                </div>
-            )}
+            <div style={{ gridColumn: '1 / -1' }}>
+                <DocumentScopeFields value={doc} inheritedVersion={inheritedVersion} onChange={onUpdate} allowGlobal={!isDHF(doc.content)} />
+            </div>
             <div>
                 <label style={{ fontSize: '10px', fontWeight: 700, color: '#6B7280', letterSpacing: '0.05em', display: 'block', marginBottom: '4px' }}>
                     Authors <span style={{ color: '#9CA3AF', textTransform: 'none', fontWeight: 400 }}>(Name | Role, one per line)</span>
@@ -752,7 +722,7 @@ function MarkdownPreview({ content, model, settings, doc, centered = true }: {
     const logoUrl = chrome.compactLogoUrl || chrome.logoUrl || settings.compactLogoUrl || settings.logoUrl;
     const company = settings.company?.trim() || '';
     const docId = doc.id;
-    const rev = settings.version;
+    const rev = effectiveVersion(doc, model, settings, shown);
     const prefix = [docId, rev ? `Rev ${rev}` : undefined].filter(Boolean).join(' ');
     const headerBanner = prefix ? `${prefix} : ${doc.title}` : doc.title;
     const confidentiality = settings.confidentialityNotice?.trim()

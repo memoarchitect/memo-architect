@@ -1,3 +1,4 @@
+import { useBrowserMode } from './store/browser-mode';
 import { useEffect, lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { elementIdOf, savedRef } from './lib/element-refs';
 import { Routes, Route, useParams, useNavigate, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
@@ -60,7 +61,7 @@ const SettingsPage = lazy(() => import('./views/SettingsPage').then(m => ({ defa
 const SoupPage = lazy(() => import('./views/SoupPage').then(m => ({ default: m.SoupPage })));
 const ReleasesPage = lazy(() => import('./views/Releases').then(m => ({ default: m.Releases })));
 
-export function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: { treeOutlineOpen?: boolean; onToggleTreeOutline?: () => void }) {
+export function UnifiedCanvas() {
     const activeView = useModelStore(s => s.activeView);
     const model = useModelStore(s => s.model);
     const activeMode = useModelStore(s => s.activeMode);
@@ -359,25 +360,17 @@ export function App() {
     ]);
 
     const [problemsOpen, setProblemsOpen] = useState(false);
-    const [treeOutlineOpen, setTreeOutlineOpen] = useState(false);
-
-    const toggleTreeOutline = () => {
-        setTreeOutlineOpen(prev => {
-            const next = !prev;
-            if (next) useModelStore.getState().setExplorerTab('model');
-            return next;
-        });
-    };
+    const booksBrowser = useBrowserMode(s => s.books);
 
     const isArchitectureHome = (activeView.type === 'explore' || activeView.type === 'dashboard')
         && !isCatalogRoute
         && location.pathname !== '/viewpoints';
 
     const readingBook = pathname === '/viewpoints';
-    const showExplorer = readingBook ? false : isCatalogRoute
+    const showExplorer = readingBook ? booksBrowser : isCatalogRoute
         ? true
         : isArchitectureHome
-            ? treeOutlineOpen
+            ? false
             : !standalonePages.has(activeView.type)
             && activeView.type !== 'dsm'
             && activeView.type !== 'traceability'
@@ -507,10 +500,10 @@ export function App() {
 
             {/* Main 3-panel layout (left Tree Outline & right Properties Inspector are opt-in) */}
             <div className="flex flex-1 overflow-hidden relative">
-                {/* Left: Explorer — shown for viewpoints/catalog/scenarios or when toggled via Tree Outline */}
+                {/* Left: Explorer — shown for viewpoints/catalog/scenarios or when browsing Books */}
                 {showExplorer && (
                     <ErrorBoundary label="The Explorer" resetKey={resetKey}>
-                        <ExplorerPanel />
+                        <ExplorerPanel browser={readingBook ? "diagram" : undefined} />
                     </ErrorBoundary>
                 )}
 
@@ -532,16 +525,16 @@ export function App() {
                             Paths come from view-routes.ts, the single table
                             that also drives the store → URL direction. */}
                         {staticViewPaths().map(path => (
-                            <Route key={path} path={path} element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                            <Route key={path} path={path} element={<UnifiedCanvas />} />
                         ))}
-                        <Route path="/soup/:tab" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
-                        <Route path="/settings/:section" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
-                        <Route path="/ontology/:packageName" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
-                        <Route path="/ontology/:packageName/:layerId" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
-                        <Route path="/documents/:docId" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
-                        <Route path="/dashboards/:dashboardId" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                        <Route path="/soup/:tab" element={<UnifiedCanvas />} />
+                        <Route path="/settings/:section" element={<UnifiedCanvas />} />
+                        <Route path="/ontology/:packageName" element={<UnifiedCanvas />} />
+                        <Route path="/ontology/:packageName/:layerId" element={<UnifiedCanvas />} />
+                        <Route path="/documents/:docId" element={<UnifiedCanvas />} />
+                        <Route path="/dashboards/:dashboardId" element={<UnifiedCanvas />} />
                         {/* Default: existing state-driven canvas */}
-                        <Route path="*" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                        <Route path="*" element={<UnifiedCanvas />} />
                     </Routes>
                     </ErrorBoundary>
                 </div>

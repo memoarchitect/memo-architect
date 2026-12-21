@@ -769,9 +769,12 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         {!pageScenario && !isScenarioPage && <div className="pathway-toolbar">
             <nav className="pathway-segments" aria-label="Operational tasks">{tasks.filter(task => task.primary).map(candidate => <button type="button" key={candidate.id}
                 aria-pressed={candidate.id === task?.id} onClick={() => setTaskId(candidate.id)}>{candidate.label}</button>)}</nav>
-            {presentation !== 'overview' && <nav className="pathway-segments" aria-label="Operational element types">{([
+            {(!selected || presentation !== 'overview') && <nav className="pathway-segments" aria-label="Operational element types">{([
                 ['case', 'Use cases', useCases.length], ['workflow', 'Workflows', workflows.length], ['scenario', 'Scenarios', scenarios.length],
-            ] as const).map(([key, label, count]) => <button key={key} type="button" aria-pressed={category === key} onClick={() => changeCategory(key)}>{label} ({count})</button>)}</nav>}
+            ] as const).map(([key, label, count]) => <button key={key} type="button" aria-pressed={category === key} onClick={() => {
+                    if (presentation === 'overview' && key !== 'case') setPresentation('table');
+                    changeCategory(key);
+                }}>{label} ({count})</button>)}</nav>}
             <details className="pathway-view-picker" open={presentation !== 'overview' ? true : undefined}>
                 <summary>{ControlIcon.grid} Views</summary>
                 <nav className="pathway-segments" aria-label="Presentation">{([

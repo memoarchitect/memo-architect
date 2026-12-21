@@ -16,7 +16,7 @@ import { docxToBlob, resolveDiagramRef } from '@engine/browser';
 import { captureViews } from './capture-views';
 import { htmlToDhfDocument } from './html-to-ir';
 import { EMBED_MARKER_RE, escapeHtml, parseEmbedSpec, renderDhfDocumentHtml, renderMarkdownBody } from './document-renderer';
-import { effectiveProductName, renderDocumentFooterHtml, renderDocumentHeaderHtml, resolveDocumentChrome } from './document-chrome';
+import { effectiveVersion, effectiveProductName, renderDocumentFooterHtml, renderDocumentHeaderHtml, resolveDocumentChrome } from './document-chrome';
 import { documentThemeCss } from './document-theme';
 
 const PAGE_CSS = `
@@ -146,7 +146,7 @@ export async function exportDocumentWord(doc: DhfDoc, model: MemoModelDTO | null
         title: doc.title,
         project: effectiveProductName(doc, model, settings, doc.content) || undefined,
         organization: settings.company || undefined,
-        version: settings.version || undefined,
+        version: effectiveVersion(doc, model, settings, doc.content) || undefined,
         phase: settings.phase || undefined,
         headerText: chrome.headerTextForDocx || undefined,
         footerText: chrome.footerTextForDocx || undefined,
