@@ -20,7 +20,7 @@ The build compiles Architect against the exact `@memoarchitect/tools` and
 separate `memo-meta` sibling workspace when changing all three together.
 
 Architect has its own patch releases. For this version of Architect
-(0.30.3 at the time of writing), use the Tools and Ontology versions pinned
+(0.30.4 at the time of writing), use the Tools and Ontology versions pinned
 in `package.json`. Check those dependencies before upgrading a project.
 
 ## Verify the checkout

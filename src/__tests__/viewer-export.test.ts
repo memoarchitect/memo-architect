@@ -64,7 +64,17 @@ describe.skipIf(!built)('viewer export', () => {
 
         const [first] = await viewer.exportViewer({ out, projects: [good] });
         const a = read(out, first.slug);
-        await viewer.exportViewer({ out, projects: [good] });
+        const moved = join(dir, 'another checkout', 'good');
+        cpSync(good, moved, { recursive: true });
+        await viewer.exportViewer({ out, projects: [moved] });
+        const exported = readFileSync(join(out, 'models', `${first.slug}.js`), 'utf8');
+        expect(exported).toContain('"sourceUri":"model/');
+        expect(exported).toContain('"sourceUri":"@memoarchitect/ontology/');
+        for (const path of [dir, ontology]) {
+            for (const spelling of [path, path.replaceAll('\\', '/')]) {
+                expect(exported.includes(JSON.stringify(spelling).slice(1, -1))).toBe(false);
+            }
+        }
         expect(a.format).toBe('memo-viewer/3');
         // What Architect's canvas draws the views from: the model, and each stored layout by view id.
         expect(Object.keys(a.canvas.model.elements).length).toBeGreaterThan(0);
