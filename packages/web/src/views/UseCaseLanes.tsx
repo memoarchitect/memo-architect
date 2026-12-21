@@ -115,7 +115,7 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
                             return <li key={step.id}><button type="button" className="op-step" style={{ left: left(index), top: top(step) }} aria-pressed={step.id === selected?.id} title={links.title(step)}
                                 onClick={() => props.onStep(step.id === selected?.id ? undefined : step.id)}><span>{links.title(step)}</span>
                                 {also.length > 0 && <small className="op-quiet">with {also.map(item => item.name).join(', ')}</small>}
-                                {systemHelps && links.helped(step.id) && (links.functions(step.id).length ? <small>System helps</small> : <small className="op-warn">System helps, no function</small>)}
+                                {systemHelps && links.helped(step.id) && (links.functions(step.id).length ? <small>System helps</small> : <small className="op-warn">Helped, no function</small>)}
                             </button></li>;
                         })}</ol>
                         {writable && rows.map((row, index) => adding === row.id
