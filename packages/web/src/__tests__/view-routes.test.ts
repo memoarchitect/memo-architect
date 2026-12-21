@@ -9,6 +9,7 @@ import {
     slug,
     staticViewPaths,
     viewToPath,
+    workspaceForRoute,
 } from '../view-routes';
 import type { ActiveView } from '../store/model-store';
 
@@ -224,5 +225,17 @@ describe('custom dashboards', () => {
 
     it('keeps the list distinct from a dashboard', () => {
         expect(pathToView('/dashboards')).toEqual({ type: 'dashboards' });
+    });
+});
+
+describe('workspace in the address', () => {
+    it.each(['/', '/dashboard', '/dashboard/'])('keeps %s model-wide', path => {
+        expect(workspaceForRoute(path, 'SYS-2')).toBeNull();
+    });
+
+    it('keeps the saved workspace on guided and explorer pages', () => {
+        expect(workspaceForRoute('/method', 'SYS-2')).toBe('SYS-2');
+        expect(workspaceForRoute('/explore', 'SYS-2')).toBe('SYS-2');
+        expect(workspaceForRoute('/method', null)).toBeNull();
     });
 });

@@ -75,6 +75,13 @@ const PATH_TO_STATIC_VIEW: Record<string, string> = {
     ...ALIAS_PATHS,
 };
 
+/** Home shows the whole model. A saved workspace belongs to the next scoped page,
+ * and old Home links must not overwrite that preference. */
+export function workspaceForRoute(pathname: string, workspace: string | null): string | null {
+    const path = pathname.replace(/\/+$/, '') || '/';
+    return PATH_TO_STATIC_VIEW[path] === 'dashboard' ? null : workspace;
+}
+
 /** Lower-case and hyphenate a segment so it survives a round trip through a URL. */
 export function slug(value: string): string {
     return value.toLowerCase().replace(/\s+/g, '-');

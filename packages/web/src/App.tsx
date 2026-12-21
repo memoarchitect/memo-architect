@@ -3,7 +3,7 @@ import { useEffect, lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { elementIdOf, savedRef } from './lib/element-refs';
 import { Routes, Route, useParams, useNavigate, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useModelStore } from './store/model-store';
-import { isPermalinkPath, isRouteOwnedPath, pathToView, slug, staticViewPaths, viewToPath } from './view-routes';
+import { isPermalinkPath, isRouteOwnedPath, pathToView, slug, staticViewPaths, viewToPath, workspaceForRoute } from './view-routes';
 import { elementUrl } from './router';
 import { isFeatureEnabled } from './config/feature-flags';
 import { connectWebSocket, loadEmbeddedData } from './store/ws-client';
@@ -724,7 +724,7 @@ function ScopeUrlSync() {
         // have been rewritten by the view sync, which does not carry query parameters it does not own.
         const params = new URLSearchParams(first.current ? location.search : here.search);
         const urlDomain = params.get('domain');
-        const urlWorkspace = params.get('workspace');
+        const urlWorkspace = workspaceForRoute(here.pathname, params.get('workspace'));
         // The navigation type keeps its last value (POP, after a page load) until the next navigation, so
         // Back and Forward lead only when the location itself has just changed.
         const moved = location.key !== lastKey.current;
@@ -748,7 +748,7 @@ function ScopeUrlSync() {
         if (adoptDomain || adoptWorkspace) return;
 
         let changed = false;
-        const workspaceRef = currentWorkspace && savedRef(model, currentWorkspace);
+        const workspaceRef = workspaceForRoute(here.pathname, currentWorkspace && savedRef(model, currentWorkspace));
         for (const [name, value] of [['domain', currentDomain], ['workspace', workspaceRef]] as const) {
             if ((params.get(name) ?? null) === (value ?? null)) continue;
             if (value) params.set(name, value); else params.delete(name);
