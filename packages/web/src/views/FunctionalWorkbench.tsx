@@ -340,7 +340,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
             await save(async () => { const revision = useModelStore.getState().model?.revision; const result = await useModelStore.getState().deleteRelationship(edge.id);
                 if (!result.success) throw new Error(result.error ?? 'The link could not be removed.'); await awaitRevisionAfter(revision); return undefined; });
         })()} onDetails={() => setPresentation('details')} />;
-    const where = (id: string) => map.trail(id) || systemsFor(id).join(', ');
+    const where = (id: string) => map.trail(id) || (map.areaOf(id) ? '' : systemsFor(id).join(', '));
     const shownFlow = flowMode && selectedId ? flows.find(flow => flow.id === selectedId) : undefined;
     const rowOfFlow = shownFlow && supported.groups.find(group => group.cases.some(item => supported.supports.get(shownFlow.id)?.includes(item.useCase)));
     const siblings = rowOfFlow ? flows.filter(flow => rowOfFlow.cases.some(item => supported.supports.get(flow.id)?.includes(item.useCase))) : flows.filter(flow => !supported.supports.has(flow.id));

@@ -48,6 +48,7 @@ export function FunctionalFlowsHome({ model, flows, functions, where, supports, 
     const loose = kept.filter(flow => !placed.has(flow.id));
     if (loose.length) rows.push({ id: 'no-use-case', title: rows.length ? 'For no use case yet' : 'Flows', index: groups.length, flows: loose });
     const without = groups.flatMap((group, index) => group.cases.filter(item => item.steps && !flows.some(flow => supports.get(flow.id)?.includes(item.useCase))).map(item => ({ ...item, index })))
+        .filter((item, index, all) => all.findIndex(other => other.useCase.id === item.useCase.id) === index)
         .filter(item => !words || item.useCase.name.toLowerCase().includes(words));
     const shelf = (id: string) => ({ open: !folded.has(id), onToggle: () => setFolded(previous => { const next = new Set(previous); if (!next.delete(id)) next.add(id); return next; }) });
     return <div className="el-page op-page fm-page">
@@ -138,7 +139,7 @@ export function FunctionalFlowPage({ model, flow, functions, where, supports, to
         <section className="fm-flow" aria-label="Functions in order">
             {steps.map((item, index) => <div key={item.step.id} className="fm-flow-part">
                 <button type="button" className={`fm-station ui-tone-${toneOf(item.functionId ? toneFor(item.functionId) : 0)}`} aria-label={nameOf(index)} aria-pressed={at === index} onClick={() => { setAt(at === index ? undefined : index); setNewItem(undefined); }}>
-                    <i aria-hidden="true" /><span>{nameOf(index)}</span>{item.functionId && <small>{where(item.functionId)}</small>}</button>
+                    <i aria-hidden="true" /><span>{nameOf(index)}</span>{item.functionId && where(item.functionId) && <small>{where(item.functionId)}</small>}</button>
                 {index < steps.length - 1 && <div className="fm-arrow">{passed(index) ?? '\u00a0'}<svg viewBox="0 0 100 10" width="112" aria-hidden="true"><path d="M2 5H92M86 1l8 4-8 4" stroke="#64748b" strokeWidth="1.8" fill="none" /></svg></div>}
             </div>)}
             {editable && <div className="fm-next"><FunctionPicker label="Next function" functions={functions} where={where} onPick={functionId => { setAt(undefined); onSave([...inputs(), { functionId }]); }} /></div>}
