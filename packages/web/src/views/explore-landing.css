@@ -20,13 +20,25 @@
 .el-media:hover .el-media-change, .el-media-change:focus-visible { opacity: 1; }
 .el-page h1 { font-size: clamp(34px, 3.6vw, 64px); font-weight: 750; line-height: 1.08; letter-spacing: -.043em; text-wrap: balance; margin: 0; overflow-wrap: anywhere; }
 .el-copy p { font-size: clamp(16px, 1.32vw, 22px); line-height: 1.55; margin: 22px 0 30px; color: #334155; max-width: 52ch; }
-.el-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 26px; }
-.el-actions button { border: none; font-size: 16px; font-weight: 600; line-height: 1.25; cursor: pointer; }
-.el-primary { background: var(--el-action); color: white; border-radius: 10px; padding: 14px 34px; }
-.el-primary:hover { filter: brightness(.9); }
-.el-link { color: var(--el-action); background: none; padding: 10px 0; }
+.el-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.el-actions-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #64748b; }
+.el-actions-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.el-action-btn {
+    border: 1.5px solid #cbd5e1; background: #ffffff; color: #0f172a;
+    border-radius: 10px; padding: 11px 22px; font-size: 15px; font-weight: 600; line-height: 1.25;
+    cursor: pointer; white-space: nowrap; transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+.el-action-btn:hover { border-color: var(--el-action); color: var(--el-action); background: #f4f8ff; }
+.el-action-btn--primary { background: var(--el-action); border-color: var(--el-action); color: #ffffff; }
+.el-action-btn--primary:hover { background: #0542ad; border-color: #0542ad; color: #ffffff; }
+.el-link { color: var(--el-action); background: none; border: none; padding: 10px 0; font-size: 15px; font-weight: 600; cursor: pointer; }
 .el-link span { margin-left: 5px; }
 .el-link:hover { text-decoration: underline; }
+.el-section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 22px 0 12px; }
+.el-section-head h2 { margin: 0; }
+.el-section-sub { margin: 4px 0 0; font-size: 14px; color: #526478; }
+.el-clinical-cover { background-color: #f4fbfa; border: 1px solid #d5ebe7; }
+.el-card-meta { display: block; font-size: 12.5px; color: #526478; margin-top: 3px; }
 .el-page h2 { font-size: 24px; font-weight: 700; letter-spacing: -.035em; margin: 16px 0 12px; }
 .el-page .ui-rail-track { gap: 18px; }
 .el-page .ui-rail-arrow { opacity: 1; }

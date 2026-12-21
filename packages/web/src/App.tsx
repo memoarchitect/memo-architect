@@ -9,6 +9,7 @@ import { isFeatureEnabled } from './config/feature-flags';
 import { connectWebSocket, loadEmbeddedData } from './store/ws-client';
 import { UnifiedTopBar } from './components/UnifiedTopBar';
 import { SymmetricExplorePage } from './views/SymmetricExplorePage';
+import { ClinicalExplorerPage } from './views/ClinicalHome';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { UnifiedPropertiesPanel } from './components/UnifiedPropertiesPanel';
 import { BulkEditPanel } from './components/BulkEditPanel';
@@ -125,6 +126,8 @@ export function UnifiedCanvas() {
                 return <ElementDetailView />;
             case 'dashboard':
                 return <Dashboard />;
+            case 'clinical':
+                return <ClinicalExplorerPage />;
             case 'explore':
                 return <SymmetricExplorePage nodeId={activeView.nodeId} />;
             case 'dashboards':
@@ -362,7 +365,7 @@ export function App() {
     const [problemsOpen, setProblemsOpen] = useState(false);
     const booksBrowser = useBrowserMode(s => s.books);
 
-    const isArchitectureHome = (activeView.type === 'explore' || activeView.type === 'dashboard')
+    const isArchitectureHome = (activeView.type === 'explore' || activeView.type === 'dashboard' || activeView.type === 'clinical')
         && !isCatalogRoute
         && location.pathname !== '/viewpoints';
 
@@ -485,6 +488,7 @@ export function App() {
 
     const isPureExplorePage = (
         activeView.type === 'dashboard'
+        || activeView.type === 'clinical'
         || activeView.type === 'explore'
     ) && !isCatalogRoute && location.pathname !== '/viewpoints';
 
@@ -914,7 +918,7 @@ function UrlNavigationSync() {
         // Explorer and guided pages navigate directly. The browser can already
         // be at the destination while React Router still reports the origin.
         // Pushing the same destination twice makes the first Back appear inert.
-        if ((activeView.type === 'pathway' || activeView.type === 'explore') && url) {
+        if ((activeView.type === 'pathway' || activeView.type === 'explore' || activeView.type === 'clinical') && url) {
             const address = routerAddress();
             const current = pathToView(address.pathname, address.search);
             if (current?.type === activeView.type && viewToPath(current) === url

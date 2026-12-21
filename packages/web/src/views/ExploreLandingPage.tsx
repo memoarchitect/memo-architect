@@ -9,6 +9,7 @@ import { exploreDirectChildren, exploreGroupedSystems, exploreNodeInfo, exploreR
 import { loadSavedImage, resolveElementImageUrl, saveImage, useProjectAssets } from '../lib/explore-images';
 import { overviewContent } from '../lib/overview-content';
 import { SystemArtwork } from './SystemArtwork';
+import { clinicalProcedures } from '../lib/clinical-procedures';
 import './explore-landing.css';
 
 export function ExploreLandingPage({ children }: { children?: ReactNode }) {
@@ -38,6 +39,21 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
         return { heading: 'Systems', items: internalGroups.flatMap(group => group.systems) };
     }, [model, rootInfo]);
     const assets = useProjectAssets();
+    const clinical = useMemo(() => model && clinicalProcedures(model), [model]);
+    const hasClinical = !!clinical && (clinical.goals.length > 0 || clinical.allWorkflows.length > 0);
+    const clinicalPreview = useMemo(() => {
+        if (!clinical || !hasClinical) return null;
+        const roots = clinical.families.length ? clinical.families : clinical.roots;
+        const root = roots[0];
+        const groups = root && clinical.children(root.id).length ? clinical.children(root.id) : roots;
+        return {
+            title: root && groups !== roots ? root.name : 'Clinical procedures',
+            items: groups.length ? groups : clinical.workflows,
+            isGroup: groups.length > 0,
+        };
+    }, [clinical, hasClinical]);
+    const clinicalPictures = useMemo(() => new Map(assets.filter(a => a.folder === 'clinical')
+        .map(a => [a.name.replace(/\.[^.]+$/, ''), a.url])), [assets]);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [assetQuery, setAssetQuery] = useState('');
     const [failedImage, setFailedImage] = useState<string | null>(null);
@@ -78,6 +94,16 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
         navigate(`/explore?node=${encodeURIComponent(nodeId)}`);
     }
 
+    function openClinical(query?: { group?: string; workflow?: string }) {
+        setActiveMode('diagram');
+        setActiveView({ type: 'clinical' });
+        const params = new URLSearchParams();
+        if (query?.group) params.set('group', query.group);
+        if (query?.workflow) params.set('workflow', query.workflow);
+        const search = params.toString();
+        navigate(search ? `/clinical?${search}` : '/clinical');
+    }
+
     return (
         <>
         <WorkbenchToolbar />
@@ -96,9 +122,15 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                         <div className="el-copy">
                             <h1>{rootInfo.name}</h1>
                             <p>{overviewContent(rootInfo.element, rootInfo.summary).summary || rootInfo.summary}</p>
-                            <div className="el-actions">
-                                <button type="button" className="el-primary" onClick={() => explore(rootInfo.id)}>Explore</button>
-                                <button type="button" className="el-link" onClick={openBooks}>Explore books <span aria-hidden="true">→</span></button>
+                            <div className="el-actions" role="group" aria-label="Explore">
+                                <span className="el-actions-label">Explore</span>
+                                <div className="el-actions-row">
+                                    {hasClinical && (
+                                        <button type="button" className="el-action-btn" onClick={() => openClinical()}>Clinical</button>
+                                    )}
+                                    <button type="button" className="el-action-btn el-action-btn--primary" onClick={() => explore(rootInfo.id)}>System</button>
+                                    <button type="button" className="el-action-btn" onClick={openBooks}>Books</button>
+                                </div>
                             </div>
                         </div>
                     </section>
@@ -117,6 +149,43 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                                             {image ? <img src={image} alt="" loading="lazy" /> : <SystemArtwork compact variant={index} />}
                                         </span>
                                         <strong>{item.name}</strong>
+                                    </button>
+                                );
+                            })}
+                        </Rail>
+                    </section>
+                )}
+                {clinicalPreview && clinicalPreview.items.length > 0 && (
+                    <section className="el-clinical-section" aria-label="Clinical procedures">
+                        <div className="el-section-head">
+                            <div>
+                                <h2>{clinicalPreview.title}</h2>
+                                <p className="el-section-sub">
+                                    System-independent clinical layer · {clinical!.goals.length} clinical {clinical!.goals.length === 1 ? 'goal' : 'goals'} · {clinical!.allWorkflows.length} {clinical!.allWorkflows.length === 1 ? 'workflow' : 'workflows'}
+                                </p>
+                            </div>
+                            <button type="button" className="el-link" onClick={() => openClinical()}>
+                                Explore clinical <span aria-hidden="true">→</span>
+                            </button>
+                        </div>
+                        <Rail label="Clinical procedures" per={4.25}>
+                            {clinicalPreview.items.map((item, index) => {
+                                const pic = clinicalPictures.get(item.attributes.providedId ?? '')
+                                    ?? clinicalPictures.get(item.shortId ?? '')
+                                    ?? resolveElementImageUrl(model, item.id);
+                                const subCount = clinicalPreview.isGroup ? clinical!.children(item.id).length : 0;
+                                return (
+                                    <button
+                                        type="button"
+                                        className="el-system el-clinical-card"
+                                        key={item.id}
+                                        onClick={() => openClinical(clinicalPreview.isGroup ? { group: item.id } : { workflow: item.id })}
+                                    >
+                                        <span className={`el-cover el-clinical-cover ui-tone-${toneOf(index)}`}>
+                                            {pic ? <img src={pic} alt="" loading="lazy" /> : <SystemArtwork compact variant={index + 2} />}
+                                        </span>
+                                        <strong>{item.name}</strong>
+                                        {subCount > 0 && <span className="el-card-meta">{subCount} {subCount === 1 ? 'indication' : 'indications'}</span>}
                                     </button>
                                 );
                             })}

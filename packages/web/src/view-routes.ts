@@ -25,6 +25,7 @@ import type { ActiveView } from './store/model-store';
  */
 const STATIC_VIEW_PATHS: Record<string, string> = {
     dashboard: '/',
+    clinical: '/clinical',
     explore: '/explore',
     dsm: '/dsm',
     ontology: '/ontology',
@@ -75,11 +76,12 @@ const PATH_TO_STATIC_VIEW: Record<string, string> = {
     ...ALIAS_PATHS,
 };
 
-/** Home shows the whole model. A saved workspace belongs to the next scoped page,
- * and old Home links must not overwrite that preference. */
+/** Home and Clinical show the whole model. A saved workspace belongs to the next scoped page,
+ * and old Home/Clinical links must not overwrite that preference. */
 export function workspaceForRoute(pathname: string, workspace: string | null): string | null {
     const path = pathname.replace(/\/+$/, '') || '/';
-    return PATH_TO_STATIC_VIEW[path] === 'dashboard' ? null : workspace;
+    const view = PATH_TO_STATIC_VIEW[path];
+    return view === 'dashboard' || view === 'clinical' ? null : workspace;
 }
 
 /** Lower-case and hyphenate a segment so it survives a round trip through a URL. */

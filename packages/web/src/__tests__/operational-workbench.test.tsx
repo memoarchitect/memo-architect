@@ -208,6 +208,17 @@ describe('guided operational work', () => {
         expect(group.querySelectorAll('.pathway-icon-tile')).toHaveLength(1);
     });
 
+    it('offers an existing clinical workflow once and excludes unrelated system work', async () => {
+        const data = useModelStore.getState().model!;
+        data.elements.otherClinical = element('otherClinical', 'ClinicalWorkflow', 'Shared review') as unknown as MemoModelDTO['elements'][string];
+        await render();
+        await click('Clinical');
+        await click('Assess condition');
+        await click('Reuse workflow');
+        const picker = container.querySelector<HTMLSelectElement>('[aria-label="Connect existing work"]')!;
+        expect([...picker.options].map(option => option.value)).toEqual(['', 'otherClinical']);
+    });
+
     it('sorts use cases and workflows that have children first and can show only those', async () => {
         const data = useModelStore.getState().model!;
         data.elements.idle = element('idle', 'OperationalUseCase', 'Idle goal') as unknown as MemoModelDTO['elements'][string];

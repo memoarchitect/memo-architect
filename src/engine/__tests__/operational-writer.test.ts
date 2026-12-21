@@ -42,6 +42,12 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             const clinicalWorkflow = await write({ operation: 'workflow', level: 'clinical', useCaseId: clinical }, 'Assessment work');
             const clinicalScenario = await write({ operation: 'scenario', level: 'clinical', workflowId: clinicalWorkflow }, 'Normal assessment');
             const clinicalStep = await write({ operation: 'step', level: 'clinical', scenarioId: clinicalScenario }, 'Observe condition');
+            const secondGoal = await write({ operation: 'use-case', level: 'clinical', subjectId: 'operational_authoring::careTeam' }, 'Review assessment');
+            await write({ operation: 'link-workflow', level: 'clinical', workflowId: clinicalWorkflow, useCaseId: secondGoal });
+            expect(current.relationships.filter(e => e.type === 'realizesUseCase' && e.sourceId === clinicalWorkflow)
+                .map(e => e.targetId).sort()).toEqual([clinical, secondGoal].sort());
+            expect(Object.values(current.elements).filter(e => e.kind === 'ClinicalWorkflow').map(e => e.id)).toEqual([clinicalWorkflow]);
+            expect(functionalFlowSteps(current, clinicalScenario).steps.map(s => s.step.id)).toEqual([clinicalStep]);
             const systemCase = await write({ operation: 'use-case', level: 'operational', subjectId: workspace }, 'Monitor condition');
             const workflow = await write({ operation: 'workflow', level: 'operational', useCaseId: systemCase }, 'Monitoring work');
             const scenario = await write({ operation: 'scenario', level: 'operational', workflowId: workflow, fields: { preCondition: 'Ready to monitor', postCondition: 'Condition recorded' } }, 'Normal monitoring');
