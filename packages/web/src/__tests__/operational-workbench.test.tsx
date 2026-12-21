@@ -103,9 +103,61 @@ describe('guided operational work', () => {
         }
     });
 
+    it('opens on the people and a row of use cases, and narrows both by a search', async () => {
+        const data = useModelStore.getState().model!;
+        data.registries!.kinds.push({ name: 'OperationalCapability' } as never);
+        data.elements.watch = element('watch', 'OperationalCapability', 'Keep watch') as never;
+        data.relationships.push(edge('watchEnables', 'enablesUseCase', 'watch', 'system'));
+        data.workspaceMembership!.membership.foreign = ['host'];
+        await render();
+        await click('Operational');
+        const cards = (row: string) => [...container.querySelectorAll(`section[aria-label="${row}"] .op-card strong`)].map(node => node.textContent);
+        expect(cards('People and equipment')).toEqual(['Care team']);
+        // The case it includes stands in the same row.
+        expect(cards('Keep watch')).toEqual(['Monitor condition', 'External goal']);
+        const search = container.querySelector<HTMLInputElement>('[aria-label="Find a use case, person or capability"]')!;
+        act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'external'); search.dispatchEvent(new Event('input', { bubbles: true })); }); await settle();
+        expect(cards('Keep watch')).toEqual(['External goal']);
+    });
+
+    it('shows a path with a row per person, and gives a step to someone else', async () => {
+        const data = useModelStore.getState().model!;
+        data.elements.nurse = { ...element('nurse', 'User', 'Nurse'), construct: 'part' } as never;
+        if (!data.registries!.kinds.some(kind => kind.name === 'User')) data.registries!.kinds.push({ name: 'User' } as never);
+        data.relationships.push(edge('nurseTakesPart', 'participatesIn', 'nurse', 'system'));
+        data.relationships = data.relationships.filter(item => !(item.type === 'performs' && item.targetId === 'report'));
+        await render();
+        await click('Operational');
+        act(() => [...container.querySelectorAll<HTMLButtonElement>('.op-card')].find(card => card.textContent?.includes('Monitor condition'))!.click()); await settle();
+        const lanes = container.querySelector('[aria-label="Monitoring path, one row per person"]')!;
+        const rows = [...lanes.querySelectorAll('.op-who')].map(node => node.textContent);
+        expect(rows).toContain('Nurse');
+        expect(rows.at(-1)).toBe('Nobody yet');
+        // The system being designed helps with steps; it is never one of the people.
+        expect(rows).not.toContain('Host');
+        act(() => lanes.querySelector<HTMLButtonElement>('.op-step[title="Report signal"]')!.click()); await settle();
+        const who = container.querySelector<HTMLSelectElement>('[aria-label="Who does it"]')!;
+        vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: false, error: 'Refused' } as never);
+        act(() => { who.value = 'nurse'; who.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
+        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'performer', sourceId: 'report', performerId: 'nurse' } });
+        expect(container.querySelector('[role="status"]')?.textContent).toBe('Refused');
+    });
+
+    it('sends a path that branches to its diagram instead of drawing it as one line', async () => {
+        const data = useModelStore.getState().model!;
+        data.elements.choice = element('choice', 'DecisionNode', 'choice', 'systemPath') as never;
+        await render();
+        await click('Operational');
+        act(() => [...container.querySelectorAll<HTMLButtonElement>('.op-card')].find(card => card.textContent?.includes('Monitor condition'))!.click()); await settle();
+        expect(container.querySelector('.op-lanes')).toBeNull();
+        await click('Open the diagram');
+        expect(container.querySelector('[aria-label="Scenario page"]')).not.toBeNull();
+    });
+
     it('groups an included use case with its parent in the catalog list and grid', async () => {
         await render();
         await click('Operational');
+        await click('Catalog');
         const list = container.querySelector('[aria-label="Use case catalog"] table')!;
         expect([...list.querySelectorAll('tbody tr th .pathway-operational-case-link')].map(button => button.textContent)).toEqual([
             'Monitor condition', 'External goal',
@@ -145,6 +197,7 @@ describe('guided operational work', () => {
         data.elements = { idle: data.elements.idle, spare: data.elements.spare, ...data.elements };
         await render();
         await click('Operational');
+        await click('Catalog');
         const names = () => [...container.querySelectorAll('[aria-label="Use case catalog"] tbody tr th .pathway-operational-case-link')].map(button => button.textContent);
         expect(names()).toEqual(['Monitor condition', 'External goal', 'Idle goal']);
         await click('With workflows');
@@ -166,6 +219,7 @@ describe('guided operational work', () => {
         vi.mocked(confirmDialog).mockResolvedValue(true);
         await render();
         await click('Operational');
+        await click('Catalog');
         expect(buttons('Open →')).toHaveLength(2);
         act(() => container.querySelector<HTMLButtonElement>('[aria-label="Open Monitor condition"]')!.click()); await settle();
         const profile = () => container.querySelector('[aria-label="Use case profile"]')!;
@@ -205,6 +259,7 @@ describe('guided operational work', () => {
         useModelStore.setState({ model: { ...data, relationships: data.relationships.filter(edge => edge.id !== 'flowRealization') } });
         await render();
         await click('Operational');
+        await click('Catalog');
         await click('Review functional coverage');
         const table = () => container.querySelector('[aria-label="System activity function coverage"]')!;
         expect(table().textContent).toContain('Report signal');
@@ -230,6 +285,7 @@ describe('guided operational work', () => {
             workspaceMembership: { ...data.workspaceMembership!, membership: { ...data.workspaceMembership!.membership, loose: ['host'] } } } });
         await render();
         await click('Operational');
+        await click('Catalog');
         await click('Review functional coverage');
         const row = [...container.querySelectorAll('[aria-label="System activity function coverage"] tr')].find(candidate => candidate.textContent?.includes('Loose activity'))!;
         expect(row.textContent).toContain('Not placed in a clinical or operational workflow');
@@ -241,6 +297,7 @@ describe('guided operational work', () => {
         useModelStore.setState({ model: { ...data, relationships: data.relationships.filter(edge => edge.id !== 'functionPerformance') } });
         await render();
         await click('Operational');
+        await click('Catalog');
         await click('Review functional coverage');
         const linked = container.querySelector('[aria-label="Link coverage"] input[type="checkbox"]') as HTMLInputElement;
         act(() => linked.click()); await settle();
@@ -252,6 +309,7 @@ describe('guided operational work', () => {
     it('opens a use case diagram from the system catalog before selecting a goal', async () => {
         await render();
         await click('Operational');
+        await click('Catalog');
         await click('Use case diagram');
         expect(container.querySelector('[aria-label="Use case diagram"]')).not.toBeNull();
         const members = container.querySelector('[data-testid="operative-flow-canvas"]')?.textContent?.split(',');
@@ -274,7 +332,7 @@ describe('guided operational work', () => {
         expect(container.querySelector('[aria-label="Boundary overview"]')?.textContent).toContain('Outpatient clinic');
         expect(container.querySelector('[aria-label="Related operational work"]')?.textContent).not.toContain('External goal');
         await click('Monitor condition');
-        expect(container.querySelector('[aria-label="Use case profile"] h2')?.textContent).toBe('Monitor condition');
+        expect(container.querySelector('[aria-label="Use case profile"] h1')?.textContent).toBe('Monitor condition');
         const overview = container.querySelector('[aria-label="Use case workflow map"]')!;
         expect(overview.textContent).toContain('Monitoring work');
         expect(container.querySelector('[aria-label="Operational element types"]')).toBeNull();

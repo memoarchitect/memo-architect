@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeOperationalWork } from '../server/operational-writer.js';
+import { removeRelationship } from '../server/relationship-writer.js';
 import {
     modelToDTO, operationalLevels, computeWorkspaceMembership, workspaceMembershipToDTO, loadProjectModel,
     operationalWorkLevel, type OperationalWriteContext, functionalFlowSteps,
@@ -72,6 +73,14 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             await write({ operation: 'perform-function', level: 'operational', sourceId: step, targetId: 'operational_authoring::rootFunction::monitor' });
             await write({ operation: 'realize-flow', level: 'operational', sourceId: step, targetId: 'operational_authoring::rootFunction::monitorFlow' });
             await write({ operation: 'performer', level: 'operational', sourceId: step, performerId: 'operational_authoring::controller', relatedSourceHashes: { [file]: layoutBlindRevision(readFileSync(join(root, file), 'utf8')) } });
+            // Two performers in one file perform the step in the same words; taking one away leaves the other.
+            await write({ operation: 'performer', level: 'operational', sourceId: step, performerId: 'operational_authoring::careTeam', relatedSourceHashes: { [file]: layoutBlindRevision(readFileSync(join(root, file), 'utf8')) } });
+            const performedBy = () => current.relationships.filter(edge => edge.type === 'performs' && edge.targetId === step);
+            expect(performedBy()).toHaveLength(2);
+            const removed = await removeRelationship(performedBy().find(edge => edge.sourceId === 'operational_authoring::careTeam')! as never, { projectRoot: root, outlines, irIndex: undefined as never });
+            expect(removed.success, removed.error).toBe(true);
+            current = dto(await loadProjectModel({ projectRoot: root, config: config(), cache: false }));
+            expect(performedBy().map(edge => edge.sourceId)).toEqual(['operational_authoring::controller']);
             const childCase = await write({ operation: 'use-case', level: 'operational', useCaseId: systemCase, subjectId: 'operational_authoring::DisplaySystem' }, 'Review status');
             // Every element these writes name is in the file's own package, so each is named without it: the subject,
             // the include, the perform, the performer, the refinements and the workflow link (the edges below show each

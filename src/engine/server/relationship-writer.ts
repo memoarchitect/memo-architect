@@ -910,12 +910,14 @@ function memberIndent(source: string, pkg: OutlineNode, closingBrace: number): s
  * endpoint elements are left completely untouched.
  */
 export async function removeRelationship(
-    relationship: Pick<MemoRelationship, 'id' | 'shortName' | 'file' | 'named' | 'sourceRange'>,
+    relationship: Pick<MemoRelationship, 'id' | 'shortName' | 'file' | 'named' | 'sourceRange'> & Partial<Pick<MemoRelationship, 'type' | 'sourceId' | 'targetId'>>,
     options: RelationshipWriterOptions,
 ): Promise<RelationshipRemoveResult> {
     // An anonymous statement (`satisfy r by x;`) is addressed by the range the compile recorded for it,
-    // as `updateRelationship` already does; one with neither a name nor a range cannot be.
-    if (!relationship.named && !relationship.sourceRange) {
+    // as `updateRelationship` already does. A `perform x;` has neither, and is found in its performer's body.
+    // Anything else with neither a name nor a range cannot be addressed.
+    const performs = !relationship.named && !relationship.sourceRange && relationship.type === 'performs';
+    if (!relationship.named && !relationship.sourceRange && !performs) {
         return {
             success: false,
             error: `Relationship "${relationship.id}" is an anonymous connection and cannot be addressed for deletion. ` +
@@ -943,6 +945,7 @@ export async function removeRelationship(
 
     const located = relationship.named
         ? findConnectionUsage(outline, declaredNameOf(relationship))
+        : performs ? locatePerform(outline, relationship.sourceId, relationship.targetId)
         : locateRelationship(outline, relationship);
     if (typeof located === 'string') return { success: false, error: located };
     const usage = located;
@@ -984,6 +987,8 @@ export async function removeRelationship(
     }
     const stillThere = checked !== undefined && (relationship.named
         ? findConnectionUsage(checked, declaredNameOf(relationship)) !== undefined
+        // Another performer in the file may perform the same step in the same words.
+        : performs ? typeof locatePerform(checked, relationship.sourceId, relationship.targetId) !== 'string'
         : containsDeclaration(checked, removedDeclaration));
     if (stillThere) {
         return { success: false, error: 'The relationship was still present after removal; the file was left unchanged' };
@@ -1067,6 +1072,21 @@ function locateRelationship(
         (node.start === range.offset && node.end - node.start === range.length)
         || (bytes(node.start) === range.offset && bytes(node.end) - bytes(node.start) === range.length));
     return matches.length === 1 ? matches[0] : 'The relationship source range is stale';
+}
+
+/**
+ * The `perform x;` line by which `performer` performs `performed`: the one member of the performer's own body that
+ * only refers to it. The name may be written in full or as short as the imports allow, so it is compared from its end.
+ */
+function locatePerform(outline: SourceOutline, performer: string | undefined, performed: string | undefined): OutlineNode | string {
+    const owner = [...outlineNodes(outline)].find(node => node.key === performer);
+    const target = performed?.split('::') ?? [];
+    const matches = (owner ? bodyMembers(owner) : []).filter(member => {
+        const written = /^\s*perform\s+([^\s{;]+)\s*;\s*$/.exec(outline.text.slice(member.start, member.end))?.[1]?.split(/::|\./);
+        return !!written && written.length <= target.length && written.every((name, index) => name === target[target.length - written.length + index]);
+    });
+    return matches.length === 1 ? matches[0]
+        : `${matches.length ? 'More than one line' : 'No line'} in ${shortNameOf(performer ?? '')} states that it performs ${shortNameOf(performed ?? '')} alone; change it in the source.`;
 }
 
 /** The file's outline after compiling the text, or why the compiler refused it. */

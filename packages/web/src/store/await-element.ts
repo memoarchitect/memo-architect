@@ -51,3 +51,16 @@ export async function awaitModelAfter(previous = useModelStore.getState().model)
     }
     throw new Error('The write was made, but the rebuilt model did not arrive.');
 }
+
+/**
+ * Wait for the rebuilt model after a write that also changed the model on screen at once, such as a removed link: the
+ * model object is already another one, so the source revision says when the server's has arrived.
+ */
+export async function awaitRevisionAfter(revision: string | number | undefined): Promise<void> {
+    const deadline = Date.now() + MODEL_ARRIVAL_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+        if (useModelStore.getState().model?.revision !== revision) return;
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error('The write was made, but the rebuilt model did not arrive.');
+}

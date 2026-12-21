@@ -38,3 +38,18 @@ export async function renameElement(elementId: string, label: string): Promise<{
         return { error: error instanceof Error ? error.message : String(error) };
     }
 }
+
+/** Change what a reader sees an element called, and keep its declared name, so nothing that refers to it is rewritten. */
+export async function relabelElement(elementId: string, label: string): Promise<{ error?: string }> {
+    const before = useModelStore.getState().model;
+    const element = before?.elements[elementId];
+    if (!before || !element) return { error: 'The element is no longer in the model.' };
+    try {
+        const result = await sendElementUpdate({ ...element, name: label, attributes: { ...element.attributes, label } });
+        if (!result.success) return { error: result.error ?? 'The name could not be written.' };
+        await awaitModelAfter(before);
+        return {};
+    } catch (error) {
+        return { error: error instanceof Error ? error.message : String(error) };
+    }
+}

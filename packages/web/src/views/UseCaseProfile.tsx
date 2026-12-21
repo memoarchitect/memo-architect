@@ -3,7 +3,11 @@ import { operationalConforms, operationalWorkLevel, type MemoModelDTO, type Oper
 import { ControlIcon } from '../components/TraceControls';
 import { COLOR } from '../styles/tokens';
 import { ElementChip } from '../components/ElementChip';
+import { Shelf } from '../components/ui/Shelf';
+import { UseCaseArtwork } from './OperationalArtwork';
+import './explore-landing.css';
 import './pathway-workbench.css';
+import './operational-pages.css';
 
 type Element = MemoModelDTO['elements'][string];
 
@@ -23,6 +27,10 @@ export interface UseCaseProfileProps {
     levelName: (level?: OperationalWorkLevel) => string;
     writable: boolean;
     busy: boolean;
+    /** How it is done: its paths, a row per person. */
+    lanes: ReactNode;
+    /** The use cases beside it, and what supports it. */
+    around?: ReactNode;
     /** The workflows that accomplish the goal, with their scenarios. */
     workflows: ReactNode;
     onSaveFields: (fields: Record<string, string>) => Promise<string | undefined>;
@@ -38,10 +46,11 @@ export interface UseCaseProfileProps {
     onContext?: (id: string) => void;
 }
 
-export function UseCaseProfile({ model, useCase, levelName, writable, busy, workflows, onSaveFields, onAddActor, onInclude, onNewIncluded, onRemove, onOpenCase, onLinkOther, onOpenWork, onDiagram, onProperties, onContext }: UseCaseProfileProps) {
+export function UseCaseProfile({ model, useCase, levelName, writable, busy, lanes, around, workflows, onSaveFields, onAddActor, onInclude, onNewIncluded, onRemove, onOpenCase, onLinkOther, onOpenWork, onDiagram, onProperties, onContext }: UseCaseProfileProps) {
     const level = operationalWorkLevel(model, useCase.id);
     const otherLevel: OperationalWorkLevel | undefined = level === 'clinical' ? 'operational' : level === 'operational' ? 'clinical' : undefined;
     const [editing, setEditing] = useState(false);
+    const [detailsOpen, setDetailsOpen] = useState(false);
     const [draft, setDraft] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -71,14 +80,16 @@ export function UseCaseProfile({ model, useCase, levelName, writable, busy, work
             onRemove={remove?.(item)} removeDisabled={!writable || busy} /></li>)}</ul> : <p style={muted}>{empty}</p>;
 
     return <section aria-label="Use case profile" className="pathway-profile">
-        <header className="pathway-operational-hero">
-            <span className="pathway-icon" aria-hidden="true">{ControlIcon.goal}</span>
-            <div><h2>{useCase.name}</h2><p>{useCase.attributes.goalStatement || useCase.doc}</p>
-                {useCase.attributes.successOutcome && <p><strong>Observable result</strong> · {useCase.attributes.successOutcome}</p>}</div>
-            <button type="button" className="pathway-button" aria-expanded={editing} disabled={!writable} onClick={() => setEditing(open => !open)}>{ControlIcon.edit} Edit…</button>
-            <button type="button" className="pathway-button" onClick={onDiagram}>Use case diagram</button>
-            <button type="button" className="pathway-button" onClick={onProperties}>Properties</button>
+        <div className="el-page op-page">
+        <header className="op-hero">
+            <div><h1>{useCase.name}</h1><p>{useCase.attributes.goalStatement || useCase.doc}</p></div>
+            <span className="op-hero-art ui-tone-0"><UseCaseArtwork variant={3} people={2} /></span>
         </header>
+        <div className="op-tools">
+            <button type="button" className="op-link" aria-expanded={editing} disabled={!writable} onClick={() => setEditing(open => !open)}>Edit…</button>
+            <button type="button" className="op-link" onClick={onDiagram}>Use case diagram</button>
+            <button type="button" className="op-link" onClick={onProperties}>Properties</button>
+        </div>
         {editing && <form aria-label="Edit the use case" className="pathway-operational-panel pathway-profile-edit" onSubmit={event => { event.preventDefault(); void save(); }}>
             {[...FIELDS, ['doc', 'Description'] as const].map(([key, text]) => <label key={key}>{text}
                 <textarea rows={key === 'doc' ? 3 : 2} style={field} value={draft[key] ?? stored(key)} onChange={event => setDraft(previous => ({ ...previous, [key]: event.target.value }))} /></label>)}
@@ -88,11 +99,14 @@ export function UseCaseProfile({ model, useCase, levelName, writable, busy, work
                 <button type="button" className="pathway-button" disabled={saving} onClick={() => { setDraft({}); setEditing(false); }}>Cancel</button>
             </div>
         </form>}
-        {!editing && <dl className="pathway-operational-facts">
-            {FIELDS.filter(([key]) => key !== 'goalStatement' && key !== 'successOutcome' && useCase.attributes[key]).map(([key, text]) =>
+        {lanes}
+        {around}
+        <Shelf title="Details and links" open={detailsOpen} onToggle={() => setDetailsOpen(open => !open)}>
+        <dl className="pathway-operational-facts">
+            {FIELDS.filter(([key]) => key !== 'goalStatement' && useCase.attributes[key]).map(([key, text]) =>
                 <div key={key}><dt>{text}</dt><dd>{useCase.attributes[key]}</dd></div>)}
             {useCase.doc && useCase.doc !== useCase.attributes.goalStatement && <div><dt>Description</dt><dd>{useCase.doc}</dd></div>}
-        </dl>}
+        </dl>
         <div className="pathway-profile-grid">
             <section aria-label="Actors" className="pathway-operational-panel pathway-profile-card">
                 <header><h3>{ControlIcon.person} Actors</h3><button type="button" className="pathway-button" disabled={!writable || busy} onClick={onAddActor}>{ControlIcon.plus} Actor</button></header>
@@ -118,5 +132,7 @@ export function UseCaseProfile({ model, useCase, levelName, writable, busy, work
             </section>
         </div>
         {workflows}
+        </Shelf>
+        </div>
     </section>;
 }

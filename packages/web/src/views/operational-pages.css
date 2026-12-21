@@ -1,0 +1,92 @@
+/* The Operational page and a use case's page (OperationalHome.tsx, UseCaseLanes.tsx), in Home's style. */
+
+.op-ground { background: var(--color-surface); }
+.op-page { --op-who: 168px; overflow: visible; background: none; }
+.op-hero { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 5%; align-items: center; margin-bottom: 14px; }
+.op-hero p { font-size: 18px; line-height: 1.5; max-width: 58ch; margin: 14px 0 0; color: var(--color-text-secondary); }
+.op-hero-art { background: none; }
+.op-hero-art svg { display: block; width: 100%; max-height: 170px; }
+
+.op-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 20px; }
+.op-tools > [role='group'] { display: flex; flex-wrap: wrap; gap: 10px; }
+.op-tools > .ui-search { flex: 0 1 360px; }
+.op-push { margin-left: auto; }
+.op-pill {
+    min-height: 38px; padding: 6px 15px; border: 1px solid var(--color-border); border-radius: 99px;
+    background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; cursor: pointer;
+}
+.op-pill small { opacity: 0.75; margin-left: 2px; }
+.op-pill[aria-pressed='true'] { background: var(--el-ink); border-color: var(--el-ink); color: var(--color-surface); }
+.op-select { min-height: 38px; max-width: 100%; padding: 6px 12px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); font: inherit; font-size: 14px; }
+.op-link { padding: 6px 2px; border: 0; background: none; color: var(--el-action); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.op-link:hover:not(:disabled) { text-decoration: underline; }
+.op-link:disabled, .op-pill:disabled { opacity: 0.45; cursor: default; }
+.op-note { margin: 0 0 16px; font-size: 15px; color: var(--color-text-secondary); }
+.op-warn { color: #a34a05 !important; }
+.op-quiet { color: var(--color-text-secondary) !important; }
+
+/* An "add" form above the rows is as wide as a form reads. */
+.op-page > .pathway-operational-panel { max-width: 640px; box-sizing: border-box; margin-bottom: 22px; padding: 16px; }
+
+/* Rows stand on the page's own ground, as Home's do. */
+.op-page .ui-shelf { margin-bottom: 10px; padding: 0; border: 0; border-radius: 0; background: none; }
+.op-page .ui-shelf-title { font-size: 22px; font-weight: 700; letter-spacing: -0.035em; text-align: left; }
+.op-page .ui-shelf-all { color: var(--el-action); font-weight: 600; }
+.op-card { min-width: 0; font: inherit; color: inherit; }
+.op-card .el-cover { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.op-card small { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.4; color: var(--color-text-secondary); }
+.op-card[aria-pressed='true'] .el-cover { box-shadow: 0 0 0 3px var(--el-action); }
+.op-card:focus-visible .el-cover, .op-step:focus-visible, .op-pill:focus-visible { outline: 2px solid var(--el-action); outline-offset: 2px; }
+.op-card:focus-visible { outline: none; }
+
+/* A path: a row per person, the steps placed over the rows. */
+.op-lanes-section { margin: 4px 0 26px; }
+.op-lanes { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); }
+.op-lanes-inner { position: relative; min-width: 100%; }
+.op-lane { box-sizing: border-box; height: 113px; background: var(--color-surface); border-bottom: 1px solid var(--color-border-light); }
+.op-lane:nth-of-type(even) { background: #f8fafc; }
+.op-who {
+    position: sticky; left: 0; z-index: 3; box-sizing: border-box; width: var(--op-who); height: 100%; padding: 0 14px;
+    display: flex; align-items: center; gap: 10px; background: inherit; border-right: 1px solid var(--color-border-light);
+    font-size: 14.5px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere;
+}
+.op-who-art { flex: none; width: 34px; background: none; }
+.op-who-art svg { display: block; width: 100%; }
+.op-track { position: absolute; top: 0; left: var(--op-who); }
+.op-track ol { list-style: none; margin: 0; padding: 0; }
+.op-wires { position: absolute; top: 0; left: 0; pointer-events: none; stroke: #64748b; }
+.op-wire-head { fill: #64748b; stroke: none; }
+.op-step {
+    position: absolute; width: 170px; height: 80px; padding: 8px 10px; overflow: hidden; text-align: left; cursor: pointer;
+    border: 1.5px solid #cfd9e4; border-radius: 12px; background: var(--color-surface); box-shadow: 0 1px 3px #0b1e2d14;
+    font: inherit; font-size: 14px; font-weight: 600; line-height: 1.25;
+}
+.op-step > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.op-step small { display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 500; color: #0b7a5f; }
+.op-step[aria-pressed='true'] { border-color: var(--el-action); box-shadow: 0 0 0 3px #064fce26; }
+.op-passes { position: absolute; z-index: 1; width: 84px; text-align: center; font-size: 12.5px; line-height: 1.15; color: var(--color-text-secondary); }
+.op-plus {
+    position: absolute; width: 44px; height: 44px; border: 1.5px dashed #9db2c5; border-radius: 50%;
+    background: var(--color-surface); color: var(--el-action); font-size: 20px; cursor: pointer;
+}
+.op-new-step { position: absolute; width: 196px; display: flex; flex-direction: column; align-items: flex-start; }
+.op-new-step input, .op-step-editor input {
+    box-sizing: border-box; width: 100%; min-height: 40px; padding: 7px 11px; border: 1px solid #cfd9e4; border-radius: 10px;
+    background: var(--color-surface); font: inherit; font-size: 14.5px;
+}
+.op-step-editor { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: #f3f7fd; }
+.op-step-editor input { flex: 1 1 240px; width: auto; }
+.op-step-editor p { width: 100%; margin: 0; font-size: 14px; color: var(--color-text-secondary); }
+.op-empty { margin: 0 0 26px; padding: 30px 24px; border: 1px dashed #b9c6d4; border-radius: 18px; text-align: center; }
+.op-empty p { margin: 0 0 16px; }
+.op-empty button { border: 0; font: inherit; font-weight: 600; cursor: pointer; }
+
+@media (max-width: 760px) {
+    .op-page { --op-who: 116px; }
+    .op-hero { grid-template-columns: minmax(0, 1fr); }
+    .op-hero-art { display: none; }
+    .op-hero p { font-size: 16px; }
+    .op-who { padding: 0 8px; font-size: 13px; }
+    .op-who-art { display: none; }
+    .op-page .ui-rail--per:not(.ui-rail--all) .ui-rail-track > :not(.pt-tile--form) { flex-basis: 72%; }
+}

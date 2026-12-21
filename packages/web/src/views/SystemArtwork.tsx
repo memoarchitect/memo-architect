@@ -1,5 +1,22 @@
 import { useId } from 'react';
 
+/** The gradients of the light illustrations: `top`, `edge` and `shade`, each named after `id`. */
+export function ArtDefs({ id }: { id: string }) {
+    return (
+        <defs>
+            <linearGradient id={id + '-top'} x2=".3" y2="1">
+                <stop stopColor="#fff"/><stop offset="1" stopColor="#dce9f2"/>
+            </linearGradient>
+            <linearGradient id={id + '-edge'}>
+                <stop stopColor="#a1b5c9"/><stop offset=".45" stopColor="#dfebf4"/><stop offset=".53" stopColor="#9db2c5"/><stop offset="1" stopColor="#657e97"/>
+            </linearGradient>
+            <radialGradient id={id + '-shade'}>
+                <stop stopColor="#183c55" stopOpacity=".42"/><stop offset="1" stopColor="#345775" stopOpacity="0"/>
+            </radialGradient>
+        </defs>
+    );
+}
+
 /** Decorative illustration for systems without project photography. */
 export function SystemArtwork({ compact = false, variant = 0 }: { compact?: boolean; variant?: number }) {
     const id = useId().replace(/:/g, '');
@@ -24,17 +41,7 @@ export function SystemArtwork({ compact = false, variant = 0 }: { compact?: bool
     );
     return (
         <svg viewBox="0 0 560 360" aria-hidden="true" fill="none">
-            <defs>
-                <linearGradient id={id + '-top'} x2=".3" y2="1">
-                    <stop stopColor="#fff"/><stop offset="1" stopColor="#dce9f2"/>
-                </linearGradient>
-                <linearGradient id={id + '-edge'}>
-                    <stop stopColor="#a1b5c9"/><stop offset=".45" stopColor="#dfebf4"/><stop offset=".53" stopColor="#9db2c5"/><stop offset="1" stopColor="#657e97"/>
-                </linearGradient>
-                <radialGradient id={id + '-shade'}>
-                    <stop stopColor="#183c55" stopOpacity=".42"/><stop offset="1" stopColor="#345775" stopOpacity="0"/>
-                </radialGradient>
-            </defs>
+            <ArtDefs id={id} />
             {compact ? module(280, 192 + (variant % 3) * 21, 1.65, 2 + variant % 3) : (
                 <>
                     <g stroke={accent} strokeWidth="2" opacity=".45">

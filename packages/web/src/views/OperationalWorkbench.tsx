@@ -7,7 +7,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { diagramUrl } from '../router';
 import { actionMembers, useCaseMembers } from '../lib/operational-presentation';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { canonicalFunctionId, functionalCatalog, functionalFlowsInScope, functionalFlowSteps, includedUseCases, operationalCatalog, operationalChildren, operationalConforms, operationalTree, operationalWorkLevel, workflowCases, wouldIncludeCycle, type MemoModelDTO, type OperationalWriteContext, type OperationalWorkLevel } from '@engine/browser';
+import { canonicalFunctionId, findRelationshipDefinition, functionalCatalog, functionalFlowsInScope, functionalFlowSteps, includedUseCases, operationalCatalog, operationalChildren, operationalConforms, operationalTree, operationalWorkLevel, workflowCases, wouldIncludeCycle, type MemoModelDTO, type OperationalWriteContext, type OperationalWorkLevel } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { operationalHome, writeOperational } from '../lib/operational-authoring';
 import { diagramTypeFor, kindsOfLayer, type GuideLayer } from '../lib/pathways';
@@ -19,6 +19,17 @@ import { ControlIcon, SegmentedControl } from '../components/TraceControls';
 import { pathwayRelationship } from '../lib/pathway-relationship';
 import { LinkCoverageTable, type LinkCoverageRow } from './LinkCoverage';
 import { ScenarioPage } from './ScenarioPage';
+import { OperationalHome } from './OperationalHome';
+import { UseCaseLanes } from './UseCaseLanes';
+import { NewElementForm } from './NewElementForm';
+import { SystemArtwork } from './SystemArtwork';
+import { Rail } from '../components/ui/Rail';
+import { toneOf } from '../components/ui/Cards';
+import { AddTile } from '../components/ui/PageTiles';
+import { Shelf } from '../components/ui/Shelf';
+import { relabelElement } from './templates/rename-element';
+import { awaitModelAfter, awaitRevisionAfter } from '../store/await-element';
+import { groupUseCases, PARTICIPANT_KINDS, scenariosOf, stepLinks, summarizeUseCases } from '../lib/operational-steps';
 import { UseCaseProfile } from './UseCaseProfile';
 import { ElementChip } from '../components/ElementChip';
 import { confirmDialog } from '../components/AppDialogs';
@@ -31,13 +42,14 @@ const input: CSSProperties = { ...button, width: '100%', boxSizing: 'border-box'
 const card: CSSProperties = { padding: 18, border: `1px solid ${COLOR.border}`, borderRadius: 8, background: 'white' };
 const muted: CSSProperties = { color: COLOR.muted, fontSize: 14, lineHeight: 1.5, margin: '8px 0' };
 const heading: CSSProperties = { fontSize: 20, margin: '0 0 12px', fontWeight: 650 };
+const CAPABILITY_KINDS = ['OperationalCapability'];
 type Element = MemoModelDTO['elements'][string];
 type Role = 'case' | 'workflow' | 'scenario' | 'step';
 type Category = Exclude<Role, 'step'>;
 type Presentation = 'overview' | 'table' | 'hierarchy' | 'visual';
 // `counterpartWorkspace` marks a refinement started from the clinical end: the chosen system work is the source,
 // the link is saved with it, and it is checked in that system's workspace.
-type Action = { operation: OperationalWriteContext['operation']; context: Partial<OperationalWriteContext>; title: string; options?: Element[]; counterpartWorkspace?: Record<string, string> };
+type Action = { operation: OperationalWriteContext['operation']; context: Partial<OperationalWriteContext>; title: string; options?: Element[]; counterpartWorkspace?: Record<string, string>; capabilityId?: string; returnTo?: string };
 
 /** The operational spine is native ownership plus use-case inclusion and workflow realization. */
 export function OperationalWorkbench({ model, row, workspace, canWrite, entry, onContext, onFunctional, onLevelChange, onSelection }: {
@@ -68,6 +80,11 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const [action, setAction] = useState<Action>(); const [busy, setBusy] = useState(false); const [notice, setNotice] = useState('');
     const [diagramId, setDiagramId] = useState<string>();
+    // The overview opens on the rows of use cases; the catalog lists them with their levels, or as a diagram.
+    const [browse, setBrowse] = useState<'rows' | 'catalog'>('rows');
+    const [adding, setAdding] = useState<'person' | 'capability'>();
+    // The path and the step chosen on a use case's page, kept while a form stands in for the page.
+    const [lane, setLane] = useState<{ useCaseId?: string; path?: string; step?: string }>({});
     const contextKey = useRef(''); contextKey.current = `${workspace ?? ''}:${taskId}:${category}:${presentation}:${selectedId ?? ''}`;
     const root = workspace ? model.elements[workspace] : undefined;
     const conforms = (id: string, kind: string) => operationalConforms(model, id, kind);
@@ -241,6 +258,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     const overviewCase = selectedRole === 'case' && selected ? selected
         : useCases.find(item => item.id === overviewAnchor && linkedCases.includes(item.id))
         ?? useCases.find(item => linkedCases.includes(item.id));
+    const [flowsOpen, setFlowsOpen] = useState(true);
     const [coverageOpen, setCoverageOpen] = useState(false);
     // System activities checked for a direct system function. A flow that realizes the activity is shown as
     // indirect coverage, never as a function the activity performs.
@@ -556,7 +574,109 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         <div className="pathway-scenario-actions">{creationButtons}<button style={button} disabled={!ownSelection || !!selectedLevel && selectedLevel !== level}
             onClick={() => useModelStore.getState().inspectElement(selected.id)}>Details…</button></div>
     </>;
-    const actionForm = action && <OperationalForm key={`${action.operation}:${selectedId ?? ''}`} action={action} model={model} level={level} levelTask={task} workspace={workspace} disabled={!newWrite || busy} onCancel={() => setAction(undefined)} onContext={() => create('context')} onSave={(context, name) => void save(() => writeOperational({ ...base, ...action.context, ...context, operation: action.operation }, name), id => { setAction(undefined); if (action.counterpartWorkspace) { if (selected) choose(selected.id); } else if (id) choose(id); })} />;
+    const stepsBy = useMemo(() => stepLinks(model), [model]);
+    const participants = useMemo(() => Object.values(model.elements).filter(element => !element.isDefinition && PARTICIPANT_KINDS.some(kind => operationalConforms(model, element.id, kind))
+        && (!taskScope || !model.workspaceMembership?.membership[element.id]?.length || model.workspaceMembership.membership[element.id].includes(taskScope))), [model, taskScope]);
+    const linkCapability = async (capabilityId: string, useCaseId: string) => {
+        const before = useModelStore.getState().model;
+        const definition = findRelationshipDefinition('EnablesUseCase', model.registries ?? { relationships: [], kinds: [] });
+        const result = await useModelStore.getState().createRelationship({ type: definition?.name ?? 'EnablesUseCase', sourceId: capabilityId, targetId: useCaseId, direction: 'outgoing' });
+        if (!result.success) throw new Error(`The use case is saved, but not under its capability: ${result.error}`);
+        await awaitModelAfter(before);
+    };
+    // Links are removed one by one: each removal rewrites the file the next one is written in.
+    const removeLinks = async (links: MemoModelDTO['relationships']) => {
+        for (const link of links) {
+            const revision = useModelStore.getState().model?.revision;
+            const result = await useModelStore.getState().deleteRelationship(link.id);
+            if (!result.success) throw new Error(result.error ?? 'The link could not be removed.');
+            await awaitRevisionAfter(revision);
+        }
+    };
+    // A step that reuses an activity is done by whoever does the activity, so that is where the link is written.
+    const performedStep = (step: Element) => conforms(step.id, 'OperativeAction') ? step.id
+        : model.relationships.find(edge => edge.type === 'performs' && edge.sourceId === step.id && conforms(edge.targetId, 'OperativeAction'))?.targetId ?? step.id;
+    // A form opened from a use case's page comes back to it.
+    const beginHere = (...form: Parameters<typeof begin>) => { begin(...form); setAction(previous => previous && { ...previous, returnTo: pageCase?.id }); };
+    const lanePath = pageCase && lane.useCaseId === pageCase.id ? lane : { useCaseId: pageCase?.id };
+    const pathsOfCase = pageCase ? scenariosOf(model, hierarchy.children, pageCase.id) : [];
+    const pageLanes = pageCase && <UseCaseLanes key={pageCase.id} model={model} scenarios={pathsOfCase} pathId={lanePath.path} stepId={lanePath.step} links={stepsBy}
+        onPath={path => setLane({ useCaseId: pageCase.id, path })} onStep={step => setLane({ useCaseId: pageCase.id, path: lanePath.path, step })}
+        actors={model.relationships.filter(edge => edge.type === 'participatesIn' && edge.targetId === pageCase.id).flatMap(edge => model.elements[edge.sourceId] ? [model.elements[edge.sourceId]] : [])}
+        candidates={performerCandidates().filter(element => PARTICIPANT_KINDS.some(kind => conforms(element.id, kind)))}
+        systemHelps={level === 'operational'} writable={canAddUnder(pageCase.id)} busy={busy}
+        onStart={() => void save(async () => {
+            const workflowId = overviewWorkflows[0] ?? await writeOperational({ ...base, operation: 'workflow', useCaseId: pageCase.id }, pageCase.name);
+            return writeOperational({ ...base, operation: 'scenario', workflowId, scenarioKind: 'nominal' }, 'Normal path');
+        })}
+        onAddPath={() => { const current = pathsOfCase.find(item => item.id === lanePath.path) ?? pathsOfCase[0]; beginHere('scenario', 'Add another path', { workflowId: current?.owner ?? overviewWorkflows[0] }); }}
+        onOpenPath={openOverviewItem}
+        onAddStep={(scenarioId, name, personId) => void save(async () => {
+            const id = await writeOperational({ ...base, operation: 'step', scenarioId }, name);
+            if (personId) await writeOperational({ ...base, operation: 'performer', sourceId: id, performerId: personId });
+            return id;
+        }, id => setLane({ useCaseId: pageCase.id, path: scenarioId, step: id }))}
+        onRename={(step, name) => void save(async () => {
+            const { error } = await relabelElement(step.id, name);
+            if (error) throw new Error(error);
+            return step.id;
+        })}
+        onPerson={(step, personId) => void save(async () => {
+            const former = stepsBy.peopleLinks(step.id);
+            if (personId) await writeOperational({ ...base, operation: 'performer', sourceId: performedStep(step), performerId: personId });
+            await removeLinks(former);
+            return step.id;
+        })}
+        onHelp={(step, helps) => void (async () => {
+            const fns = stepsBy.functions(step.id);
+            if (!helps && fns.length && !await confirmDialog({ title: `The system does not help with ${stepsBy.title(step)}?`, message: `${fns.map(item => item.name).join(', ')} will no longer be linked to this step. The functions themselves are kept.`, confirmLabel: 'Unlink' })) return;
+            await save(async () => {
+                if (helps) await writeOperational({ ...base, operation: 'performer', sourceId: performedStep(step), performerId: workspace! });
+                else await removeLinks([...stepsBy.systemLinks(step.id), ...model.relationships.filter(edge => edge.type === 'performs' && edge.sourceId === performedStep(step) && !conforms(edge.targetId, 'OperativeAction'))]);
+                return step.id;
+            });
+        })()}
+        onMove={(scenarioId, stepIds) => void save(() => writeOperational({ ...base, operation: 'sequence', scenarioId, stepIds }))}
+        onRemove={(scenarioId, step, stepIds) => void (async () => {
+            if (!await confirmDialog({ title: `Remove ${stepsBy.title(step)}?`, message: 'The step is removed from this path, with everything written inside it.', confirmLabel: 'Remove', danger: true })) return;
+            await save(async () => {
+                // Whoever performs the step names it, so those links go first.
+                await removeLinks(model.relationships.filter(edge => edge.targetId === step.id && edge.type === 'performs' || edge.sourceId === step.id && edge.type === 'allocatedTo'));
+                return writeOperational({ ...base, operation: 'sequence', scenarioId, stepIds });
+            }, () => setLane({ useCaseId: pageCase.id, path: scenarioId }));
+        })()}
+        onLinkFunction={step => beginHere('perform-function', `Link a function to ${stepsBy.title(step)}`, { sourceId: performedStep(step) }, functions)}
+        onOpenFunction={onFunctional} />;
+    // The use cases in the same row, to walk through one after the other, and the flows that realize this one's steps.
+    const onCasePage = !!pageCase;
+    const caseRowsOfPage = useMemo(() => onCasePage ? groupUseCases(model, summarizeUseCases(model, hierarchy.children, useCases, stepsBy), hasGroups => hasGroups ? 'Other use cases' : 'Use cases') : [], [onCasePage, model, hierarchy, useCases, stepsBy]);
+    const pageAround = pageCase && (() => {
+        const group = caseRowsOfPage.find(item => item.cases.some(({ useCase }) => useCase.id === pageCase.id));
+        const at = group?.cases.findIndex(({ useCase }) => useCase.id === pageCase.id) ?? -1;
+        const beside = (by: number) => group!.cases[(at + by + group!.cases.length) % group!.cases.length].useCase.id;
+        const covered = new Set(pathsOfCase.flatMap(path => [path.id, ...functionalFlowSteps(model, path.id).steps.map(item => performedStep(item.step as Element))]));
+        const supporting = [...new Set(model.relationships.filter(edge => edge.type === 'realizes' && covered.has(edge.targetId) && conforms(edge.sourceId, 'FunctionalFlow')).map(edge => edge.sourceId))].map(id => model.elements[id]);
+        const path = pathsOfCase.find(item => item.id === lanePath.path) ?? pathsOfCase[0];
+        return <>
+            {group && group.cases.length > 1 && <nav className="op-tools" aria-label={`Use cases in ${group.title}`}>
+                <button type="button" className="op-link" onClick={() => openOverviewItem(beside(-1))}>← Previous</button>
+                <span>{at + 1} of {group.cases.length} in {group.title}</span>
+                <button type="button" className="op-link" onClick={() => openOverviewItem(beside(1))}>Next →</button>
+            </nav>}
+            {level === 'operational' && path && <Shelf title="Functional flows that support it" note={supporting.length ? String(supporting.length) : 'None yet'} open={flowsOpen} onToggle={() => setFlowsOpen(open => !open)}>
+                <Rail label="Functional flows that support it" per={4.25}>
+                    {supporting.map((flow, index) => <button key={flow.id} type="button" className="el-system op-card" onClick={() => goToWork(flow.id)}>
+                        <span className={`el-cover ui-tone-${toneOf(index)}`}><SystemArtwork compact variant={index} /></span><strong>{flow.name}</strong></button>)}
+                    {canAddUnder(pageCase.id) && flows.length > 0 && <AddTile label="Link a flow" onAdd={() => beginHere('realize-flow', `Link a flow to ${path.name}`, { sourceId: path.id }, flows)} />}
+                </Rail>
+            </Shelf>}
+        </>;
+    })();
+    const actionForm = action && <OperationalForm key={`${action.operation}:${selectedId ?? ''}`} action={action} model={model} level={level} levelTask={task} workspace={workspace} disabled={!newWrite || busy} onCancel={() => setAction(undefined)} onContext={() => create('context')} onSave={(context, name) => void save(async () => {
+        const id = await writeOperational({ ...base, ...action.context, ...context, operation: action.operation }, name);
+        if (id && action.capabilityId) await linkCapability(action.capabilityId, id);
+        return id;
+    }, id => { setAction(undefined); if (action.returnTo) { if (id && action.operation === 'scenario') setLane({ useCaseId: action.returnTo, path: id }); choose(action.returnTo); } else if (action.counterpartWorkspace) { if (selected) choose(selected.id); } else if (id) choose(id); })} />;
     const detail = (<section aria-label="Current operational task" style={card}>
                 {action ? actionForm
                 : !selected ? <><h2 style={heading}>{category === 'case' ? 'What should someone accomplish?' : category === 'workflow' ? 'What work supports the goal?' : 'What happens along this path?'}</h2><p style={muted}>{typed.length ? `Select ${category === 'case' ? 'a use case' : `a ${category}`} to see its details.` : `Use Add ${category === 'case' ? 'use case' : category} to start.`}</p></>
@@ -618,14 +738,18 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                     </>}
                 </>}
             </section>);
+    const atRows = presentation === 'overview' && !selected && !action && browse === 'rows';
+    const page = useRef<HTMLElement>(null);
+    // Another use case, or the way back to the rows, starts at the top of its page.
+    useEffect(() => { if (page.current) page.current.scrollTop = 0; }, [pageCase?.id, atRows]);
     const visibleItems = typed.filter(element => (!filter || element.name.toLowerCase().includes(filter.toLowerCase())) && (presentation === 'overview' || !review || needsReview(element.id)));
     const catalog = presentation === 'hierarchy' ? (<section aria-label="Operational hierarchy" style={card}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h2 style={heading}>Goals and paths</h2><button style={button} disabled={!newWrite} onClick={() => { setSelectedId(undefined); begin('use-case', `Add ${withArticle(`${level} use case`)}`); }}>+ Use case</button></div>
                 <input aria-label="Filter operational work" style={input} placeholder="Find a goal, workflow or step…" value={filter} onChange={event => setFilter(event.target.value)} /><div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '10px 0' }}><label style={{ fontSize: 14 }}><input type="checkbox" checked={review} onChange={event => setReview(event.target.checked)} /> Needs a next action</label><ExplorerTextModeButton mode={textMode} onChange={setTextMode} /></div>
                 <div role="tree" aria-label="Operational work"><div>{hierarchy.roots.map(id => tree(id))}</div>{!!hierarchy.unlinked.length && <><h3 style={{ marginTop: 16 }}>Unlinked workflows</h3><div>{hierarchy.unlinked.map(id => tree(id))}</div></>}{!!hierarchy.unplaced.length && <><h3 style={{ marginTop: 16 }}>Scenarios needing a workflow</h3><p style={muted}>These existing scenarios have no owning workflow. Their clinical or system level may be unresolved.</p><div>{hierarchy.unplaced.map(id => tree(id))}</div></>}</div>
                 {!hierarchy.roots.length && !hierarchy.unlinked.length && !hierarchy.unplaced.length && <p style={muted}>Start with a goal. Add its workflow, then nominal and alternate scenario paths.</p>}
             </section>) : <OperationalTable model={model} level={levelLabel} category={category} items={visibleItems} selectedId={selectedId} onSelect={choose} onAdd={addTyped} canWrite={newWrite} filter={filter} setFilter={setFilter} review={review} setReview={setReview} />;
-    return <section className="pathway-workspace" data-testid="operational-workbench" style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 20 }}><div style={{ maxWidth: presentation === 'visual' ? undefined : 1440, margin: 'auto' }}>
-        {!pageScenario && (!selected || presentation !== 'overview') && <header className="pathway-header">
+    return <section ref={page} className={`pathway-workspace${pageCase || atRows ? ' op-ground' : ''}`} data-testid="operational-workbench" style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 20 }}><div style={{ maxWidth: presentation === 'visual' ? undefined : 1440, margin: 'auto' }}>
+        {!pageScenario && (presentation !== 'overview' || !selected && (browse === 'catalog' || !!action)) && <header className="pathway-header">
             <div><h1>{levelLabel} {presentation === 'overview' ? 'use cases' : typeLabel}</h1><p>{level === 'clinical' ? 'Clinical baseline · independent of the selected product' : root ? root.name : 'Choose a system to add or connect work'}</p></div>
             <button type="button" className="pathway-button pathway-button--primary" disabled={!newWrite} onClick={presentation === 'overview' ? () => {
                 backToUseCases(); begin('use-case', `Add ${withArticle(`${level} use case`)}`);
@@ -651,11 +775,12 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
             <details className="pathway-view-picker" open={presentation !== 'overview' ? true : undefined}>
                 <summary>{ControlIcon.grid} Views</summary>
                 <nav className="pathway-segments" aria-label="Presentation">{([
-                    ['overview', 'Overview'], ['visual', 'Visual'], ['table', 'Table'], ['hierarchy', 'Hierarchy'],
-                ] as const).map(([mode, label]) => <button key={mode} type="button" aria-pressed={presentation === mode}
+                    ['overview', 'Overview'], ['catalog', 'Catalog'], ['visual', 'Visual'], ['table', 'Table'], ['hierarchy', 'Hierarchy'],
+                ] as const).map(([mode, label]) => <button key={mode} type="button" aria-pressed={mode === 'overview' || mode === 'catalog' ? presentation === 'overview' && browse === (mode === 'catalog' ? 'catalog' : 'rows') : presentation === mode}
                     onClick={event => {
+                        if (mode === 'overview' || mode === 'catalog') { setBrowse(mode === 'catalog' ? 'catalog' : 'rows'); if (mode === 'catalog') backToUseCases(); }
                         if (mode === 'overview') event.currentTarget.closest('details')?.removeAttribute('open');
-                        if (mode === 'visual') showVisual(); else setPresentation(mode);
+                        if (mode === 'visual') showVisual(); else setPresentation(mode === 'catalog' ? 'overview' : mode);
                     }}>{label}</button>)}</nav>
             </details>
         </div>}
@@ -668,7 +793,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                         onClick={() => openOverviewItem(overviewScenario)}>{model.elements[overviewScenario]?.name}</button></>}
                 </nav>
                 {pageCase && !action && <UseCaseProfile model={model} useCase={pageCase} levelName={levelName} busy={busy}
-                    writable={canAddUnder(pageCase.id)} workflows={overviewMap}
+                    writable={canAddUnder(pageCase.id)} workflows={overviewMap} lanes={pageLanes} around={pageAround}
                     onSaveFields={async fields => { try { await writeOperational({ ...base, operation: 'fields', sourceId: pageCase.id, fields }); return undefined; } catch (error) { return error instanceof Error ? error.message : String(error); } }}
                     onAddActor={() => begin('actor', 'Add an actor', { sourceId: pageCase.id }, Object.values(model.elements).filter(element => conforms(element.id, 'OperationalParticipant') && !element.isDefinition
                         && !model.relationships.some(edge => edge.type === 'participatesIn' && edge.sourceId === element.id && edge.targetId === pageCase.id)))}
@@ -687,7 +812,15 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                     onProperties={() => useModelStore.getState().inspectElement(pageCase.id)}
                     onContext={onContext} />}
                 {showOverviewDetails && detail}
-            </> : action ? detail : <>
+            </> : action ? detail : browse === 'rows' ? <OperationalHome key={`${level}:${workspace ?? ''}`} model={model} title={levelLabel} useCases={useCases} hierarchy={hierarchy.children} links={stepsBy}
+                purpose={level === 'operational' ? `What people need to get done, and who does each step. ${root ? `${root.name} is not one of the people` : 'The system is not one of the people'}: you mark the steps it helps with, and those become functions.`
+                    : 'What has to be achieved, and who does each step, independent of the selected product.'}
+                participants={participants} asksForFunctions={level === 'operational'} canWrite={newWrite} onOpen={openOverviewItem}
+                onAddCase={capability => { begin('use-case', capability ? `Add a use case to ${capability.name}` : `Add ${withArticle(`${level} use case`)}`); if (capability) setAction(previous => previous && { ...previous, capabilityId: capability.id }); }}
+                onAddPerson={() => setAdding('person')} onAddCapability={() => setAdding('capability')}
+                form={adding && <section aria-label={adding === 'person' ? 'Add a person' : 'Add a capability'} className="pathway-operational-panel">
+                    <NewElementForm key={adding} model={model} kinds={adding === 'person' ? PARTICIPANT_KINDS : CAPABILITY_KINDS} addLabel={adding === 'person' ? 'Add a person' : 'Add a capability'} initiallyOpen
+                        preferredFile={(participants[0] ?? useCases[0])?.file} onCancel={() => setAdding(undefined)} onCreated={() => { setAdding(undefined); setNotice('Saved to the model.'); }} /></section>} /> : <>
                 <div className="pathway-operational-stats" aria-label="Operational work totals">
                     {[[ControlIcon.goal, useCases.length, 'Use cases'], [ControlIcon.workflow, workflows.length, 'Workflows'], [ControlIcon.scenario, scenarios.length, 'Scenarios']].map(([icon, count, label]) =>
                         <div key={String(label)}><span className="pathway-icon" aria-hidden="true">{icon}</span><span><strong>{count}</strong><small>{label}</small></span></div>)}
@@ -822,7 +955,7 @@ function CasePreview({ model, goal }: { model: MemoModelDTO; goal: Element }) {
 
 function fieldLabel(key: string) { const labels: Record<string, string> = { preCondition: 'Precondition', postCondition: 'Postcondition', goalStatement: 'What are you trying to accomplish?', successOutcome: 'Observable result', taskGoal: 'Step purpose' }; return labels[key] ?? key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, char => char.toUpperCase()); }
 function OperationalForm({ action, model, level, levelTask, workspace, disabled, onCancel, onContext, onSave }: { action: Action; model: MemoModelDTO; level: OperationalWorkLevel; levelTask?: { subjectKind?: string; workflowKind?: string }; workspace: string | null; disabled: boolean; onCancel: () => void; onContext: () => void; onSave: (context: Partial<OperationalWriteContext>, name: string) => void }) {
-    const [name, setName] = useState(''); const [choice, setChoice] = useState(''); const [kind, setKind] = useState<'nominal' | 'alternate'>('nominal'); const [fields, setFields] = useState<Record<string, string>>({});
+    const [name, setName] = useState(''); const [choice, setChoice] = useState(''); const [kind, setKind] = useState<'nominal' | 'alternate'>(action.returnTo ? 'alternate' : 'nominal'); const [fields, setFields] = useState<Record<string, string>>({});
     const [subject, setSubject] = useState(level === 'operational' ? workspace ?? '' : '');
     const [parentId, setParentId] = useState('');
     const [destination, setDestination] = useState('');

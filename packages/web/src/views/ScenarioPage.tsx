@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { canonicalFunctionId, functionalFlowSteps, operationalConforms, operationalWorkLevel, workflowCases, type MemoModelDTO, type OperationalWorkLevel } from '@engine/browser';
 import { COLOR } from '../styles/tokens';
 import { ElementChip } from '../components/ElementChip';
+import { stepLinks } from '../lib/operational-steps';
 import './pathway-workbench.css';
 
 type Element = MemoModelDTO['elements'][string];
@@ -14,7 +15,6 @@ type Element = MemoModelDTO['elements'][string];
 // between the clinical and the operational level reads "Realized by" from the clinical end and
 // "Realizes" from the operational end; the words for the two levels come from the method.
 
-const PERFORMER_KINDS = ['User', 'MemoActor', 'OperationalEntity', 'System', 'SystemOfSystems'];
 const SCENARIO_FIELDS = [['trigger', 'Trigger'], ['preCondition', 'Precondition'], ['postCondition', 'Postcondition'], ['expectedResult', 'Expected result']] as const;
 
 const panel = { background: 'white', border: `1px solid ${COLOR.border}`, borderRadius: 12, minWidth: 0 } as const;
@@ -59,12 +59,8 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
     const workflow = model.elements[scenario.owner ?? scenario.parentAction ?? ''];
     // The breadcrumb skips the workflow: it has no page; the use case lists its scenarios.
     const useCase = workflow ? model.elements[workflowCases(model, workflow.id)[0] ?? ''] : undefined;
-    // Who performs a step: a performer that `perform`s it, or one the step is allocated to (`allocate step to actor`).
-    const performersOf = (id: string) => [...new Map(model.relationships.flatMap(edge => {
-        const performer = edge.type === 'performs' && edge.targetId === id ? model.elements[edge.sourceId]
-            : edge.type === 'allocatedTo' && edge.sourceId === id ? model.elements[edge.targetId] : undefined;
-        return performer && PERFORMER_KINDS.some(kind => operationalConforms(model, performer.id, kind)) ? [[performer.id, performer] as const] : [];
-    })).values()];
+    const links = useMemo(() => stepLinks(model), [model]);
+    const performersOf = links.performers;
     // Realization runs between the two levels, on the canonical step a usage stands for.
     const counterpartsOf = (id: string) => {
         if (!otherLevel) return [];
@@ -124,18 +120,7 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
     const counterparts = counterpartsOf(selected.id);
 
     const stepRows = steps.map((step, index) => ({ step, index, performers: performersOf(step.id), counterparts: counterpartsOf(step.id) }));
-    const realizingFunctions = (() => {
-        if (!isStep || level !== 'operational') return [];
-        // A step performs a function directly, or a step of a functional flow, which stands for the
-        // function it subsets or performs.
-        const isFunction = (id: string) => operationalConforms(model, id, 'SystemFunction');
-        const performed = (id: string) => model.relationships.filter(edge => edge.type === 'performs' && edge.sourceId === id).map(edge => edge.targetId);
-        return [...new Map(performed(selected.id).flatMap(target => {
-            const canonical = canonicalFunctionId(model, target) ?? target;
-            const ids = isFunction(canonical) ? [canonical] : performed(target).map(id => canonicalFunctionId(model, id) ?? id).filter(isFunction);
-            return ids.flatMap(id => model.elements[id] ? [[id, model.elements[id]] as const] : []);
-        })).values()];
-    })();
+    const realizingFunctions = isStep && level === 'operational' ? links.functions(selected.id) : [];
     const fieldsForm = <form aria-label="Edit the selection" className="pathway-scenario-edit" onSubmit={event => { event.preventDefault(); void save(); }}>
         {isStep ? input('doc', 'What happens', 3) : <>{SCENARIO_FIELDS.map(([key, text]) => input(key, text))}{input('doc', 'Description')}</>}
         {error && <p role="alert" style={{ ...muted, color: '#9B1C1C' }}>{error}</p>}
