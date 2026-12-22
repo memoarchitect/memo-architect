@@ -1,4 +1,5 @@
 import { includedUseCases, operationalChildren, type MemoModelDTO } from '@engine/browser';
+import { scenarioSteps } from './scenario-steps';
 
 /** Only the selected use case's include closure and explicitly bound actor/subject context. */
 export function useCaseMembers(model: MemoModelDTO, ids: string | readonly string[]): string[] {
@@ -15,9 +16,12 @@ export function useCaseMembers(model: MemoModelDTO, ids: string | readonly strin
     }
     return [...members].filter(id => !!model.elements[id]);
 }
+/** What a diagram of an action draws: what it owns, and for a scenario the shared steps it performs with the decisions between them. */
 export function actionMembers(model: MemoModelDTO, id: string): string[] {
     const members = new Set([id]); const queue = [id];
     while (queue.length) for (const child of operationalChildren(model, queue.pop()!)) if (!members.has(child.id)) { members.add(child.id); queue.push(child.id); }
+    const { shared, controls } = scenarioSteps(model, id);
+    if (shared.length) for (const item of [...shared, ...controls]) members.add(item.id);
     return [...members];
 }
 

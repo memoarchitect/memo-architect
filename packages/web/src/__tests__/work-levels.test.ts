@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { stepLinks, summarizeUseCases } from '../lib/operational-steps';
+import { actionMembers } from '../lib/operational-presentation';
 import { scenarioSteps } from '../lib/scenario-steps';
 import { functionParts, stepOpenings, systemWork, workCatalog } from '../lib/work-levels';
 
@@ -127,6 +128,10 @@ describe('workCatalog', () => {
         expect(path.steps.map(item => item.title)).toEqual(['Prepare', 'Extra', 'Treat', 'Check', 'Close']);
         expect(path.steps[2].chosen.map(item => item.name)).toEqual(['Technique', 'Heat']);
         expect(path.steps[3].back.map(item => [item.to.name, item.when])).toEqual([['Treat', 'not healed']]);
+    });
+
+    it('draws the shared steps of a path and the decisions between them, next to its own', () => {
+        expect(actionMembers(composed, 'own::path').sort()).toEqual(['own::path', 'own::path::extra', 'shared::main::a', 'shared::main::b', 'shared::main::c', 'shared::main::d', 'shared::main::z']);
     });
 
     it('counts the shared steps of a path in the editor, and says which they are', () => {
