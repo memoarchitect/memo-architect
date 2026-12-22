@@ -4,7 +4,7 @@ import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { useToolMenu } from '../components/ToolsAppLauncher';
-import { FlowExplorer, type FlowExplorerView } from '../components/ui/FlowExplorer';
+import { FlowExplorer } from '../components/ui/FlowExplorer';
 import { ExploreTile } from '../components/ui/ExploreSection';
 import { GLYPHS } from '../components/ui/Cards';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
@@ -36,7 +36,6 @@ const LEVELS: Record<WorkLevel, { title: string; about: string; empty: string; e
         edit: 'Function Explorer',
     },
 };
-const ORDER: WorkLevel[] = ['clinical', 'operational', 'functional'];
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const plural = (label: string) => label.endsWith('s') ? label : `${label}s`;
@@ -405,7 +404,7 @@ function WorkflowView({ model, catalog, workflow, at, go, picture }: ViewProps &
     const scenarios = catalog.scenarios(workflow.id);
     const subjects = catalog.subjects.subjectsOf(workflow.id);
     const composes = catalog.composes(workflow.id);
-    const openings = useOpenings(model, catalog);
+    const openings = useMemo(() => clinical ? stepOpenings(model, catalog, workCatalog(model, 'operational')) : undefined, [model, catalog, clinical]);
     // The link is on a step; what a reader wants to open is the workflow that holds it.
     const other = useMemo(() => workCatalog(model, clinical ? 'operational' : 'clinical'), [model, clinical]);
     const steps = scenarios.flatMap(item => catalog.path(item.id).steps.map(step => step.step));
@@ -432,16 +431,12 @@ function WorkflowView({ model, catalog, workflow, at, go, picture }: ViewProps &
                     { title: 'Builds on', items: catalog.composedFrom(workflow.id), onOpen: openWorkflow },
                     { title: 'Reused by', items: composes, onOpen: openWorkflow },
                     { title: clinical ? 'Done with the system in' : 'Clinical work it serves', items: partners, onOpen: item => openLevel(other.level, { workflow: item.id }) },
-                    { title: 'Functions behind its steps', items: clinical ? [] : catalog.uses(workflow.id), onOpen: item => openLevel('functional', { group: item.id }) },
+                    { title: 'Functional analysis', items: clinical ? [] : catalog.uses(workflow.id), onOpen: item => openLevel('functional', { group: item.id }) },
                 ], !partners.length && !composes.length && <p className="wr-muted">{clinical ? 'No operational workflow says yet how this is done with the system.' : 'This workflow is not linked to clinical work yet.'}</p>),
                 propertiesTab(workflow),
             ]} />
         </>
     );
-}
-
-function useOpenings(model: MemoModelDTO, catalog: WorkCatalog) {
-    return useMemo(() => catalog.level === 'clinical' ? stepOpenings(model, catalog, workCatalog(model, 'operational')) : undefined, [model, catalog]);
 }
 
 /** On a page of one subject, what belongs to another that shares the step is left out. */
@@ -470,16 +465,14 @@ function stepNotes(item: PathStep, links: ReturnType<typeof stepLinks>, own: boo
     ];
 }
 
-/** The steps of one scenario, as a diagram, tiles, a table or a tree, and what each step leads to at the next level. */
+/** The steps of one scenario, as a diagram, tiles, a table or a tree. Another level is on its own page, linked from the workflow. */
 function ScenarioView({ model, catalog, workflow, scenario, at, go, select, picture }: ViewProps & { workflow: MemoElement; scenario: MemoElement; at: Address }) {
     const links = useMemo(() => stepLinks(model), [model]);
-    const openings = useOpenings(model, catalog);
     const path = catalog.path(scenario.id);
     const others = catalog.scenarios(workflow.id).filter(item => item !== scenario);
     const missing = missingStepFacts(path.steps.map(item => item.step), links);
     const hides = hiddenFor(catalog, workflow.id);
     const isOwn = (step: MemoElement) => step.id.startsWith(workflow.id + '::');
-    const next = openings ? operationalView({ model, path, links, openings: id => openings(id, workflow.id), select }) : functionView({ path, links, select });
     return (
         <>
             <header className="wr-hero"><div className="wr-hero-copy">
@@ -495,39 +488,12 @@ function ScenarioView({ model, catalog, workflow, scenario, at, go, select, pict
                 summary={scenario.attributes.pathSummary || scenario.doc}
                 steps={path.steps.map(item => ({ element: item.step, actors: item.actors, children: isOwn(item.step) ? item.children : item.children.filter(child => item.chosen.includes(child)), image: picture(item.step),
                     facts: <><StepFacts model={model} stepId={item.step.id} links={links} hides={hides} />{stepNotes(item, links, isOwn(item.step)).map(note => <small key={note}>{note}</small>)}</> }))}
-                controls={path.controls} ordered={path.ordered} branching={path.branching} diagrams={path.diagrams} views={next ? [next] : []}
-                traceabilityNote="A step is performed by people or by the system. The steps the system performs are answered by its functions."
+                controls={path.controls} ordered={path.ordered} branching={path.branching} diagrams={path.diagrams}
+                traceabilityNote={catalog.level === 'clinical' ? 'A clinical step says who performs it and what it uses, whatever system they have.' : 'A step is performed by people or by the system, which is a black box here.'}
                 onSelectElement={select} />}
             {missing && <p className="wr-note">{missing}</p>}
         </>
     );
-}
-
-/** Each clinical step with the operational steps that carry it out, who performs them and the function behind them. */
-function operationalView({ model, path, links, openings, select }: { model: MemoModelDTO; path: ReturnType<WorkCatalog['path']>; links: ReturnType<typeof stepLinks>; openings: (id: string) => ReturnType<ReturnType<typeof stepOpenings>>; select: (id: string) => void }): FlowExplorerView | undefined {
-    const button = (item: MemoElement, title = item.name) => <button type="button" key={item.id} className="wr-link" onClick={() => select(item.id)}>{title}</button>;
-    // A step inside another is done by whoever does that one, unless it says otherwise.
-    const performersOf = (step: MemoElement, scenario: MemoElement): MemoElement[] => {
-        const own = links.performers(step.id), above = model.elements[step.parentAction ?? ''];
-        return own.length || !above || above.id === scenario.id ? own : performersOf(above, scenario);
-    };
-    const rows = path.steps.flatMap(({ step, title }) => openings(step.id).flatMap(({ scenario, steps }) => steps.map(found => ({ step, title, scenario, found }))));
-    if (!rows.length) return undefined;
-    return { id: 'system', label: 'With the system', body: (
-        <Table columns={['Clinical step', 'Operational step', 'Performed by', 'Function']} rows={rows.map(({ step, title, scenario, found }, i) => {
-            const functions = links.functions(found.id);
-            return { id: step.id + found.id, cells: [
-                rows[i - 1]?.step === step ? ' ' : title, button(found, links.title(found)), performersOf(found, scenario).map(item => item.name).join(', '),
-                (functions.length ? functions : links.flows(found.id)).length ? listed((functions.length ? functions : links.flows(found.id)).map(item => button(item))) : undefined,
-            ] };
-        })} />
-    ) };
-}
-
-/** The steps the system performs and the function that answers each: where functional analysis starts. */
-function functionView({ path, links, select }: { path: ReturnType<WorkCatalog['path']>; links: ReturnType<typeof stepLinks>; select: (id: string) => void }): FlowExplorerView | undefined {
-    const steps = path.steps.filter(item => links.helped(item.step.id));
-    return steps.length ? { id: 'system', label: 'What the system does', body: <Duties steps={steps.map(item => ({ ...item, flows: links.flows(item.step.id) }))} select={select} /> } : undefined;
 }
 
 function Duties({ steps, select }: { steps: { step: MemoElement; title: string; systems?: MemoElement[]; actors?: MemoElement[]; functions: MemoElement[]; flows: MemoElement[] }[]; select: (id: string) => void }) {
@@ -626,13 +592,12 @@ export function useOpenLevel() {
     };
 }
 
-/** `/clinical`, `/operational` and `/functional`: one page that reads the model at three levels. */
+/** `/clinical`, `/operational` and `/functional`: each level on its own page, with one design. */
 export function WorkReaderPage({ level }: { level: WorkLevel }) {
     const model = useModelStore(s => s.model);
     const setActiveMode = useModelStore(s => s.setActiveMode);
     const setActiveView = useModelStore(s => s.setActiveView);
     const navigate = useNavigate();
-    const openLevel = useOpenLevel();
     const [params] = useSearchParams();
     const { modeling, groups } = useToolMenu();
     const assets = useProjectAssets();
@@ -667,12 +632,9 @@ export function WorkReaderPage({ level }: { level: WorkLevel }) {
             <WorkbenchToolbar />
             <main className="el-page" data-testid={`${level}-reader-page`}>
                 <div className="el-content wr-page">
-                    <nav className="wr-topnav" aria-label="Level">
+                    <nav className="wr-topnav" aria-label="Page">
                         <div className="wr-actions">
                             <button type="button" className="wr-ghost" onClick={goHome}>← Home</button>
-                            <div className="wr-segmented">
-                                {ORDER.map(item => <button type="button" key={item} aria-pressed={item === level} onClick={() => openLevel(item)}>{LEVELS[item].title}</button>)}
-                            </div>
                         </div>
                         <div className="wr-actions">
                             {system && <button type="button" className="wr-ghost" onClick={() => goSystem(system.targetId)}>Explore system →</button>}

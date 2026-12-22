@@ -82,4 +82,10 @@ describe('the pages of a workflow', () => {
         press('.wr-tag', 'Repair');
         expect(container.querySelector('.wr-tab[aria-selected=true]')!.textContent).toBe('Overview');
     });
+
+    it('shows only its own level: the steps have no view of the system or its functions', () => {
+        open('/clinical?workflow=flow');
+        press('.library-cover', 'Planned repair');
+        expect([...container.querySelectorAll('.fe-segmented button')].map(item => item.textContent)).toEqual(['Diagram', 'Tiles', 'Tree']);
+    });
 });

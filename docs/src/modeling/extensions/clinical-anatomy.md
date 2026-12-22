@@ -87,8 +87,9 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
   one card for each thing its kind declares: indications, target anatomy, endpoints,
   challenges and opportunities. Its workflows are in a tab, and each has its own page,
   with its conditions and its scenarios. A scenario's page shows the steps as a
-  diagram, tiles, a table or a tree. **With the system** shows the operational steps
-  that refine each clinical step, and the functions that answer them.
+  diagram, tiles, a table or a tree. Clinical pages show no
+  system: the workflow's **Relations** tab links to the operational workflow that does the
+  same work with the system, on its own page.
 - An operational flow ([action flow view](../views/action-flow.md)) with a
   swimlane per role shows the procedure.
 - **Sidebar › Views › Use Cases** groups procedures under the use cases they realize,
