@@ -3,7 +3,12 @@ import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 
 import type { MemoModelDTO } from '@engine/browser';
-import { relationshipsOfType } from '@engine/browser';
+import { relationshipsOfType, operationalConforms } from '@engine/browser';
+
+/** The model's elements of a kind or of any kind that specializes it, as the ontology states it; definitions left out. */
+function elementsOf(model: MemoModelDTO, ...kinds: string[]): MemoModelDTO['elements'][string][] {
+    return Object.values(model.elements).filter(el => !el.isDefinition && kinds.some(kind => operationalConforms(model, el.id, kind)));
+}
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 
@@ -18,12 +23,12 @@ import * as elementColors from '../lib/element-colors';
 function ArchitectureSection({ model }: { model: MemoModelDTO }) {
     const setActiveView = useModelStore(s => s.setActiveView);
     const setExplorerTab = useModelStore(s => s.setExplorerTab);
+    // The ontology's label for each layer, from the completeness report the server computes.
+    const completeness = useModelStore(s => s.completeness);
+    const layerLabel = (id: string) => completeness?.layers.find(layer => layer.layerId === id)?.layerLabel ?? id;
 
     const systemElements = useMemo(() => {
-        return Object.values(model.elements)
-            .filter(el => ['system', 'subsystem', 'logicalcomponent', 'softwarecomponent', 'physicalcomponent']
-                .includes(el.kind.toLowerCase()))
-            .slice(0, 8);
+        return elementsOf(model, 'System', 'LogicalComponent', 'PhysicalElement', 'SoftwareElement').slice(0, 8);
     }, [model]);
 
     const layerCounts = useMemo(() => {
@@ -59,7 +64,7 @@ function ArchitectureSection({ model }: { model: MemoModelDTO }) {
                                     width: '8px', height: '8px', borderRadius: '50%',
                                     background: elementColors.layerColor(layer), flexShrink: 0,
                                 }} />
-                                <span style={{ fontSize: '12px', color: '#374151', flex: 1, textTransform: 'capitalize' }}>{layer}</span>
+                                <span style={{ fontSize: '12px', color: '#374151', flex: 1, textTransform: 'capitalize' }}>{layerLabel(layer)}</span>
                                 <span style={{ fontSize: '12px', fontWeight: 600, color: '#6B7280' }}>{count}</span>
                                 <div style={{ width: '60px', height: '4px', background: '#F3F4F6', borderRadius: '2px' }}>
                                     <div style={{
@@ -126,33 +131,12 @@ function RequirementsSection({ model }: { model: MemoModelDTO }) {
     const setActiveView = useModelStore(s => s.setActiveView);
 
     const { reqs, withTestLink, withArchLink } = useMemo(() => {
-        const elements = Object.values(model.elements);
-        const reqs = elements.filter(el =>
-            ['systemrequirement', 'requirement', 'userneed'].includes(el.kind.toLowerCase())
-        );
-        const connectedIds = new Set<string>();
-        for (const rel of model.relationships) {
-            connectedIds.add(rel.sourceId);
-            connectedIds.add(rel.targetId);
-        }
-        const testKinds = new Set(['test', 'verification', 'validationtest']);
-        const archKinds = new Set(['system', 'subsystem', 'logicalcomponent', 'softwarecomponent']);
-
-        const testIds = new Set(
-            elements.filter(el => testKinds.has(el.kind.toLowerCase())).map(el => el.id)
-        );
-        const archIds = new Set(
-            elements.filter(el => archKinds.has(el.kind.toLowerCase())).map(el => el.id)
-        );
-
-        let withTestLink = 0, withArchLink = 0;
-        for (const req of reqs) {
-            const linkedIds = model.relationships
-                .filter(r => r.sourceId === req.id || r.targetId === req.id)
-                .flatMap(r => [r.sourceId, r.targetId]);
-            if (linkedIds.some(id => testIds.has(id))) withTestLink++;
-            if (linkedIds.some(id => archIds.has(id))) withArchLink++;
-        }
+        const reqs = elementsOf(model, 'MemoRequirementElement');
+        // A requirement is verified by a verification case and satisfied by the design (`verifiedBy`, `satisfiedBy`).
+        const verified = new Set(relationshipsOfType(model, 'verifiedBy').map(r => r.sourceId));
+        const satisfied = new Set(relationshipsOfType(model, 'satisfiedBy').map(r => r.sourceId));
+        const withTestLink = reqs.filter(req => verified.has(req.id)).length;
+        const withArchLink = reqs.filter(req => satisfied.has(req.id)).length;
         return { reqs, withTestLink, withArchLink };
     }, [model]);
 
@@ -185,9 +169,8 @@ function RiskSection({ model }: { model: MemoModelDTO }) {
     const setActiveView = useModelStore(s => s.setActiveView);
 
     const { hazards, riskControls, mitigatesCount, residualRiskCount } = useMemo(() => {
-        const elements = Object.values(model.elements);
-        const hazards = elements.filter(el => el.kind.toLowerCase() === 'hazard');
-        const riskControls = elements.filter(el => el.kind.toLowerCase() === 'riskcontrol');
+        const hazards = elementsOf(model, 'Hazard');
+        const riskControls = elementsOf(model, 'RiskControlMeasure');
         const mitigatesRels = relationshipsOfType(model, 'mitigates');
         const mitigatesCount = mitigatesRels.length;
         // Hazards with at least one Mitigates relation
@@ -239,28 +222,11 @@ function RiskSection({ model }: { model: MemoModelDTO }) {
 function VerificationSection({ model }: { model: MemoModelDTO }) {
     const setActiveView = useModelStore(s => s.setActiveView);
 
-    const { tests, passing, withReqLink } = useMemo(() => {
-        const elements = Object.values(model.elements);
-        const tests = elements.filter(el => el.kind.toLowerCase() === 'test');
-        const withinReqs = elements.filter(el =>
-            ['systemrequirement', 'requirement'].includes(el.kind.toLowerCase())
-        );
-        const reqIds = new Set(withinReqs.map(el => el.id));
-
-        let withReqLink = 0;
-        for (const test of tests) {
-            const linked = model.relationships
-                .filter(r => r.sourceId === test.id || r.targetId === test.id)
-                .flatMap(r => [r.sourceId, r.targetId]);
-            if (linked.some(id => reqIds.has(id))) withReqLink++;
-        }
-
-        // Check test status attribute
-        const passing = tests.filter(t =>
-            (t.attributes['status'] || '').toLowerCase() === 'pass'
-        ).length;
-
-        return { tests, passing, withReqLink };
+    const { tests, withReqLink } = useMemo(() => {
+        const tests = elementsOf(model, 'MemoVerificationCase');
+        const verifying = new Set(relationshipsOfType(model, 'verifiedBy').map(r => r.targetId));
+        const withReqLink = tests.filter(test => verifying.has(test.id)).length;
+        return { tests, withReqLink };
     }, [model]);
 
     const linkedPercent = tests.length > 0 ? Math.round((withReqLink / tests.length) * 100) : 0;
@@ -270,11 +236,11 @@ function VerificationSection({ model }: { model: MemoModelDTO }) {
             <SectionHeader
                 icon="🧪"
                 title="Verification"
-                badge={`${tests.length} tests`}
+                badge={`${tests.length} test case${tests.length === 1 ? '' : 's'}`}
                 onExpand={() => setActiveView({ type: 'traceability' })}
             />
             {tests.length === 0 ? (
-                <EmptyHint text="No tests found. Add Test elements and link them to requirements." />
+                <EmptyHint text="No test cases yet. Add a verification case and link it to the requirements it verifies." />
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     <CoverageBar
@@ -285,10 +251,9 @@ function VerificationSection({ model }: { model: MemoModelDTO }) {
                         color="#2DD4A8"
                     />
                     <div style={{ display: 'flex', gap: '16px' }}>
-                        <MetricPill label="Tests" value={tests.length} />
-                        {passing > 0 && <MetricPill label="Passing" value={passing} />}
-                        {tests.length - passing > 0 && (
-                            <MetricPill label="Unverified" value={tests.length - passing} alert={tests.length - passing > 0 && passing > 0} />
+                        <MetricPill label="Test cases" value={tests.length} />
+                        {tests.length - withReqLink > 0 && (
+                            <MetricPill label="Verify no requirement" value={tests.length - withReqLink} alert />
                         )}
                     </div>
                 </div>

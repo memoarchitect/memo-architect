@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel, useScopedValidation } from '../store/scoped-model';
-import { LAYER_LABELS, LAYER_ORDER } from '../constants';
-import type { MemoModelDTO, MemoElement } from '@engine/browser';
+import type { MemoModelDTO, MemoElement, CompletenessReport } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 
@@ -34,7 +33,12 @@ interface ModelStats {
     density: number;
 }
 
-function computeStats(model: MemoModelDTO): ModelStats {
+/** The layers the ontology defines, in its order, with their labels: from the completeness report the server computes. */
+function ontologyLayers(completeness: CompletenessReport | null | undefined): { id: string; label: string }[] {
+    return (completeness?.layers ?? []).map(layer => ({ id: layer.layerId, label: layer.layerLabel }));
+}
+
+function computeStats(model: MemoModelDTO, defined: readonly { id: string; label: string }[]): ModelStats {
     const elements = Object.values(model.elements);
     const totalElements = elements.length;
     const totalRelationships = model.relationships.length;
@@ -49,28 +53,19 @@ function computeStats(model: MemoModelDTO): ModelStats {
         layerMap.set(el.layer, entry);
     }
 
-    const layers: LayerStats[] = LAYER_ORDER
-        .filter(l => layerMap.has(l))
-        .map(l => ({
+    // In the ontology's order; a layer it does not define comes last, under its own id.
+    const definedIds = defined.map(layer => layer.id);
+    const order = [...definedIds.filter(id => layerMap.has(id)), ...[...layerMap.keys()].filter(id => !definedIds.includes(id))];
+    const layers: LayerStats[] = order.map(l => {
+        const known = defined.find(layer => layer.id === l);
+        return {
             layer: l,
-            label: LAYER_LABELS[l] || l,
+            label: known?.label ?? l,
             color: elementColors.layerColor(l),
             count: layerMap.get(l)!.count,
             kinds: layerMap.get(l)!.kinds,
-        }));
-
-    // Also add layers not in LAYER_ORDER
-    for (const [l, entry] of layerMap) {
-        if (!LAYER_ORDER.includes(l as any)) {
-            layers.push({
-                layer: l,
-                label: LAYER_LABELS[l] || l,
-                color: elementColors.layerColor(l),
-                count: entry.count,
-                kinds: entry.kinds,
-            });
-        }
-    }
+        };
+    });
 
     // Top kinds
     const kindCounts = new Map<string, { count: number; layer: string }>();
@@ -102,7 +97,6 @@ function computeStats(model: MemoModelDTO): ModelStats {
     const orphanCount = elements.filter(e => !connected.has(e.id)).length;
 
     // Coverage: percentage of elements per layer
-    const maxCount = Math.max(...layers.map(l => l.count), 1);
     const coverage = layers.map(l => ({
         layer: l.layer,
         label: l.label,
@@ -129,7 +123,8 @@ export function StatisticsDashboard() {
     const validation = useScopedValidation();
     const completeness = useModelStore(s => s.completeness);
 
-    const stats = useMemo(() => model ? computeStats(model) : null, [model]);
+    const defined = useMemo(() => ontologyLayers(completeness), [completeness]);
+    const stats = useMemo(() => model ? computeStats(model, defined) : null, [model, defined]);
 
     if (!stats) {
         return (
@@ -172,8 +167,8 @@ export function StatisticsDashboard() {
                     <MetricCard
                         label="Layers Used"
                         value={`${stats.layers.length}`}
-                        unit={`of ${LAYER_ORDER.length}`}
-                        status={stats.layers.length >= 6 ? 'good' : stats.layers.length >= 3 ? 'ok' : 'low'}
+                        unit={defined.length ? `of ${defined.length}` : 'layers'}
+                        status={stats.layers.length >= Math.min(6, defined.length || 6) ? 'good' : stats.layers.length >= 3 ? 'ok' : 'low'}
                     />
                     <MetricCard
                         label="Kinds Used"
@@ -215,23 +210,21 @@ export function StatisticsDashboard() {
                             Layer Coverage
                         </h3>
                         <div className="grid grid-cols-3 gap-2">
-                            {LAYER_ORDER.map(l => {
-                                const cov = stats.coverage.find(c => c.layer === l);
-                                const pct = cov?.percent ?? 0;
+                            {stats.coverage.map(({ layer: l, label, color, percent: pct }) => {
                                 const opacity = pct > 0 ? Math.max(0.15, pct / 100) : 0.05;
                                 return (
                                     <div
                                         key={l}
                                         className="p-2 rounded-lg text-center"
                                         style={{
-                                            background: `${elementColors.layerColor(l)}${Math.round(opacity * 255).toString(16).padStart(2, '0')}`,
-                                            border: `1px solid ${elementColors.layerColor(l)}30`,
+                                            background: `${color}${Math.round(opacity * 255).toString(16).padStart(2, '0')}`,
+                                            border: `1px solid ${color}30`,
                                         }}
                                     >
                                         <div className="text-xs font-medium truncate" style={{ color: '#374151' }}>
-                                            {LAYER_LABELS[l] || l}
+                                            {label}
                                         </div>
-                                        <div className="text-lg font-bold" style={{ color: elementColors.layerColor(l) }}>
+                                        <div className="text-lg font-bold" style={{ color }}>
                                             {pct}%
                                         </div>
                                     </div>
@@ -283,12 +276,12 @@ export function StatisticsDashboard() {
                             Completeness by Layer
                         </h3>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                            {completeness.layers?.map((layer: any, idx: number) => (
-                                <div key={`${layer.layer}-${idx}`} className="flex items-center gap-2 text-xs">
-                                    <span className="w-2 h-2 rounded-full" style={{ background: elementColors.layerColor(layer.layer) }} />
-                                    <span className="flex-1 truncate" style={{ color: '#374151' }}>{layer.layer}</span>
-                                    <span className="font-medium" style={{ color: layer.completeness >= 80 ? '#2ECC71' : layer.completeness >= 50 ? '#F39C12' : '#E74C3C' }}>
-                                        {Math.round(layer.completeness)}%
+                            {completeness.layers?.filter(layer => layer.totalElements > 0).map((layer, idx) => (
+                                <div key={`${layer.layerId}-${idx}`} className="flex items-center gap-2 text-xs">
+                                    <span className="w-2 h-2 rounded-full" style={{ background: elementColors.layerColor(layer.layerId) }} />
+                                    <span className="flex-1 truncate" style={{ color: '#374151' }}>{layer.layerLabel}</span>
+                                    <span className="font-medium" style={{ color: layer.percentage >= 80 ? '#2ECC71' : layer.percentage >= 50 ? '#F39C12' : '#E74C3C' }}>
+                                        {Math.round(layer.percentage)}%
                                     </span>
                                 </div>
                             ))}
