@@ -133,8 +133,8 @@ export function FlowExplorer({
                             ))}
                         </div>
                     )}
-                    {(activeDiagram?.description || previewDiagram?.description) && (
-                        <p className="fe-diagram-desc">{activeDiagram?.description || previewDiagram?.description}</p>
+                    {activeDiagram?.description && activeDiagram.description !== summary && (
+                        <p className="fe-diagram-desc">{activeDiagram.description}</p>
                     )}
                     <LiveDiagramEmbed
                         diagramRef={(activeDiagram ?? previewDiagram)!.id}

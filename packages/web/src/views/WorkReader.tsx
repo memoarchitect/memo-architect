@@ -151,7 +151,7 @@ function StepParts({ item, links, own, onSelect }: { item: ReadStep; links: Retu
 }
 
 /** A step opened into the steps of the next level that refine it, each with who performs it and the function behind it. */
-function StepOpening({ model, opening: { workflow, scenario, steps }, links, onSelect }: { model: MemoModelDTO; opening: Opening; links: ReturnType<typeof stepLinks>; onSelect: (id: string) => void }) {
+function StepOpening({ model, opening: { workflow, scenario, steps }, named, links, onSelect }: { model: MemoModelDTO; opening: Opening; /** Says which scenario the steps are in, where a step opens into several. */ named: boolean; links: ReturnType<typeof stepLinks>; onSelect: (id: string) => void }) {
     // A step inside another is done by whoever does that one, unless it says otherwise.
     const performersOf = (step: MemoElement): MemoElement[] => {
         const own = links.performers(step.id), above = model.elements[step.parentAction ?? ''];
@@ -159,7 +159,7 @@ function StepOpening({ model, opening: { workflow, scenario, steps }, links, onS
     };
     return (
         <details className="wr-opens">
-            <summary>{count(steps.length, 'step')} in “{scenario.name}”</summary>
+            <summary>{count(steps.length, 'operational step')}{named && <> in “{workflow.name}”, {scenario.name}</>}</summary>
             <ol>{steps.map(step => {
                 const functions = links.functions(step.id), flows = links.flows(step.id), actors = performersOf(step);
                 return <li key={step.id}>
@@ -198,7 +198,7 @@ function Steps({ model, steps, ordered, onSelect, noteOf, opensInto, isOwn = () 
                     <StepParts item={item} links={links} own={isOwn(item.step)} onSelect={onSelect} />
                     <StepFacts model={model} stepId={item.step.id} links={links} onSelect={onSelect} hides={hides} />
                     {item.back?.map(({ to, when }) => <small key={to.id} className="wr-back">{when ? `${conditionText(when)}, go back to` : 'Goes back to'} “{links.title(to)}”</small>)}
-                    {opensInto?.(item).map(opening => <StepOpening key={opening.scenario.id} model={model} opening={opening} links={links} onSelect={onSelect} />)}
+                    {opensInto?.(item).map((opening, _, all) => <StepOpening key={opening.scenario.id} model={model} opening={opening} named={all.length > 1} links={links} onSelect={onSelect} />)}
                 </li>
             ))}
         </List>

@@ -26,6 +26,7 @@
 
 .wr-chapter { display: grid; grid-template-columns: minmax(0, 72ch) minmax(150px, 220px); gap: 56px; align-items: start; }
 .wr-chapter article > section { margin-top: 44px; scroll-margin-top: 20px; }
+.wr-chapter article > section > .wr-eyebrow + h2 { margin-top: 0; }
 .wr-chapter p, .wr-prose p { margin: 0 0 14px; }
 .wr-opening { margin-top: 18px; }
 .wr-chapter .wr-lead { margin: 0 0 16px; }
