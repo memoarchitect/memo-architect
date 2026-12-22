@@ -87,7 +87,7 @@ function Details({ element, onSelect }: { element: MemoElement; onSelect: (id: s
     );
 }
 
-interface Section { title: string; body: ReactNode }
+interface Section { title: string; eyebrow?: string; body: ReactNode }
 
 /** One chapter: a title, the opening text, then the sections, with a list of them beside the text. */
 function Chapter({ eyebrow, title, image, opening, sections, footer }: { eyebrow: string; title: string; image?: string; opening: ReactNode; sections: (Section | false | undefined)[]; footer?: ReactNode }) {
@@ -103,6 +103,7 @@ function Chapter({ eyebrow, title, image, opening, sections, footer }: { eyebrow
                 {image && <img className="wr-figure" src={image} alt="" />}
                 {shown.map(section => (
                     <section key={section.title} id={anchor(section.title)} aria-label={section.title}>
+                        {section.eyebrow && <span className="wr-eyebrow">{section.eyebrow}</span>}
                         <h2>{section.title}</h2>
                         {section.body}
                     </section>
@@ -158,7 +159,7 @@ function StepOpening({ model, opening: { workflow, scenario, steps }, links, onS
     };
     return (
         <details className="wr-opens">
-            <summary>{count(steps.length, 'step')} in “{workflow.name}”</summary>
+            <summary>{count(steps.length, 'step')} in “{scenario.name}”</summary>
             <ol>{steps.map(step => {
                 const functions = links.functions(step.id), flows = links.flows(step.id), actors = performersOf(step);
                 return <li key={step.id}>
@@ -167,7 +168,7 @@ function StepOpening({ model, opening: { workflow, scenario, steps }, links, onS
                     {functions.length + flows.length > 0 && <small>{answeredBy(functions, flows)}: {listed(linkedFunctions(functions, flows, onSelect))}</small>}
                 </li>;
             })}</ol>
-            <LevelLink level="operational" address={{ workflow: workflow.id, scenario: scenario.id }}>See the whole workflow</LevelLink>
+            <LevelLink level="operational" address={{ workflow: workflow.id, scenario: scenario.id }}>See the whole scenario</LevelLink>
         </details>
     );
 }
@@ -274,11 +275,14 @@ export function WorkflowReader({ model, picture, level }: ReaderProps & { level:
         [item, ...catalog.subjects.workflowsOf(item).flatMap(found => catalog.uses(found.id))].map(picture).find(Boolean);
     const crumbs = [home, ...(subject ? [{ label: subject.name, onOpen: () => go({ subject: subject.id }) }] : []), ...(group ? [{ label: group.name, onOpen: () => go({ group: group.id }) }] : [])];
 
+    // A workflow often has the name of the subject that has it: the trail then says which of the two it is.
+    const trailName = workflow?.name === subject?.name ? 'Workflow' : workflow?.name ?? '';
+
     if (workflow && scenario) {
         const path = catalog.path(scenario.id);
         return (
             <section className="wr-home" aria-label={scenario.name}>
-                <Crumbs items={[...crumbs, { label: workflow.name, onOpen: () => go({ subject: subject?.id, group: group?.id, workflow: workflow.id }) }, { label: scenario.name }]} />
+                <Crumbs items={[...crumbs, { label: trailName, onOpen: () => go({ subject: subject?.id, group: group?.id, workflow: workflow.id }) }, { label: scenario.name }]} />
                 <header><span className="wr-eyebrow">Scenario</span><h1>{scenario.name}</h1></header>
                 <FlowExplorer key={scenario.id} model={model} flowId={scenario.id} diagramType="ofd" title={scenario.name}
                     summary={scenario.attributes.pathSummary || scenario.doc}
@@ -291,7 +295,7 @@ export function WorkflowReader({ model, picture, level }: ReaderProps & { level:
     }
     if (workflow) return (
         <section className="wr-home" aria-label={workflow.name}>
-            <Crumbs items={[...crumbs, { label: workflow.name }]} />
+            <Crumbs items={[...crumbs, { label: trailName }]} />
             <WorkflowChapter {...{ model, catalog, workflow, picture, select }} workflowLink={workflowLink} subjectLink={subjectLink}
                 caseLink={item => link(item, () => go({ group: item.id }))}
                 openScenario={item => go({ subject: subject?.id, group: group?.id, workflow: workflow.id, scenario: item.id })} />
@@ -341,7 +345,7 @@ export function WorkflowReader({ model, picture, level }: ReaderProps & { level:
             {catalog.shared.length > 0 && (
                 <section className="wr-part" aria-label="Shared workflows">
                     <h2>Shared workflows</h2>
-                    <div className="wr-prose"><p>These steps are described once and performed by several workflows.</p></div>
+                    <div className="wr-prose"><p>These workflows are described once. The scenarios of others reuse their steps.</p></div>
                     <Contents entries={catalog.shared.map(item => ({ element: item, text: opening(item.doc), note: `Used by ${catalog.composes(item.id).length}`, onOpen: () => go({ workflow: item.id }) }))} picture={picture} />
                 </section>
             )}
@@ -402,10 +406,10 @@ function UseCaseChapter({ model, catalog, group, picture, select, workflowLink, 
     );
 }
 
-/** The shared steps a workflow performs in place of steps of its own. */
+/** The shared workflows whose steps this one's scenarios perform. */
 function Composition({ catalog, workflow, workflowLink }: { catalog: WorkCatalog; workflow: MemoElement; workflowLink: (item: MemoElement) => ReactNode }) {
     const bases = catalog.composedFrom(workflow.id);
-    return bases.length > 0 && <p className="wr-refs">Performs shared steps of {listed(bases.map(workflowLink))}.</p>;
+    return bases.length > 0 && <p className="wr-refs">Builds on {listed(bases.map(workflowLink))}.</p>;
 }
 
 const plural = (label: string) => label.endsWith('s') ? label : `${label}s`;
@@ -441,19 +445,19 @@ function SubjectChapter({ model, catalog, subject, picture, select, workflowLink
 }) {
     const { features, isWorkflowFeature, workflowsOf } = catalog.subjects;
     const useCases = workflowsOf(subject).flatMap(item => catalog.uses(item.id));
-    const workflowBody = (feature: Feature) => feature.values.map(workflow => (
-        <div key={workflow.id}>
-            <Composition catalog={catalog} workflow={workflow} workflowLink={workflowLink} />
-            {catalog.scenarios(workflow.id).map((scenario, index, all) => (
-                <section key={scenario.id} className="wr-sub" aria-label={scenario.name}>
-                    {all.length > 1 && <h3>{scenario.name}</h3>}
-                    {index > 0 && <Prose text={scenario.doc || scenario.attributes.pathSummary} />}
-                    <ScenarioSteps {...{ model, catalog, workflow, scenario, select }} openScenario={() => openScenario(workflow, scenario)} />
-                </section>
-            ))}
-            <p className="wr-refs">Workflow: {workflowLink(workflow)}.</p>
-        </div>
-    ));
+    // The steps belong to the scenarios, and those are read on the workflow's own page.
+    const workflowBody = (feature: Feature) => feature.values.map(workflow => {
+        const scenarios = catalog.scenarios(workflow.id);
+        return (
+            <section key={workflow.id} className="wr-sub" aria-label={workflow.name}>
+                <h3>{workflowLink(workflow)}</h3>
+                <Prose text={workflow.doc} />
+                <Composition catalog={catalog} workflow={workflow} workflowLink={workflowLink} />
+                {scenarios.length > 0 ? <p className="wr-refs">{scenarios.length === 1 ? 'Scenario' : 'Scenarios'}: {listed(scenarios.map(item => <button type="button" key={item.id} className="wr-link" onClick={() => openScenario(workflow, item)}>{item.name}</button>))}.</p>
+                    : <p className="wr-gap">No scenario describes this workflow yet.</p>}
+            </section>
+        );
+    });
     const all = features(subject);
     return (
         <Chapter eyebrow={kindLabel(model, subject.kind)} title={subject.name} image={picture(subject)}
@@ -511,16 +515,16 @@ function WorkflowChapter({ model, catalog, workflow, picture, select, workflowLi
                 {subjects.length > 0 && <p className="wr-refs">{listed(subjects.map(subjectLink))} ({inSentence(kindLabel(model, subjects[0].kind))}) has this workflow.</p>}
                 {uses.length > 0 && <p className="wr-refs">Carries out {listed(uses.map(caseLink))}.</p>}
                 <Composition catalog={catalog} workflow={workflow} workflowLink={workflowLink} />
-                {composes.length > 0 && <p className="wr-refs">Its steps are performed by {listed(composes.map(workflowLink))}.</p>}
+                {composes.length > 0 && <p className="wr-refs">Reused by {listed(composes.map(workflowLink))}.</p>}
             </>}
             sections={[
-                ...scenarios.map(item => ({ title: item.name, body: (
+                ...scenarios.map(item => ({ title: item.name, eyebrow: `${attributeLabel(item.attributes.scenarioKind?.split('::').at(-1) || 'nominal')} scenario`, body: (
                     <>
                         <Prose text={item.doc || item.attributes.pathSummary} />
                         <ScenarioSteps {...{ model, catalog, workflow, select }} scenario={item} openScenario={() => openScenario(item)} />
                     </>
                 ) })),
-                !scenarios.length && { title: 'Steps', body: <p className="wr-gap">No scenario describes this workflow yet.</p> },
+                !scenarios.length && { title: 'Scenarios', body: <p className="wr-gap">No scenario describes this workflow yet.</p> },
                 // Shared steps are done with the system in the workflows that perform them.
                 (partners.length > 0 || !composes.length) && { title: clinical ? 'With the system' : 'Clinical work it serves', body: partners.length
                     ? <p>{listed(partners.map(item => <LevelLink key={item.id} level={other.level} address={{ group: other.uses(item.id)[0]?.id, workflow: item.id }}>{item.name}</LevelLink>))}</p>
@@ -541,11 +545,11 @@ function SystemDuties({ model, workflow, catalog, select }: { model: MemoModelDT
     const work = useMemo(() => systemWork(model), [model]);
     const useCase = catalog.uses(workflow.id)[0];
     const steps = work.useCases.find(item => item.useCase.id === useCase?.id)?.steps.filter(item => catalog.scenarios(workflow.id).some(scenario => scenario.id === item.scenario.id)) ?? [];
-    if (!steps.length) return <p className="wr-gap">The system performs none of these steps yet.</p>;
+    if (!steps.length) return <p className="wr-gap">The system performs no step of these scenarios yet.</p>;
     const names = [...new Set(steps.flatMap(item => item.systems.map(system => system.name)))];
     return (
         <>
-            <p>{names.length ? listed(names) : 'The system'} {names.length > 1 ? 'perform' : 'performs'} {steps.length} of these steps. Each one needs a function.</p>
+            <p>{names.length ? listed(names) : 'The system'} {names.length > 1 ? 'perform' : 'performs'} {steps.length} of the steps in {catalog.scenarios(workflow.id).length > 1 ? 'these scenarios' : 'this scenario'}. Each one needs a function.</p>
             <Duties model={model} steps={steps} select={select} />
             <p><LevelLink level="functional" address={{ group: useCase?.id }}>See the functions behind these steps</LevelLink></p>
         </>
@@ -638,7 +642,8 @@ export function FunctionReader({ model, picture }: ReaderProps) {
 
 // ─── The page ────────────────────────────────────────────────────────────────
 
-function useOpenLevel() {
+/** Opens a page of the reader from anywhere in the app. */
+export function useOpenLevel() {
     const navigate = useNavigate();
     const setActiveMode = useModelStore(s => s.setActiveMode);
     const setActiveView = useModelStore(s => s.setActiveView);

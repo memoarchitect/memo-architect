@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { canonicalFunctionId, functionalFlowSteps, operationalConforms, operationalWorkLevel, workflowCases, type MemoModelDTO, type OperationalWorkLevel } from '@engine/browser';
 import { COLOR } from '../styles/tokens';
+import { useOpenLevel } from './WorkReader';
 import { ElementChip } from '../components/ElementChip';
 import { stepLinks } from '../lib/operational-steps';
 import { scenarioSteps } from '../lib/scenario-steps';
@@ -54,11 +55,12 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
     const level = operationalWorkLevel(model, scenario.id);
     const otherLevel: OperationalWorkLevel | undefined = level === 'clinical' ? 'operational' : level === 'operational' ? 'clinical' : undefined;
     const own = levelName(level);
+    const openLevel = useOpenLevel();
     const other = levelName(otherLevel);
     const steps = useMemo(() => scenarioSteps(model, scenario.id).steps as Element[], [model, scenario.id]);
     const selected = (selectedId && selectedId !== scenario.id && steps.some(step => step.id === selectedId)) ? model.elements[selectedId] : scenario;
     const workflow = model.elements[scenario.owner ?? scenario.parentAction ?? ''];
-    // The breadcrumb skips the workflow: it has no page; the use case lists its scenarios.
+    // The breadcrumb skips the workflow: the editor lists its scenarios on the use case, and its page is in the reader.
     const useCase = workflow ? model.elements[workflowCases(model, workflow.id)[0] ?? ''] : undefined;
     const links = useMemo(() => stepLinks(model), [model]);
     const performersOf = links.performers;
@@ -182,7 +184,7 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
                     <button type="button" className="pathway-steps-toggle" aria-expanded={true} aria-label="Hide the steps" title="Hide the steps" onClick={toggleSteps} style={{ position: 'absolute', top: 10, right: 10 }}>«</button>
                     <p style={{ ...muted, fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{own} scenario</p>
                     <button type="button" className="pathway-operational-case-link" aria-pressed={!isStep} onClick={() => onSelect(scenario.id)} style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{scenario.name}</button>
-                    {workflow && <p style={{ ...muted, fontSize: 13, marginTop: 4 }}>In workflow: {workflow.name}</p>}
+                    {workflow && <p style={{ ...muted, fontSize: 13, marginTop: 4 }}>In workflow: {level ? <button type="button" className="pathway-operational-case-link" onClick={() => openLevel(level, { workflow: workflow.id })}>{workflow.name}</button> : workflow.name}</p>}
                 </div>
                 <p style={{ ...muted, padding: '0 16px 6px', fontWeight: 600 }}>Steps, in order</p>
                 <ol aria-label="Steps in order" style={{ listStyle: 'none', margin: 0, padding: '0 8px', display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
