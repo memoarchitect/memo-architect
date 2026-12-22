@@ -120,7 +120,7 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
     const counterparts = counterpartsOf(selected.id);
 
     const stepRows = steps.map((step, index) => ({ step, index, performers: performersOf(step.id), counterparts: counterpartsOf(step.id) }));
-    const realizingFunctions = isStep && level === 'operational' ? links.functions(selected.id) : [];
+    const realizingFunctions = isStep && level === 'operational' ? [...links.functions(selected.id), ...links.flows(selected.id)] : [];
     const fieldsForm = <form aria-label="Edit the selection" className="pathway-scenario-edit" onSubmit={event => { event.preventDefault(); void save(); }}>
         {isStep ? input('doc', 'What happens', 3) : <>{SCENARIO_FIELDS.map(([key, text]) => input(key, text))}{input('doc', 'Description')}</>}
         {error && <p role="alert" style={{ ...muted, color: '#9B1C1C' }}>{error}</p>}

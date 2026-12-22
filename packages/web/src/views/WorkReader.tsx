@@ -269,11 +269,9 @@ export function WorkflowReader({ model, picture, level }: ReaderProps & { level:
     const link = (item: MemoElement, onOpen: () => void) => <button type="button" key={item.id} className="wr-link" onClick={onOpen}>{item.name}</button>;
     const workflowLink = (item: MemoElement) => link(item, () => go({ group: group?.id, workflow: item.id }));
     const subjectLink = (item: MemoElement) => link(item, () => go({ subject: item.id }));
-    // Without a picture of its own, a subject has that of the use case it carries out, or of the one that includes it.
-    const pictureOf = (item: MemoElement): string | undefined => {
-        const cases = catalog.subjects.workflowsOf(item).flatMap(found => catalog.uses(found.id));
-        return [item, ...cases, ...catalog.useCases.filter(above => catalog.children(above.id).some(child => cases.includes(child)))].map(picture).find(Boolean);
-    };
+    // Without a picture of its own, a subject has that of the use case it carries out. A wider use case may picture something else.
+    const pictureOf = (item: MemoElement): string | undefined =>
+        [item, ...catalog.subjects.workflowsOf(item).flatMap(found => catalog.uses(found.id))].map(picture).find(Boolean);
     const crumbs = [home, ...(subject ? [{ label: subject.name, onOpen: () => go({ subject: subject.id }) }] : []), ...(group ? [{ label: group.name, onOpen: () => go({ group: group.id }) }] : [])];
 
     if (workflow && scenario) {

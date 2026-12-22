@@ -71,7 +71,8 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
     const width = left(steps.length) + 210;
     const selected = steps.find(step => step.id === props.stepId);
     const at = selected ? steps.indexOf(selected) : -1;
-    const helpers = selected ? links.functions(selected.id) : [];
+    const answers = (stepId: string) => [...links.functions(stepId), ...links.flows(stepId)];
+    const helpers = selected ? answers(selected.id) : [];
     const helped = !!selected && links.helped(selected.id);
     const move = (by: number) => { const ids = steps.map(step => step.id); [ids[at], ids[at + by]] = [ids[at + by], ids[at]]; props.onMove(path.id, ids); };
     const rename = (name: string) => { if (selected && name.trim() && name.trim() !== links.title(selected)) props.onRename(selected, name.trim()); };
@@ -119,7 +120,7 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
                             return <li key={step.id}><button type="button" className="op-step" style={{ left: left(index), top: top(step) }} aria-pressed={step.id === selected?.id} title={links.title(step)}
                                 onClick={() => props.onStep(step.id === selected?.id ? undefined : step.id)}><span>{links.title(step)}</span>
                                 {also.length > 0 && <small className="op-quiet">with {also.map(item => item.name).join(', ')}</small>}
-                                {systemHelps && links.helped(step.id) && (links.functions(step.id).length ? <small>System helps</small> : <small className="op-warn">Helped, no function</small>)}
+                                {systemHelps && links.helped(step.id) && (answers(step.id).length ? <small>System helps</small> : <small className="op-warn">Helped, no function</small>)}
                             </button></li>;
                         })}</ol>
                         {writable && rows.map((row, index) => adding === row.id

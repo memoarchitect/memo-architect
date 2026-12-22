@@ -86,7 +86,10 @@
     .wr-bounds dd { margin-bottom: 8px; }
 }
 
-/* A few branches share the reading column; more than that keep a readable width and scroll. */
-.wr-chapter .dt-branches { min-width: 100%; }
-.wr-chapter .dt-branch { flex: 1 0 150px; width: 150px; }
-.wr-chapter .dt-root { position: sticky; left: 0; right: 0; }
+/* In a chapter the branches wrap inside the reading column, so none is cut off. */
+.wr-chapter .dt-canvas { width: 100%; align-items: stretch; }
+.wr-chapter .dt-root { width: 100%; }
+.wr-chapter .dt-stem { display: none; }
+.wr-chapter .dt-branches { display: block; columns: 190px; column-gap: 0; }
+.wr-chapter .dt-branch { width: auto; break-inside: avoid; }
+.wr-chapter .dt-branch::before, .wr-chapter .dt-branch::after { display: none; }
