@@ -831,7 +831,9 @@ export async function computeActionFlowViewLayout(
     // One shared card dimension for the whole diagram, so steps line up on the
     // axis the flow is read along.
     // Variants that refine a step show as rows on its card, so the card reserves them.
-    const overlay = variantOverlay(model, actions.map(action => action.id));
+    const refined = variantOverlay(model, actions.map(action => action.id));
+    // One variant is nothing to compare, so its name would only repeat on every step.
+    const overlay = refined.variants.length > 1 ? refined : { variants: [], rows: new Map() as typeof refined.rows };
     const variantRowCount = new Map([...overlay.rows].map(([id, rows]) => [id, rows.length] as const));
     const cardExtent = compact && direction === 'horizontal' ? CARD_MIN_WIDTH
         : uniformCardExtent(actions, portsByAction, direction, model.registries, variantRowCount);
@@ -1515,7 +1517,19 @@ export async function computeActionFlowViewLayout(
             },
         });
     }
+    // A step back beside its target leaves and returns on the free side, so its line does not run through the steps
+    // between. To another lane it runs back along its own lane and turns to the side that faces it.
+    const [beforeSide, afterSide]: Side[] = direction === 'vertical' ? ['left', 'right'] : ['top', 'bottom'];
+    const across = (id: string) => {
+        const p = positions.get(id);
+        return p ? direction === 'vertical' ? [p.x, p.x + p.width] : [p.y, p.y + p.height] : [0, 0];
+    };
+    const backSides = ({ sourceId, targetId }: MemoRelationship): [Side, Side] => {
+        const [from, to] = [across(sourceId), across(targetId)];
+        return to[0] >= from[1] ? [inSide, beforeSide] : to[1] <= from[0] ? [inSide, afterSide] : [afterSide, afterSide];
+    };
     for (const rel of drawConnectors ? visibleSuccs : []) {
+        const [from, to] = feedbackSuccessionIds.has(rel.id) ? backSides(rel) : [outSide, inSide];
         edges.push({
             id: rel.id,
             source: rel.sourceId,
@@ -1530,10 +1544,10 @@ export async function computeActionFlowViewLayout(
             label: rel.sourceEnd?.startsWith('[') ? rel.sourceEnd : undefined,
             data: {
                 flowCategory: 'control' satisfies ActionFlowKind,
-                sourceOffset: edgeAnchor(rel.sourceId, outSide),
-                targetOffset: edgeAnchor(rel.targetId, inSide),
-                sourceSide: outSide,
-                targetSide: inSide,
+                sourceOffset: edgeAnchor(rel.sourceId, from),
+                targetOffset: edgeAnchor(rel.targetId, to),
+                sourceSide: from,
+                targetSide: to,
             },
         });
     }

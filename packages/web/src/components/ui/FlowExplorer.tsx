@@ -17,6 +17,9 @@ export interface FlowExplorerStep {
 
 export type FlowViewMode = 'diagram' | 'tiles' | 'matrix' | 'tree' | 'capabilities';
 
+/** One more way to read the flow, given by the page. */
+export interface FlowExplorerView { id: string; label: string; body: ReactNode }
+
 export interface FlowExplorerProps {
     model: MemoModelDTO | null;
     flowId?: string;
@@ -32,6 +35,7 @@ export interface FlowExplorerProps {
     capabilities?: MemoElement[];
     traceabilityNote?: string;
     defaultMode?: FlowViewMode;
+    views?: FlowExplorerView[];
     onSelectElement: (id: string) => void;
 }
 
@@ -54,6 +58,7 @@ export function FlowExplorer({
     capabilities = [],
     traceabilityNote = 'MEMO traceability: activity → performer → supporting system function → system element',
     defaultMode,
+    views = [],
     onSelectElement,
 }: FlowExplorerProps) {
     const actors = useMemo(() => {
@@ -81,19 +86,20 @@ export function FlowExplorer({
 
     const hasDiagram = diagrams.length > 0 || !!previewDiagram;
     const initialMode: FlowViewMode = defaultMode ?? (hasDiagram ? 'diagram' : 'tiles');
-    const [mode, setMode] = useState<FlowViewMode>(initialMode);
+    const [mode, setMode] = useState<string>(initialMode);
     const [selectedDiagramId, setSelectedDiagramId] = useState<string>('');
     const activeDiagram = diagrams.find(d => d.id === selectedDiagramId) ?? diagrams[0];
 
-    const modes: { id: FlowViewMode; label: string; disabled?: boolean }[] = [
+    const modes: { id: string; label: string; disabled?: boolean }[] = [
         ...(hasDiagram ? [{ id: 'diagram' as const, label: 'Diagram' }] : []),
         { id: 'tiles', label: 'Tiles' },
         ...(actors.length > 0 ? [{ id: 'matrix' as const, label: 'Table' }] : []),
         { id: 'tree', label: 'Tree' },
         ...(capabilities.length > 0 ? [{ id: 'capabilities' as const, label: `Capabilities (${capabilities.length})` }] : []),
+        ...views,
     ];
 
-    const effectiveMode: FlowViewMode = modes.some(m => m.id === mode) ? mode : modes[0]?.id ?? 'tiles';
+    const effectiveMode = modes.some(m => m.id === mode) ? mode : modes[0]?.id ?? 'tiles';
 
     return (
         <div className="fe-root">
@@ -260,6 +266,8 @@ export function FlowExplorer({
                     ))}
                 </div>
             )}
+
+            {views.find(view => view.id === effectiveMode)?.body}
         </div>
     );
 }

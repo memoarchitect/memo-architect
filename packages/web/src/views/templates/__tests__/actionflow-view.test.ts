@@ -620,6 +620,25 @@ describe('computeActionFlowViewLayout: feedback loops', () => {
         // other action-flow edge, which is what takes it around the ranked
         // sequence instead of cutting upward through its actions.
         expect(edges.find(edge => edge.id === 'loop')?.type).toBe('interconnectionEdge');
+        // It leaves and returns on the free side; the steps forward keep the reading direction.
+        expect(edges.find(edge => edge.id === 'loop')?.data).toMatchObject({ sourceSide: 'right', targetSide: 'right' });
+        expect(edges.find(edge => edge.id === 's3')?.data).toMatchObject({ sourceSide: 'bottom', targetSide: 'top' });
+    });
+
+    it('names the variants of a step only when there are several to compare', async () => {
+        const link = (type: string, sourceId: string, targetId: string): MemoRelationship => ({ ...succession(`${type}-${sourceId}`, sourceId, targetId), type });
+        const variant = (id: string) => ({
+            elements: [el(id, { construct: 'part' }), el(`${id}Case`), el(`${id}Flow`), el(`${id}Step`, { parentAction: `${id}Flow` })],
+            relationships: [link('hasSubject', `${id}Case`, id), link('realizesUseCase', `${id}Flow`, `${id}Case`), link('composes', `${id}Flow`, `${id}Step`), link('realizes', `${id}Step`, 'work')],
+        });
+        const rowsOf = async (...variants: ReturnType<typeof variant>[]) => {
+            const { nodes } = await computeActionFlowViewLayout(
+                model([el('base'), el('work', { parentAction: 'base' }), ...variants.flatMap(item => item.elements)], variants.flatMap(item => item.relationships)),
+            );
+            return (nodes.find(node => node.id === 'work')!.data as { variantRows?: unknown[] }).variantRows?.length ?? 0;
+        };
+        expect(await rowsOf(variant('one'))).toBe(0);
+        expect(await rowsOf(variant('one'), variant('two'))).toBe(2);
     });
 
     it('keeps a terminal branch inside its single resolved swimlane', async () => {
