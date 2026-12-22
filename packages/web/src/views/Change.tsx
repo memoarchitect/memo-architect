@@ -61,7 +61,7 @@ export function Change() {
 
     return (
         <div data-testid="change" style={{ flex: 1, overflow: 'auto', padding: '32px 40px', color: COLOR.primary, minHeight: 0 }}>
-            <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Change</h1>
+            <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Projects and impact</h1>
             <p style={{ fontSize: FONT.sm, color: COLOR.muted, margin: '0 0 6px', maxWidth: 780 }}>
                 A project is a change set in an iteration. It feeds the releases it contributes to, and a variant records the project that introduced it.
             </p>

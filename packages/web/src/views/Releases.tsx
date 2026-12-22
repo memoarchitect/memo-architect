@@ -1,4 +1,4 @@
-// ─── Design History ──────────────────────────────────────────────────────────
+// ─── Releases ────────────────────────────────────────────────────────────────────
 //
 // Choose a system, then a release: its documents (ReleaseDocuments.tsx) and the SOUP it contains (ReleaseSoup.tsx).
 // Released versions are shown, and are only read. A release is created, given its documents and released under
@@ -115,7 +115,7 @@ export function Releases() {
     return (
         <div data-testid="releases" style={{ flex: 1, overflow: 'auto', padding: '32px 40px', color: COLOR.primary, minHeight: 0 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 16 }}>
-                <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Design History</h1>
+                <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Releases</h1>
                 {!pinned && <button style={button} data-testid="create-release" disabled={!connected} onClick={() => setCreating(c => !c)}>{creating ? 'Close' : 'Create a release'}</button>}
             </div>
             <p style={{ fontSize: FONT.sm, color: COLOR.muted, margin: '0 0 6px', maxWidth: 780 }}>The documents of each release of a system, and the SOUP it contains.</p>

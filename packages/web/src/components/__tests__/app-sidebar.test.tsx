@@ -214,7 +214,7 @@ describe('the sidebar', () => {
         expect(sidebar().querySelector('.sb-nested')).toBeNull();
         expect(useModelStore.getState().groupFolds['guided-pathways']).toBe(false);
         // The row itself still opens the Guided Pathways page; only the chevron folds.
-        expect(buttons('Guided Pathways')).toHaveLength(1);
+        expect(buttons('Pathways')).toHaveLength(1);
         act(() => useModelStore.setState({ activeView: { type: 'pathway', layer: 'layerFunctional' } })); await settle();
         expect(sidebar().querySelector('.sb-nested')).toBeNull();
         expect(sidebar().querySelector('.sb-folding--holds-page')).not.toBeNull();
@@ -269,6 +269,6 @@ describe('the sidebar', () => {
             expect({ label, menu: Boolean(container.querySelector('[data-testid="app-sidebar"]')) }).toEqual({ label, menu: false });
             chosen.push(label);
         }
-        expect(chosen).toEqual(expect.arrayContaining(['Dashboard', 'Context', 'Functional', 'Overview', 'Functional tree', 'Functional flows', 'Safety and risk', 'Traceability Matrix', 'Architecture']));
+        expect(chosen).toEqual(expect.arrayContaining(['Dashboard', 'Context', 'Functional', 'Overview', 'Functional tree', 'Functional flows', 'Safety and risk', 'Traceability', 'Architecture']));
     });
 });

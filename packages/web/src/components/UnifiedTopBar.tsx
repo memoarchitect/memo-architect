@@ -2,6 +2,8 @@ import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { exploreRoots } from '../lib/hierarchy-explore';
 import { WorkbenchToolbar } from './WorkbenchToolbar';
+import { OPEN_AI_CHAT } from './FloatingAiChat';
+import { isFeatureEnabled } from '../config/feature-flags';
 
 export interface UnifiedTopBarProps {
     problemsOpen: boolean;
@@ -31,14 +33,21 @@ export function UnifiedTopBar({ problemsOpen, onToggleProblems }: UnifiedTopBarP
     })();
 
     return (
-        <WorkbenchToolbar health={
+        <WorkbenchToolbar health={<>
             <button type="button" className="us-action us-health" onClick={onToggleProblems}
                 title="Validation problems and completeness" aria-expanded={problemsOpen}>
                 <ShieldSvg />
                 {completenessPct !== null && <span>{completenessPct}%</span>}
                 {violationCount > 0 && <span className="us-badge-warn">{violationCount}</span>}
             </button>
-        }>
+            {/* The model assistant opens from the header, so nothing floats over a page's own buttons. */}
+            {isFeatureEnabled('ai-tools') && (
+                <button type="button" className="us-action" onClick={() => window.dispatchEvent(new Event(OPEN_AI_CHAT))}
+                    title="Ask the model assistant" aria-label="Ask the model assistant">
+                    <ChatSvg />
+                </button>
+            )}
+        </>}>
             {activePart && (
                 <button type="button" className="us-part" title={`${activePart.name} — Part home`}
                     onClick={() => {
@@ -58,6 +67,14 @@ function ShieldSvg() {
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" />
             <path d="m9 12 2 2 4-4" />
+        </svg>
+    );
+}
+
+function ChatSvg() {
+    return (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
     );
 }

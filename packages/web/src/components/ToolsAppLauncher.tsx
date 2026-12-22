@@ -162,7 +162,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     const architectureApps: AppTile[] = [
         ...(isFeatureEnabled('analysis') ? [{
             id: 'dsm',
-            label: 'DSM Matrix',
+            label: 'Design Structure Matrix',
             path: '/dsm',
             color: '#4F46E5',
             icon: (
@@ -177,7 +177,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         }] : []),
         {
             id: 'interfaces',
-            label: 'Interfaces (ICD)',
+            label: 'Interfaces',
             path: '/interfaces',
             color: '#0891B2',
             icon: (
@@ -259,7 +259,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         }] : []),
         {
             id: 'dhf',
-            label: 'DHF Documents',
+            label: 'Documents',
             path: '/documents',
             color: '#1D4ED8',
             icon: (
@@ -337,7 +337,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         },
         {
             id: 'projects',
-            label: 'Projects & Impact',
+            label: 'Projects and Impact',
             path: '/projects',
             color: '#EA580C',
             icon: (

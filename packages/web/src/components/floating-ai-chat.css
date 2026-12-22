@@ -1,29 +1,5 @@
 /* ─── Floating AI Chat Button & Right Sidebar ─────────────────────────────── */
 
-.fac-fab {
-    position: fixed;
-    right: 22px;
-    bottom: 22px;
-    z-index: 180;
-    width: 50px;
-    height: 50px;
-    border-radius: 999px;
-    border: 0;
-    background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
-    color: #FFFFFF;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 10px 26px rgba(15, 118, 110, 0.34), 0 2px 6px rgba(15, 23, 42, 0.14);
-    cursor: pointer;
-    transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
-}
-
-.fac-fab:hover {
-    transform: translateY(-2px) scale(1.03);
-    box-shadow: 0 14px 32px rgba(15, 118, 110, 0.42), 0 4px 10px rgba(15, 23, 42, 0.16);
-}
-
 .fac-sidebar {
     position: fixed;
     top: 0;

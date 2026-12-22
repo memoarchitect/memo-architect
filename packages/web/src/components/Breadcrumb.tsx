@@ -61,7 +61,7 @@ export function Breadcrumb() {
                 const family = el.idFamily ?? '';
                 // The catalog's trail belongs to the Model Explorer; from another place (Use Cases) the place says it.
                 if (!place || ('mode' in place.target && place.target.mode === 'catalog')) {
-                    crumbs.push({ label: 'Catalog', onClick: () => navigate('/catalog') });
+                    crumbs.push({ label: 'Model Explorer', onClick: () => navigate('/catalog') });
                     crumbs.push({ label: family, onClick: () => navigate(`/catalog/${family}`) });
                 }
                 crumbs.push({
