@@ -339,8 +339,9 @@ describe('the guided layer workspace', () => {
     it('shows a function in tabs and lists every link to it under Traceability', async () => {
         prepareFunctionalWorkbench(); await render(); await click('List'); await click('Compute signal');
         expect(container.querySelector('[aria-label="Function details"]')!.textContent).toContain('Realization (1)');
-        await click('Traceability');
-        expect(container.querySelector('[aria-label="Traceability"]')!.textContent).toContain('Calculate signal');
+        // The tab in the function's details, not the menu's Traceability page of the same name.
+        act(() => buttons('Traceability').find(button => button.closest('[aria-label="Function details"]'))!.click()); await settle();
+        expect(container.querySelector(':not(button)[aria-label="Traceability"]')!.textContent).toContain('Calculate signal');
     });
 
     it('shows coverage of every function against what the method asks', async () => {

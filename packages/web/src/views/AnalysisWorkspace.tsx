@@ -8,7 +8,7 @@ import {
     type JupyterConnection,
 } from '../analysis/jupyter-client';
 import { ExplorerShell, NewButton } from '../components/ExplorerShell';
-import { ExplorerActionRow, ExplorerCaption, ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { ExplorerActionRow, ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
 import { usePlaceName } from '../navigation/place-name';
 import { COLOR, FONT } from '../styles/tokens';
@@ -168,7 +168,7 @@ async function prepareLiveNotebook(notebook: Notebook, modelSnapshot: unknown, c
  * model unless a notebook author deliberately adds such a cell.
  */
 export function AnalysisWorkspace() {
-    const place = usePlaceName('Analysis');
+    const place = usePlaceName('Notebooks');
     const model = useScopedModel();
     const [library, setLibrary] = useState<AnalysisLibrary>(loadLibrary);
     const [selectedFolder, setSelectedFolder] = useState(ROOT_FOLDER);
@@ -284,21 +284,7 @@ export function AnalysisWorkspace() {
                             </div>
                         );
                     })}
-                    <ExplorerCaption label="Starter examples" />
-                    {STARTERS.map(starter => (
-                        <ExplorerTreeRow
-                            key={starter.template}
-                            id={`starter:${starter.template}`}
-                            label={starter.title}
-                            title={starter.description}
-                            depth={0}
-                            hasChildren={false}
-                            expanded={false}
-                            selected={false}
-                            icon={<span aria-hidden="true" style={{ color: COLOR.accentDark, width: 14, textAlign: 'center' }}>{starter.icon}</span>}
-                            onClick={() => addNotebook(starter.template, starter.title, false)}
-                        />
-                    ))}
+                    {/* The starters are on the page itself, as cards; the panel lists only the project's notebooks. */}
                 </div>
                 </div>
             </ExplorerShell>
@@ -308,7 +294,7 @@ export function AnalysisWorkspace() {
                     <div style={{ display: 'flex', alignItems: 'start', justifyContent: 'space-between', gap: 20, marginBottom: 26 }}>
                         <div>
                             <div style={{ color: '#2D8D70', fontSize: 12, fontWeight: 700, letterSpacing: '.08em' }}>Model analysis</div>
-                            <h1 style={{ color: '#173B4E', fontSize: 28, margin: '6px 0 8px' }}>Analysis</h1>
+                            <h1 style={{ color: '#173B4E', fontSize: 28, margin: '6px 0 8px' }}>Notebooks</h1>
                             <p style={{ color: '#587487', margin: 0, lineHeight: 1.55, maxWidth: 620 }}>Create live Jupyter notebooks that query the currently loaded MEMO model with Python. The SysML v2 model API template reads the model its selected compiler builds.</p>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}><MemoBrandMark size={118} /><button onClick={() => addNotebook()} style={{ ...buttonStyle, whiteSpace: 'nowrap' }}>+ New notebook</button></div>

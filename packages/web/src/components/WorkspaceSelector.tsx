@@ -23,7 +23,8 @@ export function WorkspaceSelector({ tone = 'dark', label = 'Workspace', compact 
             title="Show one system, or the system of systems. Saved for you only, in memo.user.yaml (ignored by git)."
             style={{ display: 'flex', alignItems: 'center', gap: 8, color: light ? '#324E67' : 'rgba(255,255,255,0.62)', fontSize: light ? '14px' : '12px' }}
         >
-            {label}
+            {/* On a light page the row around it names it already. */}
+            {!light && label}
             <SystemSelect
                 label={label} choices={choices} leading={[{ value: '', label: 'Whole model' }]}
                 value={known ? workspace ?? '' : ''}
