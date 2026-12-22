@@ -11,10 +11,10 @@ import { WorkflowReader } from '../views/WorkReader';
 const el = (id: string, kind: string, name: string, extra: Partial<MemoElement> = {}) => ({ id, kind, name, construct: 'action', attributes: {}, ...extra }) as MemoElement;
 const elements = [
     el('treatment', 'Treatment', 'Repair', { construct: 'part' }),
-    el('flow', 'ClinicalWorkflow', 'Repair', { doc: 'How the repair is done.' }),
+    el('flow', 'ClinicalWorkflow', 'Repair', { doc: 'How the repair is done.', attributes: { preCondition: 'The patient is ready.', postCondition: 'The site is closed.' } }),
     el('flow::main', 'OperativeScenario', 'Planned repair', { owner: 'flow' }),
     el('flow::main::cut', 'OperativeAction', 'Open the site', { owner: 'flow::main' }),
-    el('flow::stop', 'OperativeScenario', 'Stop early', { owner: 'flow', attributes: { scenarioKind: 'ScenarioKind::alternate' } }),
+    el('flow::stop', 'OperativeScenario', 'Stop early', { owner: 'flow', attributes: { scenarioKind: 'ScenarioKind::alternate', trigger: 'The team decides to stop.' } }),
     el('flow::stop::close', 'OperativeAction', 'Close the site', { owner: 'flow::stop' }),
 ];
 const model = {
@@ -48,6 +48,13 @@ describe('the pages of a workflow', () => {
         act(() => section.querySelector<HTMLButtonElement>('h3 button')!.click());
         expect(container.querySelector('.wr-eyebrow')!.textContent).toBe('Clinical workflow');
         expect(container.querySelector('[aria-label="Where you are"]')!.textContent).toBe('Clinical/Repair/Workflow');
+    });
+
+    it('says where the work begins and ends once, on the workflow, and what differs on an alternate', () => {
+        open('/clinical?workflow=flow');
+        const bounds = [...container.querySelectorAll('.wr-bounds')].map(item => item.textContent);
+        expect(bounds).toEqual(['Before it startsThe patient is ready.When it endsThe site is closed.', 'Starts whenThe team decides to stop.']);
+        expect(container.querySelector('.wr-details')!.textContent).not.toContain('The patient is ready.');
     });
 
     it('puts each step under the scenario that has it', () => {

@@ -433,15 +433,18 @@ describe('guided operational work', () => {
         expect(canvas().getAttribute('data-highlight')).toBe('report');
         await click('Back to the scenario');
         expect(container.querySelector('[aria-label="Operational element types"]')).toBeNull();
+        // The nominal scenario is its steps; where the work begins and ends is written on the workflow.
         await click('Edit scenario…');
-        expect([...container.querySelectorAll('[aria-label="Edit the selection"] label')].map(item => item.textContent)).toEqual(['Trigger', 'Precondition', 'Postcondition', 'Expected result', 'Description']);
+        expect([...container.querySelectorAll('[aria-label="Edit the selection"] label')].map(item => item.textContent)).toEqual(['Description']);
+        await click('Edit workflow…');
+        expect([...container.querySelectorAll('[aria-label="Edit the workflow"] label')].map(item => item.textContent)).toEqual(['Trigger', 'Precondition', 'Expected result', 'Postcondition', 'Description']);
         await click('Table');
         expect([...container.querySelectorAll('[aria-label="Scenario table"] th')].map(cell => cell.textContent)).toEqual(['#', 'Operational step', 'Performed by', 'Realizes clinical step']);
         const trigger = container.querySelector('#scenario-field-trigger') as HTMLTextAreaElement;
         act(() => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(trigger, 'A reading is due'); trigger.dispatchEvent(new Event('input', { bubbles: true })); }); await settle();
         vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: true, elementId: 'systemPath' } as never);
         await click('Save');
-        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'fields', level: 'operational', sourceId: 'systemPath', fields: { trigger: 'A reading is due' } } });
+        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'fields', level: 'operational', sourceId: 'systemWork', fields: { trigger: 'A reading is due' } } });
         await click('Read signal');
         expect(useModelStore.getState().selectedElementId).toBe('systemStep');
         expect(container.querySelector('[aria-label="Selection"] strong')!.textContent).toBe('Read signal');
@@ -571,9 +574,12 @@ describe('guided operational work', () => {
         expect(container.querySelector('[aria-label="Current operational task"] h2')!.textContent).toBe('Observe condition');
     });
 
-    it('offers scenario conditions and alternate paths in the workflow context', async () => {
+    it('asks an alternate scenario why it departs and how it ends, and a nominal one for no condition', async () => {
         await render(); await click('Operational'); await chooseNode('Monitor condition'); await chooseNode('Monitoring work'); await click('Scenario');
-        expect(container.textContent).toContain('Precondition'); expect(container.textContent).toContain('Postcondition');
         const select = container.querySelector('[aria-label="Scenario path"]') as HTMLSelectElement; expect([...select.options].map(option => option.value)).toEqual(['nominal', 'alternate']);
+        const asked = () => [...select.closest('form')!.querySelectorAll('label')].filter(item => item.querySelector('textarea')).map(item => item.textContent);
+        expect(asked()).toEqual([]);
+        act(() => { select.value = 'alternate'; select.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
+        expect(asked()).toEqual(['Trigger', 'Postcondition']);
     });
 });

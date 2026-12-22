@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
@@ -53,26 +53,29 @@ function Prose({ text }: { text?: string }) {
     return <>{paragraphs.map((part, i) => <p key={i}>{part}</p>)}</>;
 }
 
+const BOUNDS = [['trigger', 'Starts when'], ['preCondition', 'Before it starts'], ['successOutcome', 'Done when'], ['expectedResult', 'Result'], ['postCondition', 'When it ends']] as const;
+
+/** Where the work begins and ends, as far as the element says it. */
+function Bounds({ element }: { element: MemoElement }) {
+    const stated = BOUNDS.filter(([key]) => element.attributes[key]);
+    return stated.length > 0 && <dl className="wr-bounds">{stated.map(([key, label]) => <Fragment key={key}><dt>{label}</dt><dd>{element.attributes[key]}</dd></Fragment>)}</dl>;
+}
+
 /** What a use case or workflow says about itself: the statement, then the description, then when it starts and ends. */
 function Description({ element, statement }: { element: MemoElement; statement?: boolean }) {
-    const { goalStatement, trigger, successOutcome } = element.attributes;
+    const { goalStatement } = element.attributes;
     const said = goalStatement && element.name.trim().toLowerCase() !== goalStatement.replace(/\.$/, '').trim().toLowerCase();
     return (
         <>
             {said && <p className={statement ? 'wr-lead' : 'wr-statement'}>{goalStatement}</p>}
             <Prose text={element.doc} />
             {!element.doc?.trim() && !said && <p className="wr-gap">No description yet.</p>}
-            {(trigger || successOutcome) && (
-                <dl className="wr-bounds">
-                    {trigger && <><dt>Starts when</dt><dd>{trigger}</dd></>}
-                    {successOutcome && <><dt>Done when</dt><dd>{successOutcome}</dd></>}
-                </dl>
-            )}
+            <Bounds element={element} />
         </>
     );
 }
 
-const HIDDEN = new Set(['label', 'usageType', 'goalStatement', 'trigger', 'successOutcome', 'pathSummary', 'behaviorKind']);
+const HIDDEN = new Set<string>(['label', 'usageType', 'goalStatement', 'pathSummary', 'behaviorKind', ...BOUNDS.map(([key]) => key)]);
 
 /** Everything the text above does not say, folded away at the end of the page. */
 function Details({ element, onSelect }: { element: MemoElement; onSelect: (id: string) => void }) {
@@ -452,6 +455,7 @@ function SubjectChapter({ model, catalog, subject, picture, select, workflowLink
             <section key={workflow.id} className="wr-sub" aria-label={workflow.name}>
                 <h3>{workflowLink(workflow)}</h3>
                 <Prose text={workflow.doc} />
+                <Bounds element={workflow} />
                 <Composition catalog={catalog} workflow={workflow} workflowLink={workflowLink} />
                 {scenarios.length > 0 ? <p className="wr-refs">{scenarios.length === 1 ? 'Scenario' : 'Scenarios'}: {listed(scenarios.map(item => <button type="button" key={item.id} className="wr-link" onClick={() => openScenario(workflow, item)}>{item.name}</button>))}.</p>
                     : <p className="wr-gap">No scenario describes this workflow yet.</p>}
@@ -512,6 +516,7 @@ function WorkflowChapter({ model, catalog, workflow, picture, select, workflowLi
         <Chapter eyebrow={clinical ? 'Clinical workflow' : 'Operational workflow'} title={workflow.name} image={picture(workflow)}
             opening={<>
                 <Description element={workflow} />
+                {!BOUNDS.some(([key]) => workflow.attributes[key]) && <p className="wr-gap">This workflow does not say yet when it starts and ends.</p>}
                 {subjects.length > 0 && <p className="wr-refs">{listed(subjects.map(subjectLink))} ({inSentence(kindLabel(model, subjects[0].kind))}) has this workflow.</p>}
                 {uses.length > 0 && <p className="wr-refs">Carries out {listed(uses.map(caseLink))}.</p>}
                 <Composition catalog={catalog} workflow={workflow} workflowLink={workflowLink} />
@@ -521,6 +526,7 @@ function WorkflowChapter({ model, catalog, workflow, picture, select, workflowLi
                 ...scenarios.map(item => ({ title: item.name, eyebrow: `${attributeLabel(item.attributes.scenarioKind?.split('::').at(-1) || 'nominal')} scenario`, body: (
                     <>
                         <Prose text={item.doc || item.attributes.pathSummary} />
+                        <Bounds element={item} />
                         <ScenarioSteps {...{ model, catalog, workflow, select }} scenario={item} openScenario={() => openScenario(item)} />
                     </>
                 ) })),

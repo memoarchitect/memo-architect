@@ -60,7 +60,7 @@ use case ucDeliverPcaTherapy : OperationalUseCase {
 
 part wfManageActiveTherapy : OperationalWorkflow {
     @MemoIdentity { :>> label = "ManageActiveTherapy"; }
-    attribute :>> entryCondition = "Basal therapy is active.";
+    attribute :>> preCondition = "Basal therapy is active.";
     action osNominalTherapy : OperativeScenario {
         @MemoIdentity { :>> providedId = "OS-001"; :>> label = "NominalTherapySession"; }
         attribute :>> pathSummary = "Program and confirm > start basal > patient boluses within limits > stop therapy";

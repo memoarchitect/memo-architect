@@ -12,12 +12,13 @@ type Element = MemoModelDTO['elements'][string];
 // One scenario on one page: its steps in order and its diagram, which has the focus. A click selects, and the
 // app's properties panel shows the selection as it does on any diagram; the bar above the diagram keeps what that
 // panel cannot do here: the performer, the links between levels, and the fields the operational writer edits.
-// A scenario is a path with a start and an end, so its own fields are the trigger, the pre- and
-// postcondition and the expected result; a step says what happens and who performs it. The link
+// A workflow says where the work begins and ends: the trigger, the pre- and postcondition and the expected
+// result. Its nominal scenario is the steps in between and has no condition of its own; an alternate states
+// what differs for it. A step says what happens and who performs it. The link
 // between the clinical and the operational level reads "Realized by" from the clinical end and
 // "Realizes" from the operational end; the words for the two levels come from the method.
 
-const SCENARIO_FIELDS = [['trigger', 'Trigger'], ['preCondition', 'Precondition'], ['postCondition', 'Postcondition'], ['expectedResult', 'Expected result']] as const;
+const CONDITION_FIELDS = [['trigger', 'Trigger'], ['preCondition', 'Precondition'], ['expectedResult', 'Expected result'], ['postCondition', 'Postcondition']] as const;
 
 const panel = { background: 'white', border: `1px solid ${COLOR.border}`, borderRadius: 12, minWidth: 0 } as const;
 const label = { fontSize: 13, fontWeight: 600 } as const;
@@ -94,54 +95,62 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
     };
     const linkWord = level === 'clinical' ? 'Realized by' : 'Realizes';
     const isStep = selected.id !== scenario.id;
-    const editable = writable && selected.provenance?.declaration.writable !== false;
+    const alternate = scenario.attributes.scenarioKind?.split('::').at(-1) === 'alternate';
+    const writableHere = (element: Element) => writable && element.provenance?.declaration.writable !== false;
+    const editable = writableHere(selected);
 
     // The step list folds to a rail of numbers: the diagram walks through the steps too, so the list is optional.
     const [stepsOpen, setStepsOpen] = useState(() => { try { return localStorage.getItem('memo.scenarioPage.stepsOpen') !== 'false'; } catch { return true; } });
     const toggleSteps = () => setStepsOpen(open => { try { localStorage.setItem('memo.scenarioPage.stepsOpen', String(!open)); } catch { /* the choice is a convenience */ } return !open; });
-    const [editing, setEditing] = useState(false);
-    useEffect(() => { setEditing(false); }, [selected.id]);
+    const [editing, setEditing] = useState<'selection' | 'workflow'>();
+    useEffect(() => { setEditing(undefined); }, [selected.id]);
+    const edited = editing === 'workflow' && workflow ? workflow : selected;
     const [draft, setDraft] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
-    useEffect(() => { setDraft({}); setError(''); }, [selected.id]);
-    const value = (key: string) => draft[key] ?? (key === 'doc' ? selected.doc ?? '' : selected.attributes[key] ?? '');
-    const keys = isStep ? ['doc'] : ['doc', ...SCENARIO_FIELDS.map(([key]) => key)];
-    const dirty = keys.some(key => draft[key] !== undefined && draft[key] !== (key === 'doc' ? selected.doc ?? '' : selected.attributes[key] ?? ''));
+    useEffect(() => { setDraft({}); setError(''); }, [edited.id]);
+    const written = (key: string) => key === 'doc' ? edited.doc ?? '' : edited.attributes[key] ?? '';
+    const value = (key: string) => draft[key] ?? written(key);
+    // A condition the nominal scenario still states stays editable here, so it can be moved to the workflow.
+    const conditions = edited === workflow || !isStep && (alternate || !workflow) ? CONDITION_FIELDS
+        : isStep ? [] : CONDITION_FIELDS.filter(([key]) => scenario.attributes[key]);
+    const keys = ['doc', ...conditions.map(([key]) => key)];
+    const changed = keys.filter(key => draft[key] !== undefined && draft[key] !== written(key));
     const save = async () => {
-        const fields = Object.fromEntries(keys.filter(key => draft[key] !== undefined && draft[key] !== (key === 'doc' ? selected.doc ?? '' : selected.attributes[key] ?? '')).map(key => [key, draft[key]]));
+        const fields = Object.fromEntries(changed.map(key => [key, draft[key]]));
         setSaving(true); setError('');
-        const failure = await onSave(selected, fields);
+        const failure = await onSave(edited, fields);
         setSaving(false);
-        if (failure) setError(failure); else { setDraft({}); setEditing(false); }
+        if (failure) setError(failure); else { setDraft({}); setEditing(undefined); }
     };
     const input = (key: string, text: string, rows = 2) => <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <label htmlFor={`scenario-field-${key}`} style={label}>{text}</label>
-        <textarea id={`scenario-field-${key}`} rows={rows} style={{ ...field, resize: 'vertical' }} value={value(key)} disabled={!editable}
+        <textarea id={`scenario-field-${key}`} rows={rows} style={{ ...field, resize: 'vertical' }} value={value(key)} disabled={!writableHere(edited)}
             onChange={event => setDraft(previous => ({ ...previous, [key]: event.target.value }))} />
     </div>;
     const counterparts = counterpartsOf(selected.id);
 
     const stepRows = steps.map((step, index) => ({ step, index, performers: performersOf(step.id), counterparts: counterpartsOf(step.id) }));
     const realizingFunctions = isStep && level === 'operational' ? [...links.functions(selected.id), ...links.flows(selected.id)] : [];
-    const fieldsForm = <form aria-label="Edit the selection" className="pathway-scenario-edit" onSubmit={event => { event.preventDefault(); void save(); }}>
-        {isStep ? input('doc', 'What happens', 3) : <>{SCENARIO_FIELDS.map(([key, text]) => input(key, text))}{input('doc', 'Description')}</>}
+    const fieldsForm = <form aria-label={edited === workflow ? 'Edit the workflow' : 'Edit the selection'} className="pathway-scenario-edit" onSubmit={event => { event.preventDefault(); void save(); }}>
+        {conditions.map(([key, text]) => input(key, text))}{edited !== workflow && isStep ? input('doc', 'What happens', 3) : input('doc', 'Description')}
         {error && <p role="alert" style={{ ...muted, color: '#9B1C1C' }}>{error}</p>}
         <div style={{ display: 'flex', gap: 8 }}>
-            <button type="submit" className="pathway-button pathway-button--primary" disabled={!editable || !dirty || saving}>{saving ? 'Saving…' : 'Save'}</button>
-            <button type="button" className="pathway-button" disabled={saving} onClick={() => { setDraft({}); setEditing(false); }}>Cancel</button>
+            <button type="submit" className="pathway-button pathway-button--primary" disabled={!writableHere(edited) || !changed.length || saving}>{saving ? 'Saving…' : 'Save'}</button>
+            <button type="button" className="pathway-button" disabled={saving} onClick={() => { setDraft({}); setEditing(undefined); }}>Cancel</button>
         </div>
     </form>;
     const selectionBar = <section aria-label="Selection" className="pathway-scenario-selection">
         <div className="pathway-scenario-selection-line">
-            <span className="pathway-scenario-selection-kind">{isStep ? `${own} step ${steps.findIndex(step => step.id === selected.id) + 1} of ${steps.length}` : `${own} scenario · ${(scenario.attributes.scenarioKind ?? 'nominal').split('::').at(-1) === 'alternate' ? 'alternate' : 'nominal'}`}</span>
+            <span className="pathway-scenario-selection-kind">{isStep ? `${own} step ${steps.findIndex(step => step.id === selected.id) + 1} of ${steps.length}` : `${own} scenario · ${alternate ? 'alternate' : 'nominal'}`}</span>
             <strong>{selected.name}</strong>
             {isStep && <button type="button" className="pathway-button" onClick={() => onSelect(scenario.id)}>Back to the scenario</button>}
             <span style={{ flex: 1 }} />
-            <button type="button" className="pathway-button" aria-expanded={editing} disabled={!editable} onClick={() => setEditing(open => !open)}>Edit {isStep ? 'step' : 'scenario'}…</button>
+            <button type="button" className="pathway-button" aria-expanded={editing === 'selection'} disabled={!editable} onClick={() => setEditing(open => open === 'selection' ? undefined : 'selection')}>Edit {isStep ? 'step' : 'scenario'}…</button>
             <button type="button" className="pathway-button" onClick={() => onAllProperties(selected.id)}>Properties</button>
         </div>
         <dl className="pathway-scenario-selection-facts">
+            {!isStep && CONDITION_FIELDS.filter(([key]) => scenario.attributes[key]).map(([key, text]) => <div key={key}><dt>{text}</dt><dd>{scenario.attributes[key]}</dd></div>)}
             {isStep && <div><dt>Performed by</dt><dd>{performersOf(selected.id).length ? performersOf(selected.id).map(item => <ElementChip key={item.id} model={model} element={item} />) : 'No one yet'}
                 <button type="button" className="pathway-link-button" disabled={!editable} onClick={onPerformer}>Set…</button></dd></div>}
             {otherLevel && <div aria-label={`${linkWord} ${other.toLowerCase()} ${isStep ? 'steps' : 'work'}`}><dt>{linkWord} {other.toLowerCase()}</dt><dd>
@@ -185,6 +194,8 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
                     <p style={{ ...muted, fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{own} scenario</p>
                     <button type="button" className="pathway-operational-case-link" aria-pressed={!isStep} onClick={() => onSelect(scenario.id)} style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{scenario.name}</button>
                     {workflow && <p style={{ ...muted, fontSize: 13, marginTop: 4 }}>In workflow: {level ? <button type="button" className="pathway-operational-case-link" onClick={() => openLevel(level, { workflow: workflow.id })}>{workflow.name}</button> : workflow.name}</p>}
+                    {workflow && <dl aria-label="Workflow conditions" className="pathway-workflow-conditions">{CONDITION_FIELDS.filter(([key]) => workflow.attributes[key]).map(([key, text]) => <div key={key}><dt>{text}</dt><dd>{workflow.attributes[key]}</dd></div>)}</dl>}
+                    {workflow && <button type="button" className="pathway-link-button" aria-expanded={editing === 'workflow'} disabled={!writableHere(workflow)} onClick={() => setEditing(open => open === 'workflow' ? undefined : 'workflow')}>Edit workflow…</button>}
                 </div>
                 <p style={{ ...muted, padding: '0 16px 6px', fontWeight: 600 }}>Steps, in order</p>
                 <ol aria-label="Steps in order" style={{ listStyle: 'none', margin: 0, padding: '0 8px', display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>

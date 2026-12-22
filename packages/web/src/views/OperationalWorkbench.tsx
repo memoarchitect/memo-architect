@@ -416,7 +416,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
             {scenarios.length ? <ul className="pathway-operational-rows">{scenarios.map(scenario =>
                 <li key={scenario.id}><button type="button" className="pathway-operational-row" onClick={() => openOverviewItem(scenario.id)}>
                     <span className="pathway-icon" aria-hidden="true">{ControlIcon.scenario}</span>
-                    <span><strong>{scenario.name}</strong>{(scenario.attributes.expectedResult || scenario.doc) && <small>{scenario.attributes.expectedResult || scenario.doc}</small>}</span>
+                    <span><strong>{scenario.name}</strong>{(scenario.doc || scenario.attributes.pathSummary) && <small>{scenario.doc || scenario.attributes.pathSummary}</small>}</span>
                     <span className="pathway-operational-pill">{scenarioPath(scenario)}</span><span aria-hidden="true">›</span>
                 </button></li>)}</ul> : <p className="pathway-operational-empty">No scenarios yet.</p>}
         </li>;
@@ -1004,8 +1004,8 @@ function OperationalForm({ action, model, level, levelTask, workspace, disabled,
     const parents = needsParent ? operationalCatalog(model, parentKind, level === 'operational' ? workspace : null) : [];
     const create = ['context', 'use-case', 'workflow', 'scenario', 'step'].includes(action.operation);
     const subjects = level === 'clinical' ? operationalCatalog(model, 'OperationalEntity') : (model.workspaceMembership?.workspaces ?? []).flatMap(scope => model.elements[scope.root] ? [model.elements[scope.root]] : []);
-    const keys = action.operation === 'use-case' ? ['goalStatement', 'successOutcome'] : action.operation === 'workflow' ? [] : action.operation === 'scenario' ? ['preCondition', 'postCondition'] : action.operation === 'step' ? ['taskGoal'] : action.operation === 'context' ? ['responsibility'] : [];
-    const context: Partial<OperationalWriteContext> = create ? { fields, ...(needsParent ? action.operation === 'workflow' ? { useCaseId: parentId } : { workflowId: parentId } : {}), ...(action.operation === 'use-case' ? { subjectId: subject, ...(destinationId ? { homeId: destinationId } : {}) } : {}), ...(action.operation === 'scenario' ? { scenarioKind: kind } : {}) } : action.operation === 'link-workflow' ? (action.context.useCaseId ? { workflowId: choice } : { useCaseId: choice }) : action.operation === 'performer' ? { performerId: choice }
+    const keys = action.operation === 'use-case' ? ['goalStatement', 'successOutcome'] : action.operation === 'workflow' ? ['trigger', 'preCondition', 'expectedResult', 'postCondition'] : action.operation === 'scenario' ? kind === 'alternate' ? ['trigger', 'postCondition'] : [] : action.operation === 'step' ? ['taskGoal'] : action.operation === 'context' ? ['responsibility'] : [];
+    const context: Partial<OperationalWriteContext> = create ? { fields: Object.fromEntries(Object.entries(fields).filter(([key]) => keys.includes(key))), ...(needsParent ? action.operation === 'workflow' ? { useCaseId: parentId } : { workflowId: parentId } : {}), ...(action.operation === 'use-case' ? { subjectId: subject, ...(destinationId ? { homeId: destinationId } : {}) } : {}), ...(action.operation === 'scenario' ? { scenarioKind: kind } : {}) } : action.operation === 'link-workflow' ? (action.context.useCaseId ? { workflowId: choice } : { useCaseId: choice }) : action.operation === 'performer' ? { performerId: choice }
         : action.counterpartWorkspace ? (choice ? { sourceId: choice, level: 'operational', workspace: action.counterpartWorkspace[choice] ?? null } : {}) : { targetId: choice };
     const request = { level, workspace, ...action.context, ...context, operation: action.operation };
     const home = operationalHome(model, request);

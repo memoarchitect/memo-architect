@@ -18,7 +18,7 @@ import { commitSource } from './persistor.js';
 type Result = { success: boolean; elementId?: string; filePath: string; sourceFiles?: string[]; error?: string };
 const fieldsFor: Record<string, readonly string[]> = {
     'use-case': ['goalStatement', 'trigger', 'preCondition', 'successOutcome', 'failureOutcome', 'postCondition'],
-    workflow: [], scenario: ['trigger', 'preCondition', 'postCondition', 'expectedResult', 'pathSummary'], step: ['taskGoal', 'trigger', 'preCondition', 'postCondition'], context: ['responsibility', 'operationalDomain'],
+    workflow: ['trigger', 'preCondition', 'expectedResult', 'postCondition'], scenario: ['trigger', 'preCondition', 'postCondition', 'expectedResult', 'pathSummary'], step: ['taskGoal', 'trigger', 'preCondition', 'postCondition'], context: ['responsibility', 'operationalDomain'],
 };
 
 /** Native operational ownership and traces, in one compiler-checked source transaction. */
@@ -180,11 +180,11 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             const start = edit.source.lastIndexOf('\n', line.start - 1) + 1; const end = edit.source.indexOf('\n', line.end);
             edit.replacement = edit.source.slice(0, start) + edit.source.slice(end < 0 ? line.end : end + 1);
         } else if (op === 'fields') {
-            // Edit a use case's, a scenario's or a step's own fields in place: each named attribute line and the doc
+            // Edit a use case's, a workflow's, a scenario's or a step's own fields in place: each named attribute line and the doc
             // comment is replaced, added or removed, and nothing else in the declaration is touched.
             const element = sourceElement;
-            const kind = element && atLevel(element.id, `${prefix}UseCase`) ? 'use-case' : element && atLevel(element.id, 'OperativeScenario') ? 'scenario' : element && atLevel(element.id, 'OperativeAction') ? 'step' : undefined;
-            if (!element || !kind || context.level === 'operational' && !inScope(element.id)) return fail('Choose a use case, a scenario or a step at this level.');
+            const kind = element && atLevel(element.id, `${prefix}UseCase`) ? 'use-case' : element && atLevel(element.id, 'Workflow') ? 'workflow' : element && atLevel(element.id, 'OperativeScenario') ? 'scenario' : element && atLevel(element.id, 'OperativeAction') ? 'step' : undefined;
+            if (!element || !kind || context.level === 'operational' && !inScope(element.id)) return fail('Choose a use case, a workflow, a scenario or a step at this level.');
             const requested = Object.entries(context.fields ?? {});
             if (!requested.length) return fail('Nothing to save.');
             const unknown = requested.find(([key]) => key !== 'doc' && !fieldsFor[kind].includes(key)); if (unknown) return fail(`A ${kind.replace('-', ' ')} has no field ${unknown[0]}.`);
@@ -206,7 +206,7 @@ function block(header: string, ...members: string[]): string {
     return `${header} {\n${lines.map(line => `    ${line}`).join('\n')}\n}`;
 }
 
-/** A use case's, scenario's or step's fields rewritten in its own body (`declaration-edit.ts`): each line that states one replaced or removed, new ones after its identity. */
+/** A use case's, workflow's, scenario's or step's fields rewritten in its own body (`declaration-edit.ts`): each line that states one replaced or removed, new ones after its identity. */
 function replaceFields(source: string, node: OutlineNode, fields: readonly [string, string][]): string {
     return applyEdits(source, memberEdits(source, node, fields.map(([key, value]) => ({
         key, text: !value.trim() ? '' : key === 'doc' ? `doc /* ${value.replace(/\*\//g, '* /')} */` : `attribute :>> ${key} = ${JSON.stringify(value)};`,
