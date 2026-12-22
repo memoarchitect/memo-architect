@@ -143,6 +143,35 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             expect(current.elements[goal].attributes.goalStatement).toBe('Keep the condition in view');
         });
     }, 240_000);
+    it('lists what a step uses, keeps everything else listed there, and removes one again', async () => {
+        await withExample({ [file]: source.replace('    action rootFunction', '    part nurse : User;\n    action rootFunction') }, async (project, root) => {
+            let current = dto(project); const outlines = selectedOutlineSource(root, config());
+            const write = async (context: Omit<OperationalWriteContext, 'level'>, name = '') => {
+                const result = await writeOperationalWork(root, current, { level: 'clinical', ...context }, name, outlines, file);
+                expect(result.success, result.error).toBe(true);
+                current = dto(await loadProjectModel({ projectRoot: root, config: config(), cache: false }));
+                return result.elementId!;
+            };
+            const useCase = await write({ operation: 'use-case', subjectId: 'operational_authoring::careTeam' }, 'Map the chamber');
+            const workflow = await write({ operation: 'workflow', useCaseId: useCase }, 'Mapping work');
+            const scenario = await write({ operation: 'scenario', workflowId: workflow }, 'Normal path');
+            const step = await write({ operation: 'step', scenarioId: scenario }, 'Place the catheter');
+            const catheter = await write({ operation: 'resource', homeId: step }, 'Mapping catheter');
+            const sheath = await write({ operation: 'resource', homeId: step }, 'Sheath');
+            const uses = () => current.relationships.filter(edge => edge.type === 'uses' && edge.sourceId === step).map(edge => edge.targetId).sort();
+            await write({ operation: 'uses', sourceId: step, targetId: catheter });
+            expect(uses()).toEqual([catheter]);
+            await write({ operation: 'uses', sourceId: step, targetId: sheath });
+            expect(uses()).toEqual([catheter, sheath]);
+            expect(readFileSync(join(root, file), 'utf8')).toContain('ref :>> instruments = (mappingCatheter, sheath);');
+            await write({ operation: 'unlink', relation: 'uses', sourceId: step, targetId: catheter });
+            expect(uses()).toEqual([sheath]);
+            await write({ operation: 'unlink', relation: 'uses', sourceId: step, targetId: sheath });
+            expect(readFileSync(join(root, file), 'utf8')).not.toContain('instruments');
+            const refused = await writeOperationalWork(root, current, { level: 'clinical', operation: 'uses', sourceId: step, targetId: 'operational_authoring::nurse' }, '', outlines, file);
+            expect(refused).toMatchObject({ success: false, error: expect.stringContaining('People and systems perform') });
+        });
+    }, 240_000);
     it('creates clinical context, preserves reused step identities and checks a cross-file performer edit', async () => {
         const other = 'model/catalog/operational_devices.sysml';
         const split = source.replace('part def ControllerSystem specializes System;', '').replace('part controller : ControllerSystem;', 'part controller : operational_devices::ControllerSystem;').replace('dependency from ControllerSystem to', 'dependency from operational_devices::ControllerSystem to');

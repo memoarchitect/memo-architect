@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { DiagramDTO, MemoElement, MemoModelDTO } from '@engine/browser';
 import { LiveDiagramEmbed } from '../memo-markdown/LiveDiagramEmbed';
 import { ExploreTile } from './ExploreSection';
@@ -11,6 +11,8 @@ export interface FlowExplorerStep {
     actors: MemoElement[];
     children?: MemoElement[];
     image?: string;
+    /** What else the step says about itself, under its performers. */
+    facts?: ReactNode;
 }
 
 export type FlowViewMode = 'diagram' | 'tiles' | 'matrix' | 'tree' | 'capabilities';
@@ -22,6 +24,8 @@ export interface FlowExplorerProps {
     title: string;
     summary?: string;
     steps: FlowExplorerStep[];
+    /** The decisions, forks and joins between the steps, for the diagram. */
+    controls?: MemoElement[];
     ordered?: boolean;
     branching?: boolean;
     diagrams?: DiagramDTO[];
@@ -43,6 +47,7 @@ export function FlowExplorer({
     title,
     summary,
     steps,
+    controls,
     ordered = true,
     branching = false,
     diagrams = [],
@@ -69,10 +74,10 @@ export function FlowExplorer({
             viewKind: 'actionflow',
             viewpointId: diagramType === 'ffd' ? 'functional' : 'operational',
             auto: true,
-            elementIds: [flowId, ...steps.map(s => s.element.id), ...actors.map(a => a.id)],
+            elementIds: [flowId, ...steps.map(s => s.element.id), ...(controls ?? []).map(c => c.id), ...actors.map(a => a.id)],
             relationshipTypes: ['succession', 'allocatedTo', 'flow'],
         };
-    }, [diagrams.length, flowId, diagramType, title, summary, steps, actors]);
+    }, [diagrams.length, flowId, diagramType, title, summary, steps, controls, actors]);
 
     const hasDiagram = diagrams.length > 0 || !!previewDiagram;
     const initialMode: FlowViewMode = defaultMode ?? (hasDiagram ? 'diagram' : 'tiles');
@@ -145,17 +150,18 @@ export function FlowExplorer({
             {effectiveMode === 'tiles' && (
                 <>
                     <div className="fe-tiles">
-                        {steps.map(({ element, actors: stepActors, image }, i) => (
+                        {steps.map(({ element, actors: stepActors, image, facts }, i) => (
                             <button type="button" key={element.id} className="fe-step" onClick={() => onSelectElement(element.id)}>
                                 <div className="fe-step-head">
                                     {ordered && <span className="fe-step-num">{i + 1}</span>}
                                     <strong>{element.name}</strong>
                                 </div>
                                 {image && <img src={image} alt="" />}
-                                {element.attributes.taskGoal && <p className="fe-step-goal">{element.attributes.taskGoal}</p>}
+                                {element.attributes.taskGoal && <p className="fe-step-purpose">{element.attributes.taskGoal}</p>}
                                 {stepActors.length > 0 && (
                                     <small className="fe-step-actors">{stepActors.map(a => a.name).join(' · ')}</small>
                                 )}
+                                {facts}
                             </button>
                         ))}
                     </div>

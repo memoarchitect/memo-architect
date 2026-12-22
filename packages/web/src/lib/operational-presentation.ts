@@ -1,6 +1,6 @@
 import { includedUseCases, operationalChildren, type MemoModelDTO } from '@engine/browser';
 
-/** Only the selected goal's include closure and explicitly bound actor/subject context. */
+/** Only the selected use case's include closure and explicitly bound actor/subject context. */
 export function useCaseMembers(model: MemoModelDTO, ids: string | readonly string[]): string[] {
     const cases = new Set<string>();
     const queue = typeof ids === 'string' ? [ids] : [...ids];

@@ -204,7 +204,7 @@
     background-size: 16px 16px;
 }
 
-.pathway-model-goal {
+.pathway-model-use-case {
     display: grid;
     text-align: left;
     gap: 5px;
@@ -215,11 +215,11 @@
     max-width: 100%;
 }
 
-.pathway-model-goal small, .pathway-model-branch small {
+.pathway-model-use-case small, .pathway-model-branch small {
     color: var(--pathway-action);
 }
 
-.pathway-model-goal strong {
+.pathway-model-use-case strong {
     font-size: 18px;
 }
 
@@ -264,7 +264,7 @@
     min-height: 240px;
 }
 
-.pathway-model-goal {
+.pathway-model-use-case {
     margin: 0 auto;
     width: min(100%, 560px);
     position: relative;

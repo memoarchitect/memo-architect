@@ -43,7 +43,7 @@ It builds the model top down, one layer at a time:
 1. **Context:** who uses the system, where, and what it is intended for.
 2. **Clinical flows:** the care team or setting, its clinical use cases, their workflows,
    paths and steps, and who performs each step.
-3. **Operational flows:** the same with the system, each goal serving a clinical one.
+3. **Operational flows:** the same with the system, each use case serving a clinical one.
 4. **Functional flows and tree:** the parent function, the function each system step
    calls, and the functional flows.
 5. **Logical architecture:** the components, and every function allocated to one.
@@ -120,13 +120,13 @@ edit views.
 
 ### Use Cases
 
-**Purpose:** review operational intent from goals through scenarios.
+**Purpose:** review operational intent from use cases through scenarios.
 
 **Sidebar › Views › Use Cases** lists use cases grouped by declared level, each with
 the workflows that realize it and their scenarios. Select a scenario to review
 it as an operational flow; variants appear as rows you can switch between.
 
-- What goal is the actor trying to accomplish?
+- What is the actor trying to accomplish?
 - Which normal, alternate and failure scenarios are represented?
 - Which requirements and risks does each scenario exercise?
 

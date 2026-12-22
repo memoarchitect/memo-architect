@@ -14,7 +14,7 @@ import { AttributeField } from '../components/element-profile/AttributeField';
 import { WritePreviewBlock } from '../components/WritePreviewBlock';
 import { previewElementUpdate, type PreviewAnswer } from '../lib/write-preview';
 import { confirmDefinitionChange } from '../lib/definition-change';
-import { ontologyLabel } from '../lib/ontology-labels';
+import { attributeLabel, ontologyLabel } from '../lib/ontology-labels';
 import { useModelStore } from '../store/model-store';
 import { COLOR, FONT } from '../styles/tokens';
 
@@ -22,12 +22,6 @@ const PREVIEW_DELAY_MS = 400;
 
 /** Values the page shows in Identity, or the builder derives: never offered as attributes of the kind. */
 const IDENTITY_KEYS = new Set(['label', 'usageType', 'elementPackage']);
-
-/** `responseTime` → `Response time`, the way a label reads; the SysML name stays in the tooltip. */
-const humanize = (name: string) => {
-    const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
-    return words.charAt(0).toUpperCase() + words.slice(1);
-};
 
 const pill = { fontSize: 10, fontWeight: 600, padding: '0 7px', borderRadius: 999, border: '1px solid', lineHeight: '17px', whiteSpace: 'nowrap' } as const;
 const tile = { display: 'flex', flexDirection: 'column', gap: 4, padding: '10px 12px', borderRadius: 10, border: `1px solid ${COLOR.borderLight}`, background: COLOR.surface, minWidth: 0 } as const;
@@ -105,7 +99,7 @@ export function ElementAttributes({ element, model, writable, violations }: {
             borderTop: `1px solid ${COLOR.borderLight}`, background: findings.length ? '#FFFCF5' : undefined,
         }}>
             <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <span style={{ color: COLOR.primary, fontSize: FONT.sm, fontWeight: 600, overflowWrap: 'anywhere' }} title={attribute.doc}>{humanize(attribute.name)}</span>
+                <span style={{ color: COLOR.primary, fontSize: FONT.sm, fontWeight: 600, overflowWrap: 'anywhere' }} title={attribute.doc}>{attributeLabel(attribute.name)}</span>
                 <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                     <span style={{ ...pill, color: needLook.color, background: needLook.background, borderColor: needLook.border }}>{need}</span>
                     {several && <span style={{ ...pill, color: COLOR.muted, background: COLOR.surfaceAlt, borderColor: COLOR.borderLight }}>several</span>}
@@ -183,7 +177,7 @@ export function ElementAttributes({ element, model, writable, violations }: {
             </summary>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 8, padding: '10px 14px', borderTop: `1px solid ${COLOR.borderLight}` }}>
                 {others.map(([key, value]) => <div key={key} style={{ ...tile, background: COLOR.surfaceAlt }}>
-                    <span style={tileLabel}>{humanize(key)}</span>
+                    <span style={tileLabel}>{attributeLabel(key)}</span>
                     <code style={{ fontSize: 12, color: COLOR.primary, overflowWrap: 'anywhere' }}>{value}</code>
                 </div>)}
             </div>

@@ -13,7 +13,7 @@ import { referenceName, type ReferenceMode } from './reference-names.js';
 import { linkPlacement } from './relationship-writer.js';
 import { appendMembers } from './source-members.js';
 import { rewriteActionSequence } from './action-sequence.js';
-import { applyEdits, memberEdits } from './declaration-edit.js';
+import { applyEdits, memberEdits, memberFor } from './declaration-edit.js';
 import { commitSource } from './persistor.js';
 type Result = { success: boolean; elementId?: string; filePath: string; sourceFiles?: string[]; error?: string };
 const fieldsFor: Record<string, readonly string[]> = {
@@ -44,7 +44,7 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
         if (parentStep && (!atLevel(parentStep.id, 'OperativeAction') || context.level === 'operational' && !inScope(parentStep.id))) return fail('Choose an activity in this workflow.');
         const home = sourceElement ?? parentStep ?? scenario ?? workflow ?? useCase ?? (subject?.file === expectedFile ? subject : undefined) ?? model.elements[context.homeId ?? ''] ?? system;
         if (!home?.package || home.file !== expectedFile || home.provenance?.declaration.writable === false) return fail('Choose a writable source in this project.');
-        if (['context', 'use-case', 'workflow', 'scenario', 'step'].includes(op) && !name.trim()) return fail('Give the new work a name.');
+        if (['context', 'use-case', 'workflow', 'scenario', 'step', 'resource'].includes(op) && !name.trim()) return fail('Give the new work a name.');
         const edits = new Map<string, { source: string; outline: SourceOutline; members: Map<string, string>; replacement?: string }>();
         const fileEdit = async (file: string) => {
             if (edits.has(file)) return edits.get(file)!;
@@ -81,9 +81,28 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
         if (op === 'context') {
             const declared = unique(home.package, name.trim()); resultId = `${home.package}::${declared}`;
             await add(home.file, home.package, block(`part ${declared} : memo_architecture_operational_structure::OperationalEntity`, identity, attributes));
+        } else if (op === 'resource') {
+            const declared = unique(home.package, name.trim()); resultId = `${home.package}::${declared}`;
+            await add(home.file, home.package, block(`part ${declared} : memo_architecture_operational_workflows::WorkflowResource`, identity));
+        } else if (op === 'uses' || op === 'unlink' && context.relation === 'uses') {
+            // A step lists what it uses in `instruments`. Everything else listed there stays as it is written.
+            if (!sourceElement || !atLevel(sourceElement.id, 'OperativeAction') || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose a step at this level.');
+            if (!target || target.isDefinition || !conforms(model, target.id, 'WorkflowResource')) return fail('Choose an instrument or another resource. People and systems perform a step.');
+            const node = [...outlineNodes(edit.outline)].find(candidate => candidate.key === sourceElement.id);
+            if (!node) return fail('The source of this step could not be located.');
+            const stated = memberFor(node, 'instruments');
+            const value = stated ? /=\s*([\s\S]*?)\s*;?\s*$/.exec(edit.source.slice(stated.start, stated.end))?.[1] ?? '' : '';
+            const listed = value.replace(/^\(([\s\S]*)\)$/, '$1').split(',').map(item => item.trim()).filter(Boolean);
+            const reference = await ref(home.file, sourceElement.id, target.id, 'feature', 'instruments');
+            const names = new Set([reference, target.id, target.id.split('::').at(-1)!]);
+            const others = listed.filter(item => !names.has(item));
+            if (op === 'unlink' && others.length === listed.length) return fail('That link is not written in this step. Remove it where it is declared.');
+            const next = op === 'uses' ? [...others, reference] : others;
+            edit.replacement = applyEdits(edit.source, memberEdits(edit.source, node, [{ key: 'instruments',
+                text: !next.length ? '' : `ref :>> instruments = ${next.length === 1 ? next[0] : `(${next.join(', ')})`};` }]));
         } else if (op === 'use-case') {
             if (!subject || !conforms(model, subject.id, context.level === 'clinical' ? 'OperationalEntity' : 'System') && !conforms(model, subject.id, context.level === 'clinical' ? 'OperationalEntity' : 'SystemOfSystems')) return fail('Choose a subject appropriate for this level.');
-            if (context.level === 'operational' && !useCase && subject.id !== context.workspace && model.workspaceMembership?.definitionOf[subject.id] !== context.workspace) return fail('Create system goals in their own workspace, or explicitly include a child-system use case.');
+            if (context.level === 'operational' && !useCase && subject.id !== context.workspace && model.workspaceMembership?.definitionOf[subject.id] !== context.workspace) return fail('Create system use cases in their own workspace, or explicitly include a child-system use case.');
             const declared = unique(home.package, name.trim()); resultId = `${home.package}::${declared}`;
             await add(home.file, home.package, block(`use case ${declared} : memo_architecture_operational_use_cases::${prefix}UseCase`, identity, attributes, 'attribute :>> useCaseKind = memo_architecture_operational_use_cases::UseCaseKind::care;', `subject :>> supportingSystem ${subject.isDefinition ? ':' : '='} ${await ref(home.file, home.package, subject.id, subject.isDefinition ? 'qualified' : 'feature', 'supportingSystem')};`));
             if (useCase) await add(home.file, useCase.id, `include ${useCase.package === home.package ? declared : resultId};`);

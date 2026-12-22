@@ -10,13 +10,14 @@ public import memo_extension_clinical::*;   // also brings in anatomy
 
 ![Clinical and anatomy extensions](../../images/modeling/ext-clinical-anatomy.svg)
 
-1. **Clinical procedure workflow** — `ClinicalProcedureWorkflow` specializes the
-   base `ClinicalWorkflow` and adds `procedureCode` (a terminology code such as
-   SNOMED CT), `clinicalObjective` and `anesthesiaRequirement`. Its scenarios hold
-   the steps, as for any workflow.
-2. **Steps** — the steps are ordinary `OperativeAction`s with performers,
-   techniques, resources and durations. Duration is set on the steps, per
-   variant, and rolled up—not entered as one number on the workflow.
+1. **Clinical procedure** — a `ClinicalProcedure` is one way to treat an
+   indication. It names its indications, its target anatomy and its workflow, and
+   holds its endpoints, challenges and opportunities. It is not a workflow: it has one.
+2. **Steps** — the steps are ordinary `OperativeAction`s of the workflow, with
+   performers, instruments, difficulty and duration. Access and anesthesia are
+   steps too. Alternatives of a step, such as the energy, are native variants, and
+   the procedure's scenario performs the one it uses. Steps that several procedures
+   share are written once and performed by each.
 3. **Generated anatomy** — a step's `targets` reference anatomy **parts**, not
    coded strings. The anatomy extension holds no anatomy itself: your project
    generates a package of part definitions from the Foundational Model of
@@ -54,12 +55,19 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
 
 | Kind | Extension | Use it for |
 |---|---|---|
-| `ClinicalProcedureWorkflow` | clinical | A procedure: code, objective, anesthesia. |
+| `ClinicalProcedure` | clinical | One way to treat an indication, and what is said about it. |
+| `ClinicalIndication` | clinical | The condition that is the reason for a procedure. |
+| `ClinicalEndpoint` | clinical | The result that says the treatment is complete. |
+| `ClinicalChallenge`, `ClinicalOpportunity` | clinical | What is hard, or could be better, today. Each can lead to a need. |
 | `AnatomyEntity` | anatomy | The root of generated anatomy parts. |
 | `AnatomySelector` | anatomy | Which FMA classes to generate, and how deep. |
 
 ## Views
 
+- The **Clinical** page lists the procedures. A procedure's page has one section for
+  each thing its kind declares: indications, target anatomy, endpoints, challenges,
+  opportunities and the workflow. A clinical step opens into the operational steps
+  that refine it, and those name the functions that answer them.
 - An operational flow ([action flow view](../views/action-flow.md)) with a
   swimlane per role shows the procedure.
 - **Sidebar › Views › Use Cases** groups procedures under the use cases they realize,

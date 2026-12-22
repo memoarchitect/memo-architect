@@ -310,7 +310,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
     const helped = useMemo(() => pictured ? stepLinks(model) : undefined, [model, pictured]);
     const waiting = useMemo(() => !helped || flowMode ? [] : Object.values(model.elements).filter(element => !element.isDefinition && operationalConforms(model, element.id, 'OperativeAction')
         && operationalWorkLevel(model, element.id) === 'operational' && (!workspace || model.workspaceMembership?.membership[element.id]?.includes(workspace))
-        && helped.helped(element.id) && !helped.functions(element.id).length).map(step => ({ step, title: helped.title(step), doer: helped.people(step.id)[0]?.name })), [helped, flowMode, model, workspace]);
+        && helped.helped(element.id) && !helped.functions(element.id).length && !helped.flows(element.id).length).map(step => ({ step, title: helped.title(step), doer: helped.people(step.id)[0]?.name })), [helped, flowMode, model, workspace]);
     const inFlows = useMemo(() => new Set(pictured ? allFlows.flatMap(flow => stepsOf(model, flow.id).steps.flatMap(item => item.functionId ?? [])) : []), [pictured, allFlows, model]);
     const supported = useMemo(() => {
         if (!pictured || !flowMode || !helped) return { groups: [], supports: new Map<string, Element[]>(), scenarioOf: new Map<string, string>() };

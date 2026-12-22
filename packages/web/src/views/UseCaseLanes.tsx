@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { functionalFlowSteps, type MemoModelDTO } from '@engine/browser';
 import { toneOf } from '../components/ui/Cards';
 import type { StepLinks } from '../lib/operational-steps';
+import { StepFacts, StepFields, type StepFieldsProps } from '../components/StepFacts';
 import { PersonArtwork } from './OperationalArtwork';
 import '../components/ui/cards.css';
 import './operational-pages.css';
@@ -40,6 +41,8 @@ export interface UseCaseLanesProps {
     onRemove: (scenarioId: string, step: Element, remaining: string[]) => void;
     onLinkFunction: (step: Element) => void;
     onOpenFunction?: (id: string) => void;
+    /** Writes a step's time, difficulty and what it uses. */
+    fields: Pick<StepFieldsProps, 'onEffort' | 'onUse' | 'onNewResource' | 'onStopUsing'>;
 }
 
 // One path of a use case: a row per person, its steps left to right, and an arrow to each next step. The system has no
@@ -95,6 +98,7 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
                 <button type="button" className="op-link" disabled={!writable || busy || at === steps.length - 1} onClick={() => move(1)}>Later →</button>
                 <button type="button" className="op-link" disabled={!writable || busy} onClick={() => props.onRemove(path.id, selected, steps.filter(step => step !== selected).map(step => step.id))}>Remove</button>
                 {(selected.attributes.taskGoal || selected.doc) && <p>{selected.attributes.taskGoal || selected.doc}</p>}
+                <StepFields {...props.fields} model={model} step={selected} links={links} disabled={!writable || busy} />
                 {systemHelps && helped && <p>{helpers.length ? <>Helped by {helpers.map((item, index) => <span key={item.id}>{index > 0 && ', '}{props.onOpenFunction
                     ? <button type="button" className="op-link" onClick={() => props.onOpenFunction!(item.id)}>{item.name}</button> : item.name}</span>)}. </> : 'No function does this yet. '}
                     <button type="button" className="op-link" disabled={!writable || busy} onClick={() => props.onLinkFunction(selected)}>Link a function…</button></p>}

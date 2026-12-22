@@ -16,7 +16,7 @@ procedure workflows or human anatomy—it imports an **extension**.
 An extension is a plain SysML package that **specializes base kinds**. It adds
 no new metaclass and no parallel relationship set:
 
-- Its definitions specialize base definitions (`ClinicalProcedureWorkflow :> ClinicalWorkflow`),
+- Its definitions specialize base definitions (`ClinicalProcedure :> MemoPart`),
   so every rule, view and relationship that applies to the base kind applies to them.
 - Its definition names start with the extension's prefix (`Clinical…`, `Anatomy…`),
   so two extensions can never collide.

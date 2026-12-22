@@ -37,7 +37,6 @@
 .wr-bounds dd { margin: 0; }
 .wr-chapter .wr-refs { font-size: 15px; color: #43576e; margin-bottom: 6px; }
 .wr-page .wr-gap { color: #8a5a12; font-size: 15px; }
-.wr-conflict { color: #991b1b; font-weight: 600; }
 
 .wr-steps { list-style: decimal; margin: 0 0 16px; padding-left: 28px; }
 .wr-steps li { margin-bottom: 14px; padding-left: 6px; }
@@ -45,12 +44,19 @@
 .wr-page .wr-step { font-weight: 600; }
 .wr-page .wr-step:hover { color: #075e96; text-decoration: underline; }
 .wr-steps li p { margin: 2px 0; }
-.wr-steps small { display: block; font-size: 14px; color: #4c6278; }
+.wr-steps small:not(.step-facts) { display: block; }
+.wr-steps small { font-size: 14px; color: #4c6278; }
+.wr-steps .wr-back { font-style: italic; }
+.wr-opens { margin: 6px 0 4px; padding: 2px 0 2px 14px; border-left: 2px solid #b9d7ee; font-size: 14.5px; }
+.wr-opens summary { cursor: pointer; font-weight: 550; color: #075e96; }
+.wr-opens ol { list-style: decimal; margin: 8px 0; padding-left: 24px; }
+.wr-opens li { margin-bottom: 8px; }
 .wr-page .wr-open { color: #075e96; font-weight: 600; }
 .wr-page .wr-open:hover { text-decoration: underline; }
 .wr-terms { margin: 0; }
 .wr-terms div { margin-bottom: 12px; }
 .wr-terms dd { margin: 0; }
+.wr-terms dd p { margin: 0; }
 
 .wr-aside { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 9px; font-size: 14px; line-height: 1.4; border-left: 1px solid #dce6ee; padding-left: 18px; }
 .wr-aside strong { color: #4c6278; font-weight: 600; }
@@ -80,7 +86,7 @@
     .wr-bounds dd { margin-bottom: 8px; }
 }
 
-/* The breakdown fits the reading column rather than scrolling sideways. */
-.wr-chapter .dt-canvas { width: 100%; }
-.wr-chapter .dt-branches { width: 100%; }
-.wr-chapter .dt-branch { flex: 1 1 0; width: auto; min-width: 150px; }
+/* A few branches share the reading column; more than that keep a readable width and scroll. */
+.wr-chapter .dt-branches { min-width: 100%; }
+.wr-chapter .dt-branch { flex: 1 0 150px; width: 150px; }
+.wr-chapter .dt-root { position: sticky; left: 0; right: 0; }

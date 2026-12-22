@@ -9,6 +9,7 @@
 import { useModelStore } from '../../store/model-store';
 import { awaitModelAfter, awaitSavedElement } from '../../store/await-element';
 import { sendElementUpdate } from '../../store/ws-client';
+import { elementWithPatch, type ElementPatch } from '../../lib/write-preview';
 import { declaredNameFor } from './table-authoring';
 
 /** The declared name a label gives an element, among its siblings; undefined when the label has nothing to name from. */
@@ -39,17 +40,25 @@ export async function renameElement(elementId: string, label: string): Promise<{
     }
 }
 
-/** Change what a reader sees an element called, and keep its declared name, so nothing that refers to it is rewritten. */
-export async function relabelElement(elementId: string, label: string): Promise<{ error?: string }> {
+/** Write one change of an element and wait for the model that has it. An attribute set to '' is removed. */
+async function patchElement(elementId: string, patch: ElementPatch, refused: string): Promise<{ error?: string }> {
     const before = useModelStore.getState().model;
     const element = before?.elements[elementId];
     if (!before || !element) return { error: 'The element is no longer in the model.' };
     try {
-        const result = await sendElementUpdate({ ...element, name: label, attributes: { ...element.attributes, label } });
-        if (!result.success) return { error: result.error ?? 'The name could not be written.' };
+        const result = await sendElementUpdate(elementWithPatch(element, patch));
+        if (!result.success) return { error: result.error ?? refused };
         await awaitModelAfter(before);
         return {};
     } catch (error) {
         return { error: error instanceof Error ? error.message : String(error) };
     }
 }
+
+/** Change what a reader sees an element called, and keep its declared name, so nothing that refers to it is rewritten. */
+export const relabelElement = (elementId: string, label: string) =>
+    patchElement(elementId, { name: label, attributes: { label } }, 'The name could not be written.');
+
+/** Change one attribute of an element, written as SysML writes it (`30 [min]`, `DemandLevelKind::high`). */
+export const saveAttribute = (elementId: string, key: string, value: string) =>
+    patchElement(elementId, { attributes: { [key]: value } }, 'The value could not be written.');

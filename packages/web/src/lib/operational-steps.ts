@@ -3,7 +3,8 @@
 //
 // The links are indexed once, so a page can ask about every step of a large model.
 
-import { canonicalFunctionId, functionalFlowSteps, operationalConforms, type MemoModelDTO } from '@engine/browser';
+import { canonicalFunctionId, functionalFlowSteps, indexKinds, kindConformsTo, operationalConforms, type MemoModelDTO } from '@engine/browser';
+import { ontologyLabel } from './ontology-labels';
 
 type Element = MemoModelDTO['elements'][string];
 
@@ -20,12 +21,23 @@ export function stepsOf(model: MemoModelDTO, id: string): ReturnType<typeof func
 }
 
 export interface StepLinks {
+    /** The functional flows the step calls: how several functions together answer it. */
+    flows: (stepId: string) => Element[];
     /** What the step is called: its own label, else the name of the activity it reuses. */
     title: (step: Element) => string;
     /** Everyone who performs the step, or is allocated it, the system included. */
     performers: (stepId: string) => Element[];
     /** The people and outside equipment that do the step. The system being designed is not one of them. */
     people: (stepId: string) => Element[];
+    /** The instruments, equipment and other resources the step uses. Nobody in this list does anything: people and systems perform. */
+    uses: (stepId: string) => Element[];
+    /** How long the step takes and how demanding it is, as the model writes them: its own value, else that of the activity it reuses. */
+    effort: (stepId: string) => { time?: string; difficulty?: string; criticality?: string };
+    /** The alternatives of a step, one of which is chosen each time. */
+    alternatives: (stepId: string) => Element[];
+    /** What else the ontology links to a step, such as what it acts on, the needs and hazards that arise in it and the
+     * result it checks. The title is the relation's, or for a link into the step the kind of what it comes from. */
+    related: (stepId: string) => { title: string; items: Element[] }[];
     /** The system functions the step performs, directly or through a step of a functional flow. */
     functions: (stepId: string) => Element[];
     /** The system helps when it performs the step, or when one of its functions does. */
@@ -36,12 +48,29 @@ export interface StepLinks {
     peopleLinks: (stepId: string) => MemoModelDTO['relationships'];
 }
 
+/** Links with a place of their own on a page: who does the step, what it uses, and how the levels connect. */
+const PLACED = new Set(['performs', 'allocatedTo', 'uses', 'realizes', 'realizesUseCase', 'includesStep']);
+
+/** The relations the ontology declares between a step and something that is not a step. */
+function stepRelations(model: MemoModelDTO): Set<string> {
+    const kinds = indexKinds(model.registries?.kinds ?? []);
+    const isStep = (type?: string) => !!type && (kindConformsTo('OperativeAction', type, kinds) && kindConformsTo(type, 'MemoAction', kinds));
+    const isAny = (type?: string) => type === 'MemoElement';
+    return new Set((model.registries?.relationships ?? []).filter(item => {
+        const source = item.sourceEnd?.type, target = item.targetEnd?.type;
+        return !PLACED.has(item.name) && !!source && !!target && !item.nativeKeyword
+            && ((isStep(source) && !isStep(target)) || (!isStep(source) && !isAny(source) && (isStep(target) || (isAny(target) && !!item.isTrace))));
+    }).map(item => item.name));
+}
+
 export function stepLinks(model: MemoModelDTO): StepLinks {
     const from = new Map<string, MemoModelDTO['relationships']>(); const to = new Map<string, MemoModelDTO['relationships']>();
     const file = (index: typeof from, key: string, edge: MemoModelDTO['relationships'][number]) => { const list = index.get(key); if (list) list.push(edge); else index.set(key, [edge]); };
+    const about = stepRelations(model);
     for (const edge of model.relationships) {
         if (edge.type === 'performs') { file(from, edge.sourceId, edge); file(to, edge.targetId, edge); }
-        else if (edge.type === 'allocatedTo') file(from, edge.sourceId, edge);
+        else if (about.has(edge.type)) { file(from, edge.sourceId, edge); file(to, edge.targetId, edge); }
+        else if (edge.type === 'allocatedTo' || edge.type === 'uses' || edge.type === 'variant') file(from, edge.sourceId, edge);
     }
     const conforms = (id: string, kinds: readonly string[]) => kinds.some(kind => operationalConforms(model, id, kind));
     const unique = (items: (Element | undefined)[]) => [...new Map(items.flatMap(item => item ? [[item.id, item] as const] : [])).values()];
@@ -56,7 +85,7 @@ export function stepLinks(model: MemoModelDTO): StepLinks {
         return [...ids];
     };
     const other = (edge: MemoModelDTO['relationships'][number]) => edge.type === 'performs' ? edge.sourceId : edge.targetId;
-    const performerLinks = (id: string) => standsFor(id).flatMap(at => [...to.get(at) ?? [], ...(from.get(at) ?? []).filter(edge => edge.type === 'allocatedTo')])
+    const performerLinks = (id: string) => standsFor(id).flatMap(at => [...(to.get(at) ?? []).filter(edge => edge.type === 'performs'), ...(from.get(at) ?? []).filter(edge => edge.type === 'allocatedTo')])
         .filter(edge => conforms(other(edge), [...PARTICIPANT_KINDS, ...SYSTEM_KINDS]));
     const ownSystem = (id: string) => conforms(id, SYSTEM_KINDS) && model.elements[id]?.attributes.origin?.split('::').at(-1) !== 'external';
     const performs = (id: string) => (from.get(id) ?? []).filter(edge => edge.type === 'performs').map(edge => edge.targetId);
@@ -65,6 +94,21 @@ export function stepLinks(model: MemoModelDTO): StepLinks {
         const canonical = canonicalFunctionId(model, target) ?? target;
         return isFunction(canonical) ? [canonical] : performs(target).map(at => canonicalFunctionId(model, at) ?? at).filter(isFunction);
     }).map(at => model.elements[at]));
+    const flows = (id: string) => unique(standsFor(id).flatMap(performs).filter(target => conforms(target, ['FunctionalFlow'])).map(at => model.elements[at]));
+    const uses = (id: string) => unique(standsFor(id).flatMap(at => (from.get(at) ?? []).filter(edge => edge.type === 'uses')).map(edge => model.elements[edge.targetId]));
+    // A placeholder such as `<DurationValue>` names the type of a value nobody has given.
+    const stated = (id: string, key: string) => standsFor(id).map(at => model.elements[at]?.attributes[key]).find(value => value && !value.startsWith('<'));
+    const effort = (id: string) => ({ time: stated(id, 'expectedDuration'), difficulty: stated(id, 'expectedDifficulty'), criticality: stated(id, 'criticality') });
+    const alternatives = (id: string) => unique(standsFor(id).flatMap(at => (from.get(at) ?? []).filter(edge => edge.type === 'variant')).map(edge => model.elements[edge.targetId]));
+    const related = (id: string) => {
+        const groups = new Map<string, Element[]>();
+        const add = (title: string, item?: Element) => { if (item) groups.set(title, unique([...groups.get(title) ?? [], item])); };
+        for (const at of standsFor(id)) {
+            for (const edge of from.get(at) ?? []) if (about.has(edge.type)) add(ontologyLabel(model.registries, edge.type), model.elements[edge.targetId]);
+            for (const edge of to.get(at) ?? []) if (about.has(edge.type)) add(ontologyLabel(model.registries, model.elements[edge.sourceId]?.kind ?? ''), model.elements[edge.sourceId]);
+        }
+        return [...groups].map(([title, items]) => ({ title, items }));
+    };
     const systemLinks = (id: string) => performerLinks(id).filter(edge => ownSystem(other(edge)));
     const peopleLinks = (id: string) => performerLinks(id).filter(edge => !ownSystem(other(edge)));
     const ends = (links: MemoModelDTO['relationships']) => unique(links.map(edge => model.elements[other(edge)]));
@@ -74,8 +118,8 @@ export function stepLinks(model: MemoModelDTO): StepLinks {
         title,
         performers: id => ends(performerLinks(id)),
         people: id => ends(peopleLinks(id)),
-        functions, systemLinks, peopleLinks,
-        helped: id => systemLinks(id).length > 0 || functions(id).length > 0,
+        uses, effort, alternatives, related, functions, flows, systemLinks, peopleLinks,
+        helped: id => systemLinks(id).length > 0 || functions(id).length > 0 || flows(id).length > 0,
     };
 }
 
@@ -109,7 +153,7 @@ export function summarizeUseCases(model: MemoModelDTO, children: ReadonlyMap<str
         const people = new Map((actors.get(useCase.id) ?? []).flatMap(id => model.elements[id] ? [[id, model.elements[id]] as const] : []));
         for (const step of steps) for (const person of links.people(step)) people.set(person.id, person);
         return { useCase, scenarios, steps: steps.length, people: [...people.values()],
-            waiting: steps.filter(step => links.helped(step) && !links.functions(step).length).length };
+            waiting: steps.filter(step => links.helped(step) && !links.functions(step).length && !links.flows(step).length).length };
     });
 }
 

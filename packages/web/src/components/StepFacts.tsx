@@ -1,0 +1,98 @@
+import { useEffect, useMemo, useState } from 'react';
+import { enumLiteralOf, formatQuantity, kindAttributes, operationalConforms, type MemoModelDTO } from '@engine/browser';
+import { AttributeField } from './element-profile/AttributeField';
+import type { StepLinks } from '../lib/operational-steps';
+import './step-facts.css';
+
+type Element = MemoModelDTO['elements'][string];
+type Effort = ReturnType<StepLinks['effort']>;
+
+/** `30 [min]` as `30 min`, `DemandLevelKind::high` as `high`. */
+export function effortText(model: MemoModelDTO, { time, difficulty, criticality }: Effort) {
+    const literal = (value?: string) => value && (enumLiteralOf(value) ?? value.split('::').at(-1));
+    return {
+        time: time && (formatQuantity(time, model.registries?.unitTable?.symbols) ?? time),
+        difficulty: literal(difficulty),
+        criticality: literal(criticality),
+    };
+}
+
+/** What a step uses, how long it takes, how demanding it is and what else the ontology links to it. Nothing is shown for what the model does not say. */
+export function StepFacts({ model, stepId, links, onSelect, hides }: { model: MemoModelDTO; stepId: string; links: StepLinks; onSelect?: (id: string) => void; hides?: (item: Element) => boolean }) {
+    const { time, difficulty, criticality } = effortText(model, links.effort(stepId));
+    const groups = [{ title: 'Uses', items: links.uses(stepId) }, ...links.related(stepId)]
+        .map(group => ({ ...group, items: hides ? group.items.filter(item => !hides(item)) : group.items })).filter(group => group.items.length);
+    if (!groups.length && !time && !difficulty && !criticality) return null;
+    return <small className="step-facts">
+        {groups.map(group => <span key={group.title}><b>{group.title}</b> {group.items.map((item, index) => <span key={item.id}>{index > 0 && ', '}{onSelect
+            ? <button type="button" onClick={() => onSelect(item.id)}>{item.name}</button> : item.name}</span>)}</span>)}
+        {time && <span><b>Time</b> {time}</span>}
+        {difficulty && <span><b>Difficulty</b> {difficulty}</span>}
+        {criticality && <span><b>Criticality</b> {criticality}</span>}
+    </small>;
+}
+
+/** What none of these steps says yet, so a page can say it once instead of on every step. */
+export function missingStepFacts(steps: readonly Element[], links: StepLinks): string | undefined {
+    if (!steps.length) return undefined;
+    const missing = [
+        !steps.some(step => links.uses(step.id).length) && 'instruments',
+        !steps.some(step => links.effort(step.id).time) && 'time',
+        !steps.some(step => links.effort(step.id).difficulty) && 'difficulty',
+    ].filter((item): item is string => !!item);
+    if (!missing.length) return undefined;
+    return `No ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} or ${missing.at(-1)}` : missing[0]} recorded for these steps yet.`;
+}
+
+export interface StepFieldsProps {
+    model: MemoModelDTO;
+    step: Element;
+    links: StepLinks;
+    disabled: boolean;
+    onEffort: (step: Element, key: 'expectedDuration' | 'expectedDifficulty', value: string) => void;
+    onUse: (step: Element, resourceId: string) => void;
+    onNewResource: (step: Element, name: string) => void;
+    onStopUsing: (step: Element, resourceId: string) => void;
+}
+
+/** Time, difficulty and what the step uses, each entered the way its type says. */
+export function StepFields({ model, step, links, disabled, onEffort, onUse, onNewResource, onStopUsing }: StepFieldsProps) {
+    const { time = '', difficulty = '' } = links.effort(step.id);
+    const [draft, setDraft] = useState(time);
+    const [naming, setNaming] = useState<string>();
+    useEffect(() => { setDraft(time); }, [step.id, time]);
+    useEffect(() => { setNaming(undefined); }, [step.id]);
+    const offered = useMemo(() => new Map(kindAttributes(model.registries?.kinds ?? [], 'OperativeAction').map(item => [item.attribute.name, item.attribute])), [model.registries?.kinds]);
+    const used = links.uses(step.id);
+    const available = useMemo(() => Object.values(model.elements).filter(item => !item.isDefinition && operationalConforms(model, item.id, 'WorkflowResource')), [model])
+        .filter(item => !used.includes(item)).sort((a, b) => a.name.localeCompare(b.name));
+    const shared = { enumerations: model.enumerations, unitTable: model.registries?.unitTable, disabled };
+    const add = () => { if (naming?.trim()) onNewResource(step, naming.trim()); setNaming(undefined); };
+    return <div className="step-fields">
+        <div className="step-field" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== time) onEffort(step, 'expectedDuration', draft); }}>
+            <span>Time</span>
+            <AttributeField {...shared} name="expectedDuration" label="Time" attribute={offered.get('expectedDuration')} value={draft} onChange={setDraft} />
+        </div>
+        <div className="step-field">
+            <span>Difficulty</span>
+            <AttributeField {...shared} name="expectedDifficulty" label="Difficulty" attribute={offered.get('expectedDifficulty')} value={difficulty} onChange={value => onEffort(step, 'expectedDifficulty', value)} />
+        </div>
+        <div className="step-field step-field--wide" role="group" aria-label="Uses">
+            <span>Uses</span>
+            <div className="step-uses">
+                {used.map(item => <span key={item.id} className="step-use">{item.name}
+                    <button type="button" aria-label={`Stop using ${item.name}`} disabled={disabled} onClick={() => onStopUsing(step, item.id)}>×</button></span>)}
+                {naming === undefined ? <select aria-label="Add something the step uses" value="" disabled={disabled}
+                    onChange={event => { if (event.target.value === '__new') setNaming(''); else if (event.target.value) onUse(step, event.target.value); }}>
+                    <option value="">+ Instrument…</option>
+                    {available.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    <option value="__new">New instrument…</option>
+                </select> : <form onSubmit={event => { event.preventDefault(); add(); }}>
+                    <input autoFocus aria-label="Name of the instrument" placeholder="Name" value={naming} onChange={event => setNaming(event.target.value)}
+                        onKeyDown={event => { if (event.key === 'Escape') setNaming(undefined); }} />
+                    <button type="submit" disabled={disabled || !naming.trim()}>Add</button>
+                </form>}
+            </div>
+        </div>
+    </div>;
+}

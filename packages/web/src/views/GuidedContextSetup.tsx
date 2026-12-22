@@ -49,10 +49,10 @@ export interface ContextZoom { label: string; parts: number; onOpen: () => void 
 
 // The Context page: the system, and a row each for who uses it, what it works with and where. What the model already
 // says takes part in the system's use cases is offered in its row, one click from being linked.
-export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSubject, diagramHref, onCreateDiagram, onClinical, onSystemGoals, onUseCase, onSystem, zooms = [] }: {
+export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSubject, diagramHref, onCreateDiagram, onClinical, onSystemUseCases, onUseCase, onSystem, zooms = [] }: {
     model: MemoModelDTO; system: Element; canWrite: boolean; zooms?: readonly ContextZoom[];
     diagram?: { id: string; name: string }; diagramSubject?: string; diagramHref?: string;
-    onCreateDiagram?: () => void; onClinical?: () => void; onSystemGoals?: () => void;
+    onCreateDiagram?: () => void; onClinical?: () => void; onSystemUseCases?: () => void;
     onUseCase?: (id: string) => void; onSystem?: (root: string) => void;
 }) {
     const [view, setView] = useState<View>('rows');
@@ -95,7 +95,7 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
     const systemKey = [...scopeIds].join(' ');
     const useCases = useMemo(() => {
         const ids = new Set(systemKey.split(' '));
-        const cases = operationalCatalog(model, 'OperationalUseCase').filter(goal => model.relationships.some(edge => edge.type === 'hasSubject' && edge.sourceId === goal.id && ids.has(edge.targetId)));
+        const cases = operationalCatalog(model, 'OperationalUseCase').filter(useCase => model.relationships.some(edge => edge.type === 'hasSubject' && edge.sourceId === useCase.id && ids.has(edge.targetId)));
         return summarizeUseCases(model, operationalTree(model, { level: 'operational', workspace: system.id, kinds: {} }).children, cases);
     }, [model, system.id, systemKey]);
     const caseCount = (id: string) => useCases.filter(item => item.people.some(person => person.id === id)).length;
@@ -274,8 +274,8 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
                     onExplore={(value: Parameters<NonNullable<DiagramEmbed['onExplore']>>[0]) => setSelectedId(value?.type === 'relationship'
                         ? model.relationships.find(edge => edge.id === value.id)?.sourceId : value?.id)} />
             </div>}
-            {(onSystemGoals || onClinical) && <p className="cx-next">
-                {onSystemGoals && <button type="button" className="el-primary" onClick={onSystemGoals}>Next: what people do with it</button>}
+            {(onSystemUseCases || onClinical) && <p className="cx-next">
+                {onSystemUseCases && <button type="button" className="el-primary" onClick={onSystemUseCases}>Next: what people do with it</button>}
                 {onClinical && <button type="button" className="op-link" onClick={onClinical}>See the clinical work</button>}
             </p>}</div>
             {panel}

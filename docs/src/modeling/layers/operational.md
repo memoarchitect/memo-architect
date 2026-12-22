@@ -3,15 +3,15 @@
 **The question:** what work do people do with the device, and which outcomes
 matter to them?
 
-The operational layer describes use before design. It starts with goals (use
-cases), shows how work is organized to reach them (workflows), and picks out the
+The operational layer describes use before design. It starts with use
+cases, shows how work is organized to carry them out (workflows), and picks out the
 concrete paths that need analysis (scenarios), each an ordered list of actions.
 
 ![Operational layer](../../images/modeling/layer-operational.svg)
 
-1. **Use case** — an actor's goal: "Deliver PCA therapy". Use `ClinicalUseCase`
+1. **Use case** — what an actor wants done: "Deliver PCA therapy". Use `ClinicalUseCase`
    for clinical use cases and `OperationalUseCase` for those the system serves. Set the
-   goal, trigger and success outcome, and name the actors.
+   statement, trigger and success outcome, and name the actors.
 2. **Workflow** — how the work is organized: `ClinicalWorkflow` or
    `OperationalWorkflow`, with entry and completion conditions. A workflow
    **realizes** a use case.
@@ -28,8 +28,8 @@ concrete paths that need analysis (scenarios), each an ordered list of actions.
 
 | Kind | Use it for |
 |---|---|
-| `ClinicalUseCase`, `OperationalUseCase` | A goal; group use cases by declared level. |
-| `ClinicalWorkflow`, `OperationalWorkflow` | The organized work that reaches a goal. |
+| `ClinicalUseCase`, `OperationalUseCase` | What an actor wants done, grouped by declared level. |
+| `ClinicalWorkflow`, `OperationalWorkflow` | The organized work that carries out a use case. |
 | `OperativeScenario` | One path through a workflow. |
 | `OperativeAction` | One step: who does it, how hard it is, how long it takes. |
 | `OperationalCapability` | An ability the device must provide. |
@@ -78,7 +78,7 @@ Open **Operational** from the method map. The guided workspace has two tasks:
 
 - **Clinical** describes the product-independent baseline. Choose an operational
   entity as the subject of a clinical use case. Add a clinical workflow for the
-  goal, then its nominal and alternate scenarios and their steps.
+  use case, then its nominal and alternate scenarios and their steps.
 - **Operational** describes how the work is done with the selected system or system of
   systems. Add operational use cases, their operational workflows, scenarios and
   activities. Each activity realizes a clinical step. Include
@@ -115,7 +115,7 @@ other properties when needed.
 - **Sidebar › Views › Use Cases** lists use cases grouped by declared level, with each
   use case's workflows and scenarios. Select a scenario to see it as an
   operational flow (`ofd`). Variants of a flow show as rows you can switch between.
-- A **use case diagram** (`ucd`) shows actors and goals. See
+- A **use case diagram** (`ucd`) shows actors and use cases. See
   [Use case and context views](../views/use-case-and-context.md).
 - Operational flows are [action flow views](../views/action-flow.md) with
   swimlanes for performers.

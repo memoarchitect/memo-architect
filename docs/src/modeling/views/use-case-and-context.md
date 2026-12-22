@@ -12,13 +12,13 @@ Declare a `MemoUseCaseView`.
 
 1. **System boundary** — the rectangle is the subject of the use cases, usually
    the system of interest. Use cases sit inside it; actors stand outside.
-2. **Use cases** — each ellipse is a `ClinicalUseCase` or `OperationalUseCase`: a
-   goal, named from the actor's point of view. A dashed «include» arrow means one
+2. **Use cases** — each ellipse is a `ClinicalUseCase` or `OperationalUseCase`:
+   what an actor wants done, named from the actor's point of view. A dashed «include» arrow means one
    use case always includes another; «extend» means it sometimes does.
 3. **Actors** — stick figures are `User`s (or other participants). A line from
    an actor to a use case means the actor takes part in it.
 
-A use case view is a map of goals, not a description of behavior. Each use case
+A use case view is a map of what people want done, not a description of behavior. Each use case
 is realized by workflows and scenarios in the
 [operational layer](../layers/operational.md), and drawn as an
 [action flow](action-flow.md).

@@ -38,7 +38,7 @@ export function useCaseMaxDepth(model: MemoModelDTO): number {
 export interface UseCaseViewOptions {
     viewpointFilter?: (element: MemoElement) => boolean;
     systemName?: string;
-    /** The selected goal whose actual subject names the boundary; other subjects are labelled context. */
+    /** The selected use case whose actual subject names the boundary; other subjects are labelled context. */
     focusUseCaseId?: string;
     /** L0 shows roots; L1 includes direct children. "all" shows the full hierarchy. */
     level?: number | 'all';

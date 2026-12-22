@@ -206,11 +206,11 @@ def cloud_container():
 @fig("ext-clinical-anatomy")
 def clinical_anatomy():
     f = Fig(1000, 470, "Clinical and anatomy extensions",
-            "A clinical procedure workflow whose steps target generated anatomy parts")
+            "A clinical procedure with its workflow, whose steps act on generated anatomy parts")
     O = "operational"
     C = PALETTE[O][0]
-    wf = f.frame(24, 70, 560, 370, "ClinicalProcedureWorkflow  rouxEnYGastricBypass", cat=O)
-    f.text(44, 108, "procedureCode = SNOMED 442338001  ·  anesthesia = general", size=11, color=MUTED, anchor="start", mono=True)
+    wf = f.frame(24, 70, 560, 370, "ClinicalProcedure  rouxEnYGastricBypass", cat=O)
+    f.text(44, 108, "indication  ·  target anatomy  ·  endpoint  ·  workflow:", size=11, color=MUTED, anchor="start", mono=True)
     lanes = ["Surgeon", "Anesthetist"]
     for i, l in enumerate(lanes):
         f.rect(44, 126 + i * 150, 520, 146, fill="#ffffff", stroke=FAINT, sw=1, rx=4)
@@ -222,7 +222,7 @@ def clinical_anatomy():
     f.line([a0.top(), a1.bottom()], color=INK, end="arrow")
     f.line([a1.right(), a2.left()], color=INK, end="arrow")
     f.line([a2.right(), a3.left()], color=INK, end="arrow")
-    f.text(310, 330, "OperativeActions carry targets,\ntechnique, resources, duration", size=11, color=MUTED, italic=True)
+    f.text(310, 330, "OperativeActions carry targets,\ninstruments, difficulty, duration", size=11, color=MUTED, italic=True)
     # anatomy tree
     x = 640
     f.text(x, 96, "generated anatomy package", size=12, weight=700, color=PALETTE[E][0], anchor="start")

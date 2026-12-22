@@ -71,7 +71,7 @@ which are scenario-specific.
 | Review question | GPCA view | What a good review checks | How to read it |
 | --- | --- | --- | --- |
 | What is outside the pump boundary? | System context (`VIEW-CTX-101`) | Actors, external systems and exchanges are explicit. | [Context view](../modeling/views/use-case-and-context.md#context-view) |
-| What do users want to do? | Use cases (`VIEW-OPS-101`) | Every goal has a realizing workflow. | [Use case view](../modeling/views/use-case-and-context.md#use-case-view) |
+| What do users want to do? | Use cases (`VIEW-OPS-101`) | Every use case has a realizing workflow. | [Use case view](../modeling/views/use-case-and-context.md#use-case-view) |
 | How is the device decomposed? | System decomposition (`VIEW-LOG-002`) | Containment is clear without claiming signal direction. | [General view](../modeling/views/general.md) |
 | What flows between parts? | Device interconnect (`VIEW-LOG-003`) | Ports and flows point from provider to consumer. | [Interconnection view](../modeling/views/interconnection.md) |
 | Which part owns each function? | Function allocation (`VIEW-FUN-102`) | Every function has a responsible element. | [Grid view](../modeling/views/grid.md) |

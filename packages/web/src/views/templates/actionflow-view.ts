@@ -356,11 +356,13 @@ export interface LaneInfo {
     group?: { id: string; label: string };
 }
 
-/** Everything each of these actions is allocated to, in model order: a step can be done by a person and a system together. */
+/** Who or what does each of these actions, in model order: whoever performs it and whatever it is allocated to. A step can be done by a person and a system together. */
 export function allocationTargets(actions: MemoElement[], model: MemoModelDTO): Map<string, string[]> {
     const targets = new Map(actions.map(el => [el.id, new Set<string>()]));
     for (const edge of model.relationships) {
         if (edge.type === 'allocatedTo' && model.elements[edge.targetId]) targets.get(edge.sourceId)?.add(edge.targetId);
+        // An action that performs another one reuses it; it is not who does it.
+        if (edge.type === 'performs' && model.elements[edge.sourceId] && model.elements[edge.sourceId].construct !== 'action') targets.get(edge.targetId)?.add(edge.sourceId);
     }
     return new Map(actions.map(el => {
         const found = [...targets.get(el.id)!];
@@ -378,24 +380,15 @@ export function assignLanes(
     model: MemoModelDTO,
     grouping: ActionFlowLaneGrouping = 'allocation',
     displayLevel: ActionFlowDisplayLevel = 'all',
-    usePerformers = false,
 ): { laneOf: Map<string, string>; lanes: LaneInfo[] } {
     const laneOf = new Map<string, string>();
     const lanes: LaneInfo[] = [];
     const seen = new Map<string, LaneInfo>();
-    const performers = new Map<string, Set<string>>();
-    if (usePerformers) for (const edge of model.relationships) {
-        if (edge.type !== 'performs' || !model.elements[edge.sourceId] || model.elements[edge.sourceId].construct === 'action') continue;
-        const sources = performers.get(edge.targetId) ?? new Set<string>();
-        sources.add(edge.sourceId);
-        performers.set(edge.targetId, sources);
-    }
     const allocations = allocationTargets(actions, model);
     for (const el of actions) {
         // Fork/join bars sit between lanes; they never define one of their own.
         if (isControlNode(el, model.registries)) continue;
-        const actors = performers.get(el.id);
-        const responsible = [...new Set((actors?.size === 1 ? [...actors] : allocations.get(el.id)!)
+        const responsible = [...new Set(allocations.get(el.id)!
             .map(id => displayElementAtLevel(id, model, displayLevel).id))].sort();
         const allocatedLane = responsible.join(' + ') || UNALLOCATED_LANE;
         const allocatedLabel = responsible.map(id => model.elements[id]?.name ?? id).join(', ') || UNALLOCATED_LANE;
@@ -592,8 +585,6 @@ export interface ActionFlowViewOptions {
     viewpointFilter?: (el: MemoElement) => boolean;
     /** Band the layout into responsibility/stage lanes, including a single resolved lane. */
     swimlanes?: boolean;
-    /** Use a unique authored performer before an allocation in Operational previews. */
-    usePerformers?: boolean;
     /** Group/highlight actions by performer/component or modeled stage. */
     laneGrouping?: ActionFlowLaneGrouping;
     laneStyle?: ActionFlowLaneStyle;
@@ -720,7 +711,7 @@ export async function computeActionFlowViewLayout(
 
     const actionIds = new Set(actions.map(a => a.id));
     const allocations = allocationTargets(actions, model);
-    const { laneOf, lanes } = assignLanes(actions, model, options?.laneGrouping, options?.displayLevel, options?.usePerformers);
+    const { laneOf, lanes } = assignLanes(actions, model, options?.laneGrouping, options?.displayLevel);
     // A selected display level can legitimately roll every responsibility up
     // to one common system. Keep that single lane visible instead of dropping
     // the contextual background when the level changes.

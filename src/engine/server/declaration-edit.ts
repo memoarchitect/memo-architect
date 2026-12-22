@@ -16,10 +16,10 @@ export interface TextEdit { start: number; end: number; text: string }
 /** One member of a declaration's body: an attribute by the feature it sets, or the doc comment. `text` '' removes it. */
 export interface MemberEdit { key: string; text: string }
 
-/** The attribute or doc member of a body that states `key`. */
+/** The attribute, reference or doc member of a body that states `key`. */
 export function memberFor(node: OutlineNode, key: string): OutlineNode | undefined {
     return bodyMembers(node).find(member => key === 'doc' ? member.role === 'doc'
-        : member.role === 'attribute' && (member.name === key || member.key.endsWith(`::${key}`)));
+        : (member.role === 'attribute' || member.metaclass === 'ReferenceUsage') && (member.name === key || member.key.endsWith(`::${key}`)));
 }
 
 /**

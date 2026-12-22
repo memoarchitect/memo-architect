@@ -31,7 +31,7 @@ export interface UseCaseProfileProps {
     lanes: ReactNode;
     /** The use cases beside it, and what supports it. */
     around?: ReactNode;
-    /** The workflows that accomplish the goal, with their scenarios. */
+    /** The workflows that carry out the use case, with their scenarios. */
     workflows: ReactNode;
     onSaveFields: (fields: Record<string, string>) => Promise<string | undefined>;
     onAddActor: () => void;
@@ -113,7 +113,7 @@ export function UseCaseProfile({ model, useCase, levelName, writable, busy, lane
                 {list(actors, 'No actor takes part yet.', undefined, item => () => onRemove('participatesIn', item.id))}
             </section>
             <section aria-label="Related use cases" className="pathway-operational-panel pathway-profile-card">
-                <header><h3>{ControlIcon.goal} Related use cases</h3>
+                <header><h3>{ControlIcon.useCase} Related use cases</h3>
                     <span style={{ display: 'flex', gap: 6 }}>
                         <button type="button" className="pathway-button" disabled={!writable || busy} onClick={onInclude}>{ControlIcon.plus} Include existing</button>
                         <button type="button" className="pathway-button" disabled={!writable || busy} onClick={onNewIncluded}>{ControlIcon.plus} New</button>

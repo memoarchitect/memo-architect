@@ -2087,7 +2087,7 @@ function DiagramCanvasInner() {
     const actionFlowLaneCounts = useMemo((): Record<ActionFlowLaneGrouping, number> => {
         if (!model || viewKind !== 'actionflow') return { allocation: 0, stage: 0, 'allocation-stage': 0 };
         const actions = collectActionFlowActions(model, viewpointFilter, expandedActionNodes, focusedActionId ?? undefined);
-        const count = (grouping: ActionFlowLaneGrouping) => assignLanes(actions, model, grouping, actionFlowDisplayLevel, !!embed?.previewDiagram).lanes.length;
+        const count = (grouping: ActionFlowLaneGrouping) => assignLanes(actions, model, grouping, actionFlowDisplayLevel).lanes.length;
         return { allocation: count('allocation'), stage: count('stage'), 'allocation-stage': count('allocation-stage') };
     }, [model, viewKind, viewpointFilter, expandedActionNodes, focusedActionId, actionFlowDisplayLevel]);
 
@@ -3529,7 +3529,6 @@ function DiagramCanvasInner() {
                 actionflow: {
                     viewpointFilter,
                     swimlanes: swimlanesOn,
-                    usePerformers: !!embed?.previewDiagram,
                     laneGrouping: actionFlowLaneGrouping,
                     laneStyle: actionFlowLaneStyle,
                     displayLevel: actionFlowDisplayLevel,

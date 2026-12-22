@@ -9,7 +9,10 @@ import { DecompositionTree, type DecompositionNode } from '../components/ui/Deco
 import { toneOf } from '../components/ui/Cards';
 import { resolveElementImageUrl, useProjectAssets } from '../lib/explore-images';
 import { exploreRoots } from '../lib/hierarchy-explore';
-import { functionParts, systemWork, workCatalog, type WorkCatalog, type WorkLevel } from '../lib/work-levels';
+import { functionParts, kindLabel, stepOpenings, systemWork, workCatalog, type Feature, type Opening, type WorkCatalog, type WorkLevel } from '../lib/work-levels';
+import { StepFacts, missingStepFacts } from '../components/StepFacts';
+import { attributeLabel, inSentence, ontologyLabel } from '../lib/ontology-labels';
+import { stepLinks } from '../lib/operational-steps';
 import { UseCaseArtwork } from './OperationalArtwork';
 import './work-reader.css';
 
@@ -36,7 +39,9 @@ const LEVELS: Record<WorkLevel, { title: string; about: string; empty: string; e
 const ORDER: WorkLevel[] = ['clinical', 'operational', 'functional'];
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const listed = (items: ReactNode[]) => items.flatMap((item, i) => i === 0 ? [item] : [i === items.length - 1 ? ' and ' : ', ', item]);
+const linkedFunctions = (functions: MemoElement[], flows: MemoElement[], open: (id: string) => void) => (functions.length ? functions : flows).map(item => <button type="button" key={item.id} className="wr-link" onClick={() => open(item.id)}>{item.name}</button>);
+const answeredBy = (functions: MemoElement[], flows: MemoElement[]) => functions.length ? (functions.length === 1 ? 'Function' : 'Functions') : flows.length === 1 ? 'Functional flow' : 'Functional flows';
+const listed = (items: ReactNode[], last = 'and') => items.flatMap((item, i) => i === 0 ? [item] : [i === items.length - 1 ? ` ${last} ` : ', ', item]);
 const anchor = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /** The sentence that opens a description. */
@@ -68,12 +73,11 @@ function Description({ element, statement }: { element: MemoElement; statement?:
 }
 
 const HIDDEN = new Set(['label', 'usageType', 'goalStatement', 'trigger', 'successOutcome', 'pathSummary', 'behaviorKind']);
-const words = (key: string) => key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, c => c.toUpperCase());
 
 /** Everything the text above does not say, folded away at the end of the page. */
 function Details({ element, onSelect }: { element: MemoElement; onSelect: (id: string) => void }) {
-    const rows = [['Id', element.shortId ?? ''], ['Type', words(element.kind)], ...Object.entries(element.attributes)
-        .filter(([key]) => !HIDDEN.has(key)).map(([key, value]) => [words(key), String(value ?? '').split('::').at(-1)!])].filter(([, value]) => value.trim());
+    const rows = [['Id', element.shortId ?? ''], ['Type', attributeLabel(element.kind)], ...Object.entries(element.attributes)
+        .filter(([key]) => !HIDDEN.has(key)).map(([key, value]) => [attributeLabel(key), String(value ?? '').split('::').at(-1)!])].filter(([, value]) => value.trim());
     return (
         <details className="wr-details">
             <summary>Details</summary>
@@ -120,21 +124,84 @@ function Chapter({ eyebrow, title, image, opening, sections, footer }: { eyebrow
     );
 }
 
-interface ReadStep { step: MemoElement; title: string; actors: MemoElement[]; functions?: MemoElement[] }
+interface ReadStep {
+    step: MemoElement; title: string; actors: MemoElement[]; functions?: MemoElement[]; flows?: MemoElement[];
+    children?: MemoElement[]; chosen?: MemoElement[]; back?: { to: MemoElement; when?: string }[];
+}
 
-/** The steps as a numbered list: what is done, then who does it. */
-function Steps({ steps, ordered, onSelect, noteOf }: { steps: ReadStep[]; ordered: boolean; onSelect: (id: string) => void; noteOf?: (step: ReadStep) => ReactNode }) {
-    const List = ordered ? 'ol' : 'ul';
+/** `not endpointMet` as "unless endpoint met". */
+const conditionText = (when: string) => { const [, not, name] = /^(not\s+)?(.*)$/.exec(when.trim())!; return `${not ? 'Unless' : 'If'} ${/^\w+$/.test(name) ? attributeLabel(name).toLowerCase() : name}`; };
+
+/** What a step is made of: the parts and alternatives a scenario picked, or all it offers when nothing is picked. */
+function StepParts({ item, links, own, onSelect }: { item: ReadStep; links: ReturnType<typeof stepLinks>; own?: boolean; onSelect: (id: string) => void }) {
+    const button = (el: MemoElement) => <button type="button" key={el.id} className="wr-link" onClick={() => onSelect(el.id)}>{el.name}</button>;
+    const chosen = item.chosen ?? [], children = item.children ?? [];
+    const varied = children.filter(child => links.alternatives(child.id).length), plain = children.filter(child => !varied.includes(child));
+    const included = own ? plain : plain.filter(child => chosen.includes(child));
+    if (!included.length && !varied.length) return null;
+    return <>
+        {included.length > 0 && <small>Includes {listed(included.map(button))}</small>}
+        {varied.map(child => {
+            const picked = links.alternatives(child.id).filter(option => chosen.includes(option));
+            if (own) return <small key={child.id}>{child.name}, one of: {listed(links.alternatives(child.id).map(button), 'or')}</small>;
+            return picked.length ? <small key={child.id}>{child.name}: {listed(picked.map(button))}</small> : <small key={child.id} className="wr-gap">{child.name} not chosen yet</small>;
+        })}
+    </>;
+}
+
+/** A step opened into the steps of the next level that refine it, each with who performs it and the function behind it. */
+function StepOpening({ model, opening: { workflow, scenario, steps }, links, onSelect }: { model: MemoModelDTO; opening: Opening; links: ReturnType<typeof stepLinks>; onSelect: (id: string) => void }) {
+    // A step inside another is done by whoever does that one, unless it says otherwise.
+    const performersOf = (step: MemoElement): MemoElement[] => {
+        const own = links.performers(step.id), above = model.elements[step.parentAction ?? ''];
+        return own.length || !above || above.id === scenario.id ? own : performersOf(above);
+    };
     return (
-        <List className="wr-steps">
+        <details className="wr-opens">
+            <summary>{count(steps.length, 'step')} in “{workflow.name}”</summary>
+            <ol>{steps.map(step => {
+                const functions = links.functions(step.id), flows = links.flows(step.id), actors = performersOf(step);
+                return <li key={step.id}>
+                    <button type="button" className="wr-step" onClick={() => onSelect(step.id)}>{links.title(step)}</button>
+                    {actors.length > 0 && <small>{actors.map(actor => actor.name).join(', ')}</small>}
+                    {functions.length + flows.length > 0 && <small>{answeredBy(functions, flows)}: {listed(linkedFunctions(functions, flows, onSelect))}</small>}
+                </li>;
+            })}</ol>
+            <LevelLink level="operational" address={{ workflow: workflow.id, scenario: scenario.id }}>See the whole workflow</LevelLink>
+        </details>
+    );
+}
+
+interface StepsProps {
+    model: MemoModelDTO; steps: ReadStep[]; ordered: boolean; onSelect: (id: string) => void; noteOf?: (step: ReadStep) => ReactNode;
+    /** The steps of the next level each step opens into. */
+    opensInto?: (step: ReadStep) => Opening[];
+    /** Whether the steps are this workflow's own rather than shared ones it performs. */
+    isOwn?: (step: MemoElement) => boolean;
+    /** Leaves out what belongs to another subject that shares the step. */
+    hides?: (item: MemoElement) => boolean;
+}
+
+/** The steps as a numbered list: what is done, who does it, what it uses and what it takes. */
+function Steps({ model, steps, ordered, onSelect, noteOf, opensInto, isOwn = () => true, hides }: StepsProps) {
+    const List = ordered ? 'ol' : 'ul';
+    const links = useMemo(() => stepLinks(model), [model]);
+    const missing = missingStepFacts(steps.map(item => item.step), links);
+    return (
+        <><List className="wr-steps">
             {steps.map(item => (
                 <li key={item.step.id}>
                     <button type="button" className="wr-step" onClick={() => onSelect(item.step.id)}>{item.title}</button>
                     {(item.step.attributes.taskGoal || item.step.doc) && <p>{item.step.attributes.taskGoal || item.step.doc}</p>}
                     {noteOf ? noteOf(item) : item.actors.length > 0 && <small>{item.actors.map(actor => actor.name).join(', ')}</small>}
+                    <StepParts item={item} links={links} own={isOwn(item.step)} onSelect={onSelect} />
+                    <StepFacts model={model} stepId={item.step.id} links={links} onSelect={onSelect} hides={hides} />
+                    {item.back?.map(({ to, when }) => <small key={to.id} className="wr-back">{when ? `${conditionText(when)}, go back to` : 'Goes back to'} “{links.title(to)}”</small>)}
+                    {opensInto?.(item).map(opening => <StepOpening key={opening.scenario.id} model={model} opening={opening} links={links} onSelect={onSelect} />)}
                 </li>
             ))}
         </List>
+        {missing && <p className="wr-gap">{missing}</p>}</>
     );
 }
 
@@ -181,36 +248,44 @@ function useReaderNav() {
     const [params, setParams] = useSearchParams();
     const select = useModelStore(s => s.selectElement);
     /** Goes to a page of this level; a name left out is not part of its address. */
-    const go = (address: { group?: string; workflow?: string; scenario?: string }) => {
+    const go = (address: { subject?: string; group?: string; workflow?: string; scenario?: string }) => {
         setParams(new URLSearchParams(Object.entries(address).filter((entry): entry is [string, string] => !!entry[1])), { replace: false });
         if (typeof window.scrollTo === 'function') document.querySelector('.wr-chapter, .wr-contents')?.closest('main')?.scrollTo?.({ top: 0 });
     };
-    return { go, select, group: params.get('group') ?? undefined, workflow: params.get('workflow') ?? undefined, scenario: params.get('scenario') ?? undefined };
+    return { go, select, subject: params.get('subject') ?? undefined, group: params.get('group') ?? undefined, workflow: params.get('workflow') ?? undefined, scenario: params.get('scenario') ?? undefined };
 }
 
-// ─── Clinical and operational: use case, workflow, scenario, steps ───────────
+// ─── Clinical and operational: subject, use case, workflow, scenario, steps ───────────
 
 export function WorkflowReader({ model, picture, level }: ReaderProps & { level: 'clinical' | 'operational' }) {
     const catalog = useMemo(() => workCatalog(model, level), [model, level]);
+    const links = useMemo(() => stepLinks(model), [model]);
     const { go, select, ...at } = useReaderNav();
     const home = { label: LEVELS[level].title, onOpen: () => go({}) };
     const group = catalog.useCases.find(item => item.id === at.group);
     const workflow = catalog.workflows.find(item => item.id === at.workflow);
     const scenario = workflow && catalog.scenarios(workflow.id).find(item => item.id === at.scenario);
+    const subject = catalog.subjects.subjects.find(item => item.id === at.subject) ?? (workflow && !group ? catalog.subjects.subjectsOf(workflow.id)[0] : undefined);
     const link = (item: MemoElement, onOpen: () => void) => <button type="button" key={item.id} className="wr-link" onClick={onOpen}>{item.name}</button>;
     const workflowLink = (item: MemoElement) => link(item, () => go({ group: group?.id, workflow: item.id }));
-    const crumbs = [home, ...(group ? [{ label: group.name, onOpen: () => go({ group: group.id }) }] : [])];
+    const subjectLink = (item: MemoElement) => link(item, () => go({ subject: item.id }));
+    // Without a picture of its own, a subject has that of the use case it carries out, or of the one that includes it.
+    const pictureOf = (item: MemoElement): string | undefined => {
+        const cases = catalog.subjects.workflowsOf(item).flatMap(found => catalog.uses(found.id));
+        return [item, ...cases, ...catalog.useCases.filter(above => catalog.children(above.id).some(child => cases.includes(child)))].map(picture).find(Boolean);
+    };
+    const crumbs = [home, ...(subject ? [{ label: subject.name, onOpen: () => go({ subject: subject.id }) }] : []), ...(group ? [{ label: group.name, onOpen: () => go({ group: group.id }) }] : [])];
 
     if (workflow && scenario) {
         const path = catalog.path(scenario.id);
         return (
             <section className="wr-home" aria-label={scenario.name}>
-                <Crumbs items={[...crumbs, { label: workflow.name, onOpen: () => go({ group: group?.id, workflow: workflow.id }) }, { label: scenario.name }]} />
+                <Crumbs items={[...crumbs, { label: workflow.name, onOpen: () => go({ subject: subject?.id, group: group?.id, workflow: workflow.id }) }, { label: scenario.name }]} />
                 <header><span className="wr-eyebrow">Scenario</span><h1>{scenario.name}</h1></header>
                 <FlowExplorer key={scenario.id} model={model} flowId={scenario.id} diagramType="ofd" title={scenario.name}
                     summary={scenario.attributes.pathSummary || scenario.doc}
-                    steps={path.steps.map(item => ({ element: item.step, actors: item.actors, children: item.children, image: picture(item.step) }))}
-                    ordered={path.ordered} branching={path.branching} diagrams={path.diagrams}
+                    steps={path.steps.map(item => ({ element: item.step, actors: item.actors, children: item.children, image: picture(item.step), facts: <StepFacts model={model} stepId={item.step.id} links={links} hides={hiddenFor(catalog, workflow.id)} /> }))}
+                    controls={path.controls} ordered={path.ordered} branching={path.branching} diagrams={path.diagrams}
                     traceabilityNote="A step is performed by people or by the system. The steps the system performs are answered by its functions."
                     onSelectElement={select} />
             </section>
@@ -219,15 +294,22 @@ export function WorkflowReader({ model, picture, level }: ReaderProps & { level:
     if (workflow) return (
         <section className="wr-home" aria-label={workflow.name}>
             <Crumbs items={[...crumbs, { label: workflow.name }]} />
-            <WorkflowChapter {...{ model, catalog, workflow, picture, select }} workflowLink={workflowLink}
+            <WorkflowChapter {...{ model, catalog, workflow, picture, select }} workflowLink={workflowLink} subjectLink={subjectLink}
                 caseLink={item => link(item, () => go({ group: item.id }))}
-                openScenario={item => go({ group: group?.id, workflow: workflow.id, scenario: item.id })} />
+                openScenario={item => go({ subject: subject?.id, group: group?.id, workflow: workflow.id, scenario: item.id })} />
+        </section>
+    );
+    if (subject) return (
+        <section className="wr-home" aria-label={subject.name}>
+            <Crumbs items={[home, { label: subject.name }]} />
+            <SubjectChapter {...{ model, catalog, subject, select, workflowLink }} picture={pictureOf} caseLink={item => link(item, () => go({ group: item.id }))}
+                openScenario={(owner, item) => go({ subject: subject.id, workflow: owner.id, scenario: item.id })} />
         </section>
     );
     if (group) return (
         <section className="wr-home" aria-label={group.name}>
             <Crumbs items={[home, { label: group.name }]} />
-            <UseCaseChapter {...{ catalog, group, picture, select, workflowLink }} caseLink={item => link(item, () => go({ group: item.id }))} />
+            <UseCaseChapter {...{ model, catalog, group, picture, select, workflowLink, subjectLink }} caseLink={item => link(item, () => go({ group: item.id }))} />
         </section>
     );
 
@@ -239,6 +321,12 @@ export function WorkflowReader({ model, picture, level }: ReaderProps & { level:
     const loose = catalog.roots.filter(item => !catalog.families.includes(item));
     return (
         <section className="wr-home" aria-label={LEVELS[level].title}>
+            {[...new Set(catalog.subjects.subjects.map(item => item.kind))].map(kind => (
+                <section key={kind} className="wr-part" aria-label={plural(kindLabel(model, kind))}>
+                    <h2>{plural(kindLabel(model, kind))}</h2>
+                    <Contents entries={catalog.subjects.subjects.filter(item => item.kind === kind).map(item => ({ element: item, text: opening(item.doc), onOpen: () => go({ subject: item.id }) }))} picture={pictureOf} />
+                </section>
+            ))}
             {catalog.families.map(family => (
                 <section key={family.id} className="wr-part" aria-label={family.name}>
                     <h2>{family.name}</h2>
@@ -255,7 +343,7 @@ export function WorkflowReader({ model, picture, level }: ReaderProps & { level:
             {catalog.shared.length > 0 && (
                 <section className="wr-part" aria-label="Shared workflows">
                     <h2>Shared workflows</h2>
-                    <div className="wr-prose"><p>These steps are described once and performed by several {level === 'clinical' ? 'procedures' : 'workflows'}.</p></div>
+                    <div className="wr-prose"><p>These steps are described once and performed by several workflows.</p></div>
                     <Contents entries={catalog.shared.map(item => ({ element: item, text: opening(item.doc), note: `Used by ${catalog.composes(item.id).length}`, onOpen: () => go({ workflow: item.id }) }))} picture={picture} />
                 </section>
             )}
@@ -269,9 +357,9 @@ export function WorkflowReader({ model, picture, level }: ReaderProps & { level:
     );
 }
 
-function UseCaseChapter({ catalog, group, picture, select, workflowLink, caseLink }: {
-    catalog: WorkCatalog; group: MemoElement; picture: ReaderProps['picture']; select: (id: string) => void;
-    workflowLink: (item: MemoElement) => ReactNode; caseLink: (item: MemoElement) => ReactNode;
+function UseCaseChapter({ model, catalog, group, picture, select, workflowLink, subjectLink, caseLink }: {
+    model: MemoModelDTO; catalog: WorkCatalog; group: MemoElement; picture: ReaderProps['picture']; select: (id: string) => void;
+    workflowLink: (item: MemoElement) => ReactNode; subjectLink: (item: MemoElement) => ReactNode; caseLink: (item: MemoElement) => ReactNode;
 }) {
     const clinical = catalog.level === 'clinical';
     const included = catalog.children(group.id);
@@ -279,6 +367,10 @@ function UseCaseChapter({ catalog, group, picture, select, workflowLink, caseLin
     const workflows = [...new Map(all.flatMap(item => catalog.realizedBy(item.id)).map(item => [item.id, item])).values()];
     const capabilities = [...new Map([...all, ...catalog.roots.filter(root => catalog.children(root.id).includes(group))]
         .flatMap(item => catalog.capabilitiesFor(item.id)).map(item => [item.id, item])).values()];
+    // What has the workflow, such as a procedure, is named in its place.
+    const subjectOf = (item: MemoElement) => catalog.subjects.subjectsOf(item.id)[0];
+    const carrier = (item: MemoElement) => { const subject = subjectOf(item); return subject ? subjectLink(subject) : workflowLink(item); };
+    const subjectKinds = [...new Set(workflows.map(item => subjectOf(item)?.kind))];
     const covered = (id: string) => workflows.length > 1 || included.length > 1 ? catalog.uses(id).filter(item => all.includes(item)) : [];
     return (
         <Chapter eyebrow={clinical ? 'Clinical use case' : 'Operational use case'} title={group.name} image={picture(group)}
@@ -291,17 +383,17 @@ function UseCaseChapter({ catalog, group, picture, select, workflowLink, caseLin
                             <h3>{item.name}</h3>
                             <Description element={item} />
                             {inside.length > 0 ? <p className="wr-refs">Includes {listed(inside.map(caseLink))}.</p>
-                                : by.length ? <p className="wr-refs">Carried out by {listed(by.map(workflowLink))}.</p>
+                                : by.length ? <p className="wr-refs">Carried out by {listed(by.map(carrier))}.</p>
                                     : <p className="wr-gap">No workflow carries out this use case yet.</p>}
                         </section>
                     );
                 }) },
-                { title: clinical ? 'Procedures' : 'Workflows', body: workflows.length ? workflows.map(item => (
+                { title: subjectKinds.length === 1 && subjectKinds[0] ? plural(kindLabel(model, subjectKinds[0])) : 'Workflows', body: workflows.length ? workflows.map(item => (
                     <section key={item.id} className="wr-sub" aria-label={item.name}>
-                        <h3>{workflowLink(item)}</h3>
-                        <Prose text={item.doc} />
+                        <h3>{carrier(item)}</h3>
+                        <Prose text={(subjectOf(item) ?? item).doc} />
                         {covered(item.id).length > 0 && <p className="wr-refs">{covered(item.id).length === 1 ? 'Use case' : 'Use cases'}: {listed(covered(item.id).map(useCase => useCase.name))}.</p>}
-                        <Composition catalog={catalog} workflow={item} workflowLink={workflowLink} select={select} />
+                        <Composition catalog={catalog} workflow={item} workflowLink={workflowLink} />
                     </section>
                 )) : <p className="wr-gap">No workflow carries out this use case yet.</p> },
                 capabilities.length > 0 && { title: 'Capabilities', body: (
@@ -312,56 +404,127 @@ function UseCaseChapter({ catalog, group, picture, select, workflowLink, caseLin
     );
 }
 
-/** What a workflow is composed of: the shared steps it performs, and what it chooses. */
-function Composition({ catalog, workflow, workflowLink, select }: { catalog: WorkCatalog; workflow: MemoElement; workflowLink: (item: MemoElement) => ReactNode; select: (id: string) => void }) {
+/** The shared steps a workflow performs in place of steps of its own. */
+function Composition({ catalog, workflow, workflowLink }: { catalog: WorkCatalog; workflow: MemoElement; workflowLink: (item: MemoElement) => ReactNode }) {
     const bases = catalog.composedFrom(workflow.id);
-    const choices = catalog.choices(workflow.id);
-    return (
-        <>
-            {bases.length > 0 && <p className="wr-refs">Performs the shared steps of {listed(bases.map(workflowLink))}.</p>}
-            {choices.map(group => (
-                <p key={group.label} className="wr-refs">{group.label}: {listed(group.items.map(item => <button type="button" key={item.id} className="wr-link" title={item.doc} onClick={() => select(item.id)}>{item.name}</button>))}.</p>
+    return bases.length > 0 && <p className="wr-refs">Performs shared steps of {listed(bases.map(workflowLink))}.</p>;
+}
+
+const plural = (label: string) => label.endsWith('s') ? label : `${label}s`;
+
+/** On a page of one subject, what belongs to another that shares the step is left out. */
+const hiddenFor = (catalog: WorkCatalog, workflowId: string) => {
+    const own = catalog.subjects.subjectsOf(workflowId);
+    return (item: MemoElement) => own.length > 0 && catalog.subjects.subjects.some(subject => subject.id === item.owner && !own.includes(subject));
+};
+
+/** A scenario's steps, each one opening into the steps of the next level. */
+function ScenarioSteps({ model, catalog, workflow, scenario, select, openScenario }: {
+    model: MemoModelDTO; catalog: WorkCatalog; workflow: MemoElement; scenario: MemoElement; select: (id: string) => void; openScenario: () => void;
+}) {
+    const path = catalog.path(scenario.id);
+    const openings = useOpenings(model, catalog);
+    if (!path.steps.length) return <p className="wr-gap">No steps yet.</p>;
+    return <>
+        <Steps model={model} steps={path.steps} ordered={path.ordered} onSelect={select} isOwn={step => step.id.startsWith(workflow.id + '::')} hides={hiddenFor(catalog, workflow.id)}
+            opensInto={openings && (item => openings(item.step.id, workflow.id))} />
+        <button type="button" className="wr-open" onClick={openScenario}>See it as a diagram or a table of performers</button>
+    </>;
+}
+
+function useOpenings(model: MemoModelDTO, catalog: WorkCatalog) {
+    return useMemo(() => catalog.level === 'clinical' ? stepOpenings(model, catalog, workCatalog(model, 'operational')) : undefined, [model, catalog]);
+}
+
+/** What an element's kind has a place for, one section each, in the order the ontology declares them. */
+function SubjectChapter({ model, catalog, subject, picture, select, workflowLink, caseLink, openScenario }: {
+    model: MemoModelDTO; catalog: WorkCatalog; subject: MemoElement; picture: ReaderProps['picture']; select: (id: string) => void;
+    workflowLink: (item: MemoElement) => ReactNode; caseLink: (item: MemoElement) => ReactNode; openScenario: (workflow: MemoElement, scenario: MemoElement) => void;
+}) {
+    const { features, isWorkflowFeature, workflowsOf } = catalog.subjects;
+    const useCases = workflowsOf(subject).flatMap(item => catalog.uses(item.id));
+    const workflowBody = (feature: Feature) => feature.values.map(workflow => (
+        <div key={workflow.id}>
+            <Composition catalog={catalog} workflow={workflow} workflowLink={workflowLink} />
+            {catalog.scenarios(workflow.id).map((scenario, index, all) => (
+                <section key={scenario.id} className="wr-sub" aria-label={scenario.name}>
+                    {all.length > 1 && <h3>{scenario.name}</h3>}
+                    {index > 0 && <Prose text={scenario.doc || scenario.attributes.pathSummary} />}
+                    <ScenarioSteps {...{ model, catalog, workflow, scenario, select }} openScenario={() => openScenario(workflow, scenario)} />
+                </section>
             ))}
-            {catalog.conflicts(workflow.id).map(([a, b]) => <p role="alert" className="wr-conflict" key={a.id + b.id}>{a.name} and {b.name} cannot be used together.</p>)}
-        </>
+            <p className="wr-refs">Workflow: {workflowLink(workflow)}.</p>
+        </div>
+    ));
+    const all = features(subject);
+    return (
+        <Chapter eyebrow={kindLabel(model, subject.kind)} title={subject.name} image={picture(subject)}
+            opening={<>
+                <Description element={subject} />
+                {useCases.length > 0 && <p className="wr-refs">Carries out {listed(useCases.map(caseLink))}.</p>}
+            </>}
+            sections={[...all.filter(item => !isWorkflowFeature(item)), ...all.filter(isWorkflowFeature)].map(feature => ({
+                title: feature.title,
+                body: !feature.values.length ? <p className="wr-gap">None recorded yet.</p>
+                    : isWorkflowFeature(feature) ? workflowBody(feature) : <Values model={model} items={feature.values} select={select} />,
+            }))}
+            footer={<Details element={subject} onSelect={select} />} />
     );
 }
 
-function WorkflowChapter({ model, catalog, workflow, picture, select, workflowLink, caseLink, openScenario }: {
+/** Elements by name, with what each says and what it leads to. */
+function Values({ model, items, select }: { model: MemoModelDTO; items: MemoElement[]; select: (id: string) => void }) {
+    const traces = new Set((model.registries?.relationships ?? []).filter(item => item.isTrace).map(item => item.name));
+    const button = (item: MemoElement) => <button type="button" key={item.id} className="wr-link" onClick={() => select(item.id)}>{item.name}</button>;
+    const said = (item: MemoElement) => Object.entries(item.attributes).filter(([key, value]) => value && !SELF.has(key) && !HIDDEN.has(key));
+    const leads = (item: MemoElement) => model.relationships.filter(edge => edge.sourceId === item.id && traces.has(edge.type) && model.elements[edge.targetId]);
+    if (items.every(item => !item.doc && !said(item).length && !leads(item).length)) return <p>{listed(items.map(button))}</p>;
+    return <dl className="wr-terms">{items.map(item => (
+        <div key={item.id}><dt>{button(item)}</dt><dd>
+            {item.doc}
+            {said(item).map(([key, value]) => <p key={key}>{attributeLabel(key)}: {value}</p>)}
+            {leads(item).map(edge => <p key={edge.id} className="wr-refs">{ontologyLabel(model.registries, edge.type)}: {button(model.elements[edge.targetId])}</p>)}
+        </dd></div>
+    ))}</dl>;
+}
+const SELF = new Set(['providedId', 'actionType']);
+
+function WorkflowChapter({ model, catalog, workflow, picture, select, workflowLink, subjectLink, caseLink, openScenario }: {
     model: MemoModelDTO; catalog: WorkCatalog; workflow: MemoElement; picture: ReaderProps['picture']; select: (id: string) => void;
-    workflowLink: (item: MemoElement) => ReactNode; caseLink: (item: MemoElement) => ReactNode; openScenario: (item: MemoElement) => void;
+    workflowLink: (item: MemoElement) => ReactNode; subjectLink: (item: MemoElement) => ReactNode; caseLink: (item: MemoElement) => ReactNode; openScenario: (item: MemoElement) => void;
 }) {
     const clinical = catalog.level === 'clinical';
     const scenarios = catalog.scenarios(workflow.id);
     const uses = catalog.uses(workflow.id);
     const composes = catalog.composes(workflow.id);
-    const realized = [...new Map([workflow, ...scenarios.flatMap(item => [item, ...catalog.path(item.id).steps.map(step => step.step)])]
-        .flatMap(item => clinical ? catalog.realization(item.id) : catalog.realizes(item.id)).map(item => [item.id, item])).values()];
+    const subjects = catalog.subjects.subjectsOf(workflow.id);
+    const openings = useOpenings(model, catalog);
     // The link is on a step; what a reader wants to open is the workflow that holds it.
     const other = useMemo(() => workCatalog(model, clinical ? 'operational' : 'clinical'), [model, clinical]);
-    const partners = other.workflows.filter(item => realized.some(found => found.id === item.id || found.id.startsWith(item.id + '::')));
-    const kind = catalog.composedFrom(workflow.id).length || catalog.choices(workflow.id).length ? 'Clinical procedure' : 'Clinical workflow';
+    const steps = scenarios.flatMap(item => catalog.path(item.id).steps.map(step => step.step));
+    const linked = catalog.realizes(workflow.id).filter(item => other.workflows.includes(item));
+    const found = clinical ? steps.flatMap(step => openings?.(step.id, workflow.id).map(item => item.workflow) ?? [])
+        : linked.length ? linked : steps.flatMap(step => catalog.realizes(step.id)).flatMap(step => other.workflowOf(step.id) ?? []);
+    const partners = [...new Map(found.map(item => [item.id, item])).values()];
     return (
-        <Chapter eyebrow={clinical ? kind : 'Operational workflow'} title={workflow.name} image={picture(workflow)}
+        <Chapter eyebrow={clinical ? 'Clinical workflow' : 'Operational workflow'} title={workflow.name} image={picture(workflow)}
             opening={<>
                 <Description element={workflow} />
+                {subjects.length > 0 && <p className="wr-refs">{listed(subjects.map(subjectLink))} ({inSentence(kindLabel(model, subjects[0].kind))}) has this workflow.</p>}
                 {uses.length > 0 && <p className="wr-refs">Carries out {listed(uses.map(caseLink))}.</p>}
-                <Composition catalog={catalog} workflow={workflow} workflowLink={workflowLink} select={select} />
+                <Composition catalog={catalog} workflow={workflow} workflowLink={workflowLink} />
                 {composes.length > 0 && <p className="wr-refs">Its steps are performed by {listed(composes.map(workflowLink))}.</p>}
             </>}
             sections={[
-                ...scenarios.map(item => {
-                    const path = catalog.path(item.id);
-                    return { title: item.name, body: (
-                        <>
-                            <Prose text={item.doc || item.attributes.pathSummary} />
-                            {path.steps.length ? <Steps steps={path.steps} ordered={!path.branching} onSelect={select} /> : <p className="wr-gap">No steps yet.</p>}
-                            {path.steps.length > 0 && <button type="button" className="wr-open" onClick={() => openScenario(item)}>See it as a diagram or a table of performers</button>}
-                        </>
-                    ) };
-                }),
+                ...scenarios.map(item => ({ title: item.name, body: (
+                    <>
+                        <Prose text={item.doc || item.attributes.pathSummary} />
+                        <ScenarioSteps {...{ model, catalog, workflow, select }} scenario={item} openScenario={() => openScenario(item)} />
+                    </>
+                ) })),
                 !scenarios.length && { title: 'Steps', body: <p className="wr-gap">No scenario describes this workflow yet.</p> },
-                { title: clinical ? 'With the system' : 'Clinical work it serves', body: partners.length
+                // Shared steps are done with the system in the workflows that perform them.
+                (partners.length > 0 || !composes.length) && { title: clinical ? 'With the system' : 'Clinical work it serves', body: partners.length
                     ? <p>{listed(partners.map(item => <LevelLink key={item.id} level={other.level} address={{ group: other.uses(item.id)[0]?.id, workflow: item.id }}>{item.name}</LevelLink>))}</p>
                     : <p className="wr-gap">{clinical ? 'No operational workflow says yet how this is done with the system.' : 'This workflow is not linked to clinical work yet.'}</p> },
                 !clinical && { title: 'What the system does', body: <SystemDuties model={model} workflow={workflow} catalog={catalog} select={select} /> },
@@ -384,23 +547,24 @@ function SystemDuties({ model, workflow, catalog, select }: { model: MemoModelDT
     const names = [...new Set(steps.flatMap(item => item.systems.map(system => system.name)))];
     return (
         <>
-            <p>{names.length ? names.join(' and ') : 'The system'} performs {steps.length} of these steps. Each one needs a function.</p>
-            <Duties steps={steps} select={select} />
+            <p>{names.length ? listed(names) : 'The system'} {names.length > 1 ? 'perform' : 'performs'} {steps.length} of these steps. Each one needs a function.</p>
+            <Duties model={model} steps={steps} select={select} />
             <p><LevelLink level="functional" address={{ group: useCase?.id }}>See the functions behind these steps</LevelLink></p>
         </>
     );
 }
 
-function Duties({ steps, select }: { steps: ReturnType<typeof systemWork>['useCases'][number]['steps']; select: (id: string) => void }) {
-    return <Steps ordered steps={steps.map(item => ({ ...item, actors: item.systems }))} onSelect={select}
-        noteOf={item => item.functions?.length
-            ? <small>{item.functions.length === 1 ? 'Function' : 'Functions'}: {listed(item.functions.map(fn => <button type="button" key={fn.id} className="wr-link" onClick={() => select(fn.id)}>{fn.name}</button>))}</small>
+function Duties({ model, steps, select }: { model: MemoModelDTO; steps: ReturnType<typeof systemWork>['useCases'][number]['steps']; select: (id: string) => void }) {
+    return <Steps model={model} ordered steps={steps.map(item => ({ ...item, actors: item.systems }))} onSelect={select}
+        noteOf={({ functions = [], flows = [] }) => functions.length + flows.length
+            ? <small>{answeredBy(functions, flows)}: {listed(linkedFunctions(functions, flows, select))}</small>
             : <small className="wr-gap">No function answers this step yet.</small>} />;
 }
 
 // ─── Functional: the steps the system performs, their functions, the parts ───
 
 export function FunctionReader({ model, picture }: ReaderProps) {
+    const links = useMemo(() => stepLinks(model), [model]);
     const work = useMemo(() => systemWork(model), [model]);
     const tree = useMemo(() => functionParts(model), [model]);
     const { go, select, ...at } = useReaderNav();
@@ -418,7 +582,7 @@ export function FunctionReader({ model, picture }: ReaderProps) {
                 <Crumbs items={[home, ...(chapter ? [{ label: chapter.useCase.name, onOpen: () => go({ group: chapter.useCase.id }) }] : []), { label: flow.name }]} />
                 <header><span className="wr-eyebrow">Functional flow</span><h1>{flow.name}</h1></header>
                 <FlowExplorer key={flow.id} model={model} flowId={flow.id} diagramType="ffd" title={flow.name} summary={flow.doc}
-                    steps={path.steps.map(item => ({ element: item.step, actors: item.actors, children: item.children, image: picture(item.step) }))}
+                    steps={path.steps.map(item => ({ element: item.step, actors: item.actors, children: item.children, image: picture(item.step), facts: <StepFacts model={model} stepId={item.step.id} links={links} /> }))}
                     ordered={path.ordered} branching={path.branching} diagrams={path.diagrams}
                     traceabilityNote="Each step performs a function and is allocated to a part of the system."
                     onSelectElement={select} />
@@ -431,8 +595,8 @@ export function FunctionReader({ model, picture }: ReaderProps) {
             id: fn.id, label: fn.name,
             children: seen.has(fn.id) ? [] : tree.parts(fn.id).map(part => branch(part, new Set([...seen, fn.id]))),
         });
-        const system = systems.map(item => item.name).join(' and ') || 'The system';
-        const missing = steps.filter(item => !item.functions.length).length;
+        const system = listed(systems.map(item => item.name)).join('') || 'The system';
+        const missing = steps.filter(item => !item.functions.length && !item.flows.length).length;
         // A function that is already a part of another one listed is drawn there.
         const inside = (fn: MemoElement) => { const seen = new Set<string>(); for (let up = tree.parent(fn.id); up && !seen.has(up.id); up = tree.parent(up.id)) { if (functions.some(item => item.id === up!.id)) return true; seen.add(up.id); } return false; };
         return (
@@ -440,12 +604,12 @@ export function FunctionReader({ model, picture }: ReaderProps) {
                 <Crumbs items={[home, { label: useCase.name }]} />
                 <Chapter eyebrow="Functional analysis" title={useCase.name} image={picture(useCase)}
                     opening={<>
-                        <p className="wr-lead">{system} performs {count(steps.length, 'step')} of this use case. {missing ? `${count(missing, 'step')} ${missing === 1 ? 'has' : 'have'} no function yet.` : 'Each step has a function.'}</p>
+                        <p className="wr-lead">{system} {systems.length > 1 ? 'perform' : 'performs'} {count(steps.length, 'step')} of this use case. {missing ? `${count(missing, 'step')} ${missing === 1 ? 'has' : 'have'} no function yet.` : 'Each step has a function.'}</p>
                         <Prose text={useCase.doc} />
                         <p className="wr-refs">From the operational use case <LevelLink level="operational" address={{ group: useCase.id }}>{useCase.name}</LevelLink>.</p>
                     </>}
                     sections={[
-                        { title: 'Steps the system performs', body: steps.length ? <><p>These steps are the first level of functions: what the system must do, before anyone decides how.</p><Duties steps={steps} select={select} /></> : <p className="wr-gap">The system performs no step of this use case yet.</p> },
+                        { title: 'Steps the system performs', body: steps.length ? <><p>These steps are the first level of functions: what the system must do, before anyone decides how.</p><Duties model={model} steps={steps} select={select} /></> : <p className="wr-gap">The system performs no step of this use case yet.</p> },
                         flows.length > 0 && { title: 'How the functions work together', body: flowEntries(flows, useCase.id) },
                         functions.length > 0 && { title: 'The functions broken down', body: <DecompositionTree rootLabel={system} onSelect={select} branches={functions.filter(fn => !inside(fn)).map(fn => branch(fn))} /> },
                     ]}
@@ -521,7 +685,7 @@ export function WorkReaderPage({ level }: { level: WorkLevel }) {
         navigate(`/explore?node=${encodeURIComponent(nodeId)}`);
     }
     const system = useMemo(() => { const roots = model ? exploreRoots(model) : []; return roots.find(root => root.bucket === 'sos') ?? roots[0]; }, [model]);
-    const top = !['group', 'workflow', 'scenario'].some(name => params.get(name));
+    const top = !['subject', 'group', 'workflow', 'scenario'].some(name => params.get(name));
 
     return (
         <>

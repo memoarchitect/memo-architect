@@ -87,7 +87,7 @@ describe('the Next step panel', () => {
         expect(host.querySelectorAll('h2')).toHaveLength(1);
     });
 
-    it('asks who takes part in an operational goal and writes the actor it is given', async () => {
+    it('asks who takes part in an operational use case and writes the actor it is given', async () => {
         useModelStore.setState({ model: model([bolus], [servesPain]) });
         render();
         expect(host.querySelector('[data-testid="next-step-progress"]')?.textContent).toContain('Operational flows · step 3 of 8');

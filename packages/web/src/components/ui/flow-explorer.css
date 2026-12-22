@@ -23,7 +23,7 @@
 .fe-step-head strong { font-size: 13.5px; line-height: 1.3; font-weight: 650; }
 .fe-step-num { flex-shrink: 0; background: #14a39a; color: #ffffff; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; }
 .fe-step img { width: 100%; height: 96px; object-fit: cover; display: block; }
-.fe-step-goal { margin: 0; padding: 9px 11px 4px; font-size: 12.5px; color: #475569; line-height: 1.38; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fe-step-purpose { margin: 0; padding: 9px 11px 4px; font-size: 12.5px; color: #475569; line-height: 1.38; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .fe-step-actors { margin-top: auto; padding: 8px 11px 10px; font-size: 12px; color: #0f766e; font-weight: 600; }
 .fe-branch-note { margin-top: 12px; padding: 9px 14px; border-radius: 9px; background: #fef9ec; border: 1px solid #f3d796; color: #7c520a; font-size: 13.5px; font-weight: 550; }
 

@@ -7,7 +7,7 @@
 //
 //   1 Context              who uses the system, where, and what it is intended for
 //   2 Clinical flows       the care team or setting, its clinical use cases, their workflows, paths, steps, performers
-//   3 Operational flows    the same with the system, each goal realizing a clinical one
+//   3 Operational flows    the same with the system, each use case realizing a clinical one
 //   4 Functional           the parent function, the function each system step calls, the functional flows
 //   5 Logical              the components, and every function allocated to one
 //   6 Software, hardware   what realizes each component, requirements, satisfaction, software class
@@ -394,7 +394,7 @@ function functionalPrompts(model: MemoModelDTO, workspace: string): NextStepProm
     }
     if (!present(model, ['FunctionalFlow'], workspace).length) prompts.push(ask({
         check: 'functional-flow', layer: 'functional', subjectId: workspace, order: 30, answer: 'open', action: { operation: 'open-layer', row: 'layerFunctional' },
-        question: `Chain the functions of ${system} end to end: draw its first functional flow.`, why: 'A functional flow is the path one goal takes through the functions.',
+        question: `Chain the functions of ${system} end to end: draw its first functional flow.`, why: 'A functional flow is the path one use case takes through the functions.',
     }));
     return prompts;
 }

@@ -46,7 +46,7 @@ const ELEMENT_TABS = [
 type ElementTab = typeof ELEMENT_TABS[number]['id'];
 
 // ─── Scenario kinds ───────────────────────────────────────────────────────────
-// A use case states a goal in prose; its ordered steps belong to a workflow, so it is described, not drawn as a flow.
+// A use case says in prose what someone wants to achieve; its ordered steps belong to a workflow, so it is described, not drawn as a flow.
 const SCENARIO_KINDS = new Set(['Scenario', 'UserActivity']);
 
 interface ScenarioStep { index: number; text: string; }
