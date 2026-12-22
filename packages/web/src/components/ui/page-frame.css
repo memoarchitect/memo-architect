@@ -1,0 +1,30 @@
+/* PageFrame.tsx: the Home's page, title and sections, for every other page. */
+
+.pf-page { display: block; }
+.pf-content { width: min(90%, 1180px); margin: 0 auto; padding: 32px 0 64px; box-sizing: border-box; }
+.pf-content--wide { width: min(94%, 1600px); }
+.pf-hero { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 5%; align-items: center; margin-bottom: 18px; }
+.pf-hero--plain { grid-template-columns: minmax(0, 1fr); }
+.pf-page .pf-hero h1 { font-size: clamp(32px, 3.2vw, 52px); }
+.pf-hero p { font-size: 18px; line-height: 1.5; max-width: 60ch; margin: 12px 0 0; color: var(--color-text-secondary); }
+.pf-hero-art { display: block; border-radius: 18px; background-image: linear-gradient(135deg, transparent, rgba(255, 255, 255, 0.85) 85%); }
+.pf-hero-art svg { display: block; width: 100%; max-height: 160px; }
+
+.pf-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 24px; }
+.pf-tools > .ui-search { flex: 0 1 360px; }
+
+.pf-section { margin: 0 0 34px; }
+.pf-section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.pf-page .pf-section-head h2 { margin: 0; font-size: 22px; }
+.pf-note { font-size: 14px; color: var(--color-text-muted); }
+.pf-section-action { margin-left: auto; }
+
+.pf-empty { padding: 28px; border: 1px dashed var(--color-border); border-radius: 16px; max-width: 640px; }
+.pf-empty strong { display: block; font-size: 17px; }
+.pf-empty p { margin: 8px 0 16px; font-size: 15px; line-height: 1.5; color: var(--color-text-muted); }
+
+@media (max-width: 860px) {
+    .pf-hero { grid-template-columns: minmax(0, 1fr); }
+    .pf-hero-art { display: none; }
+    .pf-hero p { font-size: 16px; }
+}

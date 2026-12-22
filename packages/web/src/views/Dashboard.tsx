@@ -28,6 +28,7 @@ import { Sparkline } from '../components/ui/Sparkline';
 import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
 import * as elementColors from '../lib/element-colors';
 import { ExploreLandingPage } from './ExploreLandingPage';
+import { STAT_COLOR, statTone, type StatTone } from '../styles/tokens';
 
 // ─── Dashboard — Home View (#36 + #131) ────────────────────────────────────
 //
@@ -137,9 +138,8 @@ function computeDashboardStats(
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-type StatTone = 'good' | 'warn' | 'bad';
 
-const TONE_COLOR: Record<StatTone, string> = { good: '#2DD4A8', warn: '#F5B041', bad: '#FF6B6B' };
+const TONE_COLOR = STAT_COLOR;
 
 /** How a number moved since the last merge to the main line: the change, and whether that is good. */
 interface StatChange {
@@ -277,7 +277,7 @@ function StatRow() {
     const since = trend.since ? `${trend.since.subject} (${new Date(trend.since.date).toLocaleDateString()})` : '';
     const changeOf = (key: keyof HealthNumbers, extra: Partial<StatChange> = {}): StatChange | undefined =>
         trend.change && history ? { by: trend.change[key], branch: history.branch, since, ...extra } : undefined;
-    const percentTone: StatTone = now.completeness >= 70 ? 'good' : now.completeness >= 40 ? 'warn' : 'bad';
+    const percentTone = statTone(now.completeness);
     return (
         <div className="hd-stats">
             <StatCard label="Elements" value={now.elements.toLocaleString()} color="#3B7DD8"

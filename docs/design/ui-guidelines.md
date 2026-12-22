@@ -37,6 +37,8 @@ defect even when each one looks fine on its own.
 | Choices that slide in over the page (Arrange Home) | `Sheet`, `SheetList`, `SheetRow` and `Switch` in `components/ui/Sheet.tsx` | a modal dialog or a dropdown of checkboxes |
 | A dashboard number, list or card | the `.hd-*` classes in `views/home-dashboard.css` | inline colours and borders; dark blocks in the page body |
 | A sidebar icon | `SidebarIcon` (`components/sidebar-icons.tsx`) | an emoji or inline SVG |
+| A page that is not the Home, a canvas or a book: its title, a sentence on what it is for, a light picture, its tools, its sections and its empty state | `PageFrame`, `PageSection` and `PageEmpty` in `components/ui/PageFrame.tsx` | a page's own header, background or width |
+| A share's colour (good, warn, bad) | `STAT_COLOR` and `statTone` in `styles/tokens.ts` | thresholds and colours per page |
 
 If what you need is not in the table, look for it (`grep` the component folder and the CSS) before
 writing it. If it truly does not exist and will be used twice, build it as a component under

@@ -1,0 +1,10 @@
+/* Design Review (ReviewDashboard.tsx): its coverage cards and two columns, on PageFrame and Home's .hd-stat cards. */
+
+.rv-covers { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.rv-cover { cursor: pointer; }
+.rv-cover:hover { background: var(--color-surface-alt); }
+.rv-cover-body { order: 2; display: flex; align-items: center; gap: 14px; }
+.rv-cover-count { font-size: 15px; font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.rv-cover-none { order: 2; font-size: 14px; color: var(--color-text-muted); }
+.rv-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(320px, 40%), 1fr)); gap: 0 32px; }
+.rv-numbers { grid-template-columns: repeat(auto-fill, minmax(max(150px, 22%), 1fr)); }
