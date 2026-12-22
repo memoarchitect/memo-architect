@@ -48,17 +48,17 @@ describe('clinicalProcedures', () => {
             el('step2', 'OperativeAction', 'Deliver therapy', { owner: 'sc1' }),
             el('clinician', 'User', 'Lead clinician'),
         ], [
-            { id: 'r1', type: 'includesStep', sourceId: 'fam', targetId: 'grpA' },
-            { id: 'r2', type: 'includesStep', sourceId: 'fam', targetId: 'grpB' },
-            { id: 'r3', type: 'realizesUseCase', sourceId: 'wfMain', targetId: 'grpA' },
-            { id: 'r4', type: 'realizesUseCase', sourceId: 'wfMain', targetId: 'grpB' },
-            { id: 'r5', type: 'enablesUseCase', sourceId: 'capSafe', targetId: 'fam' },
-            { id: 'r6', type: 'usesProcedureOption', sourceId: 'wfMain', targetId: 'optStrat' },
-            { id: 'r7', type: 'usesProcedureOption', sourceId: 'wfMain', targetId: 'optModA' },
-            { id: 'r8', type: 'usesProcedureOption', sourceId: 'wfMain', targetId: 'optModB' },
-            { id: 'r9', type: 'excludesProcedureOption', sourceId: 'optModA', targetId: 'optModB' },
-            { id: 'r10', type: 'succession', sourceId: 'step1', targetId: 'step2' },
-            { id: 'r11', type: 'allocatedTo', sourceId: 'step1', targetId: 'clinician' },
+            { id: 'r1', type: 'includesStep', sourceId: 'fam', targetId: 'grpA', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r2', type: 'includesStep', sourceId: 'fam', targetId: 'grpB', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r3', type: 'realizesUseCase', sourceId: 'wfMain', targetId: 'grpA', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r4', type: 'realizesUseCase', sourceId: 'wfMain', targetId: 'grpB', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r5', type: 'enablesUseCase', sourceId: 'capSafe', targetId: 'fam', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r6', type: 'usesProcedureOption', sourceId: 'wfMain', targetId: 'optStrat', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r7', type: 'usesProcedureOption', sourceId: 'wfMain', targetId: 'optModA', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r8', type: 'usesProcedureOption', sourceId: 'wfMain', targetId: 'optModB', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r9', type: 'excludesProcedureOption', sourceId: 'optModA', targetId: 'optModB', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r10', type: 'succession', sourceId: 'step1', targetId: 'step2', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r11', type: 'allocatedTo', sourceId: 'step1', targetId: 'clinician', sourceEnd: '', targetEnd: '', file: '' },
         ]);
 
         const catalog = clinicalProcedures(model);

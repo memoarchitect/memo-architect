@@ -104,7 +104,6 @@ export function clinicalProcedures(model: MemoModelDTO) {
             for (const s of path(sid).steps) stepIds.add(s.step.id);
         }
         return (model.diagrams ?? []).filter(d => {
-            if (d.subjectElementId === workflowId) return true;
             if (d.elementIds?.some(key => key === workflowId || scenarioIds.has(key) || stepIds.has(key))) return true;
             return false;
         });

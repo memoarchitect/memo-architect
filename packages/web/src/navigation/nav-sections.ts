@@ -32,6 +32,7 @@ export const NAV_SECTIONS: readonly { id: NavSectionId; label: string; icon: str
 export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     dashboard: 'guide',
     explore: 'guide',
+    clinical: 'guide',
     dashboards: 'guide',
     'custom-dashboard': 'guide',
     guide: 'guide',

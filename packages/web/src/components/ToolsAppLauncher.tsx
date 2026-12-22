@@ -50,7 +50,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         },
         {
             id: 'explore-home',
-            label: 'System Explorer',
+            label: 'Systems',
             path: '/explore',
             color: '#0D9488',
             icon: (
@@ -164,6 +164,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     ];
 
     const operational = layers?.find(layer => layer.workbench === 'operational')?.name ?? 'layerOperational';
+    const functional = layers?.find(layer => layer.workbench === 'functional')?.name ?? 'layerFunctional';
     const safety = layers?.find(layer => layer.standardReference === 'ISO 14971')?.name ?? 'disciplineSafetyRisk';
     const modelingTool = (id: string, label: string, caption: string, glyph: string, color: string, view: ActiveView) => {
         const path = viewToPath(view)!;
@@ -172,7 +173,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     };
     const guided = isFeatureEnabled('guide');
     const useCases = guided ? (['operational', 'clinical'] as const).map(work => modelingTool(
-        work, work === 'clinical' ? 'Clinical Use Cases' : 'Operational Use Cases',
+        work, work === 'clinical' ? 'Clinical' : 'Operational',
         work === 'clinical' ? 'Clinical workflows and scenarios' : 'System workflows and scenarios',
         work === 'clinical' ? 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' : GLYPHS.viewpoint,
         work === 'clinical' ? COLOR.secondary : COLOR.primary, { type: 'pathway', layer: operational, work },
@@ -466,40 +467,41 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         },
     ];
 
-    const viewExplorer: AppTile = {
-        id: 'view-explorer',
-        label: 'View Explorer',
-        path: '/viewpoints?browser=views',
-        color: '#0369A1',
-        icon: <Glyph path={GLYPHS.view} />,
-        onLaunch: () => {
-            const store = useModelStore.getState();
-            if (store.sidebarCollapsed) store.toggleSidebar();
-            useBrowserMode.setState({ books: true });
-            setActiveMode('diagram');
-            setExplorerTab('views');
-            setActiveView({ type: 'welcome' });
-            navigate('/viewpoints');
-        },
-    };
-
-    const clinicalExplorer: AppTile = {
+    const clinicalSpace: AppTile = {
         id: 'clinical-explorer',
-        label: 'Clinical Explorer',
+        label: 'Clinical',
         path: '/clinical',
         color: '#0D9488',
         icon: <Glyph path="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />,
         onLaunch: () => openView({ type: 'clinical' }, 'diagram', '/clinical'),
     };
 
+    const functionsTile: AppTile = {
+        id: 'functions',
+        label: 'Functions',
+        path: guided ? `/method/${functional}` : '/explore?section=behavior&tab=functions',
+        color: '#0F766E',
+        icon: (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="9" y="3" width="6" height="5" rx="1" />
+                <rect x="2" y="16" width="6" height="5" rx="1" />
+                <rect x="16" y="16" width="6" height="5" rx="1" />
+                <path d="M12 8v4M5 16v-4h14v4" />
+            </svg>
+        ),
+        onLaunch: () => guided
+            ? openView({ type: 'pathway', layer: functional }, 'diagram', `/method/${functional}`)
+            : openView({ type: 'explore' }, 'diagram', '/explore?section=behavior&tab=functions'),
+    };
+
     const byId = (list: AppTile[], ids: string[]) => ids.map(id => list.find(a => a.id === id)).filter((a): a is AppTile => !!a);
-    const allTiles: AppTile[] = [clinicalExplorer, viewExplorer, ...explorationApps, ...architectureApps, ...assuranceApps, ...workspaceApps];
+    const allTiles: AppTile[] = [clinicalSpace, functionsTile, ...explorationApps, ...architectureApps, ...assuranceApps, ...workspaceApps];
 
     const groups: { title: string; apps: AppTile[] }[] = [
-        { title: 'Explore', apps: byId(allTiles, ['home', 'viewpoints', 'model-tree', 'view-explorer', 'method']) },
-        { title: 'Clinical', apps: byId(allTiles, ['clinical-explorer', 'clinical']) },
-        { title: 'Operational', apps: byId(allTiles, ['operational', 'use-cases']) },
-        { title: 'System & architecture', apps: byId(allTiles, ['explore-home', 'interfaces']) },
+        { title: 'Explore', apps: byId(allTiles, ['home', 'viewpoints', 'model-tree', 'method']) },
+        { title: 'Clinical', apps: byId(allTiles, ['clinical-explorer']) },
+        { title: 'Operational', apps: byId(allTiles, ['operational']) },
+        { title: 'System & architecture', apps: byId(allTiles, ['explore-home', 'functions', 'interfaces']) },
         { title: 'Software', apps: byId(allTiles, ['soup', 'cybersecurity', 'ui-screens']) },
         { title: 'Assurance & quality', apps: byId(allTiles, ['traceability', 'risk-analysis', 'dhf', 'releases', 'review']) },
         { title: 'Tools & workspace', apps: byId(allTiles, ['dsm', 'variability', 'rules', 'suspect', 'ai', 'analysis', 'projects', 'diff', 'statistics', 'launcher', 'import', 'ontology', 'settings']) },

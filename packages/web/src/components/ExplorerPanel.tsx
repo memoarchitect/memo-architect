@@ -2629,6 +2629,10 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
     const tablesRow = showTablesRow && (
         <div className="mb-1 pb-1" style={{ borderBottom: `1px solid ${COLOR.borderLight}` }}>
             <ExplorerTreeRow
+                id="view-explorer-tables"
+                depth={0}
+                hasChildren={false}
+                expanded={false}
                 label="Tables"
                 icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M9 3v18" /></svg>}
                 selected={activeView.type === 'tabular'}

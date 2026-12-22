@@ -387,6 +387,7 @@ export function App() {
             && activeView.type !== 'ai-pending'
             && activeView.type !== 'analysis'
             && activeView.type !== 'ui-screens'
+            && activeView.type !== 'dhf-dashboard'
             && activeView.type !== 'dhf-document';
 
     useEffect(() => {

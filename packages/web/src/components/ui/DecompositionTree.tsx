@@ -9,10 +9,12 @@ export interface DecompositionNode {
 }
 
 export interface DecompositionTreeProps {
+    parent?: { id: string; label: string } | null;
     rootLabel: string;
     rootMeta?: string;
     branches: DecompositionNode[];
     onSelect?: (id: string) => void;
+    addAction?: { label: string; onClick: () => void } | null;
 }
 
 const CONTROL_KINDS = new Set([
@@ -25,7 +27,7 @@ function directChildrenOf(model: MemoModelDTO, parentId: string): MemoElement[] 
     const seen = new Map<string, MemoElement>();
 
     // 1. Use case includes (`include use case`)
-    if (parent.construct === 'useCase' || parent.kind.includes('UseCase')) {
+    if (parent.construct === 'use case' || parent.kind.includes('UseCase')) {
         for (const rel of model.relationships) {
             if (rel.type === 'includesStep' && rel.sourceId === parentId) {
                 const target = model.elements[rel.targetId];
@@ -96,50 +98,76 @@ export function buildElementDecomposition(model: MemoModelDTO | null, elementId:
  * Reusable org-chart decomposition tree (root → horizontal branches → stacked child cards).
  * Scales across Systems, Functions, Clinical procedures, Scenarios, and Element profiles.
  */
-export function DecompositionTree({ rootLabel, rootMeta, branches, onSelect }: DecompositionTreeProps) {
-    if (branches.length === 0) return null;
+export function DecompositionTree({ parent, rootLabel, rootMeta, branches, onSelect, addAction }: DecompositionTreeProps) {
+    if (!parent && branches.length === 0 && !addAction) return null;
 
     return (
         <div className="dt-wrap" role="tree" aria-label={`${rootLabel} decomposition`}>
-            <div className="dt-root">
-                <strong>{rootLabel}</strong>
-                {rootMeta && <small>{rootMeta}</small>}
-            </div>
-            <div className="dt-stem" aria-hidden="true" />
-            <div className="dt-branches">
-                {branches.map(branch => (
-                    <div key={branch.id} className="dt-branch" role="treeitem" aria-expanded={!!branch.children?.length}>
+            <div className="dt-canvas">
+                {parent && (
+                    <>
                         <button
                             type="button"
-                            className="dt-card dt-card--top"
-                            onClick={() => onSelect?.(branch.id)}
+                            className="dt-parent"
+                            onClick={() => onSelect?.(parent.id)}
                             disabled={!onSelect}
                         >
-                            <strong>{branch.label}</strong>
-                            {branch.meta && branch.meta.length > 0 && (
-                                <span className="dt-meta">{branch.meta.join(' · ')}</span>
-                            )}
+                            {parent.label}
                         </button>
-                        {branch.children && branch.children.length > 0 && (
-                            <div className="dt-children" role="group">
-                                {branch.children.map(child => (
+                        <div className="dt-stem" aria-hidden="true" />
+                    </>
+                )}
+                <div className="dt-root">
+                    <strong>{rootLabel}</strong>
+                    {rootMeta && <small>{rootMeta}</small>}
+                </div>
+                {(branches.length > 0 || addAction) && (
+                    <>
+                        <div className="dt-stem" aria-hidden="true" />
+                        <div className="dt-branches">
+                            {branches.map(branch => (
+                                <div key={branch.id} className="dt-branch" role="treeitem" aria-expanded={!!branch.children?.length}>
                                     <button
                                         type="button"
-                                        key={child.id}
-                                        className="dt-card"
-                                        onClick={() => onSelect?.(child.id)}
+                                        className="dt-card dt-card--top"
+                                        onClick={() => onSelect?.(branch.id)}
                                         disabled={!onSelect}
                                     >
-                                        <span>{child.label}</span>
-                                        {child.meta && child.meta.length > 0 && (
-                                            <span className="dt-meta">{child.meta.join(' · ')}</span>
+                                        <strong>{branch.label}</strong>
+                                        {branch.meta && branch.meta.length > 0 && (
+                                            <span className="dt-meta">{branch.meta.join(' · ')}</span>
                                         )}
                                     </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                ))}
+                                    {branch.children && branch.children.length > 0 && (
+                                        <div className="dt-children" role="group">
+                                            {branch.children.map(child => (
+                                                <button
+                                                    type="button"
+                                                    key={child.id}
+                                                    className="dt-card"
+                                                    onClick={() => onSelect?.(child.id)}
+                                                    disabled={!onSelect}
+                                                >
+                                                    <span>{child.label}</span>
+                                                    {child.meta && child.meta.length > 0 && (
+                                                        <span className="dt-meta">{child.meta.join(' · ')}</span>
+                                                    )}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                            {addAction && (
+                                <div className="dt-branch dt-branch--add">
+                                    <button type="button" className="dt-add" onClick={addAction.onClick}>
+                                        {addAction.label}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </>
+                )}
             </div>
         </div>
     );

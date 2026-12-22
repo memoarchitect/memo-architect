@@ -141,7 +141,7 @@ export function ClinicalExplorerPage() {
     function openClinicalAuthoring() {
         const artifactId = params.get('scenario') ?? params.get('workflow') ?? params.get('goal') ?? params.get('group') ?? undefined;
         if (artifactId) {
-            setActiveMode('guide');
+            setActiveMode('diagram');
             setActiveView({ type: 'pathway', layer: 'operational', work: 'clinical', artifactId });
             navigate(`/method/operational?work=clinical&artifact=${encodeURIComponent(artifactId)}`);
             return;
@@ -164,8 +164,19 @@ export function ClinicalExplorerPage() {
                                 </button>
                             )}
                             {editClinical && (
-                                <button type="button" className="ch-edit" onClick={editClinical}>
-                                    Model clinical use cases →
+                                <button
+                                    type="button"
+                                    className="ch-edit"
+                                    title="Open Clinical Use Case Explorer"
+                                    onClick={editClinical}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                                >
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <rect x="3" y="3" width="7" height="5" rx="1" />
+                                        <rect x="14" y="16" width="7" height="5" rx="1" />
+                                        <path d="M6.5 8v10.5H14" />
+                                    </svg>
+                                    Clinical Use Case Explorer
                                 </button>
                             )}
                         </div>
@@ -211,7 +222,7 @@ export function ClinicalHome({ model, catalog, pictures }: {
 
     const selectedGroup = groupParam ? groups.find(g => g.id === groupParam) : undefined;
     const leaves = selectedGroup ? catalog.children(selectedGroup.id) : [];
-    const activeGoal = (goalParam && leaves.find(g => g.id === goalParam)) ?? leaves[0] ?? selectedGroup;
+    const activeGoal = (goalParam ? leaves.find(g => g.id === goalParam) : undefined) ?? leaves[0] ?? selectedGroup;
 
     const groupWorkflows = useMemo(() => {
         const list: MemoElement[] = [];
@@ -235,9 +246,10 @@ export function ClinicalHome({ model, catalog, pictures }: {
         return [...new Map(scoped.map(c => [c.id, c])).values()];
     }, [catalog, activeGoal, selectedGroup, root]);
 
-    const picture = (el: MemoElement) => pictures.get(el.attributes.providedId ?? '')
+    const picture = (el: MemoElement): string | undefined => pictures.get(el.attributes.providedId ?? '')
         ?? pictures.get(el.shortId ?? '')
-        ?? resolveElementImageUrl(model ?? null, el.id);
+        ?? resolveElementImageUrl(model ?? null, el.id)
+        ?? undefined;
 
     const nav = (updates: Record<string, string | null>) => {
         const next = new URLSearchParams(params);

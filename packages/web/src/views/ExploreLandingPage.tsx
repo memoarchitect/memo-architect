@@ -176,7 +176,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                                     index={index}
                                     title={item.name}
                                     meta={subCount > 0 ? `${subCount} ${subCount === 1 ? 'indication' : 'indications'}` : undefined}
-                                    image={pic}
+                                    image={pic ?? undefined}
                                     fallback={<SystemArtwork compact variant={index + 2} />}
                                     onOpen={() => openClinical(clinicalPreview.isGroup ? { group: item.id } : { workflow: item.id })}
                                 />
@@ -199,7 +199,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                                     key={item.id}
                                     index={index}
                                     title={item.name}
-                                    image={image}
+                                    image={image ?? undefined}
                                     fallback={<SystemArtwork compact variant={index} />}
                                     onOpen={() => explore(item.targetId)}
                                 />

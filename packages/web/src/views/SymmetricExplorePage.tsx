@@ -1,3 +1,4 @@
+import { clinicalProcedures } from '../lib/clinical-procedures';
 import { bookLink } from '../lib/book-document';
 import { listsBySystem } from '../lib/system-sections';
 import { viewWriteup } from '../lib/viewpoint-book';
@@ -20,11 +21,14 @@ import { viewWriteup } from '../lib/viewpoint-book';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { documentInRelease, type DiagramDTO, type MemoElement, type MemoModelDTO, type ViewpointDTO } from '@engine/browser';
-import { useModelStore } from '../store/model-store';
+import { documentInRelease, functionalStructure, type DiagramDTO, type MemoElement, type MemoModelDTO, type ViewpointDTO } from '@engine/browser';
+import { writeFunctionalWork } from '../lib/functional-authoring';
+import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
+import { isFeatureEnabled } from '../config/feature-flags';
+import { AddRelationshipDialog } from '../components/AddRelationshipDialog';
 import { DecompositionTree, buildElementDecomposition } from '../components/ui/DecompositionTree';
 import { useScopedModel } from '../store/scoped-model';
-import { saveDashboard } from '../store/ws-client';
+import { saveDashboard, sendElementCreate } from '../store/ws-client';
 import { renderDashboardHtml } from '../dhf/document-renderer';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { LiveDiagramEmbed } from '../components/memo-markdown/LiveDiagramEmbed';
@@ -322,6 +326,16 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     }, [resolvedNodeId, activeTab, behPage]);
     const [behView, setBehView] = useState<'cards' | 'table'>('table');
     const [behGroupByPkg, setBehGroupByPkg] = useState(false);
+    const [fnTreeMode, setFnTreeMode] = useState<'tree' | 'diagram'>('tree');
+    const [addingFn, setAddingFn] = useState(false);
+    const [newFnName, setNewFnName] = useState('');
+    const [fnBusy, setFnBusy] = useState(false);
+    const [fnError, setFnError] = useState<string | null>(null);
+    const [addingCapFeat, setAddingCapFeat] = useState<'capability' | 'feature' | null>(null);
+    const [capFeatName, setCapFeatName] = useState('');
+    const [capFeatDoc, setCapFeatDoc] = useState('');
+    const [capFeatBusy, setCapFeatBusy] = useState(false);
+    const [capFeatError, setCapFeatError] = useState<string | null>(null);
     const [expandedFnIds, setExpandedFnIds] = useState<Set<string>>(() => new Set());
     const [docView, setDocView] = useState<'table' | 'cards'>('table');
     const [activeDomain, setActiveDomain] = useState<ExploreSubDomain | null>(null);
@@ -540,45 +554,93 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         return [];
     }, [model, node, sysArch, sosGroupedRaw]);
 
-    // Capabilities & Features strictly contextual to this SoS / System / node
-    const { capabilities, featuresList } = useMemo(() => {
-        if (!model || !node) return { capabilities: [] as MemoElement[], featuresList: [] as MemoElement[] };
+    // Capabilities & Features contextual to this node PLUS rolled up from its children (grouped by child)
+    const { capabilities, featuresList, capabilityGroups, featureGroups } = useMemo(() => {
+        type CapFeatGroup = { groupId: string; groupLabel: string; isOwn: boolean; items: MemoElement[] };
+        if (!model || !node) {
+            return {
+                capabilities: [] as MemoElement[],
+                featuresList: [] as MemoElement[],
+                capabilityGroups: [] as CapFeatGroup[],
+                featureGroups: [] as CapFeatGroup[],
+            };
+        }
         const home = model.workspaceMembership?.home;
-        const matchIds = new Set<string>([node.id]);
-        if (node.definitionId) matchIds.add(node.definitionId);
         const defOf = model.workspaceMembership?.definitionOf ?? {};
-        for (const [usageId, defId] of Object.entries(defOf)) {
-            if (matchIds.has(defId)) matchIds.add(usageId);
-        }
-
-        // Direct relationship neighbors (e.g. ScopedTo, Realizes, Allocates)
-        const neighbors = new Set<string>();
-        for (const rel of model.relationships ?? []) {
-            if (matchIds.has(rel.sourceId)) neighbors.add(rel.targetId);
-            if (matchIds.has(rel.targetId)) neighbors.add(rel.sourceId);
-        }
-
-        const caps: MemoElement[] = [];
-        const feats: MemoElement[] = [];
-        const inScope = (el: MemoElement) => {
-            if (neighbors.has(el.id)) return true;
-            if (node.level === 'sos' || node.level === 'system') {
-                const h = home?.[el.id];
-                if (h && matchIds.has(h)) return true;
-                // Un-homed capabilities/features belong at the SoS level only
-                return node.level === 'sos' && !h;
-            }
-            return false;
-        };
-        for (const el of Object.values(model.elements)) {
-            if (!inScope(el)) continue;
-            const k = el.kind.toLowerCase();
-            if (k.includes('capability')) caps.push(el);
-            else if (k === 'feature' || k.includes('systemfeature') || k.includes('productfeature') || k.endsWith('feature')) feats.push(el);
-        }
         const byName = (a: MemoElement, b: MemoElement) => (a.attributes?.label || a.name).localeCompare(b.attributes?.label || b.name);
-        return { capabilities: caps.sort(byName), featuresList: feats.sort(byName) };
-    }, [model, node]);
+
+        const matchSetFor = (targetId: string, defId?: string) => {
+            const set = new Set<string>([targetId]);
+            if (defId) set.add(defId);
+            const targetDef = defOf[targetId];
+            if (targetDef) set.add(targetDef);
+            for (const [usageId, dId] of Object.entries(defOf)) {
+                if (set.has(dId)) set.add(usageId);
+            }
+            return set;
+        };
+
+        const collectFor = (targetId: string, defId: string | undefined, allowUnhomed: boolean, includeLevel: boolean) => {
+            const matchIds = matchSetFor(targetId, defId);
+            const neighbors = new Set<string>();
+            for (const rel of model.relationships ?? []) {
+                if (matchIds.has(rel.sourceId)) neighbors.add(rel.targetId);
+                if (matchIds.has(rel.targetId)) neighbors.add(rel.sourceId);
+            }
+            const caps: MemoElement[] = [];
+            const feats: MemoElement[] = [];
+            for (const el of Object.values(model.elements)) {
+                let inScope = neighbors.has(el.id);
+                if (!inScope && includeLevel) {
+                    const h = home?.[el.id];
+                    if (h && matchIds.has(h)) inScope = true;
+                    else if (allowUnhomed && !h) inScope = true;
+                }
+                if (!inScope) continue;
+                const k = el.kind.toLowerCase();
+                if (k.includes('capability')) caps.push(el);
+                else if (k === 'feature' || k.includes('systemfeature') || k.includes('productfeature') || k.endsWith('feature')) feats.push(el);
+            }
+            return { caps: caps.sort(byName), feats: feats.sort(byName) };
+        };
+
+        const own = collectFor(node.id, node.definitionId, node.level === 'sos', node.level === 'sos' || node.level === 'system');
+        const seenCaps = new Set(own.caps.map(c => c.id));
+        const seenFeats = new Set(own.feats.map(f => f.id));
+
+        const capGroups: CapFeatGroup[] = [];
+        const featGroups: CapFeatGroup[] = [];
+        if (own.caps.length > 0) capGroups.push({ groupId: node.id, groupLabel: node.name, isOwn: true, items: own.caps });
+        if (own.feats.length > 0) featGroups.push({ groupId: node.id, groupLabel: node.name, isOwn: true, items: own.feats });
+
+        const childItems = node.level === 'sos' && sosGroupedRaw
+            ? sosGroupedRaw.internalGroups.flatMap(g => g.systems)
+            : (directChildren?.items ?? []);
+
+        const allCaps = [...own.caps];
+        const allFeats = [...own.feats];
+
+        for (const child of childItems) {
+            const res = collectFor(child.targetId, defOf[child.targetId], false, true);
+            const childCaps = res.caps.filter(c => !seenCaps.has(c.id));
+            const childFeats = res.feats.filter(f => !seenFeats.has(f.id));
+            if (childCaps.length > 0) {
+                childCaps.forEach(c => { seenCaps.add(c.id); allCaps.push(c); });
+                capGroups.push({ groupId: child.targetId, groupLabel: child.name, isOwn: false, items: childCaps });
+            }
+            if (childFeats.length > 0) {
+                childFeats.forEach(f => { seenFeats.add(f.id); allFeats.push(f); });
+                featGroups.push({ groupId: child.targetId, groupLabel: child.name, isOwn: false, items: childFeats });
+            }
+        }
+
+        return {
+            capabilities: allCaps,
+            featuresList: allFeats,
+            capabilityGroups: capGroups,
+            featureGroups: featGroups,
+        };
+    }, [model, node, sosGroupedRaw, directChildren]);
 
     // Architecture now owns Logical, Hardware, and Software tabs directly; keep Structure strictly hierarchical.
     const exploreByDomains = useMemo(
@@ -963,11 +1025,13 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
             title: 'Risk Analysis',
             items: assurance.riskItems,
             empty: 'No hazards, failure modes, or risk controls are scoped to this level.',
+            action: { label: 'Traceability Matrix ↗', onClick: () => { setActiveView({ type: 'traceability' }); navigate('/traceability'); } },
         },
         'verification': {
             title: 'Verification & Validation',
             items: assurance.verifications,
             empty: 'No test cases, test runs, or verification records are scoped to this level.',
+            action: { label: 'Traceability Matrix ↗', onClick: () => { setActiveView({ type: 'traceability' }); navigate('/traceability'); } },
         },
         'soup': {
             title: 'SOUP',
@@ -1295,8 +1359,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                 <button
                                     type="button"
                                     className={`se-nav-item ${activeTab === 'capabilities' ? 'se-nav-item--active' : ''}`}
-                                    disabled={capabilities.length === 0}
-                                    title={capabilities.length === 0 ? 'No capabilities at this level' : undefined}
+                                    disabled={capabilities.length === 0 && !(connected && !useModelStore.getState().pinned)}
+                                    title={capabilities.length === 0 ? 'Add or view capabilities' : undefined}
                                     onClick={() => { navigateToTab('capabilities'); setDrawerOpen(false); }}
                                 >
                                     <span className="se-nav-label">Capabilities</span>
@@ -1305,8 +1369,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                 <button
                                     type="button"
                                     className={`se-nav-item ${activeTab === 'features' ? 'se-nav-item--active' : ''}`}
-                                    disabled={featuresList.length === 0}
-                                    title={featuresList.length === 0 ? 'No features at this level' : undefined}
+                                    disabled={featuresList.length === 0 && !(connected && !useModelStore.getState().pinned)}
+                                    title={featuresList.length === 0 ? 'Add or view features' : undefined}
                                     onClick={() => { navigateToTab('features'); setDrawerOpen(false); }}
                                 >
                                     <span className="se-nav-label">Features</span>
@@ -1467,12 +1531,60 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                 Explore the {activeDomainObj.label.toLowerCase()} structure realizing {node.name}.
                             </p>
                         )}
-                        {activeTab === 'overview' && libraryLink && <nav className="se-crosslinks" aria-label="Books">
-                            <Link className="se-crosslink" to={libraryLink}
-                                onClick={() => { setActiveMode('diagram'); setActiveView({ type: 'welcome' }); }}>
-                                Browse books →
-                            </Link>
-                        </nav>}
+                        {activeTab === 'overview' && (() => {
+                            const hasClinical = (() => {
+                                const c = clinicalProcedures(model);
+                                return c.families.length > 0 || c.roots.length > 0 || c.workflows.length > 0;
+                            })();
+                            if (!hasClinical && !libraryLink) return null;
+                            return (
+                                <nav className="se-crosslinks" aria-label="Explore spaces">
+                                    {hasClinical && (
+                                        <Link
+                                            className="se-crosslink"
+                                            to="/clinical"
+                                            onClick={() => { setActiveMode('diagram'); setActiveView({ type: 'clinical' }); }}
+                                            title="Explore clinical procedures and workflows"
+                                        >
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+                                            </svg>
+                                            Clinical
+                                        </Link>
+                                    )}
+                                    {libraryLink && (
+                                        <Link
+                                            className="se-crosslink"
+                                            to={libraryLink}
+                                            onClick={() => { setActiveMode('diagram'); setActiveView({ type: 'welcome' }); }}
+                                            title="Browse viewpoint books"
+                                        >
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                                                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                                            </svg>
+                                            Books
+                                        </Link>
+                                    )}
+                                    <button
+                                        type="button"
+                                        className="se-crosslink"
+                                        title="Toggle System Explorer tree"
+                                        onClick={() => {
+                                            useModelStore.getState().setExplorerTab('model');
+                                            useBrowserMode.setState(s => ({ systems: !s.systems }));
+                                        }}
+                                    >
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <rect x="3" y="3" width="7" height="5" rx="1" />
+                                            <rect x="14" y="16" width="7" height="5" rx="1" />
+                                            <path d="M6.5 8v10.5H14" />
+                                        </svg>
+                                        System Explorer
+                                    </button>
+                                </nav>
+                            );
+                        })()}
                         {saving?.elementId === node.id && (
                             <p className="se-muted" style={{ fontSize: 12, marginTop: 6 }} role="status">{saving.message}</p>
                         )}
@@ -1596,8 +1708,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             <button
                                                 type="button"
                                                 className="se-overview-tile"
-                                                disabled={capabilities.length === 0}
-                                                title={capabilities.length === 0 ? 'No capabilities at this level' : undefined}
+                                                disabled={capabilities.length === 0 && !(connected && !useModelStore.getState().pinned)}
+                                                title={capabilities.length === 0 ? 'Open Capabilities to add one' : undefined}
                                                 onClick={() => { navigateToTab('capabilities'); setDrawerOpen(false); }}
                                             >
                                                 <span className="se-overview-tile-icon se-overview-tile-icon--blue" aria-hidden="true">
@@ -1613,8 +1725,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             <button
                                                 type="button"
                                                 className="se-overview-tile"
-                                                disabled={featuresList.length === 0}
-                                                title={featuresList.length === 0 ? 'No features at this level' : undefined}
+                                                disabled={featuresList.length === 0 && !(connected && !useModelStore.getState().pinned)}
+                                                title={featuresList.length === 0 ? 'Open Features to add one' : undefined}
                                                 onClick={() => { navigateToTab('features'); setDrawerOpen(false); }}
                                             >
                                                 <span className="se-overview-tile-icon se-overview-tile-icon--violet" aria-hidden="true">
@@ -1813,11 +1925,62 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             <p className="se-article-p">{article.assumptions}</p>
                                         </section>
                                     )}
+
                                 </article>
                                 <aside className="se-article-aside" aria-label="System illustration">
                                     {visual}
                                 </aside>
                                 </div>
+
+                                {(() => {
+                                    const parentCrumb = breadcrumbs.length > 1 ? breadcrumbs[breadcrumbs.length - 2] : null;
+                                    const isSoS = node.tier === 'sos';
+                                    const childItems = isSoS && sosGrouped
+                                        ? sosGrouped.internalGroups.flatMap(g => g.systems)
+                                        : (directChildren?.items ?? []);
+                                    const branches = childItems.map(item => ({
+                                        id: item.targetId,
+                                        label: item.name,
+                                        children: buildElementDecomposition(model, item.targetId),
+                                    }));
+                                    const guideLayers = useModelStore.getState().guide?.layers ?? [];
+                                    const addTarget = isFeatureEnabled('guide') ? (() => {
+                                        if (node.bucket === 'functional') {
+                                            const layer = guideLayers.find(l => l.workbench === 'functional')?.name ?? 'layerFunctional';
+                                            return { label: '+ Function', layer };
+                                        }
+                                        if (node.bucket === 'hardware') {
+                                            const layer = guideLayers.find(l => l.workbench === 'hardware' || l.name.toLowerCase().includes('hardware'))?.name ?? 'layerHardware';
+                                            return { label: '+ Hardware', layer };
+                                        }
+                                        if (node.bucket === 'software-module' || node.bucket === 'software-runtime') {
+                                            const layer = guideLayers.find(l => l.workbench === 'software' || l.name.toLowerCase().includes('software'))?.name ?? 'layerSoftware';
+                                            return { label: '+ Software', layer };
+                                        }
+                                        const layer = guideLayers.find(l => l.workbench === 'logical' || l.name.toLowerCase().includes('logical'))?.name ?? 'layerLogical';
+                                        return { label: isSoS ? '+ System' : '+ Component', layer };
+                                    })() : null;
+                                    if (!parentCrumb && branches.length === 0 && !addTarget) return null;
+                                    return (
+                                        <section className="se-article-section" aria-label={`${node.name} breakdown`} style={{ marginTop: 28 }}>
+                                            <h2 className="se-article-h2">Breakdown</h2>
+                                            <DecompositionTree
+                                                parent={parentCrumb ? { id: parentCrumb.id, label: parentCrumb.name } : null}
+                                                rootLabel={node.name}
+                                                branches={branches}
+                                                onSelect={id => openNode(id)}
+                                                addAction={addTarget ? {
+                                                    label: addTarget.label,
+                                                    onClick: () => {
+                                                        setActiveMode('diagram');
+                                                        setActiveView({ type: 'pathway', layer: addTarget.layer });
+                                                        navigate(`/method/${encodeURIComponent(addTarget.layer)}`);
+                                                    },
+                                                } : null}
+                                            />
+                                        </section>
+                                    );
+                                })()}
                             </div>
                         );
                     })()}
@@ -2069,28 +2232,171 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         </>
                     )}
 
-                    {/* ── CAPABILITIES TAB ─────────────────────────────────────── */}
-                    {activeTab === 'capabilities' && (
-                        <FilterableElementTable
-                            title="Capabilities"
-                            items={capabilities}
-                            emptyMessage="No capabilities are defined at this level yet."
-                            onSelect={el => openNode(el.id)}
-                        />
-                    )}
-
-                    {/* ── FEATURES TAB ─────────────────────────────────────────── */}
-                    {activeTab === 'features' && (
-                        <FilterableElementTable
-                            title="Features"
-                            items={featuresList}
-                            emptyMessage="No features are defined at this level yet."
-                            onSelect={el => {
+                    {/* ── CAPABILITIES & FEATURES TABS (grouped by child + inline add) ─── */}
+                    {(activeTab === 'capabilities' || activeTab === 'features') && (() => {
+                        const isCap = activeTab === 'capabilities';
+                        const title = isCap ? 'Capabilities' : 'Features';
+                        const groups = isCap ? capabilityGroups : featureGroups;
+                        const flat = isCap ? capabilities : featuresList;
+                        const canAdd = connected && !useModelStore.getState().pinned;
+                        const addKey: 'capability' | 'feature' = isCap ? 'capability' : 'feature';
+                        const submitCapFeat = async (e: React.FormEvent) => {
+                            e.preventDefault();
+                            const trimmed = capFeatName.trim();
+                            if (!trimmed) return;
+                            const targetFile = flat[0]?.file || node.element.file;
+                            if (!targetFile) {
+                                setCapFeatError('No writable SysML file found for this element.');
+                                return;
+                            }
+                            setCapFeatBusy(true);
+                            setCapFeatError(null);
+                            try {
+                                const res = await sendElementCreate({
+                                    id: '',
+                                    name: trimmed,
+                                    kind: isCap ? 'OperationalCapability' : 'ProductFeature',
+                                    construct: 'part',
+                                    file: targetFile,
+                                    ...(capFeatDoc.trim() ? { doc: capFeatDoc.trim() } : {}),
+                                });
+                                if (!res.success) {
+                                    setCapFeatError(res.error ?? `Could not create ${addKey}.`);
+                                } else {
+                                    setCapFeatName('');
+                                    setCapFeatDoc('');
+                                    setAddingCapFeat(null);
+                                }
+                            } catch (err) {
+                                setCapFeatError(err instanceof Error ? err.message : String(err));
+                            } finally {
+                                setCapFeatBusy(false);
+                            }
+                        };
+                        const openItem = (el: MemoElement) => {
+                            if (isCap) {
+                                openNode(el.id);
+                            } else {
                                 setActiveView({ type: 'feature', featureId: el.id });
                                 navigate(`/features/${encodeURIComponent(el.id)}`);
-                            }}
-                        />
-                    )}
+                            }
+                        };
+                        const addAction = canAdd
+                            ? {
+                                label: isCap ? '+ Add capability' : '+ Add feature',
+                                onClick: () => { setAddingCapFeat(addKey); setCapFeatError(null); },
+                            }
+                            : undefined;
+
+                        return (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                                {addingCapFeat === addKey && (
+                                    <form
+                                        onSubmit={e => void submitCapFeat(e)}
+                                        style={{
+                                            display: 'flex',
+                                            flexWrap: 'wrap',
+                                            alignItems: 'center',
+                                            gap: 8,
+                                            padding: '12px 14px',
+                                            borderRadius: 10,
+                                            border: '1px solid #cbd5e1',
+                                            background: '#f8fafc',
+                                        }}
+                                    >
+                                        <input
+                                            type="text"
+                                            value={capFeatName}
+                                            onChange={e => setCapFeatName(e.target.value)}
+                                            placeholder={isCap ? 'Capability name…' : 'Feature name…'}
+                                            disabled={capFeatBusy}
+                                            autoFocus
+                                            style={{
+                                                flex: '1 1 200px',
+                                                padding: '8px 10px',
+                                                borderRadius: 7,
+                                                border: '1px solid #cbd5e1',
+                                                background: '#ffffff',
+                                                fontSize: 13.5,
+                                            }}
+                                        />
+                                        <input
+                                            type="text"
+                                            value={capFeatDoc}
+                                            onChange={e => setCapFeatDoc(e.target.value)}
+                                            placeholder="Short description (optional)…"
+                                            disabled={capFeatBusy}
+                                            style={{
+                                                flex: '2 1 240px',
+                                                padding: '8px 10px',
+                                                borderRadius: 7,
+                                                border: '1px solid #cbd5e1',
+                                                background: '#ffffff',
+                                                fontSize: 13.5,
+                                            }}
+                                        />
+                                        <button
+                                            type="submit"
+                                            disabled={capFeatBusy || !capFeatName.trim()}
+                                            style={{
+                                                padding: '8px 14px',
+                                                borderRadius: 7,
+                                                border: 'none',
+                                                background: '#0d9488',
+                                                color: '#ffffff',
+                                                fontWeight: 600,
+                                                fontSize: 13.5,
+                                                cursor: capFeatBusy ? 'wait' : 'pointer',
+                                            }}
+                                        >
+                                            {capFeatBusy ? 'Adding…' : 'Add'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={capFeatBusy}
+                                            onClick={() => { setAddingCapFeat(null); setCapFeatName(''); setCapFeatDoc(''); setCapFeatError(null); }}
+                                            style={{
+                                                padding: '8px 12px',
+                                                borderRadius: 7,
+                                                border: '1px solid #cbd5e1',
+                                                background: '#ffffff',
+                                                color: '#334155',
+                                                fontSize: 13.5,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            Cancel
+                                        </button>
+                                        {capFeatError && (
+                                            <div style={{ width: '100%', color: '#b91c1c', fontSize: 12.5 }}>
+                                                {capFeatError}
+                                            </div>
+                                        )}
+                                    </form>
+                                )}
+                                {groups.length <= 1 ? (
+                                    <FilterableElementTable
+                                        title={groups.length === 1 && !groups[0].isOwn ? `${title} · ${groups[0].groupLabel}` : title}
+                                        items={flat}
+                                        emptyMessage={isCap ? 'No capabilities are defined at this level or its children yet.' : 'No features are defined at this level or its children yet.'}
+                                        action={addAction}
+                                        onSelect={openItem}
+                                    />
+                                ) : (
+                                    groups.map((grp, idx) => (
+                                        <FilterableElementTable
+                                            key={grp.groupId}
+                                            title={grp.isOwn ? `${title} · ${grp.groupLabel}` : grp.groupLabel}
+                                            items={grp.items}
+                                            emptyMessage=""
+                                            action={idx === 0 ? addAction : { label: `Open ${grp.groupLabel} ↗`, onClick: () => openNode(grp.groupId) }}
+                                            onSelect={openItem}
+                                        />
+                                    ))
+                                )}
+                            </div>
+                        );
+                    })()}
 
                     {/* ── BEHAVIOR / FUNCTIONS TAB (Schematic tiles → dedicated Functions / Functional Flows pages) ── */}
                     {activeTab === 'behavior' && (() => {
@@ -2104,14 +2410,180 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         const hasScenarios = behOverview.clinicalScenarios.length > 0;
 
                         const hasTree = !!behOverview.functionalTree || hasFns;
-                        const diagram = behPage === 'context' ? behOverview.contextDiagram
-                            : behPage === 'tree' ? behOverview.functionalTree : null;
+                        if (behPage === 'tree') {
+                            const fnWorkspace = node.workspaceRoot ?? useModelStore.getState().workspace ?? null;
+                            const fnStruct = fnWorkspace ? functionalStructure(model, fnWorkspace) : null;
+                            const parentCrumb = isFunctionNode && breadcrumbs.length > 1 ? breadcrumbs[breadcrumbs.length - 2] : null;
+                            const fnBranches = isFunctionNode
+                                ? buildElementDecomposition(model, node.element.id)
+                                : behOverview.directFunctions.length > 0
+                                    ? behOverview.directFunctions.map(fn => ({
+                                        id: fn.id,
+                                        label: fn.name,
+                                        children: buildElementDecomposition(model, fn.id),
+                                    }))
+                                    : fnStruct?.root
+                                        ? buildElementDecomposition(model, fnStruct.root.id)
+                                        : [];
+                            const canAddFn = connected && !useModelStore.getState().pinned && Boolean(fnWorkspace);
+                            const parentFunctionId = isFunctionNode ? node.element.id : fnStruct?.root?.id;
+                            const submitNewFn = async (e: React.FormEvent) => {
+                                e.preventDefault();
+                                const trimmed = newFnName.trim();
+                                if (!trimmed || !fnWorkspace) return;
+                                setFnBusy(true);
+                                setFnError(null);
+                                try {
+                                    await writeFunctionalWork(
+                                        parentFunctionId
+                                            ? { workspace: fnWorkspace, operation: 'system-function', parentFunctionId }
+                                            : { workspace: fnWorkspace, operation: 'root' },
+                                        trimmed,
+                                    );
+                                    setNewFnName('');
+                                    setAddingFn(false);
+                                } catch (err) {
+                                    setFnError(err instanceof Error ? err.message : String(err));
+                                } finally {
+                                    setFnBusy(false);
+                                }
+                            };
+                            const showDiagram = fnTreeMode === 'diagram' && !!behOverview.functionalTree;
+                            return (
+                                <section className="se-group">
+                                    <div className="se-group-head">
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                            <h2 className="se-group-title">Functional tree</h2>
+                                        </div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                            {behOverview.functionalTree && (
+                                                <div className="se-segmented" role="tablist" aria-label="Functional tree view">
+                                                    <button
+                                                        type="button"
+                                                        className={`se-seg-btn${!showDiagram ? ' is-active' : ''}`}
+                                                        onClick={() => setFnTreeMode('tree')}
+                                                    >
+                                                        Tree
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={`se-seg-btn${showDiagram ? ' is-active' : ''}`}
+                                                        onClick={() => setFnTreeMode('diagram')}
+                                                    >
+                                                        Diagram
+                                                    </button>
+                                                </div>
+                                            )}
+                                            {showDiagram && behOverview.functionalTree && model.diagrams?.includes(behOverview.functionalTree) && (
+                                                <button type="button" className="se-crosslink" onClick={() => openDiagram(behOverview.functionalTree!)}>
+                                                    Open in diagram editor ↗
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {showDiagram && behOverview.functionalTree ? (
+                                        <InlineDiagramWithWriteup
+                                            diagramRef={behOverview.functionalTree.id}
+                                            model={model}
+                                            height="600"
+                                            connected={connected}
+                                            dhfSettings={dhfSettings}
+                                            onSaveAttr={updateElementAttribute}
+                                        />
+                                    ) : (
+                                        <>
+                                            <DecompositionTree
+                                                parent={parentCrumb ? { id: parentCrumb.id, label: parentCrumb.name } : null}
+                                                rootLabel={isFunctionNode ? node.name : (fnStruct?.root?.name ?? node.name)}
+                                                branches={fnBranches}
+                                                onSelect={id => openNode(id)}
+                                                addAction={canAddFn ? {
+                                                    label: isFunctionNode ? '+ Subfunction' : '+ Function',
+                                                    onClick: () => { setAddingFn(true); setFnError(null); },
+                                                } : null}
+                                            />
+                                            {addingFn && (
+                                                <form
+                                                    onSubmit={e => void submitNewFn(e)}
+                                                    style={{
+                                                        marginTop: 14,
+                                                        display: 'flex',
+                                                        flexWrap: 'wrap',
+                                                        alignItems: 'center',
+                                                        gap: 8,
+                                                        padding: '12px 14px',
+                                                        borderRadius: 10,
+                                                        border: '1px solid #cbd5e1',
+                                                        background: '#f8fafc',
+                                                    }}
+                                                >
+                                                    <input
+                                                        type="text"
+                                                        value={newFnName}
+                                                        onChange={e => setNewFnName(e.target.value)}
+                                                        placeholder={isFunctionNode ? 'New subfunction name…' : 'New function name…'}
+                                                        disabled={fnBusy}
+                                                        autoFocus
+                                                        style={{
+                                                            flex: '1 1 240px',
+                                                            padding: '8px 10px',
+                                                            borderRadius: 7,
+                                                            border: '1px solid #cbd5e1',
+                                                            background: '#ffffff',
+                                                            fontSize: 13.5,
+                                                        }}
+                                                    />
+                                                    <button
+                                                        type="submit"
+                                                        disabled={fnBusy || !newFnName.trim()}
+                                                        style={{
+                                                            padding: '8px 14px',
+                                                            borderRadius: 7,
+                                                            border: 'none',
+                                                            background: '#0d9488',
+                                                            color: '#ffffff',
+                                                            fontWeight: 600,
+                                                            fontSize: 13.5,
+                                                            cursor: fnBusy ? 'wait' : 'pointer',
+                                                        }}
+                                                    >
+                                                        {fnBusy ? 'Adding…' : 'Add'}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={fnBusy}
+                                                        onClick={() => { setAddingFn(false); setNewFnName(''); setFnError(null); }}
+                                                        style={{
+                                                            padding: '8px 12px',
+                                                            borderRadius: 7,
+                                                            border: '1px solid #cbd5e1',
+                                                            background: '#ffffff',
+                                                            color: '#334155',
+                                                            fontSize: 13.5,
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                    {fnError && (
+                                                        <div style={{ width: '100%', color: '#b91c1c', fontSize: 12.5 }}>
+                                                            {fnError}
+                                                        </div>
+                                                    )}
+                                                </form>
+                                            )}
+                                        </>
+                                    )}
+                                </section>
+                            );
+                        }
+                        const diagram = behPage === 'context' ? behOverview.contextDiagram : null;
                         if (diagram) {
                             return (
                                 <section className="se-group">
                                     <div className="se-group-head">
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                            <h2 className="se-group-title">{diagram.name || (behPage === 'tree' ? 'Functional tree' : 'Context diagram')}</h2>
+                                            <h2 className="se-group-title">{diagram.name || 'Context diagram'}</h2>
                                         </div>
                                         {model.diagrams?.includes(diagram) && <button type="button" className="se-crosslink" onClick={() => openDiagram(diagram)}>
                                             Open in diagram editor ↗
@@ -2581,35 +3053,39 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                     </button>
                                 )}
 
-                                <button
-                                    type="button"
-                                    className={`se-wb-tile${hasTree ? ' is-available' : ' is-disabled'}`}
-                                    disabled={!hasTree}
-                                    title={hasTree ? `View functional tree for ${node.name}` : 'No child functions modeled yet'}
-                                    onClick={() => {
-                                        if (behOverview.functionalTree) { setBehPage('tree'); return; }
-                                        setBehView('table');
-                                        setBehPage('functions');
-                                    }}
-                                >
-                                    <div className="se-wb-schematic" aria-hidden="true">
-                                        <svg viewBox="0 0 180 78" fill="none">
-                                            <rect x="64" y="8" width="52" height="18" rx="4" fill="#EFF6FF" stroke="#64748B" strokeWidth="1.2" />
-                                            <path d="M90 26V38M34 38H146M34 38V48M90 38V48M146 38V48" stroke="#94A3B8" strokeWidth="1.2" />
-                                            <rect x="12" y="48" width="44" height="18" rx="4" fill="#F0FDFA" stroke="#0D9488" strokeWidth="1.2" />
-                                            <rect x="68" y="48" width="44" height="18" rx="4" fill="#F0FDFA" stroke="#0D9488" strokeWidth="1.2" />
-                                            <rect x="124" y="48" width="44" height="18" rx="4" fill="#F0FDFA" stroke="#0D9488" strokeWidth="1.2" />
-                                        </svg>
-                                    </div>
-                                    <div className="se-wb-tile-title">Functional tree</div>
-                                    <div className="se-wb-tile-sub">
-                                        {behOverview.functionalTree ? 'View function decomposition' : (hasFns
-                                            ? isFunctionNode
-                                                ? `${behOverview.directFunctions.length} child ${behOverview.directFunctions.length === 1 ? 'subfunction' : 'subfunctions'}`
-                                                : `${behOverview.directFunctions.length} top-level ${behOverview.directFunctions.length === 1 ? 'function' : 'functions'}`
-                                            : 'Not modeled yet')}
-                                    </div>
-                                </button>
+                                {(() => {
+                                    const canAddFunctions = !hasTree && connected && !useModelStore.getState().pinned && Boolean(node.workspaceRoot ?? useModelStore.getState().workspace);
+                                    return (
+                                        <button
+                                            type="button"
+                                            className={`se-wb-tile${hasTree || canAddFunctions ? ' is-available' : ' is-disabled'}`}
+                                            disabled={!hasTree && !canAddFunctions}
+                                            title={hasTree ? `View functional tree for ${node.name}` : canAddFunctions ? `Open functional tree to add functions for ${node.name}` : 'No child functions modeled yet'}
+                                            onClick={() => {
+                                                setFnTreeMode('tree');
+                                                setBehPage('tree');
+                                            }}
+                                        >
+                                            <div className="se-wb-schematic" aria-hidden="true">
+                                                <svg viewBox="0 0 180 78" fill="none">
+                                                    <rect x="64" y="8" width="52" height="18" rx="4" fill="#EFF6FF" stroke="#64748B" strokeWidth="1.2" />
+                                                    <path d="M90 26V38M34 38H146M34 38V48M90 38V48M146 38V48" stroke="#94A3B8" strokeWidth="1.2" />
+                                                    <rect x="12" y="48" width="44" height="18" rx="4" fill="#F0FDFA" stroke="#0D9488" strokeWidth="1.2" />
+                                                    <rect x="68" y="48" width="44" height="18" rx="4" fill="#F0FDFA" stroke="#0D9488" strokeWidth="1.2" />
+                                                    <rect x="124" y="48" width="44" height="18" rx="4" fill="#F0FDFA" stroke="#0D9488" strokeWidth="1.2" />
+                                                </svg>
+                                            </div>
+                                            <div className="se-wb-tile-title">Functional tree</div>
+                                            <div className="se-wb-tile-sub">
+                                                {behOverview.functionalTree ? 'View function decomposition' : (hasFns
+                                                    ? isFunctionNode
+                                                        ? `${behOverview.directFunctions.length} child ${behOverview.directFunctions.length === 1 ? 'subfunction' : 'subfunctions'}`
+                                                        : `${behOverview.directFunctions.length} top-level ${behOverview.directFunctions.length === 1 ? 'function' : 'functions'}`
+                                                    : canAddFunctions ? '+ Add functions' : 'Not modeled yet')}
+                                            </div>
+                                        </button>
+                                    );
+                                })()}
 
                                 {!isFunctionNode && (
                                     <button
@@ -4242,87 +4718,34 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                     </div>
                                 </div>
 
-                                {addingRelation && (
-                                    <div className="se-rel-composer">
-                                        <div className="se-rel-composer-grid">
-                                            <label className="se-rel-field">
-                                                <span>Relation type</span>
-                                                <select
-                                                    className="se-select"
-                                                    value={newRelType}
-                                                    onChange={e => setNewRelType(e.target.value)}
-                                                >
-                                                    {availableRelTypes.map(t => (
-                                                        <option key={t.name} value={t.name}>{t.label} ({t.name})</option>
-                                                    ))}
-                                                </select>
-                                            </label>
-                                            <label className="se-rel-field">
-                                                <span>Direction</span>
-                                                <select
-                                                    className="se-select"
-                                                    value={newRelDirection}
-                                                    onChange={e => setNewRelDirection(e.target.value as 'outgoing' | 'incoming')}
-                                                >
-                                                    <option value="outgoing">Outgoing ({node.name} → Target)</option>
-                                                    <option value="incoming">Incoming (Source → {node.name})</option>
-                                                </select>
-                                            </label>
-                                            <label className="se-rel-field se-rel-field--wide">
-                                                <span>{newRelDirection === 'outgoing' ? 'Target element' : 'Source element'}</span>
-                                                <input
-                                                    type="search"
-                                                    className="se-inline-search"
-                                                    style={{ width: '100%' }}
-                                                    placeholder="Search element by name, ID, or kind…"
-                                                    value={newRelPeerQuery}
-                                                    onChange={e => setNewRelPeerQuery(e.target.value)}
-                                                />
-                                            </label>
-                                        </div>
-
-                                        <div className="se-embed-list" style={{ marginTop: 8, maxHeight: 150 }}>
-                                            {peerCandidates.map(el => {
-                                                const selected = newRelPeerId === el.id;
-                                                return (
-                                                    <button
-                                                        key={el.id}
-                                                        type="button"
-                                                        className={`se-embed-item ${selected ? 'se-embed-item--selected' : ''}`}
-                                                        onClick={() => setNewRelPeerId(el.id)}
-                                                    >
-                                                        <span>
-                                                            <strong>{el.attributes?.label || el.name}</strong>
-                                                            <span className="se-muted"> · {el.kind}</span>
-                                                        </span>
-                                                        {el.shortId && <span className="se-muted">{el.shortId}</span>}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-
-                                        {relError && <p className="se-md-error">{relError}</p>}
-
-                                        <div className="se-md-editor-actions">
-                                            <button
-                                                type="button"
-                                                className="se-btn-primary"
-                                                disabled={relSaving || !newRelPeerId}
-                                                onClick={handleCreateRelation}
-                                            >
-                                                {relSaving ? 'Saving to SysML…' : 'Create relation'}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="se-btn-secondary"
-                                                disabled={relSaving}
-                                                onClick={() => setAddingRelation(false)}
-                                            >
-                                                Cancel
-                                            </button>
-                                        </div>
-                                    </div>
-                                )}
+                                {addingRelation && (() => {
+                                    const registries = getRegistries(model);
+                                    const allRels = getRelationshipsForElement(model, node.element.id);
+                                    return (
+                                        <AddRelationshipDialog
+                                            element={node.element}
+                                            model={model}
+                                            registries={registries}
+                                            relationships={allRels}
+                                            onCancel={() => setAddingRelation(false)}
+                                            onConfirm={async request => {
+                                                const outcome = await createRelationship({
+                                                    ...request,
+                                                    selectedElementId: node.element.id,
+                                                });
+                                                return outcome.success
+                                                    ? { success: true }
+                                                    : { success: false, error: outcome.error ?? 'The relationship could not be created.' };
+                                            }}
+                                            onRemove={async relationshipId => {
+                                                const outcome = await useModelStore.getState().deleteRelationship(relationshipId);
+                                                return outcome.success
+                                                    ? { success: true }
+                                                    : { success: false, error: outcome.error ?? 'The relationship could not be removed.' };
+                                            }}
+                                        />
+                                    );
+                                })()}
 
                                 {visibleRelGroups.length > 0 ? (
                                     <div className="se-rel-groups">

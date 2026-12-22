@@ -329,14 +329,18 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                     </ProfileSection>
 
                     {(() => {
+                        const parentId = element.parentAction ?? element.owner;
+                        const parentEl = parentId && model ? model.elements[parentId] : undefined;
+                        const parentNode = parentEl && parentEl.construct !== 'package' ? { id: parentEl.id, label: parentEl.name } : null;
                         const branches = buildElementDecomposition(model, element.id);
-                        if (branches.length === 0) return null;
+                        if (!parentNode && branches.length === 0) return null;
                         return (
-                            <ProfileSection title="Decomposition" count={branches.length} density={DENSITY} collapsible={false}>
+                            <ProfileSection title="Breakdown" count={branches.length || undefined} density={DENSITY} collapsible={false}>
                                 <DecompositionTree
+                                    parent={parentNode}
                                     rootLabel={element.name}
                                     branches={branches}
-                                    onSelect={id => selectElement(id)}
+                                    onSelect={id => useModelStore.getState().selectElement(id)}
                                 />
                             </ProfileSection>
                         );

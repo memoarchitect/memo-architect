@@ -1,15 +1,41 @@
 .dt-wrap {
-    padding: 16px 6px 10px;
+    padding: 16px 6px 12px;
     overflow-x: auto;
+}
+.dt-canvas {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: max-content;
+    min-width: 100%;
+}
+.dt-parent {
+    display: block;
+    font: inherit;
+    width: fit-content;
+    max-width: 100%;
+    padding: 7px 16px;
+    border-radius: 9px;
+    border: 1px dashed #94a3b8;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color .12s ease, color .12s ease, background .12s ease;
+}
+.dt-parent:not(:disabled):hover {
+    border-color: #0d9488;
+    color: #0f766e;
+    background: #f0fdfa;
 }
 .dt-root {
     width: fit-content;
     max-width: 100%;
-    margin: 0 auto;
     padding: 10px 22px;
     border-radius: 10px;
-    border: 1.5px solid #cbd5e1;
-    background: #ffffff;
+    border: 1.5px solid #0d9488;
+    background: #f4fbfa;
     text-align: center;
     color: #0f172a;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -30,20 +56,56 @@
     width: 1.5px;
     height: 18px;
     background: #cbd5e1;
-    margin: 0 auto;
 }
 .dt-branches {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 14px;
-    border-top: 1.5px solid #cbd5e1;
-    padding-top: 14px;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    justify-content: center;
 }
 .dt-branch {
+    position: relative;
+    flex: 0 0 184px;
+    width: 184px;
+    padding: 16px 7px 0;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    min-width: 0;
+}
+.dt-branch--add {
+    flex: 0 0 148px;
+    width: 148px;
+}
+/* Vertical tick from the horizontal rail down into each branch card */
+.dt-branch::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1.5px;
+    height: 16px;
+    background: #cbd5e1;
+    transform: translateX(-50%);
+}
+/* Horizontal connector rail joining all sibling branches on the same level */
+.dt-branch::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1.5px;
+    background: #cbd5e1;
+}
+.dt-branch:first-child::after {
+    left: 50%;
+}
+.dt-branch:last-child::after {
+    right: 50%;
+}
+.dt-branch:only-child::after {
+    display: none;
 }
 .dt-card {
     font: inherit;
@@ -84,4 +146,21 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+}
+.dt-add {
+    font: inherit;
+    text-align: left;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1.5px dashed #93c5fd;
+    background: transparent;
+    color: #1d4ed8;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .12s ease, border-color .12s ease;
+}
+.dt-add:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
 }
