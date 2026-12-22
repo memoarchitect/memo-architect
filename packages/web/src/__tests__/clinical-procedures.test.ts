@@ -21,7 +21,7 @@ function modelWith(elements: MemoElement[], relationships: MemoModelDTO['relatio
             kinds: [
                 { name: 'ClinicalUseCase', label: 'Clinical use case', superType: 'UseCase' },
                 { name: 'ClinicalWorkflow', label: 'Clinical workflow', superType: 'Workflow' },
-                { name: 'CrossCuttingClinicalWorkflow', label: 'Cross-cutting clinical workflow', superType: 'ClinicalWorkflow' },
+                { name: 'OperationalCapability', label: 'Operational capability', superType: 'MemoPart' },
                 { name: 'ProcedureOption', label: 'Procedure option', superType: 'MemoPart' },
                 { name: 'ClinicalStrategy', label: 'Clinical strategy', superType: 'ProcedureOption' },
                 { name: 'TherapyModality', label: 'Therapy modality', superType: 'ProcedureOption' },
@@ -33,13 +33,13 @@ function modelWith(elements: MemoElement[], relationships: MemoModelDTO['relatio
 }
 
 describe('clinicalProcedures', () => {
-    it('separates primary workflows from cross-cutting workflows and groups procedure options with conflict checks', () => {
+    it('resolves enabling capabilities via enablesUseCase and groups procedure options with conflict checks', () => {
         const model = modelWith([
             el('fam', 'ClinicalUseCase', 'Therapy family'),
             el('grpA', 'ClinicalUseCase', 'Indication group A'),
             el('grpB', 'ClinicalUseCase', 'Indication group B'),
             el('wfMain', 'ClinicalWorkflow', 'Shared therapy workflow'),
-            el('wfSafe', 'CrossCuttingClinicalWorkflow', 'Safety monitoring'),
+            el('capSafe', 'OperationalCapability', 'Safety monitoring'),
             el('optStrat', 'ClinicalStrategy', 'Guided approach'),
             el('optModA', 'TherapyModality', 'Modality A'),
             el('optModB', 'TherapyModality', 'Modality B'),
@@ -52,7 +52,7 @@ describe('clinicalProcedures', () => {
             { id: 'r2', type: 'includesStep', sourceId: 'fam', targetId: 'grpB' },
             { id: 'r3', type: 'realizesUseCase', sourceId: 'wfMain', targetId: 'grpA' },
             { id: 'r4', type: 'realizesUseCase', sourceId: 'wfMain', targetId: 'grpB' },
-            { id: 'r5', type: 'realizesUseCase', sourceId: 'wfSafe', targetId: 'fam' },
+            { id: 'r5', type: 'enablesUseCase', sourceId: 'capSafe', targetId: 'fam' },
             { id: 'r6', type: 'usesProcedureOption', sourceId: 'wfMain', targetId: 'optStrat' },
             { id: 'r7', type: 'usesProcedureOption', sourceId: 'wfMain', targetId: 'optModA' },
             { id: 'r8', type: 'usesProcedureOption', sourceId: 'wfMain', targetId: 'optModB' },
@@ -65,8 +65,8 @@ describe('clinicalProcedures', () => {
         expect(catalog.families.map(f => f.id)).toEqual(['fam']);
         expect(catalog.children('fam').map(c => c.id)).toEqual(['grpA', 'grpB']);
         expect(catalog.workflows.map(w => w.id)).toEqual(['wfMain']);
-        expect(catalog.crossCutting.map(w => w.id)).toEqual(['wfSafe']);
-        expect(catalog.crossCuttingFor('fam').map(w => w.id)).toEqual(['wfSafe']);
+        expect(catalog.capabilities.map(c => c.id)).toEqual(['capSafe']);
+        expect(catalog.capabilitiesFor('fam').map(c => c.id)).toEqual(['capSafe']);
         expect(catalog.uses('wfMain').map(u => u.id)).toEqual(['grpA', 'grpB']);
 
         const groups = catalog.optionGroups('wfMain');

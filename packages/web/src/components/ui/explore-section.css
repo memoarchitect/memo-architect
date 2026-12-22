@@ -51,6 +51,11 @@
 .es-tile:hover .es-cover { transform: translateY(-3px); box-shadow: 0 8px 14px -6px #0b1e2d30; }
 .es-tile:hover .es-title { color: var(--el-action, #064fce); }
 
+/* Reused Books cover card sizing inside ExploreSection & grids */
+.es-library-card { width: 100%; }
+.es-library-card .library-cover { width: 100%; }
+.es-library-card .library-icon { pointer-events: none; }
+
 @media (max-width: 640px) {
     .es-head { flex-wrap: wrap; gap: 6px; }
     .es-sub { white-space: normal; }

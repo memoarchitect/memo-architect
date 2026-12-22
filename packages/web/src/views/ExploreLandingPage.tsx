@@ -54,7 +54,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
     }, [model, rootInfo]);
     const assets = useProjectAssets();
     const clinical = useMemo(() => model && clinicalProcedures(model), [model]);
-    const hasClinical = !!clinical && (clinical.goals.length > 0 || clinical.allWorkflows.length > 0);
+    const hasClinical = !!clinical && (clinical.goals.length > 0 || clinical.workflows.length > 0);
     const clinicalPreview = useMemo(() => {
         if (!clinical || !hasClinical) return null;
         const roots = clinical.families.length ? clinical.families : clinical.roots;
@@ -161,7 +161,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                 {clinicalPreview && clinicalPreview.items.length > 0 && (
                     <ExploreSection
                         title="Clinical"
-                        subtitle={`${clinical!.goals.length} clinical ${clinical!.goals.length === 1 ? 'goal' : 'goals'} · ${clinical!.allWorkflows.length} ${clinical!.allWorkflows.length === 1 ? 'workflow' : 'workflows'}`}
+                        subtitle={`${clinical!.goals.length} clinical ${clinical!.goals.length === 1 ? 'goal' : 'goals'} · ${clinical!.workflows.length} ${clinical!.workflows.length === 1 ? 'workflow' : 'workflows'}`}
                         actionLabel="Explore clinical"
                         onAction={() => openClinical()}
                     >

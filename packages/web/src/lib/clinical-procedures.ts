@@ -12,10 +12,8 @@ function kindLabel(model: MemoModelDTO, kind: string): string {
  * goal does not automatically inherit every scenario or option of its parent. */
 export function clinicalProcedures(model: MemoModelDTO) {
     const goals = operationalCatalog(model, 'ClinicalUseCase');
-    const allWorkflows = operationalCatalog(model, 'ClinicalWorkflow');
-    const crossCutting = allWorkflows.filter(w => operationalConforms(model, w.id, 'CrossCuttingClinicalWorkflow'));
-    const crossCuttingIds = new Set(crossCutting.map(w => w.id));
-    const workflows = allWorkflows.filter(w => !crossCuttingIds.has(w.id));
+    const workflows = operationalCatalog(model, 'ClinicalWorkflow');
+    const capabilities = operationalCatalog(model, 'OperationalCapability');
     const allOptions = operationalCatalog(model, 'ProcedureOption');
     const cases = new Set(goals.map(g => g.id));
     const incoming = new Map<string, MemoElement[]>();
@@ -40,8 +38,8 @@ export function clinicalProcedures(model: MemoModelDTO) {
     const children = (id: string) => unique(from(id, 'includesStep').filter(x => cases.has(x.id)));
     const roots = goals.filter(g => !to(g.id, 'includesStep').some(parent => cases.has(parent.id)));
     const families = roots.filter(g => children(g.id).length);
-    const links = (id: string) => unique(to(id, 'realizesUseCase').filter(w => operationalConforms(model, w.id, 'ClinicalWorkflow') && !crossCuttingIds.has(w.id)));
-    const crossCuttingFor = (id: string) => unique(to(id, 'realizesUseCase').filter(w => crossCuttingIds.has(w.id)));
+    const links = (id: string) => unique(to(id, 'realizesUseCase').filter(w => operationalConforms(model, w.id, 'ClinicalWorkflow')));
+    const capabilitiesFor = (id: string) => unique(to(id, 'enablesUseCase').filter(c => operationalConforms(model, c.id, 'OperationalCapability')));
     const uses = (id: string) => unique(from(id, 'realizesUseCase').filter(x => cases.has(x.id)));
     const realization = (id: string) => unique(to(id, 'realizes').filter(x => operationalWorkLevel(model, x.id) === 'operational'));
     const options = (id: string) => unique(from(id, 'usesProcedureOption'));
@@ -126,11 +124,10 @@ export function clinicalProcedures(model: MemoModelDTO) {
         goals,
         children,
         links,
-        crossCutting,
-        crossCuttingFor,
+        capabilities,
+        capabilitiesFor,
         uses,
         workflows,
-        allWorkflows,
         allOptions,
         optionGroups,
         scenarios,

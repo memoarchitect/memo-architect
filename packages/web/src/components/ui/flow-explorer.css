@@ -1,5 +1,7 @@
 .fe-root { color: #112c49; }
-.fe-root button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+:where(.fe-root button) { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+.fe-cap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.fe-diagram-desc { margin: 0 0 10px; font-size: 14px; color: #43576e; line-height: 1.45; }
 
 .fe-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 8px 0 16px; }
 .fe-toolbar-copy { flex: 1; min-width: 200px; }

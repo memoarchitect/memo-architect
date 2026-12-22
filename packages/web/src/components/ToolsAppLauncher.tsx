@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
+import { useBrowserMode } from '../store/browser-mode';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { viewToPath } from '../view-routes';
 import { COLOR } from '../styles/tokens';
@@ -465,12 +466,44 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         },
     ];
 
+    const viewExplorer: AppTile = {
+        id: 'view-explorer',
+        label: 'View Explorer',
+        path: '/viewpoints?browser=views',
+        color: '#0369A1',
+        icon: <Glyph path={GLYPHS.view} />,
+        onLaunch: () => {
+            const store = useModelStore.getState();
+            if (store.sidebarCollapsed) store.toggleSidebar();
+            useBrowserMode.setState({ books: true });
+            setActiveMode('diagram');
+            setExplorerTab('views');
+            setActiveView({ type: 'welcome' });
+            navigate('/viewpoints');
+        },
+    };
+
+    const clinicalExplorer: AppTile = {
+        id: 'clinical-explorer',
+        label: 'Clinical Explorer',
+        path: '/clinical',
+        color: '#0D9488',
+        icon: <Glyph path="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />,
+        onLaunch: () => openView({ type: 'clinical' }, 'diagram', '/clinical'),
+    };
+
+    const byId = (list: AppTile[], ids: string[]) => ids.map(id => list.find(a => a.id === id)).filter((a): a is AppTile => !!a);
+    const allTiles: AppTile[] = [clinicalExplorer, viewExplorer, ...explorationApps, ...architectureApps, ...assuranceApps, ...workspaceApps];
+
     const groups: { title: string; apps: AppTile[] }[] = [
-        { title: 'Model exploration', apps: explorationApps },
-        { title: 'Architecture', apps: architectureApps },
-        { title: 'Assurance & analysis', apps: assuranceApps },
-        { title: 'Workspace & configuration', apps: workspaceApps },
-    ];
+        { title: 'Explore', apps: byId(allTiles, ['home', 'viewpoints', 'model-tree', 'view-explorer', 'method']) },
+        { title: 'Clinical', apps: byId(allTiles, ['clinical-explorer', 'clinical']) },
+        { title: 'Operational', apps: byId(allTiles, ['operational', 'use-cases']) },
+        { title: 'System & architecture', apps: byId(allTiles, ['explore-home', 'interfaces']) },
+        { title: 'Software', apps: byId(allTiles, ['soup', 'cybersecurity', 'ui-screens']) },
+        { title: 'Assurance & quality', apps: byId(allTiles, ['traceability', 'risk-analysis', 'dhf', 'releases', 'review']) },
+        { title: 'Tools & workspace', apps: byId(allTiles, ['dsm', 'variability', 'rules', 'suspect', 'ai', 'analysis', 'projects', 'diff', 'statistics', 'launcher', 'import', 'ontology', 'settings']) },
+    ].filter(g => g.apps.length > 0);
 
     const apps = groups.flatMap(group => group.apps);
     const path = toolPath(pathname);

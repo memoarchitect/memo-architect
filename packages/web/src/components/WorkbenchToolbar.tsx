@@ -67,6 +67,7 @@ export function WorkbenchToolbar({ drawerButton, children, explorerTool, health 
             <div className="us-actions">
                 {browser && (
                     <button type="button" className="us-action us-browser" aria-pressed={browsing}
+                        aria-label={browser === 'books' ? 'Browse viewpoints and views' : 'Browse model elements'}
                         title={browser === 'books' ? 'Browse viewpoints and views' : 'Browse model elements'}
                         onClick={() => {
                             const store = useModelStore.getState();
@@ -74,7 +75,6 @@ export function WorkbenchToolbar({ drawerButton, children, explorerTool, health 
                             useBrowserMode.setState({ [browser]: !browsing });
                         }}>
                         <SidebarIcon name="diagram" className="" />
-                        Browser
                     </button>
                 )}
                 <button type="button" className="us-action us-search" aria-label="Search model" title="Search model (⌘K)"

@@ -2623,15 +2623,30 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
             features={featureViewpointsAmong(allFeatures, sectionModel?.diagrams ?? [], keepFeature)}
         />
     );
+    const setActiveView = useModelStore(s => s.setActiveView);
+    const activeView = useModelStore(s => s.activeView);
+    const showTablesRow = !searchTerm || 'tables tabular views'.includes(searchTerm.trim().toLowerCase());
+    const tablesRow = showTablesRow && (
+        <div className="mb-1 pb-1" style={{ borderBottom: `1px solid ${COLOR.borderLight}` }}>
+            <ExplorerTreeRow
+                label="Tables"
+                icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M9 3v18" /></svg>}
+                selected={activeView.type === 'tabular'}
+                onClick={() => setActiveView({ type: 'tabular' })}
+            />
+        </div>
+    );
     if (!bySystem) {
         return (
             <div className="flex-1 overflow-y-auto py-1" style={{ fontSize: FONT.explorer.item }}>
+                {tablesRow}
                 {tree(model, '', id => !workspace || Boolean(model?.elements[id]))}
             </div>
         );
     }
     return (
         <div className="flex-1 overflow-y-auto py-1" style={{ fontSize: FONT.explorer.item }}>
+            {tablesRow}
             {sections.map(section => {
                 const count = viewsMatching(section.items, searchTerm).length;
                 if (searchTerm && count === 0) return null;

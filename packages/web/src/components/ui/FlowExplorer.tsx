@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { DiagramDTO, MemoElement, MemoModelDTO } from '@engine/browser';
 import { LiveDiagramEmbed } from '../memo-markdown/LiveDiagramEmbed';
+import { ExploreTile } from './ExploreSection';
+import { GLYPHS } from './Cards';
 import './flow-explorer.css';
 
 export interface FlowExplorerStep {
@@ -10,17 +12,19 @@ export interface FlowExplorerStep {
     image?: string;
 }
 
-export type FlowViewMode = 'diagram' | 'tiles' | 'matrix' | 'tree';
+export type FlowViewMode = 'diagram' | 'tiles' | 'matrix' | 'tree' | 'capabilities';
 
 export interface FlowExplorerProps {
     model: MemoModelDTO | null;
+    flowId?: string;
+    diagramType?: 'ofd' | 'ffd';
     title: string;
     summary?: string;
     steps: FlowExplorerStep[];
     ordered?: boolean;
     branching?: boolean;
     diagrams?: DiagramDTO[];
-    crossCutting?: MemoElement[];
+    capabilities?: MemoElement[];
     traceabilityNote?: string;
     defaultMode?: FlowViewMode;
     onSelectElement: (id: string) => void;
@@ -33,22 +37,19 @@ export interface FlowExplorerProps {
  */
 export function FlowExplorer({
     model,
+    flowId,
+    diagramType = 'ofd',
     title,
     summary,
     steps,
     ordered = true,
     branching = false,
     diagrams = [],
-    crossCutting = [],
+    capabilities = [],
     traceabilityNote = 'MEMO traceability: activity → performer → supporting system function → system element',
     defaultMode,
     onSelectElement,
 }: FlowExplorerProps) {
-    const initialMode: FlowViewMode = defaultMode ?? (diagrams.length > 0 ? 'diagram' : 'tiles');
-    const [mode, setMode] = useState<FlowViewMode>(initialMode);
-    const [selectedDiagramId, setSelectedDiagramId] = useState<string>('');
-    const activeDiagram = diagrams.find(d => d.id === selectedDiagramId) ?? diagrams[0];
-
     const actors = useMemo(() => {
         const seen = new Map<string, MemoElement>();
         for (const s of steps) {
@@ -57,11 +58,33 @@ export function FlowExplorer({
         return [...seen.values()];
     }, [steps]);
 
+    const previewDiagram = useMemo<DiagramDTO | undefined>(() => {
+        if (diagrams.length > 0 || !flowId || steps.length === 0) return undefined;
+        return {
+            id: `preview-${diagramType}-${flowId}`,
+            name: title,
+            description: summary,
+            diagramType,
+            viewKind: 'actionflow',
+            viewpointId: diagramType === 'ffd' ? 'functional' : 'operational',
+            auto: true,
+            elementIds: [flowId, ...steps.map(s => s.element.id), ...actors.map(a => a.id)],
+            relationshipTypes: ['succession', 'allocatedTo', 'flow'],
+        };
+    }, [diagrams.length, flowId, diagramType, title, summary, steps, actors]);
+
+    const hasDiagram = diagrams.length > 0 || !!previewDiagram;
+    const initialMode: FlowViewMode = defaultMode ?? (hasDiagram ? 'diagram' : 'tiles');
+    const [mode, setMode] = useState<FlowViewMode>(initialMode);
+    const [selectedDiagramId, setSelectedDiagramId] = useState<string>('');
+    const activeDiagram = diagrams.find(d => d.id === selectedDiagramId) ?? diagrams[0];
+
     const modes: { id: FlowViewMode; label: string; disabled?: boolean }[] = [
-        ...(diagrams.length > 0 ? [{ id: 'diagram' as const, label: 'Diagram' }] : []),
+        ...(hasDiagram ? [{ id: 'diagram' as const, label: 'Diagram' }] : []),
         { id: 'tiles', label: 'Tiles' },
         ...(actors.length > 0 ? [{ id: 'matrix' as const, label: 'Table' }] : []),
         { id: 'tree', label: 'Tree' },
+        ...(capabilities.length > 0 ? [{ id: 'capabilities' as const, label: `Capabilities (${capabilities.length})` }] : []),
     ];
 
     const effectiveMode: FlowViewMode = modes.some(m => m.id === mode) ? mode : modes[0]?.id ?? 'tiles';
@@ -86,10 +109,10 @@ export function FlowExplorer({
                 </div>
             </div>
 
-            {/* MODE 1: Live MEMO OFD / FFD Diagram */}
-            {effectiveMode === 'diagram' && activeDiagram && model && (
+            {/* MODE 1: Live MEMO OFD / FFD Diagram (authored or auto-generated preview) */}
+            {effectiveMode === 'diagram' && (activeDiagram || previewDiagram) && model && (
                 <div className="fe-diagram">
-                    {diagrams.length > 1 && (
+                    {diagrams.length > 1 && activeDiagram && (
                         <div className="fe-diagram-pills">
                             {diagrams.map(d => (
                                 <button
@@ -104,11 +127,15 @@ export function FlowExplorer({
                             ))}
                         </div>
                     )}
+                    {(activeDiagram?.description || previewDiagram?.description) && (
+                        <p className="fe-diagram-desc">{activeDiagram?.description || previewDiagram?.description}</p>
+                    )}
                     <LiveDiagramEmbed
-                        diagramRef={activeDiagram.id}
+                        diagramRef={(activeDiagram ?? previewDiagram)!.id}
+                        preview={activeDiagram ? undefined : previewDiagram}
                         model={model}
                         options={{ height: '480' }}
-                        showOpenButton
+                        showOpenButton={!!activeDiagram}
                     />
                 </div>
             )}
@@ -221,18 +248,19 @@ export function FlowExplorer({
                 </div>
             )}
 
-            {/* Optional Cross-cutting workflows bar */}
-            {crossCutting.length > 0 && (
-                <div className="fe-crosscutting" aria-label="Cross-cutting workflows">
-                    <span className="fe-crosscutting-label">Cross-cutting workflows</span>
-                    <div className="fe-crosscutting-items">
-                        {crossCutting.map(cw => (
-                            <button type="button" key={cw.id} className="fe-crosscutting-chip" onClick={() => onSelectElement(cw.id)}>
-                                <strong>{cw.name}</strong>
-                                {cw.doc && <small>{cw.doc}</small>}
-                            </button>
-                        ))}
-                    </div>
+            {/* MODE 5: Enabling capabilities tab (reuses canonical CoverCard via ExploreTile) */}
+            {effectiveMode === 'capabilities' && capabilities.length > 0 && (
+                <div className="fe-cap-grid" aria-label="Enabling capabilities">
+                    {capabilities.map((cap, index) => (
+                        <ExploreTile
+                            key={cap.id}
+                            index={index}
+                            title={cap.name}
+                            meta={cap.doc}
+                            glyph={GLYPHS.capability}
+                            onOpen={() => onSelectElement(cap.id)}
+                        />
+                    ))}
                 </div>
             )}
         </div>

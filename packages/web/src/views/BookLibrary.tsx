@@ -7,6 +7,7 @@ import { ExplorePosterStage, posterImage } from './ExploreVisuals';
 import './symmetric-explore.css';
 import { Link } from 'react-router-dom';
 import { Glyph, GLYPHS } from '../components/ui/Cards';
+import { CoverCard } from '../components/ui/CoverCard';
 import { SearchField } from '../components/ui/Controls';
 import { Rail } from '../components/ui/Rail';
 import { Shelf } from '../components/ui/Shelf';
@@ -43,17 +44,6 @@ function BookShelf({ title, children }: { title: string; children: ReactNode }) 
     </Shelf>;
 }
 
-function CoverArt({ variant }: { variant: number }) {
-    return <svg className="cover-art" viewBox="0 0 240 180" fill="none" aria-hidden="true">
-        <g transform={'rotate(' + (variant % 3 * 15) + ' 120 90)'}>
-            {Array.from({ length: 8 }, (_, i) => <path key={i} d="M20 54 120 6l100 48-100 48Z"
-                transform={'translate(0 ' + i * 10 + ')'} stroke="currentColor" strokeWidth="1.4"
-                opacity={1 - i * .09} fill="currentColor" fillOpacity=".05" />)}
-            <circle cx="20" cy="54" r="4" fill="currentColor"/><circle cx="220" cy="124" r="4" fill="currentColor"/>
-        </g>
-    </svg>;
-}
-
 export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
     scope: ReactNode; books: Book[]; chapters: BookChapter[];
     onOpen: (bookId: string) => void; onNew: () => void;
@@ -77,11 +67,16 @@ export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
                     {matches.map(({ book: b, index }) => {
                         const members = linkedChapters(b, chapters);
                         const count = new Set(members.flatMap(c => c.sections.map(d => d.id))).size;
-                        return <div key={b.id} className="library-card"><button title={b.title} className="library-cover" data-tone={index % 3} onClick={() => onOpen(b.id)}>
-                            <CoverArt variant={index} />
-                            <strong>{b.title}</strong>
-                            <span>{members.length} {members.length === 1 ? 'chapter' : 'chapters'} · {count} {count === 1 ? 'view' : 'views'}</span>
-                        </button>{icon(b.id, b.title, GLYPHS.book)}</div>;
+                        return (
+                            <CoverCard
+                                key={b.id}
+                                title={b.title}
+                                meta={`${members.length} ${members.length === 1 ? 'chapter' : 'chapters'} · ${count} ${count === 1 ? 'view' : 'views'}`}
+                                variant={index}
+                                iconSlot={icon(b.id, b.title, GLYPHS.book)}
+                                onOpen={() => onOpen(b.id)}
+                            />
+                        );
                     })}
                 </Rail>}
                 {!matches.length && <p role="status">No books match your search.</p>}

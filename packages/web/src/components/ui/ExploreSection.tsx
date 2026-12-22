@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Rail } from './Rail';
-import { Glyph, toneOf } from './Cards';
+import { toneOf } from './Cards';
+import { CoverCard } from './CoverCard';
 import './explore-section.css';
 
 export interface ExploreSectionProps {
@@ -46,21 +47,30 @@ export interface ExploreTileProps {
 }
 
 /**
- * Shared cover tile used identically across Clinical, Systems, and Books rows.
+ * Shared tile used identically across Home (Clinical, Systems, Books) and
+ * Clinical Explorer (Workflows, Scenarios, Capabilities).
+ * - With `image` or `fallback`: renders the clean cover photo/artwork tile.
+ * - With `glyph` (no photo): delegates directly to the canonical `CoverCard`
+ *   component shared with Books (`BookLibrary`).
  */
 export function ExploreTile({ title, meta, image, index, glyph, fallback, onOpen }: ExploreTileProps) {
+    if (!image && glyph) {
+        return (
+            <CoverCard
+                title={title}
+                meta={meta}
+                variant={index}
+                glyph={glyph}
+                onOpen={onOpen}
+                className="es-library-card"
+            />
+        );
+    }
+
     return (
         <button type="button" className="es-tile" onClick={onOpen}>
             <span className={`es-cover ui-tone-${toneOf(index)}`}>
-                {image ? (
-                    <img src={image} alt="" loading="lazy" />
-                ) : glyph ? (
-                    <span className="es-glyph-wrap" aria-hidden="true">
-                        <Glyph path={glyph} size={42} />
-                    </span>
-                ) : (
-                    fallback
-                )}
+                {image ? <img src={image} alt="" loading="lazy" /> : fallback}
             </span>
             <strong className="es-title">{title}</strong>
             {meta && <span className="es-meta">{meta}</span>}

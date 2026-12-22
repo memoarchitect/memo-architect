@@ -33,6 +33,9 @@ export const GLYPHS = {
     folder: 'M3 6h6l2 2h10v11H3z',
     star: 'M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z',
     page: 'M3 3h8v10H3zM13 3h8v6h-8zM13 11h8v10h-8zM3 15h8v6H3z',
+    workflow: 'M4 6h5v4H4zM15 6h5v4h-5zM9 8h6M12 8v6M9.5 14h5v4h-5z',
+    scenario: 'M5 5l14 7-14 7V5z',
+    capability: 'M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z',
 };
 
 export function ListColumn({ children }: { children: ReactNode }) {
