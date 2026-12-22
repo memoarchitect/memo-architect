@@ -23,6 +23,7 @@ import { AttributeField } from '../components/element-profile/AttributeField';
 import { WritePreviewBlock } from '../components/WritePreviewBlock';
 import type { PreviewAnswer } from '../lib/write-preview';
 
+import './pathway-workbench.css';
 const PREVIEW_DELAY_MS = 500;
 
 interface Owner { key: string; id: string; file: string; label: string }

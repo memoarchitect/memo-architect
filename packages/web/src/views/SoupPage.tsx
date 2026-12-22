@@ -29,7 +29,9 @@ import {
     type SoupSystemItem,
     type SoupSystemView,
 } from '../lib/soup-page';
-import type { SoupLink } from '../lib/soup-view';
+import { SOUP_KIND, type SoupLink } from '../lib/soup-view';
+import { NewElementForm } from './NewElementForm';
+import { PageEmpty } from '../components/ui/PageFrame';
 import { COLOR } from '../styles/tokens';
 import './design-history.css';
 import './soup-page.css';
@@ -83,6 +85,9 @@ export function SoupPage({
     const [section, setSection] = useState<SystemSection>(initialSection ?? 'by-soup');
     const [focusedSoupId, setFocusedSoupId] = useState<string | null>(initialItem ?? null);
     const [openDoc, setOpenDoc] = useState<{ meta: SheetDocumentMeta; content?: string } | null>(null);
+    const connected = useModelStore(s => s.connected);
+    /** The new-SOUP form is open: the one form every "+ <kind>" opens, held to the ontology's SOUP kind. */
+    const [adding, setAdding] = useState(false);
 
     useEffect(() => {
         if (initialSystem) {
@@ -141,11 +146,20 @@ export function SoupPage({
                     value={tab}
                     onChange={next => show({ type: 'soup', ...(next === 'library' ? {} : { tab: next }) })}
                 />
+                <button type="button" className="ui-pill soup-add" disabled={!connected || !model || adding} onClick={() => setAdding(true)}
+                    title={connected ? 'Declare a SOUP item in the model' : 'Connect to the project to add SOUP'}>Add SOUP</button>
             </div>
+            {adding && model && (
+                <div className="soup-adding">
+                    <NewElementForm model={model} kinds={[SOUP_KIND]} addLabel="Add SOUP" inside={workspace ?? undefined} initiallyOpen
+                        onCreated={id => { setAdding(false); setSelectedItemId(id); show({ type: 'soup', item: id }); }} onCancel={() => setAdding(false)} />
+                </div>
+            )}
 
             {data.entries.length === 0 ? (
                 <div style={{ padding: '28px 36px' }}>
-                    <p className="dh-muted">The model has no SOUP yet.</p>
+                    <PageEmpty title="The model has no SOUP yet"
+                        text="SOUP is software of unknown provenance: a library or component the device uses but did not develop. Add each one with Add SOUP, then link the software that depends on it." />
                 </div>
             ) : tab === 'library' ? (
                 <SoupLibraryPane

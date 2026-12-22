@@ -18,7 +18,7 @@ import { filterScreenGroups, groupScreensBySoftware, screenSystemOptions, UNCATE
 import { SearchField } from '../components/ui/Controls';
 import { FilterRow, FilterSection } from '../components/ui/FilterSection';
 import { TypeFilterSelect } from '../components/TypeFilterSelect';
-import { MemoBrandMark } from '../components/MemoBrandMark';
+import { PageEmpty, PageFrame } from '../components/ui/PageFrame';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { groupParentPath, siblingGroups, waitForPackage } from '../lib/element-package';
 import { relationshipsOfType } from '@engine/browser';
@@ -886,6 +886,16 @@ export function UiScreensWorkspace() {
     const readScreen = named(params.get('screen'), bookChapters.map(chapter => chapter.screen));
     const readChapter = bookChapters.find(chapter => chapter.screen === readScreen) ?? bookChapters[0];
     const readRegion = readChapter ? named(params.get('region'), readChapter.sections.map(section => section.element)) : undefined;
+    if (!editing && bookChapters.length === 0) {
+        return (
+            <PageFrame title="UI screens" tone={2}
+                about="The screens of the device's user interface: each screen's layout, the controls on it, and the requirements and functions each control serves.">
+                <PageEmpty title="No screens yet"
+                    text="Add a screen, then draw its layout and place its controls. Each control can be traced to the requirement or function it serves."
+                    action={<button type="button" className="ui-pill" onClick={() => { setCreateScreenOpen(true); goTo({ edit: true }); }}>Add screen</button>} />
+            </PageFrame>
+        );
+    }
     if (!editing) {
         const elementById = (id?: string) => (id ? Object.values(model.elements).find(element => element.id === id) : undefined);
         return <UiScreensBook model={model} groups={bookGroups} chapterId={readChapter?.screen.id} sectionId={readRegion?.id}
@@ -903,7 +913,7 @@ export function UiScreensWorkspace() {
         <div className="flex flex-1 min-h-0 relative" style={{ background: '#F7F7F5' }}>
             <ExplorerShell
                 title={place}
-                actions={<NewButton label="Add UI element" title="Create a root UIElement screen"
+                actions={<NewButton label="Add screen" title="Add a screen: a top-level UI element whose layout is drawn here"
                     onClick={() => setCreateScreenOpen(open => !open)} pressed={createScreenOpen} />}
             >
                 <div className="px-3 py-2">
@@ -1096,9 +1106,12 @@ export function UiScreensWorkspace() {
                         )}
                     </>
                 ) : (
-                    <div className="flex-1 flex items-center justify-center" style={{ color: '#6B7280', textAlign: 'center' }}>
-                        <div><div style={{ display: 'flex', justifyContent: 'center', marginBottom: 4 }}><MemoBrandMark size={190} /></div><h2 style={{ color: '#374151', fontSize: 18 }}>No screen-layout views</h2><p>Add a MemoScreenLayoutView to begin.</p></div>
-                    </div>
+                    <PageFrame title="UI screens" tone={2}
+                        about="The screens of the device's user interface: each screen's layout, the controls on it, and the requirements and functions each control serves.">
+                        <PageEmpty title="No screens yet"
+                            text="Add a screen, then draw its layout and place its controls. Each control can be traced to the requirement or function it serves."
+                            action={<button type="button" className="ui-pill" onClick={() => setCreateScreenOpen(true)}>Add screen</button>} />
+                    </PageFrame>
                 )}
             </main>
         </div>
