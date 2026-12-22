@@ -76,6 +76,8 @@ export function FlowExplorer({
             auto: true,
             elementIds: [flowId, ...steps.map(s => s.element.id), ...(controls ?? []).map(c => c.id), ...actors.map(a => a.id)],
             relationshipTypes: ['succession', 'allocatedTo', 'flow'],
+            // The flow holds the steps; it is never one of them.
+            properties: { subjectElement: flowId },
         };
     }, [diagrams.length, flowId, diagramType, title, summary, steps, controls, actors]);
 
