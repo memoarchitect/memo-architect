@@ -25,8 +25,8 @@ const REACHED_FROM_A_PAGE = new Set([
     'rules', 'pathway',
     // Custom dashboards live in the Dashboard page: its switcher opens the list of all of them.
     'dashboards',
-    // Clinical space is reached from Home, Systems, and the App Launcher.
-    'clinical',
+    // The three level pages are reached from Home, the App Launcher and each other's tabs.
+    'clinical', 'operational', 'functional',
 ]);
 
 const opens = (entry: (typeof NAV_ENTRIES)[number]): string | undefined =>

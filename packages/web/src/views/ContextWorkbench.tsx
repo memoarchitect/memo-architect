@@ -137,12 +137,12 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
                         {(focus || interaction) && <button className="pathway-button" type="button" onClick={() => setSelection(undefined)}>Clear selection</button>}
                     </div>
                     <div className="pathway-context-next">
-                        <h3>{guided ? 'Next: define the goals' : 'System goals'}</h3>
+                        <h3>{guided ? 'Next: define the use cases' : 'Use cases of the system'}</h3>
                         {guided && <p>Once the boundary is clear, describe what people need to accomplish.</p>}
                         {onOperational && cases.map(goal => <button className="pathway-resource" type="button" key={goal.id} onClick={() => onOperational('operational', goal.id)}>
                             <strong>{goal.name}</strong>
                         </button>)}
-                        {onOperational && <button className="pathway-button pathway-button--primary" type="button" onClick={() => onOperational('clinical')}>{guided ? 'Continue to clinical use cases' : 'Explore clinical goals'} →</button>}
+                        {onOperational && <button className="pathway-button pathway-button--primary" type="button" onClick={() => onOperational('clinical')}>{guided ? 'Continue to clinical use cases' : 'Explore clinical use cases'} →</button>}
                         {diagramHref && <Link className="pathway-button" to={diagramHref}>{canWrite ? 'Edit boundary and interactions' : 'Open full diagram'}</Link>}
                     </div>
                 </aside>
@@ -183,10 +183,10 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
                 </details>}
             </section>
             <section aria-label="Related operational work" style={boundary}>
-                <h2 style={{ margin: 0, fontSize: 18 }}>Related system goals</h2>
+                <h2 style={{ margin: 0, fontSize: 18 }}>Related use cases of the system</h2>
                 {cases.length ? <div className="pathway-resources">{cases.map(goal => <button key={goal.id} className="pathway-resource" type="button" disabled={!onOperational}
                     onClick={() => onOperational?.('operational', goal.id)}><span><strong>{goal.name}</strong>{goal.attributes.goalStatement && <small>{goal.attributes.goalStatement}</small>}</span></button>)}</div>
-                    : <p>No related system goals are recorded here yet.</p>}
+                    : <p>No related use cases are recorded here yet.</p>}
                 {canWrite && workspace && onOperational && <button className="pathway-button" style={{ marginTop: 12 }} type="button" onClick={() => onOperational('operational', undefined, true)}>Add an operational use case</button>}
                 {selected?.file && <details className="pathway-related"><summary>Model details</summary><p>{selected.name}</p><code style={{ overflowWrap: 'anywhere' }}>{selected.file}</code></details>}
             </section>

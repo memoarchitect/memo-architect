@@ -356,9 +356,22 @@ export interface LaneInfo {
     group?: { id: string; label: string };
 }
 
+/** Everything each of these actions is allocated to, in model order: a step can be done by a person and a system together. */
+export function allocationTargets(actions: MemoElement[], model: MemoModelDTO): Map<string, string[]> {
+    const targets = new Map(actions.map(el => [el.id, new Set<string>()]));
+    for (const edge of model.relationships) {
+        if (edge.type === 'allocatedTo' && model.elements[edge.targetId]) targets.get(edge.sourceId)?.add(edge.targetId);
+    }
+    return new Map(actions.map(el => {
+        const found = [...targets.get(el.id)!];
+        return [el.id, found.length > 0 ? found : el.allocatedTo ? [el.allocatedTo] : []];
+    }));
+}
+
 /**
- * Group actions into swimlanes by their allocation target. Lane labels
- * resolve to the allocated element's display name when it exists.
+ * Group actions into swimlanes by their allocation target. A step several
+ * performers share gets a lane that names them all. Lane labels resolve to the
+ * allocated element's display name when it exists.
  */
 export function assignLanes(
     actions: MemoElement[],
@@ -377,14 +390,15 @@ export function assignLanes(
         sources.add(edge.sourceId);
         performers.set(edge.targetId, sources);
     }
+    const allocations = allocationTargets(actions, model);
     for (const el of actions) {
         // Fork/join bars sit between lanes; they never define one of their own.
         if (isControlNode(el, model.registries)) continue;
         const actors = performers.get(el.id);
-        const responsibility = actors?.size === 1 ? actors.values().next().value : el.allocatedTo;
-        const allocatedLane = responsibility
-            ? displayElementAtLevel(responsibility, model, displayLevel).id
-            : UNALLOCATED_LANE;
+        const responsible = [...new Set((actors?.size === 1 ? [...actors] : allocations.get(el.id)!)
+            .map(id => displayElementAtLevel(id, model, displayLevel).id))].sort();
+        const allocatedLane = responsible.join(' + ') || UNALLOCATED_LANE;
+        const allocatedLabel = responsible.map(id => model.elements[id]?.name ?? id).join(', ') || UNALLOCATED_LANE;
         const stage = el.attributes['stage'] || el.attributes['phase'] || UNSTAGED_LANE;
         const nested = grouping === 'allocation-stage';
         const laneId = grouping === 'stage' ? stage : nested ? `${allocatedLane} / ${stage}` : allocatedLane;
@@ -392,15 +406,11 @@ export function assignLanes(
         if (!seen.has(laneId)) {
             const lane: LaneInfo = {
                 id: laneId,
-                label: nested ? stage : grouping === 'allocation' && laneId !== UNALLOCATED_LANE
-                    ? (model.elements[laneId]?.name ?? laneId)
-                    : laneId,
-                ...(nested ? { group: { id: allocatedLane, label: model.elements[allocatedLane]?.name ?? allocatedLane } } : {}),
+                label: nested || grouping === 'stage' ? stage : allocatedLabel,
+                ...(nested ? { group: { id: allocatedLane, label: allocatedLabel } } : {}),
                 color: LANE_COLORS[seen.size % LANE_COLORS.length],
-                inspectElementId: nested && allocatedLane !== UNALLOCATED_LANE
-                    ? allocatedLane
-                    : grouping === 'allocation' && laneId !== UNALLOCATED_LANE
-                    ? laneId
+                inspectElementId: grouping !== 'stage' && responsible.length > 0
+                    ? responsible[0]
                     : Object.values(model.elements).find(candidate => candidate.id === laneId || candidate.name === laneId)?.id
                         ?? el.id,
             };
@@ -709,6 +719,7 @@ export async function computeActionFlowViewLayout(
     if (actions.length === 0) return { nodes: [], edges: [] };
 
     const actionIds = new Set(actions.map(a => a.id));
+    const allocations = allocationTargets(actions, model);
     const { laneOf, lanes } = assignLanes(actions, model, options?.laneGrouping, options?.displayLevel, options?.usePerformers);
     // A selected display level can legitimately roll every responsibility up
     // to one common system. Keep that single lane visible instead of dropping
@@ -1380,9 +1391,8 @@ export async function computeActionFlowViewLayout(
         }
         const ports = portsByAction.get(el.id)!;
         const laneId = laneOf.get(el.id)!;
-        const allocatedName = el.allocatedTo
-            ? displayNameAtLevel(el.allocatedTo, model, options?.displayLevel)
-            : undefined;
+        const allocatedName = [...new Set(allocations.get(el.id)!
+            .map(id => displayNameAtLevel(id, model, options?.displayLevel)))].join(', ') || undefined;
         const isFrame = (frameChildren.get(el.id)?.length ?? 0) > 0;
         const data: ActionFlowNodeData = {
             element: el,

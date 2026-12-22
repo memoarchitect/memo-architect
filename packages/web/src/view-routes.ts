@@ -26,6 +26,8 @@ import type { ActiveView } from './store/model-store';
 const STATIC_VIEW_PATHS: Record<string, string> = {
     dashboard: '/',
     clinical: '/clinical',
+    operational: '/operational',
+    functional: '/functional',
     explore: '/explore',
     dsm: '/dsm',
     ontology: '/ontology',
@@ -76,12 +78,17 @@ const PATH_TO_STATIC_VIEW: Record<string, string> = {
     ...ALIAS_PATHS,
 };
 
-/** Home and Clinical show the whole model. A saved workspace belongs to the next scoped page,
- * and old Home/Clinical links must not overwrite that preference. */
+/** The pages that read the work at one level: clinical, operational or functional. */
+export function isWorkLevel(view: string | undefined): view is 'clinical' | 'operational' | 'functional' {
+    return view === 'clinical' || view === 'operational' || view === 'functional';
+}
+
+/** Home and the level pages show the whole model. A saved workspace belongs to the next scoped page,
+ * and old links to them must not overwrite that preference. */
 export function workspaceForRoute(pathname: string, workspace: string | null): string | null {
     const path = pathname.replace(/\/+$/, '') || '/';
     const view = PATH_TO_STATIC_VIEW[path];
-    return view === 'dashboard' || view === 'clinical' ? null : workspace;
+    return view === 'dashboard' || isWorkLevel(view) ? null : workspace;
 }
 
 /** Lower-case and hyphenate a segment so it survives a round trip through a URL. */

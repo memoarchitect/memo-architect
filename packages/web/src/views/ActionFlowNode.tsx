@@ -623,7 +623,10 @@ function ActionFlowLaneLabelNodeInner({ data, positionAbsoluteX, positionAbsolut
                     fontWeight: 700,
                     color: d.color,
                     // The lane's title is an element's name, shown exactly as the model writes it.
-                    whiteSpace: 'nowrap',
+                    // One longer than its row wraps inside it.
+                    whiteSpace: column ? 'nowrap' : 'normal',
+                    maxHeight: column ? undefined : '100%',
+                    textAlign: 'center',
                     // A label at its home position sits in the lane's reserved
                     // header strip, so it must not mask the start/control edge
                     // that crosses that strip in a vertical flow. Only give it

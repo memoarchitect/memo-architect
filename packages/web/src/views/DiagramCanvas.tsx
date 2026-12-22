@@ -94,7 +94,7 @@ import {
     INTERCONNECTION_PORT_SIZE, PORT_LABEL_OFFSET, NESTED_PITCH, NESTED_PIN_INSET, NESTED_HOUSING_DEPTH,
     savedEdgeStillAttached, foldedAtDepth, isPortElement, type PortDisplay, type PortSide, type PortInfo, type PreviousPlacement,
 } from './templates/interconnection-view';
-import { assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, parameterOfHandle, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting } from './templates/actionflow-view';
+import { allocationTargets, assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, parameterOfHandle, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting } from './templates/actionflow-view';
 import { isStateElement } from './templates/statetransition-view';
 import { drawsUnsavedGeometry, spokeLabelPoint } from './templates/layout-rules';
 import { bendConnector, type Wall } from './templates/connector-bend';
@@ -1826,10 +1826,8 @@ function DiagramCanvasInner() {
     const actionFlowDisplayLevels = useMemo(() => {
         if (!model || !selectedDiagram) return [];
         const included = new Set(selectedDiagram.elementIds);
-        const targets = Object.values(model.elements)
-            .filter(element => included.has(element.id) && element.allocatedTo)
-            .map(element => element.allocatedTo!);
-        return commonDisplayLevels(targets, model);
+        const actions = Object.values(model.elements).filter(element => included.has(element.id));
+        return commonDisplayLevels([...allocationTargets(actions, model).values()].flat(), model);
     }, [model, selectedDiagram]);
     const actionFlowHasStages = useMemo(() => {
         if (!model || !selectedDiagram) return false;

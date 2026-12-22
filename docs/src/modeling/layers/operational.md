@@ -10,7 +10,7 @@ concrete paths that need analysis (scenarios), each an ordered list of actions.
 ![Operational layer](../../images/modeling/layer-operational.svg)
 
 1. **Use case** — an actor's goal: "Deliver PCA therapy". Use `ClinicalUseCase`
-   for clinical goals and `OperationalUseCase` for goals the system serves. Set the
+   for clinical use cases and `OperationalUseCase` for those the system serves. Set the
    goal, trigger and success outcome, and name the actors.
 2. **Workflow** — how the work is organized: `ClinicalWorkflow` or
    `OperationalWorkflow`, with entry and completion conditions. A workflow

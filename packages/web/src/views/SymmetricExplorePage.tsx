@@ -1,4 +1,4 @@
-import { clinicalProcedures } from '../lib/clinical-procedures';
+import { workCatalog } from '../lib/work-levels';
 import { bookLink } from '../lib/book-document';
 import { listsBySystem } from '../lib/system-sections';
 import { viewWriteup } from '../lib/viewpoint-book';
@@ -1533,8 +1533,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         )}
                         {activeTab === 'overview' && (() => {
                             const hasClinical = (() => {
-                                const c = clinicalProcedures(model);
-                                return c.families.length > 0 || c.roots.length > 0 || c.workflows.length > 0;
+                                const c = workCatalog(model);
+                                return c.useCases.length > 0 || c.workflows.length > 0;
                             })();
                             if (!hasClinical && !libraryLink) return null;
                             return (

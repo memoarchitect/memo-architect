@@ -15,7 +15,7 @@ type Element = MemoModelDTO['elements'][string];
 // workflows that accomplish it. Fields are written in place by the operational writer; actors and
 // included use cases are lines in the use case's own body, so they are added and removed there.
 
-const FIELDS = [['goalStatement', 'Goal'], ['successOutcome', 'Observable result'], ['failureOutcome', 'Failure outcome'],
+const FIELDS = [['goalStatement', 'What it achieves'], ['successOutcome', 'Observable result'], ['failureOutcome', 'Failure outcome'],
     ['trigger', 'Trigger'], ['preCondition', 'Precondition'], ['postCondition', 'Postcondition']] as const;
 const muted = { color: COLOR.muted, fontSize: 13, lineHeight: 1.5, margin: 0 } as const;
 const field = { font: 'inherit', fontSize: 14, padding: '8px 10px', border: `1px solid ${COLOR.border}`, borderRadius: 8, width: '100%', boxSizing: 'border-box', resize: 'vertical' } as const;

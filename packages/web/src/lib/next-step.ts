@@ -6,7 +6,7 @@
 // MEMO's method rows lay them out), and asks one question at a time about the layer being built:
 //
 //   1 Context              who uses the system, where, and what it is intended for
-//   2 Clinical flows       the care team or setting, its clinical goals, their workflows, paths, steps, performers
+//   2 Clinical flows       the care team or setting, its clinical use cases, their workflows, paths, steps, performers
 //   3 Operational flows    the same with the system, each goal realizing a clinical one
 //   4 Functional           the parent function, the function each system step calls, the functional flows
 //   5 Logical              the components, and every function allocated to one
@@ -27,6 +27,7 @@ import {
     functionalFlowSteps, functionalStructure, operationalCatalog, operationalChildren, operationalConforms, operationalWorkLevel, workflowCases,
     type MemoModelDTO, type OperationalWorkLevel, type Violation,
 } from '@engine/browser';
+import { stepLinks } from './operational-steps';
 
 /** The layers in the order they are built. */
 export const NEXT_STEP_LAYERS = [
@@ -335,8 +336,8 @@ function clinicalPrompts(model: MemoModelDTO, workspace: string): NextStepPrompt
     // The care team or setting is picked beside the name (`choicesFor`); the first one is the default.
     return [ask({
         check: 'use-case', layer: 'clinical', subjectId: workspace, order: 2, answer: 'name', action: { operation: 'use-case', level: 'clinical', subjectId: subjects[0].id },
-        question: `Which clinical procedure does ${nameOf(model, workspace)} serve? Name the first clinical goal.`,
-        why: 'Clinical goals and their workflows come first, independently of a product.',
+        question: `Which clinical procedure does ${nameOf(model, workspace)} serve? Name the first clinical use case.`,
+        why: 'Clinical use cases and their workflows come first, independently of a product.',
     })];
 }
 
@@ -344,14 +345,14 @@ function operationalPrompts(model: MemoModelDTO, workspace: string): NextStepPro
     const roots = threadRoots(model, workspace, 'operational');
     if (!roots.length) return [ask({
         check: 'use-case', layer: 'operational', subjectId: workspace, order: 1, answer: 'name', action: { operation: 'use-case', level: 'operational', subjectId: workspace },
-        question: `What is ${nameOf(model, workspace)} used for? Name its first goal.`, why: 'Each use of the system is a use case.',
+        question: `What is ${nameOf(model, workspace)} used for? Name its first use case.`, why: 'Each use of the system is a use case.',
     })];
     const clinical = threadRoots(model, workspace, 'clinical').length > 0;
     return roots.flatMap(root => [
-        // Each operational goal realizes a clinical one, once there are clinical goals to realize.
+        // Each operational use case realizes a clinical one, once there is one to realize.
         ...(clinical && !hasEdge(model, 'realizes', edge => edge.sourceId === root && operationalWorkLevel(model, edge.targetId) === 'clinical') ? [ask({
             check: 'realizes-clinical', layer: 'operational', subjectId: root, threadId: root, order: 10, answer: 'choose', action: { operation: 'refine', level: 'operational', sourceId: root },
-            question: `Which clinical goal does “${nameOf(model, root)}” serve? Pick it.`, why: 'Operational work realizes clinical work: the system serves a procedure.',
+            question: `Which clinical use case does “${nameOf(model, root)}” serve? Pick it.`, why: 'Operational work realizes clinical work: the system serves a procedure.',
         })] : []),
         ...chainPrompts(model, root, 'operational', 'operational'),
     ]);
@@ -361,9 +362,9 @@ function operationalPrompts(model: MemoModelDTO, workspace: string): NextStepPro
 
 /** The leaf steps the system itself performs, which call no system function yet. */
 function systemStepsWithoutFunction(model: MemoModelDTO, workspace: string, scenarioId: string): string[] {
+    const links = stepLinks(model);
     return leafSteps(model, scenarioId).filter(step =>
-        hasEdge(model, 'performs', edge => edge.targetId === step && (edge.sourceId === workspace || conforms(model, edge.sourceId, ['System', 'SystemOfSystems'])))
-        && !hasEdge(model, 'performs', edge => edge.sourceId === step && operationalConforms(model, edge.targetId, 'SystemFunction')));
+        (links.systemLinks(step).length || hasEdge(model, 'performs', edge => edge.targetId === step && edge.sourceId === workspace)) && !links.functions(step).length);
 }
 
 function functionalPrompts(model: MemoModelDTO, workspace: string): NextStepPrompt[] {

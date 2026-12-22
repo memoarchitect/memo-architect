@@ -467,14 +467,15 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         },
     ];
 
-    const clinicalSpace: AppTile = {
-        id: 'clinical-explorer',
-        label: 'Clinical',
-        path: '/clinical',
-        color: '#0D9488',
-        icon: <Glyph path="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />,
-        onLaunch: () => openView({ type: 'clinical' }, 'diagram', '/clinical'),
-    };
+    const reader = (type: 'clinical' | 'operational' | 'functional', label: string, color: string, glyph: string): AppTile => ({
+        id: `${type}-explorer`, label, path: `/${type}`, color, icon: <Glyph path={glyph} />,
+        onLaunch: () => openView({ type }, 'diagram', `/${type}`),
+    });
+    const readers = [
+        reader('clinical', 'Clinical', '#0D9488', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
+        reader('operational', 'Operational', COLOR.primary, GLYPHS.viewpoint),
+        reader('functional', 'Functional', '#0F766E', GLYPHS.workflow),
+    ];
 
     const functionsTile: AppTile = {
         id: 'functions',
@@ -495,12 +496,13 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     };
 
     const byId = (list: AppTile[], ids: string[]) => ids.map(id => list.find(a => a.id === id)).filter((a): a is AppTile => !!a);
-    const allTiles: AppTile[] = [clinicalSpace, functionsTile, ...explorationApps, ...architectureApps, ...assuranceApps, ...workspaceApps];
+    const allTiles: AppTile[] = [...readers, functionsTile, ...explorationApps, ...architectureApps, ...assuranceApps, ...workspaceApps];
 
     const groups: { title: string; apps: AppTile[] }[] = [
         { title: 'Explore', apps: byId(allTiles, ['home', 'viewpoints', 'model-tree', 'method']) },
         { title: 'Clinical', apps: byId(allTiles, ['clinical-explorer']) },
-        { title: 'Operational', apps: byId(allTiles, ['operational']) },
+        { title: 'Operational', apps: byId(allTiles, ['operational-explorer']) },
+        { title: 'Functional', apps: byId(allTiles, ['functional-explorer']) },
         { title: 'System & architecture', apps: byId(allTiles, ['explore-home', 'functions', 'interfaces']) },
         { title: 'Software', apps: byId(allTiles, ['soup', 'cybersecurity', 'ui-screens']) },
         { title: 'Assurance & quality', apps: byId(allTiles, ['traceability', 'risk-analysis', 'dhf', 'releases', 'review']) },

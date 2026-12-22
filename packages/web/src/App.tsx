@@ -3,13 +3,13 @@ import { useEffect, lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { elementIdOf, savedRef } from './lib/element-refs';
 import { Routes, Route, useParams, useNavigate, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useModelStore } from './store/model-store';
-import { isPermalinkPath, isRouteOwnedPath, pathToView, slug, staticViewPaths, viewToPath, workspaceForRoute } from './view-routes';
+import { isPermalinkPath, isWorkLevel, isRouteOwnedPath, pathToView, slug, staticViewPaths, viewToPath, workspaceForRoute } from './view-routes';
 import { elementUrl } from './router';
 import { isFeatureEnabled } from './config/feature-flags';
 import { connectWebSocket, loadEmbeddedData } from './store/ws-client';
 import { UnifiedTopBar } from './components/UnifiedTopBar';
 import { SymmetricExplorePage } from './views/SymmetricExplorePage';
-import { ClinicalExplorerPage } from './views/ClinicalHome';
+import { WorkReaderPage } from './views/WorkReader';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { UnifiedPropertiesPanel } from './components/UnifiedPropertiesPanel';
 import { BulkEditPanel } from './components/BulkEditPanel';
@@ -127,7 +127,9 @@ export function UnifiedCanvas() {
             case 'dashboard':
                 return <Dashboard />;
             case 'clinical':
-                return <ClinicalExplorerPage />;
+            case 'operational':
+            case 'functional':
+                return <WorkReaderPage level={activeView.type} />;
             case 'explore':
                 return <SymmetricExplorePage nodeId={activeView.nodeId} />;
             case 'dashboards':
@@ -365,7 +367,7 @@ export function App() {
     const [problemsOpen, setProblemsOpen] = useState(false);
     const booksBrowser = useBrowserMode(s => s.books);
 
-    const isArchitectureHome = (activeView.type === 'explore' || activeView.type === 'dashboard' || activeView.type === 'clinical')
+    const isArchitectureHome = (activeView.type === 'explore' || activeView.type === 'dashboard' || isWorkLevel(activeView.type))
         && !isCatalogRoute
         && location.pathname !== '/viewpoints';
 
@@ -489,7 +491,7 @@ export function App() {
 
     const isPureExplorePage = (
         activeView.type === 'dashboard'
-        || activeView.type === 'clinical'
+        || isWorkLevel(activeView.type)
         || activeView.type === 'explore'
     ) && !isCatalogRoute && location.pathname !== '/viewpoints';
 
@@ -919,7 +921,7 @@ function UrlNavigationSync() {
         // Explorer and guided pages navigate directly. The browser can already
         // be at the destination while React Router still reports the origin.
         // Pushing the same destination twice makes the first Back appear inert.
-        if ((activeView.type === 'pathway' || activeView.type === 'explore' || activeView.type === 'clinical') && url) {
+        if ((activeView.type === 'pathway' || activeView.type === 'explore' || isWorkLevel(activeView.type)) && url) {
             const address = routerAddress();
             const current = pathToView(address.pathname, address.search);
             if (current?.type === activeView.type && viewToPath(current) === url

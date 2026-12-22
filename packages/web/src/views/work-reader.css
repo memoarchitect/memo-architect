@@ -1,0 +1,86 @@
+/* The clinical, operational and functional pages read like a book: one column of text, headings, and few boxes. */
+.wr-page { color: #112c49; font-size: 16px; line-height: 1.6; }
+:where(.wr-page button) { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; padding: 0; text-align: left; }
+.wr-page h1 { font-size: clamp(30px, 3vw, 42px); line-height: 1.15; letter-spacing: -.02em; margin: 0; }
+.wr-page h2 { font-size: 25px; line-height: 1.25; letter-spacing: -.01em; margin: 0 0 14px; }
+.wr-page h3, .wr-page h3 .wr-link { font-weight: 650; }
+.wr-page h3 { font-size: 19px; line-height: 1.35; margin: 0 0 8px; }
+.wr-page .wr-link { color: #075e96; font-weight: 550; display: inline; }
+.wr-page .wr-link:hover { text-decoration: underline; }
+
+.wr-topnav { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 28px; border-bottom: 1px solid #dce6ee; }
+.wr-levels { display: flex; gap: 24px; }
+.wr-levels button { padding: 10px 0; font-weight: 600; color: #4c6278; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.wr-levels button:hover { color: #0b6e68; }
+.wr-levels button[aria-current] { color: #0b6e68; border-bottom-color: #0d9488; }
+.wr-actions { display: flex; align-items: center; gap: 18px; font-size: 14.5px; }
+.wr-page .wr-edit { padding: 7px 14px; border-radius: 8px; background: #0c3558; color: #fff; font-weight: 600; }
+.wr-page .wr-edit:hover { background: #092844; }
+
+.wr-title { max-width: 70ch; margin-bottom: 34px; }
+.wr-lead { font-size: 19px; line-height: 1.5; color: #2f465d; margin: 12px 0 0; }
+.wr-eyebrow { display: block; font-size: 14px; font-weight: 600; color: #0f766e; margin-bottom: 4px; }
+.wr-crumb { display: flex; flex-wrap: wrap; font-size: 14px; margin-bottom: 20px; }
+.wr-crumb i { margin: 0 8px; font-style: normal; color: #8ba0b2; }
+.wr-crumb b { font-weight: 550; color: #4c6278; }
+
+.wr-chapter { display: grid; grid-template-columns: minmax(0, 72ch) minmax(150px, 220px); gap: 56px; align-items: start; }
+.wr-chapter article > section { margin-top: 44px; scroll-margin-top: 20px; }
+.wr-chapter p, .wr-prose p { margin: 0 0 14px; }
+.wr-opening { margin-top: 18px; }
+.wr-chapter .wr-lead { margin: 0 0 16px; }
+.wr-chapter .wr-statement { font-size: 17px; color: #2f465d; margin-bottom: 8px; }
+.wr-figure { display: block; width: 100%; max-height: 260px; object-fit: contain; object-position: left; margin-top: 24px; }
+.wr-sub { margin: 0 0 32px; }
+.wr-bounds { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 14px; font-size: 15px; color: #43576e; }
+.wr-bounds dt { font-weight: 600; }
+.wr-bounds dd { margin: 0; }
+.wr-chapter .wr-refs { font-size: 15px; color: #43576e; margin-bottom: 6px; }
+.wr-page .wr-gap { color: #8a5a12; font-size: 15px; }
+.wr-conflict { color: #991b1b; font-weight: 600; }
+
+.wr-steps { list-style: decimal; margin: 0 0 16px; padding-left: 28px; }
+.wr-steps li { margin-bottom: 14px; padding-left: 6px; }
+.wr-steps li::marker { color: #0f766e; font-weight: 700; }
+.wr-page .wr-step { font-weight: 600; }
+.wr-page .wr-step:hover { color: #075e96; text-decoration: underline; }
+.wr-steps li p { margin: 2px 0; }
+.wr-steps small { display: block; font-size: 14px; color: #4c6278; }
+.wr-page .wr-open { color: #075e96; font-weight: 600; }
+.wr-page .wr-open:hover { text-decoration: underline; }
+.wr-terms { margin: 0; }
+.wr-terms div { margin-bottom: 12px; }
+.wr-terms dd { margin: 0; }
+
+.wr-aside { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 9px; font-size: 14px; line-height: 1.4; border-left: 1px solid #dce6ee; padding-left: 18px; }
+.wr-aside strong { color: #4c6278; font-weight: 600; }
+
+.wr-details { margin-top: 44px; padding-top: 14px; border-top: 1px solid #dce6ee; font-size: 14.5px; }
+.wr-details summary { cursor: pointer; font-weight: 600; color: #43576e; }
+.wr-details dl { margin: 12px 0; }
+.wr-details dl div { display: grid; grid-template-columns: 180px 1fr; gap: 12px; padding: 5px 0; }
+.wr-details dt { color: #4c6278; }
+.wr-details dd { margin: 0; overflow-wrap: anywhere; }
+
+.wr-part { margin-bottom: 48px; }
+.wr-prose { max-width: 72ch; }
+.wr-contents { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 28px 24px; }
+.wr-page .wr-entry { display: flex; flex-direction: column; gap: 5px; }
+.wr-cover { display: block; aspect-ratio: 1.55; border-radius: 12px; overflow: hidden; margin-bottom: 6px; }
+.wr-cover img, .wr-cover svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wr-entry strong { font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.wr-page .wr-entry:hover strong { color: #075e96; text-decoration: underline; }
+.wr-entry-text { font-size: 15px; line-height: 1.5; color: #2f465d; }
+.wr-entry small { font-size: 14px; color: #4c6278; }
+
+@media (max-width: 900px) {
+    .wr-chapter { grid-template-columns: minmax(0, 1fr); }
+    .wr-aside { display: none; }
+    .wr-bounds, .wr-details dl div { grid-template-columns: 1fr; gap: 0 0; }
+    .wr-bounds dd { margin-bottom: 8px; }
+}
+
+/* The breakdown fits the reading column rather than scrolling sideways. */
+.wr-chapter .dt-canvas { width: 100%; }
+.wr-chapter .dt-branches { width: 100%; }
+.wr-chapter .dt-branch { flex: 1 1 0; width: auto; min-width: 150px; }

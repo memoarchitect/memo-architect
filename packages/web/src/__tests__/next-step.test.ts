@@ -86,7 +86,7 @@ describe('next step builds a model top down', () => {
         expect([...new Set(prompts.map(item => item.layer))]).toEqual(['context', 'clinical', 'operational', 'functional', 'logical', 'implementation']);
     });
 
-    it('moves to clinical flows once the context is there: the care team, then its first clinical goal', () => {
+    it('moves to clinical flows once the context is there: the care team, then its first clinical use case', () => {
         expect(firstOf(model(context)).id).toBe('clinical-subject:pump');
         expect(firstOf(model(context)).action).toEqual({ operation: 'context', level: 'clinical' });
         const goal = firstOf(model([...context, careTeam]));
@@ -96,7 +96,7 @@ describe('next step builds a model top down', () => {
         expect(choicesFor(model([...context, careTeam]), goal, 'pump').map(element => element.id)).toEqual(['team']);
     });
 
-    it('walks a clinical goal down to its performed steps before any operational work', () => {
+    it('walks a clinical use case down to its performed steps before any operational work', () => {
         const m = model([...context, careTeam, analgesia]);
         expect(ids(m).slice(0, 2)).toEqual(['actor:analgesia', 'workflow:analgesia']);
         expect(nextStepPrompts(m, { workspace: 'pump' })[1].action).toEqual({ operation: 'workflow', level: 'clinical', useCaseId: 'analgesia' });
@@ -107,7 +107,7 @@ describe('next step builds a model top down', () => {
         expect(firstOf(model(clinical, clinicalLinks)).layer).toBe('operational');
     });
 
-    it('asks which clinical goal an operational goal serves, then walks its chain', () => {
+    it('asks which clinical use case an operational one serves, then walks its chain', () => {
         const m = model([...clinical, bolus], clinicalLinks);
         expect(ids(m).slice(0, 3)).toEqual(['realizes-clinical:bolus', 'actor:bolus', 'workflow:bolus']);
         const realize = nextStepPrompts(m, { workspace: 'pump' })[0];

@@ -27,7 +27,7 @@ import { GridView } from '../../../views/GridView';
 import { BrowserView } from '../../../views/BrowserView';
 import { ScreenLayoutView } from '../../../views/ScreenLayoutView';
 import { selectedLayoutProviderId } from '../../layout-selection';
-import { commonDisplayLevels, type ActionFlowDisplayLevel, type ActionFlowKind, type ActionFlowLaneGrouping } from '../../../views/templates/actionflow-view';
+import { allocationTargets, commonDisplayLevels, type ActionFlowDisplayLevel, type ActionFlowKind, type ActionFlowLaneGrouping } from '../../../views/templates/actionflow-view';
 import {
     buildViewpointFilter, computeDiagramScene, nonCanvasKind, resolveViewKind,
 } from './scene-source';
@@ -199,9 +199,8 @@ export function MaxGraphCanvas() {
     const actionFlowLevels = useMemo(() => {
         if (!model || !selectedDiagram) return [];
         const included = new Set(selectedDiagram.elementIds);
-        return commonDisplayLevels(Object.values(model.elements)
-            .filter(element => included.has(element.id) && element.allocatedTo)
-            .map(element => element.allocatedTo!), model);
+        const actions = Object.values(model.elements).filter(element => included.has(element.id));
+        return commonDisplayLevels([...allocationTargets(actions, model).values()].flat(), model);
     }, [model, selectedDiagram]);
 
     // ── Scene computation (same template pipeline as the ReactFlow canvas) ────

@@ -41,7 +41,7 @@ with the one control that answers it and a line showing which layer is being bui
 It builds the model top down, one layer at a time:
 
 1. **Context:** who uses the system, where, and what it is intended for.
-2. **Clinical flows:** the care team or setting, its clinical goals, their workflows,
+2. **Clinical flows:** the care team or setting, its clinical use cases, their workflows,
    paths and steps, and who performs each step.
 3. **Operational flows:** the same with the system, each goal serving a clinical one.
 4. **Functional flows and tree:** the parent function, the function each system step

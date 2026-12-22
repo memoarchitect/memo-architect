@@ -185,6 +185,18 @@ describe('actionPortNames', () => {
 });
 
 describe('assignLanes', () => {
+    it('gives a step several performers share a lane that names them all', () => {
+        const nurse = el('nurse', { name: 'Nurse' });
+        const pump = el('pump', { name: 'Pump' });
+        const start = el('start', { allocatedTo: 'pump' });
+        const m = model([nurse, pump, start]);
+        m.relationships.push(
+            { id: 'r1', type: 'allocatedTo', sourceId: 'start', targetId: 'pump', attributes: {} } as MemoRelationship,
+            { id: 'r2', type: 'allocatedTo', sourceId: 'start', targetId: 'nurse', attributes: {} } as MemoRelationship,
+        );
+        expect(assignLanes([start], m).lanes.map(lane => lane.label)).toEqual(['Nurse, Pump']);
+    });
+
     it('groups actions by allocation target and resolves lane labels', () => {
         const target = el('infusionMgr', { kind: 'SoftwareComponent', construct: 'part', name: 'InfusionManager' });
         const a = el('computeFlow', { allocatedTo: 'infusionMgr' });

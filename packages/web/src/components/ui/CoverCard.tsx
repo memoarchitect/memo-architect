@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Glyph } from './Cards';
 import '../../views/viewpoint-book.css';
 
-/** Geometric cover artwork shared across Books, Home, and Clinical tiles. */
+/** Geometric cover artwork shared across Books, Home and flow tiles. */
 export function CoverArt({ variant }: { variant: number }) {
     return (
         <svg className="cover-art" viewBox="0 0 240 180" fill="none" aria-hidden="true">
@@ -39,7 +39,7 @@ export interface CoverCardProps {
 
 /**
  * Single canonical cover card used across Books (`BookLibrary`), Home (`ExploreSection`),
- * and Clinical Explorer (`ClinicalHome`). Editing this component updates every cover card app-wide.
+ * and the flow explorer. Editing this component updates every cover card app-wide.
  */
 export function CoverCard({ title, meta, variant, glyph, iconSlot, onOpen, className }: CoverCardProps) {
     return (

@@ -172,7 +172,9 @@ export type ActiveView =
     | { type: 'sysml-generator' }        // E: NL → SysML (#54) (gated: ai-tools)
     | { type: 'ai-pending' }             // E: proposals from AI coding tools, waiting for approval (gated: ai-tools)
     | { type: 'dashboard' }           // N1: home dashboard (replaces welcome after model loads)
-    | { type: 'clinical' }            // top-level clinical procedures & workflows explorer
+    | { type: 'clinical' }    // the care team's work, whatever system it uses, read like a book
+    | { type: 'operational' } // the same page for the work done with the system as a black box
+    | { type: 'functional' }  // the same page for what the system does inside
     | { type: 'explore'; nodeId?: string; tab?: 'overview' | 'functions' | 'interfaces' | 'views' | 'assurance'; mode?: 'architecture' | 'operational' | 'assurance' | 'documents'; domain?: 'hardware' | 'software' | 'deployment' } // hierarchical SoS & systems explorer
     | { type: 'dashboards' }          // custom dashboards: list
     | { type: 'custom-dashboard'; dashboardId: string; scope?: DashboardScope } // one markdown dashboard
