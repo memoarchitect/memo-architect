@@ -32,9 +32,14 @@ import { viewFor } from './DashboardPage';
 import { InterfacesPanel } from '../components/InterfacesPanel';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { DocumentExportButton } from '../components/DocumentExportButton';
-import { PartChooser, PartField, PortTypeSelect } from '../components/PartPicker';
+import { PartChooser, PartField, PortTypeSelect, layerName } from '../components/PartPicker';
 import { ActionButton, ControlIcon } from '../components/TraceControls';
 import { COLOR, FONT } from '../styles/tokens';
+import type { InterfacePart, InterfaceParts, MemoModelDTO } from '@engine/browser';
+import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
+import { GLYPHS, ListRow, toneOf } from '../components/ui/Cards';
+import { ontologyLabel } from '../lib/ontology-labels';
+import './interfaces-page.css';
 
 const ALERT = '#B91C1C';
 const CAUTION = '#B45309';
@@ -172,15 +177,9 @@ export function InterfacesPage() {
                     </div>
                 </div>
             ) : (
-            <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '24px 32px' }}>
-                <div style={{ maxWidth: 980, margin: '0 auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' }}>
-                    <div>
-                        <h1 style={{ margin: 0, fontSize: FONT.lg, color: COLOR.primary }}>Interfaces</h1>
-                        <p style={{ margin: '4px 0 0', fontSize: FONT.sm, color: COLOR.muted }}>
-                            Choose a part to see its ports: what each carries, which way, and what it connects to. Choose a second part
-                            to keep only the ports that connect the two. A port of something nested inside a part that leads out of it counts as the part's.
-                        </p>
-                    </div>
+            <PageFrame title="Interfaces" tone={1}
+                about="Choose a part to see its ports: what each carries, which way, and what it connects to. Choose a second part to keep only the ports that connect the two.">
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' }}>
 
                     {model && index ? (
                         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', gap: '10px', alignItems: 'center' }}>
@@ -293,9 +292,45 @@ export function InterfacesPage() {
                             <MemoMarkdownView className="memo-doc" html={html} model={model} />
                         </div>
                     )}
+
+                    {!openDoc && !docId && !a && model && index && index.layers.length > 0 && (
+                        <InterfacesStart model={model} index={index} onOpen={id => ask({ a: id })} />
+                    )}
                 </div>
-            </div>
+            </PageFrame>
             )}
         </div>
     );
+}
+
+/** The parts with the most interfaces at the top of each layer, held to this many a layer so the page opens at once. */
+const START_PARTS = 12;
+
+/**
+ * What the page shows before a part is chosen: per layer, its top parts and the parts directly under them, the ones
+ * crossed by the most interfaces first, so the page opens on the model's interfaces rather than on an empty question.
+ */
+function InterfacesStart({ model, index, onOpen }: { model: MemoModelDTO; index: InterfaceParts; onOpen: (id: string) => void }) {
+    const completeness = useModelStore(s => s.completeness);
+    const layers = useMemo(() => index.layers.map(({ layer, roots }) => {
+        const near = [...roots, ...roots.flatMap(root => index.parts[root]?.children ?? [])];
+        const parts = near.map(id => ({ part: index.parts[id], count: interfacesFor(model, { of: id }).length }))
+            .filter((entry): entry is { part: InterfacePart; count: number } => Boolean(entry.part) && entry.count > 0)
+            .sort((x, y) => y.count - x.count || x.part.name.localeCompare(y.part.name))
+            .slice(0, START_PARTS);
+        const label = completeness?.layers.find(l => l.layerId === layer)?.layerLabel ?? layerName(layer);
+        return { layer, label, parts };
+    }).filter(entry => entry.parts.length > 0), [model, index, completeness]);
+
+    if (layers.length === 0) {
+        return <PageEmpty title="No interfaces yet" text="No part's ports are connected to another part yet. Connect two ports in an architecture view, then come back." />;
+    }
+    return <>{layers.map(({ layer, label, parts }) => (
+        <PageSection key={layer} title={label} note="The parts most interfaces cross">
+            <div className="if-start">{parts.map(({ part, count }, i) =>
+                <ListRow key={part.id} icon={GLYPHS.element} tone={toneOf(i)} title={part.name}
+                    caption={`${count} interface${count === 1 ? '' : 's'} · ${ontologyLabel(model.registries, part.kind)}`} onOpen={() => onOpen(part.id)} />)}
+            </div>
+        </PageSection>
+    ))}</>;
 }
