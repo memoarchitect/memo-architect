@@ -1,0 +1,57 @@
+.es-section { margin: 24px 0 8px; }
+.es-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin: 0 0 14px;
+}
+.es-head-copy { flex: 1; min-width: 0; }
+.es-head-copy h2 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.035em; line-height: 1.2; }
+.es-sub { margin: 4px 0 0; font-size: 14px; color: #526478; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.es-action {
+    flex-shrink: 0;
+    white-space: nowrap;
+    color: var(--el-action, #064fce);
+    background: none;
+    border: none;
+    padding: 4px 0;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.es-action span { margin-left: 4px; }
+.es-action:hover { text-decoration: underline; }
+
+.es-tile {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    align-self: flex-start;
+    display: block;
+    width: 100%;
+}
+.es-cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16px;
+    aspect-ratio: 1.82;
+    overflow: hidden;
+    background-image: linear-gradient(140deg, #ffffffa3, transparent);
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.es-cover > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.es-cover > svg { width: 100%; height: 100%; object-fit: contain; display: block; }
+.es-glyph-wrap { display: inline-flex; align-items: center; justify-content: center; color: #1e3a5f; opacity: 0.78; }
+.es-title { display: block; font-size: 15px; margin-top: 10px; line-height: 1.35; font-weight: 600; color: var(--el-ink, #0b1728); }
+.es-meta { display: block; font-size: 13px; color: #526478; margin-top: 3px; }
+.es-tile:hover .es-cover { transform: translateY(-3px); box-shadow: 0 8px 14px -6px #0b1e2d30; }
+.es-tile:hover .es-title { color: var(--el-action, #064fce); }
+
+@media (max-width: 640px) {
+    .es-head { flex-wrap: wrap; gap: 6px; }
+    .es-sub { white-space: normal; }
+}

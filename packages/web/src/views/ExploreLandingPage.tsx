@@ -4,21 +4,35 @@ import { useModelStore } from '../store/model-store';
 import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { Rail } from '../components/ui/Rail';
 import { useToolMenu } from '../components/ToolsAppLauncher';
-import { toneOf, WideCard } from '../components/ui/Cards';
+import { GLYPHS, toneOf, WideCard } from '../components/ui/Cards';
+import { ExploreSection, ExploreTile } from '../components/ui/ExploreSection';
 import { exploreDirectChildren, exploreGroupedSystems, exploreNodeInfo, exploreRoots } from '../lib/hierarchy-explore';
 import { loadSavedImage, resolveElementImageUrl, saveImage, useProjectAssets } from '../lib/explore-images';
 import { overviewContent } from '../lib/overview-content';
 import { SystemArtwork } from './SystemArtwork';
 import { clinicalProcedures } from '../lib/clinical-procedures';
+import { readBook, type Book } from '../lib/book-document';
+import { bookVolumes } from '../lib/viewpoint-book';
 import './explore-landing.css';
 
 export function ExploreLandingPage({ children }: { children?: ReactNode }) {
     const model = useModelStore(s => s.model);
+    const dashboards = useModelStore(s => s.dashboards);
     const setActiveMode = useModelStore(s => s.setActiveMode);
     const setActiveView = useModelStore(s => s.setActiveView);
     const setExplorerTab = useModelStore(s => s.setExplorerTab);
     const navigate = useNavigate();
     const { modeling } = useToolMenu();
+
+    const books = useMemo(() => {
+        const parsed = dashboards.map(readBook).filter((b): b is Book => !!b);
+        if (!model || !parsed.length) return [];
+        const volumes = bookVolumes(model, parsed);
+        return parsed.map(book => {
+            const vol = volumes.find(v => (book.systemId && (v.root === book.systemId || v.key === book.systemId)));
+            return { book, systemKey: vol?.key, systemLabel: vol?.label };
+        });
+    }, [dashboards, model]);
 
     // Determine landing root: SoS if one exists; otherwise the single System
     const rootInfo = useMemo(() => {
@@ -81,10 +95,18 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
         setPickerOpen(false);
     }
 
-    function openBooks() {
+    function openBooks(book?: { book: Book; systemKey?: string }) {
         setActiveMode('diagram');
         setExplorerTab('views');
         setActiveView({ type: 'welcome' });
+        if (book) {
+            const params = new URLSearchParams();
+            if (book.systemKey) params.set('bookSystem', book.systemKey);
+            params.set('layout', 'tiles');
+            params.set('book', book.book.id);
+            navigate(`/viewpoints?${params.toString()}`);
+            return;
+        }
         navigate('/viewpoints');
     }
 
@@ -129,68 +151,80 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                                         <button type="button" className="el-action-btn" onClick={() => openClinical()}>Clinical</button>
                                     )}
                                     <button type="button" className="el-action-btn el-action-btn--primary" onClick={() => explore(rootInfo.id)}>System</button>
-                                    <button type="button" className="el-action-btn" onClick={openBooks}>Books</button>
+                                    <button type="button" className="el-action-btn" onClick={() => openBooks()}>Books</button>
                                 </div>
                             </div>
                         </div>
                     </section>
                 )}
                 {!rootInfo && <h1>{model?.metadata?.modelName ?? 'Home'}</h1>}
-                {section && section.items.length > 0 && (
-                    <section>
-                        <h2>{section.heading}</h2>
-                        <Rail label={section.heading} per={4.25}>
-                            {section.items.map((item, index) => {
-                                const image = loadSavedImage(item.id) ?? loadSavedImage(item.targetId)
-                                    ?? resolveElementImageUrl(model, item.id) ?? resolveElementImageUrl(model, item.targetId);
-                                return (
-                                    <button type="button" className="el-system" key={item.id} onClick={() => explore(item.targetId)}>
-                                        <span className={`el-cover ui-tone-${toneOf(index)}`}>
-                                            {image ? <img src={image} alt="" loading="lazy" /> : <SystemArtwork compact variant={index} />}
-                                        </span>
-                                        <strong>{item.name}</strong>
-                                    </button>
-                                );
-                            })}
-                        </Rail>
-                    </section>
-                )}
                 {clinicalPreview && clinicalPreview.items.length > 0 && (
-                    <section className="el-clinical-section" aria-label="Clinical procedures">
-                        <div className="el-section-head">
-                            <div>
-                                <h2>{clinicalPreview.title}</h2>
-                                <p className="el-section-sub">
-                                    System-independent clinical layer · {clinical!.goals.length} clinical {clinical!.goals.length === 1 ? 'goal' : 'goals'} · {clinical!.allWorkflows.length} {clinical!.allWorkflows.length === 1 ? 'workflow' : 'workflows'}
-                                </p>
-                            </div>
-                            <button type="button" className="el-link" onClick={() => openClinical()}>
-                                Explore clinical <span aria-hidden="true">→</span>
-                            </button>
-                        </div>
-                        <Rail label="Clinical procedures" per={4.25}>
-                            {clinicalPreview.items.map((item, index) => {
-                                const pic = clinicalPictures.get(item.attributes.providedId ?? '')
-                                    ?? clinicalPictures.get(item.shortId ?? '')
-                                    ?? resolveElementImageUrl(model, item.id);
-                                const subCount = clinicalPreview.isGroup ? clinical!.children(item.id).length : 0;
-                                return (
-                                    <button
-                                        type="button"
-                                        className="el-system el-clinical-card"
-                                        key={item.id}
-                                        onClick={() => openClinical(clinicalPreview.isGroup ? { group: item.id } : { workflow: item.id })}
-                                    >
-                                        <span className={`el-cover el-clinical-cover ui-tone-${toneOf(index)}`}>
-                                            {pic ? <img src={pic} alt="" loading="lazy" /> : <SystemArtwork compact variant={index + 2} />}
-                                        </span>
-                                        <strong>{item.name}</strong>
-                                        {subCount > 0 && <span className="el-card-meta">{subCount} {subCount === 1 ? 'indication' : 'indications'}</span>}
-                                    </button>
-                                );
-                            })}
-                        </Rail>
-                    </section>
+                    <ExploreSection
+                        title="Clinical"
+                        subtitle={`${clinical!.goals.length} clinical ${clinical!.goals.length === 1 ? 'goal' : 'goals'} · ${clinical!.allWorkflows.length} ${clinical!.allWorkflows.length === 1 ? 'workflow' : 'workflows'}`}
+                        actionLabel="Explore clinical"
+                        onAction={() => openClinical()}
+                    >
+                        {clinicalPreview.items.map((item, index) => {
+                            const pic = clinicalPictures.get(item.attributes.providedId ?? '')
+                                ?? clinicalPictures.get(item.shortId ?? '')
+                                ?? resolveElementImageUrl(model, item.id);
+                            const subCount = clinicalPreview.isGroup ? clinical!.children(item.id).length : 0;
+                            return (
+                                <ExploreTile
+                                    key={item.id}
+                                    index={index}
+                                    title={item.name}
+                                    meta={subCount > 0 ? `${subCount} ${subCount === 1 ? 'indication' : 'indications'}` : undefined}
+                                    image={pic}
+                                    fallback={<SystemArtwork compact variant={index + 2} />}
+                                    onOpen={() => openClinical(clinicalPreview.isGroup ? { group: item.id } : { workflow: item.id })}
+                                />
+                            );
+                        })}
+                    </ExploreSection>
+                )}
+                {section && section.items.length > 0 && (
+                    <ExploreSection
+                        title={section.heading}
+                        subtitle={`${section.items.length} ${section.items.length === 1 ? 'system' : 'systems'}`}
+                        actionLabel={rootInfo ? 'Explore system' : undefined}
+                        onAction={rootInfo ? () => explore(rootInfo.id) : undefined}
+                    >
+                        {section.items.map((item, index) => {
+                            const image = loadSavedImage(item.id) ?? loadSavedImage(item.targetId)
+                                ?? resolveElementImageUrl(model, item.id) ?? resolveElementImageUrl(model, item.targetId);
+                            return (
+                                <ExploreTile
+                                    key={item.id}
+                                    index={index}
+                                    title={item.name}
+                                    image={image}
+                                    fallback={<SystemArtwork compact variant={index} />}
+                                    onOpen={() => explore(item.targetId)}
+                                />
+                            );
+                        })}
+                    </ExploreSection>
+                )}
+                {books.length > 0 && (
+                    <ExploreSection
+                        title="Books"
+                        subtitle={`${books.length} architecture ${books.length === 1 ? 'book' : 'books'}`}
+                        actionLabel="Explore books"
+                        onAction={() => openBooks()}
+                    >
+                        {books.map((entry, index) => (
+                            <ExploreTile
+                                key={entry.book.id}
+                                index={index}
+                                title={entry.book.title}
+                                meta={`${entry.systemLabel ? `${entry.systemLabel} · ` : ''}${entry.book.chapters.length} ${entry.book.chapters.length === 1 ? 'chapter' : 'chapters'}`}
+                                glyph={GLYPHS.book}
+                                onOpen={() => openBooks(entry)}
+                            />
+                        ))}
+                    </ExploreSection>
                 )}
                 <section>
                     <h2>Modeling</h2>

@@ -74,6 +74,13 @@ export function clinicalProcedures(model: MemoModelDTO) {
 
     const toBase = (id: string) => unique(from(id, 'realizes').filter(x => operationalConforms(model, x.id, 'OperativeScenario')));
 
+    function stepChildren(stepId: string): MemoElement[] {
+        return Object.values(model.elements).filter(
+            el => (el.parentAction ?? el.owner) === stepId && el.construct === 'action'
+                && !['InitialNodeUsage', 'ActionFinalNodeUsage', 'ForkNode', 'JoinNode', 'DecisionNode', 'MergeNode'].includes(el.kind),
+        );
+    }
+
     function path(id: string) {
         const flow = functionalFlowSteps(model, id);
         const activities = unique([...flow.steps.map(s => s.step), ...from(id, 'performs').filter(x => operationalConforms(model, x.id, 'OperativeAction'))]);
@@ -86,10 +93,24 @@ export function clinicalProcedures(model: MemoModelDTO) {
             const functions = unique(operations.flatMap(op => [...from(op.id, 'performs'), ...to(op.id, 'realizes')])
                 .filter(x => operationalConforms(model, x.id, 'SystemFunction') || operationalConforms(model, x.id, 'FunctionalFlow')));
             const components = unique(functions.flatMap(f => from(f.id, 'allocatedTo')));
-            return { step, actors, operations, functions, components };
+            const children = stepChildren(step.id);
+            return { step, actors, operations, functions, components, children };
         });
         return { steps, ordered, branching: flow.branching, diagrams, bases: toBase(id) };
     }
+
+    const workflowDiagrams = (workflowId: string, scenarioId?: string) => {
+        const scenarioIds = new Set(scenarioId ? [scenarioId] : scenarios(workflowId).map(s => s.id));
+        const stepIds = new Set<string>();
+        for (const sid of scenarioIds) {
+            for (const s of path(sid).steps) stepIds.add(s.step.id);
+        }
+        return (model.diagrams ?? []).filter(d => {
+            if (d.subjectElementId === workflowId) return true;
+            if (d.elementIds?.some(key => key === workflowId || scenarioIds.has(key) || stepIds.has(key))) return true;
+            return false;
+        });
+    };
 
     const reusableFunctions = (workflowId: string) => {
         const directOps = realization(workflowId);
@@ -114,6 +135,7 @@ export function clinicalProcedures(model: MemoModelDTO) {
         optionGroups,
         scenarios,
         path,
+        workflowDiagrams,
         options,
         conflicts,
         realization,

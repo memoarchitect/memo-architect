@@ -656,17 +656,12 @@ const DASHBOARD_PAGE_WIDGETS = { ...DASHBOARD_WIDGETS, ...PERSONAL_WIDGETS };
 export function Dashboard() {
     // Re-render when a feature is switched on or off in Settings: isFeatureEnabled reads the saved list.
     useModelStore(state => state.features);
-    const model = useModelStore(state => state.model);
     const hasRecent = useModelStore(state => !!(state.recentViews.length || state.recentlyVisited.length));
     const hasFavorites = useModelStore(state => state.favorites.length > 0);
-    const viewpoints = useMemo(() => listedViewpoints(model), [model]);
     return (
         <ExploreLandingPage>
             {(hasRecent || hasFavorites) && (
                 <section><h2>Jump back in</h2>{hasRecent ? <JumpBackInWidget /> : <FavoritesWidget />}</section>
-            )}
-            {isFeatureEnabled('custom-dashboards') && viewpoints.length > 0 && (
-                <section><h2>Viewpoint dashboards</h2><ViewpointDashboardsWidget /></section>
             )}
         </ExploreLandingPage>
     );

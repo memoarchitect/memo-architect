@@ -22,6 +22,54 @@
 .ch-family-picker { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; margin-bottom: 16px; }
 
 .ch-band { margin: 0 0 32px; }
+.ch-section-head { margin-bottom: 12px; }
+
+/* Breadcrumb & hierarchical detail header */
+.ch-crumb { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #5b6f84; margin-bottom: 14px; }
+.ch-home .ch-crumb-link { color: #075e96; font-weight: 600; }
+.ch-home .ch-crumb-link:hover { text-decoration: underline; }
+.ch-crumb-current { color: #112c49; font-weight: 600; }
+
+.ch-detail-hero { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+.ch-detail-thumb { width: 108px; height: 78px; object-fit: cover; border-radius: 12px; border: 1px solid #cbd9e4; background: #f8fafc; flex-shrink: 0; }
+.ch-detail-copy { flex: 1; min-width: 240px; }
+.ch-switch-group { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 650; color: #5b6f84; text-transform: uppercase; letter-spacing: .06em; }
+
+/* Focused tabs (Architecture Explorer pattern) */
+.ch-tabs { display: flex; align-items: center; gap: 6px; border-bottom: 1.5px solid #dce6ee; margin-bottom: 22px; overflow-x: auto; }
+.ch-home .ch-tab { display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; font-size: 14.5px; font-weight: 600; color: #4c6278; border-bottom: 2.5px solid transparent; margin-bottom: -1.5px; white-space: nowrap; }
+.ch-home .ch-tab:hover { color: #0f766e; }
+.ch-home .ch-tab[aria-selected=true] { color: #0b6e68; border-bottom-color: #0d9488; }
+.ch-tab-badge { font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #e8f1f7; color: #3b5268; }
+.ch-tab[aria-selected=true] .ch-tab-badge { background: #d6f2ee; color: #0b6e68; }
+.ch-tab-panel { min-height: 240px; }
+
+/* Workflow summary cards */
+.ch-wf-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; margin-top: 10px; }
+.ch-home .ch-wf-card { text-align: left; padding: 16px 18px; border-radius: 12px; border: 1.5px solid #cbd9e4; background: #ffffff; display: flex; flex-direction: column; gap: 6px; transition: border-color .14s ease, box-shadow .14s ease; }
+.ch-home .ch-wf-card:hover { border-color: #0d9488; box-shadow: 0 6px 16px -8px rgba(15, 42, 68, 0.2); }
+.ch-wf-card strong { font-size: 15.5px; color: #102f51; }
+.ch-wf-desc { font-size: 13.5px; color: #43576e; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ch-wf-meta { font-size: 13px; color: #52677d; }
+.ch-wf-cta { font-size: 13.5px; font-weight: 600; color: #075e96; margin-top: 4px; }
+
+/* Ontology-driven profile cards & indication pills */
+.ch-profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 12px 0 22px; }
+.ch-profile-card { background: #f8fbfd; border: 1px solid #d5e3ec; border-radius: 12px; padding: 14px 16px; }
+.ch-profile-card p { margin: 0; font-size: 14px; color: #1f364d; line-height: 1.48; }
+.ch-indication-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ch-home .ch-indication-pill { padding: 8px 14px; border-radius: 99px; font-size: 13.5px; font-weight: 600; border: 1px solid #c5d5df; background: #ffffff; color: #1e3a5f; }
+.ch-home .ch-indication-pill:hover { border-color: #0d9488; background: #f2fbfa; }
+.ch-home .ch-indication-pill[aria-pressed=true] { background: #0d6e68; border-color: #0d6e68; color: #ffffff; }
+
+/* Pickers & embedded live diagram */
+.ch-bar--top { border-top: 0; padding-top: 0; margin-top: 0; }
+.ch-picker { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: #3b5268; }
+.ch-diagram-box { margin: 16px 0 26px; }
+.ch-diagram-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.ch-diagram-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.ch-home .ch-diagram-pill { padding: 6px 12px; border-radius: 99px; font-size: 13px; font-weight: 600; border: 1px solid #c5d5df; background: #ffffff; color: #334e68; }
+.ch-home .ch-diagram-pill[aria-pressed=true] { background: #0d6e68; border-color: #0d6e68; color: #ffffff; }
 
 /* Band 1: Procedure family cards */
 .ch-groups { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
