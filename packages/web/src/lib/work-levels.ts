@@ -11,7 +11,8 @@
 
 import { functionalScopes, indexKinds, kindConformsTo, operationalCatalog, operationalConforms, operationalWorkLevel, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { attributeLabel } from './ontology-labels';
-import { stepLinks, stepsOf } from './operational-steps';
+import { stepLinks } from './operational-steps';
+import { scenarioSteps, stepsOf } from './scenario-steps';
 
 export type WorkLevel = 'clinical' | 'operational' | 'functional';
 
@@ -85,57 +86,6 @@ function subjectCatalog(model: MemoModelDTO, workflowKind: string) {
     return { subjects, features, workflowsOf, isWorkflowFeature: (item: Feature) => conforms(item.type, workflowKind), subjectsOf: (workflowId: string) => byWorkflow.get(workflowId) ?? [] };
 }
 
-interface Edge { from: string; to: string; when?: string }
-
-/**
- * A path in the order it runs, through its decisions. Going back to an earlier step does not change the order; it is
- * reported with the condition that sends the work back.
- */
-function runOrder(model: MemoModelDTO, steps: MemoElement[], next: (id: string) => Edge[]) {
-    const ids = new Set(steps.map(item => item.id));
-    const isControl = (id: string) => /Decision|Merge|Fork|Join/.test(model.elements[id]?.kind ?? '');
-    /** The steps that follow one, reading through the control nodes between them. */
-    const after = (id: string) => {
-        const found: Edge[] = [], seen = new Set<string>();
-        const walk = (at: string, when?: string) => {
-            for (const edge of next(at)) {
-                const condition = edge.when ?? when;
-                if (ids.has(edge.to)) { if (edge.to !== id) found.push({ from: id, to: edge.to, when: condition }); }
-                else if (isControl(edge.to) && !seen.has(edge.to)) { seen.add(edge.to); walk(edge.to, condition); }
-            }
-        };
-        walk(id);
-        return found;
-    };
-    const follows = new Map(steps.map(item => [item.id, after(item.id)]));
-    const entered = new Set([...follows.values()].flat().map(edge => edge.to));
-    const state = new Map<string, 'open' | 'done'>();
-    const reversed: string[] = [], back: Edge[] = [], reached = new Set<string>();
-    const visit = (id: string) => {
-        state.set(id, 'open');
-        for (const edge of [...follows.get(id) ?? []].reverse()) {
-            if (state.get(edge.to) === 'open') { back.push(edge); continue; }
-            reached.add(edge.to);
-            if (!state.has(edge.to)) visit(edge.to);
-        }
-        state.set(id, 'done'); reversed.push(id);
-    };
-    const starts = steps.filter(item => !entered.has(item.id));
-    for (const item of [...(starts.length ? starts : steps.slice(0, 1)), ...steps].reverse()) if (!state.has(item.id) && (starts.includes(item) || !starts.length)) visit(item.id);
-    for (const item of steps) if (!state.has(item.id)) visit(item.id);
-    const position = new Map(reversed.reverse().map((id, index) => [id, index]));
-    const ordered = steps.length > 1 && steps.filter(item => !reached.has(item.id)).length === 1;
-    return {
-        ordered: ordered || steps.length === 1,
-        steps: ordered ? [...steps].sort((a, b) => position.get(a.id)! - position.get(b.id)!) : steps,
-        /** Where each step can send the work back to, and when. */
-        back: (id: string) => back.filter(edge => edge.from === id),
-    };
-}
-
-/** The condition written on a succession, as `[not endpointMet]`. */
-const condition = (edge: MemoModelDTO['relationships'][number]) => /^\[(.+)\]$/.exec(edge.sourceEnd ?? '')?.[1];
-
 /** Follow explicit include, reuse, composition and realization links. An included use case does not take over the
  * scenarios of the one that includes it. */
 export function workCatalog(model: MemoModelDTO, level: 'clinical' | 'operational' = 'clinical') {
@@ -146,9 +96,6 @@ export function workCatalog(model: MemoModelDTO, level: 'clinical' | 'operationa
     const { from, to } = edgeIndex(model);
     const links = stepLinks(model);
     const subjects = subjectCatalog(model, kinds.workflow);
-    const successions = new Map<string, Edge[]>();
-    for (const edge of model.relationships) if (edge.type === 'succession')
-        successions.set(edge.sourceId, [...successions.get(edge.sourceId) ?? [], { from: edge.sourceId, to: edge.targetId, when: condition(edge) }]);
 
     const children = (id: string) => unique(from(id, 'includesStep').filter(x => cases.has(x.id)));
     const roots = useCases.filter(item => !to(item.id, 'includesStep').some(parent => cases.has(parent.id)));
@@ -169,35 +116,21 @@ export function workCatalog(model: MemoModelDTO, level: 'clinical' | 'operationa
     const alternate = (item: MemoElement) => item.attributes.scenarioKind?.split('::').at(-1) === 'alternate';
     const scenarios = (id: string) => [...byOwner.get(id) ?? []].sort((a, b) => Number(alternate(a)) - Number(alternate(b)));
 
-    /**
-     * The steps of a scenario: its own and the shared ones it performs. A scenario that performs a step and something
-     * inside that step has chosen it there: which technique, which alternative.
-     */
     function path(id: string) {
-        const flow = stepsOf(model, id);
-        const all = unique([...flow.steps.map(s => s.step), ...from(id, 'performs').filter(x => operationalConforms(model, x.id, 'OperativeAction'))]);
-        const ids = new Set(all.map(a => a.id));
-        const above = (step: MemoElement) => {
-            const seen = new Set<string>();
-            for (let at = step.parentAction ?? step.owner; at && !seen.has(at); at = model.elements[at]?.parentAction ?? model.elements[at]?.owner) { if (ids.has(at)) return at; seen.add(at); }
-            return undefined;
-        };
-        const activities = all.filter(step => !above(step));
-        const run = runOrder(model, activities, step => successions.get(step) ?? []);
-        const parallel = Object.values(model.elements).some(item => (item.parentAction ?? item.owner) === id && /Fork|Join/.test(item.kind));
+        const { steps: activities, controls, ordered, branching, chosen, back } = scenarioSteps(model, id);
+        const ids = new Set(activities.flatMap(step => [step.id, ...chosen(step.id).map(item => item.id)]));
         const diagrams = model.diagrams?.filter(d => d.diagramType === 'ofd' && d.elementIds?.some(key => key === id || ids.has(key))) ?? [];
-        const steps = run.steps.map(step => {
+        const steps = activities.map(step => {
             const operations = realization(step.id);
             return {
                 step, title: links.title(step), actors: links.performers(step.id), operations,
                 functions: unique([step, ...operations].flatMap(item => links.functions(item.id))),
                 children: stepsOf(model, step.id).steps.map(item => item.step),
-                chosen: all.filter(item => item !== step && above(item) && item.id.startsWith(step.id + '::')),
-                back: run.back(step.id).flatMap(edge => model.elements[edge.to] ? [{ to: model.elements[edge.to], when: edge.when }] : []),
+                chosen: chosen(step.id),
+                back: back(step.id).flatMap(edge => model.elements[edge.to] ? [{ to: model.elements[edge.to], when: edge.when }] : []),
             };
         });
-        const controls = unique(activities.flatMap(step => (successions.get(step.id) ?? []).map(edge => model.elements[edge.to])).filter(item => /Decision|Merge|Fork|Join/.test(item?.kind ?? '')));
-        return { steps, controls, ordered: run.ordered && !parallel, branching: flow.branching, diagrams };
+        return { steps, controls, ordered, branching, diagrams };
     }
 
     const workflowOf = (stepId: string) => {

@@ -31,6 +31,7 @@ import { Shelf } from '../components/ui/Shelf';
 import { relabelElement, saveAttribute } from './templates/rename-element';
 import { awaitModelAfter, awaitRevisionAfter } from '../store/await-element';
 import { groupUseCases, PARTICIPANT_KINDS, scenariosOf, stepLinks, summarizeUseCases } from '../lib/operational-steps';
+import { scenarioSteps } from '../lib/scenario-steps';
 import { UseCaseProfile } from './UseCaseProfile';
 import { ElementChip } from '../components/ElementChip';
 import { confirmDialog } from '../components/AppDialogs';
@@ -214,7 +215,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         const elementRole = role(id); const children = hierarchy.children.get(id) ?? [];
         if (elementRole === 'case') return !children.some(child => role(child) === 'workflow');
         if (elementRole === 'workflow') return !operationalChildren(model, id).some(child => conforms(child.id, 'OperativeScenario'));
-        if (elementRole === 'scenario') return !functionalFlowSteps(model, id).steps.length;
+        if (elementRole === 'scenario') return !scenarioSteps(model, id).steps.length;
         if (elementRole === 'step' && conforms(id, 'OperativeAction')) {
             const performers = stepsBy.performers(id);
             if (!performers.length) return true;
@@ -549,7 +550,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         navigate(diagramUrl(diagram.diagramType, diagram.shortId ?? diagram.id));
     };
     useEffect(() => { if (editWhenSaved && diagramId) { setEditWhenSaved(false); editDiagram(diagramId); } }, [editWhenSaved, diagramId]);
-    const pageStepIds = pageScenario ? functionalFlowSteps(model, pageScenario.id).steps.map(item => item.step.id) : [];
+    const pageStepIds = pageScenario ? scenarioSteps(model, pageScenario.id).steps.map(step => step.id) : [];
     const scenarioPreview = pageScenario && <section aria-label="Scenario diagram" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 480 }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
             <button type="button" className="pathway-button" disabled={busy || !diagramId && !canWrite} onClick={() => { if (diagramId) editDiagram(diagramId); else { setEditWhenSaved(true); openDiagram(pageScenario, true, 'scenario'); } }}>{diagramId ? 'Edit diagram' : 'Create diagram'}</button>
@@ -672,7 +673,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         const group = caseRowsOfPage.find(item => item.cases.some(({ useCase }) => useCase.id === pageCase.id));
         const at = group?.cases.findIndex(({ useCase }) => useCase.id === pageCase.id) ?? -1;
         const beside = (by: number) => group!.cases[(at + by + group!.cases.length) % group!.cases.length].useCase.id;
-        const covered = new Set(pathsOfCase.flatMap(path => [path.id, ...functionalFlowSteps(model, path.id).steps.map(item => performedStep(item.step as Element))]));
+        const covered = new Set(pathsOfCase.flatMap(path => [path.id, ...scenarioSteps(model, path.id).steps.map(step => performedStep(step as Element))]));
         const supporting = [...new Set(model.relationships.filter(edge => edge.type === 'realizes' && covered.has(edge.targetId) && conforms(edge.sourceId, 'FunctionalFlow')).map(edge => edge.sourceId))].map(id => model.elements[id]);
         const path = pathsOfCase.find(item => item.id === lanePath.path) ?? pathsOfCase[0];
         return <>
@@ -1107,7 +1108,7 @@ function OperationalTable({ model, level, category, items, selectedId, onSelect,
     const columns = category === 'case' ? ['What it achieves', 'Subject', 'Workflows'] : category === 'workflow' ? ['Use case', 'Scenarios', 'Nominal scenario'] : ['Workflow', 'Path', 'Steps'];
     const cell = (element: Element) => category === 'case' ? [element.attributes.goalStatement || '—', names(model.relationships.filter(edge => edge.type === 'hasSubject' && edge.sourceId === element.id).map(edge => edge.targetId)), String(model.relationships.filter(edge => edge.type === 'realizesUseCase' && edge.targetId === element.id).length)]
         : category === 'workflow' ? [names(workflowCases(model, element.id)), String(operationalChildren(model, element.id).filter(child => operationalConforms(model, child.id, 'OperativeScenario')).length), operationalChildren(model, element.id).find(child => operationalConforms(model, child.id, 'OperativeScenario') && !/alternate$/.test(child.attributes.scenarioKind ?? ''))?.name ?? '—']
-        : [names([element.owner ?? element.parentAction ?? ''].filter(Boolean)), (element.attributes.scenarioKind ?? 'nominal').split('::').at(-1) ?? 'nominal', String(functionalFlowSteps(model, element.id).steps.length)];
+        : [names([element.owner ?? element.parentAction ?? ''].filter(Boolean)), (element.attributes.scenarioKind ?? 'nominal').split('::').at(-1) ?? 'nominal', String(scenarioSteps(model, element.id).steps.length)];
     return <section aria-label={`${level} ${title} table`} style={{ ...card, minWidth: 0 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h3 style={heading}>{level} {category === 'case' ? 'use cases' : category === 'workflow' ? 'workflows' : 'scenarios'}</h3><button style={button} disabled={!canWrite} onClick={onAdd}>+ {level} {title}</button></div>
         <input aria-label="Filter operational work" placeholder={`Find a ${title}…`} style={input} value={filter} onChange={event => setFilter(event.target.value)} /><label style={{ display: 'block', margin: '10px 0' }}><input type="checkbox" checked={review} onChange={event => setReview(event.target.checked)} /> Needs a next action</label>
         <div style={{ overflow: 'auto' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 14 }}><thead><tr>{['Name', ...columns].map(column => <th key={column} style={{ padding: 9, textAlign: 'left', borderBottom: `1px solid ${COLOR.border}` }}>{column}</th>)}</tr></thead><tbody>{items.map(element => <tr key={element.id} style={{ background: selectedId === element.id ? '#e8f8f3' : 'white' }}><td style={{ padding: 9, borderBottom: `1px solid ${COLOR.border}` }}><button style={{ ...button, textAlign: 'left' }} onClick={() => onSelect(element.id)}>{element.name}</button></td>{cell(element).map((value, index) => <td key={index} style={{ padding: 9, borderBottom: `1px solid ${COLOR.border}`, color: COLOR.muted }}>{value}</td>)}</tr>)}</tbody></table></div>

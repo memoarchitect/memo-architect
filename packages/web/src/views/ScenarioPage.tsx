@@ -3,6 +3,7 @@ import { canonicalFunctionId, functionalFlowSteps, operationalConforms, operatio
 import { COLOR } from '../styles/tokens';
 import { ElementChip } from '../components/ElementChip';
 import { stepLinks } from '../lib/operational-steps';
+import { scenarioSteps } from '../lib/scenario-steps';
 import './pathway-workbench.css';
 
 type Element = MemoModelDTO['elements'][string];
@@ -54,7 +55,7 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
     const otherLevel: OperationalWorkLevel | undefined = level === 'clinical' ? 'operational' : level === 'operational' ? 'clinical' : undefined;
     const own = levelName(level);
     const other = levelName(otherLevel);
-    const steps = useMemo(() => functionalFlowSteps(model, scenario.id).steps.map(item => item.step as Element), [model, scenario.id]);
+    const steps = useMemo(() => scenarioSteps(model, scenario.id).steps as Element[], [model, scenario.id]);
     const selected = (selectedId && selectedId !== scenario.id && steps.some(step => step.id === selectedId)) ? model.elements[selectedId] : scenario;
     const workflow = model.elements[scenario.owner ?? scenario.parentAction ?? ''];
     // The breadcrumb skips the workflow: it has no page; the use case lists its scenarios.

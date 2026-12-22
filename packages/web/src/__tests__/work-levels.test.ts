@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
-import { stepLinks } from '../lib/operational-steps';
+import { stepLinks, summarizeUseCases } from '../lib/operational-steps';
+import { scenarioSteps } from '../lib/scenario-steps';
 import { functionParts, stepOpenings, systemWork, workCatalog } from '../lib/work-levels';
 
 function el(id: string, kind: string, name: string, extra: Partial<MemoElement> = {}): MemoElement {
@@ -126,6 +127,12 @@ describe('workCatalog', () => {
         expect(path.steps.map(item => item.title)).toEqual(['Prepare', 'Extra', 'Treat', 'Check', 'Close']);
         expect(path.steps[2].chosen.map(item => item.name)).toEqual(['Technique', 'Heat']);
         expect(path.steps[3].back.map(item => [item.to.name, item.when])).toEqual([['Treat', 'not healed']]);
+    });
+
+    it('counts the shared steps of a path in the editor, and says which they are', () => {
+        const [summary] = summarizeUseCases(composed, new Map([['case', ['own']], ['own', ['own::path']]]), [el('case', 'ClinicalUseCase', 'Treat')]);
+        expect(summary.steps).toBe(5);
+        expect(scenarioSteps(composed, 'own::path').shared.map(item => item.name)).toEqual(['Prepare', 'Treat', 'Check', 'Close']);
     });
 
     it('reads what has a workflow, and its sections, from the kinds the ontology declares', () => {

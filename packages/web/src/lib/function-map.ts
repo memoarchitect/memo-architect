@@ -5,7 +5,8 @@ import {
     endAllowedByRules, exchangeItemDefinitions, indexKinds, isAuthorableRelationship, kindConformsTo, legalRelationshipTypes, operationalConforms,
     type LegalRelationshipOption, type MemoModelDTO, type MemoRelationship, type RelationshipEndScopes,
 } from '@engine/browser';
-import { stepsOf, type UseCaseSummary } from './operational-steps';
+import type { UseCaseSummary } from './operational-steps';
+import { stepsOf } from './scenario-steps';
 
 type Element = MemoModelDTO['elements'][string];
 

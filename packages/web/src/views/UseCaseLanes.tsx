@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { functionalFlowSteps, type MemoModelDTO } from '@engine/browser';
 import { toneOf } from '../components/ui/Cards';
 import type { StepLinks } from '../lib/operational-steps';
+import { scenarioSteps } from '../lib/scenario-steps';
 import { StepFacts, StepFields, type StepFieldsProps } from '../components/StepFacts';
 import { PersonArtwork } from './OperationalArtwork';
 import '../components/ui/cards.css';
@@ -54,12 +55,14 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
     const [adding, setAdding] = useState<string>();
     const [draft, setDraft] = useState('');
     const flow = useMemo(() => path ? functionalFlowSteps(model, path.id) : undefined, [model, path]);
-    const steps = flow?.steps.map(item => item.step as Element) ?? [];
+    const { steps, shared }: { steps: Element[]; shared: Element[] } = path ? scenarioSteps(model, path.id) : { steps: [], shared: [] };
     useEffect(() => { setAdding(undefined); setDraft(''); }, [path?.id]);
     if (!path) return <div className="op-empty">
         <p>Nobody has described how this is done yet.</p>
         <button type="button" className="el-primary" disabled={!writable || busy} onClick={props.onStart}>Describe the normal path</button>
     </div>;
+    // Steps written in another workflow are read here and changed there: several paths perform them.
+    const editable = writable && !shared.length;
     const doer = new Map(steps.map(step => [step.id, links.people(step.id)]));
     const people = new Map<string, Element>();
     for (const item of [...actors, ...steps.flatMap(step => doer.get(step.id)!), ...extra.flatMap(id => model.elements[id] ?? [])]) people.set(item.id, item);
@@ -87,22 +90,23 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
             <p>This path branches, so its steps do not run in one line. Its diagram shows the branches.</p>
             <button type="button" className="el-primary" onClick={() => props.onOpenPath(path.id)}>Open the diagram</button>
         </div> : <>
+            {shared.length > 0 && <p className="op-quiet">{shared.length === steps.length ? 'These steps are' : `${shared.length} of these steps are`} shared with other workflows. Change them where they are written.</p>}
             {selected && <div className="op-step-editor" role="group" aria-label={`Step ${links.title(selected)}`}>
-                <input key={selected.id + selected.name} aria-label="Step name" defaultValue={links.title(selected)} disabled={!writable || busy}
+                <input key={selected.id + selected.name} aria-label="Step name" defaultValue={links.title(selected)} disabled={!editable || busy}
                     onBlur={event => rename(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
-                <select className="op-select" aria-label="Who does it" value={doer.get(selected.id)![0]?.id ?? NOBODY} disabled={!writable || busy} onChange={event => props.onPerson(selected, event.target.value)}>
+                <select className="op-select" aria-label="Who does it" value={doer.get(selected.id)![0]?.id ?? NOBODY} disabled={!editable || busy} onChange={event => props.onPerson(selected, event.target.value)}>
                     <option value={NOBODY}>Nobody yet</option>
                     {[...new Map([...doer.get(selected.id)!, ...candidates].map(item => [item.id, item])).values()].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
-                {systemHelps && <button type="button" className="op-pill" aria-pressed={helped} disabled={!writable || busy} onClick={() => props.onHelp(selected, !helped)}>The system helps</button>}
-                <button type="button" className="op-link" disabled={!writable || busy || at === 0} onClick={() => move(-1)}>← Earlier</button>
-                <button type="button" className="op-link" disabled={!writable || busy || at === steps.length - 1} onClick={() => move(1)}>Later →</button>
-                <button type="button" className="op-link" disabled={!writable || busy} onClick={() => props.onRemove(path.id, selected, steps.filter(step => step !== selected).map(step => step.id))}>Remove</button>
+                {systemHelps && <button type="button" className="op-pill" aria-pressed={helped} disabled={!editable || busy} onClick={() => props.onHelp(selected, !helped)}>The system helps</button>}
+                <button type="button" className="op-link" disabled={!editable || busy || at === 0} onClick={() => move(-1)}>← Earlier</button>
+                <button type="button" className="op-link" disabled={!editable || busy || at === steps.length - 1} onClick={() => move(1)}>Later →</button>
+                <button type="button" className="op-link" disabled={!editable || busy} onClick={() => props.onRemove(path.id, selected, steps.filter(step => step !== selected).map(step => step.id))}>Remove</button>
                 {(selected.attributes.taskGoal || selected.doc) && <p>{selected.attributes.taskGoal || selected.doc}</p>}
-                <StepFields {...props.fields} model={model} step={selected} links={links} disabled={!writable || busy} />
+                <StepFields {...props.fields} model={model} step={selected} links={links} disabled={!editable || busy} />
                 {systemHelps && helped && <p>{helpers.length ? <>Helped by {helpers.map((item, index) => <span key={item.id}>{index > 0 && ', '}{props.onOpenFunction
                     ? <button type="button" className="op-link" onClick={() => props.onOpenFunction!(item.id)}>{item.name}</button> : item.name}</span>)}. </> : 'No function does this yet. '}
-                    <button type="button" className="op-link" disabled={!writable || busy} onClick={() => props.onLinkFunction(selected)}>Link a function…</button></p>}
+                    <button type="button" className="op-link" disabled={!editable || busy} onClick={() => props.onLinkFunction(selected)}>Link a function…</button></p>}
             </div>}
             <div className="op-lanes" tabIndex={0} role="group" aria-label={`${path.name}, one row per person`}>
                 <div className="op-lanes-inner" style={{ width: `calc(var(--op-who) + ${width}px)`, height: rows.length * ROW }}>
@@ -113,7 +117,7 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
                             const x1 = left(index) + STEP_WIDTH, y1 = top(steps[index]) + STEP_HEIGHT / 2, x2 = left(index + 1) - 3, y2 = top(step) + STEP_HEIGHT / 2;
                             return <g key={step.id}><path d={`M${x1} ${y1}H${(x1 + x2) / 2}V${y2}H${x2}`} fill="none" strokeWidth="2" /><path d={`M${x2 - 7} ${y2 - 5}l8 5-8 5`} className="op-wire-head" /></g>;
                         })}</svg>
-                        {flow!.steps.map((item, index) => item.passes?.item && steps[index + 1] ? <span key={`${item.step.id}:passes`} className="op-passes"
+                        {!shared.length && flow!.steps.map((item, index) => item.passes?.item && steps[index + 1] ? <span key={`${item.step.id}:passes`} className="op-passes"
                             style={{ left: left(index) + STEP_WIDTH - 4, top: (top(steps[index]) + top(steps[index + 1])) / 2 + (top(steps[index]) === top(steps[index + 1]) ? 46 : 28) }}>{item.passes.item}</span> : null)}
                         <ol>{steps.map((step, index) => {
                             const also = doer.get(step.id)!.slice(1);
@@ -123,7 +127,7 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
                                 {systemHelps && links.helped(step.id) && (answers(step.id).length ? <small>System helps</small> : <small className="op-warn">Helped, no function</small>)}
                             </button></li>;
                         })}</ol>
-                        {writable && rows.map((row, index) => adding === row.id
+                        {editable && rows.map((row, index) => adding === row.id
                             ? <form key={row.id || 'nobody'} className="op-new-step" style={{ left: left(steps.length), top: index * ROW + TOP }} onSubmit={event => {
                                 event.preventDefault(); if (!draft.trim()) return; props.onAddStep(path.id, draft.trim(), row.id || undefined); setAdding(undefined); setDraft('');
                             }}><input autoFocus aria-label={`Next step for ${row.name}`} placeholder="Next step" value={draft} onChange={event => setDraft(event.target.value)}
@@ -133,7 +137,7 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
                     </div>
                 </div>
             </div>
-            {writable && absent.length > 0 && <div className="op-tools"><select className="op-select" aria-label="Add a row for someone" value="" onChange={event => setExtra(previous => [...previous, event.target.value])}>
+            {editable && absent.length > 0 && <div className="op-tools"><select className="op-select" aria-label="Add a row for someone" value="" onChange={event => setExtra(previous => [...previous, event.target.value])}>
                 <option value="">+ Add a row for…</option>{absent.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>}
         </>}
     </section>;

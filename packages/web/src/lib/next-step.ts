@@ -28,6 +28,7 @@ import {
     type MemoModelDTO, type OperationalWorkLevel, type Violation,
 } from '@engine/browser';
 import { stepLinks } from './operational-steps';
+import { scenarioSteps } from './scenario-steps';
 
 /** The layers in the order they are built. */
 export const NEXT_STEP_LAYERS = [
@@ -248,7 +249,7 @@ export function threadMembers(model: MemoModelDTO, useCaseId: string): Set<strin
         members.add(workflow);
         for (const scenario of scenariosOf(model, workflow)) {
             members.add(scenario);
-            for (const step of stepsOf(model, scenario)) members.add(step);
+            for (const step of scenarioSteps(model, scenario).steps) members.add(step.id);
         }
     }
     return members;
@@ -307,7 +308,7 @@ function chainPrompts(model: MemoModelDTO, useCaseId: string, level: Operational
             continue;
         }
         for (const scenario of [...scenarios.filter(id => isNominal(model, id)), ...scenarios.filter(id => !isNominal(model, id))]) {
-            if (!stepsOf(model, scenario).length) {
+            if (!scenarioSteps(model, scenario).steps.length) {
                 prompts.push(ask({
                     ...base, check: 'step', subjectId: scenario, order: 14, answer: 'name', action: { operation: 'step', level, scenarioId: scenario },
                     question: `What happens first in “${name(scenario)}”? Add the first step.`, why: 'A scenario is the steps of one path through the work.',

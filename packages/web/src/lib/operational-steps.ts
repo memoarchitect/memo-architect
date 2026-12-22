@@ -3,22 +3,15 @@
 //
 // The links are indexed once, so a page can ask about every step of a large model.
 
-import { canonicalFunctionId, functionalFlowSteps, indexKinds, kindConformsTo, operationalConforms, type MemoModelDTO } from '@engine/browser';
+import { canonicalFunctionId, indexKinds, kindConformsTo, operationalConforms, type MemoModelDTO } from '@engine/browser';
 import { ontologyLabel } from './ontology-labels';
+import { scenarioSteps } from './scenario-steps';
 
 type Element = MemoModelDTO['elements'][string];
 
 /** The kinds that take part in the work: people, and equipment outside the system. */
 export const PARTICIPANT_KINDS = ['User', 'MemoActor', 'OperationalEntity'] as const;
 const SYSTEM_KINDS = ['System', 'SystemOfSystems'] as const;
-
-const flowsRead = new WeakMap<MemoModelDTO, Map<string, ReturnType<typeof functionalFlowSteps>>>();
-/** A path's or flow's steps in order. Reading one looks through the whole model, so each is read once per model. */
-export function stepsOf(model: MemoModelDTO, id: string): ReturnType<typeof functionalFlowSteps> {
-    const known = flowsRead.get(model) ?? new Map(); flowsRead.set(model, known);
-    if (!known.has(id)) known.set(id, functionalFlowSteps(model, id));
-    return known.get(id);
-}
 
 export interface StepLinks {
     /** The functional flows the step calls: how several functions together answer it. */
@@ -149,7 +142,7 @@ export function summarizeUseCases(model: MemoModelDTO, children: ReadonlyMap<str
     for (const edge of model.relationships) if (edge.type === 'participatesIn') actors.set(edge.targetId, [...actors.get(edge.targetId) ?? [], edge.sourceId]);
     return useCases.map(useCase => {
         const scenarios = scenariosOf(model, children, useCase.id);
-        const steps = scenarios.flatMap(scenario => stepsOf(model, scenario.id).steps.map(item => item.step.id));
+        const steps = scenarios.flatMap(scenario => scenarioSteps(model, scenario.id).steps.map(step => step.id));
         const people = new Map((actors.get(useCase.id) ?? []).flatMap(id => model.elements[id] ? [[id, model.elements[id]] as const] : []));
         for (const step of steps) for (const person of links.people(step)) people.set(person.id, person);
         return { useCase, scenarios, steps: steps.length, people: [...people.values()],
