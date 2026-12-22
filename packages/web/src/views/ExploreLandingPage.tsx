@@ -57,14 +57,9 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
     const hasClinical = !!clinical && (clinical.useCases.length > 0 || clinical.workflows.length > 0);
     const clinicalPreview = useMemo(() => {
         if (!clinical || !hasClinical) return null;
-        const roots = clinical.families.length ? clinical.families : clinical.roots;
-        const root = roots[0];
-        const groups = root && clinical.children(root.id).length ? clinical.children(root.id) : roots;
-        return {
-            title: root && groups !== roots ? root.name : 'Clinical procedures',
-            items: groups.length ? groups : clinical.workflows,
-            isGroup: groups.length > 0,
-        };
+        const headings = clinical.groups.flatMap(group => group.heading ?? []);
+        const items = headings.length > 1 ? headings : clinical.groups.flatMap(group => group.cases);
+        return { items: items.length ? items : clinical.workflows, isGroup: items.length > 0 };
     }, [clinical, hasClinical]);
     const clinicalPictures = useMemo(() => new Map(assets.filter(a => a.folder === 'clinical')
         .map(a => [a.name.replace(/\.[^.]+$/, ''), a.url])), [assets]);
@@ -148,7 +143,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                                 <span className="el-actions-label">Explore</span>
                                 <div className="el-actions-row">
                                     {/* Always offered: an empty Clinical page is where clinical use cases are started. */}
-                                    <button type="button" className="el-action-btn" onClick={() => openClinical()}>Clinical</button>
+                                    <button type="button" className="el-action-btn" onClick={() => openClinical()}>Procedure - Use case</button>
                                     <button type="button" className="el-action-btn el-action-btn--primary" onClick={() => explore(rootInfo.id)}>System</button>
                                     <button type="button" className="el-action-btn" onClick={() => openBooks()}>Books</button>
                                 </div>
@@ -159,16 +154,16 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                 {!rootInfo && <h1>{model?.metadata?.modelName ?? 'Home'}</h1>}
                 {clinicalPreview && clinicalPreview.items.length > 0 && (
                     <ExploreSection
-                        title="Clinical"
+                        title="Procedure - Use case"
                         subtitle={`${clinical!.useCases.length} ${clinical!.useCases.length === 1 ? 'use case' : 'use cases'} · ${clinical!.workflows.length} ${clinical!.workflows.length === 1 ? 'workflow' : 'workflows'}`}
-                        actionLabel="Explore clinical"
+                        actionLabel="Explore procedures"
                         onAction={() => openClinical()}
                     >
                         {clinicalPreview.items.map((item, index) => {
                             const pic = clinicalPictures.get(item.attributes.providedId ?? '')
                                 ?? clinicalPictures.get(item.shortId ?? '')
                                 ?? resolveElementImageUrl(model, item.id);
-                            const subCount = clinicalPreview.isGroup ? clinical!.children(item.id).length : 0;
+                            const subCount = clinicalPreview.isGroup ? clinical!.kindsOf(item.id).length : 0;
                             return (
                                 <ExploreTile
                                     key={item.id}
@@ -184,7 +179,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                     </ExploreSection>
                 )}
                 {!hasClinical && (
-                    <ExploreSection title="Clinical" subtitle="No clinical use cases or workflows yet" actionLabel="Start clinical" onAction={() => openClinical()}>
+                    <ExploreSection title="Procedure - Use case" subtitle="No clinical use cases or workflows yet" actionLabel="Start clinical" onAction={() => openClinical()}>
                         {null}
                     </ExploreSection>
                 )}

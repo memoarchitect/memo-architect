@@ -1,11 +1,11 @@
-import { includedUseCases, operationalChildren, type MemoModelDTO } from '@engine/browser';
+import { useCasesUnder, operationalChildren, type MemoModelDTO } from '@engine/browser';
 import { scenarioSteps } from './scenario-steps';
 
-/** Only the selected use case's include closure and explicitly bound actor/subject context. */
+/** The selected use case, the ones under it and explicitly bound actor/subject context. */
 export function useCaseMembers(model: MemoModelDTO, ids: string | readonly string[]): string[] {
     const cases = new Set<string>();
     const queue = typeof ids === 'string' ? [ids] : [...ids];
-    while (queue.length) { const at = queue.pop()!; if (cases.has(at)) continue; cases.add(at); queue.push(...includedUseCases(model, at).map(child => child.id)); }
+    while (queue.length) { const at = queue.pop()!; if (cases.has(at)) continue; cases.add(at); queue.push(...useCasesUnder(model, at).map(child => child.id)); }
     const members = new Set(cases);
     for (const edge of model.relationships) {
         if (edge.type === 'hasSubject' && cases.has(edge.sourceId)) members.add(edge.targetId);

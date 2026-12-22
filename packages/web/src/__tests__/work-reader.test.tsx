@@ -31,34 +31,52 @@ const model = {
 } as unknown as MemoModelDTO;
 
 let root: Root, container: HTMLDivElement;
-const open = (address: string) => {
+const open = (address: string, shown = model) => {
     container = document.createElement('div'); document.body.append(container); root = createRoot(container);
-    act(() => root.render(<MemoryRouter initialEntries={[address]}><WorkflowReader model={model} level="clinical" picture={() => undefined} /></MemoryRouter>));
+    act(() => root.render(<MemoryRouter initialEntries={[address]}><WorkflowReader model={shown} level="clinical" picture={() => undefined} /></MemoryRouter>));
 };
 const press = (selector: string, text: string) => act(() => [...container.querySelectorAll<HTMLButtonElement>(selector)].find(item => item.textContent!.startsWith(text))!.click());
-const tiles = () => [...container.querySelectorAll('.wr-tiles .library-cover strong')].map(item => item.textContent);
+const tiles = () => [...container.querySelectorAll('.library-cover strong')].map(item => item.textContent);
 const conditions = () => [...container.querySelectorAll('.wr-profile-card')].map(item => item.textContent);
-const trail = () => container.querySelector('[aria-label="Where you are"]')!.textContent;
+const contents = () => [...container.querySelectorAll('.book-section')].map(item => item.textContent);
+const current = () => container.querySelector('.book-section[aria-current]')!.textContent;
 const h1 = () => container.querySelector('h1')!.textContent;
 afterEach(() => { act(() => root.unmount()); container.remove(); });
 
 describe('the pages of a workflow', () => {
-    it('goes from the subject to its workflow to a scenario, each on its own page', () => {
-        open('/clinical?subject=treatment');
-        expect(tiles()).toEqual([]);
-        press('.wr-tab', 'Workflows');
+    it('lists what has a workflow, and reads it as one book down to a scenario', () => {
+        open('/clinical');
         expect(tiles()).toEqual(['Repair']);
         press('.library-cover', 'Repair');
-        expect(container.querySelector('.wr-eyebrow')!.textContent).toBe('Clinical workflow');
-        expect(trail()).toBe('Clinical/Repair/Workflow');
+        expect(h1()).toBe('1.1 Overview');
+        expect(contents()).toEqual(['1.1Overview', '1.2People', '1.3Instruments', '1.4Systems', '1.5Properties']);
+        press('.book-chapter', '2.Clinical workflow');
+        press('.book-section', '2.2Scenarios');
         expect(tiles()).toEqual(['Planned repair', 'Stop early']);
         press('.library-cover', 'Stop early');
-        expect(h1()).toBe('Stop early');
-        expect(trail()).toBe('Clinical/Repair/Workflow/Stop early');
+        expect(h1()).toBe('2.2 Stop early');
+        expect(current()).toBe('2.2Scenarios');
+    });
+
+    it('says what is not recorded on the procedure', () => {
+        open('/clinical?subject=treatment');
+        expect(conditions()).toContain('Total timeNot recorded: none of its 1 step says how long it takes.');
+        expect(conditions()).toContain('PeopleNot recorded');
+    });
+
+    it('turns from page to page, the scenarios after the page that lists them', () => {
+        open('/clinical?workflow=flow&tab=scenarios');
+        expect(h1()).toBe('2.2 Scenarios');
+        press('.book-sheet > footer [data-next=true]', 'Next section');
+        expect(h1()).toBe('2.2 Planned repair');
+        press('.book-sheet > footer [data-next=true]', 'Next section');
+        expect(h1()).toBe('2.2 Stop early');
+        press('.book-sheet > footer [data-next=true]', 'Next section');
+        expect(h1()).toBe('2.3 Relations');
     });
 
     it('leaves the steps to the page of the scenario that has them', () => {
-        open('/clinical?workflow=flow');
+        open('/clinical?workflow=flow&tab=scenarios');
         expect(container.textContent).toContain('Nominal · 1 step');
         expect(container.textContent).not.toContain('Open the site');
         press('.library-cover', 'Planned repair');
@@ -70,22 +88,44 @@ describe('the pages of a workflow', () => {
     it('says where the work begins and ends on the workflow, and what differs on an alternate', () => {
         open('/clinical?workflow=flow');
         expect(conditions()).toEqual(['Before it startsThe patient is ready.', 'When it endsThe site is closed.']);
+        press('.book-section', '2.2Scenarios');
         press('.library-cover', 'Planned repair');
         expect(conditions()).toEqual([]);
         press('.wr-case', 'Stop early');
         expect(conditions()).toEqual(['Starts whenThe team decides to stop.']);
     });
 
-    it('keeps the open tab in the address, and starts the next page on its first tab', () => {
-        open('/clinical?workflow=flow&tab=relations');
-        expect(container.querySelector('.wr-tab[aria-selected=true]')!.textContent).toBe('Relations1');
-        press('.wr-tag', 'Repair');
-        expect(container.querySelector('.wr-tab[aria-selected=true]')!.textContent).toBe('Overview');
+    it('shows the pages as tiles, and opens the one that is pressed', () => {
+        open('/clinical?subject=treatment&layout=tiles');
+        press('.library-chapter', 'Relations');
+        expect(h1()).toBe('2.3 Relations');
     });
 
     it('shows only its own level: the steps have no view of the system or its functions', () => {
-        open('/clinical?workflow=flow');
-        press('.library-cover', 'Planned repair');
+        open('/clinical?workflow=flow&scenario=flow::main');
         expect([...container.querySelectorAll('.fe-segmented button')].map(item => item.textContent)).toEqual(['Diagram', 'Tiles', 'Tree']);
+    });
+});
+
+describe('the list of a level', () => {
+    const grouped = { ...model, elements: { ...model.elements, ...Object.fromEntries([
+        el('all', 'ClinicalUseCase', 'Treat'), el('soft', 'ClinicalUseCase', 'Treat soft tissue'), el('mend', 'ClinicalUseCase', 'Mend'), el('test', 'ClinicalUseCase', 'Test'),
+    ].map(item => [item.id, item])) }, relationships: [...model.relationships,
+        { id: 's1', type: 'specialization', sourceId: 'soft', targetId: 'all' }, { id: 's2', type: 'specialization', sourceId: 'mend', targetId: 'soft' },
+        { id: 'i1', type: 'includesStep', sourceId: 'all', targetId: 'test' }, { id: 'r1', type: 'realizesUseCase', sourceId: 'flow', targetId: 'mend' }] } as unknown as MemoModelDTO;
+
+    it('groups by what a use case is a kind of, as rows of tiles or tables that fold', () => {
+        open('/clinical', grouped);
+        expect([...container.querySelectorAll('.ui-shelf-title')].map(item => item.textContent)).toEqual(['Treat soft tissue']);
+        expect(tiles()).toEqual(['Repair']);
+        press('.ui-segment', 'Table');
+        expect(container.querySelector('.wr-table tbody tr')!.textContent).toBe('RepairMend2');
+        press('.ui-shelf-fold', 'Treat soft tissue');
+        expect(container.querySelector('.ui-shelf-body')!.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('says what a use case is a kind of and what it can include', () => {
+        open('/clinical?group=mend', grouped);
+        expect([...container.querySelectorAll('.wr-band')].map(item => item.textContent)).toEqual(['A kind ofTreat soft tissue', 'Can includeTest']);
     });
 });

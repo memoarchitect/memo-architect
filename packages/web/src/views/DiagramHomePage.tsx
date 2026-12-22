@@ -1,12 +1,12 @@
 import { isStaticViewer } from '../config/feature-flags';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { BookEditor } from './BookControls';
 import { BookLibrary, BookTiles, SystemLibraries } from './BookLibrary';
-import { DisclosureButton } from '../components/ui/DisclosureButton';
+import { BookChapter, BookContents, BookFrame, BookSections, BookTurn } from '../components/ui/BookFrame';
 import { SearchField, Segmented } from '../components/ui/Controls';
 import { DocumentExportButton } from '../components/DocumentExportButton';
 import { appendices, appendixTitle, bookAppendix, bookDocument, booksForSystem, systemLibraries, readBook, type ExportPart, type Book } from '../lib/book-document';
@@ -21,7 +21,6 @@ import { resolveDashboard, viewpointDashboardId } from '../dashboard/dashboards'
 import { bookVolumes, linkedChapters, selectedVolume, volumeArticle, chapterReading, viewpointChapters, viewWriteup } from '../lib/viewpoint-book';
 import { viewNaming } from '../constants';
 import { diagramUrl } from '../router';
-import { COLOR } from '../styles/tokens';
 import './viewpoint-book.css';
 
 function Prose({ text, model }: { text: string; model: MemoModelDTO }) {
@@ -46,7 +45,6 @@ export function DiagramHomePage() {
     const [search, setSearch] = useState('');
     const [open, setOpen] = useState(false);
     const [expanded, setExpanded] = useState<string | null>(null);
-    const [focus, setFocus] = useState(false);
     const toc = useRef<HTMLElement>(null);
     const templates = useMemo(() => dashboards.map(readBook).filter((g): g is Book => !!g), [dashboards]);
     const catalog = useMemo(() => {
@@ -154,35 +152,21 @@ export function DiagramHomePage() {
     const passage = section && chapter?.passages.get(section.id);
     const chapterNumber = (n: number) => String(n).padStart(2, '0');
     let lastGroup: string | undefined;
-    const colors = { '--ink': COLOR.accentDark, '--sub': COLOR.secondary, '--muted': COLOR.muted,
-        '--line': COLOR.borderLight, '--spot': COLOR.accent, '--paper': COLOR.surface } as CSSProperties;
     const backToBooks = () => changeScope('library', 'system');
-    const layout = <Segmented label="Book layout" options={[{ value: 'book', label: 'Book' }, { value: 'tiles', label: 'Tiles' }]}
-        value={tiles ? 'tiles' : 'book'} onChange={value => {
-            if (tiles === (value === 'tiles')) return;
-            const next = new URLSearchParams(params);
-            if (value === 'tiles') next.set('layout', 'tiles');
-            else next.delete('layout');
-            setOpen(false);
-            setParams(next);
-        }} />;
-    return <div className="book-reader" style={colors} data-open={open} data-focus={focus}>
+    function showAs(value: 'book' | 'tiles') {
+        const next = new URLSearchParams(params);
+        if (value === 'tiles') next.set('layout', 'tiles');
+        else next.delete('layout');
+        setOpen(false);
+        setParams(next);
+    }
+    const turn = (page: typeof pages[number] | undefined) => page && { title: page.d.name, onOpen: () => read(page.c.id, page.d.id) };
+    return <BookFrame title={reading ? book.title : undefined} back="All books" onBack={backToBooks} open={open} onOpen={setOpen}
+        actions={!isStaticViewer() && book.id && <button className="all-libraries" onClick={() => setEditing(book)}>Edit book</button>}
+        layout={tiles ? 'tiles' : 'book'} onLayout={showAs}>
         <style>{theme}</style>
         {editing && <BookEditor book={editing} chapters={catalog.chapters} templates={templates}
             onClose={() => setEditing(undefined)} onSaved={id => changeScope('book', id)} />}
-        {reading && <header className="book-toolbar">
-            <button className="all-libraries" onClick={backToBooks}>‹ All books</button>
-            <strong title={book.title}>{book.title}</strong>
-            {!isStaticViewer() && book.id && <button className="all-libraries" onClick={() => setEditing(book)}>Edit book</button>}
-            {!tiles && <button className="book-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Contents'}</button>}
-            {!tiles && <button className="book-focus" aria-pressed={focus} title={focus ? 'Show navigation' : 'Focus on reading'}
-                aria-label="Focus on reading" onClick={() => setFocus(!focus)}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <path d={focus ? 'M3 8h5V3m8 0v5h5M3 16h5v5m8 0v-5h5' : 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6'} />
-                </svg>
-            </button>}
-            {layout}
-        </header>}
         {directory ? <SystemLibraries libraries={libraries} /> : !reading ? <BookLibrary books={books} chapters={catalog.chapters}
             onOpen={id => changeScope('book', id)}
             onNew={() => setEditing(book)}
@@ -194,10 +178,7 @@ export function DiagramHomePage() {
                     onChange={value => changeScope('subsystem', value)} />}
             </>} /> : tiles ? <BookTiles key={book.id} bookId={book.id} chapters={chapters}
                 onOpen={c => read(c.id, c.sections[0].id)} /> : <div className="book-body">
-        <aside className="book-index">
-            <h2>Contents</h2>
-            <SearchField value={search} onChange={setSearch} placeholder="Search chapters and views" />
-            <nav ref={toc} aria-label="Table of contents">
+        <BookContents listRef={toc} search={<SearchField value={search} onChange={setSearch} placeholder="Search chapters and views" />}>
                 {chapters.map((c, i) => {
                     const active = c === chapter;
                     const matches = c.sections.map((d, j) => ({ d, j })).filter(({ d }) => {
@@ -207,27 +188,22 @@ export function DiagramHomePage() {
                     });
                     if (!matches.length) return null;
                     const unfolded = !!query || (expanded ?? chapter?.id) === c.id;
+                    const sections = matches.map(({ d, j }) => ({ id: d.id, number: j + 1, title: d.name, current: active && d === section && !overview && !appendix, onOpen: () => read(c.id, d.id) }));
                     const first = lastGroup !== c.group;
                     lastGroup = c.group;
                     return <div key={c.id}>
                         {first && <h3>{c.group}</h3>}
-                        {query ? <button className="book-chapter" onClick={() => read(c.id, matches[0].d.id)}>
+                        {query ? <><button className="book-chapter" onClick={() => read(c.id, matches[0].d.id)}>
                             <span>{i + 1}.</span>{c.title}
-                        </button> : <DisclosureButton className="book-chapter" data-active={active} expanded={unfolded}
-                            onClick={() => setExpanded(unfolded ? '' : c.id)}>
-                            <span>{i + 1}.</span>{c.title}
-                        </DisclosureButton>}
-                        {unfolded && matches.map(({ d, j }) =>
-                            <button className="book-section" key={d.id} aria-current={active && d === section && !overview && !appendix ? 'page' : undefined}
-                                onClick={() => read(c.id, d.id)}><span>{i + 1}.{j + 1}</span>{d.name}</button>)}
+                        </button><BookSections chapter={i + 1} sections={sections} /></>
+                            : <BookChapter number={i + 1} title={c.title} active={active} expanded={unfolded} onToggle={() => setExpanded(unfolded ? '' : c.id)} sections={sections} />}
                     </div>;
                 })}
                 {!query && appendices.map(name => bookAppendix(book, dashboards, name) &&
                     <button key={name} className="book-appendix" aria-current={appendix === name ? 'page' : undefined}
                         onClick={() => { setAppendix(name); setOpen(false); }}>{appendixTitle[name]}</button>)}
                 {query && <p className="book-empty">No matching views</p>}
-            </nav>
-        </aside>
+        </BookContents>
         {appendix ? <article className="book-page"><div className="book-sheet">
             <button onClick={() => setAppendix(undefined)}>← Back to {book.title}</button>
             <h1>{appendixTitle[appendix]}</h1>
@@ -261,12 +237,7 @@ export function DiagramHomePage() {
                     <div id="book-figure"><ErrorBoundary label="This diagram" resetKey={section.id}>
                         <LiveDiagramEmbed diagramRef={section.id} model={model} options={{ height: '440', caption: 'false' }} showOpenButton={false} />
                     </ErrorBoundary></div>
-                    <footer>{[-1, 1].map(delta => {
-                        const page = pages[index + delta];
-                        return page && <button data-next={delta > 0} key={delta} onClick={() => read(page.c.id, page.d.id)}>
-                            <small>{delta < 0 ? '← Previous section' : 'Next section →'}</small>{page.d.name}
-                        </button>;
-                    })}</footer>
+                    <BookTurn previous={turn(pages[index - 1])} next={turn(pages[index + 1])} />
                 </>}
             </div>
         </article> : <p role="status">No linked views in this selection.</p>}
@@ -278,5 +249,5 @@ export function DiagramHomePage() {
             </button>
         </nav>}
         </div>}
-    </div>;
+    </BookFrame>;
 }

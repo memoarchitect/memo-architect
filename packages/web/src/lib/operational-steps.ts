@@ -3,7 +3,7 @@
 //
 // The links are indexed once, so a page can ask about every step of a large model.
 
-import { canonicalFunctionId, indexKinds, kindConformsTo, operationalConforms, type MemoModelDTO } from '@engine/browser';
+import { canonicalFunctionId, indexKinds, kindConformsTo, operationalConforms, useCasesUnder, type MemoModelDTO } from '@engine/browser';
 import { ontologyLabel } from './ontology-labels';
 import { scenarioSteps } from './scenario-steps';
 
@@ -158,9 +158,9 @@ export function groupUseCases(model: MemoModelDTO, summaries: readonly UseCaseSu
     const byId = new Map(summaries.map(summary => [summary.useCase.id, summary]));
     const included = new Map<string, string[]>(); const enabled = new Map<string, string[]>();
     for (const edge of model.relationships) {
-        if (edge.type === 'includesStep' && byId.has(edge.targetId)) included.set(edge.sourceId, [...included.get(edge.sourceId) ?? [], edge.targetId]);
         if (edge.type === 'enablesUseCase') enabled.set(edge.sourceId, [...enabled.get(edge.sourceId) ?? [], edge.targetId]);
     }
+    for (const { useCase } of summaries) { const under = useCasesUnder(model, useCase.id).filter(child => byId.has(child.id)); if (under.length) included.set(useCase.id, under.map(child => child.id)); }
     const withIncluded = (roots: readonly string[]) => { const ids = new Set(roots); for (const id of ids) for (const child of included.get(id) ?? []) ids.add(child); return [...ids].flatMap(id => byId.get(id) ?? []); };
     const groups: UseCaseGroup[] = []; const placed = new Set<string>();
     const add = (group: UseCaseGroup) => { groups.push(group); for (const { useCase } of group.cases) placed.add(useCase.id); };

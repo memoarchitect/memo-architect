@@ -28,6 +28,20 @@ describe('use-case view template', () => {
         expect(useCaseActorOptions(m)).toEqual([{ id: 'team', name: 'Care team' }]);
     });
 
+    it('puts the general use case first, with its kinds and what it includes to its right', () => {
+        const m = model({ treat: el('treat', 'UseCase'), vein: el('vein', 'UseCase'), assess: el('assess', 'UseCase') }, [
+            { id: 'kind', type: 'specialization', sourceId: 'vein', targetId: 'treat' },
+            { id: 'include', type: 'includesStep', sourceId: 'treat', targetId: 'assess' },
+        ]);
+        const layout = computeUseCaseViewLayout(m);
+        const x = (id: string) => layout.nodes.find(node => node.id === id)!.position.x;
+        expect(x('treat')).toBeLessThan(x('vein'));
+        expect(x('vein')).toBe(x('assess'));
+        expect(useCaseMaxDepth(m)).toBe(1);
+        const edge = layout.edges.find(item => item.id === 'kind')!;
+        expect([edge.source, edge.target]).toEqual(['vein', 'treat']);
+    });
+
     it('balances a flat set of root use cases into readable columns', () => {
         const actor = el('actor', 'Actor');
         const cases = Object.fromEntries(Array.from({ length: 8 }, (_, index) => {

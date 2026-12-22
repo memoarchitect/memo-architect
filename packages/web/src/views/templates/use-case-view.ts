@@ -12,6 +12,18 @@ export type UseCaseEdgeStyle = 'straight' | 'elbow' | 'rounded' | 'curved' | 'ar
 
 const relationshipType = (type: string) => type.toLowerCase() === 'includesstep' ? 'includes' : type.toLowerCase();
 
+type Relationship = MemoModelDTO['relationships'][number];
+/** The use cases each one stands under: those that include it, and the more general ones it is a kind of. */
+function casesAbove(relationships: readonly Relationship[]): Map<string, string[]> {
+    const above = new Map<string, string[]>();
+    for (const rel of relationships) {
+        const type = relationshipType(rel.type);
+        const [parent, child] = type === 'includes' ? [rel.sourceId, rel.targetId] : type === 'specialization' ? [rel.targetId, rel.sourceId] : [];
+        if (parent && child) above.set(child, [...(above.get(child) ?? []), parent]);
+    }
+    return above;
+}
+
 export function isUseCaseActor(element: MemoElement): boolean {
     return ACTOR_KINDS.test(element.kind) || element.construct === 'actor';
 }
@@ -20,13 +32,10 @@ export function isUseCase(element: MemoElement): boolean {
     return USE_CASE_KINDS.has(element.kind) || element.construct === 'use case';
 }
 
-/** Highest include-hierarchy depth available for the UCD display-level control. */
+/** Highest hierarchy depth available for the UCD display-level control. */
 export function useCaseMaxDepth(model: MemoModelDTO): number {
     const ids = new Set(Object.values(model.elements).filter(isUseCase).map(element => element.id));
-    const parentIds = new Map<string, string[]>();
-    for (const rel of model.relationships.filter(rel => relationshipType(rel.type) === 'includes' && ids.has(rel.sourceId) && ids.has(rel.targetId))) {
-        parentIds.set(rel.targetId, [...(parentIds.get(rel.targetId) ?? []), rel.sourceId]);
-    }
+    const parentIds = casesAbove(model.relationships.filter(rel => ids.has(rel.sourceId) && ids.has(rel.targetId)));
     const depth = (id: string, seen = new Set<string>()): number => {
         if (seen.has(id)) return 0;
         const parents = parentIds.get(id) ?? [];
@@ -114,14 +123,10 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
     const focusSubject = options.focusUseCaseId ? subjectOf(options.focusUseCaseId) : undefined;
     const normalizedSubject = (id?: string) => id ? model.workspaceMembership?.definitionOf[id] ?? id : undefined;
     const relationships = model.relationships.filter(rel => ASSOCIATION_TYPES.has(relationshipType(rel.type)));
-    // Includes creates the presentation hierarchy. An included use case has
-    // one parent; L0 therefore means a root use case with no parent.
-    const parentIds = new Map<string, string[]>();
-    for (const rel of relationships.filter(rel => relationshipType(rel.type) === 'includes')) {
-        const parents = parentIds.get(rel.targetId) ?? [];
-        parents.push(rel.sourceId);
-        parentIds.set(rel.targetId, parents);
-    }
+    // Includes and specializations create the presentation hierarchy: L0 means a
+    // use case nothing includes and that is a kind of no other shown here.
+    const caseIds = new Set(allUseCases.map(element => element.id));
+    const parentIds = casesAbove(relationships.filter(rel => caseIds.has(rel.sourceId) && caseIds.has(rel.targetId)));
     const depth = (id: string, seen = new Set<string>()): number => {
         if (seen.has(id)) return 0;
         const parents = parentIds.get(id) ?? [];
@@ -184,7 +189,7 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
         casesByLevel.set(caseLevel, [...(casesByLevel.get(caseLevel) ?? []), useCase]);
     }
     const levels = [...casesByLevel.keys()].sort((a, b) => a - b);
-    // Constrained layered placement: include depth owns the horizontal rank.
+    // Constrained layered placement: hierarchy depth owns the horizontal rank.
     // An extension joins its base's rank directly beneath it, so its dashed
     // relationship stays a short local hop and it can never land on the row of
     // a neighbouring case.
@@ -215,7 +220,7 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
     const extensionIds = new Set([...extensionsOfBase.values()].flat().map(element => element.id));
 
     // Crossing reduction: order each rank by the average row of what it is
-    // wired to — its actors and the cases it is included by — sweeping forward
+    // wired to — its actors and the cases it stands under — sweeping forward
     // and back so an order settles against both neighbours.
     const neighboursOf = (id: string): string[] => relationships
         .filter(rel => rel.sourceId === id || rel.targetId === id)
@@ -361,10 +366,12 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
         const sameRank = !sourceActor && !targetActor
             && rankOf.get(source) !== undefined && rankOf.get(source) === rankOf.get(target);
         const above = sameRank && (positions.get(source)?.y ?? 0) < (positions.get(target)?.y ?? 0);
+        // A specialization points back, from the special case to the general one before it.
+        const pointsBack = !sameRank && (rankOf.get(source) ?? 0) > (rankOf.get(target) ?? 0) && !sourceActor && !targetActor;
         const sourceSide: Face = sourceActor ? (rightActors.includes(sourceActor) ? 'left' : 'right')
-            : sameRank ? (above ? 'bottom' : 'top') : 'right';
+            : sameRank ? (above ? 'bottom' : 'top') : pointsBack ? 'left' : 'right';
         const targetSide: Face = targetActor ? (rightActors.includes(targetActor) ? 'left' : 'right')
-            : sameRank ? (above ? 'top' : 'bottom') : 'left';
+            : sameRank ? (above ? 'top' : 'bottom') : pointsBack ? 'right' : 'left';
         return {
             id: edge.id, source: endpoint(source, sourceSide), target: endpoint(target, targetSide),
             sourceNodeId: source, targetNodeId: target, sourceSide, targetSide,

@@ -83,13 +83,18 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
 
 ## Views
 
-- The **Clinical** page lists the use cases and the procedures. A procedure's page has
-  one card for each thing its kind declares: indications, target anatomy, endpoints,
-  challenges and opportunities. Its workflows are in a tab, and each has its own page,
-  with its conditions and its scenarios. A scenario's page shows the steps as a
-  diagram, tiles, a table or a tree. Clinical pages show no
-  system: the workflow's **Relations** tab links to the operational workflow that does the
-  same work with the system, on its own page.
+- The **Procedure - Use case** page starts with the use case diagram, then lists the
+  procedures in one group for each general use case, as tiles or as a table. A group is a
+  use case that others specialize (`:>`). Filters come from what the procedures' kind
+  declares, such as target anatomy.
+- A procedure reads as a book. Its overview has one card for each thing its kind declares
+  (indications, target anatomy, endpoints, challenges and opportunities), and for the time,
+  instruments, systems and people that its steps state. What the model does not say is
+  shown as not recorded. The next chapter is its workflow, with a row of scenarios.
+  A scenario's page shows the steps as a diagram, tiles, a table or a tree.
+- A clinical step names no system. The systems on the page are those that perform the
+  operational steps that refine it, and the workflow's **Relations** page links to the
+  operational workflow that does the same work with the system.
 - An operational flow ([action flow view](../views/action-flow.md)) with a
   swimlane per role shows the procedure.
 - **Sidebar › Views › Use Cases** groups procedures under the use cases they realize,

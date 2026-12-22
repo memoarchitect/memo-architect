@@ -173,7 +173,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     };
     const guided = isFeatureEnabled('guide');
     const useCases = guided ? (['operational', 'clinical'] as const).map(work => modelingTool(
-        work, work === 'clinical' ? 'Clinical' : 'Operational',
+        work, work === 'clinical' ? 'Procedure - Use case' : 'Operational',
         work === 'clinical' ? 'Clinical workflows and scenarios' : 'System workflows and scenarios',
         work === 'clinical' ? 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' : GLYPHS.viewpoint,
         work === 'clinical' ? COLOR.secondary : COLOR.primary, { type: 'pathway', layer: operational, work },
@@ -472,7 +472,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         onLaunch: () => openView({ type }, 'diagram', `/${type}`),
     });
     const readers = [
-        reader('clinical', 'Clinical', '#0D9488', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
+        reader('clinical', 'Procedure - Use case', '#0D9488', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
         reader('operational', 'Operational', COLOR.primary, GLYPHS.viewpoint),
         reader('functional', 'Functional', '#0F766E', GLYPHS.workflow),
     ];
@@ -500,7 +500,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
 
     const groups: { title: string; apps: AppTile[] }[] = [
         { title: 'Explore', apps: byId(allTiles, ['home', 'viewpoints', 'model-tree', 'method']) },
-        { title: 'Clinical', apps: byId(allTiles, ['clinical-explorer']) },
+        { title: 'Procedure - Use case', apps: byId(allTiles, ['clinical-explorer']) },
         { title: 'Operational', apps: byId(allTiles, ['operational-explorer']) },
         { title: 'Functional', apps: byId(allTiles, ['functional-explorer']) },
         { title: 'System & architecture', apps: byId(allTiles, ['explore-home', 'functions', 'interfaces']) },

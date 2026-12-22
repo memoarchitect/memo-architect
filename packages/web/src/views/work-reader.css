@@ -1,23 +1,14 @@
-/* The clinical, operational and functional pages: picture cards and tiles, one tab for each relation, and the flow of a scenario. */
-.wr-topnav { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #e2eaf0; }
+/* The clinical, operational and functional pages: rows of tiles or tables, and what fills a page of the book. */
+.wr-main { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.wr-sheet { margin-top: 18px; }
+.wr-home .ui-filter { margin: 0 0 14px; }
+.wr-topnav { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #e2eaf0; }
 .wr-page { color: #112c49; font-size: 15px; line-height: 1.45; }
 :where(.wr-page button) { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
-.wr-eyebrow { display: inline-block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #0f766e; margin-bottom: 4px; }
 .wr-page h1 { font-size: clamp(28px, 3vw, 42px); margin: 0; line-height: 1.12; letter-spacing: -.03em; }
 .wr-page h3 { font-size: 12px; text-transform: uppercase; color: #0f766e; letter-spacing: .08em; margin: 0 0 8px; }
 .wr-lead { margin: 8px 0 0; color: #43576e; max-width: 68ch; font-size: 16px; }
 .wr-muted { color: #5b6f84; font-size: 14px; margin: 8px 0; }
-.wr-crumb { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #5b6f84; margin-bottom: 14px; }
-.wr-page .wr-crumb-link { color: #075e96; font-weight: 600; }
-.wr-page .wr-crumb-link:hover { text-decoration: underline; }
-.wr-crumb-current { color: #112c49; font-weight: 600; }
-.wr-tabs { display: flex; align-items: center; gap: 6px; border-bottom: 1.5px solid #dce6ee; margin-bottom: 22px; overflow-x: auto; }
-.wr-page .wr-tab { display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; font-size: 14.5px; font-weight: 600; color: #4c6278; border-bottom: 2.5px solid transparent; margin-bottom: -1.5px; white-space: nowrap; }
-.wr-page .wr-tab:hover { color: #0f766e; }
-.wr-page .wr-tab[aria-selected=true] { color: #0b6e68; border-bottom-color: #0d9488; }
-.wr-tab-badge { font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: #e8f1f7; color: #3b5268; }
-.wr-tab[aria-selected=true] .wr-tab-badge { background: #d6f2ee; color: #0b6e68; }
-.wr-tab-panel { min-height: 240px; }
 .wr-profile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 12px 0 22px; }
 .wr-profile-card { background: #f8fbfd; border: 1px solid #d5e3ec; border-radius: 12px; padding: 14px 16px; }
 .wr-profile-card p { margin: 0; font-size: 14px; color: #1f364d; line-height: 1.48; }
@@ -37,22 +28,11 @@
 .wr-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .wr-table thead th { text-align: left; padding: 10px 14px; background: #f8fbfd; color: #475d73; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid #dce6ee; }
 .wr-table tbody td { padding: 11px 14px; border-bottom: 1px solid #edf2f7; color: #2b4257; vertical-align: top; }
+.wr-table td:first-child { min-width: 150px; overflow-wrap: normal; }
 .wr-table .wr-row-link { cursor: pointer; }
 .wr-table .wr-row-link:hover { background: #f2fbfa; }
 .wr-table tbody tr:last-child td { border-bottom: 0; }
 .wr-table tbody td strong { color: #102f51; font-weight: 600; }
-.wr-cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
-.wr-page .wr-card { overflow: hidden; padding: 0; border: 1.5px solid #cbd9e4; border-radius: 14px; background: #ffffff; display: flex; flex-direction: column; align-items: stretch; text-align: left; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
-.wr-page .wr-card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px -8px rgba(15, 42, 68, 0.25); border-color: #14a39a; }
-.wr-card-head { background: #102f51; color: #ffffff; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.wr-card-head strong { font-size: 15px; line-height: 1.3; }
-.wr-count { font-size: 12px; font-weight: 700; background: rgba(255,255,255,0.2); padding: 2px 8px; border-radius: 99px; }
-.wr-card img { width: 100%; aspect-ratio: 1.38; object-fit: cover; background: #f8fafc; display: block; }
-.wr-card-meta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
-.wr-pill { font-size: 12.5px; line-height: 1.35; background: #e8f5f3; color: #134e4a; padding: 6px 9px; border-radius: 7px; }
-.wr-pill > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.wr-pill--soft { background: #f1f5f9; color: #334155; }
-.wr-pill b { font-weight: 700; }
 .wr-page .wr-link { color: #075e96; padding: 2px 0; text-align: left; display: inline-block; font-size: 14px; font-weight: 550; }
 .wr-page .wr-link:hover { text-decoration: underline; }
 .wr-segmented { display: inline-flex; border: 1px solid #c5d5df; border-radius: 9px; overflow: hidden; background: #f8fafc; }
@@ -69,11 +49,13 @@
 .wr-hero { display: flex; align-items: flex-start; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
 .wr-thumb { width: 108px; height: 78px; object-fit: cover; border-radius: 12px; border: 1px solid #cbd9e4; background: #f8fafc; flex-shrink: 0; }
 .wr-hero-copy { flex: 1; min-width: 240px; }
-.wr-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .wr-hero .wr-profile-grid { margin: 16px 0 0; }
 .wr-band { margin: 0 0 24px; }
 .wr-others { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; font-size: 14px; color: #5b6f84; }
-.wr-profile-card .wr-link { font-size: 14px; }
+.wr-page .wr-profile-card .wr-link { font-size: 14px; display: inline; }
+.book-toolbar :is(.wr-ghost, .wr-edit) { color: var(--teal); font-weight: 600; }
+.book-toolbar .wr-edit svg { display: none; }
+@media (max-width: 760px) { .book-toolbar .wr-actions { display: none; } }
 .wr-page .fe-step small { padding: 0 11px 6px; font-size: 12px; color: #475569; }
 .wr-page .fe-step small.fe-step-actors { padding-top: 8px; color: #0f766e; }
 

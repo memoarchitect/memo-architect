@@ -7,7 +7,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { diagramUrl } from '../router';
 import { actionDiagramSubject, actionMembers, useCaseMembers } from '../lib/operational-presentation';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { canonicalFunctionId, findRelationshipDefinition, functionalCatalog, functionalFlowsInScope, functionalFlowSteps, includedUseCases, operationalCatalog, operationalChildren, operationalConforms, operationalTree, operationalWorkLevel, workflowCases, wouldIncludeCycle, type MemoModelDTO, type OperationalWriteContext, type OperationalWorkLevel } from '@engine/browser';
+import { canonicalFunctionId, findRelationshipDefinition, functionalCatalog, functionalFlowsInScope, functionalFlowSteps, includedUseCases, useCasesUnder, operationalCatalog, operationalChildren, operationalConforms, operationalTree, operationalWorkLevel, workflowCases, wouldIncludeCycle, type MemoModelDTO, type OperationalWriteContext, type OperationalWorkLevel } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { operationalHome, writeOperational } from '../lib/operational-authoring';
 import { diagramTypeFor, kindsOfLayer, type GuideLayer } from '../lib/pathways';
@@ -298,7 +298,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
             if (ancestors.some(parent => parent.id === item.id)) return [];
             visited.add(item.id);
             const matches = !query || item.name.toLowerCase().includes(query);
-            const childBranches = includedUseCases(model, item.id)
+            const childBranches = useCasesUnder(model, item.id)
                 .map(child => branch(child, [...ancestors, item], ancestorMatches || matches))
                 .filter(rows => rows.length > 0)
                 .sort((a, b) => Number(b[0].total > 0) - Number(a[0].total > 0));

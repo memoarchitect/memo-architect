@@ -9,9 +9,9 @@
 // workflow without being one, such as a clinical procedure, is read from what its kind declares.
 // The functional level starts from the operational steps the system performs, so it has no use cases of its own.
 
-import { functionalScopes, indexKinds, kindConformsTo, operationalCatalog, operationalConforms, operationalWorkLevel, type MemoElement, type MemoModelDTO } from '@engine/browser';
+import { functionalScopes, indexKinds, kindConformsTo, operationalCatalog, operationalConforms, operationalWorkLevel, useCasesUnder, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { attributeLabel } from './ontology-labels';
-import { stepLinks } from './operational-steps';
+import { stepLinks, type StepLinks } from './operational-steps';
 import { scenarioSteps, stepsOf } from './scenario-steps';
 
 export type WorkLevel = 'clinical' | 'operational' | 'functional';
@@ -97,10 +97,17 @@ export function workCatalog(model: MemoModelDTO, level: 'clinical' | 'operationa
     const links = stepLinks(model);
     const subjects = subjectCatalog(model, kinds.workflow);
 
-    const children = (id: string) => unique(from(id, 'includesStep').filter(x => cases.has(x.id)));
-    const roots = useCases.filter(item => !to(item.id, 'includesStep').some(parent => cases.has(parent.id)));
+    /** The use cases that are a kind of one, and the more general ones it is a kind of. */
+    const kindsOf = (id: string) => unique(to(id, 'specialization').filter(x => cases.has(x.id)));
+    const generalOf = (id: string) => unique(from(id, 'specialization').filter(x => cases.has(x.id)));
+    /** The use cases one always or sometimes carries out: its own and what the more general ones include. */
+    const includes = (id: string, seen: Set<string> = new Set()): MemoElement[] => seen.has(id) ? [] : (seen.add(id), unique([...from(id, 'includesStep').filter(x => cases.has(x.id)), ...generalOf(id).flatMap(x => includes(x.id, seen))]));
+    const children = (id: string) => useCasesUnder(model, id).filter(x => cases.has(x.id));
+    const roots = useCases.filter(item => !generalOf(item.id).length && !to(item.id, 'includesStep').some(parent => cases.has(parent.id)));
     const families = roots.filter(item => children(item.id).length);
     const realizedBy = (id: string) => unique(to(id, 'realizesUseCase').filter(w => operationalConforms(model, w.id, kinds.workflow)));
+    /** What a use case is a heading for: the cases that are a kind of it or, when no workflow carries it out, those it includes. */
+    const members = (id: string) => { const kinds = kindsOf(id); return kinds.length || realizedBy(id).length ? kinds : children(id); };
     const capabilitiesFor = (id: string) => unique(to(id, 'enablesUseCase').filter(c => operationalConforms(model, c.id, 'OperationalCapability')));
     const uses = (id: string) => unique(from(id, 'realizesUseCase').filter(x => cases.has(x.id)));
     /** The operational work that realizes a piece of clinical work. */
@@ -158,7 +165,24 @@ export function workCatalog(model: MemoModelDTO, level: 'clinical' | 'operationa
     /** Workflows that are work somebody does but that name no use case. */
     const unlinked = workflows.filter(item => !uses(item.id).length && !shared.includes(item) && !subjects.subjectsOf(item.id).length && !isTestRun(item.id));
 
-    return { level, useCases, workflows, unlinked, roots, families, shared, subjects, children, realizedBy, capabilitiesFor, uses, realization, realizes, scenarios, path, composedFrom, composes, workflowOf };
+    /** The use cases as a page lists them: one group for each use case that is a heading, then those under no heading. */
+    const groups: { heading?: MemoElement; cases: MemoElement[] }[] = [];
+    const placed = new Set<string>();
+    const place = (heading: MemoElement) => {
+        if (placed.has(heading.id)) return;
+        placed.add(heading.id);
+        const below = members(heading.id), cases = below.filter(item => !members(item.id).length);
+        for (const item of cases) placed.add(item.id);
+        // A case beside headings is one they may carry out, and is reached from them.
+        if (cases.length && (cases.length === below.length || kindsOf(heading.id).length)) groups.push({ heading, cases });
+        below.filter(item => !cases.includes(item)).forEach(place);
+    };
+    const single = roots.filter(item => !members(item.id).length);
+    roots.filter(item => !single.includes(item)).forEach(place);
+    const loose = unique(single.flatMap(item => [item, ...children(item.id)])).filter(item => !placed.has(item.id));
+    if (loose.length) groups.push({ cases: loose });
+
+    return { level, groups, useCases, workflows, unlinked, roots, families, shared, subjects, children, kindsOf, generalOf, includes, realizedBy, capabilitiesFor, uses, realization, realizes, scenarios, path, composedFrom, composes, workflowOf };
 }
 export type WorkCatalog = ReturnType<typeof workCatalog>;
 
@@ -182,6 +206,29 @@ export function stepOpenings(model: MemoModelDTO, clinical: WorkCatalog, operati
             .flatMap(run => { const steps = run.steps.filter(step => refined.has(step.id)); return steps.length ? [{ ...run, steps }] : []; });
     };
 }
+
+/** What the steps of some scenarios say together: who does them, what they use, the systems that take part and how long they take. */
+export interface StepUse { element: MemoElement; steps: MemoElement[] }
+export function workFacts(model: MemoModelDTO, catalog: WorkCatalog, workflows: readonly MemoElement[], links: StepLinks = stepLinks(model)) {
+    const people = new Map<string, StepUse>(), instruments = new Map<string, StepUse>(), systems = new Map<string, StepUse>();
+    const add = (to: Map<string, StepUse>, items: readonly MemoElement[], step: MemoElement) => {
+        for (const element of items) { const at = to.get(element.id); if (!at) to.set(element.id, { element, steps: [step] }); else if (!at.steps.includes(step)) at.steps.push(step); }
+    };
+    const openings = catalog.level === 'clinical' ? stepOpenings(model, catalog, workCatalog(model, 'operational')) : undefined;
+    const systemsOf = (stepId: string) => unique(links.systemLinks(stepId).map(edge => model.elements[edge.type === 'performs' ? edge.sourceId : edge.targetId]));
+    for (const workflow of workflows) for (const scenario of catalog.scenarios(workflow.id)) for (const { step, chosen } of catalog.path(scenario.id).steps) {
+        add(people, links.people(step.id), step);
+        add(instruments, [step, ...chosen].flatMap(item => links.uses(item.id)), step);
+        // A clinical step names no system: those of the operational steps that refine it take part.
+        add(systems, [step, ...openings?.(step.id, workflow.id).flatMap(item => item.steps) ?? []].flatMap(item => systemsOf(item.id)), step);
+    }
+    const first = workflows.map(item => catalog.scenarios(item.id)[0]).find(Boolean);
+    const timed = first ? catalog.path(first.id).steps.map(item => links.effort(item.step.id).time) : [];
+    return { people: [...people.values()], instruments: [...instruments.values()], systems: [...systems.values()], scenario: first, times: timed };
+}
+
+/** The use case diagram the model draws about a use case. */
+export const useCaseDiagram = (model: MemoModelDTO, id: string) => model.diagrams?.find(item => item.diagramType === 'ucd' && item.properties?.subjectElement === id);
 
 /** One step the system performs, and the functions that answer it. */
 export interface SystemStep { step: MemoElement; title: string; scenario: MemoElement; systems: MemoElement[]; functions: MemoElement[]; flows: MemoElement[] }
