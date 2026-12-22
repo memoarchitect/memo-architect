@@ -25,6 +25,9 @@ export function actionMembers(model: MemoModelDTO, id: string): string[] {
     return [...members];
 }
 
+/** The action a diagram draws the inside of. A scenario that performs shared steps holds only some of its own, so its members are drawn as listed. */
+export const actionDiagramSubject = (model: MemoModelDTO, id: string): string | null => scenarioSteps(model, id).shared.length ? null : id;
+
 /** Native owned function usages, including references whose canonical function is in this scope. */
 export function functionMembers(model: MemoModelDTO, id: string, canonicalIds: ReadonlySet<string>): string[] {
     const members = new Set([id]); const queue = [id];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { stepLinks, summarizeUseCases } from '../lib/operational-steps';
-import { actionMembers } from '../lib/operational-presentation';
+import { actionDiagramSubject, actionMembers } from '../lib/operational-presentation';
 import { scenarioSteps } from '../lib/scenario-steps';
 import { functionParts, stepOpenings, systemWork, workCatalog } from '../lib/work-levels';
 
@@ -132,6 +132,8 @@ describe('workCatalog', () => {
 
     it('draws the shared steps of a path and the decisions between them, next to its own', () => {
         expect(actionMembers(composed, 'own::path').sort()).toEqual(['own::path', 'own::path::extra', 'shared::main::a', 'shared::main::b', 'shared::main::c', 'shared::main::d', 'shared::main::z']);
+        expect(actionDiagramSubject(composed, 'own::path')).toBeNull();
+        expect(actionDiagramSubject(composed, 'sys::p')).toBe('sys::p');
     });
 
     it('counts the shared steps of a path in the editor, and says which they are', () => {

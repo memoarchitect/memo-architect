@@ -5,7 +5,7 @@ import { ExplorerTextModeButton, useExplorerTextMode } from '../components/Explo
 import { elementColor } from '../lib/element-colors';
 import { Link, useNavigate } from 'react-router-dom';
 import { diagramUrl } from '../router';
-import { actionMembers, useCaseMembers } from '../lib/operational-presentation';
+import { actionDiagramSubject, actionMembers, useCaseMembers } from '../lib/operational-presentation';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { canonicalFunctionId, findRelationshipDefinition, functionalCatalog, functionalFlowsInScope, functionalFlowSteps, includedUseCases, operationalCatalog, operationalChildren, operationalConforms, operationalTree, operationalWorkLevel, workflowCases, wouldIncludeCycle, type MemoModelDTO, type OperationalWriteContext, type OperationalWorkLevel } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
@@ -564,7 +564,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                     onExplore: item => { if (item.type === 'element' && pageStepIds.includes(item.id)) inspectOnPage(item.id); },
                     // The walkthrough selects each step it reaches, so the bar and the properties follow it.
                     onWalkStep: id => { if (id && pageStepIds.includes(id)) inspectOnPage(id); },
-                }}><DiagramActionSubject.Provider value={pageScenario.id}><DiagramCanvas key={`scenario-page:${pageScenario.id}`} /></DiagramActionSubject.Provider></DiagramEmbedContext.Provider>
+                }}><DiagramActionSubject.Provider value={actionDiagramSubject(model, pageScenario.id)}><DiagramCanvas key={`scenario-page:${pageScenario.id}`} /></DiagramActionSubject.Provider></DiagramEmbedContext.Provider>
             </Suspense>
         </div>
     </section>;
@@ -941,7 +941,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                 {action && <div style={{ marginBottom: 16 }}>{detail}</div>}
                 <div className={selected && category !== 'workflow' && !action ? 'pathway-columns pathway-columns--canvas' : undefined}>
                 {!visualSubject ? <p style={muted}>Create or select a {category === 'case' ? 'use case' : category} to see its visual presentation.</p> : category === 'workflow' ? <WorkflowStructure model={model} workflow={visualSubject} onScenario={id => { choose(id); setPresentation('visual'); }} onAdd={() => begin('scenario', 'Add a scenario to this workflow', { workflowId: visualSubject.id })} writable={newWrite && visualSubject.provenance?.declaration.writable !== false} />
-                    : diagramId ? <section aria-label={category === 'case' ? 'Use case diagram' : 'Scenario diagram'} style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 365px)', minHeight: 550 }}><Suspense fallback={<p>Opening diagram…</p>}><PaletteKindsContext.Provider value={category === 'case' ? [task!.subjectKind, 'User', 'MemoActor', 'OperationalEntity'] : useModelStore.getState().guide ? kindsOfLayer(useModelStore.getState().guide!, row) : []}><DiagramDisplayScope.Provider value={category === 'case' || level === 'clinical' ? null : workspace}><DiagramUseCaseSubject.Provider value={category === 'case' ? visualSubject.id : null}><DiagramActionSubject.Provider value={category === 'scenario' ? visualSubject.id : null}><DiagramEditor key={diagramId} diagramId={diagramId} /></DiagramActionSubject.Provider></DiagramUseCaseSubject.Provider></DiagramDisplayScope.Provider></PaletteKindsContext.Provider></Suspense></section>
+                    : diagramId ? <section aria-label={category === 'case' ? 'Use case diagram' : 'Scenario diagram'} style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 365px)', minHeight: 550 }}><Suspense fallback={<p>Opening diagram…</p>}><PaletteKindsContext.Provider value={category === 'case' ? [task!.subjectKind, 'User', 'MemoActor', 'OperationalEntity'] : useModelStore.getState().guide ? kindsOfLayer(useModelStore.getState().guide!, row) : []}><DiagramDisplayScope.Provider value={category === 'case' || level === 'clinical' ? null : workspace}><DiagramUseCaseSubject.Provider value={category === 'case' ? visualSubject.id : null}><DiagramActionSubject.Provider value={category === 'scenario' ? actionDiagramSubject(model, visualSubject.id) : null}><DiagramEditor key={diagramId} diagramId={diagramId} /></DiagramActionSubject.Provider></DiagramUseCaseSubject.Provider></DiagramDisplayScope.Provider></PaletteKindsContext.Provider></Suspense></section>
                     : <section aria-label={category === 'case' ? 'Use case preview' : 'Scenario diagram setup'} className="pathway-context-preview">
                         {category === 'case' && <CasePreview model={model} useCase={visualSubject} />}
                         <div className="pathway-header" style={{ marginTop: 12 }}>
@@ -1091,7 +1091,7 @@ function ScenarioSequence({ model, id, writable, flowFirst, details, onAdd, onSe
                 <Suspense fallback={<p role="status">Opening operational flow…</p>}>
                     <DiagramEmbedContext.Provider value={{ diagramId: diagram.id, previewDiagram: diagram, readOnly: true,
                         onExplore: item => { if (item.type === 'element' && authored.includes(item.id)) onSelect(item.id); } }}>
-                        <DiagramActionSubject.Provider value={id}>
+                        <DiagramActionSubject.Provider value={actionDiagramSubject(model, id)}>
                             <DiagramCanvas />
                         </DiagramActionSubject.Provider>
                     </DiagramEmbedContext.Provider>
