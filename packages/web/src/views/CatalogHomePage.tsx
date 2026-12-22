@@ -6,14 +6,14 @@
 
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useModelStore } from '../store/model-store';
 import { useScopedModel } from '../store/scoped-model';
 import { LAYER_LABELS, LAYER_ORDER } from '../constants';
 import { FONT, COLOR } from '../styles/tokens';
 import { familyUrl } from '../router';
-import { MemoBrandMark } from '../components/MemoBrandMark';
+import { PageFrame, PageSection } from '../components/ui/PageFrame';
+import { GLYPHS, ListRow, toneOf } from '../components/ui/Cards';
+import { SystemArtwork } from './SystemArtwork';
 import { ontologyLabel } from '../lib/ontology-labels';
-import * as elementColors from '../lib/element-colors';
 
 type FamilyInfo = { count: number; kinds: Set<string>; layer: string };
 
@@ -73,82 +73,18 @@ export function CatalogHomePage() {
     const total = Object.keys(model.elements).length;
 
     return (
-        <div style={{ flex: 1, overflow: 'auto', background: '#F7F7F5', padding: '32px 40px' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '24px' }}>
-                <div><h1 style={{ fontSize: '20px', fontWeight: 700, color: COLOR.primary, margin: '0 0 4px' }}>Model Explorer</h1><p style={{ color: COLOR.muted, fontSize: FONT.sm, margin: 0 }}>{total} elements across {families.length} families</p></div>
-                <MemoBrandMark size={132} />
-            </div>
-
-            {familiesByLayer.map(([layer, entries]) => {
-                const layerColor = elementColors.layerColor(layer);
-                return (
-                    <div key={layer || '__none'} style={{ marginBottom: '28px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                            <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: layerColor, flexShrink: 0 }} />
-                            <h2 style={{ fontSize: '13px', fontWeight: 700, color: COLOR.secondary, letterSpacing: '0.04em', margin: 0 }}>
-                                {layerLabel(layer)}
-                            </h2>
-                        </div>
-                        <div style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
-                            gap: '12px',
-                        }}>
-                            {entries.map(([family, info]) => (
-                                <FamilyCard
-                                    key={family}
-                                    family={family}
-                                    count={info.count}
-                                    kinds={info.kinds}
-                                    color={layerColor}
-                                    onClick={() => navigate(familyUrl(family))}
-                                />
-                            ))}
-                        </div>
-                    </div>
-                );
-            })}
-        </div>
-    );
-}
-
-function FamilyCard({ family, count, kinds, color, onClick }: {
-    family: string;
-    count: number;
-    kinds: Set<string>;
-    color: string;
-    onClick: () => void;
-}) {
-    return (
-        <div
-            onClick={onClick}
-            style={{
-                background: COLOR.surface,
-                border: `1px solid ${COLOR.border}`,
-                borderRadius: '10px',
-                padding: '16px',
-                cursor: 'pointer',
-                transition: 'box-shadow 0.15s, border-color 0.15s',
-                borderTop: `3px solid ${color}`,
-            }}
-            onMouseEnter={e => {
-                e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)';
-                e.currentTarget.style.borderTopColor = color;
-            }}
-            onMouseLeave={e => {
-                e.currentTarget.style.boxShadow = 'none';
-            }}
-        >
-            <div style={{ fontWeight: 700, fontSize: '15px', color: COLOR.primary, marginBottom: '4px' }}>
-                {family}
-            </div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color, lineHeight: 1, marginBottom: '6px' }}>
-                {count}
-            </div>
-            <div style={{ fontSize: '11px', color: COLOR.muted, lineHeight: '1.5' }}>
-                {Array.from(kinds).slice(0, 3).map(kind => ontologyLabel(useModelStore.getState().model?.registries, kind)).join(', ')}
-                {kinds.size > 3 && ` +${kinds.size - 3} more`}
-            </div>
-        </div>
+        <PageFrame title="Model Explorer" tone={0} art={<SystemArtwork compact variant={0} />}
+            about={`Everything the model holds, by layer and kind: ${total} elements in ${families.length} kinds. Open a kind to list its elements.`}>
+            {familiesByLayer.map(([layer, entries]) => (
+                <PageSection key={layer || '__none'} title={layerLabel(layer)}>
+                    <div className="pf-grid">{entries.map(([family, info], i) => {
+                        const names = [...info.kinds].map(kind => ontologyLabel(model.registries, kind));
+                        return <ListRow key={family} icon={GLYPHS.element} tone={toneOf(i)}
+                            title={names.slice(0, 2).join(', ') + (names.length > 2 ? ` and ${names.length - 2} more` : '')}
+                            caption={`${info.count} element${info.count === 1 ? '' : 's'} · ${family}`} onOpen={() => navigate(familyUrl(family))} />;
+                    })}</div>
+                </PageSection>
+            ))}
+        </PageFrame>
     );
 }

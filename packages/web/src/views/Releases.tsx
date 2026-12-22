@@ -11,6 +11,7 @@ import { inferVerification } from '../lib/release-verification';
 import { useMemo, useState } from 'react';
 import { defaultReleaseFile, indexKinds, kindConformsTo, type ModelDiffSummary } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
+import { PageFrame } from '../components/ui/PageFrame';
 import { requestReleaseCreate, requestReleaseDiff, sendElementUpdate, sendVersionOpen } from '../store/ws-client';
 import { isReleased, releaseRecords, systemReleases, type ReleaseRecordRow } from '../lib/releases-view';
 import { soupItems, soupOfRelease } from '../lib/soup-view';
@@ -113,12 +114,7 @@ export function Releases() {
     const button = { fontSize: FONT.xs, padding: '2px 8px', borderRadius: 6, border: `1px solid ${COLOR.border}`, background: '#fff', cursor: 'pointer' };
 
     return (
-        <div data-testid="releases" style={{ flex: 1, overflow: 'auto', padding: '32px 40px', color: COLOR.primary, minHeight: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 16 }}>
-                <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Releases</h1>
-                {!pinned && <button style={button} data-testid="create-release" disabled={!connected} onClick={() => setCreating(c => !c)}>{creating ? 'Close' : 'Create a release'}</button>}
-            </div>
-            <p style={{ fontSize: FONT.sm, color: COLOR.muted, margin: '0 0 6px', maxWidth: 780 }}>The documents of each release of a system, and the SOUP it contains.</p>
+        <PageFrame title="Releases" about="The documents of each release of a system, and the SOUP it contains." tools={!pinned && <button type="button" className="ui-pill" data-testid="create-release" disabled={!connected} onClick={() => setCreating(c => !c)}>{creating ? 'Close' : 'Create a release'}</button>}><div data-testid="releases">
             {creating && !pinned && <CreateRelease rows={rows} systemId={system?.systemId} features={features.map(f => ({ id: f.id, label: f.label }))}
                 onDone={made => { setCreating(false); show({ system: made.itemId, stage: made.released ? 'released' : 'preparation', release: made.name }); setWritten(made.label); }} />}
 
@@ -202,7 +198,7 @@ export function Releases() {
                     A feature is offered in a market when a regulated device of that jurisdiction covers a release that selects it.
                 </p>
             </>}
-        </div>
+        </div></PageFrame>
     );
 }
 

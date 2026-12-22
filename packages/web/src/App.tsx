@@ -355,7 +355,7 @@ export function App() {
     // previous page left open (Viewpoints, say) would sit next to Settings and mean nothing there.
     const standalonePages: ReadonlySet<string> = new Set([
         'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'model-diff',
-        'statistics', 'review-dashboard', 'import', 'soup',
+        'statistics', 'review-dashboard', 'import', 'soup', 'rules',
     ]);
 
     const [problemsOpen, setProblemsOpen] = useState(false);

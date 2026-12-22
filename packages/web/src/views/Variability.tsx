@@ -11,6 +11,7 @@
 import { useMemo, useState } from 'react';
 import { relationshipsOfType } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
+import { PageEmpty, PageFrame } from '../components/ui/PageFrame';
 import { requestRelationshipCreate, requestRelationshipDelete } from '../store/ws-client';
 import { variabilityView } from '../lib/variability-view';
 import { COLOR, FONT } from '../styles/tokens';
@@ -50,12 +51,11 @@ export function Variability() {
     const section = { fontSize: 16, fontWeight: 700, margin: '28px 0 8px' };
 
     return (
-        <div data-testid="variability" style={{ flex: 1, overflow: 'auto', padding: '32px 40px', color: COLOR.primary, minHeight: 0 }}>
-            <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Variability</h1>
-            <p style={{ fontSize: FONT.sm, color: COLOR.muted, margin: '0 0 6px', maxWidth: 780 }}>
-                A feature is something the family offers. A variation point is a choice in the design; each of its variants exists to
-                give the family a feature. A release selects features, and through them the variants it contains.
-            </p>
+        <PageFrame title="Variability" about="A feature is something the product family offers. A variation point is a choice in the design; each of its variants gives the family a feature. A release selects features, and through them the variants it contains."><div data-testid="variability">
+            {view.releases.length === 0 && view.points.length === 0 && view.features.length === 0 ? (
+                <PageEmpty title="This model declares no product family yet"
+                    text={<>Variability starts with a feature: something one release of the device offers and another does not. Declare a <code>Feature</code> and a variation point with its variants in the model, then each release selects the features it offers. The <a href="/releases">Releases</a> page creates the releases.</>} />
+            ) : <>
             {message && <p data-testid="variability-message" style={{ fontSize: FONT.xs, color: message.ok ? '#1B7F4B' : '#B42318' }}>{message.text}</p>}
 
             <h2 style={section}>Releases</h2>
@@ -131,6 +131,7 @@ export function Variability() {
             <p style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 18 }}>
                 Requires and excludes are declared in the model source. A variant's introducing project is the one that `#IntroducedBy` names.
             </p>
-        </div>
+            </>}
+        </div></PageFrame>
     );
 }
