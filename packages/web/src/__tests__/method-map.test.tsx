@@ -3,6 +3,7 @@
 // ─── The method map (Pathways) ───────────────────────────────────────────────
 
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
+import { setUserFeatures } from '../config/feature-flags';
 import { createRoot, type Root } from 'react-dom/client';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -124,7 +125,7 @@ beforeEach(() => {
         guide: null, preferencesLoaded: true, role: null, workspace: 'c::Arm', connected: true, lastStep: null,
     });
 });
-afterEach(() => { act(() => root?.unmount()); container?.remove(); root = null; container = null; });
+afterEach(() => { act(() => root?.unmount()); container?.remove(); root = null; container = null; setUserFeatures([]); });
 
 describe('the method map page', () => {
     it('asks for the chosen system\'s method and shows its rows on Qt-style tabs, starting anywhere', async () => {
@@ -209,6 +210,8 @@ describe('the method map page', () => {
     });
 
     it('continues at the next step and remembers the step opened', async () => {
+        // The continue card is what the map shows with the Next step panel turned off.
+        setUserFeatures([], ['next-step']);
         const view = render();
         await settle();
         expect(view.querySelector('[data-testid="continue-card"]')!.textContent).toContain('Logical · step 2 of 2: Connect the components');
