@@ -612,8 +612,8 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
             return step.id;
         }),
         onUse: (step: Element, targetId: string) => void save(async () => { await writeOperational({ ...base, operation: 'uses', sourceId: performedStep(step), targetId }); return step.id; }),
-        onNewResource: (step: Element, name: string) => void save(async () => {
-            const targetId = await writeOperational({ ...base, operation: 'resource', homeId: performedStep(step) }, name);
+        onNewResource: (step: Element, name: string, resourceType: string) => void save(async () => {
+            const targetId = await writeOperational({ ...base, operation: 'resource', homeId: performedStep(step), resourceType }, name);
             await writeOperational({ ...base, operation: 'uses', sourceId: performedStep(step), targetId });
             return step.id;
         }),

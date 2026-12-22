@@ -9,7 +9,7 @@ import {
 } from '../index.js';
 import { selectedOutlineSource } from '../authoring/outline-source.js';
 import { layoutBlindRevision } from '../model/view-layout-block.js';
-import { compilerConfigured, examplesPresent, withExample } from '@memoarchitect/tools/testing';
+import { compilerConfigured, examplesPresent, EXAMPLES, withExample } from '@memoarchitect/tools/testing';
 const file = 'model/catalog/operational_authoring.sysml';
 const source = `package operational_authoring {
     private import memo::*;
@@ -144,10 +144,13 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
         });
     }, 240_000);
     it('lists what a step uses, keeps everything else listed there, and removes one again', async () => {
-        await withExample({ [file]: source.replace('    action rootFunction', '    part nurse : User;\n    action rootFunction') }, async (project, root) => {
+        // Imported from the entrypoint, so its own types are kinds of the project.
+        const entrypoint = 'model/methodology/project.sysml';
+        const imported = readFileSync(join(EXAMPLES, 'temperature-alarm', entrypoint), 'utf8').replace('    private import memo::*;', '    private import memo::*;\n    private import operational_authoring::*;');
+        await withExample({ [entrypoint]: imported, [file]: source.replace('    action rootFunction', '    part nurse : User;\n    part def LongSheath specializes WorkflowResource;\n    action rootFunction') }, async (project, root) => {
             let current = dto(project); const outlines = selectedOutlineSource(root, config());
             const write = async (context: Omit<OperationalWriteContext, 'level'>, name = '') => {
-                const result = await writeOperationalWork(root, current, { level: 'clinical', ...context }, name, outlines, file);
+                const result = await writeOperationalWork(root, current, { level: 'clinical', ...context }, name, outlines, file, kind => `operational_authoring::${kind}`);
                 expect(result.success, result.error).toBe(true);
                 current = dto(await loadProjectModel({ projectRoot: root, config: config(), cache: false }));
                 return result.elementId!;
@@ -157,7 +160,12 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             const scenario = await write({ operation: 'scenario', workflowId: workflow }, 'Normal path');
             const step = await write({ operation: 'step', scenarioId: scenario }, 'Place the catheter');
             const catheter = await write({ operation: 'resource', homeId: step }, 'Mapping catheter');
-            const sheath = await write({ operation: 'resource', homeId: step }, 'Sheath');
+            const sheath = await write({ operation: 'resource', homeId: step, resourceType: 'LongSheath' }, 'Sheath');
+            expect(current.elements[catheter].kind).toBe('WorkflowResource');
+            expect(current.elements[sheath].kind).toBe('LongSheath');
+            expect(readFileSync(join(root, file), 'utf8')).toMatch(/part sheath : LongSheath \{/);
+            const notUsable = await writeOperationalWork(root, current, { level: 'clinical', operation: 'resource', homeId: step, resourceType: 'User' }, 'Someone', outlines, file, kind => kind);
+            expect(notUsable).toMatchObject({ success: false, error: expect.stringContaining('Choose a type') });
             const uses = () => current.relationships.filter(edge => edge.type === 'uses' && edge.sourceId === step).map(edge => edge.targetId).sort();
             await write({ operation: 'uses', sourceId: step, targetId: catheter });
             expect(uses()).toEqual([catheter]);

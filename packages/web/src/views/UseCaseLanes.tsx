@@ -73,6 +73,8 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
     const top = (step: Element) => rowOf(step) * ROW + TOP;
     const width = left(steps.length) + 210;
     const selected = steps.find(step => step.id === props.stepId);
+    // A step of this path's own can be changed in itself even where the order cannot.
+    const own = writable && !!selected && !shared.includes(selected);
     const at = selected ? steps.indexOf(selected) : -1;
     const answers = (stepId: string) => [...links.functions(stepId), ...links.flows(stepId)];
     const helpers = selected ? answers(selected.id) : [];
@@ -92,21 +94,21 @@ export function UseCaseLanes(props: UseCaseLanesProps) {
         </div> : <>
             {shared.length > 0 && <p className="op-quiet">{shared.length === steps.length ? 'These steps are' : `${shared.length} of these steps are`} shared with other workflows. Change them where they are written.</p>}
             {selected && <div className="op-step-editor" role="group" aria-label={`Step ${links.title(selected)}`}>
-                <input key={selected.id + selected.name} aria-label="Step name" defaultValue={links.title(selected)} disabled={!editable || busy}
+                <input key={selected.id + selected.name} aria-label="Step name" defaultValue={links.title(selected)} disabled={!own || busy}
                     onBlur={event => rename(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
-                <select className="op-select" aria-label="Who does it" value={doer.get(selected.id)![0]?.id ?? NOBODY} disabled={!editable || busy} onChange={event => props.onPerson(selected, event.target.value)}>
+                <select className="op-select" aria-label="Who does it" value={doer.get(selected.id)![0]?.id ?? NOBODY} disabled={!own || busy} onChange={event => props.onPerson(selected, event.target.value)}>
                     <option value={NOBODY}>Nobody yet</option>
                     {[...new Map([...doer.get(selected.id)!, ...candidates].map(item => [item.id, item])).values()].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
                 </select>
-                {systemHelps && <button type="button" className="op-pill" aria-pressed={helped} disabled={!editable || busy} onClick={() => props.onHelp(selected, !helped)}>The system helps</button>}
+                {systemHelps && <button type="button" className="op-pill" aria-pressed={helped} disabled={!own || busy} onClick={() => props.onHelp(selected, !helped)}>The system helps</button>}
                 <button type="button" className="op-link" disabled={!editable || busy || at === 0} onClick={() => move(-1)}>← Earlier</button>
                 <button type="button" className="op-link" disabled={!editable || busy || at === steps.length - 1} onClick={() => move(1)}>Later →</button>
                 <button type="button" className="op-link" disabled={!editable || busy} onClick={() => props.onRemove(path.id, selected, steps.filter(step => step !== selected).map(step => step.id))}>Remove</button>
                 {(selected.attributes.taskGoal || selected.doc) && <p>{selected.attributes.taskGoal || selected.doc}</p>}
-                <StepFields {...props.fields} model={model} step={selected} links={links} disabled={!editable || busy} />
+                <StepFields {...props.fields} model={model} step={selected} links={links} disabled={!own || busy} />
                 {systemHelps && helped && <p>{helpers.length ? <>Helped by {helpers.map((item, index) => <span key={item.id}>{index > 0 && ', '}{props.onOpenFunction
                     ? <button type="button" className="op-link" onClick={() => props.onOpenFunction!(item.id)}>{item.name}</button> : item.name}</span>)}. </> : 'No function does this yet. '}
-                    <button type="button" className="op-link" disabled={!editable || busy} onClick={() => props.onLinkFunction(selected)}>Link a function…</button></p>}
+                    <button type="button" className="op-link" disabled={!own || busy} onClick={() => props.onLinkFunction(selected)}>Link a function…</button></p>}
             </div>}
             <div className="op-lanes" tabIndex={0} role="group" aria-label={`${path.name}, one row per person`}>
                 <div className="op-lanes-inner" style={{ width: `calc(var(--op-who) + ${width}px)`, height: rows.length * ROW }}>

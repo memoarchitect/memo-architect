@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { ontologyNamesShortened, projectDefinitionNames } from './package-source.js';
 import {
-    usageNameFor, operationalConforms as conforms, operationalWorkLevel, wouldIncludeCycle,
+    usageNameFor, operationalConforms as conforms, operationalWorkLevel, usableByStep, usableKinds, wouldIncludeCycle,
     type OperationalWriteContext, functionalCatalog, functionalFlowsInScope, functionalFlowSteps,
 } from '@memoarchitect/tools';
 import { resolve, relative, sep } from 'node:path';
@@ -22,7 +22,7 @@ const fieldsFor: Record<string, readonly string[]> = {
 };
 
 /** Native operational ownership and traces, in one compiler-checked source transaction. */
-export async function writeOperationalWork(projectRoot: string, model: MemoModelDTO, context: OperationalWriteContext, name: string, outlines: OutlineSource, expectedFile: string): Promise<Result> {
+export async function writeOperationalWork(projectRoot: string, model: MemoModelDTO, context: OperationalWriteContext, name: string, outlines: OutlineSource, expectedFile: string, kindDefinition?: (kind: string) => string | undefined): Promise<Result> {
     const fail = (error: string): Result => ({ success: false, filePath: expectedFile, error });
     try {
         if (!['clinical', 'operational'].includes(context.level)) return fail('Choose clinical or operational work.');
@@ -82,12 +82,16 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             const declared = unique(home.package, name.trim()); resultId = `${home.package}::${declared}`;
             await add(home.file, home.package, block(`part ${declared} : memo_architecture_operational_structure::OperationalEntity`, identity, attributes));
         } else if (op === 'resource') {
+            const type = context.resourceType ?? 'WorkflowResource';
+            if (!usableKinds(model).some(({ kind }) => kind.name === type)) return fail('Choose a type of instrument or another resource a step can use.');
+            const definition = type === 'WorkflowResource' ? `memo_architecture_operational_workflows::${type}` : kindDefinition?.(type);
+            if (!definition) return fail('The definition of this type could not be located.');
             const declared = unique(home.package, name.trim()); resultId = `${home.package}::${declared}`;
-            await add(home.file, home.package, block(`part ${declared} : memo_architecture_operational_workflows::WorkflowResource`, identity));
+            await add(home.file, home.package, block(`part ${declared} : ${await ref(home.file, home.package, definition, 'qualified')}`, identity));
         } else if (op === 'uses' || op === 'unlink' && context.relation === 'uses') {
             // A step lists what it uses in `instruments`. Everything else listed there stays as it is written.
             if (!sourceElement || !atLevel(sourceElement.id, 'OperativeAction') || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose a step at this level.');
-            if (!target || target.isDefinition || !conforms(model, target.id, 'WorkflowResource')) return fail('Choose an instrument or another resource. People and systems perform a step.');
+            if (!target || op === 'uses' && !usableByStep(model, sourceElement.id, target.id)) return fail('Choose an instrument or another resource. People and systems perform a step, and a clinical step names no product.');
             const node = [...outlineNodes(edit.outline)].find(candidate => candidate.key === sourceElement.id);
             if (!node) return fail('The source of this step could not be located.');
             const stated = memberFor(node, 'instruments');

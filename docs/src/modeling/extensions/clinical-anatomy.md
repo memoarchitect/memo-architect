@@ -26,6 +26,22 @@ public import memo_extension_clinical::*;   // also brings in anatomy
    depth. The extension ships presets such as `upperGastrointestinal`
    (esophagus, stomach, duodenum, jejunum). Use one by subsetting it.
 
+## Add your instruments
+
+A `ClinicalInstrument` is a passive thing a step uses. `ClinicalCatheter` and
+`ClinicalStapler` are two families of it. Add the types your field needs by
+specializing the nearest one:
+
+```sysml
+part def AblationCatheter specializes ClinicalCatheter;
+part ablationCatheter : AblationCatheter;
+```
+
+When you add an instrument to a step, Architect offers every type, yours
+included, each under the type it specializes. A product that is such an
+instrument specializes the type too:
+`part def OurCatheter specializes System, AblationCatheter;`.
+
 ## Generate the anatomy
 
 Declare what you need, then generate:
@@ -57,6 +73,9 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
 |---|---|---|
 | `ClinicalProcedure` | clinical | One way to treat an indication, and what is said about it. |
 | `ClinicalIndication` | clinical | The condition that is the reason for a procedure. |
+| `ClinicalInstrument` | clinical | A passive thing a step uses. Specialize it for each type. |
+| `ClinicalCatheter` | clinical | A tube placed in a vessel, duct or cavity. |
+| `ClinicalStapler` | clinical | An instrument that joins or closes tissue with staples. |
 | `ClinicalEndpoint` | clinical | The result that says the treatment is complete. |
 | `ClinicalChallenge`, `ClinicalOpportunity` | clinical | What is hard, or could be better, today. Each can lead to a need. |
 | `AnatomyEntity` | anatomy | The root of generated anatomy parts. |

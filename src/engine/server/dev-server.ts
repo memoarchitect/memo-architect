@@ -1893,7 +1893,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             if (msg.type === 'element:create' && (msg.payload?.functionContext || msg.payload?.operationalContext)) {
                 const writer = ['flow', 'update-flow'].includes(msg.payload.functionContext?.operation ?? '') ? writeFunctionalFlow : createFunction;
                 const result = msg.payload.operationalContext
-                    ? await writeOperationalWork(projectRoot, currentModel()!, msg.payload.operationalContext, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile)
+                    ? await writeOperationalWork(projectRoot, currentModel()!, msg.payload.operationalContext, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile, options.kindDefinition)
                     : await writer(projectRoot, currentModel()!, msg.payload.functionContext!, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile);
                 if (result.success && !isPreviewing()) {
                     const transactions = (result.sourceFiles ?? [result.filePath]).map(file => recordWriteTransaction(file, readFileSync(resolve(projectRoot, file), 'utf8')));
