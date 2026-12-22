@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { DiagramDTO, MemoElement, MemoModelDTO } from '@engine/browser';
 import { LiveDiagramEmbed } from '../memo-markdown/LiveDiagramEmbed';
 import { ExploreTile } from './ExploreSection';
+import { DecompositionTree } from './DecompositionTree';
 import { GLYPHS } from './Cards';
 import './flow-explorer.css';
 
@@ -220,32 +221,22 @@ export function FlowExplorer({
                 </div>
             )}
 
-            {/* MODE 4: Decomposition Step Tree (like Functional Tree) */}
+            {/* MODE 4: Decomposition Step Tree (reuses universal DecompositionTree) */}
             {effectiveMode === 'tree' && (
-                <div className="fe-tree-wrap">
-                    <div className="fe-tree-root">{title}</div>
-                    <div className="fe-tree-stem" aria-hidden="true" />
-                    <div className="fe-tree-branches">
-                        {steps.map(({ element, actors: stepActors, children = [] }, i) => (
-                            <div key={element.id} className="fe-tree-branch">
-                                <button type="button" className="fe-tree-node fe-tree-node--top" onClick={() => onSelectElement(element.id)}>
-                                    <strong>{ordered ? `${i + 1}. ` : ''}{element.name}</strong>
-                                    {stepActors.length > 0 && <small>{stepActors.map(a => a.name).join(' · ')}</small>}
-                                </button>
-                                {children.length > 0 && (
-                                    <div className="fe-tree-children">
-                                        {children.map(child => (
-                                            <button type="button" key={child.id} className="fe-tree-node" onClick={() => onSelectElement(child.id)}>
-                                                <span>{child.name}</span>
-                                                {child.attributes.taskGoal && <small>{child.attributes.taskGoal}</small>}
-                                            </button>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                </div>
+                <DecompositionTree
+                    rootLabel={title}
+                    branches={steps.map(({ element, actors: stepActors, children = [] }, i) => ({
+                        id: element.id,
+                        label: `${ordered ? `${i + 1}. ` : ''}${element.name}`,
+                        meta: stepActors.length > 0 ? [stepActors.map(a => a.name).join(' · ')] : undefined,
+                        children: children.map(child => ({
+                            id: child.id,
+                            label: child.name,
+                            meta: child.attributes.taskGoal ? [child.attributes.taskGoal] : undefined,
+                        })),
+                    }))}
+                    onSelect={onSelectElement}
+                />
             )}
 
             {/* MODE 5: Enabling capabilities tab (reuses canonical CoverCard via ExploreTile) */}

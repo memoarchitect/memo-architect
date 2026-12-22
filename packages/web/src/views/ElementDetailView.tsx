@@ -17,6 +17,7 @@
 import { FavoriteToggle } from '../components/FavoriteToggle';
 import { useMemo, useState } from 'react';
 import { MarkdownDescription } from '../components/MarkdownDescription';
+import { DecompositionTree, buildElementDecomposition } from '../components/ui/DecompositionTree';
 import { useModelStore, getRelationshipsForElement } from '../store/model-store';
 
 import { FONT, COLOR } from '../styles/tokens';
@@ -326,6 +327,20 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                             />
                         )}
                     </ProfileSection>
+
+                    {(() => {
+                        const branches = buildElementDecomposition(model, element.id);
+                        if (branches.length === 0) return null;
+                        return (
+                            <ProfileSection title="Decomposition" count={branches.length} density={DENSITY} collapsible={false}>
+                                <DecompositionTree
+                                    rootLabel={element.name}
+                                    branches={branches}
+                                    onSelect={id => selectElement(id)}
+                                />
+                            </ProfileSection>
+                        );
+                    })()}
 
                     <ProfileSection title="Attributes" density={DENSITY} collapsible={false}>
                         <ElementAttributes element={element} model={model!} writable={writable} violations={violations} />

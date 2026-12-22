@@ -22,6 +22,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { documentInRelease, type DiagramDTO, type MemoElement, type MemoModelDTO, type ViewpointDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
+import { DecompositionTree, buildElementDecomposition } from '../components/ui/DecompositionTree';
 import { useScopedModel } from '../store/scoped-model';
 import { saveDashboard } from '../store/ws-client';
 import { renderDashboardHtml } from '../dhf/document-renderer';
@@ -2002,17 +2003,30 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                             ) : (
                                 <>
                                     {directChildren && directChildren.items.length > 0 && (
-                                        <SymmetricCardGroup
-                                            heading={directChildren.heading}
-                                            items={directChildren.items}
-                                            imageVersion={imageVersion}
-                                            viewMode={structureView}
-                                            onChangeViewMode={setStructureView}
-                                            groupByPackage={structureGroupByPkg}
-                                            onChangeGroupByPackage={setStructureGroupByPkg}
-                                            onSelect={item => openNode(item.targetId)}
-                                            onEditImage={id => setPickerTargetId(id)}
-                                        />
+                                        <>
+                                            <div style={{ marginBottom: 20 }}>
+                                                <DecompositionTree
+                                                    rootLabel={node.name}
+                                                    branches={directChildren.items.map(item => ({
+                                                        id: item.targetId,
+                                                        label: item.name,
+                                                        children: buildElementDecomposition(model, item.targetId),
+                                                    }))}
+                                                    onSelect={id => openNode(id)}
+                                                />
+                                            </div>
+                                            <SymmetricCardGroup
+                                                heading={directChildren.heading}
+                                                items={directChildren.items}
+                                                imageVersion={imageVersion}
+                                                viewMode={structureView}
+                                                onChangeViewMode={setStructureView}
+                                                groupByPackage={structureGroupByPkg}
+                                                onChangeGroupByPackage={setStructureGroupByPkg}
+                                                onSelect={item => openNode(item.targetId)}
+                                                onEditImage={id => setPickerTargetId(id)}
+                                            />
+                                        </>
                                     )}
 
                                     {exploreByDomains.length > 0 && (

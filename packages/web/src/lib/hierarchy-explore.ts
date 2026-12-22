@@ -1055,8 +1055,14 @@ export function exploreDirectChildren(model: MemoModelDTO, nodeId: string): Expl
             && sameLayerFamily(bucket, classifyBucket(model, item)),
         );
 
+    const hasSubsystemKid = rawKids.some(k => classifyTier(model, k) === 'subsystem');
+    const hasComponentKid = rawKids.some(k => classifyTier(model, k) !== 'subsystem');
+    const systemHeading = hasSubsystemKid
+        ? (hasComponentKid ? 'Subsystems & components' : 'Subsystems')
+        : 'Components';
+
     const heading =
-        bucket === 'system' ? 'Subsystems'
+        bucket === 'system' ? systemHeading
             : tier === 'subsystem' ? 'Components'
                 : bucket === 'hardware' ? 'Hardware assemblies & parts'
                     : bucket === 'software-module' ? 'Software modules & units'
