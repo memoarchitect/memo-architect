@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { Rail } from './Rail';
 import { toneOf } from './Cards';
 import { CoverCard } from './CoverCard';
@@ -31,7 +31,8 @@ export function ExploreSection({ title, subtitle, actionLabel, onAction, per = 4
                     </button>
                 )}
             </div>
-            <Rail label={title} per={per}>{children}</Rail>
+            {/* A section with nothing in it yet is its heading and its action only. */}
+            {Children.count(children) > 0 && <Rail label={title} per={per}>{children}</Rail>}
         </section>
     );
 }

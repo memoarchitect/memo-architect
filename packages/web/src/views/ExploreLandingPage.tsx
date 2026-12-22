@@ -147,9 +147,8 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                             <div className="el-actions" role="group" aria-label="Explore">
                                 <span className="el-actions-label">Explore</span>
                                 <div className="el-actions-row">
-                                    {hasClinical && (
-                                        <button type="button" className="el-action-btn" onClick={() => openClinical()}>Clinical</button>
-                                    )}
+                                    {/* Always offered: an empty Clinical page is where clinical use cases are started. */}
+                                    <button type="button" className="el-action-btn" onClick={() => openClinical()}>Clinical</button>
                                     <button type="button" className="el-action-btn el-action-btn--primary" onClick={() => explore(rootInfo.id)}>System</button>
                                     <button type="button" className="el-action-btn" onClick={() => openBooks()}>Books</button>
                                 </div>
@@ -182,6 +181,11 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                                 />
                             );
                         })}
+                    </ExploreSection>
+                )}
+                {!hasClinical && (
+                    <ExploreSection title="Clinical" subtitle="No clinical use cases or workflows yet" actionLabel="Start clinical" onAction={() => openClinical()}>
+                        {null}
                     </ExploreSection>
                 )}
                 {section && section.items.length > 0 && (
