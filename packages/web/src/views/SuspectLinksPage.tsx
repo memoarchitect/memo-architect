@@ -12,7 +12,8 @@ import { useMemo, useState } from 'react';
 import { useModelStore } from '../store/model-store';
 import { requestRelationshipDelete, requestSuspectReview } from '../store/ws-client';
 import { suspectRows, type SuspectRow } from '../lib/suspect-queue';
-import { COLOR, FONT } from '../styles/tokens';
+import { PageEmpty, PageFrame } from '../components/ui/PageFrame';
+import './functional-map.css';
 
 const REASON_LABEL: Record<SuspectRow['reason'], string> = {
     'revision-moved': 'Revision moved',
@@ -58,68 +59,38 @@ export function SuspectLinksPage() {
     };
 
     const moved = rows.filter(row => row.reason === 'revision-moved');
-    const cell = { padding: '8px 10px', fontSize: FONT.sm, textAlign: 'left' as const, borderBottom: `1px solid ${COLOR.borderLight}`, verticalAlign: 'top' as const };
-    const button = (enabled: boolean) => ({
-        padding: '4px 10px', fontSize: FONT.xs, borderRadius: 6, border: `1px solid ${COLOR.border}`,
-        background: enabled ? COLOR.surface : COLOR.surfaceAlt, color: enabled ? COLOR.primary : COLOR.faint,
-        cursor: enabled ? 'pointer' : 'not-allowed',
-    });
+    const enabled = !busy && connected;
 
     return (
-        <div data-testid="suspect-links" style={{ flex: 1, overflow: 'auto', padding: '32px 40px', color: COLOR.primary, minHeight: 0 }}>
-            <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Suspect links</h1>
-            <p style={{ fontSize: FONT.sm, color: COLOR.muted, margin: '0 0 18px', maxWidth: 760 }}>
-                Links you wrote to an imported record that has moved to another revision or left its source since.
-                Review a link once you have checked it against the new revision; remove a link to a record that left.
-            </p>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-                <span style={{ fontSize: FONT.md, fontWeight: 600 }} data-testid="suspect-count">{rows.length} suspect</span>
-                <button
-                    type="button"
-                    disabled={busy || !connected || moved.length === 0}
-                    onClick={() => review(moved)}
-                    style={button(!busy && connected && moved.length > 0)}
-                >
-                    Mark {moved.length} moved link(s) reviewed
-                </button>
-                {message && <span style={{ fontSize: FONT.xs, color: message.ok ? '#1B7F4B' : '#B42318' }}>{message.text}</span>}
-            </div>
-
-            {rows.length === 0 ? (
-                <p style={{ fontSize: FONT.sm, color: COLOR.muted }}>No suspect links{workspace ? ' in this workspace' : ''}.</p>
-            ) : (
-                <table style={{ borderCollapse: 'collapse', width: '100%', maxWidth: 1100 }}>
-                    <thead>
-                        <tr>
-                            {['Imported record', 'Link', 'Linked to', 'Made against', 'Now', ''].map(heading => (
-                                <th key={heading} style={{ ...cell, color: COLOR.muted, fontWeight: 600, fontSize: FONT.xs }}>{heading}</th>
+        <PageFrame title="Suspect links" tone={3}
+            about="Links you wrote to an imported record that has since moved to another revision or left its source. Review a link once you have checked it against the new revision; remove a link to a record that left."
+            tools={rows.length > 0 ? <>
+                <span className="pf-note" data-testid="suspect-count">{rows.length} suspect</span>
+                {moved.length > 0 && <button type="button" className="ui-pill" disabled={!enabled} onClick={() => review(moved)}>Mark {moved.length} moved link(s) reviewed</button>}
+                {message && <span className={message.ok ? 'pf-note' : 'pf-note pf-note--bad'}>{message.text}</span>}
+            </> : message ? <span className="pf-note">{message.text}</span> : undefined}>
+            <div data-testid="suspect-links">
+                {rows.length === 0
+                    ? <PageEmpty title={`No suspect links${workspace ? ' in this workspace' : ''}`}
+                        text="A link becomes suspect when a re-import moves the record it points to. Nothing needs review now." />
+                    : <div className="fm-table"><table>
+                        <thead><tr>{['Imported record', 'Link', 'Linked to', 'Made against', 'Now', ''].map(heading => <th key={heading}>{heading}</th>)}</tr></thead>
+                        <tbody>
+                            {rows.map(row => (
+                                <tr key={`${row.relationshipId}|${row.elementId}`} data-testid="suspect-row">
+                                    <td><strong>{row.elementLabel}</strong><small>{row.sourceSystem} · {row.sourceIdentifier}</small></td>
+                                    <td>{row.relationshipType}<small>{REASON_LABEL[row.reason]}</small></td>
+                                    <td>{row.otherLabel}</td>
+                                    <td>{row.baseline}</td>
+                                    <td>{row.reason === 'source-withdrawn' ? 'withdrawn' : row.current}</td>
+                                    <td>{row.reason === 'source-withdrawn'
+                                        ? <button type="button" className="ui-pill" disabled={!enabled} onClick={() => remove(row)}>Remove link</button>
+                                        : <button type="button" className="ui-pill" disabled={!enabled} onClick={() => review([row])}>Mark reviewed</button>}</td>
+                                </tr>
                             ))}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {rows.map(row => (
-                            <tr key={`${row.relationshipId}|${row.elementId}`} data-testid="suspect-row">
-                                <td style={cell}>
-                                    <div style={{ fontWeight: 600 }}>{row.elementLabel}</div>
-                                    <div style={{ color: COLOR.muted, fontSize: FONT.xs }}>{row.sourceSystem} · {row.sourceIdentifier}</div>
-                                </td>
-                                <td style={cell}>{row.relationshipType}<div style={{ color: COLOR.muted, fontSize: FONT.xs }}>{REASON_LABEL[row.reason]}</div></td>
-                                <td style={cell}>{row.otherLabel}</td>
-                                <td style={cell}>{row.baseline}</td>
-                                <td style={cell}>{row.reason === 'source-withdrawn' ? 'withdrawn' : row.current}</td>
-                                <td style={cell}>
-                                    {row.reason === 'source-withdrawn' ? (
-                                        <button type="button" disabled={busy || !connected} style={button(!busy && connected)} onClick={() => remove(row)}>Remove link</button>
-                                    ) : (
-                                        <button type="button" disabled={busy || !connected} style={button(!busy && connected)} onClick={() => review([row])}>Mark reviewed</button>
-                                    )}
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            )}
-        </div>
+                        </tbody>
+                    </table></div>}
+            </div>
+        </PageFrame>
     );
 }

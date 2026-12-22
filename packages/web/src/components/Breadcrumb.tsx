@@ -8,7 +8,6 @@ import { useNavigation } from '../navigation/use-navigation';
 import { layerOfAddress, layerPages, taskPageId } from '../lib/pathways';
 import { words } from '../lib/guide-view';
 import { ChevronIcon } from './ui/ChevronIcon';
-import { OPEN_COMMAND_PALETTE } from './CommandPalette';
 import './breadcrumb.css';
 
 export function Breadcrumb() {
@@ -108,7 +107,8 @@ export function Breadcrumb() {
         }
     }
 
-    if (!workspace && crumbs.length === 0) return null;
+    // The place alone is already the page's title and the menu's name; the bar adds something only with a trail.
+    if (crumbs.length === 0) return null;
 
     return (
         <nav className="bc" aria-label="Where you are">
@@ -125,16 +125,6 @@ export function Breadcrumb() {
                         : <span className={i === crumbs.length - 1 ? 'bc-crumb bc-crumb--here' : 'bc-crumb'}>{crumb.label}</span>}
                 </span>
             ))}
-            <span className="bc-spacer" />
-            <button type="button" className="bc-search" title="Search the model (⌘K)"
-                onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE))}>
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.6" />
-                    <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                </svg>
-                <span>Search</span>
-                <kbd>{'\u2318'}K</kbd>
-            </button>
         </nav>
     );
 }

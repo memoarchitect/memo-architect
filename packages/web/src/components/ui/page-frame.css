@@ -28,3 +28,4 @@
     .pf-hero-art { display: none; }
     .pf-hero p { font-size: 16px; }
 }
+.pf-note--bad { color: var(--color-danger); }
