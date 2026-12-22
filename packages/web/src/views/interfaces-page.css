@@ -1,2 +1,0 @@
-/* Interfaces (InterfacesPage.tsx): the parts the page opens on, before one is chosen. */
-.if-start { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 24px; }

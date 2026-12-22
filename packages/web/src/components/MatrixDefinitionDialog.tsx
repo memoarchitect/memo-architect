@@ -30,6 +30,8 @@ interface Props {
     noun: string;
     initialName?: string;
     initialPackage?: string;
+    /** What the rows list to begin with, for a matrix started from a ready-made one. */
+    initialRows?: FilterState;
     /** Packages the project keeps views in. */
     packages: string[];
     busy: boolean;
@@ -46,7 +48,7 @@ export { queryFromFilter };
 const field = fieldStyle;
 const caption = captionStyle;
 const link = linkStyle;
-export function MatrixDefinitionDialog({ mode, screen, noun, initialName = '', initialPackage = '', packages, busy, error, onSubmit, onClose }: Props) {
+export function MatrixDefinitionDialog({ mode, screen, noun, initialName = '', initialPackage = '', initialRows, packages, busy, error, onSubmit, onClose }: Props) {
     const model = useScopedModel();
     const wholeModel = useModelStore(s => s.model);
     const headerWorkspace = useModelStore(s => s.workspace);
@@ -55,7 +57,7 @@ export function MatrixDefinitionDialog({ mode, screen, noun, initialName = '', i
     const [packageName, setPackageName] = useState(initialPackage);
     const [pickingPackage, setPickingPackage] = useState(mode === 'move');
     const [packageFilter, setPackageFilter] = useState('');
-    const [rows, setRows] = useState<FilterState>(NO_FILTER);
+    const [rows, setRows] = useState<FilterState>(initialRows ?? NO_FILTER);
     const [columns, setColumns] = useState<FilterState>(NO_FILTER);
     const [rowEvaluation, setRowEvaluation] = useState<AxisEvaluation | undefined>();
     const [columnEvaluation, setColumnEvaluation] = useState<AxisEvaluation | undefined>();

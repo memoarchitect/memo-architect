@@ -41,7 +41,10 @@ import { TypeFilterSelect, type TypeFilterOption } from '../components/TypeFilte
 import { ToolbarPopover } from '../components/ToolbarPopover';
 import { AxisScopeSelect, describeScope, type AxisScope } from '../components/AxisScopeSelect';
 import { Icon, IconToggle } from './DiagramToolbarControls';
-import { MatrixDefinitionTree } from '../components/MatrixDefinitionTree';
+import { MatrixDefinitionTree, type MatrixStarter } from '../components/MatrixDefinitionTree';
+import { operationalConforms, type MemoModelDTO } from '@engine/browser';
+import { PageFrame, PageSection, PageEmpty } from '../components/ui/PageFrame';
+import { GLYPHS, ListRow, toneOf } from '../components/ui/Cards';
 import { MatrixDefinitionBar } from '../components/MatrixDefinitionBar';
 import { MatrixAxisEditor } from '../components/MatrixAxisEditor';
 import { MatrixSystemSelect, useSystemOptions } from '../components/MatrixSystemSelect';
@@ -108,6 +111,7 @@ export function DSMView() {
     const [toolbarPlacement, setToolbarPlacement] = useState<'top' | 'left'>('top');
     const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
     const [expandedColumns, setExpandedColumns] = useState<Set<string>>(new Set());
+    const [starter, setStarter] = useState<MatrixStarter | undefined>();
     const [inspected, setInspected] = useState<{ row: DsmAxisEntry; column: DsmAxisEntry; cell: DsmAggregateCell } | null>(null);
 
     const relationshipOptions = useMemo<TypeFilterOption[]>(() => {
@@ -298,11 +302,19 @@ export function DSMView() {
     const tree = (
         <MatrixDefinitionTree
             screen="dsm" noun="design structure matrix" plural="design structure matrices" title="Design structure matrices"
-            selectedId={matrix.definitionId} onSelect={matrix.select}
+            selectedId={matrix.definitionId} onSelect={matrix.select} starter={starter}
         />
     );
 
     // Nothing renders, and nothing is computed, until a definition is selected or created.
+    if (!definition && !matrix.definitionId) {
+        return (
+            <div className="flex-1 flex overflow-hidden">
+                {tree}
+                <DsmStart model={model} onStart={(name, kind) => setStarter({ id: Date.now(), name, rows: { kinds: [], contains: '', advanced: true, raw: `where: kind is ${kind}` } })} />
+            </div>
+        );
+    }
     if (!definition) {
         return (
             <div className="flex-1 flex overflow-hidden" style={{ background: '#F7F7F5' }}>
@@ -607,3 +619,36 @@ const statStyle = {
     padding: '4px 8px', borderRadius: '5px', border: `1px solid ${COLOR.border}`,
     background: COLOR.surface, fontSize: '11px', color: COLOR.muted, whiteSpace: 'nowrap' as const,
 };
+
+/**
+ * The design structure matrices most models are read through: one ontology kind down both sides, its parts nested as
+ * the model nests them, a cell for each link between two. Offered only where the model holds that kind.
+ */
+const DSM_STARTERS = [
+    { name: 'Logical components', kind: 'LogicalComponent', about: 'How the logical parts depend on each other' },
+    { name: 'System functions', kind: 'SystemFunction', about: 'Which functions exchange with which' },
+    { name: 'Software', kind: 'SoftwareElement', about: 'How the software items depend on each other' },
+    { name: 'Hardware', kind: 'PhysicalElement', about: 'How the hardware is connected' },
+] as const;
+
+/** What the page opens on when no matrix is chosen: the ready-made matrices this model can fill. */
+function DsmStart({ model, onStart }: { model: MemoModelDTO; onStart: (name: string, kind: string) => void }) {
+    const connected = useModelStore(s => s.connected);
+    const starters = useMemo(() => DSM_STARTERS.map(starter => ({
+        ...starter,
+        count: Object.values(model.elements).filter(el => operationalConforms(model, el.id, starter.kind)).length,
+    })).filter(starter => starter.count > 1), [model]);
+    return (
+        <PageFrame title="Design structure matrix" tone={2}
+            about="Which parts depend on which, as a grid: the same parts down the side and across the top, a mark where two are linked. Start from a ready-made matrix and keep it in the model.">
+            {starters.length === 0
+                ? <PageEmpty title="Nothing to put in a matrix yet" text="A matrix needs at least two components, functions, software items or hardware parts. Add them in the architecture pages first." />
+                : <PageSection title="Ready-made matrices" note={connected ? 'Each opens with its name and rows filled in' : 'Connect to the project to keep one'}>
+                    <div className="pf-grid">{starters.map((starter, i) =>
+                        <ListRow key={starter.kind} icon={GLYPHS.view} tone={toneOf(i)} title={starter.name} caption={`${starter.count} elements · ${starter.about}`}
+                            onOpen={connected ? () => onStart(starter.name, starter.kind) : undefined} />)}
+                    </div>
+                </PageSection>}
+        </PageFrame>
+    );
+}

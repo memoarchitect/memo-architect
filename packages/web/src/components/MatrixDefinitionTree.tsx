@@ -13,7 +13,7 @@
 // created or renamed in this component's own state.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { homeOfView, type DiagramDTO, type MatrixDefinitionDTO } from '@engine/browser';
 import { MATRIX_VIEW_DEFINITIONS, type MatrixScreen } from '../lib/matrix-views';
 import { listsBySystem, systemSections } from '../lib/system-sections';
@@ -25,6 +25,7 @@ import { usePlaceName } from '../navigation/place-name';
 import { confirmViewDelete } from './confirm-destructive';
 import { SystemSectionRow } from './SystemSectionRow';
 import { MatrixDefinitionDialog, type MatrixDialogMode } from './MatrixDefinitionDialog';
+import type { FilterState } from './AxisFilterCard';
 import { COLOR, FONT } from '../styles/tokens';
 
 interface Props {
@@ -39,11 +40,16 @@ interface Props {
     onSelect: (elementId: string | null, created?: boolean) => void;
     /** When given, New hands over to the screen (which builds the matrix there) instead of opening the create dialog. */
     onNew?: (system?: string) => void;
+    /** A ready-made matrix the screen offers: each new `id` opens the create dialog with its name and rows filled in. */
+    starter?: MatrixStarter;
 }
 
 const lastSegment = (qualifiedName: string) => qualifiedName.split('::').pop() ?? qualifiedName;
 
-export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, onSelect, onNew }: Props) {
+/** A ready-made matrix, as the screen hands it to the create dialog. */
+export interface MatrixStarter { id: number; name: string; rows: FilterState }
+
+export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, onSelect, onNew, starter }: Props) {
     const viewDefinition = MATRIX_VIEW_DEFINITIONS[screen];
     const place = usePlaceName(title);
     const model = useScopedModel();
@@ -74,7 +80,8 @@ export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, 
         () => [...new Set((model?.diagrams ?? []).map(d => d.package).filter((name): name is string => Boolean(name)))].sort(),
         [model?.diagrams],
     );
-    const [dialog, setDialog] = useState<{ mode: MatrixDialogMode; definition?: DiagramDTO; packageName?: string } | null>(null);
+    const [dialog, setDialog] = useState<{ mode: MatrixDialogMode; definition?: DiagramDTO; packageName?: string; starter?: MatrixStarter } | null>(null);
+    useEffect(() => { if (starter) { setDialogError(null); setDialog({ mode: 'create', starter }); } }, [starter]);
     const [dialogError, setDialogError] = useState<string | null>(null);
 
     const run = async (work: () => Promise<{ success: boolean; error?: string } | void>) => {
@@ -239,9 +246,10 @@ export function MatrixDefinitionTree({ screen, noun, plural, title, selectedId, 
             </div>
             {dialog && (
                 <MatrixDefinitionDialog
-                    key={`${dialog.mode}:${dialog.definition?.elementId ?? ''}`}
+                    key={`${dialog.mode}:${dialog.definition?.elementId ?? ''}:${dialog.starter?.id ?? ''}`}
                     mode={dialog.mode} noun={noun} screen={screen}
-                    initialName={dialog.mode === 'rename' ? dialog.definition?.name : ''}
+                    initialName={dialog.mode === 'rename' ? dialog.definition?.name : dialog.starter?.name ?? ''}
+                    initialRows={dialog.starter?.rows}
                     initialPackage={dialog.mode === 'move' ? dialog.definition?.package : dialog.packageName ?? ''}
                     packages={packageChoices} busy={busy} error={dialogError}
                     onSubmit={value => { void submitDialog(value); }} onClose={() => setDialog(null)}
