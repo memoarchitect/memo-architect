@@ -32,7 +32,7 @@ import './design-history.css';
 import { DASHBOARD_WIDGETS } from './Dashboard';
 import { documentThemeCss } from '../dhf/document-theme';
 import { DocumentExportButton } from '../components/DocumentExportButton';
-import { MemoBrandMark } from '../components/MemoBrandMark';
+import { DhfStart } from './DhfStart';
 import { SaveAsTemplateModal } from '../dhf/SaveAsTemplateModal';
 import { InsertFromModelModal } from '../dhf/InsertFromModelModal';
 import { insertMarkdownBlock } from '../dhf/template-utils';
@@ -190,26 +190,7 @@ export function DhfWorkbench() {
     if (!doc) {
         return (
             <>
-                <div style={{
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                    height: '100%', background: '#F7F7F5', color: '#9CA3AF', gap: '12px',
-                }}>
-                    <MemoBrandMark size={190} />
-                    <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: '14px', fontWeight: 600, color: '#6B7280', marginBottom: '6px' }}>No document selected</div>
-                        <div style={{ fontSize: '12px', color: '#9CA3AF', maxWidth: '280px', lineHeight: '1.6' }}>
-                            Use <strong>+</strong> beside Documents to create one, then click it to open.
-                        </div>
-                    </div>
-                    <button onClick={() => setSettingsOpen(true)} style={{
-                        marginTop: '8px', padding: '7px 16px', borderRadius: '6px',
-                        border: '1px solid #E5E7EB', background: '#fff',
-                        fontSize: '12px', color: '#6B7280', cursor: 'pointer',
-                        display: 'flex', alignItems: 'center', gap: '6px',
-                    }}>
-                        <GearIcon size={13} /> DHF Settings
-                    </button>
-                </div>
+                <DhfStart onSettings={() => setSettingsOpen(true)} />
                 {settingsOpen && <Suspense fallback={null}><DhfSettingsPanel onClose={() => setSettingsOpen(false)} /></Suspense>}
             </>
         );

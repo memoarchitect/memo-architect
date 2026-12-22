@@ -39,8 +39,10 @@ export function ListColumn({ children }: { children: ReactNode }) {
     return <div className="ui-list-col">{children}</div>;
 }
 
-export function ListRow({ icon, tone, title, caption, onOpen, corner, faded }: {
+export function ListRow({ icon, tone, title, caption, onOpen, corner, faded, openLabel = 'Open' }: {
     icon: string; tone: Tone; title: string; caption?: string; onOpen?: () => void; corner?: ReactNode; faded?: boolean;
+    /** What the row's button says: Open, or Start for something not made yet. */
+    openLabel?: string;
 }) {
     return (
         <div className={faded ? 'ui-list-row ui-list-row--faded' : 'ui-list-row'}>
@@ -52,7 +54,7 @@ export function ListRow({ icon, tone, title, caption, onOpen, corner, faded }: {
                 </span>
             </button>
             {corner}
-            {onOpen && <button type="button" className="ui-pill" onClick={onOpen} tabIndex={-1}>Open</button>}
+            {onOpen && <button type="button" className="ui-pill" onClick={onOpen} tabIndex={-1}>{openLabel}</button>}
         </div>
     );
 }
