@@ -78,6 +78,13 @@ function NewDashboardTile() {
     );
 }
 
+/** A viewpoint dashboard's caption: its views, and who wrote its page. With no page it shows its views as they are. */
+export function viewpointCaption(views: number, scope?: 'shared' | 'user' | string): string {
+    const count = `${views} view${views === 1 ? '' : 's'}`;
+    if (!scope) return count;
+    return `${count} · ${scope === 'shared' ? 'written by the team' : 'your notes'}`;
+}
+
 export function DashboardList() {
     const navigate = useNavigate();
     const dashboards = useModelStore(s => s.dashboards);
@@ -175,7 +182,7 @@ export function DashboardList() {
                                                 setActiveView({ type: 'custom-dashboard', dashboardId: id });
                                                 navigate(`/dashboards/${encodeURIComponent(id)}`);
                                             }}
-                                            caption={`${views} view${views === 1 ? '' : 's'} · ${file ? (file.scope === 'shared' ? 'written by the team' : 'your notes') : 'not written yet'}`}
+                                            caption={viewpointCaption(views, file?.scope)}
                                         />
                                     );
                                 })}

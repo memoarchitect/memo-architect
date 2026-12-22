@@ -5,6 +5,15 @@ import { LAYER_LABELS } from '../constants';
 import { FONT } from '../styles/tokens';
 import type { MemoElement } from '@engine/browser';
 import * as elementColors from '../lib/element-colors';
+import { attributeLabel } from '../lib/ontology-labels';
+
+/**
+ * Attributes the table never makes a column of: the Name, Kind and Short description
+ * columns show them already (`label`, `usageType`, `actionType`), or they say how the
+ * source is written rather than what the element is (`elementPackage`, `isReference`,
+ * `behaviorKind`).
+ */
+const SHOWN_ELSEWHERE = new Set(['description', 'shortDescription', 'label', 'usageType', 'elementPackage', 'isReference', 'behaviorKind', 'actionType']);
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -86,7 +95,7 @@ export function TabularView() {
         const freq = new Map<string, number>();
         for (const el of scopedElements) {
             for (const key of Object.keys(el.attributes)) {
-                if (key === 'description' || key === 'shortDescription') continue;
+                if (SHOWN_ELSEWHERE.has(key) || key.startsWith('_')) continue;
                 freq.set(key, (freq.get(key) ?? 0) + 1);
             }
         }
@@ -179,7 +188,7 @@ export function TabularView() {
             <div className="flex items-center gap-3 px-4 py-3 flex-shrink-0"
                 style={{ borderBottom: '1px solid #E5E5E0', background: '#FAFAF8' }}>
                 <div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#1B3A4B' }}>Tabular View</div>
+                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#1B3A4B' }}>Tables</div>
                     <div style={{ fontSize: '11px', color: '#9CA3AF' }}>{scopeLabel}</div>
                 </div>
 
@@ -253,7 +262,7 @@ export function TabularView() {
                             <Th col="status" label="" width={40} />
                             <Th col="shortDescription" label="Short description" />
                             {dynamicColumns.map(k => (
-                                <Th key={k} col={k} label={k} />
+                                <Th key={k} col={k} label={attributeLabel(k)} />
                             ))}
                         </tr>
                     </thead>
@@ -348,7 +357,8 @@ export function TabularView() {
                                     {dynamicColumns.map(k => (
                                         <td key={k} className="px-3 py-2">
                                             <span style={{ fontSize: FONT.xs, color: '#374151', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>
-                                                {el.attributes[k] ?? ''}
+                                                {/* An enum value reads as its member: `ElementStatus::draft` is "draft". */}
+                                                {(el.attributes[k] ?? '').split('::').pop()}
                                             </span>
                                         </td>
                                     ))}

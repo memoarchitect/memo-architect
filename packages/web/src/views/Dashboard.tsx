@@ -27,6 +27,7 @@ import { Donut } from '../components/ui/Donut';
 import { Sparkline } from '../components/ui/Sparkline';
 import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
 import * as elementColors from '../lib/element-colors';
+import { viewpointCaption } from './DashboardList';
 import { ExploreLandingPage } from './ExploreLandingPage';
 import { STAT_COLOR, statTone, type StatTone } from '../styles/tokens';
 
@@ -461,7 +462,7 @@ function ViewpointDashboardsWidget({ category, loose }: { category?: string; loo
                 const views = vp.viewCount;
                 return <ArtCard key={vp.id} icon={GLYPHS.viewpoint} tone={toneOf(index)} kicker="Viewpoint" title={vp.label}
                     onOpen={() => setActiveView({ type: 'custom-dashboard', dashboardId: id })}
-                    caption={`${views} view${views === 1 ? '' : 's'} · ${file ? (file.scope === 'shared' ? 'written by the team' : 'your notes') : 'not written yet'}`} />;
+                    caption={viewpointCaption(views, file?.scope)} />;
             })}
         </Rail>
     );
