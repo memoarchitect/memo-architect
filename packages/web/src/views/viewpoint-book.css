@@ -236,3 +236,12 @@
     .book-focus { display: none; }
     .book-toolbar > button { font-size: 12px; }
 }
+
+.es-cover-card {
+    --ink: #0f2942;
+    --teal: #0f766e;
+    --muted: #274c6b;
+    --sub: #165a6e;
+    --paper: #ffffff;
+    --spot: #5eead4;
+}

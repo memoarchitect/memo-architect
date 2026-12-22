@@ -213,6 +213,7 @@ describe('guided operational work', () => {
         data.elements.otherClinical = element('otherClinical', 'ClinicalWorkflow', 'Shared review') as unknown as MemoModelDTO['elements'][string];
         await render();
         await click('Clinical');
+        await click('Catalog');
         await click('Assess condition');
         await click('Reuse workflow');
         const picker = container.querySelector<HTMLSelectElement>('[aria-label="Connect existing work"]')!;

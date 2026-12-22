@@ -22,7 +22,7 @@ import { DocumentScopeFields } from '../dhf/DocumentScopeFields';
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { isDHF, setDHF, extractFrontmatterScalar } from '../dhf/template-utils';
-import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue, lazy, Suspense, type CSSProperties } from 'react';
+import { Fragment, useState, useEffect, useMemo, useRef, useCallback, useDeferredValue, lazy, Suspense, type CSSProperties } from 'react';
 import { useModelStore } from '../store/model-store';
 import { sendLlmDraft, requestDocumentAdd } from '../store/ws-client';
 import { documentInRelease, type MemoModelDTO } from '@engine/browser';
@@ -144,6 +144,13 @@ export function DhfWorkbench() {
     const [addDocError, setAddDocError] = useState<string | null>(null);
     const [colsOpenSection, setColsOpenSection] = useState<string | null>(null);
     const [dhfStartView, setDhfStartView] = useState<'directory' | 'templates'>('directory');
+    const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => new Set());
+    const toggleSection = (key: string) => setCollapsedSections(prev => {
+        const next = new Set(prev);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+    });
     const [hiddenCols, setHiddenCols] = useState<Set<string>>(() => new Set());
     const toggleCol = (key: string) => setHiddenCols(prev => {
         const next = new Set(prev);
@@ -282,6 +289,7 @@ export function DhfWorkbench() {
             categoryKey: string;
             systemLabel: string;
             versionLabel: string;
+            releaseDate: string;
             statusLabel: string;
             url?: string;
             state: 'authored' | 'recorded' | 'built' | 'buildable' | 'missing';
@@ -313,6 +321,11 @@ export function DhfWorkbench() {
             const fmUrl = extractFrontmatterScalar(d.content, 'url')?.trim()
                 || extractFrontmatterScalar(d.content, 'uri')?.trim()
                 || '';
+            const fmReleaseDate = extractFrontmatterScalar(d.content, 'releaseDate')?.trim()
+                || extractFrontmatterScalar(d.content, 'releasedAt')?.trim()
+                || extractFrontmatterScalar(d.content, 'date')?.trim()
+                || (selectedRelease ? model?.elements[selectedRelease.id]?.attributes?.releaseDate : '')
+                || '';
             const statusLabel = fmStatus
                 ? attributeLabel(fmStatus)
                 : selectedRelease?.status
@@ -330,6 +343,7 @@ export function DhfWorkbench() {
                 categoryKey,
                 systemLabel,
                 versionLabel,
+                releaseDate: fmReleaseDate || '—',
                 statusLabel,
                 url: /^https?:\/\//i.test(fmUrl) ? fmUrl : undefined,
                 state: 'authored',
@@ -350,6 +364,12 @@ export function DhfWorkbench() {
                 const categoryKey = classifyDhfCategory('', title, entry.templateId ?? '', kindLabel);
                 const sysLabel = sysMap.get(activeSystemId) ?? activeSystemId;
                 const revStatus = entry.revisions[0]?.status ? attributeLabel(entry.revisions[0].status) : (selectedRelease?.status ? attributeLabel(selectedRelease.status) : '—');
+                const revEl = entry.revisions[0] ? model.elements[entry.revisions[0].id] : undefined;
+                const releaseDate = revEl?.attributes?.releaseDate
+                    || revEl?.attributes?.releasedAt
+                    || el?.attributes?.releaseDate
+                    || (selectedRelease ? model.elements[selectedRelease.id]?.attributes?.releaseDate : '')
+                    || '—';
                 const rawUrl = entry.revisions[0]?.uri || el?.attributes?.uri || el?.attributes?.url || '';
                 if (q && !`${memoId} ${externalId} ${title} ${kindLabel} ${entry.templateId ?? ''} ${sysLabel} ${revStatus}`.toLowerCase().includes(q)) continue;
                 rows.push({
@@ -362,6 +382,7 @@ export function DhfWorkbench() {
                     categoryKey,
                     systemLabel: sysLabel,
                     versionLabel: entry.revisions[0]?.revision ? `rev ${entry.revisions[0].revision}` : (selectedRelease ? 'No revision yet' : 'Latest'),
+                    releaseDate,
                     statusLabel: revStatus,
                     url: /^https?:\/\//i.test(rawUrl) ? rawUrl : undefined,
                     state: entry.state,
@@ -382,12 +403,13 @@ export function DhfWorkbench() {
             .map(cat => ({
                 ...cat,
                 items: directoryRows.filter(r => r.categoryKey === cat.key),
-            }))
-            .filter(cat => cat.items.length > 0);
+            }));
 
         const visibleSections = dirCategory === 'all'
             ? groupedSections
             : groupedSections.filter(s => s.key === dirCategory);
+
+        const visibleColCount = 2 + (['memoId', 'externalId', 'kind', 'revision', 'releaseDate', 'status', 'source'] as const).filter(k => !hiddenCols.has(k)).length;
 
         const sourceMeta = (state: 'authored' | 'recorded' | 'built' | 'buildable' | 'missing', hasTemplate: boolean) => {
             const isMemo = state === 'authored' || state === 'built' || state === 'buildable' || hasTemplate;
@@ -687,230 +709,267 @@ export function DhfWorkbench() {
                                 </div>
                             )}
 
-                            {visibleSections.length > 0 ? (
-                                visibleSections.map(section => (
-                                    <section key={section.key} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                                <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{section.label}</h2>
-                                                <span className="soup-badge">{section.ref}</span>
-                                            </div>
-                                            <span className="soup-muted">
-                                                {section.items.length} {section.items.length === 1 ? 'document' : 'documents'}
-                                            </span>
-                                        </div>
-                                        <table className="dh-table soup-table">
-                                            <thead>
-                                                <tr>
+                            <table className="dh-table soup-table">
+                                <thead>
+                                    <tr>
+                                        {([
+                                            ['memoId', 'MEMO ID'],
+                                            ['externalId', 'External ID'],
+                                        ] as const).map(([key, label]) => !hiddenCols.has(key) && (
+                                            <th key={key}>
+                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                                    <span>{label}</span>
+                                                    <button
+                                                        type="button"
+                                                        title={`Hide ${label} column`}
+                                                        aria-label={`Hide ${label} column`}
+                                                        onClick={() => toggleCol(key)}
+                                                        style={{
+                                                            border: 0, background: 'transparent', padding: 1, cursor: 'pointer',
+                                                            color: '#94A3B8', display: 'inline-flex', alignItems: 'center',
+                                                        }}
+                                                    >
+                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                                                            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                                                            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                                                            <line x1="2" y1="2" x2="22" y2="22" />
+                                                        </svg>
+                                                    </button>
+                                                </span>
+                                            </th>
+                                        ))}
+                                        <th>Document</th>
+                                        {([
+                                            ['kind', 'Kind'],
+                                            ['revision', 'Revision'],
+                                            ['releaseDate', 'Release date'],
+                                            ['status', 'Status'],
+                                            ['source', 'Source'],
+                                        ] as const).map(([key, label]) => !hiddenCols.has(key) && (
+                                            <th key={key}>
+                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                                    <span>{label}</span>
+                                                    <button
+                                                        type="button"
+                                                        title={`Hide ${label} column`}
+                                                        aria-label={`Hide ${label} column`}
+                                                        onClick={() => toggleCol(key)}
+                                                        style={{
+                                                            border: 0, background: 'transparent', padding: 1, cursor: 'pointer',
+                                                            color: '#94A3B8', display: 'inline-flex', alignItems: 'center',
+                                                        }}
+                                                    >
+                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                                                            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                                                            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                                                            <line x1="2" y1="2" x2="22" y2="22" />
+                                                        </svg>
+                                                    </button>
+                                                </span>
+                                            </th>
+                                        ))}
+                                        <th style={{ textAlign: 'right', position: 'relative' }}>
+                                            <button
+                                                type="button"
+                                                title="Show or hide columns"
+                                                aria-label="Show or hide columns"
+                                                aria-expanded={colsOpenSection === 'all'}
+                                                onClick={() => setColsOpenSection(cur => cur === 'all' ? null : 'all')}
+                                                style={{
+                                                    border: 0, background: 'transparent', padding: '3px 5px', cursor: 'pointer',
+                                                    color: hiddenCols.size > 0 ? '#0D9488' : '#64748B',
+                                                    display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 5,
+                                                }}
+                                            >
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                                                    <path d="M9 3v18M15 3v18" />
+                                                </svg>
+                                                {hiddenCols.size > 0 && <span style={{ fontSize: 11, fontWeight: 700 }}>{hiddenCols.size}</span>}
+                                            </button>
+                                            {colsOpenSection === 'all' && (
+                                                <div
+                                                    style={{
+                                                        position: 'absolute', right: 8, top: 'calc(100% + 4px)', zIndex: 40,
+                                                        minWidth: 175, padding: '8px 10px', borderRadius: 8,
+                                                        background: '#fff', border: '1px solid #E2E8F0', textAlign: 'left',
+                                                        boxShadow: '0 10px 24px -6px rgba(15, 23, 42, 0.16)',
+                                                        display: 'flex', flexDirection: 'column', gap: 6, fontWeight: 500, textTransform: 'none',
+                                                    }}
+                                                >
                                                     {([
                                                         ['memoId', 'MEMO ID'],
                                                         ['externalId', 'External ID'],
-                                                    ] as const).map(([key, label]) => !hiddenCols.has(key) && (
-                                                        <th key={key}>
-                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                                                <span>{label}</span>
-                                                                <button
-                                                                    type="button"
-                                                                    title={`Hide ${label} column`}
-                                                                    aria-label={`Hide ${label} column`}
-                                                                    onClick={() => toggleCol(key)}
-                                                                    style={{
-                                                                        border: 0, background: 'transparent', padding: 1, cursor: 'pointer',
-                                                                        color: '#94A3B8', display: 'inline-flex', alignItems: 'center',
-                                                                    }}
-                                                                >
-                                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                                                        <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                                                                        <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                                                                        <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                                                                        <line x1="2" y1="2" x2="22" y2="22" />
-                                                                    </svg>
-                                                                </button>
-                                                            </span>
-                                                        </th>
-                                                    ))}
-                                                    <th>Document</th>
-                                                    {([
                                                         ['kind', 'Kind'],
                                                         ['revision', 'Revision'],
+                                                        ['releaseDate', 'Release date'],
                                                         ['status', 'Status'],
                                                         ['source', 'Source'],
-                                                    ] as const).map(([key, label]) => !hiddenCols.has(key) && (
-                                                        <th key={key}>
-                                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                                                                <span>{label}</span>
-                                                                <button
-                                                                    type="button"
-                                                                    title={`Hide ${label} column`}
-                                                                    aria-label={`Hide ${label} column`}
-                                                                    onClick={() => toggleCol(key)}
-                                                                    style={{
-                                                                        border: 0, background: 'transparent', padding: 1, cursor: 'pointer',
-                                                                        color: '#94A3B8', display: 'inline-flex', alignItems: 'center',
+                                                    ] as const).map(([key, label]) => (
+                                                        <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#1E293B', cursor: 'pointer' }}>
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={!hiddenCols.has(key)}
+                                                                onChange={() => toggleCol(key)}
+                                                            />
+                                                            <span>{label}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {visibleSections.map(section => {
+                                        const isCollapsed = collapsedSections.has(section.key);
+                                        return (
+                                            <Fragment key={section.key}>
+                                                <tr
+                                                    onClick={() => toggleSection(section.key)}
+                                                    style={{
+                                                        background: '#F8FAFC',
+                                                        cursor: 'pointer',
+                                                        borderTop: '1px solid #E2E8F0',
+                                                    }}
+                                                >
+                                                    <td colSpan={visibleColCount} style={{ padding: '10px 12px' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                                <svg
+                                                                    width="12"
+                                                                    height="12"
+                                                                    viewBox="0 0 24 24"
+                                                                    fill="none"
+                                                                    stroke="#64748B"
+                                                                    strokeWidth="2.4"
+                                                                    strokeLinecap="round"
+                                                                    strokeLinejoin="round"
+                                                                    aria-hidden="true"
+                                                                    style={{ transform: isCollapsed ? 'rotate(-90deg)' : 'none', transition: 'transform 0.12s ease', flexShrink: 0 }}
+                                                                >
+                                                                    <polyline points="6 9 12 15 18 9" />
+                                                                </svg>
+                                                                <strong style={{ fontSize: 13.5, fontWeight: 700, color: '#0F172A' }}>{section.label}</strong>
+                                                                <span className="soup-badge">{section.ref}</span>
+                                                            </div>
+                                                            <span className="soup-muted" style={{ fontSize: 12 }}>
+                                                                {section.items.length} {section.items.length === 1 ? 'document' : 'documents'}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                                {!isCollapsed && (
+                                                    section.items.length > 0 ? (
+                                                        section.items.map(row => {
+                                                            const sourceBadge = sourceMeta(row.state, !!row.templateId);
+                                                            const isReleaseLocked = dirVersion !== 'working';
+                                                            const canEditDoc = Boolean(row.docId) && connected && !isReleaseLocked;
+                                                            return (
+                                                                <tr
+                                                                    key={row.id}
+                                                                    style={{ cursor: row.docId ? 'pointer' : 'default' }}
+                                                                    onClick={() => {
+                                                                        if (row.docId) {
+                                                                            useModelStore.getState().setActiveView({ type: 'dhf-document', docId: row.docId, initialMode: 'preview' });
+                                                                        }
                                                                     }}
                                                                 >
-                                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                                                        <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-                                                                        <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                                                                        <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                                                                        <line x1="2" y1="2" x2="22" y2="22" />
-                                                                    </svg>
-                                                                </button>
-                                                            </span>
-                                                        </th>
-                                                    ))}
-                                                    <th style={{ textAlign: 'right', position: 'relative' }}>
-                                                        <button
-                                                            type="button"
-                                                            title="Show or hide columns"
-                                                            aria-label="Show or hide columns"
-                                                            aria-expanded={colsOpenSection === section.key}
-                                                            onClick={() => setColsOpenSection(cur => cur === section.key ? null : section.key)}
-                                                            style={{
-                                                                border: 0, background: 'transparent', padding: '3px 5px', cursor: 'pointer',
-                                                                color: hiddenCols.size > 0 ? '#0D9488' : '#64748B',
-                                                                display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 5,
-                                                            }}
-                                                        >
-                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                                                <rect x="3" y="3" width="18" height="18" rx="2" />
-                                                                <path d="M9 3v18M15 3v18" />
-                                                            </svg>
-                                                            {hiddenCols.size > 0 && <span style={{ fontSize: 11, fontWeight: 700 }}>{hiddenCols.size}</span>}
-                                                        </button>
-                                                        {colsOpenSection === section.key && (
-                                                            <div
-                                                                style={{
-                                                                    position: 'absolute', right: 8, top: 'calc(100% + 4px)', zIndex: 40,
-                                                                    minWidth: 175, padding: '8px 10px', borderRadius: 8,
-                                                                    background: '#fff', border: '1px solid #E2E8F0', textAlign: 'left',
-                                                                    boxShadow: '0 10px 24px -6px rgba(15, 23, 42, 0.16)',
-                                                                    display: 'flex', flexDirection: 'column', gap: 6, fontWeight: 500, textTransform: 'none',
-                                                                }}
-                                                            >
-                                                                {([
-                                                                    ['memoId', 'MEMO ID'],
-                                                                    ['externalId', 'External ID'],
-                                                                    ['kind', 'Kind'],
-                                                                    ['revision', 'Revision'],
-                                                                    ['status', 'Status'],
-                                                                    ['source', 'Source'],
-                                                                ] as const).map(([key, label]) => (
-                                                                    <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#1E293B', cursor: 'pointer' }}>
-                                                                        <input
-                                                                            type="checkbox"
-                                                                            checked={!hiddenCols.has(key)}
-                                                                            onChange={() => toggleCol(key)}
-                                                                        />
-                                                                        <span>{label}</span>
-                                                                    </label>
-                                                                ))}
-                                                            </div>
-                                                        )}
-                                                    </th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {section.items.map(row => {
-                                                    const sourceBadge = sourceMeta(row.state, !!row.templateId);
-                                                    const isReleaseLocked = dirVersion !== 'working';
-                                                    const canEditDoc = Boolean(row.docId) && connected && !isReleaseLocked;
-                                                    return (
-                                                        <tr
-                                                            key={row.id}
-                                                            style={{ cursor: row.docId ? 'pointer' : 'default' }}
-                                                            onClick={() => {
-                                                                if (row.docId) {
-                                                                    useModelStore.getState().setActiveView({ type: 'dhf-document', docId: row.docId, initialMode: 'preview' });
-                                                                }
-                                                            }}
-                                                        >
-                                                            {!hiddenCols.has('memoId') && <td className="soup-muted"><code>{row.memoId}</code></td>}
-                                                            {!hiddenCols.has('externalId') && <td className="soup-muted"><code>{row.externalId}</code></td>}
-                                                            <td>
-                                                                <strong style={{ fontWeight: 600 }}>{row.title}</strong>
-                                                                {row.templateId && <div className="soup-code">{row.templateId}</div>}
-                                                            </td>
-                                                            {!hiddenCols.has('kind') && <td>{row.kindLabel}</td>}
-                                                            {!hiddenCols.has('revision') && <td className="soup-muted">{row.versionLabel}</td>}
-                                                            {!hiddenCols.has('status') && (
-                                                                <td>
-                                                                    {row.statusLabel !== '—'
-                                                                        ? <span className={statusBadgeClass(row.statusLabel)}>{row.statusLabel}</span>
-                                                                        : <span className="soup-muted">—</span>}
-                                                                </td>
-                                                            )}
-                                                            {!hiddenCols.has('source') && <td><span className={sourceBadge.cls}>{sourceBadge.label}</span></td>}
-                                                            <td className="dh-actions">
-                                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                                                    {row.url && (
-                                                                        <a
-                                                                            className="dh-button"
-                                                                            href={row.url}
-                                                                            target="_blank"
-                                                                            rel="noreferrer"
-                                                                            title="Open released document URL"
-                                                                            aria-label={`Open released URL for ${row.title}`}
-                                                                            onClick={e => e.stopPropagation()}
-                                                                            style={{ padding: '5px 7px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
-                                                                        >
-                                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                                                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                                                                <polyline points="15 3 21 3 21 9" />
-                                                                                <line x1="10" y1="14" x2="21" y2="3" />
-                                                                            </svg>
-                                                                        </a>
+                                                                    {!hiddenCols.has('memoId') && <td className="soup-muted"><code>{row.memoId}</code></td>}
+                                                                    {!hiddenCols.has('externalId') && <td className="soup-muted"><code>{row.externalId}</code></td>}
+                                                                    <td>
+                                                                        <strong style={{ fontWeight: 600 }}>{row.title}</strong>
+                                                                        {row.templateId && <div className="soup-code">{row.templateId}</div>}
+                                                                    </td>
+                                                                    {!hiddenCols.has('kind') && <td>{row.kindLabel}</td>}
+                                                                    {!hiddenCols.has('revision') && <td className="soup-muted">{row.versionLabel}</td>}
+                                                                    {!hiddenCols.has('releaseDate') && <td className="soup-muted">{row.releaseDate}</td>}
+                                                                    {!hiddenCols.has('status') && (
+                                                                        <td>
+                                                                            {row.statusLabel !== '—'
+                                                                                ? <span className={statusBadgeClass(row.statusLabel)}>{row.statusLabel}</span>
+                                                                                : <span className="soup-muted">—</span>}
+                                                                        </td>
                                                                     )}
-                                                                    <button
-                                                                        type="button"
-                                                                        className="dh-button"
-                                                                        title={row.docId ? 'View document' : 'Inspect document definition'}
-                                                                        aria-label={row.docId ? `View ${row.title}` : `Inspect ${row.title}`}
-                                                                        onClick={e => {
-                                                                            e.stopPropagation();
-                                                                            if (row.docId) {
-                                                                                useModelStore.getState().setActiveView({ type: 'dhf-document', docId: row.docId, initialMode: 'preview' });
-                                                                            } else {
-                                                                                useModelStore.getState().inspectElement(row.id);
-                                                                            }
-                                                                        }}
-                                                                        style={{ padding: '5px 7px', display: 'inline-flex', alignItems: 'center' }}
-                                                                    >
-                                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                                                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                                                                            <circle cx="12" cy="12" r="3" />
-                                                                        </svg>
-                                                                    </button>
-                                                                    {canEditDoc && (
-                                                                        <button
-                                                                            type="button"
-                                                                            className="dh-button"
-                                                                            title="Edit document"
-                                                                            aria-label={`Edit ${row.title}`}
-                                                                            onClick={e => {
-                                                                                e.stopPropagation();
-                                                                                useModelStore.getState().setActiveView({ type: 'dhf-document', docId: row.docId!, initialMode: 'edit' });
-                                                                            }}
-                                                                            style={{ padding: '5px 7px', display: 'inline-flex', alignItems: 'center' }}
-                                                                        >
-                                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                                                                <path d="M12 20h9" />
-                                                                                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                                                                            </svg>
-                                                                        </button>
-                                                                    )}
-                                                                </div>
+                                                                    {!hiddenCols.has('source') && <td><span className={sourceBadge.cls}>{sourceBadge.label}</span></td>}
+                                                                    <td className="dh-actions">
+                                                                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                                                            {row.url && (
+                                                                                <a
+                                                                                    className="dh-button"
+                                                                                    href={row.url}
+                                                                                    target="_blank"
+                                                                                    rel="noreferrer"
+                                                                                    title="Open released document URL"
+                                                                                    aria-label={`Open released URL for ${row.title}`}
+                                                                                    onClick={e => e.stopPropagation()}
+                                                                                    style={{ padding: '5px 7px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+                                                                                >
+                                                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                                                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                                                                        <polyline points="15 3 21 3 21 9" />
+                                                                                        <line x1="10" y1="14" x2="21" y2="3" />
+                                                                                    </svg>
+                                                                                </a>
+                                                                            )}
+                                                                            <button
+                                                                                type="button"
+                                                                                className="dh-button"
+                                                                                title={row.docId ? 'View document' : 'Inspect document definition'}
+                                                                                aria-label={row.docId ? `View ${row.title}` : `Inspect ${row.title}`}
+                                                                                onClick={e => {
+                                                                                    e.stopPropagation();
+                                                                                    if (row.docId) {
+                                                                                        useModelStore.getState().setActiveView({ type: 'dhf-document', docId: row.docId, initialMode: 'preview' });
+                                                                                    } else {
+                                                                                        useModelStore.getState().inspectElement(row.id);
+                                                                                    }
+                                                                                }}
+                                                                                style={{ padding: '5px 7px', display: 'inline-flex', alignItems: 'center' }}
+                                                                            >
+                                                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                                                                                    <circle cx="12" cy="12" r="3" />
+                                                                                </svg>
+                                                                            </button>
+                                                                            {canEditDoc && (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    className="dh-button"
+                                                                                    title="Edit document"
+                                                                                    aria-label={`Edit ${row.title}`}
+                                                                                    onClick={e => {
+                                                                                        e.stopPropagation();
+                                                                                        useModelStore.getState().setActiveView({ type: 'dhf-document', docId: row.docId!, initialMode: 'edit' });
+                                                                                    }}
+                                                                                    style={{ padding: '5px 7px', display: 'inline-flex', alignItems: 'center' }}
+                                                                                >
+                                                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                                                        <path d="M12 20h9" />
+                                                                                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                                                                                    </svg>
+                                                                                </button>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            );
+                                                        })
+                                                    ) : (
+                                                        <tr>
+                                                            <td colSpan={visibleColCount} className="soup-muted" style={{ padding: '10px 12px 10px 34px', fontSize: 12.5, fontStyle: 'italic' }}>
+                                                                No documents in this section yet.
                                                             </td>
                                                         </tr>
-                                                    );
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </section>
-                                ))
-                            ) : (
-                                <p className="dh-muted">No documents match this system and release selection.</p>
-                            )}
+                                                    )
+                                                )}
+                                            </Fragment>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>

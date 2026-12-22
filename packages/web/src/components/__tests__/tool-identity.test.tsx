@@ -20,11 +20,11 @@ it('keeps the tool name, icon and current tile together across nested routes and
     try {
         act(() => root.render(<MemoryRouter initialEntries={['/viewpoints/ibd/example']}><WorkbenchToolbar /></MemoryRouter>));
         checkTool('Books');
-        const tables = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
-            .find(tile => tile.textContent === 'Tables')!;
-        act(() => tables.click());
+        const target = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+            .find(tile => tile.textContent === 'Interfaces')!;
+        act(() => target.click());
         expect(host.querySelector('[role="menu"]')).toBeNull();
-        checkTool('Tables');
+        checkTool('Interfaces');
     } finally {
         act(() => root.unmount());
         vi.unstubAllGlobals();

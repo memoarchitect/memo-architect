@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import './searchable-select.css';
 
 export interface SearchableSelectOption {
     value: string;
@@ -77,20 +78,9 @@ export function SearchableSelect({
     const displayValue = typing ? query : (selected?.label ?? '');
 
     return (
-        <div ref={wrapRef} style={{ position: 'relative', display: 'inline-block', minWidth }}>
+        <div ref={wrapRef} className="ss-wrap" style={{ minWidth }}>
             <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '0 10px',
-                    height: 36,
-                    borderRadius: 8,
-                    border: open ? '1.5px solid #0D9488' : '1px solid #CBD5E1',
-                    background: '#fff',
-                    boxShadow: open ? '0 0 0 3px rgba(13, 148, 136, 0.12)' : 'none',
-                    transition: 'border-color 0.12s ease, box-shadow 0.12s ease',
-                }}
+                className={`ss-field${open ? ' is-open' : ''}`}
                 onClick={() => {
                     setOpen(true);
                     inputRef.current?.focus();
@@ -103,6 +93,7 @@ export function SearchableSelect({
                     aria-label={ariaLabel}
                     aria-expanded={open}
                     aria-autocomplete="list"
+                    className={`ss-input${typing ? ' is-typing' : ''}`}
                     value={displayValue}
                     placeholder={selected?.label || placeholder}
                     onFocus={() => {
@@ -136,61 +127,28 @@ export function SearchableSelect({
                             inputRef.current?.blur();
                         }
                     }}
-                    style={{
-                        flex: 1,
-                        minWidth: 0,
-                        border: 0,
-                        outline: 'none',
-                        background: 'transparent',
-                        fontSize: 13.5,
-                        fontWeight: typing ? 500 : 600,
-                        color: '#0F172A',
-                    }}
                 />
                 {!typing && selected?.badge && (
-                    <span style={{
-                        fontSize: 10.5, fontWeight: 700, padding: '1px 6px', borderRadius: 999,
-                        background: '#CCFBF1', color: '#0F766E', flexShrink: 0,
-                    }}>
-                        {selected.badge}
-                    </span>
+                    <span className="ss-badge">{selected.badge}</span>
                 )}
                 <svg
+                    className={`ss-caret${open ? ' is-open' : ''}`}
                     width="14"
                     height="14"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="#64748B"
+                    stroke="currentColor"
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     aria-hidden="true"
-                    style={{ flexShrink: 0, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s ease', cursor: 'pointer' }}
                 >
                     <polyline points="6 9 12 15 18 9" />
                 </svg>
             </div>
 
             {open && (
-                <div
-                    role="listbox"
-                    aria-label={ariaLabel}
-                    style={{
-                        position: 'absolute',
-                        top: 'calc(100% + 5px)',
-                        left: 0,
-                        minWidth: '100%',
-                        maxWidth: '85vw',
-                        maxHeight: 300,
-                        overflowY: 'auto',
-                        padding: 5,
-                        background: '#fff',
-                        border: '1px solid #E2E8F0',
-                        borderRadius: 10,
-                        boxShadow: '0 12px 28px -6px rgba(15, 23, 42, 0.16), 0 4px 10px -4px rgba(15, 23, 42, 0.08)',
-                        zIndex: 60,
-                    }}
-                >
+                <div role="listbox" aria-label={ariaLabel} className="ss-menu">
                     {filtered.length > 0 ? (
                         filtered.map((opt, idx) => {
                             const active = opt.value === value;
@@ -199,56 +157,25 @@ export function SearchableSelect({
                             const showGroup = opt.group && opt.group !== prevGroup;
                             return (
                                 <div key={opt.value}>
-                                    {showGroup && (
-                                        <div style={{
-                                            fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase',
-                                            letterSpacing: '0.06em', color: '#64748B', padding: '7px 9px 3px',
-                                        }}>
-                                            {opt.group}
-                                        </div>
-                                    )}
+                                    {showGroup && <div className="ss-group">{opt.group}</div>}
                                     <button
                                         type="button"
                                         role="option"
                                         aria-selected={active}
+                                        className={`ss-option${active ? ' is-active' : isHi ? ' is-hi' : ''}`}
+                                        style={{ paddingLeft: 9 + (typing && query.trim() ? 0 : (opt.depth ?? 0) * 14) }}
                                         onMouseEnter={() => setHighlight(idx)}
                                         onMouseDown={e => {
                                             e.preventDefault();
                                             selectOption(opt);
                                         }}
-                                        style={{
-                                            width: '100%',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'space-between',
-                                            gap: 8,
-                                            padding: '7px 9px',
-                                            paddingLeft: 9 + (typing && query.trim() ? 0 : (opt.depth ?? 0) * 14),
-                                            border: 'none',
-                                            borderRadius: 7,
-                                            background: active ? '#F0FDFA' : isHi ? '#F8FAFC' : 'transparent',
-                                            color: active ? '#0F766E' : '#1E293B',
-                                            fontSize: 13,
-                                            fontWeight: active ? 650 : 500,
-                                            textAlign: 'left',
-                                            cursor: 'pointer',
-                                        }}
                                     >
-                                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{opt.label}</span>
-                                            {opt.badge && (
-                                                <span style={{
-                                                    fontSize: 10, fontWeight: 700, padding: '1px 5px', borderRadius: 999,
-                                                    background: active ? '#CCFBF1' : '#F1F5F9',
-                                                    color: active ? '#0F766E' : '#475569',
-                                                    flexShrink: 0,
-                                                }}>
-                                                    {opt.badge}
-                                                </span>
-                                            )}
+                                        <span className="ss-option-main">
+                                            <span className="ss-option-label">{opt.label}</span>
+                                            {opt.badge && <span className="ss-option-badge">{opt.badge}</span>}
                                         </span>
                                         {active && (
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0D9488" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+                                            <svg className="ss-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                                 <polyline points="20 6 9 17 4 12" />
                                             </svg>
                                         )}
@@ -257,7 +184,7 @@ export function SearchableSelect({
                             );
                         })
                     ) : (
-                        <div style={{ padding: '12px 10px', fontSize: 12.5, color: '#64748B', textAlign: 'center' }}>
+                        <div className="ss-empty">
                             No matches for &ldquo;{query}&rdquo;
                         </div>
                     )}

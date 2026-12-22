@@ -126,7 +126,7 @@ export function DecompositionTree({ parent, rootLabel, rootMeta, branches, onSel
                         <div className="dt-stem" aria-hidden="true" />
                         <div className="dt-branches">
                             {branches.map(branch => (
-                                <div key={branch.id} className="dt-branch" role="treeitem" aria-expanded={!!branch.children?.length}>
+                                <div key={branch.id} className="dt-branch">
                                     <button
                                         type="button"
                                         className="dt-card dt-card--top"

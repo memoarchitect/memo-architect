@@ -43,17 +43,7 @@ export interface CoverCardProps {
  */
 export function CoverCard({ title, meta, variant, glyph, iconSlot, onOpen, className }: CoverCardProps) {
     return (
-        <div
-            className={`library-card es-cover-card${className ? ` ${className}` : ''}`}
-            style={{
-                ['--ink' as string]: '#0f2942',
-                ['--teal' as string]: '#0f766e',
-                ['--muted' as string]: '#274c6b',
-                ['--sub' as string]: '#165a6e',
-                ['--paper' as string]: '#ffffff',
-                ['--spot' as string]: '#5eead4',
-            }}
-        >
+        <div className={`library-card es-cover-card${className ? ` ${className}` : ''}`}>
             <button
                 type="button"
                 title={title}
