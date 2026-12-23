@@ -3,14 +3,14 @@ import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { stepLinks, summarizeUseCases } from '../lib/operational-steps';
 import { actionDiagramSubject, actionMembers } from '../lib/operational-presentation';
 import { scenarioSteps } from '../lib/scenario-steps';
-import { functionParts, stepOpenings, systemWork, workCatalog } from '../lib/work-levels';
+import { functionParts, refinedSteps, stepOpenings, systemWork, workCatalog } from '../lib/work-levels';
 
 function el(id: string, kind: string, name: string, extra: Partial<MemoElement> = {}): MemoElement {
     return {
         id,
         kind,
         name,
-        construct: kind.includes('Action') || kind.includes('Scenario') ? 'action' : kind.includes('UseCase') ? 'useCase' : 'part',
+        construct: /Action|Scenario|Step$/.test(kind) ? 'action' : kind.includes('UseCase') ? 'useCase' : 'part',
         attributes: {},
         ...extra,
     } as MemoElement;
@@ -25,7 +25,7 @@ function modelWith(elements: MemoElement[], relationships: MemoModelDTO['relatio
                 { name: 'ClinicalUseCase', label: 'Clinical use case', superType: 'UseCase' },
                 { name: 'ClinicalWorkflow', label: 'Clinical workflow', superType: 'Workflow' },
                 { name: 'OperationalCapability', label: 'Operational capability', superType: 'MemoPart' },
-                { name: 'OperativeScenario', label: 'Operative scenario', superType: 'MemoAction' },
+                { name: 'Scenario', label: 'Scenario', superType: 'MemoAction' }, { name: 'ClinicalScenario', label: 'Clinical scenario', superType: 'Scenario' }, { name: 'OperativeScenario', label: 'Operative scenario', superType: 'Scenario' },
                 { name: 'Treatment', label: 'Treatment', superType: 'MemoPart', items: [{ name: 'reason', isReference: true, type: 'Reason' }, { name: 'how', isReference: true, type: 'ClinicalWorkflow' }], parts: [{ name: 'results', type: 'Result' }, { name: 'difficulties', type: 'Difficulty' }] },
                 { name: 'Reason', label: 'Reason', superType: 'MemoPart' }, { name: 'Result', label: 'Result', superType: 'MemoPart' }, { name: 'Difficulty', label: 'Difficulty', superType: 'MemoPart' },
                 { name: 'OperationalUseCase', label: 'Operational use case', superType: 'UseCase' },
@@ -35,12 +35,13 @@ function modelWith(elements: MemoElement[], relationships: MemoModelDTO['relatio
                 { name: 'MemoFunction', label: 'Function', superType: 'MemoAction' },
                 { name: 'SystemFunction', label: 'System function', superType: 'MemoFunction' },
                 { name: 'FunctionalFlow', label: 'Functional flow', superType: 'MemoAction' },
-                { name: 'OperativeAction', label: 'Operative action', superType: 'MemoAction' },
+                { name: 'ScenarioStep', label: 'Step', superType: 'MemoAction' }, { name: 'ClinicalStep', label: 'Clinical step', superType: 'ScenarioStep' }, { name: 'OperativeAction', label: 'Operative step', superType: 'ScenarioStep' },
+                { name: 'FunctionalScenario', label: 'Functional scenario', superType: 'MemoAction' },
             ],
             relationships: [
                 { name: 'treats', label: 'Treats', sourceEnd: { name: 'a', type: 'Treatment' }, targetEnd: { name: 'b', type: 'Reason' } },
                 { name: 'hasWorkflow', label: 'Has workflow', sourceEnd: { name: 'a', type: 'Treatment' }, targetEnd: { name: 'b', type: 'ClinicalWorkflow' } },
-                { name: 'checks', label: 'Checks', sourceEnd: { name: 'a', type: 'OperativeAction' }, targetEnd: { name: 'b', type: 'Result' } },
+                { name: 'checks', label: 'Checks', sourceEnd: { name: 'a', type: 'ScenarioStep' }, targetEnd: { name: 'b', type: 'Result' } },
             ],
         },
     } as unknown as MemoModelDTO;
@@ -68,9 +69,9 @@ describe('workCatalog', () => {
             el('grpB', 'ClinicalUseCase', 'Indication group B'),
             el('wfMain', 'ClinicalWorkflow', 'Shared therapy workflow'),
             el('capSafe', 'OperationalCapability', 'Safety monitoring'),
-            el('sc1', 'OperativeScenario', 'Nominal path', { owner: 'wfMain' }),
-            el('step1', 'OperativeAction', 'Prepare patient', { owner: 'sc1' }),
-            el('step2', 'OperativeAction', 'Deliver therapy', { owner: 'sc1' }),
+            el('sc1', 'ClinicalScenario', 'Nominal path', { owner: 'wfMain' }),
+            el('step1', 'ClinicalStep', 'Prepare patient', { owner: 'sc1' }),
+            el('step2', 'ClinicalStep', 'Deliver therapy', { owner: 'sc1' }),
             el('clinician', 'User', 'Lead clinician'),
         ], [
             { id: 'r1', type: 'includesStep', sourceId: 'fam', targetId: 'grpA', sourceEnd: '', targetEnd: '', file: '' },
@@ -97,15 +98,17 @@ describe('workCatalog', () => {
 
     // A treatment's own workflow performs two shared steps, one technique and one alternative inside the second.
     const composed = modelWith([
-        el('shared', 'ClinicalWorkflow', 'Shared workflow'), el('shared::main', 'OperativeScenario', 'Main path', { owner: 'shared' }),
-        el('shared::main::a', 'OperativeAction', 'Prepare', { owner: 'shared::main' }), el('shared::main::b', 'OperativeAction', 'Treat', { owner: 'shared::main' }),
-        el('shared::main::b::t', 'OperativeAction', 'Technique', { owner: 'shared::main::b' }), el('shared::main::b::e', 'OperativeAction', 'Energy', { owner: 'shared::main::b' }),
-        el('shared::main::b::e::x', 'OperativeAction', 'Heat', { owner: 'shared::main::b::e' }), el('shared::main::b::e::y', 'OperativeAction', 'Cold', { owner: 'shared::main::b::e' }),
-        el('shared::main::c', 'OperativeAction', 'Check', { owner: 'shared::main' }), el('shared::main::d', 'DecisionNode', 'd', { owner: 'shared::main', construct: 'action' }),
-        el('shared::main::z', 'OperativeAction', 'Close', { owner: 'shared::main' }),
-        el('own', 'ClinicalWorkflow', 'Its workflow'), el('own::path', 'OperativeScenario', 'Its path', { owner: 'own' }), el('own::path::extra', 'OperativeAction', 'Extra', { owner: 'own::path' }),
+        el('shared', 'ClinicalWorkflow', 'Shared workflow'), el('shared::main', 'ClinicalScenario', 'Main path', { owner: 'shared' }),
+        el('shared::main::a', 'ClinicalStep', 'Prepare', { owner: 'shared::main' }), el('shared::main::b', 'ClinicalStep', 'Treat', { owner: 'shared::main' }),
+        el('shared::main::b::t', 'ClinicalStep', 'Technique', { owner: 'shared::main::b' }), el('shared::main::b::e', 'ClinicalStep', 'Energy', { owner: 'shared::main::b' }),
+        el('shared::main::b::e::x', 'ClinicalStep', 'Heat', { owner: 'shared::main::b::e' }), el('shared::main::b::e::y', 'ClinicalStep', 'Cold', { owner: 'shared::main::b::e' }),
+        el('shared::main::c', 'ClinicalStep', 'Check', { owner: 'shared::main' }), el('shared::main::d', 'DecisionNode', 'd', { owner: 'shared::main', construct: 'action' }),
+        el('shared::main::z', 'ClinicalStep', 'Close', { owner: 'shared::main' }),
+        el('own', 'ClinicalWorkflow', 'Its workflow'), el('own::path', 'ClinicalScenario', 'Its path', { owner: 'own' }), el('own::path::extra', 'ClinicalStep', 'Extra', { owner: 'own::path' }),
         el('treatment', 'Treatment', 'One treatment'), el('treatment::done', 'Result', 'Healed', { owner: 'treatment' }), el('reason', 'Reason', 'A reason'),
         el('other', 'Treatment', 'Another'), el('other::done', 'Result', 'Closed', { owner: 'other' }),
+        el('treat', 'ClinicalUseCase', 'Treat'), el('treatWith', 'OperationalUseCase', 'Treat with the system'),
+        el('any', 'OperationalWorkflow', 'For every treatment'), el('any::p', 'OperativeScenario', 'A', { owner: 'any' }), el('any::p::1', 'OperativeAction', 'Set up', { owner: 'any::p' }), el('any::p::2', 'OperativeAction', 'Sign in', { owner: 'any::p' }),
         el('sys', 'OperationalWorkflow', 'With the system'), el('sys::p', 'OperativeScenario', 'P', { owner: 'sys' }),
         el('sys::p::2', 'OperativeAction', 'Second', { owner: 'sys::p' }), el('sys::p::1', 'OperativeAction', 'First', { owner: 'sys::p' }),
     ], [
@@ -115,7 +118,8 @@ describe('workCatalog', () => {
         edge('succession', 'shared::main::a', 'own::path::extra'), edge('succession', 'own::path::extra', 'shared::main::b'),
         edge('variant', 'shared::main::b::e', 'shared::main::b::e::x'), edge('variant', 'shared::main::b::e', 'shared::main::b::e::y'),
         edge('treats', 'treatment', 'reason'), edge('hasWorkflow', 'treatment', 'own'), edge('checks', 'shared::main::c', 'treatment::done'), edge('checks', 'shared::main::c', 'other::done'),
-        edge('realizes', 'sys', 'own'), edge('realizes', 'sys::p::1', 'shared::main::b'), edge('realizes', 'sys::p::2', 'shared::main::b'), edge('succession', 'sys::p::1', 'sys::p::2'),
+        edge('realizesUseCase', 'own', 'treat'), edge('realizesUseCase', 'sys', 'treatWith'), edge('realizes', 'treatWith', 'treat'), edge('realizes', 'sys', 'shared::main::b'),
+        edge('realizes', 'any::p::1', 'shared::main::a'), edge('succession', 'sys::p::1', 'sys::p::2'),
     ]);
 
     it('runs shared and own steps in order, with what was chosen inside a step and where the work goes back to', () => {
@@ -151,11 +155,19 @@ describe('workCatalog', () => {
         expect(stepLinks(composed).related('shared::main::c')).toMatchObject([{ title: 'Checks', items: [{ name: 'Healed' }, { name: 'Closed' }] }]);
     });
 
-    it('opens a step into the operational steps that refine it, only for the workflow they serve', () => {
-        const opens = stepOpenings(composed, workCatalog(composed), workCatalog(composed, 'operational'));
-        expect(opens('shared::main::b', 'own').map(item => [item.workflow.id, item.steps.map(step => step.name)])).toEqual([['sys', ['First', 'Second']]]);
-        expect(opens('shared::main::b', 'shared')).toEqual([]);
-        expect(opens('shared::main::a', 'own')).toEqual([]);
+    it('leads from a clinical step to the workflow that refines it, only where its use case applies', () => {
+        const clinical = workCatalog(composed), operational = workCatalog(composed, 'operational');
+        const opens = stepOpenings(composed, clinical, operational);
+        const found = (step: string, workflow: string) => opens(step, workflow).map(item => [item.workflow.id, item.steps.map(at => at.name)]);
+        expect(found('shared::main::b', 'own')).toEqual([['sys', ['First', 'Second']]]);
+        expect(found('shared::main::b', 'shared')).toEqual([]);
+        // Its use case refines none, so it is for every workflow that has the step; only one of its steps refines it.
+        expect(found('shared::main::a', 'own')).toEqual([['any', ['Set up']]]);
+        expect(found('shared::main::a', 'shared')).toEqual([['any', ['Set up']]]);
+        expect(found('shared::main::c', 'own')).toEqual([]);
+        const places = (id: string) => refinedSteps(clinical, operational, id).map(item => [item.step.name, item.places.map(place => place.scenario.id)]);
+        expect(places('sys')).toEqual([['Treat', ['own::path']]]);
+        expect(places('any')).toEqual([['Prepare', ['shared::main']]]);
     });
 });
 
@@ -183,6 +195,16 @@ describe('systemWork', () => {
             ['Take a reading', ['system'], ['sense']], ['Show it', ['system'], []],
         ]);
         expect(found.flows.map(flow => flow.id)).toEqual(['flow']);
+    });
+
+    it('reads a flow through its functional scenario, and names the steps that call it', () => {
+        const nested = { ...model, elements: { ...model.elements, 'flow::sense': { ...model.elements['flow::sense'], owner: 'flow::main' }, 'flow::main': el('flow::main', 'FunctionalScenario', 'Nominal', { construct: 'action', owner: 'flow' }) } } as MemoModelDTO;
+        const work = systemWork(nested);
+        expect(work.scenarios('flow').map(item => item.id)).toEqual(['flow::main']);
+        expect(work.path('flow').steps.map(item => [item.title, item.functions.map(fn => fn.id)])).toEqual([['Sense', ['sense']]]);
+        expect(work.path('flow::main').steps.map(item => item.title)).toEqual(['Sense']);
+        expect(work.callers('flow').map(item => item.id)).toEqual(['work::path::read']);
+        expect(work.called('work::path::read').map(item => item.id)).toEqual(['flow']);
     });
 
     it('names the flows no operational step calls', () => {

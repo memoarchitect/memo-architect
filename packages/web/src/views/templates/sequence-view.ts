@@ -73,7 +73,7 @@ export function isStepElement(el: MemoElement): boolean {
  * `ActionUsage` owned by the flow through `parentAction`, with no step kind a
  * view could select it by. `ActionUsage` is the builder's metaclass fallback
  * for an untyped action, not an ontology kind; a TYPED nested action (an
- * OperativeAction inside a scenario) is its own element and is not taken as a
+ * step inside a scenario) is its own element and is not taken as a
  * step.
  */
 export function isNestedStep(el: MemoElement, shownIds: ReadonlySet<string>): boolean {

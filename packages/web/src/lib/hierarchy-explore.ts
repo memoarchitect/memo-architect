@@ -303,7 +303,7 @@ function computeBucket(model: MemoModelDTO, element: MemoElement): OntologyBucke
     if (conformsAny(kind, ['System'], model) && !lower.includes('subsystem') && !lower.includes('software')) return 'system';
 
     // Operational
-    if (conformsAny(kind, ['Workflow', 'ClinicalWorkflow', 'OperationalWorkflow', 'UseCase', 'OperativeScenario', 'OperativeAction', 'UserActivity', 'IntendedUse'], model)) {
+    if (conformsAny(kind, ['Workflow', 'ClinicalWorkflow', 'OperationalWorkflow', 'UseCase', 'Scenario', 'ScenarioStep', 'UserActivity', 'IntendedUse'], model)) {
         return 'operational';
     }
 
@@ -1305,7 +1305,7 @@ export function exploreBehaviorOverview(model: MemoModelDTO, nodeId: string): Ex
     for (const fn of directFunctions) fnIds.add(fn.id);
     const functionalFlows = diagrams.filter(d => d.diagramType === 'ffd' && d.diagramKind === DiagramKind.Activity
         && (!d.viewKind || d.viewKind === 'actionflow') && inScope(d, fnIds)
-        && !d.elementIds?.some(id => model.elements[id]?.kind === 'OperativeScenario'));
+        && !d.elementIds?.some(id => conformsAny(model.elements[id]?.kind ?? '', ['Scenario'], model)));
     for (const flow of flows) {
         const elementIds = actionMembers(model, flow.id);
         if (elementIds.length < 2 || functionalFlows.some(d => d.properties?.subjectElement === flow.id
@@ -1355,7 +1355,7 @@ export function exploreBehaviorOverview(model: MemoModelDTO, nodeId: string): Ex
 
     // 2. Scenario elements linked via relationships to this node or its direct children / functions
     const scenarioElements = Object.values(model.elements).filter(el =>
-        conformsAny(el.kind, ['OperativeScenario', 'ClinicalScenario', 'Scenario'], model)
+        conformsAny(el.kind, ['Scenario'], model)
         || el.kind.toLowerCase().includes('scenario'),
     );
     for (const sc of scenarioElements) {
@@ -2140,7 +2140,7 @@ export function exploreOperational(model: MemoModelDTO, scopeRoot: string | null
         .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
 
     const scenarioElements = all
-        .filter(el => conformsAny(el.kind, ['OperativeScenario', 'Scenario'], model) || el.kind.toLowerCase().includes('scenario'))
+        .filter(el => conformsAny(el.kind, ['Scenario'], model) || el.kind.toLowerCase().includes('scenario'))
         .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
 
     const toScenario = (sc: MemoElement): ExploreOperationalScenario => {
@@ -2170,7 +2170,7 @@ export function exploreOperational(model: MemoModelDTO, scopeRoot: string | null
     const primaryWorkflow = workflows[0];
     const activityElements = primaryWorkflow
         ? operationalChildren(model, primaryWorkflow.id)
-        : all.filter(el => conformsAny(el.kind, ['UserActivity', 'OperativeAction'], model) || el.kind.toLowerCase().includes('activity'));
+        : all.filter(el => conformsAny(el.kind, ['UserActivity', 'ScenarioStep'], model) || el.kind.toLowerCase().includes('activity'));
 
     const scenariosByActivity: Record<string, ExploreOperationalScenario[]> = {};
     const activities: ExploreOperationalStep[] = activityElements.map((act, idx) => {

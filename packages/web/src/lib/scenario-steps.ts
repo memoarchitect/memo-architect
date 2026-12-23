@@ -69,7 +69,7 @@ function indexOf(model: MemoModelDTO): Index {
     const index: Index = { successions: new Map(), performed: new Map(), parallel: new Set(), read: new Map() };
     for (const edge of model.relationships) {
         if (edge.type === 'succession') index.successions.set(edge.sourceId, [...index.successions.get(edge.sourceId) ?? [], { from: edge.sourceId, to: edge.targetId, when: condition(edge) }]);
-        else if (edge.type === 'performs' && model.elements[edge.targetId] && operationalConforms(model, edge.sourceId, 'OperativeScenario') && operationalConforms(model, edge.targetId, 'OperativeAction'))
+        else if (edge.type === 'performs' && model.elements[edge.targetId] && operationalConforms(model, edge.sourceId, 'Scenario') && operationalConforms(model, edge.targetId, 'ScenarioStep'))
             index.performed.set(edge.sourceId, [...index.performed.get(edge.sourceId) ?? [], model.elements[edge.targetId]]);
     }
     for (const item of Object.values(model.elements)) if (/Fork|Join/.test(item.kind)) { const owner = item.parentAction ?? item.owner; if (owner) index.parallel.add(owner); }

@@ -30,7 +30,7 @@ import { AddTile } from '../components/ui/PageTiles';
 import { Shelf } from '../components/ui/Shelf';
 import { relabelElement, saveAttribute } from './templates/rename-element';
 import { awaitModelAfter, awaitRevisionAfter } from '../store/await-element';
-import { groupUseCases, PARTICIPANT_KINDS, scenariosOf, stepLinks, summarizeUseCases } from '../lib/operational-steps';
+import { groupUseCases, inWorkflow, PARTICIPANT_KINDS, scenariosOf, stepLinks, summarizeUseCases } from '../lib/operational-steps';
 import { scenarioSteps } from '../lib/scenario-steps';
 import { UseCaseProfile } from './UseCaseProfile';
 import { ElementChip } from '../components/ElementChip';
@@ -90,11 +90,11 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     const contextKey = useRef(''); contextKey.current = `${workspace ?? ''}:${taskId}:${category}:${presentation}:${selectedId ?? ''}`;
     const root = workspace ? model.elements[workspace] : undefined;
     const conforms = (id: string, kind: string) => operationalConforms(model, id, kind);
-    const role = (id: string): Role | undefined => conforms(id, 'UseCase') ? 'case' : conforms(id, 'Workflow') ? 'workflow' : conforms(id, 'OperativeScenario') ? 'scenario' : model.elements[id]?.construct === 'action' ? 'step' : undefined;
+    const role = (id: string): Role | undefined => conforms(id, 'UseCase') ? 'case' : conforms(id, 'Workflow') ? 'workflow' : conforms(id, 'Scenario') ? 'scenario' : model.elements[id]?.construct === 'action' ? 'step' : undefined;
     const taskScope = level === 'operational' ? workspace : null;
     const useCases = useMemo(() => task ? operationalCatalog(model, task.subjectKind, taskScope) : [], [model, task, taskScope]);
     const workflows = useMemo(() => operationalCatalog(model, task?.workflowKind ?? 'Workflow', taskScope), [model, task?.workflowKind, taskScope]);
-    const scenarios = useMemo(() => operationalCatalog(model, task?.scenarioKind ?? 'OperativeScenario', taskScope).filter(scenario => operationalWorkLevel(model, scenario.id) === level), [model, task?.scenarioKind, taskScope, level]);
+    const scenarios = useMemo(() => operationalCatalog(model, task?.scenarioKind ?? 'Scenario', taskScope).filter(scenario => operationalWorkLevel(model, scenario.id) === level), [model, task?.scenarioKind, taskScope, level]);
     const typed = category === 'case' ? useCases : category === 'workflow' ? workflows : scenarios;
     const typeLabel = category === 'case' ? 'use cases' : category === 'workflow' ? 'workflows' : 'scenarios';
     // The level words are the method's: each work task carries its level and its label.
@@ -215,9 +215,9 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     const needsReview = (id: string) => {
         const elementRole = role(id); const children = hierarchy.children.get(id) ?? [];
         if (elementRole === 'case') return !children.some(child => role(child) === 'workflow');
-        if (elementRole === 'workflow') return !operationalChildren(model, id).some(child => conforms(child.id, 'OperativeScenario'));
+        if (elementRole === 'workflow') return !operationalChildren(model, id).some(child => conforms(child.id, 'Scenario'));
         if (elementRole === 'scenario') return !scenarioSteps(model, id).steps.length;
-        if (elementRole === 'step' && conforms(id, 'OperativeAction')) {
+        if (elementRole === 'step' && conforms(id, 'ScenarioStep')) {
             const performers = stepsBy.performers(id);
             if (!performers.length) return true;
             return level === 'operational' && performers.some(performer => (conforms(performer.id, 'System') || conforms(performer.id, 'SystemOfSystems')) && performer.attributes.origin?.split('::').at(-1) !== 'external')
@@ -237,7 +237,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         const children = hierarchy.children.get(id) ?? []; const open = !!filter || review || expanded.has(id);
         const crossLevel = operationalWorkLevel(model, id) && operationalWorkLevel(model, id) !== level;
         const context = level === 'operational' && workspace && !model.workspaceMembership?.membership[id]?.includes(workspace);
-        const badge = role(id) === 'case' ? 'Use case' : role(id) === 'workflow' ? 'Workflow' : role(id) === 'scenario' ? `${(element.attributes.scenarioKind ?? 'nominal').split('::').at(-1)} scenario` : conforms(id, 'OperativeAction') ? 'Step' : 'Function call';
+        const badge = role(id) === 'case' ? 'Use case' : role(id) === 'workflow' ? 'Workflow' : role(id) === 'scenario' ? `${(element.attributes.scenarioKind ?? 'nominal').split('::').at(-1)} scenario` : conforms(id, 'ScenarioStep') ? 'Step' : 'Function call';
         const note = `${badge}${crossLevel ? ' · System context' : context ? ' · Other system' : ''}${review && needsReview(id) ? ' · Needs review' : ''}`;
         const toggle = () => setExpanded(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
         return <div key={id} role="none">
@@ -251,7 +251,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     };
     const title = selectedRole === 'case' ? 'Use case and use specification' : selectedRole === 'scenario' ? 'Scenario path' : 'Operational step';
     const creationButtons = selectedRole === 'case' ? <><button style={button} disabled={!writable} onClick={() => create('workflow')}>+ Workflow</button><button style={button} disabled={!writable} onClick={() => create('use-case')}>+ Included use case</button><button style={button} disabled={!writable} onClick={() => begin('include', 'Include an existing use case', { sourceId: selected!.id }, operationalCatalog(model, task!.subjectKind).filter(candidate => !wouldIncludeCycle(model, selected!.id, candidate.id)))}>Reuse a use case</button></>
-        : selectedRole === 'scenario' || selectedRole === 'step' && conforms(selected!.id, 'OperativeAction') ? <>{(presentation !== 'overview' || selectedRole === 'step') && <button style={button} disabled={!writable} onClick={() => create('step')}>{selectedRole === 'scenario' ? '+ Step' : '+ Substep'}</button>}<button style={button} disabled={!writable} onClick={() => begin('reuse-step', 'Reuse an existing step', selectedRole === 'scenario' ? { scenarioId: selected!.id } : { parentStepId: selected!.id }, operationalCatalog(model, 'OperativeAction').filter(candidate => operationalWorkLevel(model, candidate.id) === level && candidate.id !== selected!.id && canonicalFunctionId(model, candidate.id) === candidate.id))}>Reuse a step</button></> : null;
+        : selectedRole === 'scenario' || selectedRole === 'step' && conforms(selected!.id, 'ScenarioStep') ? <>{(presentation !== 'overview' || selectedRole === 'step') && <button style={button} disabled={!writable} onClick={() => create('step')}>{selectedRole === 'scenario' ? '+ Step' : '+ Substep'}</button>}<button style={button} disabled={!writable} onClick={() => begin('reuse-step', 'Reuse an existing step', selectedRole === 'scenario' ? { scenarioId: selected!.id } : { parentStepId: selected!.id }, operationalCatalog(model, 'ScenarioStep').filter(candidate => operationalWorkLevel(model, candidate.id) === level && candidate.id !== selected!.id && canonicalFunctionId(model, candidate.id) === candidate.id))}>Reuse a step</button></> : null;
     const clinicalTask = tasks.find(task => task.level === 'clinical');
     const subjectIds = selectedRole === 'case' ? model.relationships.filter(edge =>
         edge.type === 'hasSubject' && edge.sourceId === selected!.id && model.elements[edge.targetId],
@@ -269,12 +269,12 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     const functionCoverage = useMemo((): LinkCoverageRow[] => {
         if (level !== 'operational' || !coverageOpen) return [];
         const local = new Set(functions.map(fn => fn.id));
-        return operationalCatalog(model, 'OperativeAction', taskScope)
+        return operationalCatalog(model, 'ScenarioStep', taskScope)
             .filter(activity => operationalWorkLevel(model, activity.id) !== 'clinical' && canonicalFunctionId(model, activity.id) === activity.id)
             .map(activity => {
                 const realizingFlows = model.relationships.filter(edge => edge.type === 'realizes' && edge.targetId === activity.id && conforms(edge.sourceId, 'FunctionalFlow'))
                     .flatMap(edge => model.elements[edge.sourceId] ? [model.elements[edge.sourceId]] : []);
-                const unplaced = !operationalWorkLevel(model, activity.id);
+                const unplaced = !inWorkflow(model, activity.id);
                 return { key: activity.id, item: activity, relationship: 'Performs a system function', ...(unplaced ? { note: 'Not placed in a clinical or operational workflow' } : {}),
                     coverage: pathwayRelationship(model, activity, 'performs', 'outgoing', element => local.has(element.id)),
                     ...(realizingFlows.length ? { indirect: { status: 'Via a functional flow', related: realizingFlows.map(flow => flow.name).join(', ') } } : {}) };
@@ -389,9 +389,8 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         return [
             { label: 'Properties…', run: () => useModelStore.getState().inspectElement(id) },
             ...(own ? [{ label: 'Link to a use case…', disabled: busy, run: () => begin('link-workflow', 'Connect this workflow to a use case', { workflowId: id }, useCases) }] : []),
-            ...(level === 'clinical' && canWrite ? [{ label: `Link ${levelName('operational').toLowerCase()} work…`, disabled: busy, run: () => linkSystemCounterpart(id, systemTask?.workflowKind) }] : []),
-            ...(level === 'operational' && own ? [{ label: `Link ${levelName('clinical').toLowerCase()} work…`, disabled: busy, run: () => begin('refine', 'Link the clinical work it realizes', { sourceId: id },
-                operationalCatalog(model, clinicalTask?.workflowKind ?? 'Workflow').filter(element => operationalWorkLevel(model, element.id) === 'clinical' && canonicalFunctionId(model, element.id) === element.id)) }] : []),
+            ...(level === 'operational' && own ? [{ label: `Link ${levelName('clinical').toLowerCase()} step…`, disabled: busy, run: () => begin('refine', 'Link the clinical step it refines', { sourceId: id },
+                operationalCatalog(model, clinicalTask?.stepKind ?? 'ScenarioStep').filter(element => operationalWorkLevel(model, element.id) === 'clinical' && canonicalFunctionId(model, element.id) === element.id)) }] : []),
         ];
     };
     // One workflow: its scenarios listed under it, + Scenario, and its own links in the ⋯ menu. The use case page
@@ -439,10 +438,11 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         {shownWorkflows.length ? <ul className="pathway-workflow-groups">{shownWorkflows.map(workflowGroup)}</ul> : <p className="pathway-operational-empty">{overviewWorkflows.length ? 'No workflow of this use case has a scenario yet.' : 'No workflows linked to this use case yet.'}</p>}
     </section>;
     const linkedWorkflows = selectedRole === 'case' ? (hierarchy.children.get(selected!.id) ?? []).filter(id => role(id) === 'workflow') : [];
-    const clinicalKind = selectedRole === 'case' ? clinicalTask?.subjectKind : selectedRole === 'workflow' ? clinicalTask?.workflowKind : selectedRole === 'scenario' ? clinicalTask?.scenarioKind : clinicalTask?.stepKind;
+    // A use case refines a use case. Below it, the clinical step is what a workflow or a step of the system refines.
+    const clinicalKind = selectedRole === 'case' ? clinicalTask?.subjectKind : clinicalTask?.stepKind;
     const refinements = selected ? model.relationships.filter(edge => edge.type === 'realizes' && (edge.sourceId === selected.id || edge.targetId === selected.id)).filter(edge => !conforms(edge.sourceId, 'ComponentFunction')) : [];
     const systemTask = tasks.find(task => task.level === 'operational');
-    const systemKind = selectedRole === 'case' ? systemTask?.subjectKind : selectedRole === 'workflow' ? systemTask?.workflowKind : selectedRole === 'scenario' ? systemTask?.scenarioKind : systemTask?.stepKind;
+    const systemKinds = (selectedRole === 'case' ? [systemTask?.subjectKind] : [systemTask?.workflowKind, systemTask?.stepKind]).filter((kind): kind is string => !!kind);
     const otherLevel = selectedLevel === 'clinical' ? 'operational' : selectedLevel === 'operational' ? 'clinical' : undefined;
     const isCounterpart = (edge: MemoModelDTO['relationships'][number], id: string) => {
         const other = edge.sourceId === id ? edge.targetId : edge.sourceId;
@@ -456,12 +456,12 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         const steps = new Map<string, Element>(); const seen = new Set<string>(); const queue = [...roots];
         while (queue.length) {
             const id = queue.pop()!; if (seen.has(id)) continue; seen.add(id);
-            for (const child of operationalChildren(model, id)) { queue.push(child.id); if (conforms(child.id, 'OperativeAction')) steps.set(child.id, child); }
+            for (const child of operationalChildren(model, id)) { queue.push(child.id); if (conforms(child.id, 'ScenarioStep')) steps.set(child.id, child); }
         }
         return [...steps.values()].flatMap(step => {
             const canonical = canonicalFunctionId(model, step.id) ?? step.id;
             return model.relationships.filter(edge => edge.type === 'realizes' && (edge.sourceId === canonical || edge.targetId === canonical) && isCounterpart(edge, canonical))
-                .flatMap(edge => { const other = model.elements[edge.sourceId === canonical ? edge.targetId : edge.sourceId]; return other && conforms(other.id, 'OperativeAction') ? [{ key: `${step.id}:${edge.id}`, step, other }] : []; });
+                .flatMap(edge => { const other = model.elements[edge.sourceId === canonical ? edge.targetId : edge.sourceId]; return other && conforms(other.id, 'ScenarioStep') ? [{ key: `${step.id}:${edge.id}`, step, other }] : []; });
         });
     }, [model, selected, selectedRole, otherLevel, directCounterparts.length, hierarchy]);
     // The scenario a step belongs to: the nearest owner that is a scenario.
@@ -469,7 +469,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         let parent = model.elements[id]?.owner ?? model.elements[id]?.parentAction;
         for (const seen = new Set<string>(); parent && !seen.has(parent); parent = model.elements[parent]?.owner ?? model.elements[parent]?.parentAction) {
             seen.add(parent);
-            if (conforms(parent, 'OperativeScenario')) return model.elements[parent];
+            if (conforms(parent, 'Scenario')) return model.elements[parent];
         }
         return undefined;
     };
@@ -479,7 +479,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     };
     const stepsUnder = (id: string) => {
         const steps = new Set<string>(); const queue = [id];
-        while (queue.length) for (const child of operationalChildren(model, queue.pop()!)) if (conforms(child.id, 'OperativeAction') && !steps.has(child.id)) { steps.add(child.id); queue.push(child.id); }
+        while (queue.length) for (const child of operationalChildren(model, queue.pop()!)) if (conforms(child.id, 'ScenarioStep') && !steps.has(child.id)) { steps.add(child.id); queue.push(child.id); }
         return steps;
     };
     // On a scenario: one table per counterpart scenario, one row per step of this scenario, every step it is linked to on the right.
@@ -514,9 +514,9 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         if (workspace && roots.includes(workspace)) return workspace;
         return model.workspaceMembership?.workspaces.find(scope => scope.scope === 'system' && roots.includes(scope.root))?.root ?? roots[0];
     };
-    const linkSystemCounterpart = (targetId = selected?.id, kind = systemKind) => {
+    const linkSystemCounterpart = (targetId = selected?.id, kinds = systemKinds) => {
         if (!targetId) return;
-        const candidates = operationalCatalog(model, kind ?? 'UseCase').filter(element => operationalWorkLevel(model, element.id) === 'operational'
+        const candidates = kinds.flatMap(kind => operationalCatalog(model, kind)).filter(element => operationalWorkLevel(model, element.id) === 'operational'
             && canonicalFunctionId(model, element.id) === element.id && element.provenance?.declaration.writable !== false && !!systemWorkspaceOf(element.id)
             && (!workspace || !!model.workspaceMembership?.membership[element.id]?.includes(workspace)));
         setAction({ operation: 'refine', title: 'Link operational work that realizes it', context: { targetId }, options: candidates,
@@ -600,8 +600,8 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         }
     };
     // A step that reuses an activity is done by whoever does the activity, so that is where the link is written.
-    const performedStep = (step: Element) => conforms(step.id, 'OperativeAction') ? step.id
-        : model.relationships.find(edge => edge.type === 'performs' && edge.sourceId === step.id && conforms(edge.targetId, 'OperativeAction'))?.targetId ?? step.id;
+    const performedStep = (step: Element) => conforms(step.id, 'ScenarioStep') ? step.id
+        : model.relationships.find(edge => edge.type === 'performs' && edge.sourceId === step.id && conforms(edge.targetId, 'ScenarioStep'))?.targetId ?? step.id;
     // A form opened from a use case's page comes back to it.
     const beginHere = (...form: Parameters<typeof begin>) => { begin(...form); setAction(previous => previous && { ...previous, returnTo: pageCase?.id }); };
     const lanePath = pageCase && lane.useCaseId === pageCase.id ? lane : { useCaseId: pageCase?.id };
@@ -652,7 +652,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
             if (!helps && fns.length && !await confirmDialog({ title: `The system does not help with ${stepsBy.title(step)}?`, message: `${fns.map(item => item.name).join(', ')} will no longer be linked to this step. The functions themselves are kept.`, confirmLabel: 'Unlink' })) return;
             await save(async () => {
                 if (helps) await writeOperational({ ...base, operation: 'performer', sourceId: performedStep(step), performerId: workspace! });
-                else await removeLinks([...stepsBy.systemLinks(step.id), ...model.relationships.filter(edge => edge.type === 'performs' && edge.sourceId === performedStep(step) && !conforms(edge.targetId, 'OperativeAction'))]);
+                else await removeLinks([...stepsBy.systemLinks(step.id), ...model.relationships.filter(edge => edge.type === 'performs' && edge.sourceId === performedStep(step) && !conforms(edge.targetId, 'ScenarioStep'))]);
                 return step.id;
             });
         })()}
@@ -715,9 +715,9 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                         <ul className="pathway-workflow-groups">{workflowGroup(selected.id)}</ul>
                     </>}
                     {(selectedRole === 'scenario' || selectedRole === 'step' && !!operationalChildren(model, selected.id).filter(child => child.construct === 'action').length) && <ScenarioSequence key={selected.id + JSON.stringify(functionalFlowSteps(model, selected.id).steps.map(item => item.step.id))} model={model} id={selected.id} writable={writable} flowFirst={isScenarioPage} details={isScenarioPage ? artifactDetails : undefined} onAdd={() => create('step')} onSelect={choose} onDiagram={() => { setCategory('scenario'); if (selectedRole === 'scenario') setSelectedId(selected!.id); setPresentation('visual'); }} onSave={stepIds => void save(() => writeOperational({ ...base, ...(selectedRole === 'scenario' ? { scenarioId: selected.id } : { parentStepId: selected.id }), operation: 'sequence', stepIds }))} />}
-                    {selectedRole === 'step' && conforms(selected.id, 'OperativeAction') && <><h3 style={{ marginTop: 18, fontWeight: 650 }}>Who performs this step?</h3><p style={muted}>{performers.map(performer => performer.name).join(', ') || 'No performer linked yet.'}</p><button style={button} disabled={!writable} onClick={() => begin('performer', 'Choose the performer', { sourceId: selected.id }, Object.values(model.elements).filter(element => ['User', 'OperationalEntity', ...(level === 'operational' ? ['System', 'SystemOfSystems'] : [])].some(kind => conforms(element.id, kind)) && (!element.isDefinition || element.id === workspace) && element.provenance?.declaration.writable !== false))}>Set performer</button><h3 style={{ marginTop: 18, fontWeight: 650 }}>What it uses and what it takes</h3><StepFields {...stepFields} model={model} step={selected} links={stepsBy} disabled={!writable} /></>}
-                    {level === 'operational' && selectedLevel === 'operational' && selectedRole !== 'workflow' && <><h3 style={{ marginTop: 20, fontWeight: 650 }}>Realizes clinical work</h3><p style={muted}>Link this operational work to the clinical work it realizes.</p><button style={button} disabled={!writable || !clinicalKind} onClick={() => begin('refine', 'Refine clinical work', { sourceId: selected.id }, operationalCatalog(model, clinicalKind ?? 'UseCase').filter(element => operationalWorkLevel(model, element.id) === 'clinical' && canonicalFunctionId(model, element.id) === element.id))}>Link clinical work</button></>}
-                    {level === 'clinical' && selectedLevel === 'clinical' && selectedRole !== 'workflow' && (selectedRole !== 'step' || conforms(selected.id, 'OperativeAction')) && <><h3 style={{ marginTop: 20, fontWeight: 650 }}>Realized by operational work</h3><p style={muted}>Operational work that realizes this clinical work. The link is saved with the operational work.</p><button style={button} disabled={!canWrite || busy || !systemKind} onClick={() => linkSystemCounterpart()}>Link operational work</button></>}
+                    {selectedRole === 'step' && conforms(selected.id, 'ScenarioStep') && <><h3 style={{ marginTop: 18, fontWeight: 650 }}>Who performs this step?</h3><p style={muted}>{performers.map(performer => performer.name).join(', ') || 'No performer linked yet.'}</p><button style={button} disabled={!writable} onClick={() => begin('performer', 'Choose the performer', { sourceId: selected.id }, Object.values(model.elements).filter(element => ['User', 'OperationalEntity', ...(level === 'operational' ? ['System', 'SystemOfSystems'] : [])].some(kind => conforms(element.id, kind)) && (!element.isDefinition || element.id === workspace) && element.provenance?.declaration.writable !== false))}>Set performer</button><h3 style={{ marginTop: 18, fontWeight: 650 }}>What it uses and what it takes</h3><StepFields {...stepFields} model={model} step={selected} links={stepsBy} disabled={!writable} /></>}
+                    {level === 'operational' && selectedLevel === 'operational' && selectedRole !== 'workflow' && selectedRole !== 'scenario' && <><h3 style={{ marginTop: 20, fontWeight: 650 }}>Realizes clinical work</h3><p style={muted}>Link this operational work to the clinical work it realizes.</p><button style={button} disabled={!writable || !clinicalKind} onClick={() => begin('refine', 'Refine clinical work', { sourceId: selected.id }, operationalCatalog(model, clinicalKind ?? 'UseCase').filter(element => operationalWorkLevel(model, element.id) === 'clinical' && canonicalFunctionId(model, element.id) === element.id))}>Link clinical work</button></>}
+                    {level === 'clinical' && selectedLevel === 'clinical' && selectedRole !== 'workflow' && selectedRole !== 'scenario' && (selectedRole !== 'step' || conforms(selected.id, 'ScenarioStep')) && <><h3 style={{ marginTop: 20, fontWeight: 650 }}>Realized by operational work</h3><p style={muted}>Operational work that realizes this clinical work. The link is saved with the operational work.</p><button style={button} disabled={!canWrite || busy || !systemKinds.length} onClick={() => linkSystemCounterpart()}>Link operational work</button></>}
                     {stepCounterparts.length > 0 && selectedRole !== 'workflow' && selectedLevel && otherLevel && (() => {
                         const own = levelName(selectedLevel);
                         const other = levelName(otherLevel);
@@ -743,7 +743,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                     })()}
                     {selectedRole === 'workflow' && !!refinements.length && <h3 style={{ marginTop: 20, fontWeight: 650 }}>{selectedLevel === 'clinical' ? `Realized by ${levelName('operational').toLowerCase()} work` : `Realizes ${levelName('clinical').toLowerCase()} work`}</h3>}
                     {!!refinements.length && <ul style={{ paddingLeft: 18, marginTop: 10 }}>{refinements.map(edge => <li key={edge.id} style={{ ...muted, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 6 }}>{model.elements[edge.sourceId] && <ElementChip model={model} element={model.elements[edge.sourceId]} onClick={() => goToWork(edge.sourceId)} />} → {model.elements[edge.targetId] && <ElementChip model={model} element={model.elements[edge.targetId]} onClick={() => goToWork(edge.targetId)} />}{conforms(edge.sourceId, 'FunctionalFlow') ? ' · Functional flow realization' : ' · Refines'}{conforms(edge.sourceId, 'FunctionalFlow') && <ol style={{ paddingLeft: 20 }}>{functionalFlowSteps(model, edge.sourceId).steps.map(item => <li key={item.step.id}>{model.elements[item.functionId ?? '']?.name ?? item.step.name}</li>)}</ol>}</li>)}</ul>}
-                    {level === 'operational' && selectedLevel === 'operational' && (selectedRole === 'scenario' || selectedRole === 'step' && conforms(selected.id, 'OperativeAction')) && <><h3 style={{ marginTop: 20, fontWeight: 650 }}>Functional behavior</h3>
+                    {level === 'operational' && selectedLevel === 'operational' && (selectedRole === 'scenario' || selectedRole === 'step' && conforms(selected.id, 'ScenarioStep')) && <><h3 style={{ marginTop: 20, fontWeight: 650 }}>Functional behavior</h3>
                         {selectedRole === 'step' && <><p style={muted}>Which system functions carry out this activity?</p><ul style={{ paddingLeft: 18 }}>{performedFunctions.map(edge => <li key={edge.id} style={muted}>{onFunctional
                             ? <button type="button" className="pathway-button" onClick={() => onFunctional(edge.targetId)}>{model.elements[edge.targetId]?.name}</button>
                             : model.elements[edge.targetId]?.name}</li>)}</ul><button style={button} disabled={!writable} onClick={() => begin('perform-function', 'Connect a system function', { sourceId: selected.id }, functions)}>+ System function</button></>}
@@ -779,7 +779,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         {pageScenario && <ScenarioPage model={model} scenario={pageScenario} selectedId={selectedId} levelName={levelName} writable={writable} diagram={scenarioDiagram} form={actionForm || undefined} notice={notice}
             onSelect={inspectOnPage} onOpenWork={goToWork} onBack={() => { backToUseCases(); setPresentation('overview'); }}
             onNewStep={() => begin('step', 'Add a scenario step', { scenarioId: pageScenario.id })}
-            onExistingStep={() => begin('reuse-step', 'Add an existing step', { scenarioId: pageScenario.id }, operationalCatalog(model, 'OperativeAction').filter(candidate => operationalWorkLevel(model, candidate.id) === level && canonicalFunctionId(model, candidate.id) === candidate.id && !functionalFlowSteps(model, pageScenario.id).steps.some(item => item.step.id === candidate.id)))}
+            onExistingStep={() => begin('reuse-step', 'Add an existing step', { scenarioId: pageScenario.id }, operationalCatalog(model, 'ScenarioStep').filter(candidate => operationalWorkLevel(model, candidate.id) === level && canonicalFunctionId(model, candidate.id) === candidate.id && !functionalFlowSteps(model, pageScenario.id).steps.some(item => item.step.id === candidate.id)))}
             onPerformer={() => begin('performer', 'Choose the performer', { sourceId: selected!.id }, performerCandidates())}
             onLink={level === 'clinical' ? () => linkSystemCounterpart() : linkClinicalWork}
             onLinkFunction={level === 'operational' ? () => begin('perform-function', 'Link a function that realizes this step', { sourceId: selected!.id }, functions) : undefined}
@@ -828,7 +828,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                         await save(() => writeOperational({ ...base, operation: 'unlink', sourceId: pageCase.id, targetId: id, relation }));
                     })()}
                     onOpenCase={id => openOverviewItem(id)}
-                    onLinkOther={() => level === 'clinical' ? linkSystemCounterpart(pageCase.id, systemTask?.subjectKind)
+                    onLinkOther={() => level === 'clinical' ? linkSystemCounterpart(pageCase.id, systemTask?.subjectKind ? [systemTask.subjectKind] : [])
                         : begin('refine', 'Link the clinical use case it realizes', { sourceId: pageCase.id }, operationalCatalog(model, clinicalTask?.subjectKind ?? 'UseCase').filter(element => operationalWorkLevel(model, element.id) === 'clinical' && canonicalFunctionId(model, element.id) === element.id))}
                     onOpenWork={goToWork}
                     onDiagram={() => { choose(pageCase.id); setPresentation('visual'); }}
@@ -1108,7 +1108,7 @@ function OperationalTable({ model, level, category, items, selectedId, onSelect,
     const title = category === 'case' ? 'use case' : category;
     const columns = category === 'case' ? ['What it achieves', 'Subject', 'Workflows'] : category === 'workflow' ? ['Use case', 'Scenarios', 'Nominal scenario'] : ['Workflow', 'Path', 'Steps'];
     const cell = (element: Element) => category === 'case' ? [element.attributes.goalStatement || '—', names(model.relationships.filter(edge => edge.type === 'hasSubject' && edge.sourceId === element.id).map(edge => edge.targetId)), String(model.relationships.filter(edge => edge.type === 'realizesUseCase' && edge.targetId === element.id).length)]
-        : category === 'workflow' ? [names(workflowCases(model, element.id)), String(operationalChildren(model, element.id).filter(child => operationalConforms(model, child.id, 'OperativeScenario')).length), operationalChildren(model, element.id).find(child => operationalConforms(model, child.id, 'OperativeScenario') && !/alternate$/.test(child.attributes.scenarioKind ?? ''))?.name ?? '—']
+        : category === 'workflow' ? [names(workflowCases(model, element.id)), String(operationalChildren(model, element.id).filter(child => operationalConforms(model, child.id, 'Scenario')).length), operationalChildren(model, element.id).find(child => operationalConforms(model, child.id, 'Scenario') && !/alternate$/.test(child.attributes.scenarioKind ?? ''))?.name ?? '—']
         : [names([element.owner ?? element.parentAction ?? ''].filter(Boolean)), (element.attributes.scenarioKind ?? 'nominal').split('::').at(-1) ?? 'nominal', String(scenarioSteps(model, element.id).steps.length)];
     return <section aria-label={`${level} ${title} table`} style={{ ...card, minWidth: 0 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h3 style={heading}>{level} {category === 'case' ? 'use cases' : category === 'workflow' ? 'workflows' : 'scenarios'}</h3><button style={button} disabled={!canWrite} onClick={onAdd}>+ {level} {title}</button></div>
         <input aria-label="Filter operational work" placeholder={`Find a ${title}…`} style={input} value={filter} onChange={event => setFilter(event.target.value)} /><label style={{ display: 'block', margin: '10px 0' }}><input type="checkbox" checked={review} onChange={event => setReview(event.target.checked)} /> Needs a next action</label>
@@ -1119,7 +1119,7 @@ function OperationalTable({ model, level, category, items, selectedId, onSelect,
 
 /** A workflow is work analysis owning alternative paths, not a sequence of all its scenarios. */
 function WorkflowStructure({ model, workflow, onScenario, onAdd, writable }: { model: MemoModelDTO; workflow: Element; onScenario: (id: string) => void; onAdd: () => void; writable: boolean }) {
-    const scenarios = operationalChildren(model, workflow.id).filter(element => operationalConforms(model, element.id, 'OperativeScenario'));
+    const scenarios = operationalChildren(model, workflow.id).filter(element => operationalConforms(model, element.id, 'Scenario'));
     return <section aria-label="Workflow structure" style={{ ...card, minHeight: 380 }}><h3 style={heading}>Workflow structure</h3><p style={muted}>Each scenario is an alternative path through this body of work. Open a scenario to see its steps.</p>
         <figure style={{ margin: '24px 0' }}><div style={{ ...card, maxWidth: 380, margin: 'auto', background: '#e8f8f3', textAlign: 'center' }}><strong>{workflow.name}</strong><p style={muted}>Workflow · realizes {workflowCases(model, workflow.id).map(id => model.elements[id]?.name ?? id).join(', ') || 'no linked use case'}</p></div>
             {!!scenarios.length && <><div aria-hidden="true" style={{ height: 28, borderLeft: `2px solid ${COLOR.border}`, width: 1, margin: 'auto' }} /><p style={{ ...muted, textAlign: 'center' }}>Owns scenario paths</p><div style={{ display: 'flex', gap: 18, justifyContent: 'center', flexWrap: 'wrap', borderTop: `2px solid ${COLOR.border}`, paddingTop: 20 }}>{scenarios.map(scenario => <button key={scenario.id} style={{ ...card, ...button, width: 270, textAlign: 'left', borderTop: '4px solid #0f766e', padding: 18 }} onClick={() => onScenario(scenario.id)}><small style={muted}>{(scenario.attributes.scenarioKind ?? 'nominal').split('::').at(-1)} scenario</small><strong style={{ display: 'block', margin: '8px 0' }}>{scenario.name}</strong><span style={muted}>{functionalFlowSteps(model, scenario.id).steps.length} steps · Open scenario →</span></button>)}</div></>}

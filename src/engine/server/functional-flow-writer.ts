@@ -1,6 +1,6 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import {
-    definitionNameFor, usageNameFor, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps,
+    definitionNameFor, usageNameFor, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalPath,
     type FunctionalWriteContext, functionalStructure, indexKinds, kindConformsTo,
 } from '@memoarchitect/tools';
 import { resolve, relative, sep } from 'node:path';
@@ -17,6 +17,7 @@ import { commitSource } from './persistor.js';
 const RETAINED = '\u0000retained:';
 
 /**
+ * A flow's steps are those of its nominal scenario; a flow written without one keeps them in its own body.
  * A flow owns performances of catalog functions; it never copies their declarations. Each arrow between two steps
  * is a succession, and an arrow that says what passes is also a functional exchange: a named `flow` typed
  * `FunctionalExchange` from the first step's `out` parameter to the second's `in` parameter, which say what it
@@ -49,7 +50,7 @@ export async function writeFunctionalFlow(projectRoot: string, model: MemoModelD
         const flowId = flow?.id ?? `${root!.id}::${flowName}`;
         const current = flow ? functionalFlowSteps(model, flow.id) : undefined;
         if (current?.branching) return fail('This flow has branching or cyclic behavior. Use its full diagram editor to preserve that behavior.');
-        const node = flow ? [...outlineNodes(outline)].find(node => node.key === flow.id) : undefined;
+        const node = flow ? [...outlineNodes(outline)].find(node => node.key === functionalPath(model, flow.id)) : undefined;
         if (flow && !node?.body) return fail('The flow body could not be located.');
         const members = node ? bodyMembers(node) : [];
         const stepNodes = new Map((current?.steps ?? []).map(({ step }) => [step.id, members.find(member => member.key === step.id)]));
@@ -166,7 +167,7 @@ export async function writeFunctionalFlow(projectRoot: string, model: MemoModelD
                 : ontologyNamesShortened(source, text, definitions).split('\n').map(line => memberIndent + line).join('\n'));
             bodyEdits.push({ start: node.body.open, end: node.body.close, text: body.trimEnd() + '\n' + members.join('\n') + '\n' + flowIndent });
         } else {
-            add(home.file, root!.id, ontologyNamesShortened(source, `action ${flowName} : memo_architecture_functional_functions::FunctionalFlow {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }\n${block.split('\n').map(line => `    ${line}`).join('\n')}\n}`, definitions));
+            add(home.file, root!.id, ontologyNamesShortened(source, `action ${flowName} : memo_architecture_functional_functions::FunctionalFlow {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }\n    action nominal[0..1] : memo_architecture_functional_functions::FunctionalScenario {\n        @memo_core_common::MemoIdentity { :>> label = "Nominal scenario"; }\n${block.split('\n').map(line => `        ${line}`).join('\n')}\n    }\n}`, definitions));
         }
         for (const text of newItems) add(home.file, homePackage!, text);
         for (const [id, parameters] of parameterAdds) {

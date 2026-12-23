@@ -76,7 +76,7 @@ function elementMeta(model: MemoModelDTO, el: MemoElement): string[] {
 
 /**
  * Builds a 2-level decomposition tree (root → branches → children) for ANY MEMO element type
- * (System, Subsystem, Component, Function, ClinicalUseCase, OperativeScenario, Requirement, etc.).
+ * (System, Subsystem, Component, Function, ClinicalUseCase, Scenario, Requirement, etc.).
  */
 export function buildElementDecomposition(model: MemoModelDTO | null, elementId: string): DecompositionNode[] {
     if (!model) return [];

@@ -17,7 +17,7 @@ import './pathway-workbench.css';
 import { FunctionalAllocation, type FunctionRow } from './FunctionalAllocation';
 import { FunctionalCoverage, FunctionalOverview, FunctionTreeChooser } from './FunctionalPages';
 import { functionMap, functionTraces, flowUseCases } from '../lib/function-map';
-import { groupUseCases, stepLinks, summarizeUseCases } from '../lib/operational-steps';
+import { groupUseCases, inWorkflow, stepLinks, summarizeUseCases } from '../lib/operational-steps';
 import { stepsOf } from '../lib/scenario-steps';
 import { writeOperational } from '../lib/operational-authoring';
 import { confirmDialog } from '../components/AppDialogs';
@@ -186,7 +186,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
         }
         const seen = new Set<string>();
         const add = (id: string, target: string) => {
-            const activity = !!operationalWorkLevel(model, id) || kindConformsTo(model.elements[id]?.kind ?? '', 'OperativeAction', registry);
+            const activity = !!operationalWorkLevel(model, id) || kindConformsTo(model.elements[id]?.kind ?? '', 'ScenarioStep', registry);
             if (!activity || seen.has(`${id}:${target}`)) return;
             seen.add(`${id}:${target}`);
             if (direct.has(target)) operationalLinks.unshift({ id }); else operationalLinks.push({ id, via: occurrences.get(target)! });
@@ -198,9 +198,12 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
     }
     const directLinks = operationalLinks.filter(link => !link.via);
     const occurrenceLinks = operationalLinks.filter(link => link.via);
-    const operationalButton = (id: string) => onOperational && operationalWorkLevel(model, id)
-        ? <button type="button" className="pathway-resource" onClick={() => onOperational(id)}>{model.elements[id].name}</button>
-        : <span>{model.elements[id].name}{!operationalWorkLevel(model, id) && <small style={{ color: COLOR.muted }}> · not placed in a clinical or operational workflow</small>}</span>;
+    const operationalButton = (id: string) => <>
+        {onOperational && operationalWorkLevel(model, id)
+            ? <button type="button" className="pathway-resource" onClick={() => onOperational(id)}>{model.elements[id].name}</button>
+            : <span>{model.elements[id].name}</span>}
+        {!inWorkflow(model, id) && <small style={{ color: COLOR.muted }}> · not placed in a clinical or operational workflow</small>}
+    </>;
     const allocationChip = (id: string) => {
         const targets = allocations.get(id) ?? [];
         if (!targets.length) return <span className="fx-chip fx-chip--open">Not allocated</span>;
@@ -309,7 +312,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
     const map = useMemo(() => functionMap(functions, parents), [functions, parentKey]);
     const traces = useMemo(() => functionTraces(model, allocations), [model, allocations]);
     const helped = useMemo(() => pictured ? stepLinks(model) : undefined, [model, pictured]);
-    const waiting = useMemo(() => !helped || flowMode ? [] : Object.values(model.elements).filter(element => !element.isDefinition && operationalConforms(model, element.id, 'OperativeAction')
+    const waiting = useMemo(() => !helped || flowMode ? [] : Object.values(model.elements).filter(element => !element.isDefinition && operationalConforms(model, element.id, 'ScenarioStep')
         && operationalWorkLevel(model, element.id) === 'operational' && (!workspace || model.workspaceMembership?.membership[element.id]?.includes(workspace))
         && helped.helped(element.id) && !helped.functions(element.id).length && !helped.flows(element.id).length).map(step => ({ step, title: helped.title(step), doer: helped.people(step.id)[0]?.name })), [helped, flowMode, model, workspace]);
     const inFlows = useMemo(() => new Set(pictured ? allFlows.flatMap(flow => stepsOf(model, flow.id).steps.flatMap(item => item.functionId ?? [])) : []), [pictured, allFlows, model]);

@@ -27,6 +27,7 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
     try {
         if (!['clinical', 'operational'].includes(context.level)) return fail('Choose clinical or operational work.');
         const op = context.operation; const prefix = context.level === 'clinical' ? 'Clinical' : 'Operational';
+        const [scenarioType, stepType] = context.level === 'clinical' ? ['ClinicalScenario', 'ClinicalStep'] : ['OperativeScenario', 'OperativeAction'];
         const useCase = context.useCaseId ? model.elements[context.useCaseId] : undefined;
         const workflow = context.workflowId ? model.elements[context.workflowId] : undefined;
         const scenario = context.scenarioId ? model.elements[context.scenarioId] : undefined;
@@ -40,8 +41,8 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
         if (context.level === 'operational' && !model.workspaceMembership?.workspaces.some(root => root.root === context.workspace)) return fail('Choose one system or system of systems first.');
         if (useCase && (!atLevel(useCase.id, `${prefix}UseCase`) || context.level === 'operational' && !inScope(useCase.id))) return fail('Choose a use case at this level and in the current system.');
         if (workflow && (!atLevel(workflow.id, `${prefix}Workflow`) || context.level === 'operational' && !inScope(workflow.id))) return fail('Choose a workflow at this level and in the current system.');
-        if (scenario && (!atLevel(scenario.id, 'OperativeScenario') || context.level === 'operational' && !inScope(scenario.id))) return fail('Choose a scenario owned by a workflow at this level.');
-        if (parentStep && (!atLevel(parentStep.id, 'OperativeAction') || context.level === 'operational' && !inScope(parentStep.id))) return fail('Choose an activity in this workflow.');
+        if (scenario && (!atLevel(scenario.id, 'Scenario') || context.level === 'operational' && !inScope(scenario.id))) return fail('Choose a scenario owned by a workflow at this level.');
+        if (parentStep && (!atLevel(parentStep.id, 'ScenarioStep') || context.level === 'operational' && !inScope(parentStep.id))) return fail('Choose an activity in this workflow.');
         const home = sourceElement ?? parentStep ?? scenario ?? workflow ?? useCase ?? (subject?.file === expectedFile ? subject : undefined) ?? model.elements[context.homeId ?? ''] ?? system;
         if (!home?.package || home.file !== expectedFile || home.provenance?.declaration.writable === false) return fail('Choose a writable source in this project.');
         if (['context', 'use-case', 'workflow', 'scenario', 'step', 'resource'].includes(op) && !name.trim()) return fail('Give the new work a name.');
@@ -90,7 +91,7 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             await add(home.file, home.package, block(`part ${declared} : ${await ref(home.file, home.package, definition, 'qualified')}`, identity));
         } else if (op === 'uses' || op === 'unlink' && context.relation === 'uses') {
             // A step lists what it uses in `instruments`. Everything else listed there stays as it is written.
-            if (!sourceElement || !atLevel(sourceElement.id, 'OperativeAction') || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose a step at this level.');
+            if (!sourceElement || !atLevel(sourceElement.id, 'ScenarioStep') || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose a step at this level.');
             if (!target || op === 'uses' && !usableByStep(model, sourceElement.id, target.id)) return fail('Choose an instrument or another resource. People and systems perform a step, and a clinical step names no product.');
             const node = [...outlineNodes(edit.outline)].find(candidate => candidate.key === sourceElement.id);
             if (!node) return fail('The source of this step could not be located.');
@@ -118,18 +119,18 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
         } else if (op === 'scenario') {
             if (!workflow || !['nominal', 'alternate'].includes(context.scenarioKind ?? 'nominal')) return fail('Choose a workflow and a nominal or alternate path.');
             const declared = unique(workflow.id, name.trim()); resultId = `${workflow.id}::${declared}`;
-            await add(home.file, workflow.id, block(`action ${declared} : memo_architecture_operational_scenarios::OperativeScenario`, identity, attributes, `attribute :>> scenarioKind = memo_architecture_operational_scenarios::ScenarioKind::${context.scenarioKind ?? 'nominal'};`));
+            await add(home.file, workflow.id, block(`action ${declared} : memo_architecture_operational_scenarios::${scenarioType}`, identity, attributes, `attribute :>> scenarioKind = memo_architecture_operational_scenarios::ScenarioKind::${context.scenarioKind ?? 'nominal'};`));
         } else if (op === 'step' || op === 'reuse-step') {
             const parent = parentStep ?? scenario; if (!parent) return fail('Choose a scenario or one of its activities.');
-            if (op === 'reuse-step' && (!target || !conforms(model, target.id, 'OperativeAction') || operationalWorkLevel(model, target.id) !== context.level)) return fail('Choose an existing step at this level.');
+            if (op === 'reuse-step' && (!target || !conforms(model, target.id, 'ScenarioStep') || operationalWorkLevel(model, target.id) !== context.level)) return fail('Choose an existing step at this level.');
             if (op === 'reuse-step') {
                 const seen = new Set<string>(); const queue = [target!.id];
                 while (queue.length) { const id = queue.pop()!; if (id === parent.id) return fail('This reuse would make the step perform itself recursively.'); if (seen.has(id)) continue; seen.add(id);
-                    queue.push(...Object.values(model.elements).filter(element => (element.owner ?? element.parentAction) === id).map(element => element.id), ...model.relationships.filter(edge => edge.sourceId === id && ['performs', 'subsets'].includes(edge.type) && conforms(model, edge.targetId, 'OperativeAction')).map(edge => edge.targetId)); }
+                    queue.push(...Object.values(model.elements).filter(element => (element.owner ?? element.parentAction) === id).map(element => element.id), ...model.relationships.filter(edge => edge.sourceId === id && ['performs', 'subsets'].includes(edge.type) && conforms(model, edge.targetId, 'ScenarioStep')).map(edge => edge.targetId)); }
             }
             const declared = unique(parent.id, op === 'reuse-step' ? target!.name : name.trim()); resultId = `${parent.id}::${declared}`;
-            const declaration = op === 'reuse-step' ? `perform action ${declared} : memo_architecture_operational_activities::OperativeAction :> ${await ref(home.file, parent.id, target!.id)} { ${identity.replace(JSON.stringify(name.trim()), JSON.stringify(target!.name))} }`
-                : block(`action ${declared} : memo_architecture_operational_activities::OperativeAction`, identity, attributes);
+            const declaration = op === 'reuse-step' ? `perform action ${declared} : memo_architecture_operational_activities::${stepType} :> ${await ref(home.file, parent.id, target!.id)} { ${identity.replace(JSON.stringify(name.trim()), JSON.stringify(target!.name))} }`
+                : block(`action ${declared} : memo_architecture_operational_activities::${stepType}`, identity, attributes);
             edit.replacement = rewriteActionSequence(edit.source, edit.outline, model, parent.id, [...functionalFlowSteps(model, parent.id).steps.map(item => item.step.id), resultId], { id: resultId, name: declared, declaration: ontologyNamesShortened(edit.source, declaration, projectNames) });
         } else if (op === 'sequence') {
             if (!scenario && !parentStep) return fail('Choose a scenario to edit its sequence.');
@@ -142,18 +143,19 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             if (!useCase || !workflow) return fail('Choose a workflow and a matching use case.');
             await linkWorkflow(workflow.id, useCase.id); resultId = workflow.id;
         } else if (op === 'refine') {
-            const family = ['UseCase', 'Workflow', 'OperativeScenario', 'OperativeAction'].find(kind => sourceElement && target && conforms(model, sourceElement.id, kind) && conforms(model, target.id, kind));
-            if (context.level !== 'operational' || !family || !sourceElement || !target || operationalWorkLevel(model, sourceElement.id) !== 'operational' || operationalWorkLevel(model, target.id) !== 'clinical' || !inScope(sourceElement.id)) return fail('Choose matching system and clinical work to refine.');
+            // A clinical step is the one bridge to the operational level: a workflow or an operative step refines it, and a use case refines a use case.
+            const bridges = [['UseCase', 'UseCase'], ['Workflow', 'ScenarioStep'], ['ScenarioStep', 'ScenarioStep']].some(([from, to]) => sourceElement && target && conforms(model, sourceElement.id, from) && conforms(model, target.id, to));
+            if (context.level !== 'operational' || !bridges || !sourceElement || !target || operationalWorkLevel(model, sourceElement.id) !== 'operational' || operationalWorkLevel(model, target.id) !== 'clinical' || !inScope(sourceElement.id)) return fail('An operational workflow or an operative step refines a clinical step, and an operational use case refines a clinical use case.');
             if (!model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === sourceElement.id && edge.targetId === target.id)) await add(home.file, home.package, await refinement(sourceElement.id, target.id));
         } else if (op === 'realize-flow') {
-            if (context.level !== 'operational' || !sourceElement || !target || !atLevel(sourceElement.id, 'OperativeAction') && !atLevel(sourceElement.id, 'OperativeScenario') || !inScope(sourceElement.id) || !functionalFlowsInScope(model, context.workspace ?? null).some(flow => flow.id === target.id)) return fail('Choose a functional flow and a system activity, or explicitly a whole system scenario.');
+            if (context.level !== 'operational' || !sourceElement || !target || !atLevel(sourceElement.id, 'ScenarioStep') && !atLevel(sourceElement.id, 'Scenario') || !inScope(sourceElement.id) || !functionalFlowsInScope(model, context.workspace ?? null).some(flow => flow.id === target.id)) return fail('Choose a functional flow and a system activity, or explicitly a whole system scenario.');
             if (!model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === target.id && edge.targetId === sourceElement.id)) await add(home.file, home.package, await refinement(target.id, sourceElement.id));
         } else if (op === 'perform-function') {
-            if (context.level !== 'operational' || !sourceElement || !atLevel(sourceElement.id, 'OperativeAction') || !inScope(sourceElement.id) || !target || !functionalCatalog(model, context.workspace ?? null).some(fn => fn.id === target.id)) return fail('Choose a system activity and a canonical system function.');
+            if (context.level !== 'operational' || !sourceElement || !atLevel(sourceElement.id, 'ScenarioStep') || !inScope(sourceElement.id) || !target || !functionalCatalog(model, context.workspace ?? null).some(fn => fn.id === target.id)) return fail('Choose a system activity and a canonical system function.');
             if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === sourceElement.id && edge.targetId === target.id)) await add(home.file, sourceElement.id, `perform ${await ref(home.file, sourceElement.id, target.id)};`);
         } else if (op === 'performer') {
             const performer = model.elements[context.performerId ?? ''];
-            if (!sourceElement || !atLevel(sourceElement.id, 'OperativeAction') || context.level === 'operational' && !inScope(sourceElement.id) || !performer || !['User', 'OperationalEntity', 'System', 'SystemOfSystems'].some(kind => conforms(model, performer.id, kind)) || context.level === 'clinical' && (conforms(model, performer.id, 'System') || conforms(model, performer.id, 'SystemOfSystems'))) return fail('Choose an appropriate performer for this step.');
+            if (!sourceElement || !atLevel(sourceElement.id, 'ScenarioStep') || context.level === 'operational' && !inScope(sourceElement.id) || !performer || !['User', 'OperationalEntity', 'System', 'SystemOfSystems'].some(kind => conforms(model, performer.id, kind)) || context.level === 'clinical' && (conforms(model, performer.id, 'System') || conforms(model, performer.id, 'SystemOfSystems'))) return fail('Choose an appropriate performer for this step.');
             if (performer.provenance?.declaration.writable === false) return fail('The performer source is read-only.');
             if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === performer.id && edge.targetId === sourceElement.id)) await add(performer.file, performer.id, `perform ${await ref(performer.file, performer.id, sourceElement.id)};`);
         } else if (op === 'actor') {
@@ -183,7 +185,7 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             // Edit a use case's, a workflow's, a scenario's or a step's own fields in place: each named attribute line and the doc
             // comment is replaced, added or removed, and nothing else in the declaration is touched.
             const element = sourceElement;
-            const kind = element && atLevel(element.id, `${prefix}UseCase`) ? 'use-case' : element && atLevel(element.id, 'Workflow') ? 'workflow' : element && atLevel(element.id, 'OperativeScenario') ? 'scenario' : element && atLevel(element.id, 'OperativeAction') ? 'step' : undefined;
+            const kind = element && atLevel(element.id, `${prefix}UseCase`) ? 'use-case' : element && atLevel(element.id, 'Workflow') ? 'workflow' : element && atLevel(element.id, 'Scenario') ? 'scenario' : element && atLevel(element.id, 'ScenarioStep') ? 'step' : undefined;
             if (!element || !kind || context.level === 'operational' && !inScope(element.id)) return fail('Choose a use case, a workflow, a scenario or a step at this level.');
             const requested = Object.entries(context.fields ?? {});
             if (!requested.length) return fail('Nothing to save.');

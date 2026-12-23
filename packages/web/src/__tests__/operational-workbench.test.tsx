@@ -33,7 +33,7 @@ const element = (id: string, kind: string, name = id, owner?: string) => ({ id, 
 const edge = (id: string, type: string, sourceId: string, targetId: string) => ({ id, type, sourceId, targetId, sourceEnd: '', targetEnd: '', file: 'model/work.sysml' });
 const guide = (): GuideResult => ({ scope: 'system', workspace: 'Host', methodologies: ['method'], roleViews: [], steps: [], layers: [
     { id: 'operational', name: 'op', label: 'Operational', workbench: 'operational', axis: 'architecture', stages: [], methodology: 'method', importable: false, viewpoints: [{ id: 'caseVp', name: 'vpUseCase', label: 'Use case', viewKind: 'general' }], tasks: [
-        { id: 'clinical', label: 'Clinical', kind: 'decomposition', primary: true, level: 'clinical', subjectKind: 'ClinicalUseCase', workflowKind: 'ClinicalWorkflow', scenarioKind: 'OperativeScenario', stepKind: 'OperativeAction', viewpoint: { id: 'scenarioVp', name: 'scenarioVp', label: 'Scenario', viewKind: 'actionflow' } },
+        { id: 'clinical', label: 'Clinical', kind: 'decomposition', primary: true, level: 'clinical', subjectKind: 'ClinicalUseCase', workflowKind: 'ClinicalWorkflow', scenarioKind: 'ClinicalScenario', stepKind: 'ClinicalStep', viewpoint: { id: 'scenarioVp', name: 'scenarioVp', label: 'Scenario', viewKind: 'actionflow' } },
         { id: 'operational', label: 'Operational', kind: 'decomposition', primary: true, level: 'operational', subjectKind: 'OperationalUseCase', workflowKind: 'OperationalWorkflow', scenarioKind: 'OperativeScenario', stepKind: 'OperativeAction', viewpoint: { id: 'scenarioVp', name: 'scenarioVp', label: 'Scenario', viewKind: 'actionflow' } },
     ] },
     { id: 'functional', name: 'fn', label: 'Functional', workbench: 'functional', axis: 'architecture', stages: [], methodology: 'method', importable: false, viewpoints: [], tasks: [
@@ -43,7 +43,7 @@ const guide = (): GuideResult => ({ scope: 'system', workspace: 'Host', methodol
 ] });
 const model = (): MemoModelDTO => ({ elements: {
     host: element('host', 'System', 'Host'), other: element('other', 'System', 'Other'), team: element('team', 'OperationalEntity', 'Care team'),
-    clinical: element('clinical', 'ClinicalUseCase', 'Assess condition'), clinicalWork: element('clinicalWork', 'ClinicalWorkflow', 'Assessment work'), clinicalPath: element('clinicalPath', 'OperativeScenario', 'Assessment path', 'clinicalWork'), clinicalStep: element('clinicalStep', 'OperativeAction', 'Observe condition', 'clinicalPath'),
+    clinical: element('clinical', 'ClinicalUseCase', 'Assess condition'), clinicalWork: element('clinicalWork', 'ClinicalWorkflow', 'Assessment work'), clinicalPath: element('clinicalPath', 'ClinicalScenario', 'Assessment path', 'clinicalWork'), clinicalStep: element('clinicalStep', 'ClinicalStep', 'Observe condition', 'clinicalPath'),
     system: element('system', 'OperationalUseCase', 'Monitor condition'), systemWork: element('systemWork', 'OperationalWorkflow', 'Monitoring work'), systemPath: element('systemPath', 'OperativeScenario', 'Monitoring path', 'systemWork'), systemStep: element('systemStep', 'OperativeAction', 'Read signal', 'systemPath'), report: element('report', 'OperativeAction', 'Report signal', 'systemPath'),
     foreign: element('foreign', 'OperationalUseCase', 'External use case'),
     functionRoot: element('functionRoot', 'SystemFunction', 'Coordinate system'), fn: element('fn', 'SystemFunction', 'Acquire signal', 'functionRoot'), flow: element('flow', 'FunctionalFlow', 'Signal flow', 'functionRoot'), flowStep: element('flowStep', 'SystemFunction', 'Acquire here', 'flow'),
@@ -51,7 +51,7 @@ const model = (): MemoModelDTO => ({ elements: {
     edge('includes', 'includesStep', 'system', 'foreign'), edge('baseline', 'realizes', 'system', 'clinical'), edge('refineStep', 'realizes', 'systemStep', 'clinicalStep'), edge('flowRealization', 'realizes', 'flow', 'systemStep'), edge('functionPerformance', 'performs', 'systemStep', 'fn'),
     edge('root', 'functionalRoot', 'host', 'functionRoot'), edge('functionChild', 'composes', 'functionRoot', 'fn'), edge('flowChild', 'composes', 'functionRoot', 'flow'), edge('stepChild', 'composes', 'flow', 'flowStep'), edge('subset', 'subsets', 'flowStep', 'fn'), edge('ordering', 'succession', 'systemStep', 'report'),
 ], diagrams: [{ id: 'scenarioView', name: 'Monitoring scenario', diagramType: 'ofd', viewKind: 'actionflow', elementIds: ['systemPath', 'systemStep', 'report', 'systemWork', 'system', 'team'], auto: false }],
-    registries: { kinds: ['UseCase', 'ClinicalUseCase', 'OperationalUseCase', 'Workflow', 'ClinicalWorkflow', 'OperationalWorkflow', 'OperativeScenario', 'OperativeAction', 'OperationalEntity', 'System', 'MemoFunction', 'SystemFunction', 'FunctionalFlow'].map(name => ({ name, ...(name.endsWith('UseCase') && name !== 'UseCase' ? { superType: 'UseCase' } : name.endsWith('Workflow') && name !== 'Workflow' ? { superType: 'Workflow' } : name === 'SystemFunction' ? { superType: 'MemoFunction' } : {}) })), relationships: [] },
+    registries: { kinds: ['UseCase', 'ClinicalUseCase', 'OperationalUseCase', 'Workflow', 'ClinicalWorkflow', 'OperationalWorkflow', 'Scenario', 'ClinicalScenario', 'OperativeScenario', 'ScenarioStep', 'ClinicalStep', 'OperativeAction', 'OperationalEntity', 'System', 'MemoFunction', 'SystemFunction', 'FunctionalFlow'].map(name => ({ name, ...(name.endsWith('UseCase') && name !== 'UseCase' ? { superType: 'UseCase' } : name.endsWith('Workflow') && name !== 'Workflow' ? { superType: 'Workflow' } : /^(Clinical|Operative)Scenario$/.test(name) ? { superType: 'Scenario' } : /^(ClinicalStep|OperativeAction)$/.test(name) ? { superType: 'ScenarioStep' } : name === 'SystemFunction' ? { superType: 'MemoFunction' } : {}) })), relationships: [] },
     workspaceMembership: { workspaces: [{ root: 'host', name: 'Host', scope: 'system' }, { root: 'other', name: 'Other', scope: 'system' }], membership: Object.fromEntries(['host', 'system', 'systemWork', 'systemPath', 'systemStep', 'report', 'functionRoot', 'fn', 'flow', 'flowStep'].map(id => [id, ['host']]).concat([['other', ['other']], ['foreign', ['other']]])), shared: [], unassigned: ['team', 'clinical', 'clinicalWork', 'clinicalPath', 'clinicalStep'], definitionOf: {}, missingSystem: false }, errors: [], revision: 1,
 } as unknown as MemoModelDTO);
 const originalCreateDiagram = useModelStore.getState().createDiagram;
@@ -280,7 +280,7 @@ describe('guided operational work', () => {
         const panel = container.querySelector('[aria-label="Current operational task"]')!;
         const group = panel.querySelector('[aria-label="Monitoring work workflow"]')!;
         expect(group.querySelector('.pathway-operational-row')?.textContent).toContain('Monitoring path');
-        expect([...group.querySelectorAll('[role="menuitem"]')].map(item => item.textContent)).toEqual(['Properties…', 'Link to a use case…', 'Link clinical work…']);
+        expect([...group.querySelectorAll('[role="menuitem"]')].map(item => item.textContent)).toEqual(['Properties…', 'Link to a use case…', 'Link clinical step…']);
         expect(panel.textContent).toContain('Realizes:');
         expect(panel.querySelector('.memo-element-chip')?.textContent).toBe('«OperationalUseCase»Monitor condition');
         expect(panel.querySelector('[aria-label="Scenarios in this workflow"]')).toBeNull();
@@ -536,30 +536,19 @@ describe('guided operational work', () => {
         expect(container.querySelector('[role="status"]')!.textContent).toBe('Saved to the model.');
     });
 
-    it('links clinical work to a system counterpart from the clinical end, saved with the system work', async () => {
-        await render(); await chooseNode('Assess condition'); await chooseNode('Assessment work');
-        const detail = () => container.querySelector('[aria-label="Current operational task"]')!;
-        // The workflow has no step-by-step summary of its own; its scenarios' pages show that.
-        expect(detail().querySelector('[aria-label="Covered via linked steps"]')).toBeNull();
-        await click('Link operational work…');
+    it('links a clinical step to the operative workflow that refines it, from the clinical end', async () => {
+        await render(); await chooseNode('Assess condition'); await chooseNode('Assessment work'); await chooseNode('Assessment path'); await chooseNode('Observe condition');
+        await click('Link operational work');
         const picker = container.querySelector('select[aria-label="Connect existing work"]') as HTMLSelectElement;
-        expect([...picker.options].map(option => option.value)).toEqual(['', 'systemWork']);
-        expect(detail().textContent).not.toContain('Primary save location');
+        // A step is refined by a whole workflow or by a step; never by a scenario or a use case.
+        expect([...picker.options].map(option => option.value)).toEqual(['', 'systemWork', 'systemStep', 'report']);
+        expect(container.textContent).not.toContain('Primary save location');
         act(() => { picker.value = 'systemWork'; picker.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
-        expect(detail().textContent).toContain('Primary save location');
+        expect(container.textContent).toContain('Primary save location');
         vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: true, elementId: 'systemWork' } as never);
         act(() => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }); await settle();
         expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ file: 'model/work.sysml',
-            operationalContext: { operation: 'refine', level: 'operational', workspace: 'host', sourceId: 'systemWork', targetId: 'clinicalWork' } });
-        const before = useModelStore.getState().model!;
-        act(() => useModelStore.setState({ model: { ...before, relationships: [...before.relationships, edge('workRefine', 'realizes', 'systemWork', 'clinicalWork')] } })); await settle();
-        expect(detail().querySelector('[aria-label="Assessment work workflow"]')).not.toBeNull();
-        expect(detail().querySelector('[aria-label="Covered via linked steps"]')).toBeNull();
-        expect(detail().textContent).toContain('Monitoring work');
-        await click('Monitoring work');
-        expect(buttons('Operational')[0].getAttribute('aria-pressed')).toBe('true');
-        expect(container.querySelector('[aria-label="Current operational task"] [aria-label="Monitoring work workflow"]')).not.toBeNull();
-        expect(container.querySelector('[aria-label="Current operational task"]')!.textContent).toContain('Assessment work');
+            operationalContext: { operation: 'refine', level: 'operational', workspace: 'host', sourceId: 'systemWork', targetId: 'clinicalStep' } });
     });
 
     it('lists step counterparts on the scenario', async () => {

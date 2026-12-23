@@ -22,7 +22,7 @@ const kinds = [
     { name: 'System' }, { name: 'OperationalParticipant' }, { name: 'User', superType: 'OperationalParticipant' }, { name: 'OperationalEntity', superType: 'OperationalParticipant' },
     { name: 'UseContext' }, { name: 'IntendedUse' }, { name: 'UseCase' }, { name: 'OperationalUseCase', superType: 'UseCase' }, { name: 'ClinicalUseCase', superType: 'UseCase' },
     { name: 'Workflow' }, { name: 'OperationalWorkflow', superType: 'Workflow' }, { name: 'ClinicalWorkflow', superType: 'Workflow' },
-    { name: 'OperativeScenario' }, { name: 'OperativeAction' }, { name: 'RiskItem' }, { name: 'Hazard', superType: 'RiskItem', label: 'Hazard' },
+    { name: 'Scenario' }, { name: 'OperativeScenario', superType: 'Scenario' }, { name: 'ClinicalScenario', superType: 'Scenario' }, { name: 'ScenarioStep' }, { name: 'OperativeAction', superType: 'ScenarioStep' }, { name: 'ClinicalStep', superType: 'ScenarioStep' }, { name: 'RiskItem' }, { name: 'Hazard', superType: 'RiskItem', label: 'Hazard' },
 ];
 const writable = { declaration: { writable: true } };
 const element = (id: string, kind: string, name: string, extra: Record<string, unknown> = {}) =>
@@ -32,8 +32,8 @@ type Edge = { type: string; sourceId: string; targetId: string };
 function model(extra: ReturnType<typeof element>[], relationships: Edge[] = [], withContext = true): MemoModelDTO {
     const context = withContext ? [element('nurse', 'User', 'Nurse'), element('ward', 'UseContext', 'Ward'), element('intended', 'IntendedUse', 'Analgesia'),
         element('team', 'OperationalEntity', 'Care team'), element('pain', 'ClinicalUseCase', 'Manage pain', { construct: 'use case' }),
-        element('painWf', 'ClinicalWorkflow', 'Pain management'), element('painPath', 'OperativeScenario', 'Nominal pain', { construct: 'action', owner: 'painWf' }),
-        element('assess', 'OperativeAction', 'Assess pain', { construct: 'action', owner: 'painPath' })] : [];
+        element('painWf', 'ClinicalWorkflow', 'Pain management'), element('painPath', 'ClinicalScenario', 'Nominal pain', { construct: 'action', owner: 'painWf' }),
+        element('assess', 'ClinicalStep', 'Assess pain', { construct: 'action', owner: 'painPath' })] : [];
     const contextLinks: Edge[] = withContext ? [{ type: 'participatesIn', sourceId: 'nurse', targetId: 'pain' }, { type: 'realizesUseCase', sourceId: 'painWf', targetId: 'pain' },
         { type: 'performs', sourceId: 'nurse', targetId: 'assess' }] : [];
     const elements = [element('pump', 'System', 'Pump'), ...context, ...extra];

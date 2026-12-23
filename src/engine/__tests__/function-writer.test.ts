@@ -205,8 +205,8 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
             expect(after).toContain('flow measureToRegulate : FunctionalExchange from step1.flowRateOut to step2.flowRateIn;');
             expect(after).not.toContain('regulateToAssess');
             // Rewritten at the flow's depth, as a person would indent it, with the flow's own package left unnamed.
-            expect(after).toMatch(/\n {8}action regulateDelivery : FunctionalFlow \{\n {12}@MemoIdentity[^\n]*\n {12}perform action step1 : SystemFunction :> sharedResponsibility\.measure \{\n {16}@MemoIdentity[^\n]*\n {12}\}/);
-            expect(after).toMatch(/\n {12}first step3 then done;\n {12}flow measureToRegulate[^\n]*\n {8}\}/);
+            expect(after).toMatch(/\n {8}action regulateDelivery : FunctionalFlow \{\n {12}@MemoIdentity[^\n]*\n {12}action nominal\[0\.\.1\] : FunctionalScenario \{\n(?: {16}@MemoIdentity[^\n]*\n| {16}attribute[^\n]*\n)* {16}perform action step1 : SystemFunction :> sharedResponsibility\.measure \{\n {20}@MemoIdentity[^\n]*\n {16}\}/);
+            expect(after).toMatch(/\n {16}first step3 then done;\n {16}flow measureToRegulate[^\n]*\n {12}\}/);
             const last = await reload();
             const orderOnly = functionalLinks(last).filter(link => link.orderOnly && steps.some(step => step.step.id === link.from));
             expect(orderOnly.map(link => [link.from, link.to])).toEqual([[steps[1].step.id, steps[2].step.id]]);

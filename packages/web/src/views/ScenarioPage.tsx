@@ -79,7 +79,7 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
         let at = model.elements[id]?.owner ?? model.elements[id]?.parentAction;
         for (const seen = new Set<string>(); at && !seen.has(at); at = model.elements[at]?.owner ?? model.elements[at]?.parentAction) {
             seen.add(at);
-            if (operationalConforms(model, at, 'OperativeScenario')) return model.elements[at];
+            if (operationalConforms(model, at, 'Scenario')) return model.elements[at];
         }
         return undefined;
     };

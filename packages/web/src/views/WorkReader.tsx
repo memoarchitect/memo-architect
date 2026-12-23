@@ -19,7 +19,7 @@ import { DecompositionTree, type DecompositionNode } from '../components/ui/Deco
 import { resolveElementImageUrl, useProjectAssets } from '../lib/explore-images';
 import { exploreRoots } from '../lib/hierarchy-explore';
 import { LEVEL_NAMES } from '../view-routes';
-import { functionParts, kindLabel, stepOpenings, systemWork, useCaseDiagram, workCatalog, workFacts, type Feature, type StepUse, type WorkCatalog, type WorkLevel } from '../lib/work-levels';
+import { functionParts, kindLabel, levelLabel, refinedSteps, stepOpenings, systemWork, useCaseDiagram, workCatalog, workFacts, type Feature, type StepUse, type WorkCatalog, type WorkLevel } from '../lib/work-levels';
 import { StepFacts, effortText, missingStepFacts, usedType } from '../components/StepFacts';
 import { attributeLabel, ontologyLabel } from '../lib/ontology-labels';
 import { stepLinks } from '../lib/operational-steps';
@@ -29,26 +29,26 @@ import './operational-pages.css';
 const LEVELS: Record<WorkLevel, { title: string; about: string; empty: string; edit: string }> = {
     clinical: {
         title: LEVEL_NAMES.clinical,
-        about: 'What the care team treats and how, whatever system they use.',
-        empty: 'This model has no clinical procedures yet.',
+        about: 'Clinical procedures with their workflows, scenarios and steps, independent of any system.',
+        empty: 'No clinical procedure or clinical use case is defined in this model.',
         edit: 'Clinical Procedures Explorer',
     },
     operational: {
         title: LEVEL_NAMES.operational,
-        about: 'The same work done with the system. The system is a black box here: one of the performers, next to the people.',
-        empty: 'This model has no operational use cases yet.',
+        about: 'Operational use cases with their workflows, scenarios and steps. The system is a performer, seen as a black box.',
+        empty: 'No operational use case is defined in this model.',
         edit: 'Operational Use Case Explorer',
     },
     functional: {
         title: LEVEL_NAMES.functional,
-        about: 'Inside the system. Each step the system performs needs a function, and each function is broken down into parts.',
-        empty: 'The system performs no operational step yet, so there is nothing to analyse. Give the system a step on the Operational page first.',
+        about: 'Functional flows with their scenarios and steps, and the system functions they perform.',
+        empty: 'No functional flow is defined in this model, and the system performs no operative step.',
         edit: 'Function Explorer',
     },
 };
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const plural = (label: string) => label.endsWith('s') ? label : `${label}s`;
+const plural = (label: string) => label.endsWith('s') ? label : /[^aeiou]y$/.test(label) ? `${label.slice(0, -1)}ies` : `${label}s`;
 const unique = (items: (MemoElement | undefined)[]) => [...new Map(items.flatMap(item => item ? [[item.id, item] as const] : [])).values()];
 const listed = (items: ReactNode[], last = 'and') => items.flatMap((item, i) => i === 0 ? [item] : [i === items.length - 1 ? ` ${last} ` : ', ', item]);
 const scenarioKind = (item: MemoElement) => attributeLabel(item.attributes.scenarioKind?.split('::').at(-1) || 'nominal');
@@ -56,8 +56,8 @@ const scenarioKind = (item: MemoElement) => attributeLabel(item.attributes.scena
 /** The sentence that opens a description. */
 const opening = (text?: string) => text?.split(/\n\s*\n/)[0].replace(/\s*\n\s*/g, ' ').trim().match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text?.trim();
 
-const BOUNDS = [['trigger', 'Starts when'], ['preCondition', 'Before it starts'], ['successOutcome', 'Done when'], ['expectedResult', 'Result'], ['postCondition', 'When it ends']] as const;
-const saysBounds = (element: MemoElement) => BOUNDS.some(([key]) => element.attributes[key]);
+const BOUNDS = ['trigger', 'preCondition', 'successOutcome', 'expectedResult', 'postCondition'] as const;
+const saysBounds = (element: MemoElement) => BOUNDS.some(key => element.attributes[key]);
 
 // ─── The parts every page is made of ─────────────────────────────────────────
 
@@ -69,8 +69,8 @@ function Prose({ text }: { text?: string }) {
 
 /** Where the work begins and ends, one section for each condition the element states. */
 function Bounds({ element }: { element: MemoElement }) {
-    return <>{BOUNDS.filter(([key]) => element.attributes[key]).map(([key, label]) => (
-        <PageSection key={key} title={label}><p className="wr-text">{element.attributes[key]}</p></PageSection>
+    return <>{BOUNDS.filter(key => element.attributes[key]).map(key => (
+        <PageSection key={key} title={attributeLabel(key)}><p className="wr-text">{element.attributes[key]}</p></PageSection>
     ))}</>;
 }
 
@@ -117,7 +117,7 @@ function WorkBook({ title, back, onBack, chapters, at, go, actions }: { title: s
                 <article key={index} className="book-page"><div className="book-sheet">
                     <header>
                         <div><small>{sheet.chapter.kind} · Chapter {String(sheet.c + 1).padStart(2, '0')}</small><h2>{sheet.chapter.element.name}</h2></div>
-                        <button type="button" onClick={() => select(sheet.address.scenario ?? sheet.chapter.element.id)}>Open in the model ↗</button>
+                        <button type="button" onClick={() => select(sheet.address.scenario ?? sheet.chapter.element.id)}>Open element</button>
                     </header>
                     <div className="book-heading"><h1><span>{sheet.c + 1}.{sheet.p + 1}</span> {sheet.title}</h1></div>
                     <div className="wr-page wr-sheet">{sheet.body()}</div>
@@ -224,25 +224,29 @@ function RelationList(props: Omit<Parameters<typeof RelationTables>[0], 'shown'>
 }
 
 const relationsPage = (model: MemoModelDTO, related: Related[], open: (item: MemoElement) => void, also?: ReactNode): Page => ({ id: 'relations', title: 'Relations', body: () => <>
-    <RelationList groups={relationGroups(model, related)} onOpen={id => open(model.elements[id])} empty="Nothing is related to this yet." />
+    <RelationList groups={relationGroups(model, related)} onOpen={id => open(model.elements[id])} empty="No relation is specified." />
     {also && <div className="wr-others">{also}</div>}
 </> });
 
-/** Opens a related thing on its page of this level, or of the level it belongs to; one without a page opens in the model. */
-function opener({ catalog, go, select, openLevel, model }: Pick<ViewProps, 'catalog' | 'go' | 'select' | 'openLevel' | 'model'>) {
+/** Where an element is read: its own page at its level, or for a step the scenario it is in. */
+function pageOf(model: MemoModelDTO, item: MemoElement): [WorkLevel, Address] | undefined {
+    for (const level of ['clinical', 'operational'] as const) {
+        const catalog = workCatalog(model, level);
+        if (catalog.subjects.subjects.includes(item)) return [level, { subject: item.id }];
+        if (catalog.useCases.includes(item)) return [level, { group: item.id }];
+        if (catalog.workflows.includes(item)) return [level, { workflow: item.id }];
+        const workflow = catalog.workflowOf(item.id);
+        const scenario = workflow && catalog.scenarios(workflow.id).find(found => found === item || catalog.path(found.id).steps.some(({ step }) => step === item));
+        if (scenario) return [level, { workflow: workflow.id, scenario: scenario.id }];
+    }
+    return systemWork(model).flows.includes(item) ? ['functional', { workflow: item.id }] : undefined;
+}
+
+/** Opens a related thing on its page; one without a page opens in the model. */
+function opener({ model, level, go, select, openLevel }: { model: MemoModelDTO; level: WorkLevel } & Pick<ViewProps, 'go' | 'select' | 'openLevel'>) {
     return (item: MemoElement) => {
-        const { subjects } = catalog;
-        const owner = (id?: string) => catalog.workflows.find(found => found.id === id);
-        if (subjects.subjects.includes(item)) go({ subject: item.id });
-        else if (catalog.useCases.includes(item)) go({ group: item.id });
-        else if (catalog.workflows.includes(item)) go({ workflow: item.id });
-        else if (owner(item.owner) && catalog.scenarios(item.owner!).includes(item)) go({ workflow: item.owner, scenario: item.id });
-        else {
-            const level = catalog.level === 'clinical' ? 'operational' : 'clinical', other = workCatalog(model, level);
-            if (other.workflows.includes(item)) openLevel(level, { workflow: item.id });
-            else if (other.useCases.includes(item)) openLevel(level, { group: item.id });
-            else select(item.id);
-        }
+        const [at, address] = pageOf(model, item) ?? [];
+        if (!at) select(item.id); else if (at === level) go(address!); else openLevel(at, { ...address });
     };
 }
 
@@ -289,7 +293,7 @@ export function WorkflowReader({ model, picture, level, actions }: ReaderProps &
     // Without a picture of its own, a subject has that of the use case it carries out. A wider use case may picture something else.
     const pictureOf = (item: MemoElement): string | undefined =>
         [item, ...subjects.workflowsOf(item).flatMap(found => catalog.uses(found.id))].map(picture).find(Boolean);
-    const shared: ViewProps = { model, catalog, go, select, openLevel, picture: pictureOf };
+    const shared: ViewProps = { model, level, catalog, go, select, openLevel, picture: pictureOf };
     // What the reader opened, then the workflows that say how it is done.
     const top = subject ?? group ?? workflow;
     if (!top) return <Home actions={actions}><LevelHome {...shared} /></Home>;
@@ -303,7 +307,7 @@ export function WorkflowReader({ model, picture, level, actions }: ReaderProps &
         at={{ ...from, workflow: workflow?.id, scenario: scenario?.id, tab: at.tab }} />;
 }
 
-interface ViewProps { model: MemoModelDTO; catalog: WorkCatalog; go: Go; select: (id: string) => void; openLevel: ReturnType<typeof useOpenLevel>; picture: ReaderProps['picture'] }
+interface ViewProps { model: MemoModelDTO; level: WorkLevel; catalog: WorkCatalog; go: Go; select: (id: string) => void; openLevel: ReturnType<typeof useOpenLevel>; picture: ReaderProps['picture'] }
 
 /** The first page of a level, as wide as the Home page. */
 function Home({ actions, children }: { actions?: ReactNode; children: ReactNode }) {
@@ -368,15 +372,15 @@ function LevelHome({ model, catalog, go, picture }: ViewProps) {
     return (
         <section className="wr-home" aria-label={LEVELS[level].title}>
             <LevelHeading level={level}><ViewSwitch views={views} value={mode} onChange={setMode} /></LevelHeading>
-            {mode !== 'diagram' && <div className="op-tools"><SearchField value={query} onChange={setQuery} placeholder={kind ? `Find a ${kind.toLowerCase()} or use case` : 'Find a use case'} /></div>}
-            {mode === 'diagram' ? trees.map(item => <UseCaseTree key={item.id} catalog={catalog} useCase={item} go={go} />) : <>
+            {mode !== 'diagram' && <div className="op-tools"><SearchField value={query} onChange={setQuery} placeholder={kind ? `Search ${plural(kind).toLowerCase()} and use cases` : 'Search use cases'} /></div>}
+            {mode === 'diagram' ? trees.map(item => <UseCaseTree key={item.id} model={model} catalog={catalog} useCase={item} go={go} />) : <>
             {filters.map(filter => { const ids = [...filter.values.keys()]; return (
                 <FilterSection key={filter.title} things={filter.title.toLowerCase()} chosen={ids.filter(id => chosen.has(id)).length} onShowAll={() => setChosen(new Set([...chosen].filter(id => !ids.includes(id))))}>
                     {[...filter.values.values()].sort((a, b) => a.item.name.localeCompare(b.item.name)).map(({ item, count: number }) => <FilterRow key={item.id} label={item.name} count={number} checked={chosen.has(item.id)} onToggle={() => toggle(item.id)} />)}
                 </FilterSection>
             ); })}
             {shown.map(row => <Row key={row.title} title={row.title} note={row.kept.length === row.entries.length ? String(row.entries.length) : `${row.kept.length} of ${row.entries.length}`}>
-                <TileList view={mode} label={row.title} per={4.25} glyph={GLYPHS.workflow} columns={[...(kind ? [kind] : []), 'Use case', ...(kind ? titles : ['Description']), 'Scenarios']} items={row.kept.map(({ element, useCase, address, meta }) => {
+                <TileList view={mode} label={row.title} per={4.25} glyph={GLYPHS.workflow} columns={[...(kind ? [kind] : []), levelLabel(model, level, 'useCase'), ...(kind ? titles : ['Description']), plural(levelLabel(model, level, 'scenario'))]} items={row.kept.map(({ element, useCase, address, meta }) => {
                     const isSubject = subjects.subjects.includes(element), workflows = isSubject ? subjects.workflowsOf(element) : useCase ? catalog.realizedBy(useCase.id) : [element];
                     const opens = (item: MemoElement, to: Address) => <TableLink onOpen={() => go(to)}>{item.name}</TableLink>;
                     return asTile({ element, meta, image: picture(element), under: under(element), onOpen: () => go(address) }, [
@@ -393,8 +397,8 @@ function LevelHome({ model, catalog, go, picture }: ViewProps) {
     );
 }
 
-function WorkflowList({ catalog, items, picture, open, go }: { go: Go; catalog: WorkCatalog; items: MemoElement[]; picture: ReaderProps['picture']; open: (item: MemoElement) => void }) {
-    return <Listing glyph={GLYPHS.workflow} columns={['Workflow', 'Scenarios', 'Use cases', 'Description']} empty="No workflow yet."
+function WorkflowList({ model, catalog, items, picture, open, go }: { model: MemoModelDTO; go: Go; catalog: WorkCatalog; items: MemoElement[]; picture: ReaderProps['picture']; open: (item: MemoElement) => void }) {
+    return <Listing glyph={GLYPHS.workflow} columns={[levelLabel(model, catalog.level, 'workflow'), plural(levelLabel(model, catalog.level, 'scenario')), plural(levelLabel(model, catalog.level, 'useCase')), 'Description']} empty="No workflow is specified."
         rows={items.map(item => {
             const scenarios = catalog.scenarios(item.id).length, reused = catalog.composes(item.id).length;
             return { element: item, image: picture(item), onOpen: () => open(item), under: underOf(catalog, go)(item), meta: [count(scenarios, 'scenario'), reused && `reused by ${reused}`].filter(Boolean).join(' · '),
@@ -407,13 +411,13 @@ function SubjectList({ model, catalog, items, picture, open, go }: Pick<ViewProp
     const { features, isWorkflowFeature, workflowsOf } = catalog.subjects;
     const own = (item: MemoElement) => features(item).filter(feature => !isWorkflowFeature(feature));
     const titles = [...new Set(items.flatMap(item => own(item).filter(feature => feature.values.length).map(feature => feature.title)))];
-    return <Listing glyph={GLYPHS.workflow} columns={[items[0] ? kindLabel(model, items[0].kind) : 'Name', ...titles]} empty="None yet."
+    return <Listing glyph={GLYPHS.workflow} columns={[items[0] ? kindLabel(model, items[0].kind) : 'Name', ...titles]} empty="None specified."
         rows={items.map(item => ({ element: item, image: picture(item), onOpen: () => open(item), under: underOf(catalog, go)(item), meta: own(item).find(feature => feature.values.length)?.values.map(value => value.name).join(', ') ?? count(workflowsOf(item).length, 'workflow'),
             cells: titles.map(title => own(item).find(feature => feature.title === title)?.values.map(value => value.name).join(', ')) }))} />;
 }
 
 /** The use cases below one, as a system's Breakdown shows its parts. Each opens its page. What they can include is no kind of them, so it stands apart. */
-function UseCaseTree({ catalog, useCase, go }: { catalog: WorkCatalog; useCase: MemoElement; go: Go }) {
+function UseCaseTree({ model, catalog, useCase, go }: { model: MemoModelDTO; catalog: WorkCatalog; useCase: MemoElement; go: Go }) {
     const { members } = catalog;
     const node = (item: MemoElement): DecompositionNode => {
         const below = members(item.id);
@@ -424,12 +428,12 @@ function UseCaseTree({ catalog, useCase, go }: { catalog: WorkCatalog; useCase: 
     const open = (id: string) => go({ group: id });
     return <div className="wr-tree">
         <DecompositionTree rootLabel={useCase.name} rootId={useCase.id} branches={shown.map(node)} onSelect={open} />
-        {!!optional.length && <p className="wr-optional"><span>Optional</span>{optional.map(item => <button type="button" key={item.id} className="dt-parent" onClick={() => open(item.id)}>{item.name}</button>)}</p>}
+        {!!optional.length && <p className="wr-optional"><span>{ontologyLabel(model.registries, 'includesStep')}</span>{optional.map(item => <button type="button" key={item.id} className="dt-parent" onClick={() => open(item.id)}>{item.name}</button>)}</p>}
     </div>;
 }
 
 const diagramPage = ({ model, catalog, go }: ViewProps, element: MemoElement): Page | undefined => {
-    if (catalog.members(element.id).length) return { id: 'diagram', title: 'Use case tree', body: () => <UseCaseTree catalog={catalog} useCase={element} go={go} /> };
+    if (catalog.members(element.id).length) return { id: 'diagram', title: 'Use case tree', body: () => <UseCaseTree model={model} catalog={catalog} useCase={element} go={go} /> };
     const diagram = useCaseDiagram(model, element.id);
     return diagram && { id: 'diagram', title: 'Use case diagram', body: () => <>
         <Prose text={diagram.description} />
@@ -439,9 +443,9 @@ const diagramPage = ({ model, catalog, go }: ViewProps, element: MemoElement): P
 
 /** A use case, and the use cases it is a kind of, those that are a kind of it and those it can include. */
 const useCaseRelations = (catalog: WorkCatalog, useCase: MemoElement): Related[] => [
-    { items: catalog.generalOf(useCase.id), relation: 'A kind of', direction: 'outgoing' },
-    { items: catalog.kindsOf(useCase.id), relation: 'A kind of', direction: 'incoming' },
-    { items: catalog.includes(useCase.id), relation: 'Can include', direction: 'outgoing' },
+    { items: catalog.generalOf(useCase.id), relation: 'specialization', direction: 'outgoing' },
+    { items: catalog.kindsOf(useCase.id), relation: 'specialization', direction: 'incoming' },
+    { items: catalog.includes(useCase.id), relation: 'includesStep', direction: 'outgoing' },
 ];
 
 function useCaseChapter(shared: ViewProps, group: MemoElement): Chapter {
@@ -457,12 +461,12 @@ function useCaseChapter(shared: ViewProps, group: MemoElement): Chapter {
         { id: 'overview', title: 'Overview', body: () => <>
             <About element={group} image={pictureFor(shared, group)}>{workflows.length > 0 && <WorkNumbers {...shared} facts={workFacts(model, catalog, workflows)} workflows={workflows} address={{ group: group.id }} />}</About>
             <Bounds element={group} />
-            {!workflows.length && <p className="wr-muted">No workflow carries out this use case yet.</p>}
+            {!workflows.length && <p className="wr-muted">No workflow realizes this use case.</p>}
         </> },
         diagramPage(shared, group),
         ...[...new Set(subjects.map(item => item.kind))].map((kind): Page => ({ id: kind, title: plural(kindLabel(model, kind)),
             body: () => <SubjectList {...{ model, catalog, picture, go }} items={subjects.filter(item => item.kind === kind)} open={item => go({ subject: item.id })} /> })),
-        loose.length > 0 && { id: 'workflows', title: 'Workflows', body: () => <WorkflowList {...{ catalog, picture, go }} items={loose} open={item => go({ workflow: item.id })} /> },
+        loose.length > 0 && { id: 'workflows', title: 'Workflows', body: () => <WorkflowList {...{ model, catalog, picture, go }} items={loose} open={item => go({ workflow: item.id })} /> },
         capabilities.length > 0 && { id: 'capabilities', title: 'Capabilities', body: () => (
             <Listing glyph={GLYPHS.capability} columns={['Capability', 'Description']} empty="" rows={capabilities.map(item => ({ element: item, image: picture(item), meta: item.doc, cells: [item.doc], onOpen: () => select(item.id) }))} />
         ) },
@@ -479,7 +483,7 @@ function totalTime(model: MemoModelDTO, times: readonly (string | undefined)[]):
     const parts = stated.map(time => /^([\d.]+) (\S+)$/.exec(time));
     const unit = parts[0]?.[2];
     const value = parts.every(part => part && part[2] === unit) ? `${parts.reduce((total, part) => total + Number(part![1]), 0)} ${unit}` : listed(stated).join('');
-    return { value, note: stated.length === times.length ? 'All steps together' : `For the ${stated.length} of ${count(times.length, 'step')} that say so` };
+    return { value, note: stated.length === times.length ? attributeLabel('expectedDuration') : `${attributeLabel('expectedDuration')}, ${stated.length} of ${count(times.length, 'step')}` };
 }
 
 /** The most demanding step, by the order the ontology gives the values, and how many steps say. */
@@ -496,16 +500,18 @@ function WorkNumbers({ model, catalog, go, facts, workflows, address }: Pick<Vie
     const scenarios = workflows.reduce((sum, item) => sum + catalog.scenarios(item.id).length, 0);
     const first = facts.scenario && workflows.find(item => catalog.scenarios(item.id).includes(facts.scenario!));
     const within = (item: MemoElement): Address => ({ ...address, workflow: item.id });
+    const named = (what: 'step' | 'scenario', n: number) => { const label = levelLabel(model, catalog.level, what); return n === 1 ? label : plural(label); };
     const used = (label: string, items: StepUse[]): PageStat[] => items.length ? [{ label: items.length === 1 ? { People: 'Person', Systems: 'System', Instruments: 'Instrument' }[label]! : label, value: items.length, onOpen: () => go({ ...address, tab: 'relations', show: label }) }] : [];
-    const missing = [!facts.people.length && 'people', !facts.systems.length && (catalog.level === 'clinical' ? 'operational workflow' : 'systems'), !facts.instruments.length && 'instruments', !time && 'time', !difficulty && 'difficulty'].filter(Boolean);
+    // A clinical step names no system, and needs no operative workflow: neither is missing.
+    const missing = [!facts.people.length && 'people', !facts.systems.length && catalog.level !== 'clinical' && 'systems', !facts.instruments.length && 'instruments', ...(['expectedDuration', 'expectedDifficulty'] as const).map((key, i) => ![time, difficulty][i] && attributeLabel(key).toLowerCase())].filter(Boolean);
     return <>
         <PageStats stats={[
             ...used('People', facts.people), ...used('Systems', facts.systems), ...used('Instruments', facts.instruments),
-            ...(steps ? [{ label: steps === 1 ? 'Step' : 'Steps', value: steps, onOpen: first && (() => go({ ...within(first), scenario: facts.scenario!.id })) }] : []),
-            ...(scenarios ? [{ label: scenarios === 1 ? 'Scenario' : 'Scenarios', value: scenarios, onOpen: workflows.length === 1 && address.workflow !== workflows[0].id ? () => go(within(workflows[0])) : undefined }] : []),
-            ...(time ? [{ label: time.note, value: time.value }] : []), ...(difficulty ? [{ label: 'Hardest step', value: difficulty.value }] : []),
+            ...(steps ? [{ label: named('step', steps), value: steps, onOpen: first && (() => go({ ...within(first), scenario: facts.scenario!.id })) }] : []),
+            ...(scenarios ? [{ label: named('scenario', scenarios), value: scenarios, onOpen: workflows.length === 1 && address.workflow !== workflows[0].id ? () => go(within(workflows[0])) : undefined }] : []),
+            ...(time ? [{ label: time.note, value: time.value }] : []), ...(difficulty ? [{ label: `${attributeLabel('expectedDifficulty')}, highest`, value: difficulty.value }] : []),
         ]} />
-        {!!missing.length && <p className="wr-muted wr-missing">Not recorded yet: {listed(missing).join('')}.</p>}
+        {!!missing.length && <p className="wr-muted wr-missing">Not specified: {listed(missing).join('')}.</p>}
     </>;
 }
 
@@ -544,7 +550,7 @@ function FeatureSection({ model, feature, select }: { model: MemoModelDTO; featu
     const plain = feature.values.every(item => !item.doc && !said(item).length && !leads(item).length);
     return (
         <PageSection title={feature.title}><div className="wr-text">
-            {!feature.values.length ? <p className="wr-muted">Not recorded</p>
+            {!feature.values.length ? <p className="wr-muted">Not specified</p>
                 : plain ? <p>{listed(feature.values.map(button))}</p>
                     : feature.values.map(item => <Fragment key={item.id}>
                         <p>{button(item)}</p>
@@ -560,37 +566,46 @@ function FeatureSection({ model, feature, select }: { model: MemoModelDTO; featu
  * `opensBook`: no chapter before it gives the numbers. */
 function workflowChapter(shared: ViewProps, workflow: MemoElement, from: Address, opensBook: boolean): Chapter {
     const { model, catalog, go, openLevel, picture } = shared;
+    const open = opener(shared);
     const clinical = catalog.level === 'clinical';
     const scenarios = catalog.scenarios(workflow.id);
     const address = { ...from, workflow: workflow.id };
     const cover = (scenario: MemoElement) => [scenario, ...catalog.path(scenario.id).steps.map(item => item.step)].map(picture).find(Boolean) ?? picture(workflow);
     const facts = workFacts(model, catalog, [workflow]);
+    const other = workCatalog(model, clinical ? 'operational' : 'clinical');
+    /** The clinical steps this workflow, or one of its steps, refines. */
+    const refined = clinical ? [] : refinedSteps(other, catalog, workflow.id);
     const related = (): Related[] => {
-        // The link is on a step; what a reader wants to open is the workflow that holds it.
-        const other = workCatalog(model, clinical ? 'operational' : 'clinical');
         const own = ownRelations(model, workflow.id);
         const by = new Map<MemoElement, MemoElement[]>();
-        const add = (item: MemoElement | undefined, step: MemoElement) => { if (item && !own.some(link => link.items[0] === item)) by.set(item, unique([...by.get(item) ?? [], step])); };
-        const openings = clinical ? stepOpenings(model, catalog, other) : undefined;
-        for (const { step } of scenarios.flatMap(item => catalog.path(item.id).steps)) {
-            if (openings) for (const { workflow: item } of openings(step.id, workflow.id)) add(item, step);
-            else if (!catalog.realizes(workflow.id).length) for (const item of catalog.realizes(step.id)) add(other.workflowOf(item.id), step);
+        if (clinical) {
+            const openings = stepOpenings(model, catalog, other);
+            for (const { step } of scenarios.flatMap(item => catalog.path(item.id).steps)) for (const { workflow: item } of openings(step.id, workflow.id)) by.set(item, unique([...by.get(item) ?? [], step]));
         }
         return [...stepRelations(facts), ...own,
-            { items: [...by.keys()], relation: 'realizes', direction: clinical ? 'incoming' : 'outgoing', steps: id => by.get(model.elements[id])?.map(step => step.name).join(', ') },
-            { items: catalog.composedFrom(workflow.id), relation: 'Reuses steps of', direction: 'outgoing' },
-            { items: catalog.composes(workflow.id), relation: 'Reuses steps of', direction: 'incoming' }];
+            { items: [...by.keys()], relation: 'realizes', direction: 'incoming', steps: id => by.get(model.elements[id])?.map(step => step.name).join(', ') },
+            { items: refined.map(item => item.step).filter(item => !own.some(link => link.items[0] === item)), relation: 'realizes', direction: 'outgoing' },
+            { items: catalog.composedFrom(workflow.id), relation: 'performs', direction: 'outgoing' },
+            { items: catalog.composes(workflow.id), relation: 'performs', direction: 'incoming' }];
+    };
+    const openRelated = (item: MemoElement) => {
+        const place = refined.find(found => found.step === item)?.places[0];
+        if (place) openLevel('clinical', { workflow: place.workflow.id, scenario: place.scenario.id }); else open(item);
     };
     return { kind: kindLabel(model, workflow.kind), element: workflow, address, pages: [
         { id: 'workflow', title: 'Overview', body: () => <>
             <About element={workflow}>{opensBook && <WorkNumbers {...shared} facts={facts} workflows={[workflow]} address={address} />}</About>
-            <Listing heading="Scenarios" glyph={GLYPHS.scenario} columns={['Scenario', 'Kind', 'Steps']} empty="No scenario describes this workflow yet." rows={scenarios.map(item => {
+            <Listing heading={plural(levelLabel(model, catalog.level, 'scenario'))} glyph={GLYPHS.scenario} columns={[levelLabel(model, catalog.level, 'scenario'), attributeLabel('scenarioKind'), plural(levelLabel(model, catalog.level, 'step'))]} empty="No scenario is specified." rows={scenarios.map(item => {
                 const { steps } = catalog.path(item.id);
                 return { element: item, image: cover(item), meta: `${scenarioKind(item)} · ${count(steps.length, 'step')}`, cells: [scenarioKind(item), steps.length], onOpen: () => go({ ...address, scenario: item.id }) };
             })} />
-            {saysBounds(workflow) ? <Bounds element={workflow} /> : <PageSection title="Starts and ends when"><p className="wr-muted">Not recorded</p></PageSection>}
+            {saysBounds(workflow) ? <Bounds element={workflow} /> : <PageSection title={`${attributeLabel('preCondition')} and ${attributeLabel('postCondition').toLowerCase()}`}><p className="wr-muted">Not specified</p></PageSection>}
+            {refined.length > 0 && <PageSection title={refined.length === 1 ? kindLabel(model, 'ClinicalStep') : plural(kindLabel(model, 'ClinicalStep'))}>
+                <Table columns={[kindLabel(model, 'ClinicalStep'), kindLabel(model, 'ClinicalWorkflow'), kindLabel(model, 'ClinicalScenario')]} rows={refined.flatMap(({ step, places }) => places.map((place, i) => ({ id: `${step.id}:${i}`, cells: [i ? '' : step.name, place.workflow.name,
+                    <button type="button" className="wr-link" onClick={() => openLevel('clinical', { workflow: place.workflow.id, scenario: place.scenario.id })}>{place.scenario.name}</button>] })))} />
+            </PageSection>}
         </>, under: scenarios.map(item => ({ id: item.id, title: item.name, address: { ...address, scenario: item.id }, body: () => <ScenarioView {...shared} workflow={workflow} scenario={item} address={address} /> })) },
-        relationsPage(model, related(), opener(shared), !clinical && catalog.uses(workflow.id).map(item => <button type="button" key={item.id} className="wr-case" onClick={() => openLevel('functional', { group: item.id })}>Functional analysis: {item.name} →</button>)),
+        relationsPage(model, related(), openRelated, !clinical && catalog.uses(workflow.id).map(item => <button type="button" key={item.id} className="wr-case" onClick={() => openLevel('functional', { group: item.id })}>Functional analysis: {item.name}</button>)),
         propertiesPage(workflow),
     ] };
 }
@@ -603,8 +618,8 @@ const hiddenFor = (catalog: WorkCatalog, workflowId: string) => {
 
 type PathStep = ReturnType<WorkCatalog['path']>['steps'][number];
 
-/** `not endpointMet` as "unless endpoint met". */
-const conditionText = (when: string) => { const [, not, name] = /^(not\s+)?(.*)$/.exec(when.trim())!; return `${not ? 'Unless' : 'If'} ${/^\w+$/.test(name) ? attributeLabel(name).toLowerCase() : name}`; };
+/** `not endpointMet` as "If not endpoint met". */
+const conditionText = (when: string) => { const [, not, name] = /^(not\s+)?(.*)$/.exec(when.trim())!; return `If ${not ? 'not ' : ''}${/^\w+$/.test(name) ? attributeLabel(name).toLowerCase() : name}`; };
 
 /** What a step is made of and where it can lead back to: the parts and alternatives a scenario picked, or all it offers when nothing is picked. */
 function stepNotes(item: PathStep, links: ReturnType<typeof stepLinks>, own: boolean): string[] {
@@ -615,9 +630,9 @@ function stepNotes(item: PathStep, links: ReturnType<typeof stepLinks>, own: boo
         ...(included.length ? [`Includes ${names(included)}`] : []),
         ...varied.map(child => {
             const picked = links.alternatives(child.id).filter(option => item.chosen.includes(option));
-            return own ? `${child.name}, one of: ${names(links.alternatives(child.id), 'or')}` : picked.length ? `${child.name}: ${names(picked)}` : `${child.name} not chosen yet`;
+            return own ? `${child.name}, one of: ${names(links.alternatives(child.id), 'or')}` : picked.length ? `${child.name}: ${names(picked)}` : `${child.name}: not specified`;
         }),
-        ...item.back.map(({ to, when }) => `${when ? `${conditionText(when)}, go back to` : 'Goes back to'} “${links.title(to)}”`),
+        ...item.back.map(({ to, when }) => `${when ? `${conditionText(when)}, returns to` : 'Returns to'} “${links.title(to)}”`),
     ];
 }
 
@@ -630,52 +645,44 @@ function ScenarioView({ model, catalog, workflow, scenario, address, go, select,
     const hides = hiddenFor(catalog, workflow.id);
     const isOwn = (step: MemoElement) => step.id.startsWith(workflow.id + '::');
     const clinical = catalog.level === 'clinical';
-    /** What each step opens into at the other level: the operational steps that do a clinical one with the system, or the clinical steps an operational one does. */
-    const linked = useMemo(() => {
-        const other = workCatalog(model, clinical ? 'operational' : 'clinical');
-        const openings = clinical ? stepOpenings(model, catalog, other) : undefined;
-        return path.steps.map(({ step }) => ({ step, to: openings ? openings(step.id, workflow.id).map(item => ({ workflow: item.workflow, scenario: item.scenario as MemoElement | undefined, steps: item.steps }))
-            : unique(catalog.realizes(step.id).map(item => other.workflowOf(item.id))).map(found => ({ workflow: found, scenario: undefined, steps: catalog.realizes(step.id).filter(item => other.workflowOf(item.id) === found) })) }));
+    /** What some steps lead to at the next level: an operative workflow, or the functions and flows the system performs. */
+    const next = useMemo(() => {
+        const openings = clinical ? stepOpenings(model, catalog, workCatalog(model, 'operational')) : undefined, work = clinical ? undefined : systemWork(model);
+        return path.steps.map(({ step }) => ({ step, workflows: openings?.(step.id, workflow.id) ?? [], functions: work ? links.functions(step.id) : [], flows: work?.called(step.id) ?? [] }))
+            .filter(item => item.workflows.length + item.functions.length + item.flows.length);
     }, [model, catalog, scenario.id]); // eslint-disable-line react-hooks/exhaustive-deps
-    type Place = { workflow: MemoElement; scenario?: MemoElement };
-    const places: Place[] = linked.flatMap(item => item.to).filter((item, i, all) => all.findIndex(other => other.workflow === item.workflow && other.scenario === item.scenario) === i);
-    const openPlace = (item: Place) => openLevel(clinical ? 'operational' : 'clinical', { workflow: item.workflow.id, scenario: item.scenario?.id });
-    const placeLink = (item: Place) => <button type="button" className="wr-link" onClick={() => openPlace(item)}>{item.workflow.name}{item.scenario && ` · ${item.scenario.name}`}</button>;
-    const openings = useMemo(() => new Map(linked.flatMap(({ step, to: [first] }) => first ? [[step.id, () => openPlace(first)] as const] : [])), [linked]); // eslint-disable-line react-hooks/exhaustive-deps
+    const openings = useMemo(() => new Map(next.flatMap(({ step, workflows: [first], flows: [flow] }) => first ? [[step.id, () => openLevel('operational', { workflow: first.workflow.id, scenario: first.scenario.id })] as const]
+        : flow ? [[step.id, () => openLevel('functional', { workflow: flow.id })] as const] : [])), [next]); // eslint-disable-line react-hooks/exhaustive-deps
+    const button = (item: MemoElement, open: () => void) => <button type="button" key={item.id} className="wr-link" onClick={open}>{item.name}</button>;
     return (
         <>
-            <p className="wr-muted">{scenarioKind(scenario)} scenario</p>
+            <p className="wr-muted">{levelLabel(model, catalog.level, 'scenario')} · {scenarioKind(scenario)}</p>
             {scenario.doc && scenario.attributes.pathSummary && <Prose text={scenario.doc} />}
             <Bounds element={scenario} />
             {others.length > 0 && <div className="wr-others"><span>Other scenarios</span>{others.map(item => <button type="button" key={item.id} className="wr-case" onClick={() => go({ ...address, scenario: item.id })}>{item.name}</button>)}</div>}
-            {!path.steps.length ? <p className="wr-muted">No steps yet.</p> : <FlowExplorer model={model} flowId={scenario.id} diagramType="ofd" title={scenario.name}
+            {!path.steps.length ? <p className="wr-muted">No step is specified.</p> : <FlowExplorer model={model} flowId={scenario.id} diagramType="ofd" title={scenario.name}
                 summary={scenario.attributes.pathSummary || scenario.doc}
                 steps={path.steps.map(item => ({ element: item.step, actors: item.actors, children: isOwn(item.step) ? item.children : item.children.filter(child => item.chosen.includes(child)), image: picture(item.step),
                     facts: <><StepFacts model={model} stepId={item.step.id} links={links} hides={hides} />{stepNotes(item, links, isOwn(item.step)).map(note => <small key={note}>{note}</small>)}</> }))}
                 controls={path.controls} ordered={path.ordered} branching={path.branching} diagrams={path.diagrams}
-                traceabilityNote={catalog.level === 'clinical' ? 'A clinical step says who performs it and what it uses, whatever system they have.' : 'A step is performed by people or by the system, which is a black box here.'}
+                traceabilityNote={catalog.level === 'clinical' ? 'A clinical step is performed by people and uses instruments. It names no system.' : 'An operative step is performed by people or by the system.'}
                 openings={openings} onSelectElement={select} />}
             {missing && <p className="wr-note">{missing}</p>}
-            {path.steps.length > 0 && <PageSection title={clinical ? 'Done with the system' : 'Clinical steps it does'}>
-                {places.length === 1 && <p className="wr-text">{placeLink(places[0])}</p>}
-                <Table columns={['Step', ...(places.length > 1 ? [clinical ? 'Operational workflow' : 'Clinical workflow'] : []), clinical ? 'Operational steps' : 'Clinical steps']} rows={linked.flatMap(({ step, to }) => to.length ? to.map((item, i) => ({ id: `${step.id}:${i}`, cells: [
-                    i ? '' : links.title(step), ...(places.length > 1 ? [placeLink(item)] : []),
-                    listed(item.steps.map(found => <button type="button" key={found.id} className="wr-link" onClick={() => select(found.id)}>{links.title(found)}</button>)),
-                ] })) : [{ id: step.id, cells: [links.title(step), ...(places.length > 1 ? [''] : []), <span className="wr-muted">{clinical ? 'No operational step yet' : 'No clinical step named'}</span>] }])} />
+            {next.length > 0 && clinical && <PageSection title={plural(kindLabel(model, 'OperationalWorkflow'))}>
+                <Table columns={[kindLabel(model, 'ClinicalStep'), kindLabel(model, 'OperationalWorkflow'), kindLabel(model, 'OperativeScenario')]} rows={next.flatMap(({ step, workflows }) => workflows.map((item, i) => ({ id: `${step.id}:${i}`, cells: [
+                    i ? '' : links.title(step), button(item.workflow, () => openLevel('operational', { workflow: item.workflow.id })), button(item.scenario, () => openLevel('operational', { workflow: item.workflow.id, scenario: item.scenario.id })),
+                ] })))} />
+            </PageSection>}
+            {next.length > 0 && !clinical && <PageSection title={plural(kindLabel(model, 'SystemFunction'))}>
+                <Table columns={[kindLabel(model, 'OperativeAction'), kindLabel(model, 'FunctionalFlow'), kindLabel(model, 'SystemFunction')]} rows={next.map(({ step, functions, flows }) => ({ id: step.id, cells: [
+                    links.title(step), listed(flows.map(item => button(item, () => openLevel('functional', { workflow: item.id })))), listed(functions.map(item => button(item, () => select(item.id)))),
+                ] }))} />
             </PageSection>}
         </>
     );
 }
 
-function Duties({ steps, select }: { steps: { step: MemoElement; title: string; systems?: MemoElement[]; actors?: MemoElement[]; functions: MemoElement[]; flows: MemoElement[] }[]; select: (id: string) => void }) {
-    const button = (item: MemoElement, title = item.name) => <button type="button" key={item.id} className="wr-link" onClick={() => select(item.id)}>{title}</button>;
-    return <Table columns={['Step', 'Performed by', 'Function']} rows={steps.map(({ step, title, systems, actors = [], functions, flows }) => ({ id: step.id, cells: [
-        button(step, title), (systems ?? actors).map(item => item.name).join(', '),
-        functions.length + flows.length ? listed((functions.length ? functions : flows).map(item => button(item))) : <span className="wr-muted">No function yet</span>,
-    ] }))} />;
-}
-
-// ─── Functional: the steps the system performs, their functions, the parts ───
+// ─── Functional: the flows the system performs, their scenarios, the functions ───
 
 export function FunctionReader({ model, picture, actions }: ReaderProps) {
     const links = useMemo(() => stepLinks(model), [model]);
@@ -683,62 +690,96 @@ export function FunctionReader({ model, picture, actions }: ReaderProps) {
     const tree = useMemo(() => functionParts(model), [model]);
     const openLevel = useOpenLevel();
     const { go, select, ...at } = useReaderNav();
-    const book = { back: LEVELS.functional.title, onBack: () => go({}), go, actions };
+    const open = opener({ model, level: 'functional', go, select, openLevel });
     const chapter = work.useCases.find(item => item.useCase.id === at.group);
-    const flow = work.flows.find(item => item.id === at.scenario);
+    const flow = work.flows.find(item => item.id === at.workflow);
     const [view, setView] = useTileView('functional');
-    const flowRows = (flows: MemoElement[], group?: string): Entry[] => flows.map(item => {
-        const { steps } = work.path(item.id);
-        return { element: item, image: picture(item), meta: count(steps.length, 'step'), cells: [steps.length, opening(item.doc)], onOpen: () => go({ group, scenario: item.id }) };
-    });
-    const FLOW_COLUMNS = ['Functional flow', 'Steps', 'Description'];
+    const label = (kind: string) => kindLabel(model, kind);
+    const steps = (flow: MemoElement) => work.path(flow.id).steps.length;
+    const button = (item: MemoElement, title = item.name) => <button type="button" key={item.id} className="wr-link" onClick={() => open(item)}>{title}</button>;
+    const flowRows = (flows: MemoElement[], group?: string): Entry[] => flows.map(item => ({
+        element: item, image: picture(item), meta: count(steps(item), 'step'), cells: [work.scenarios(item.id).length, steps(item), opening(item.doc)], onOpen: () => go({ group, workflow: item.id }),
+        under: () => work.scenarios(item.id).map(found => ({ id: found.id, title: found.name, element: found, onOpen: () => go({ group, workflow: item.id, scenario: found.id }) })),
+    }));
+    const FLOW_COLUMNS = [label('FunctionalFlow'), plural(label('FunctionalScenario')), plural(label('FunctionalStep')), 'Description'];
     const functionRow = (fn: MemoElement): TreeItem => ({ id: fn.id, title: fn.name, element: fn, onOpen: () => select(fn.id), under: () => tree.parts(fn.id).map(functionRow) });
-    const flowBody = (item: MemoElement) => () => {
-        const path = work.path(item.id);
-        return <FlowExplorer model={model} flowId={item.id} diagramType="ffd" title={item.name} summary={item.doc}
-            steps={path.steps.map(step => ({ element: step.step, actors: step.actors, children: step.children, image: picture(step.step), facts: <StepFacts model={model} stepId={step.step.id} links={links} /> }))}
-            ordered={path.ordered} branching={path.branching} diagrams={path.diagrams}
-            traceabilityNote="Each step performs a function and is allocated to a part of the system."
-            onSelectElement={select} />;
+    /** The steps of a functional scenario, or of a flow that has none, and the function each performs. */
+    const stepsBody = (item: MemoElement) => {
+        const path = work.path(item.id), functions = path.steps.filter(step => step.functions.length);
+        return !path.steps.length ? <p className="wr-muted">No step is specified.</p> : <>
+            <FlowExplorer model={model} flowId={item.id} diagramType="ffd" title={item.name} summary={item.attributes.pathSummary}
+                steps={path.steps.map(step => ({ element: step.step, actors: step.actors, children: step.children, image: picture(step.step), facts: <StepFacts model={model} stepId={step.step.id} links={links} /> }))}
+                ordered={path.ordered} branching={path.branching} diagrams={path.diagrams}
+                traceabilityNote="A functional step performs a system function and is allocated to an element of the system."
+                onSelectElement={select} />
+            {functions.length > 0 && <PageSection title={plural(label('SystemFunction'))}>
+                <Table columns={[label('FunctionalStep'), label('SystemFunction')]} rows={functions.map(({ step, title, functions }) => ({ id: step.id, cells: [title, listed(functions.map(found => button(found)))] }))} />
+            </PageSection>}
+        </>;
     };
+    const flowChapter = (item: MemoElement, group?: string): Chapter => {
+        const scenarios = work.scenarios(item.id), callers = work.callers(item.id), address = { group, workflow: item.id };
+        const parts = new Map<MemoElement, string[]>();
+        for (const { title, actors } of work.path(item.id).steps) for (const part of actors) parts.set(part, [...parts.get(part) ?? [], title]);
+        return { kind: label('FunctionalFlow'), element: item, address, pages: [
+            { id: 'overview', title: 'Overview', body: () => <>
+                <About element={item} image={pictureFor({ catalog: workCatalog(model, 'operational'), picture }, item)} />
+                {scenarios.length > 0 ? <Listing heading={plural(label('FunctionalScenario'))} glyph={GLYPHS.scenario} columns={[label('FunctionalScenario'), attributeLabel('scenarioKind'), plural(label('FunctionalStep'))]} empty="" rows={scenarios.map(found => {
+                    const number = work.path(found.id).steps.length;
+                    return { element: found, meta: `${scenarioKind(found)} · ${count(number, 'step')}`, cells: [scenarioKind(found), number], onOpen: () => go({ ...address, scenario: found.id }) };
+                })} /> : stepsBody(item)}
+                <Bounds element={item} />
+                {callers.length > 0 && <PageSection title={callers.length === 1 ? label('OperativeAction') : plural(label('OperativeAction'))}><p className="wr-text">{listed(callers.map(step => button(step, links.title(step))))}</p></PageSection>}
+            </>, under: scenarios.map(found => ({ id: found.id, title: found.name, address: { ...address, scenario: found.id }, body: () => <>
+                <p className="wr-muted">{label('FunctionalScenario')} · {scenarioKind(found)}</p>
+                <Prose text={found.doc} />
+                <Bounds element={found} />
+                {stepsBody(found)}
+            </> })) },
+            relationsPage(model, [{ items: callers, relation: 'performs', direction: 'incoming' }, { items: [...parts.keys()], relation: 'allocatedTo', direction: 'outgoing', steps: id => parts.get(model.elements[id])?.join(', ') },
+                ...ownRelations(model, item.id)], open),
+            propertiesPage(item),
+        ] };
+    };
+    const book = { back: LEVELS.functional.title, onBack: () => go({}), go, actions };
+    const place = { workflow: flow?.id, scenario: at.scenario, tab: at.tab };
 
-    if (flow && !chapter) return <WorkBook key={flow.id} {...book} title={flow.name} at={{ scenario: flow.id, tab: at.tab }}
-        chapters={[{ kind: 'Functional flow', element: flow, address: { scenario: flow.id }, pages: [{ id: 'flow', title: 'Flow', body: flowBody(flow) }, propertiesPage(flow)] }]} />;
+    if (flow && !chapter) return <WorkBook key={flow.id} {...book} title={flow.name} at={place} chapters={[flowChapter(flow)]} />;
     if (chapter) {
         const { useCase, steps, systems, functions, flows } = chapter;
         const branch = (fn: MemoElement, seen: ReadonlySet<string> = new Set()): DecompositionNode => ({
             id: fn.id, label: fn.name,
             children: seen.has(fn.id) ? [] : tree.parts(fn.id).map(part => branch(part, new Set([...seen, fn.id]))),
         });
-        const missing = steps.filter(item => !item.functions.length && !item.flows.length).length;
         // A function that is already a part of another one listed is drawn there.
         const inside = (fn: MemoElement) => { const seen = new Set<string>(); for (let up = tree.parent(fn.id); up && !seen.has(up.id); up = tree.parent(up.id)) { if (functions.some(item => item.id === up!.id)) return true; seen.add(up.id); } return false; };
         return (
-            <WorkBook key={useCase.id} {...book} title={useCase.name} at={{ group: useCase.id, scenario: flow?.id, tab: at.tab }} chapters={[{ kind: 'Functional analysis', element: useCase, address: { group: useCase.id }, pages: [
+            <WorkBook key={useCase.id} {...book} title={useCase.name} at={{ group: useCase.id, ...place }} chapters={[{ kind: 'Functional analysis', element: useCase, address: { group: useCase.id }, pages: [
                 { id: 'overview', title: 'Overview', body: () => <>
                     <About element={useCase} image={pictureFor({ catalog: workCatalog(model, 'operational'), picture }, useCase)} />
-                    {missing > 0 && <p className="wr-muted">{count(missing, 'step')} {missing === 1 ? 'has' : 'have'} no function yet.</p>}
-                    <button type="button" className="wr-case" onClick={() => openLevel('operational', { group: useCase.id })}>Operational use case: {useCase.name} →</button>
+                    <button type="button" className="wr-case" onClick={() => openLevel('operational', { group: useCase.id })}>{label('OperationalUseCase')}: {useCase.name}</button>
                 </> },
-                { id: 'steps', title: 'Steps the system performs', body: () => steps.length ? <Duties steps={steps} select={select} /> : <p className="wr-muted">The system performs no step of this use case yet.</p> },
-                functions.length > 0 && { id: 'functions', title: 'Functions', body: () => <DecompositionTree rootLabel={systems.map(item => item.name).join(', ') || 'The system'} onSelect={select} branches={functions.filter(fn => !inside(fn)).map(fn => branch(fn))} /> },
-                flows.length > 0 && { id: 'flows', title: 'Functional flows', body: () => <Listing glyph={GLYPHS.workflow} columns={FLOW_COLUMNS} empty="" rows={flowRows(flows, useCase.id)} />, under: flows.map(item => ({ id: item.id, title: item.name, address: { group: useCase.id, scenario: item.id }, body: flowBody(item) })) },
+                { id: 'steps', title: `${plural(label('OperativeAction'))} performed by the system`, body: () => steps.length ? <Table columns={[label('OperativeAction'), 'Performed by', label('FunctionalFlow'), label('SystemFunction')]} rows={steps.map(({ step, title, systems, functions, flows }) => ({ id: step.id, cells: [
+                    button(step, title), systems.map(item => item.name).join(', '), listed(flows.map(item => button(item))), listed(functions.map(item => button(item)))] }))} />
+                    : <p className="wr-muted">The system performs no step of this use case.</p> },
+                functions.length > 0 && { id: 'functions', title: plural(label('SystemFunction')), body: () => <DecompositionTree rootLabel={systems.map(item => item.name).join(', ') || label('System')} onSelect={select} branches={functions.filter(fn => !inside(fn)).map(fn => branch(fn))} /> },
                 propertiesPage(useCase),
-            ] }]} />
+            ] }, ...flows.map(item => flowChapter(item, useCase.id))]} />
         );
     }
+    const unused = `${plural(label('FunctionalFlow'))} no ${label('OperativeAction').toLowerCase()} performs`;
     return (
         <Home actions={actions}><section className="wr-home" aria-label={LEVELS.functional.title}>
             <LevelHeading level="functional"><ViewSwitch value={view} onChange={setView} /></LevelHeading>
-            {work.useCases.length > 0 && <Row title="Use cases" note={String(work.useCases.length)}>
-                <TileList view={view} label="Use cases" per={4.25} glyph={GLYPHS.workflow} columns={['Use case', 'Steps by the system', 'Functions', 'Functional flows']} items={work.useCases.map(({ useCase, steps, functions, flows }) => asTile({
+            {work.useCases.length > 0 && <Row title={plural(label('OperationalUseCase'))} note={String(work.useCases.length)}>
+                <TileList view={view} label={plural(label('OperationalUseCase'))} per={4.25} glyph={GLYPHS.workflow} columns={['Use case', 'Steps performed by the system', plural(label('SystemFunction')), plural(label('FunctionalFlow'))]} items={work.useCases.map(({ useCase, steps, functions, flows }) => asTile({
                     element: useCase, image: picture(useCase), cells: [steps.length, functions.length, flows.length], onOpen: () => go({ group: useCase.id }),
-                    meta: steps.length ? `${count(steps.length, 'step')} · ${count(functions.length, 'function')}` : 'No step by the system yet',
+                    meta: steps.length ? `${count(steps.length, 'step')} · ${count(functions.length, 'function')}` : 'No step performed by the system',
                     under: () => [...flowRows(flows, useCase.id).map(row => asTile(row)), ...functions.map(functionRow)],
                 }))} />
             </Row>}
-            {work.uncalled.length > 0 && <Row title="Flows no step calls yet" note={String(work.uncalled.length)}>
-                <TileList view={view} label="Flows no step calls yet" per={3.2} glyph={GLYPHS.workflow} columns={FLOW_COLUMNS} items={flowRows(work.uncalled).map(row => asTile(row))} />
+            {work.uncalled.length > 0 && <Row title={unused} note={String(work.uncalled.length)}>
+                <TileList view={view} label={unused} per={3.2} glyph={GLYPHS.workflow} columns={FLOW_COLUMNS} items={flowRows(work.uncalled).map(row => asTile(row))} />
             </Row>}
         </section></Home>
     );
@@ -793,7 +834,7 @@ export function WorkReaderPage({ level }: { level: WorkLevel }) {
     const system = useMemo(() => { const roots = model ? exploreRoots(model) : []; return roots.find(root => root.bucket === 'sos') ?? roots[0]; }, [model]);
 
     const actions = <div className="wr-actions">
-        {system && <button type="button" className="wr-ghost" onClick={() => goSystem(system.targetId)}>Explore system →</button>}
+        {system && <button type="button" className="wr-ghost" onClick={() => goSystem(system.targetId)}>System</button>}
         {tool && <button type="button" className="wr-edit" onClick={edit}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="5" rx="1" /><rect x="14" y="16" width="7" height="5" rx="1" /><path d="M6.5 8v10.5H14" /></svg>
             {LEVELS[level].edit}

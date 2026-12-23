@@ -23,7 +23,7 @@ const model = () => ({
         { id: 'r3', type: 'allocatedTo', sourceId: 'shared', targetId: 'nurse' }, { id: 'r4', type: 'performs', sourceId: 'system', targetId: 'shared' },
     ],
     enumerations: [{ name: 'DemandLevelKind', literals: ['low', 'high'] }],
-    registries: { unitTable: { symbols: { units: { min: 'min', s: 's' }, prefixes: {} }, units: {}, prefixes: {} }, relationships: [], kinds: [kind('OperativeAction', undefined, [
+    registries: { unitTable: { symbols: { units: { min: 'min', s: 's' }, prefixes: {} }, units: {}, prefixes: {} }, relationships: [], kinds: [kind('OperativeAction', 'ScenarioStep'), kind('ScenarioStep', undefined, [
         { name: 'expectedDuration', type: 'DurationValue', valueKind: 'quantity', multiplicity: { lower: 0, upper: 1 }, quantity: { unit: 's', powers: { s: 1 } } }, { name: 'expectedDifficulty', type: 'DemandLevelKind', valueKind: 'enum', multiplicity: { lower: 0, upper: 1 } },
     ]), kind('WorkflowResource'), kind('Tube', 'WorkflowResource'), kind('SteerableTube', 'Tube'), kind('TubeSystem', 'System', [], ['Tube']), kind('User'), kind('System')] },
 }) as unknown as MemoModelDTO;
@@ -32,9 +32,9 @@ const draw = (node: React.ReactNode) => { const host = document.createElement('d
 describe('what a step uses and what it takes', () => {
     it('reads them through a reused step, and says once what no step states', () => {
         const m = model(); const links = stepLinks(m);
-        expect(draw(<StepFacts model={m} stepId="reuse" links={links} />).textContent).toBe('Uses Mapping catheterTime 30 minDifficulty high');
+        expect(draw(<StepFacts model={m} stepId="reuse" links={links} />).textContent).toBe('Uses Mapping catheterExpected duration 30 minExpected difficulty high');
         expect(draw(<StepFacts model={m} stepId="other" links={links} />).textContent).toBe('');
-        expect(missingStepFacts([m.elements.other], links)).toBe('No instruments, time or difficulty recorded for these steps yet.');
+        expect(missingStepFacts([m.elements.other], links)).toBe('Not specified for these steps: instruments, expected duration, expected difficulty.');
         expect(missingStepFacts([m.elements.reuse, m.elements.other], links)).toBeUndefined();
     });
 
@@ -55,7 +55,7 @@ describe('what a step uses and what it takes', () => {
         const m = model(); m.elements.catheter.kind = 'Tube';
         expect(draw(<StepFacts model={m} stepId="shared" links={stepLinks(m)} />).textContent).toContain('Uses Mapping catheter (Tube)');
         m.elements.catheter.name = 'Mapping tube';
-        expect(draw(<StepFacts model={m} stepId="shared" links={stepLinks(m)} />).textContent).toContain('Uses Mapping tubeTime');
+        expect(draw(<StepFacts model={m} stepId="shared" links={stepLinks(m)} />).textContent).toContain('Uses Mapping tubeExpected duration');
     });
 
     it('edits time once the field is left, difficulty at once, and offers only resources as instruments', () => {
@@ -65,11 +65,11 @@ describe('what a step uses and what it takes', () => {
             Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value);
             field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
         });
-        const time = host.querySelector<HTMLInputElement>('[aria-label="Time"]')!;
+        const time = host.querySelector<HTMLInputElement>('[aria-label="Expected duration"]')!;
         set(time, '45'); expect(calls.onEffort).not.toHaveBeenCalled();
         act(() => { time.focus(); time.blur(); });
         expect(calls.onEffort).toHaveBeenLastCalledWith(m.elements.shared, 'expectedDuration', '45 [min]');
-        set(host.querySelector('[aria-label="Difficulty"]')!, 'DemandLevelKind::low');
+        set(host.querySelector('[aria-label="Expected difficulty"]')!, 'DemandLevelKind::low');
         expect(calls.onEffort).toHaveBeenLastCalledWith(m.elements.shared, 'expectedDifficulty', 'DemandLevelKind::low');
         const add = host.querySelector<HTMLSelectElement>('[aria-label="Add something the step uses"]')!;
         expect([...add.options].map(option => option.text)).toEqual(['+ Instrument…', 'Sheath', 'New instrument…']);

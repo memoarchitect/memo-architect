@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { enumLiteralOf, formatQuantity, kindAttributes, operationalConforms, usableByStep, usableKinds, type MemoModelDTO } from '@engine/browser';
 import { AttributeField } from './element-profile/AttributeField';
 import type { StepLinks } from '../lib/operational-steps';
-import { ontologyLabel } from '../lib/ontology-labels';
+import { attributeLabel, ontologyLabel } from '../lib/ontology-labels';
 import './step-facts.css';
 
 type Element = MemoModelDTO['elements'][string];
@@ -34,9 +34,9 @@ export function StepFacts({ model, stepId, links, onSelect, hides }: { model: Me
     return <small className="step-facts">
         {groups.map(group => <span key={group.title}><b>{group.title}</b> {group.items.map((item, index) => <span key={item.id}>{index > 0 && ', '}{onSelect
             ? <button type="button" onClick={() => onSelect(item.id)}>{item.name}</button> : item.name}{usedType(model, item) && ` (${usedType(model, item)})`}</span>)}</span>)}
-        {time && <span><b>Time</b> {time}</span>}
-        {difficulty && <span><b>Difficulty</b> {difficulty}</span>}
-        {criticality && <span><b>Criticality</b> {criticality}</span>}
+        {time && <span><b>{attributeLabel('expectedDuration')}</b> {time}</span>}
+        {difficulty && <span><b>{attributeLabel('expectedDifficulty')}</b> {difficulty}</span>}
+        {criticality && <span><b>{attributeLabel('criticality')}</b> {criticality}</span>}
     </small>;
 }
 
@@ -45,11 +45,11 @@ export function missingStepFacts(steps: readonly Element[], links: StepLinks): s
     if (!steps.length) return undefined;
     const missing = [
         !steps.some(step => links.uses(step.id).length) && 'instruments',
-        !steps.some(step => links.effort(step.id).time) && 'time',
-        !steps.some(step => links.effort(step.id).difficulty) && 'difficulty',
+        !steps.some(step => links.effort(step.id).time) && attributeLabel('expectedDuration').toLowerCase(),
+        !steps.some(step => links.effort(step.id).difficulty) && attributeLabel('expectedDifficulty').toLowerCase(),
     ].filter((item): item is string => !!item);
     if (!missing.length) return undefined;
-    return `No ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} or ${missing.at(-1)}` : missing[0]} recorded for these steps yet.`;
+    return `Not specified for these steps: ${missing.join(', ')}.`;
 }
 
 export interface StepFieldsProps {
@@ -71,7 +71,7 @@ export function StepFields({ model, step, links, disabled, onEffort, onUse, onNe
     const [type, setType] = useState('');
     useEffect(() => { setDraft(time); }, [step.id, time]);
     useEffect(() => { setNaming(undefined); setType(''); }, [step.id]);
-    const offered = useMemo(() => new Map(kindAttributes(model.registries?.kinds ?? [], 'OperativeAction').map(item => [item.attribute.name, item.attribute])), [model.registries?.kinds]);
+    const offered = useMemo(() => new Map(kindAttributes(model.registries?.kinds ?? [], 'ScenarioStep').map(item => [item.attribute.name, item.attribute])), [model.registries?.kinds]);
     const types = useMemo(() => usableKinds(model), [model]);
     const used = links.uses(step.id);
     const available = useMemo(() => Object.values(model.elements).filter(item => usableByStep(model, step.id, item.id)), [model, step.id])
@@ -80,12 +80,12 @@ export function StepFields({ model, step, links, disabled, onEffort, onUse, onNe
     const add = () => { if (!naming?.trim() || !type) return; onNewResource(step, naming.trim(), type); setNaming(undefined); setType(''); };
     return <div className="step-fields">
         <div className="step-field" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget) && draft !== time) onEffort(step, 'expectedDuration', draft); }}>
-            <span>Time</span>
-            <AttributeField {...shared} name="expectedDuration" label="Time" attribute={offered.get('expectedDuration')} value={draft} onChange={setDraft} />
+            <span>{attributeLabel('expectedDuration')}</span>
+            <AttributeField {...shared} name="expectedDuration" label={attributeLabel('expectedDuration')} attribute={offered.get('expectedDuration')} value={draft} onChange={setDraft} />
         </div>
         <div className="step-field">
-            <span>Difficulty</span>
-            <AttributeField {...shared} name="expectedDifficulty" label="Difficulty" attribute={offered.get('expectedDifficulty')} value={difficulty} onChange={value => onEffort(step, 'expectedDifficulty', value)} />
+            <span>{attributeLabel('expectedDifficulty')}</span>
+            <AttributeField {...shared} name="expectedDifficulty" label={attributeLabel('expectedDifficulty')} attribute={offered.get('expectedDifficulty')} value={difficulty} onChange={value => onEffort(step, 'expectedDifficulty', value)} />
         </div>
         <div className="step-field step-field--wide" role="group" aria-label="Uses">
             <span>Uses</span>

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { MemoModelDTO } from '@engine/browser';
 import { groupUseCases, stepLinks, summarizeUseCases } from '../lib/operational-steps';
 
-const kinds = ['OperationalCapability', 'OperationalUseCase', 'OperationalWorkflow', 'OperativeScenario', 'OperativeAction', 'User', 'System', 'SystemFunction'];
-const supers: Record<string, string> = { OperationalUseCase: 'UseCase', OperationalWorkflow: 'Workflow' };
+const kinds = ['OperationalCapability', 'OperationalUseCase', 'OperationalWorkflow', 'Scenario', 'OperativeScenario', 'ScenarioStep', 'OperativeAction', 'User', 'System', 'SystemFunction'];
+const supers: Record<string, string> = { OperationalUseCase: 'UseCase', OperationalWorkflow: 'Workflow', OperativeScenario: 'Scenario', OperativeAction: 'ScenarioStep' };
 
 function build() {
     const elements: Record<string, unknown> = {}; const relationships: unknown[] = []; const children = new Map<string, string[]>();

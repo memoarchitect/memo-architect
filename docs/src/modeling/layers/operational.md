@@ -15,13 +15,19 @@ concrete paths that need analysis (scenarios), each an ordered list of actions.
 2. **Workflow** — how the work is organized: `ClinicalWorkflow` or
    `OperationalWorkflow`, with entry and completion conditions. A workflow
    **realizes** a use case.
-3. **Scenarios** — selected paths through a workflow, as `OperativeScenario`
-   actions owned by the workflow: the nominal path, alternatives and failure
-   paths. `scenarioKind` marks a path nominal or alternate.
-4. **Operative actions** — the ordered steps of a scenario. Each step can name
+3. **Scenarios** — selected paths through a workflow, as actions owned by the
+   workflow: `ClinicalScenario` in a clinical workflow, `OperativeScenario` in an
+   operational one. They are the nominal path, alternatives and failure paths. `scenarioKind` marks a path nominal or alternate.
+4. **Steps** — the ordered steps of a scenario: `ClinicalStep` in a clinical
+   scenario, `OperativeAction` in an operative one. Each step can name
    its performer, demand level, cost, duration and success probability; MEMO's
    roll-up calculations add them up to the scenario.
-5. **Capabilities** — `OperationalCapability` names an ability the intended use
+5. **From a step to the next level** — a clinical step can be refined by an operational
+   workflow, with a `#refinement` from the workflow to the step. That step is the only link
+   between the two: an operational workflow never refines a clinical workflow or scenario. An
+   operative step the system performs can call a [functional flow](functional.md). Both are
+   optional: a step that leads to neither is complete.
+6. **Capabilities** — `OperationalCapability` names an ability the intended use
    requires, independent of any one workflow.
 
 ## Kinds
@@ -30,8 +36,8 @@ concrete paths that need analysis (scenarios), each an ordered list of actions.
 |---|---|
 | `ClinicalUseCase`, `OperationalUseCase` | What an actor wants done, grouped by declared level. |
 | `ClinicalWorkflow`, `OperationalWorkflow` | The organized work that carries out a use case. |
-| `OperativeScenario` | One path through a workflow. |
-| `OperativeAction` | One step: who does it, how hard it is, how long it takes. |
+| `ClinicalScenario`, `OperativeScenario` | One path through a workflow of that level. |
+| `ClinicalStep`, `OperativeAction` | One step: who does it, how hard it is, how long it takes. |
 | `OperationalCapability` | An ability the device must provide. |
 | `OperationalEntity` | A thing in the operational world (a drug reservoir, a ward). |
 | `WorkflowResource` | Staff, equipment or material a workflow consumes. |
@@ -81,7 +87,7 @@ Open **Operational** from the method map. The guided workspace has two tasks:
   use case, then its nominal and alternate scenarios and their steps.
 - **Operational** describes how the work is done with the selected system or system of
   systems. Add operational use cases, their operational workflows, scenarios and
-  activities. Each activity realizes a clinical step. Include
+  steps. Link a workflow to the clinical step it refines. Include
   existing use cases to reuse services across systems, retaining each subject.
 
 Choose **Use cases**, **Workflows**, or **Scenarios** within the current task.
@@ -95,8 +101,8 @@ ownership as distinct links. System refinements appear under clinical intent as
 labelled context; **Work on …** switches to that system for editing. Unlinked
 workflows and scenarios without an owning workflow remain visible for review.
 
-Clinical and system scenarios both use `OperativeScenario`. Their level comes
-from the workflow that owns them. Nominal and alternate paths are siblings,
+A scenario and a step have the type of their level. Architect writes the right one for
+the workflow you add them to. Nominal and alternate paths are siblings,
 not separate scenario types. Reused steps keep their canonical identity.
 
 Select a system activity to link its clinical counterpart, performer and canonical
@@ -112,6 +118,8 @@ branching and guarded behavior use that editor. **Details** exposes the element'
 other properties when needed.
 
 
+- An operational use case that refines a clinical one limits its workflows to the procedures
+  for that use case. Without that refinement, a workflow shows on every procedure that has the step.
 - **Sidebar › Views › Use Cases** lists use cases grouped by declared level, with each
   use case's workflows and scenarios. Select a scenario to see it as an
   operational flow (`ofd`). Variants of a flow show as rows you can switch between.
@@ -124,5 +132,5 @@ other properties when needed.
 
 - Does every leaf use case have at least one workflow that realizes it?
 - Are failure and alternative scenarios modeled, not only the nominal path?
-- Can every operative action be traced to a function that supports it, or is it
-  purely human work?
+- Can every operative step the system performs be traced to a function or a functional
+  flow?

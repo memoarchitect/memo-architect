@@ -9,7 +9,7 @@ const kinds = [
     { name: 'UseContext' }, { name: 'IntendedUse' },
     { name: 'UseCase' }, { name: 'OperationalUseCase', superType: 'UseCase' }, { name: 'ClinicalUseCase', superType: 'UseCase' },
     { name: 'Workflow' }, { name: 'OperationalWorkflow', superType: 'Workflow' }, { name: 'ClinicalWorkflow', superType: 'Workflow' },
-    { name: 'OperativeScenario' }, { name: 'OperativeAction' },
+    { name: 'Scenario' }, { name: 'OperativeScenario', superType: 'Scenario' }, { name: 'ClinicalScenario', superType: 'Scenario' }, { name: 'ScenarioStep' }, { name: 'OperativeAction', superType: 'ScenarioStep' }, { name: 'ClinicalStep', superType: 'ScenarioStep' },
     { name: 'MemoFunction' }, { name: 'SystemFunction', superType: 'MemoFunction' }, { name: 'FunctionalFlow' },
     { name: 'SoftwareElement', superType: 'MemoPart' }, { name: 'SoftwareSystem', superType: 'SoftwareElement' }, { name: 'PhysicalElement', superType: 'MemoPart' },
     { name: 'SoftwareDeploymentUnit' },
@@ -41,8 +41,8 @@ const intended: Element = { id: 'intended', name: 'Deliver analgesia', kind: 'In
 const careTeam: Element = { id: 'team', name: 'Care team', kind: 'OperationalEntity' };
 const analgesia: Element = { id: 'analgesia', name: 'Manage post-operative pain', kind: 'ClinicalUseCase', construct: 'use case' };
 const pain: Element = { id: 'painWf', name: 'Pain management', kind: 'ClinicalWorkflow' };
-const painPath: Element = { id: 'painPath', name: 'Nominal pain management', kind: 'OperativeScenario', construct: 'action', owner: 'painWf' };
-const assess: Element = { id: 'assess', name: 'Assess pain', kind: 'OperativeAction', construct: 'action', owner: 'painPath' };
+const painPath: Element = { id: 'painPath', name: 'Nominal pain management', kind: 'ClinicalScenario', construct: 'action', owner: 'painWf' };
+const assess: Element = { id: 'assess', name: 'Assess pain', kind: 'ClinicalStep', construct: 'action', owner: 'painPath' };
 const bolus: Element = { id: 'bolus', name: 'Deliver bolus', kind: 'OperationalUseCase', construct: 'use case' };
 const delivery: Element = { id: 'delivery', name: 'Bolus delivery', kind: 'OperationalWorkflow' };
 const nominal: Element = { id: 'nominal', name: 'Nominal bolus', kind: 'OperativeScenario', construct: 'action', owner: 'delivery', attributes: { scenarioKind: 'nominal' } };

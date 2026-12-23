@@ -170,10 +170,10 @@ const FINDINGS: Record<string, FindingText> = {
 
 const DEFAULT_STAGE_KINDS: Record<string, readonly string[]> = {
     context: ['User', 'UseContext', 'UseEnvironment', 'IntendedUse', 'OperationalEntity', 'MemoActor'],
-    operational: ['UseCase', 'Workflow', 'OperativeScenario', 'OperativeAction'],
+    operational: ['UseCase', 'Workflow', 'Scenario', 'ScenarioStep'],
     risk: ['RiskItem', 'Risk', 'ResidualRisk', 'RiskControlMeasure', 'RiskMatrix', 'FailureMode', 'FaultTreeNode', 'ReasonablyForeseeableMisuse', 'SafetyRelatedCharacteristic', 'Benefit', 'OverallResidualRiskEvaluation'],
     requirements: ['MemoRequirementElement', 'Need'],
-    functional: ['MemoFunction', 'FunctionalFlow', 'FunctionalExchange'],
+    functional: ['MemoFunction', 'FunctionalFlow', 'FunctionalScenario', 'FunctionalStep', 'FunctionalExchange'],
     logical: ['LogicalComponent', 'LogicalPort', 'LogicalInterface'],
     implementation: ['SoftwareElement', 'PhysicalElement', 'UserInterface', 'UIElement'],
     realization: ['SoftwareDeploymentUnit', 'ProcessingNode', 'RuntimeEnvironment', 'MemoryDevice'],
@@ -225,7 +225,7 @@ function workflowsOf(model: MemoModelDTO, useCaseId: string): string[] {
 }
 
 function scenariosOf(model: MemoModelDTO, workflowId: string): string[] {
-    return operationalChildren(model, workflowId).filter(child => operationalConforms(model, child.id, 'OperativeScenario')).map(child => child.id);
+    return operationalChildren(model, workflowId).filter(child => operationalConforms(model, child.id, 'Scenario')).map(child => child.id);
 }
 
 function stepsOf(model: MemoModelDTO, scenarioId: string): string[] {
@@ -239,7 +239,7 @@ function decomposed(model: MemoModelDTO, stepId: string): boolean {
 
 /** The leaf steps of a scenario that are operative actions. */
 function leafSteps(model: MemoModelDTO, scenarioId: string): string[] {
-    return stepsOf(model, scenarioId).filter(step => operationalConforms(model, step, 'OperativeAction') && !decomposed(model, step));
+    return stepsOf(model, scenarioId).filter(step => operationalConforms(model, step, 'ScenarioStep') && !decomposed(model, step));
 }
 
 /** Every element on a use case's thread: the use case, its workflows, their scenarios and their steps. */

@@ -134,7 +134,8 @@ export function FlowExplorer({
                         diagramRef={(activeDiagram ?? previewDiagram)!.id}
                         preview={activeDiagram ? undefined : previewDiagram}
                         model={model}
-                        options={{ height: String(Math.min(1400, Math.max(480, 180 + 110 * steps.length))) }}
+                        // The page already names a scenario that is drawn here without a view of its own.
+                        options={{ height: String(Math.min(1400, Math.max(480, 180 + 110 * steps.length))), ...(activeDiagram ? {} : { caption: 'false' }) }}
                         openings={openings}
                         showOpenButton={!!activeDiagram}
                     />
@@ -162,7 +163,7 @@ export function FlowExplorer({
                     </div>
                     {branching && (
                         <div className="fe-branch-note">
-                            Includes decision / reassessment branch — switch to Diagram view to inspect full control flow.
+                            Contains a decision. The diagram shows the control flow.
                         </div>
                     )}
                 </>

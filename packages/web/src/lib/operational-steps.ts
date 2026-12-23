@@ -47,7 +47,7 @@ const PLACED = new Set(['performs', 'allocatedTo', 'uses', 'realizes', 'realizes
 /** The relations the ontology declares between a step and something that is not a step. */
 function stepRelations(model: MemoModelDTO): Set<string> {
     const kinds = indexKinds(model.registries?.kinds ?? []);
-    const isStep = (type?: string) => !!type && (kindConformsTo('OperativeAction', type, kinds) && kindConformsTo(type, 'MemoAction', kinds));
+    const isStep = (type?: string) => !!type && (kindConformsTo('ScenarioStep', type, kinds) && kindConformsTo(type, 'MemoAction', kinds));
     const isAny = (type?: string) => type === 'MemoElement';
     return new Set((model.registries?.relationships ?? []).filter(item => {
         const source = item.sourceEnd?.type, target = item.targetEnd?.type;
@@ -73,7 +73,7 @@ export function stepLinks(model: MemoModelDTO): StepLinks {
         for (const at of ids) {
             const canonical = canonicalFunctionId(model, at);
             if (canonical) ids.add(canonical);
-            for (const edge of from.get(at) ?? []) if (edge.type === 'performs' && conforms(edge.targetId, ['OperativeAction'])) ids.add(edge.targetId);
+            for (const edge of from.get(at) ?? []) if (edge.type === 'performs' && conforms(edge.targetId, ['ScenarioStep'])) ids.add(edge.targetId);
         }
         return [...ids];
     };
@@ -132,7 +132,7 @@ export interface UseCaseGroup { id: string; title: string; capability?: Element;
 export function scenariosOf(model: MemoModelDTO, children: ReadonlyMap<string, readonly string[]>, useCaseId: string): Element[] {
     const alternate = (element: Element) => element.attributes.scenarioKind?.split('::').at(-1) === 'alternate';
     const kids = (id: string, kind: string) => (children.get(id) ?? []).filter(child => operationalConforms(model, child, kind));
-    return [...new Set(kids(useCaseId, 'Workflow').flatMap(id => kids(id, 'OperativeScenario')))]
+    return [...new Set(kids(useCaseId, 'Workflow').flatMap(id => kids(id, 'Scenario')))]
         .flatMap(id => model.elements[id] ? [model.elements[id]] : []).sort((a, b) => Number(alternate(a)) - Number(alternate(b)));
 }
 
@@ -181,4 +181,14 @@ export function groupUseCases(model: MemoModelDTO, summaries: readonly UseCaseSu
     loose.push(...summaries.filter(summary => !placed.has(summary.useCase.id) && !loose.includes(summary)));
     if (loose.length || !groups.length) groups.push({ id: 'other', title: otherTitle(groups.length > 0), cases: loose });
     return groups;
+}
+
+/** Whether an element is inside a workflow. Its type says its level; only its place says which work it belongs to. */
+export function inWorkflow(model: MemoModelDTO, id: string): boolean {
+    const seen = new Set<string>();
+    for (let at: string | undefined = id; at && !seen.has(at); at = model.elements[at]?.owner ?? model.elements[at]?.parentAction) {
+        if (operationalConforms(model, at, 'Workflow')) return true;
+        seen.add(at);
+    }
+    return false;
 }

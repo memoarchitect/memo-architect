@@ -12,10 +12,10 @@ const el = (id: string, kind: string, name: string, extra: Partial<MemoElement> 
 const elements = [
     el('treatment', 'Treatment', 'Repair', { construct: 'part' }),
     el('flow', 'ClinicalWorkflow', 'Repair', { doc: 'How the repair is done.', attributes: { preCondition: 'The patient is ready.', postCondition: 'The site is closed.' } }),
-    el('flow::main', 'OperativeScenario', 'Planned repair', { owner: 'flow' }),
-    el('flow::main::cut', 'OperativeAction', 'Open the site', { owner: 'flow::main' }),
-    el('flow::stop', 'OperativeScenario', 'Stop early', { owner: 'flow', attributes: { scenarioKind: 'ScenarioKind::alternate', trigger: 'The team decides to stop.' } }),
-    el('flow::stop::close', 'OperativeAction', 'Close the site', { owner: 'flow::stop' }),
+    el('flow::main', 'ClinicalScenario', 'Planned repair', { owner: 'flow' }),
+    el('flow::main::cut', 'ClinicalStep', 'Open the site', { owner: 'flow::main' }),
+    el('flow::stop', 'ClinicalScenario', 'Stop early', { owner: 'flow', attributes: { scenarioKind: 'ScenarioKind::alternate', trigger: 'The team decides to stop.' } }),
+    el('flow::stop::close', 'ClinicalStep', 'Close the site', { owner: 'flow::stop' }),
 ];
 const model = {
     elements: Object.fromEntries(elements.map(item => [item.id, item])),
@@ -23,7 +23,8 @@ const model = {
     registries: {
         kinds: [
             { name: 'ClinicalUseCase', label: 'Clinical use case' }, { name: 'ClinicalWorkflow', label: 'Clinical workflow' },
-            { name: 'OperativeScenario', label: 'Scenario' }, { name: 'OperativeAction', label: 'Step' },
+            { name: 'Scenario' }, { name: 'ClinicalScenario', label: 'Clinical scenario', superType: 'Scenario' }, { name: 'OperativeScenario', label: 'Operative scenario', superType: 'Scenario' },
+            { name: 'ScenarioStep' }, { name: 'ClinicalStep', label: 'Clinical step', superType: 'ScenarioStep' }, { name: 'OperativeAction', label: 'Operative step', superType: 'ScenarioStep' },
             { name: 'Treatment', label: 'Treatment', superType: 'MemoPart', items: [{ name: 'how', isReference: true, type: 'ClinicalWorkflow' }] },
         ],
         relationships: [{ name: 'hasWorkflow', label: 'has workflow', targetEnd: { type: 'ClinicalWorkflow' } }],
@@ -60,10 +61,10 @@ describe('the pages of a workflow', () => {
         expect(current()).toBe('2.1Overview');
     });
 
-    it('says what is not recorded on the procedure', () => {
+    it('says what is not specified on the procedure, and not that a system is missing', () => {
         open('/clinical?subject=treatment');
-        expect(numbers()).toEqual(['1Step', '2Scenarios']);
-        expect(container.querySelector('.wr-missing')?.textContent).toBe('Not recorded yet: people, operational workflow, instruments, time and difficulty.');
+        expect(numbers()).toEqual(['1Clinical step', '2Clinical scenarios']);
+        expect(container.querySelector('.wr-missing')?.textContent).toBe('Not specified: people, instruments, expected duration and expected difficulty.');
     });
 
     it('turns from page to page, the scenarios after the page that lists them', () => {
@@ -89,11 +90,12 @@ describe('the pages of a workflow', () => {
 
     it('says where the work begins and ends on the workflow, and what differs on an alternate', () => {
         open('/clinical?workflow=flow');
-        expect(sections().slice(1)).toEqual(['Before it startsThe patient is ready.', 'When it endsThe site is closed.']);
+        expect(sections().slice(1)).toEqual(['PreconditionThe patient is ready.', 'PostconditionThe site is closed.']);
         press('.library-cover', 'Planned repair');
-        expect(sections()).toEqual([expect.stringContaining('No operational step yet')]);
+        // A step that leads to no operative workflow is complete: nothing is said about it.
+        expect(sections()).toEqual([]);
         press('.wr-case', 'Stop early');
-        expect(sections()[0]).toBe('Starts whenThe team decides to stop.');
+        expect(sections()[0]).toBe('TriggerThe team decides to stop.');
     });
 
     it('shows the pages as tiles, and opens the one that is pressed', () => {
@@ -129,7 +131,7 @@ describe('the list of a level', () => {
     it('draws the use cases as a tree whose boxes open their pages, apart from what can be included', () => {
         open('/clinical?view=diagram', grouped);
         expect([...container.querySelectorAll('.dt-root, .dt-card')].map(item => item.textContent)).toEqual(['Treat', 'Treat soft tissue', 'Mend']);
-        expect(container.querySelector('.wr-optional')!.textContent).toBe('OptionalTest');
+        expect(container.querySelector('.wr-optional')!.textContent).toBe('includesStepTest');
         press('.dt-card', 'Mend');
         expect(h1()).toBe('1.1 Overview');
     });
@@ -144,18 +146,18 @@ describe('the list of a level', () => {
 
     it('says what a use case is a kind of and what it can include', () => {
         open('/clinical?group=mend&tab=relations', grouped);
-        expect(related()).toEqual(['Treat soft tissue | A kind of | Outgoing →', 'Test | Can include | Outgoing →', 'Repair | realizesUseCase | ← Incoming']);
+        expect(related()).toEqual(['Treat soft tissue | specialization | Outgoing →', 'Test | includesStep | Outgoing →', 'Repair | realizesUseCase | ← Incoming']);
     });
 });
 
-describe('a clinical step done with the system', () => {
-    it('names the operational steps that do it, and the workflow they are in', () => {
+describe('a clinical step an operative workflow refines', () => {
+    it('names the workflow and its scenario beside the step, and no other step', () => {
         const linked = { ...model, elements: { ...model.elements, ...Object.fromEntries([
             el('ops', 'OperationalWorkflow', 'Repair with the system'), el('ops::main', 'OperativeScenario', 'Assisted repair', { owner: 'ops' }), el('ops::main::guide', 'OperativeAction', 'Guide the cut', { owner: 'ops::main' }),
-        ].map(item => [item.id, item])) }, relationships: [...model.relationships, { id: 'o1', type: 'realizes', sourceId: 'ops::main::guide', targetId: 'flow::main::cut' }],
-        registries: { ...model.registries, kinds: [...model.registries!.kinds!, { name: 'OperationalWorkflow', label: 'Operational workflow' }] } } as unknown as MemoModelDTO;
+        ].map(item => [item.id, item])) }, relationships: [...model.relationships, { id: 'o1', type: 'realizes', sourceId: 'ops', targetId: 'flow::main::cut' }],
+        registries: { ...model.registries, kinds: [...model.registries!.kinds!, { name: 'OperationalWorkflow', label: 'Operative workflow' }] } } as unknown as MemoModelDTO;
         open('/clinical?workflow=flow&scenario=flow::main', linked);
-        expect(sections().at(-1)).toContain('Repair with the system · Assisted repair');
-        expect(container.querySelector('.ui-table tbody tr')!.textContent).toBe('Open the siteGuide the cut');
+        expect(sections().at(-1)).toContain('Operative workflows');
+        expect(container.querySelector('.ui-table tbody tr')!.textContent).toBe('Open the siteRepair with the systemAssisted repair');
     });
 });

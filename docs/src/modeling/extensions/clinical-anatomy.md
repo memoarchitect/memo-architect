@@ -13,7 +13,7 @@ public import memo_extension_clinical::*;   // also brings in anatomy
 1. **Clinical procedure** — a `ClinicalProcedure` is one way to treat an
    indication. It names its indications, its target anatomy and its workflow, and
    holds its endpoints, challenges and opportunities. It is not a workflow: it has one.
-2. **Steps** — the steps are ordinary `OperativeAction`s of the workflow, with
+2. **Steps** — the steps are the `ClinicalStep`s of the workflow's scenarios, with
    performers, instruments, difficulty and duration. Access and anesthesia are
    steps too. Alternatives of a step, such as the energy, are native variants, and
    the procedure's scenario performs the one it uses. Steps that several procedures
@@ -91,15 +91,15 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
 - A procedure reads as a book. Its overview counts the people, systems, instruments, steps and
   scenarios, with the average time and the difficulty its steps state. Below are a section for
   each thing its kind declares (indications, target anatomy, endpoints, challenges and
-  opportunities). What the model does not say is shown as not recorded. The next chapter is
+  opportunities). What the model does not say is listed as not specified. The next chapter is
   its workflow, with a row of scenarios. A scenario's page shows the steps as a diagram that
   reads top to bottom, tiles, a table or a tree.
 - **Relations** lists the people, systems and instruments with the steps they take part in,
   then every other link, in the same tables as a system's page.
 - A clinical step names no system. The systems on the page are those that perform the
-  operational steps that refine it. **Done with the system** on a scenario's page links each
-  step to those operational steps, or says that there is none yet. ↗ on a step in the
-  diagram opens their workflow.
+  operative steps of the workflows that refine it. **Operative workflows** on a clinical
+  scenario's page lists the steps that have one, with its scenario; ↗ on a step in the
+  diagram opens it. Most steps need none, and a step without one is complete.
 - An operational flow ([action flow view](../views/action-flow.md)) with a
   swimlane per role shows the procedure.
 - **Sidebar › Views › Use Cases** groups procedures under the use cases they realize,

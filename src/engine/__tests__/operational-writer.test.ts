@@ -42,6 +42,8 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             const clinicalWorkflow = await write({ operation: 'workflow', level: 'clinical', useCaseId: clinical }, 'Assessment work');
             const clinicalScenario = await write({ operation: 'scenario', level: 'clinical', workflowId: clinicalWorkflow }, 'Normal assessment');
             const clinicalStep = await write({ operation: 'step', level: 'clinical', scenarioId: clinicalScenario }, 'Observe condition');
+            // Each scenario and step is written at the level of the work it is in.
+            expect([clinicalScenario, clinicalStep].map(id => current.elements[id].kind)).toEqual(['ClinicalScenario', 'ClinicalStep']);
             const secondGoal = await write({ operation: 'use-case', level: 'clinical', subjectId: 'operational_authoring::careTeam' }, 'Review assessment');
             await write({ operation: 'link-workflow', level: 'clinical', workflowId: clinicalWorkflow, useCaseId: secondGoal });
             expect(current.relationships.filter(e => e.type === 'realizesUseCase' && e.sourceId === clinicalWorkflow)
@@ -77,6 +79,10 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             const refused = await writeOperationalWork(root, current, { workspace, operation: 'fields', level: 'operational', sourceId: scenario, fields: { entryCondition: 'x' } }, '', outlines, file);
             expect(refused.success).toBe(false);
             await write({ operation: 'refine', level: 'operational', sourceId: step, targetId: clinicalStep });
+            // The levels join at the step: a workflow refines a clinical step, never the workflow the step is in.
+            await write({ operation: 'refine', level: 'operational', sourceId: workflow, targetId: clinicalStep });
+            const skipped = await writeOperationalWork(root, current, { workspace, operation: 'refine', level: 'operational', sourceId: workflow, targetId: clinicalWorkflow }, '', outlines, file);
+            expect(skipped.success).toBe(false);
             await write({ operation: 'perform-function', level: 'operational', sourceId: step, targetId: 'operational_authoring::rootFunction::monitor' });
             await write({ operation: 'realize-flow', level: 'operational', sourceId: step, targetId: 'operational_authoring::rootFunction::monitorFlow' });
             await write({ operation: 'performer', level: 'operational', sourceId: step, performerId: 'operational_authoring::controller', relatedSourceHashes: { [file]: layoutBlindRevision(readFileSync(join(root, file), 'utf8')) } });

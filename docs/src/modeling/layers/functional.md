@@ -15,8 +15,9 @@ reason about behavior first, and then check that every function has an owner.
 2. **Functional exchanges** — items passed between functions through pins
    (`in` / `out` parameters). A `FunctionalTransfer` is a flow of an item from one
    function's output to another's input.
-3. **Functional flow** — a `FunctionalFlow` orders functions into a chain for a
-   scenario, with successions, decisions and parallel branches.
+3. **Functional flow** — a `FunctionalFlow` is what an operative step calls. Its
+   `FunctionalScenario`s hold the functional steps, each performed by a function of the
+   system, with successions, decisions and parallel branches.
 4. **Allocation** — SysML's `allocate` gives each function a responsible
    logical component, software module or hardware element.
 
@@ -30,7 +31,8 @@ Behavior beyond ordering lives here too: a `StateMachine` for modes,
 | Kind | Use it for |
 |---|---|
 | `SystemFunction`, `ComponentFunction` | A transformation the system or a component performs. |
-| `FunctionalFlow` | An ordered chain of functions for one scenario. |
+| `FunctionalFlow` | The system's own work for an operative step. |
+| `FunctionalScenario`, `FunctionalStep` | One path through a flow, and one step of it. |
 | `FunctionalTransfer` | An item flowing from one function to another. |
 | `ActivityAction`, `ActivityFlow` | Lower-level activities inside a function. |
 | `StateMachine`, `ModeConfiguration` | Modes and what each mode enables. |
