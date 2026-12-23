@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
@@ -25,6 +25,8 @@ import { attributeLabel, ontologyLabel } from '../lib/ontology-labels';
 import { stepLinks } from '../lib/operational-steps';
 import './work-reader.css';
 import './operational-pages.css';
+
+const PageExplorer = lazy(() => import('../components/PageExplorer'));
 
 const LEVELS: Record<WorkLevel, { title: string; about: string; empty: string; edit: string }> = {
     clinical: {
@@ -172,7 +174,7 @@ function Listing({ rows, glyph, columns, empty, label = columns[0], heading }: {
 }
 
 /** What is under a use case, a procedure or a workflow in the explorer: how it is carried out, down to the scenarios. */
-function underOf(catalog: WorkCatalog, go: Go, from: Address = {}) {
+export function underOf(catalog: WorkCatalog, go: Go, from: Address = {}) {
     const scenarios = (workflow: MemoElement, at: Address) => (): TreeItem[] => catalog.scenarios(workflow.id).map(item => ({ id: item.id, title: item.name, element: item, onOpen: () => go({ ...at, scenario: item.id }) }));
     const workflows = (items: MemoElement[], at: Address): TreeItem[] => items.map(item => ({ id: item.id, title: item.name, element: item, onOpen: () => go({ ...at, workflow: item.id }), under: scenarios(item, { ...at, workflow: item.id }) }));
     return (item: MemoElement): (() => TreeItem[]) | undefined => {
@@ -181,6 +183,14 @@ function underOf(catalog: WorkCatalog, go: Go, from: Address = {}) {
         if (catalog.workflows.includes(item)) return scenarios(item, { ...from, workflow: item.id });
         return undefined;
     };
+}
+
+/** What a level's tree starts from: all that its first page lists. */
+export function workRoots(catalog: WorkCatalog): { element: MemoElement; address: Address }[] {
+    const { subjects, subjectsOf } = catalog.subjects;
+    const bare = unique(catalog.groups.flatMap(group => group.cases)).filter(item => !subjects.includes(item) && !catalog.realizedBy(item.id).some(workflow => subjectsOf(workflow.id).length));
+    return [...subjects.map(element => ({ element, address: { subject: element.id } })), ...bare.map(element => ({ element, address: { group: element.id } })),
+        ...catalog.unlinked.filter(item => !subjectsOf(item.id).length).map(element => ({ element, address: { workflow: element.id } }))];
 }
 
 /** Things related to the page's element in one way. `steps`: the steps that make the relation, by element id. */
@@ -858,7 +868,8 @@ export function WorkReaderPage({ level }: { level: WorkLevel }) {
     }
     const system = useMemo(() => { const roots = model ? exploreRoots(model) : []; return roots.find(root => root.bucket === 'sos') ?? roots[0]; }, [model]);
 
-    const actions = <div className="wr-actions">
+    // The clinical layer names no system, and the tree beside the page is its explorer.
+    const actions = level === 'clinical' ? undefined : <div className="wr-actions">
         {system && <button type="button" className="wr-ghost" onClick={() => goSystem(system.targetId)}>System</button>}
         {tool && <button type="button" className="wr-edit" onClick={edit}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="5" rx="1" /><rect x="14" y="16" width="7" height="5" rx="1" /><path d="M6.5 8v10.5H14" /></svg>
@@ -869,11 +880,14 @@ export function WorkReaderPage({ level }: { level: WorkLevel }) {
     return (
         <>
             <WorkbenchToolbar />
+            <div className="wr-body">
+            {level === 'clinical' && <Suspense fallback={null}><PageExplorer page="clinical" /></Suspense>}
             <main className="wr-main" data-testid={`${level}-reader-page`}>
                 {!model || !has?.[level] ? <Home actions={actions}><section className="wr-home"><h1>{LEVELS[level].title}</h1><p className="wr-lead">{LEVELS[level].empty}</p></section></Home>
                     : level === 'functional' ? <FunctionReader model={model} picture={picture} actions={actions} />
                         : <WorkflowReader key={level} model={model} picture={picture} level={level} actions={actions} />}
             </main>
+            </div>
         </>
     );
 }

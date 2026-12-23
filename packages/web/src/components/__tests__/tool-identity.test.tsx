@@ -31,35 +31,6 @@ it('keeps the tool name, icon and current tile together across nested routes and
     }
 });
 
-it('remembers independent browser choices for Books and System Explorer', async () => {
-    const { useBrowserMode } = await import('../../store/browser-mode');
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    const host = document.createElement('div');
-    const root = createRoot(host);
-    const render = (path: string) => {
-        act(() => root.render(<MemoryRouter key={path} initialEntries={[path]}>
-            <WorkbenchToolbar explorerTool={path === '/explore' ? 'explore-home' : undefined} />
-        </MemoryRouter>));
-        return host.querySelector<HTMLButtonElement>('.us-browser');
-    };
-    try {
-        useBrowserMode.setState({ books: false, systems: false });
-        const books = render('/viewpoints')!;
-        act(() => books.click());
-        expect(books.getAttribute('aria-pressed')).toBe('true');
-        const systems = render('/explore')!;
-        expect(systems.getAttribute('aria-pressed')).toBe('false');
-        act(() => systems.click());
-        expect(render('/')).toBeNull();
-        expect(render('/viewpoints')!.getAttribute('aria-pressed')).toBe('true');
-        expect(render('/explore')!.getAttribute('aria-pressed')).toBe('true');
-    } finally {
-        act(() => root.unmount());
-        useBrowserMode.setState({ books: false, systems: false });
-        vi.unstubAllGlobals();
-    }
-});
-
 /** The menu, opened at an address: each section with its entries, and the entry marked as open. */
 function openMenuAt(path: string) {
     const host = document.createElement('div');
@@ -123,7 +94,7 @@ it('groups the layers of the method with the tools whose kind each holds', async
         expect(openMenuAt('/viewpoints/ibd/example').current).toEqual(['Books']);
     } finally {
         useModelStore.setState({ guide: null });
-        useBrowserMode.setState({ books: false, systems: false });
+        useBrowserMode.setState({ books: false });
         vi.unstubAllGlobals();
     }
 });

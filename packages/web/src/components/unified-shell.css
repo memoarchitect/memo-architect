@@ -63,13 +63,11 @@
     height: 32px;
     color: var(--bar-muted);
 }
-.us-browser[aria-pressed=true], .us-action:hover, .us-action[aria-expanded=true], .se-drawer-trigger:hover,
+.us-action:hover, .us-action[aria-expanded=true], .se-drawer-trigger:hover,
 .se-drawer-trigger--open, .us-project summary:hover, .us-project[open] summary {
     color: white;
     background: var(--bar-hover);
 }
-.us-browser { padding-inline: 8px; }
-.us-browser svg { width: 16px; height: 16px; }
 .us-guide, .us-health { color: var(--bar-accent); }
 .us-guide svg { width: 19px; height: 19px; }
 .us-health { padding: 0 6px; }

@@ -35,6 +35,7 @@ import { routerAddress } from './lib/router-address';
 
 // ─── Lazy-loaded views (code splitting for large deps like ReactFlow/ELK) ──
 const DiagramEditor = lazy(() => import('./views/DiagramEditor').then(m => ({ default: m.DiagramEditor })));
+const PageExplorer = lazy(() => import('./components/PageExplorer'));
 const DSMView = lazy(() => import('./views/DSMView').then(m => ({ default: m.DSMView })));
 const OntologyViewer = lazy(() => import('./views/ontology/OntologyViewer').then(m => ({ default: m.OntologyViewer })));
 const TraceabilityMatrix = lazy(() => import('./views/TraceabilityMatrix').then(m => ({ default: m.TraceabilityMatrix })));
@@ -377,13 +378,17 @@ export function App() {
 
     const [problemsOpen, setProblemsOpen] = useState(false);
     const booksBrowser = useBrowserMode(s => s.books);
+    // Books opens on its own tree again once a person has left the View Explorer.
+    useEffect(() => { if (!pathname.startsWith('/viewpoints')) useBrowserMode.setState({ books: false }); }, [pathname]);
 
     const isArchitectureHome = (activeView.type === 'explore' || activeView.type === 'dashboard' || isWorkLevel(activeView.type))
         && !isCatalogRoute
         && location.pathname !== '/viewpoints';
 
     const readingBook = pathname === '/viewpoints';
-    const showExplorer = readingBook ? booksBrowser : isCatalogRoute
+    /** The page's own tree (components/PageExplorer.tsx), in place of the Model Explorer or the View Explorer. */
+    const pageExplorer = readingBook ? (booksBrowser ? undefined : 'books' as const) : activeView.type === 'systems' && !isCatalogRoute ? 'systems' as const : undefined;
+    const showExplorer = readingBook ? true : isCatalogRoute
         ? true
         : isArchitectureHome
             ? false
@@ -521,7 +526,7 @@ export function App() {
                 {/* Left: Explorer — shown for viewpoints/catalog/scenarios or when browsing Books */}
                 {showExplorer && (
                     <ErrorBoundary label="The Explorer" resetKey={resetKey}>
-                        <ExplorerPanel browser={readingBook ? "diagram" : undefined} />
+                        {pageExplorer ? <Suspense fallback={null}><PageExplorer page={pageExplorer} /></Suspense> : <ExplorerPanel browser={readingBook ? "diagram" : undefined} />}
                     </ErrorBoundary>
                 )}
 

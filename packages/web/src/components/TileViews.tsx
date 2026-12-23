@@ -3,7 +3,7 @@
 //
 // Views only: what the things are and what opening one does is the caller's.
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { MemoElement } from '@engine/browser';
 import type { TileView } from '../lib/tile-view';
 import { elementColor } from '../lib/element-colors';
@@ -64,19 +64,49 @@ export interface TileItem extends TreeItem {
     row?: ReactNode[];
 }
 
-function TreeRows({ items, depth = 0, above = '' }: { items: readonly TreeItem[]; depth?: number; above?: string }) {
+const SEP = '\u0000';
+const underOf = (item: TreeItem, above: readonly string[]) => above.includes(item.id) ? [] : item.under?.() ?? [];
+
+/** The way to the item `ids` end at, passing the others in order; the first found. */
+function wayTo(items: readonly TreeItem[], ids: readonly string[], above: readonly string[] = []): string[] | undefined {
+    if (!ids.length) return undefined;
+    for (const item of items) {
+        const way = [...above, item.id], left = item.id === ids[0] ? ids.slice(1) : ids;
+        if (!left.length) return way;
+        const found = wayTo(underOf(item, above), left, way);
+        if (found) return found;
+    }
+    return undefined;
+}
+
+/** The explorer's tree. `at`: the ids that lead to the open item, which is marked, with the rows above it unfolded.
+ * `query` keeps the rows that match, with the way to them. */
+export function Tree({ items, at = [], query = '' }: { items: readonly TreeItem[]; at?: readonly string[]; query?: string }) {
     const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-    const toggle = (id: string) => setOpen(previous => { const next = new Set(previous); if (!next.delete(id)) next.add(id); return next; });
-    return <>{items.map(item => {
-        const under = above.includes(`|${item.id}|`) ? [] : item.under?.() ?? [], expanded = open.has(item.id);
-        return <div key={item.id} role="none">
-            <ExplorerTreeRow id={item.id} depth={depth} hasChildren={under.length > 0} expanded={expanded} selected={false} ariaLabel={item.title} title={item.title}
+    const wanted = at.join(SEP), words = query.trim().toLowerCase();
+    const way = useMemo(() => wayTo(items, wanted ? wanted.split(SEP) : [])?.join(SEP), [items, wanted]);
+    useEffect(() => {
+        if (way === undefined) return;
+        const ids = way.split(SEP);
+        setOpen(previous => new Set([...previous, ...ids.map((_, i) => ids.slice(0, i + 1).join(SEP))]));
+    }, [way]);
+    const toggle = (key: string) => setOpen(previous => { const next = new Set(previous); if (!next.delete(key)) next.add(key); return next; });
+    const named = (item: TreeItem) => [item.title, item.element?.shortId].some(text => text?.toLowerCase().includes(words));
+    const holds = (item: TreeItem, above: readonly string[]): boolean => underOf(item, above).some(child => named(child) || holds(child, [...above, item.id]));
+    const rows = (list: readonly TreeItem[], above: readonly string[], all: boolean): ReactNode[] => list.flatMap(item => {
+        const path = [...above, item.id], key = path.join(SEP), under = underOf(item, above), found = !!words && holds(item, above), shown = all || named(item);
+        if (words && !shown && !found) return [];
+        const expanded = found || open.has(key);
+        return [<div key={item.id} role="none">
+            <ExplorerTreeRow id={item.id} depth={above.length} hasChildren={under.length > 0} expanded={expanded} selected={key === way} reveal ariaLabel={item.title} title={item.title}
                 label={item.element ? <ExplorerElementIdentity element={item.element} /> : item.title}
                 color={item.element && elementColor(item.element)} icon={item.element ? undefined : <Glyph path={item.glyph ?? GLYPHS.page} size={14} />}
-                count={under.length || undefined} onToggle={() => toggle(item.id)} onClick={item.onOpen} />
-            {expanded && <TreeRows items={under} depth={depth + 1} above={`${above}|${item.id}|`} />}
-        </div>;
-    })}</>;
+                count={under.length || undefined} onToggle={() => toggle(key)} onClick={item.onOpen} />
+            {expanded && rows(under, path, shown)}
+        </div>];
+    });
+    const list = rows(items, [], !words);
+    return list.length ? <>{list}</> : <p role="status" className="ui-tree-none">{words ? 'Nothing matches.' : 'Nothing to list.'}</p>;
 }
 
 /** The things of one group, shown the way the page is set to. `per`: how many tiles a row shows; absent, they wrap. */
@@ -86,7 +116,7 @@ export function TileList({ view, label, items, columns, glyph, per }: {
     columns: string[]; glyph?: string; per?: number | 'own';
 }) {
     if (view === 'table') return <Table columns={columns} rows={items.map(item => ({ id: item.id, onOpen: item.onOpen, cells: item.row ?? [<TableLink onOpen={item.onOpen}>{item.title}</TableLink>, ...(item.cells ?? [item.meta])] }))} />;
-    if (view === 'explorer') return <div className="ui-tree" role="group" aria-label={label}><TreeRows items={items.map(item => ({ glyph, ...item }))} /></div>;
+    if (view === 'explorer') return <div className="ui-tree" role="group" aria-label={label}><Tree items={items.map(item => ({ glyph, ...item }))} /></div>;
     const tiles = items.map((item, index) => item.tile ?? <ExploreTile key={item.id} index={index} title={item.title} meta={item.meta} image={item.image} glyph={item.glyph ?? glyph} fallback={item.fallback} onOpen={item.onOpen} />);
     return per ? <Rail label={label} per={per === 'own' ? undefined : per}>{tiles}</Rail> : <div className="ui-tile-grid">{tiles}</div>;
 }

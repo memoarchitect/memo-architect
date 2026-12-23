@@ -25,6 +25,7 @@ import './operational-pages.css';
 import './work-reader.css';
 
 const VIEWS = ['tiles', 'table', 'explorer', 'diagram'] as const;
+const COLUMNS = ['System', 'Kind', 'Systems', 'Description'];
 const SCOPE_TITLES = { sos: 'Systems of systems', system: 'Systems', external: 'External systems', virtual: 'Virtual systems' } as const;
 type Group = keyof typeof SCOPE_TITLES;
 
@@ -82,10 +83,10 @@ export function SystemsHome() {
             {view === 'diagram' ? <>
                 {trees.map(node => <SystemTree key={node.root} model={model} node={node} kind={kind} onOpen={open} />)}
                 {outside.length > 0 && <Group title={trees.length ? 'Other systems' : 'Systems'} count={outside.length}>
-                    <TileList view="tiles" label="Other systems" per={4.25} glyph={GLYPHS.element} columns={['System']} items={outside.map(item)} />
+                    <TileList view="table" label="Other systems" glyph={GLYPHS.element} columns={COLUMNS} items={outside.map(item)} />
                 </Group>}
             </> : groups.map(({ group, nodes }) => <Group key={group} title={SCOPE_TITLES[group]} count={nodes.length}>
-                <TileList view={view} label={SCOPE_TITLES[group]} per={4.25} glyph={GLYPHS.element} columns={['System', 'Kind', 'Systems', 'Description']} items={nodes.map(item)} />
+                <TileList view={view} label={SCOPE_TITLES[group]} per={4.25} glyph={GLYPHS.element} columns={COLUMNS} items={nodes.map(item)} />
             </Group>)}
         </section>
     </div></div>;

@@ -2,7 +2,6 @@ import { isStaticViewer } from '../config/feature-flags';
 import { useState, type ReactNode } from 'react';
 import { loadSavedImage, saveImage, useProjectAssets } from '../lib/explore-images';
 import { useModelStore } from '../store/model-store';
-import { toggleBrowser } from '../store/browser-mode';
 import { ProjectImagePicker } from './ProjectImagePicker';
 import { ExplorePosterStage, posterImage } from './ExploreVisuals';
 import './symmetric-explore.css';
@@ -78,23 +77,6 @@ export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
                 <div className="library-actions">
                     <ViewSwitch views={BOOK_VIEWS} value={view} onChange={setView} />
                     <SearchField value={search} onChange={setSearch} placeholder="Search books" />
-                    <button
-                        type="button"
-                        className="library-new"
-                        title="Toggle View Explorer"
-                        aria-label="Toggle View Explorer"
-                        onClick={() => {
-                            useModelStore.getState().setExplorerTab('views');
-                            toggleBrowser('books');
-                        }}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                    >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <rect x="3" y="3" width="18" height="18" rx="2" />
-                            <path d="M9 3v18M3 9h6M3 15h6" />
-                        </svg>
-                        View Explorer
-                    </button>
                     {!isStaticViewer() && <button className="library-new" disabled={!chapters.length} onClick={onNew}>+ New book</button>}
                 </div>
             </header>
@@ -145,23 +127,6 @@ export function BookTiles({ bookId, chapters, onOpen }: {
                 <div className="library-actions">
                     <ViewSwitch views={BOOK_VIEWS} value={view} onChange={setView} />
                     <SearchField value={search} onChange={setSearch} label="Search viewpoints and views" placeholder="Search this book" />
-                    <button
-                        type="button"
-                        className="library-new"
-                        title="Toggle View Explorer"
-                        aria-label="Toggle View Explorer"
-                        onClick={() => {
-                            useModelStore.getState().setExplorerTab('views');
-                            toggleBrowser('books');
-                        }}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                    >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <rect x="3" y="3" width="18" height="18" rx="2" />
-                            <path d="M9 3v18M3 9h6M3 15h6" />
-                        </svg>
-                        View Explorer
-                    </button>
                 </div>
             </header>
             {view === 'diagram' && groups.length > 0 && <BookTree label="Viewpoints" meta={count(shown.length, 'viewpoint')}
@@ -210,23 +175,6 @@ export function SystemLibraries({ libraries }: { libraries: ReturnType<typeof sy
                 <div className="library-actions">
                     <ViewSwitch views={BOOK_VIEWS} value={view} onChange={setView} />
                     <SearchField value={search} onChange={setSearch} placeholder="Search systems and books" />
-                    <button
-                        type="button"
-                        className="library-new"
-                        title="Toggle View Explorer"
-                        aria-label="Toggle View Explorer"
-                        onClick={() => {
-                            useModelStore.getState().setExplorerTab('views');
-                            toggleBrowser('books');
-                        }}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                    >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <rect x="3" y="3" width="18" height="18" rx="2" />
-                            <path d="M9 3v18M3 9h6M3 15h6" />
-                        </svg>
-                        View Explorer
-                    </button>
                 </div>
             </header>
             <BooksLead>Select a system to see its books, then select a book to open it.</BooksLead>

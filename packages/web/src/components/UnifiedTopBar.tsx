@@ -1,8 +1,9 @@
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { exploreRoots } from '../lib/hierarchy-explore';
 import { WorkbenchToolbar } from './WorkbenchToolbar';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
+import { systemOnPage } from '../view-routes';
 import { isFeatureEnabled } from '../config/feature-flags';
 
 export interface UnifiedTopBarProps {
@@ -12,7 +13,9 @@ export interface UnifiedTopBarProps {
 
 export function UnifiedTopBar({ problemsOpen, onToggleProblems }: UnifiedTopBarProps) {
     const model = useModelStore(s => s.model);
-    const workspace = useModelStore(s => s.workspace);
+    const { pathname, search } = useLocation();
+    const chosen = useModelStore(s => s.workspace);
+    const workspace = systemOnPage(pathname, search, chosen);
     const setActiveView = useModelStore(s => s.setActiveView);
     const setActiveMode = useModelStore(s => s.setActiveMode);
     const validation = useModelStore(s => s.validation);

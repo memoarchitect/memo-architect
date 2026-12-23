@@ -13,3 +13,4 @@
 .ui-table-link:hover { text-decoration: underline; }
 .ui-tree { padding: 6px 0; border: 1px solid #d5e3ec; border-radius: 12px; background: #ffffff; }
 .ui-tree .ex-row { min-height: 32px; }
+.ui-tree-none { margin: 0; padding: 12px 14px; font-size: 13px; color: #5c7188; }

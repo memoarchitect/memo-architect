@@ -91,12 +91,25 @@ export function isWorkLevel(view: string | undefined): view is 'clinical' | 'ope
     return view === 'clinical' || view === 'operational' || view === 'functional';
 }
 
-/** Home and the level pages show the whole model. A saved workspace belongs to the next scoped page,
- * and old links to them must not overwrite that preference. */
+/** Pages that show the whole model whatever system is chosen, such as Home, Systems and the levels. */
+const WHOLE_MODEL_VIEWS: ReadonlySet<string> = new Set(['dashboard', 'systems', 'clinical', 'operational', 'functional', 'software', 'hardware', 'sbom', 'bom', 'dhf-dashboard', 'ui-screens',
+    'ontology', 'rules', 'model-diff', 'import', 'settings']);
+
+/** The chosen system, on a page that narrows to it. On one that shows the whole model it is kept for the next
+ * scoped page, and an old link to such a page must not overwrite it. */
 export function workspaceForRoute(pathname: string, workspace: string | null): string | null {
     const path = pathname.replace(/\/+$/, '') || '/';
     const view = PATH_TO_STATIC_VIEW[path];
-    return view === 'dashboard' || isWorkLevel(view) ? null : workspace;
+    return view && WHOLE_MODEL_VIEWS.has(view) ? null : workspace;
+}
+
+/** The system a page shows, for the name in the top bar; null for the whole model. Books names its system in its address. */
+export function systemOnPage(pathname: string, search: string, workspace: string | null): string | null {
+    const params = new URLSearchParams(search);
+    if (pathname.replace(/\/+$/, '') !== '/viewpoints') return workspaceForRoute(pathname, workspace);
+    const named = params.get('bookSystem');
+    if (named) return named.replace(/^ws:/, '');
+    return ['subsystem', 'library', 'book'].some(name => params.has(name)) ? workspace : null;
 }
 
 /** Lower-case and hyphenate a segment so it survives a round trip through a URL. */

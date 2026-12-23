@@ -20,7 +20,7 @@ import { viewWriteup } from '../lib/viewpoint-book';
 //        - Assurance  : Requirements, Hazards, Verifications, SOUP, DHF documents
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { documentInRelease, functionalStructure, type DiagramDTO, type MemoElement, type MemoModelDTO, type ViewpointDTO } from '@engine/browser';
 import { writeFunctionalWork } from '../lib/functional-authoring';
@@ -38,8 +38,6 @@ import { LiveDiagramEmbed } from '../components/memo-markdown/LiveDiagramEmbed';
 import { DisclosureButton } from '../components/ui/DisclosureButton';
 import { ProjectImagePicker } from './ProjectImagePicker';
 import { loadSavedImage, resolveElementImageUrl, saveImage, useProjectAssets } from '../lib/explore-images';
-import { toggleBrowser, useBrowserMode } from '../store/browser-mode';
-import { ExplorerPanel } from '../components/ExplorerPanel';
 import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { overviewContent } from '../lib/overview-content';
 import { NewDocumentWizard } from '../dhf/NewDocumentWizard';
@@ -244,6 +242,8 @@ const TOOLS_MENU = [
     { label: 'Dashboards', path: '/dashboards', view: { type: 'dashboards' as const } },
 ];
 
+const PageExplorer = lazy(() => import('../components/PageExplorer'));
+
 export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     const updateElementField = useModelStore(s => s.updateElementField);
     const updateElementAttribute = useModelStore(s => s.updateElementAttribute);
@@ -308,7 +308,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     const [newRollupAgg, setNewRollupAgg] = useState<'sum' | 'max' | 'min' | 'avg'>('sum');
     const [logicalSection, setLogicalSection] = useState<'tiles' | 'breakdown' | 'ibd' | 'interfaces'>('tiles');
     const [swSection, setSwSection] = useState<'tiles' | 'modules' | 'breakdown' | 'ibd' | 'interfaces' | 'sbom' | 'rollups' | 'soup' | 'cybersecurity' | 'deployment' | 'containment'>('tiles');
-    const browserOpen = useBrowserMode(s => s.systems);
     const explorerTool = (
         activeTab === 'software' && swSection === 'cybersecurity' ? 'cybersecurity'
         : activeTab === 'assurance' && assuranceSubTab === 'risk-analysis' ? 'risk-analysis'
@@ -1317,7 +1316,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                 }}
             />}
             <div className="se-workspace">
-                {browserOpen && <ExplorerPanel browser="catalog" />}
+                <Suspense fallback={null}><PageExplorer page="systems" /></Suspense>
                 <aside id="explorer-sections" className="se-drawer-dock" aria-label="Node sections" hidden={!drawerOpen}>
                     <div className="se-drawer-head">
                         {drawerOpen && backButton}
@@ -1565,22 +1564,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             Books
                                         </Link>
                                     )}
-                                    <button
-                                        type="button"
-                                        className="se-crosslink"
-                                        title="Toggle System Explorer tree"
-                                        onClick={() => {
-                                            useModelStore.getState().setExplorerTab('model');
-                                            toggleBrowser('systems');
-                                        }}
-                                    >
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                            <rect x="3" y="3" width="7" height="5" rx="1" />
-                                            <rect x="14" y="16" width="7" height="5" rx="1" />
-                                            <path d="M6.5 8v10.5H14" />
-                                        </svg>
-                                        System Explorer
-                                    </button>
                                 </nav>
                             );
                         })()}
