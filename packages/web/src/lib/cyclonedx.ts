@@ -130,8 +130,11 @@ function escapeString(value: string): string {
     return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ');
 }
 
-export function generateSbomSysml(parsed: ParsedCycloneDxSbom): { fileName: string; packageName: string; sysml: string } {
-    const slug = toIdentifier(parsed.title, 'imported_sbom').toLowerCase();
+export function generateSbomSysml(
+    parsed: ParsedCycloneDxSbom,
+    system?: { id: string; name: string },
+): { fileName: string; packageName: string; sysml: string } {
+    const slug = toIdentifier(system ? `${system.name}_${parsed.title}` : parsed.title, 'imported_sbom').toLowerCase();
     const packageName = `sbom_${slug}`;
     const billId = toIdentifier(parsed.title, 'importedSbom');
     const fileName = `${packageName}.sysml`;
@@ -177,6 +180,9 @@ export function generateSbomSysml(parsed: ParsedCycloneDxSbom): { fileName: stri
     });
 
     lines.push(`    }`);
+    if (system) {
+        lines.push(`    #InDesignHistoryOf dependency from ${billId} to ${system.id};`);
+    }
     lines.push(`}`);
     lines.push(``);
 

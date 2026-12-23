@@ -57,16 +57,17 @@ describe('CycloneDX SBOM import', () => {
         expect(parsed.entries[1].licenseExpression).toBe('Zlib');
     });
 
-    it('emits valid SysML v2 SoftwareBillOfMaterials with SBOMEntry parts', () => {
+    it('emits valid SysML v2 SoftwareBillOfMaterials with SBOMEntry parts and optional System link', () => {
         const parsed = parseCycloneDxJson(sample);
-        const { fileName, sysml } = generateSbomSysml(parsed);
-        expect(fileName).toBe('sbom_infusionpumpfirmware_2_1_0_sbom.sysml');
+        const { fileName, sysml } = generateSbomSysml(parsed, { id: 'systems::InfusionPump', name: 'Infusion Pump' });
+        expect(fileName).toBe('sbom_infusion_pump_infusionpumpfirmware_2_1_0_sbom.sysml');
         expect(sysml).toContain('part InfusionPumpFirmware_2_1_0_SBOM : SoftwareBillOfMaterials {');
         expect(sysml).toContain('attribute :>> sbomFormat = SbomFormatKind::cycloneDx;');
         expect(sysml).toContain('attribute :>> specVersion = "1.5";');
         expect(sysml).toContain('part mbedtls_3_6_0 : SBOMEntry {');
         expect(sysml).toContain('attribute :>> packageUrl = "pkg:generic/mbedtls@3.6.0";');
         expect(sysml).toContain('attribute :>> checksum = "sha-256:deadbeef01";');
+        expect(sysml).toContain('#InDesignHistoryOf dependency from InfusionPumpFirmware_2_1_0_SBOM to systems::InfusionPump;');
     });
 
     it('rejects non-CycloneDX JSON', () => {

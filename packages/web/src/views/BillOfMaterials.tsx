@@ -59,9 +59,11 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
     const model = useModelStore(s => s.model);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
+    const headerWorkspace = useModelStore(s => s.workspace);
     const navigate = useNavigate();
     const [search, setSearch] = useState('');
-    const [draft, setDraft] = useState<{ parsed: ParsedCycloneDxSbom; fileName: string; sysml: string } | null>(null);
+    const [selectedSystem, setSelectedSystem] = useState<string>('');
+    const [draft, setDraft] = useState<{ parsed: ParsedCycloneDxSbom } | null>(null);
     const [importError, setImportError] = useState<string | null>(null);
     const [importStatus, setImportStatus] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
@@ -69,6 +71,16 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
 
     const bill = BILLS[family];
     const writable = connected && !pinned;
+
+    const realSystems = useMemo(() => {
+        const ws = model?.workspaceMembership?.workspaces ?? [];
+        return ws
+            .filter(w => w.scope !== 'virtual' && Boolean(model?.elements[w.root]))
+            .sort((x, y) => Number(y.scope === 'sos') - Number(x.scope === 'sos') || x.name.localeCompare(y.name, undefined, { numeric: true }));
+    }, [model]);
+
+    const activeSystemId = selectedSystem || (headerWorkspace && realSystems.some(w => w.root === headerWorkspace) ? headerWorkspace : '');
+    const activeSystem = realSystems.find(w => w.root === activeSystemId);
 
     const hwRows = useMemo<BillRow[]>(() => {
         if (!model || family !== 'hardware') return [];
@@ -92,25 +104,28 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
         try {
             const text = await file.text();
             const parsed = parseCycloneDxJson(text, file.name);
-            const { fileName, sysml } = generateSbomSysml(parsed);
-            setDraft({ parsed, fileName, sysml });
+            setDraft({ parsed });
         } catch (err) {
             setDraft(null);
             setImportError(err instanceof Error ? err.message : String(err));
         }
     };
 
+    const generated = draft
+        ? generateSbomSysml(draft.parsed, activeSystem ? { id: activeSystem.root, name: activeSystem.name } : undefined)
+        : null;
+
     const saveCycloneDx = async () => {
-        if (!draft || !writable || saving) return;
+        if (!draft || !generated || !writable || saving || !activeSystem) return;
         setSaving(true);
         setImportError(null);
         setImportStatus(null);
         try {
-            const res = await requestSbomImport(draft.fileName, draft.sysml);
+            const res = await requestSbomImport(generated.fileName, generated.sysml);
             if (res.error) {
                 setImportError(res.error);
             } else {
-                setImportStatus(`Saved ${draft.parsed.entries.length} SBOM entries to ${res.path ?? draft.fileName}. Rebuilding model…`);
+                setImportStatus(`Saved ${draft.parsed.entries.length} SBOM entries for ${activeSystem.name} to ${res.path ?? generated.fileName}. Rebuilding model…`);
                 setDraft(null);
             }
         } catch (err) {
@@ -123,7 +138,15 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
     const term = search.trim().toLowerCase();
 
     if (family === 'software') {
-        const filteredDeclared = declared.map(({ bill: doc, entries }) => ({
+        const membership = model.workspaceMembership?.membership ?? {};
+        const scopedDeclared = activeSystemId
+            ? declared.filter(({ bill: doc }) => {
+                const holders = membership[doc.id] ?? [];
+                return holders.includes(activeSystemId) || holders.length === 0;
+            })
+            : declared;
+
+        const filteredDeclared = scopedDeclared.map(({ bill: doc, entries }) => ({
             bill: doc,
             entries: term
                 ? entries.filter(entry =>
@@ -133,7 +156,7 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
                 : entries,
         })).filter(({ entries }) => entries.length > 0 || !term);
 
-        const totalEntries = declared.reduce((sum, item) => sum + item.entries.length, 0);
+        const totalEntries = scopedDeclared.reduce((sum, item) => sum + item.entries.length, 0);
 
         return (
             <div data-testid="sbom-page" style={{ display: 'contents' }}>
@@ -143,6 +166,21 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
                     about={bill.about}
                     tools={
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            <label htmlFor="sbom-system-select" style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.secondary }}>System</label>
+                            <select
+                                id="sbom-system-select"
+                                value={activeSystemId}
+                                onChange={e => setSelectedSystem(e.target.value)}
+                                style={{
+                                    padding: '6px 10px', borderRadius: 8, border: `1px solid ${COLOR.border}`,
+                                    background: COLOR.surface, color: COLOR.primary, fontSize: FONT.xs, minWidth: 180,
+                                }}
+                            >
+                                <option value="">All systems</option>
+                                {realSystems.map(w => (
+                                    <option key={w.root} value={w.root}>{w.name}</option>
+                                ))}
+                            </select>
                             {totalEntries > 0 && (
                                 <SearchField value={search} onChange={setSearch} placeholder="Find an SBOM component, supplier, purl…" />
                             )}
@@ -187,23 +225,23 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
                     {importError && <p role="alert" style={{ fontSize: FONT.sm, color: '#B42318', margin: '0 0 12px' }}>{importError}</p>}
                     {importStatus && <p role="status" style={{ fontSize: FONT.sm, color: '#1B7F4B', margin: '0 0 12px' }}>{importStatus}</p>}
 
-                    {draft && (
+                    {draft && generated && (
                         <PageSection
                             title={`CycloneDX import preview · ${draft.parsed.title}`}
-                            note={`CycloneDX ${draft.parsed.specVersion} · ${draft.parsed.entries.length} ${draft.parsed.entries.length === 1 ? 'component' : 'components'}`}
+                            note={`CycloneDX ${draft.parsed.specVersion} · ${draft.parsed.entries.length} ${draft.parsed.entries.length === 1 ? 'component' : 'components'}${activeSystem ? ` · System: ${activeSystem.name}` : ''}`}
                         >
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
                                 <button
                                     type="button"
-                                    disabled={!writable || saving}
+                                    disabled={!writable || saving || !activeSystem}
                                     onClick={() => void saveCycloneDx()}
                                     style={{
                                         padding: '7px 14px', borderRadius: 8, border: 0,
-                                        background: writable ? COLOR.accent : COLOR.border, color: '#fff',
-                                        fontSize: FONT.xs, fontWeight: 600, cursor: writable && !saving ? 'pointer' : 'not-allowed',
+                                        background: writable && activeSystem ? COLOR.accent : COLOR.border, color: '#fff',
+                                        fontSize: FONT.xs, fontWeight: 600, cursor: writable && !saving && activeSystem ? 'pointer' : 'not-allowed',
                                     }}
                                 >
-                                    {saving ? 'Saving…' : `Save to model/sbom/${draft.fileName}`}
+                                    {saving ? 'Saving…' : activeSystem ? `Save for ${activeSystem.name} (model/sbom/${generated.fileName})` : 'Select a System above to save'}
                                 </button>
                                 <button
                                     type="button"
@@ -215,6 +253,7 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
                                 >
                                     Cancel
                                 </button>
+                                {!activeSystem && <span style={{ fontSize: FONT.xs, color: COLOR.muted }}>Choose a System above first so the SBOM is associated with that system.</span>}
                                 {!writable && <span style={{ fontSize: FONT.xs, color: COLOR.muted }}>Connect to a writable project to save into the model.</span>}
                             </div>
                             <Table
