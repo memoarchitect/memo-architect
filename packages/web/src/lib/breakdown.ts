@@ -90,10 +90,10 @@ export function breakdownGrowth(model: MemoModelDTO, id: string, branch: Breakdo
             const beside = (at ? breakdown.children(at) : breakdown.parts).map(part => part.kind);
             const shared = new Set(beside.filter((name, index) => beside.indexOf(name) !== index));
             const kinds = !at && realizes ? rootKinds(model, id, kind) : writable(model, target) ? addableKinds(model, model.elements[target], [kind]) : [];
-            // Then the ontology's own order, general before particular. A system's top is no part of another part, unless the model has it there.
+            // Then the branch's own kind (a logical part is a Logical component), then the ontology's order, general before particular. A system's top is no part of another part, unless the model has it there.
             const place = new Map((model.registries?.kinds ?? []).map((item, index) => [item.name, index]));
             const tops = new Set(at ? Object.values(SYSTEM_TOP).filter(name => !beside.includes(name)) : []);
-            cache.set(key, kinds.filter(item => !tops.has(item.name)).sort((a, b) => Number(shared.has(b.name)) - Number(shared.has(a.name)) || place.get(a.name)! - place.get(b.name)!));
+            cache.set(key, kinds.filter(item => !tops.has(item.name)).sort((a, b) => Number(shared.has(b.name)) - Number(shared.has(a.name)) || Number(b.name === kind) - Number(a.name === kind) || place.get(a.name)! - place.get(b.name)!));
         }
         return cache.get(key)!;
     };

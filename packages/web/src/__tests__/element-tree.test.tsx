@@ -71,6 +71,12 @@ describe('what a Breakdown reads and adds', () => {
         expect(startTree).toHaveBeenCalledWith('EmptySystem', 'Main assembly', expect.objectContaining({ name: 'HardwareSystem' }));
     });
 
+    it('offers a logical component first, not a system, when no kind is shared', () => {
+        const kinds = model();
+        kinds.registries.kinds = [...kinds.registries.kinds.filter((item: any) => item.name !== 'LogicalComponent'), kinds.registries.kinds.find((item: any) => item.name === 'LogicalComponent')];
+        expect(breakdownGrowth(kinds, 'PumpSystem', 'logical', readBreakdown(kinds, 'PumpSystem', 'logical')).kindsFor(undefined)[0].name).toBe('LogicalComponent');
+    });
+
     it('offers general kinds first under a part, and no system top there', () => {
         const under = model();
         under.elements.rig = { ...under.elements.pumpSoftware, id: 'rig', name: 'rig', shortName: 'rig', kind: 'HardwareSystem' };
