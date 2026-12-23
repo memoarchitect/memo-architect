@@ -216,4 +216,21 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
         });
     }, 240_000);
 
+
+    it('names the workflow of a clinical procedure on the procedure itself', async () => {
+        const entrypoint = 'model/methodology/project.sysml';
+        const imported = readFileSync(join(EXAMPLES, 'gastric-bypass-variants', entrypoint), 'utf8')
+            .replace('    private import memo::*;', '    private import memo::*;\n    private import operational_authoring::*;');
+        const procedure = `package operational_authoring {\n    private import memo::*;\n    private import memo_extension_clinical::*;\n    use case leakRepair : ClinicalProcedure;\n}\n`;
+        await withExample({ [file]: procedure, [entrypoint]: imported }, async (project, root) => {
+            const useCaseId = 'operational_authoring::leakRepair';
+            const result = await writeOperationalWork(root, dto(project), { workspace: null, operation: 'workflow', level: 'clinical', useCaseId }, 'Repair the leak', selectedOutlineSource(root, config()), file);
+            expect(result.success, result.error).toBe(true);
+            const written = readFileSync(join(root, file), 'utf8');
+            expect(written).toContain('ref :>> workflow = repairTheLeak;');
+            expect(written).not.toContain('RealizesUseCase');
+            const current = dto(await loadProjectModel({ projectRoot: root, config: config(), cache: false }));
+            expect(current.relationships.some(edge => edge.type === 'clinicalHasWorkflow' && edge.sourceId === useCaseId && edge.targetId === result.elementId)).toBe(true);
+        }, 'gastric-bypass-variants');
+    }, 240_000);
 });

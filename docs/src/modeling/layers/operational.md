@@ -46,7 +46,7 @@ concrete paths that need analysis (scenarios), each an ordered list of actions.
 
 | Relationship | Meaning |
 |---|---|
-| `RealizesUseCase` | A workflow realizes a use case. |
+| `RealizesUseCase` | A workflow realizes a use case. A `ClinicalProcedure` names its `workflow` instead. |
 | `Motivates` | A need motivates a use case. |
 | `EnablesUseCase` | A capability enables a use case. |
 | `RequiresCapability` | The intended use requires a capability. |

@@ -167,6 +167,45 @@ describe('the list of a level', () => {
     });
 });
 
+describe('a procedure that is itself a use case', () => {
+    const kinds = [...model.registries!.kinds!.filter(kind => kind.name !== 'ClinicalUseCase' && kind.name !== 'ClinicalWorkflow'), { name: 'UseCase' }, { name: 'Workflow' },
+        { name: 'ClinicalUseCase', label: 'Clinical use case', superType: 'UseCase' }, { name: 'ClinicalWorkflow', label: 'Clinical workflow', superType: 'Workflow' },
+        { name: 'Procedure', label: 'Procedure', superType: 'ClinicalUseCase', items: [{ name: 'how', isReference: true, type: 'ClinicalWorkflow' }], parts: [{ name: 'results', type: 'Result' }] }, { name: 'Result', label: 'Result' }];
+    const stated = { elements: { ...Object.fromEntries(elements.filter(item => item.id.startsWith('flow')).map(item => [item.id, item])), ...Object.fromEntries([
+        el('all', 'Procedure', 'Treat'), el('soft', 'Procedure', 'Treat soft tissue'), el('repair', 'Procedure', 'Repair', { doc: 'The tissue is mended.', attributes: { trigger: 'The tissue is torn.' } }), el('repair::closed', 'Result', 'Closed', { owner: 'repair' }),
+        el('later', 'Procedure', 'Repair later'), el('test', 'Procedure', 'Test'), el('nurse', 'User', 'Nurse'),
+    ].map(item => [item.id, item])) }, relationships: [
+        { id: 'h', type: 'hasWorkflow', sourceId: 'repair', targetId: 'flow' }, { id: 's1', type: 'specialization', sourceId: 'soft', targetId: 'all' }, { id: 's2', type: 'specialization', sourceId: 'repair', targetId: 'soft' },
+        { id: 's3', type: 'specialization', sourceId: 'later', targetId: 'soft' }, { id: 'i1', type: 'includesStep', sourceId: 'all', targetId: 'test' }, { id: 'p', type: 'participatesIn', sourceId: 'nurse', targetId: 'repair' }],
+    registries: { kinds, relationships: [{ name: 'hasWorkflow', label: 'has workflow', sourceEnd: { type: 'Procedure' }, targetEnd: { type: 'ClinicalWorkflow' } }] } } as unknown as MemoModelDTO;
+
+    it('is listed once under its general one, and one that others can include stands apart', () => {
+        open('/clinical?view=tiles', stated);
+        expect([...container.querySelectorAll('.ui-shelf-title')].map(item => item.textContent)).toEqual(['Treat soft tissue', 'includesStep']);
+        expect(tiles()).toEqual(['Repair', 'Repair later', 'Test']);
+    });
+
+    it('is one box of the tree, and opens its page with the workflow, goal and results', () => {
+        open('/clinical?view=diagram', stated);
+        expect([...container.querySelectorAll('.dt-root, .dt-card')].map(item => item.textContent)).toEqual(['Treat', 'Treat soft tissue', 'Repair', 'Repair later']);
+        press('.dt-card', 'Repair');
+        expect(tiles()).toEqual(['Planned repair', 'Stop early']);
+        expect(container.querySelector('.book-sheet')!.textContent!.split('The tissue is mended.')).toHaveLength(2);
+        expect(sections()).toEqual(expect.arrayContaining(['TriggerThe tissue is torn.', expect.stringContaining('Closed')]));
+    });
+
+    it('says each of its relations once', () => {
+        open('/clinical?subject=repair&tab=relations', stated);
+        expect(related().sort()).toEqual(['Nurse | participatesIn | ← Incoming', 'Repair | has workflow | Outgoing →', 'Test | includesStep | Outgoing →', 'Treat soft tissue | specialization | Outgoing →']);
+    });
+
+    it('reads a general one as the heading of the others', () => {
+        open('/clinical?group=soft', stated);
+        expect(container.querySelector('.book-sheet h2')!.textContent).toBe('Treat soft tissue');
+        expect(tiles()).toEqual(['Repair', 'Repair later']);
+    });
+});
+
 describe('a clinical step an operative workflow refines', () => {
     it('names the workflow and its scenario beside the step, and no other step', () => {
         const linked = { ...model, elements: { ...model.elements, ...Object.fromEntries([

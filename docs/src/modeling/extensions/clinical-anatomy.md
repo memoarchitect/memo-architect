@@ -11,7 +11,8 @@ public import memo_extension_clinical::*;   // also brings in anatomy
 ![Clinical and anatomy extensions](../../images/modeling/ext-clinical-anatomy.svg)
 
 1. **Clinical procedure** — a `ClinicalProcedure` is one way to treat an
-   indication. It names its indications, its target anatomy and its workflow, and
+   indication. It is a kind of clinical use case, so it states its goal, trigger,
+   success outcome and people itself; write no use case beside it. It names its indications, its target anatomy and its workflow, and
    holds its endpoints, challenges and opportunities. It is not a workflow: it has one.
 2. **Steps** — the steps are the `ClinicalStep`s of the workflow's scenarios, with
    performers, instruments, difficulty and duration. Access and anesthesia are
@@ -83,14 +84,13 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
 
 ## Views
 
-- The **Clinical Procedures** page lists the procedures in one group for each general use
-  case, as tiles, as a table or as a use case diagram. A group is a use case that others
-  specialize (`:>`). In the
-  diagram, each group and each procedure links to its page. Filters come from what the procedures' kind
+- The **Clinical Procedures** page lists the procedures in one group for each general
+  procedure, as a tree, as tiles, as a table or in the explorer. A group is a procedure that others
+  specialize (`:>`). One that others can `include` stands apart. In the
+  tree, each group and each procedure links to its page. Filters come from what the procedures' kind
   declares, such as target anatomy.
-- A procedure and the use case it carries out are read as one thing. The procedure's page has the
-  use case's description, trigger, success outcome, diagram and relations, and a link to the use case opens
-  the procedure. Only a use case that groups others, or that no procedure carries out, has its own page.
+- A new workflow for a procedure is named by the procedure's `workflow`, so no `RealizesUseCase` is written for it.
+  In a model that still has a separate use case for a procedure, the two are read as one page.
 - A procedure reads as a book. Its overview counts the people, systems, instruments, steps and
   scenarios, with the average time and the difficulty its steps state. Below are its clinical
   workflow with its scenarios, and a section for each
@@ -106,7 +106,7 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
   diagram opens it. Most steps need none, and a step without one is complete.
 - An operational flow ([action flow view](../views/action-flow.md)) with a
   swimlane per role shows the procedure.
-- **Sidebar › Views › Use Cases** groups procedures under the use cases they realize,
+- **Sidebar › Views › Use Cases** groups workflows under the use cases they realize,
   with variants as switchable rows.
 
 The `gastric-bypass-variants` example in the ontology package models a Roux-en-Y

@@ -13,7 +13,7 @@ import { exploreDirectChildren, exploreGroupedSystems, exploreNodeInfo, exploreR
 import { loadSavedImage, resolveElementImageUrl, saveImage, useProjectAssets } from '../lib/explore-images';
 import { overviewContent } from '../lib/overview-content';
 import { SystemArtwork } from './SystemArtwork';
-import { workCatalog } from '../lib/work-levels';
+import { kindLabel, workCatalog } from '../lib/work-levels';
 import { readBook, type Book } from '../lib/book-document';
 import { bookVolumes } from '../lib/viewpoint-book';
 import './explore-landing.css';
@@ -177,7 +177,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                         actionLabel={LEVEL_NAMES.clinical}
                         onAction={() => openClinical()}
                     >
-                        <TileList view={view} label={LEVEL_NAMES.clinical} per={4.25} columns={[clinicalPreview.isGroup ? 'Use case' : 'Workflow', hasProcedures ? 'Procedures' : 'Use cases']} items={clinicalPreview.items.map((item, index) => {
+                        <TileList view={view} label={LEVEL_NAMES.clinical} per={4.25} columns={[kindLabel(model!, clinicalPreview.items[0].kind), hasProcedures ? 'Procedures' : 'Use cases']} items={clinicalPreview.items.map((item, index) => {
                             const pic = clinicalPictures.get(item.attributes.providedId ?? '')
                                 ?? clinicalPictures.get(item.shortId ?? '')
                                 ?? resolveElementImageUrl(model, item.id);

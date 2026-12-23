@@ -1,7 +1,8 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { ontologyNamesShortened, projectDefinitionNames } from './package-source.js';
 import {
-    usageNameFor, operationalConforms as conforms, operationalWorkLevel, usableByStep, usableKinds, wouldIncludeCycle,
+    usageNameFor, operationalConforms as conforms, operationalWorkLevel, usableByStep, usableKinds, workflowCaseLinks, wouldIncludeCycle,
+    indexKinds, kindConformsTo,
     type OperationalWriteContext, functionalCatalog, functionalFlowsInScope, functionalFlowSteps,
 } from '@memoarchitect/tools';
 import { resolve, relative, sep } from 'node:path';
@@ -69,7 +70,14 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
         const refinement = async (from: string, to: string) =>
             `#ModelingMetadata::Refinement dependency from ${await ref(home.file, home.package!, from, 'qualified')} to ${await ref(home.file, home.package!, to, 'qualified')};`;
         const linkWorkflow = async (from: string, to: string) => {
-            if (model.relationships.some(edge => edge.type === 'realizesUseCase' && edge.sourceId === from && edge.targetId === to)) return;
+            if (workflowCaseLinks(model).some(link => link.workflowId === from && link.useCaseId === to)) return;
+            // A use case whose kind has a place for its workflow, as a clinical procedure does, names it there while the place is free.
+            const place = workflowPlace(model, to), target = model.elements[to];
+            if (place && target.file === home.file && !workflowCaseLinks(model).some(link => link.useCaseId === to)) {
+                if (target.provenance?.declaration.writable === false) throw new Error('The use case is read-only.');
+                await add(target.file, to, `ref :>> ${place} = ${await ref(target.file, model.elements[from] ? to : home.package!, from, 'feature', place)};`);
+                return;
+            }
             // Placed like every other link (`linkPlacement`): in the definition that features an end, else beside the work.
             const placed = linkPlacement({ sourceId: from, targetId: to }, 'connection', model);
             if (placed.error) throw new Error(placed.error);
@@ -203,6 +211,17 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
 }
 
 /** A declaration with a body, each member one indent deeper than the header; empty members are left out. */
+/** The reference in which a use case of this kind names its workflow, when the ontology declares one. */
+function workflowPlace(model: MemoModelDTO, useCaseId: string): string | undefined {
+    const kinds = indexKinds(model.registries?.kinds ?? []), seen = new Set<string>();
+    for (let kind = kinds.get(model.elements[useCaseId]?.kind ?? ''); kind && !seen.has(kind.name); kind = kinds.get(kind.superType ?? '')) {
+        seen.add(kind.name);
+        const place = kind.items?.find(item => item.isReference && item.type && kindConformsTo(item.type, 'Workflow', kinds));
+        if (place) return place.name;
+    }
+    return undefined;
+}
+
 function block(header: string, ...members: string[]): string {
     const lines = members.flatMap(member => member.split('\n')).filter(line => line.trim());
     return `${header} {\n${lines.map(line => `    ${line}`).join('\n')}\n}`;

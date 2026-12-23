@@ -134,7 +134,7 @@ function About({ element, also, image, children }: { element: MemoElement; also?
     const said = goalStatement && element.name.trim().toLowerCase() !== goalStatement.replace(/\.$/, '').trim().toLowerCase() && !element.doc?.includes(goalStatement);
     return (
         <>{children}<div className={`wr-hero${image ? ' wr-hero--picture' : ''}`}>
-            <div className="wr-hero-copy">{said && <p className="wr-lead">{goalStatement}</p>}<Prose text={element.doc} /><Prose text={also?.doc} /></div>
+            <div className="wr-hero-copy">{said && <p className="wr-lead">{goalStatement}</p>}<Prose text={element.doc} />{also !== element && <Prose text={also?.doc} />}</div>
             {image && <figure className="wr-figure"><img src={image.src} alt={image.of.name} />{image.of !== element && <figcaption>{image.of.name}</figcaption>}</figure>}
         </div></>
     );
@@ -192,7 +192,7 @@ function relationGroups(model: MemoModelDTO, related: readonly Related[]): Relat
     for (const { group, items, relation, direction, steps } of related) for (const found of items) {
         // A procedure is the use case it carries out: it is named once, and its workflow is already linked to it.
         const carrier = carriedBy(found.id), item = carrier ?? found;
-        if (carrier && relation === 'realizesUseCase') continue;
+        if (carrier && carrier !== found && relation === 'realizesUseCase') continue;
         const label = group ?? plural(kindLabel(model, item.kind)), relLabel = ontologyLabel(model.registries, relation);
         const at = groups.get(label) ?? { type: label, label, rows: [] }, id = `${relLabel}:${direction}:${item.id}`;
         if (!at.rows.some(row => row.id === id)) at.rows.push({ id, relLabel, direction, peerId: item.id, peerName: item.name, peerKind: item.kind, peerShortId: item.shortId, steps: steps?.(item.id) });
@@ -350,7 +350,10 @@ function LevelHome({ model, catalog, go, picture }: ViewProps) {
             meta: own(element).find(feature => feature.values.length)?.values.map(value => value.name).join(', ') ?? count(subjects.workflowsOf(element).length, 'workflow') });
         const list = groups.map(({ heading, cases }) => ({ heading, title: heading?.name ?? (groups.length > 1 ? 'Other use cases' : 'Use cases'), entries: cases.flatMap(listOf) }));
         const placed = new Set(list.flatMap(row => row.entries.map(item => item.element.id)));
-        const rest = [...subjects.subjects.filter(item => !placed.has(item.id)).map(item => asSubject(item)),
+        // One that others can include is no kind of them, so it stands apart, as it does under the tree.
+        const other = subjects.subjects.filter(item => !placed.has(item.id)), included = other.filter(item => catalog.useCases.includes(item));
+        if (included.length) list.push({ heading: undefined, title: ontologyLabel(model.registries, 'includesStep'), entries: included.map(item => asSubject(item)) });
+        const rest = [...other.filter(item => !included.includes(item)).map(item => asSubject(item)),
             ...unlinked.map((element): Listed => ({ element, address: { workflow: element.id }, meta: count(catalog.scenarios(element.id).length, 'scenario') }))];
         return rest.length ? [...list, { heading: undefined, title: 'Without a use case', entries: rest }] : list;
     }, [catalog]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -443,7 +446,7 @@ function UseCaseTree({ model, catalog, useCase, go }: { model: MemoModelDTO; cat
     const { members, carriedBy } = catalog, named = (item: MemoElement) => (carriedBy(item.id) ?? item).name;
     const node = (item: MemoElement): DecompositionNode => {
         const below = members(item.id);
-        return { id: item.id, label: named(item), children: below.map(child => ({ id: child.id, label: named(child), meta: members(child.id).length ? [count(members(child.id).length, 'use case')] : undefined })) };
+        return { id: item.id, label: named(item), children: below.map(child => ({ id: child.id, label: named(child), meta: members(child.id).length ? [count(members(child.id).length, kindLabel(model, members(child.id)[0].kind).toLowerCase())] : undefined })) };
     };
     const shown = members(useCase.id), all = [useCase, ...shown, ...shown.flatMap(item => members(item.id))];
     const optional = unique(all.flatMap(item => catalog.includes(item.id))).filter(item => !all.includes(item));
@@ -480,7 +483,7 @@ function useCaseChapter(shared: ViewProps, group: MemoElement): Chapter {
     const below = (item: MemoElement, seen: Set<string> = new Set()): MemoElement[] => seen.has(item.id) ? [] : (seen.add(item.id), [item, ...catalog.kindsOf(item.id).flatMap(child => below(child, seen))]);
     const all = below(group);
     const workflows = unique(all.flatMap(item => catalog.realizedBy(item.id)));
-    const subjects = unique(workflows.flatMap(item => catalog.subjects.subjectsOf(item.id)));
+    const subjects = unique([...all.filter(item => catalog.subjects.subjects.includes(item)), ...workflows.flatMap(item => catalog.subjects.subjectsOf(item.id))]);
     const loose = workflows.filter(item => !catalog.subjects.subjectsOf(item.id).length);
     const capabilities = unique([...all, ...aboveOf(catalog, group)].flatMap(item => catalog.capabilitiesFor(item.id)));
     return { kind: kindLabel(model, group.kind), element: group, address: { group: group.id }, pages: [
@@ -545,7 +548,7 @@ function subjectChapter(shared: ViewProps, subject: MemoElement, workflows: Memo
     const useCase = catalog.carries(subject), others = unique(workflows.flatMap(item => catalog.uses(item.id))).filter(item => item !== useCase);
     const facts = workFacts(model, catalog, workflows);
     /** What the procedure's own relations already name. */
-    const told = new Set([...workflows, ...facts.people.map(item => item.element)].map(item => item.id));
+    const told = new Set([...(useCase === subject ? [] : workflows), ...facts.people.map(item => item.element)].map(item => item.id));
     const capabilities = useCase ? unique(aboveOf(catalog, useCase).flatMap(item => catalog.capabilitiesFor(item.id))) : [];
     return { kind: kindLabel(model, subject.kind), element: subject, address: { subject: subject.id }, pages: [
         { id: 'overview', title: 'Overview', body: () => <>
@@ -559,7 +562,7 @@ function subjectChapter(shared: ViewProps, subject: MemoElement, workflows: Memo
         </> },
         useCase && diagramPage(shared, useCase),
         capabilities.length > 0 && { id: 'capabilities', title: 'Capabilities', body: () => <CapabilityList {...{ picture, select }} items={capabilities} /> },
-        relationsPage(model, [...stepRelations(facts), ...ownRelations(model, subject.id), ...(useCase ? [...useCaseRelations(catalog, useCase), ...otherUseCaseLinks(model, useCase.id).filter(link => !told.has(link.items[0].id))] : []),
+        relationsPage(model, [...stepRelations(facts), ...(useCase === subject ? [] : ownRelations(model, subject.id)), ...(useCase ? [...useCaseRelations(catalog, useCase), ...otherUseCaseLinks(model, useCase.id).filter(link => !told.has(link.items[0].id))] : []),
             { items: others, relation: 'realizesUseCase', direction: 'outgoing' }], opener(shared)),
         propertiesPage(subject, useCase),
     ] };

@@ -10,7 +10,7 @@
 // such as a clinical procedure, is read from what its kind declares.
 // The functional level starts from the operational steps the system performs, so it has no use cases of its own.
 
-import { functionalScenarios, functionalScopes, indexKinds, kindConformsTo, operationalCatalog, operationalConforms, operationalWorkLevel, useCasesUnder, type MemoElement, type MemoModelDTO } from '@engine/browser';
+import { functionalScenarios, functionalScopes, indexKinds, kindConformsTo, operationalCatalog, operationalConforms, operationalWorkLevel, useCasesUnder, workflowCaseLinks, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { attributeLabel } from './ontology-labels';
 import { stepLinks, type StepLinks } from './operational-steps';
 import { scenarioSteps, stepsOf } from './scenario-steps';
@@ -65,12 +65,13 @@ function declaredFeatures(model: MemoModelDTO, kind: string) {
 /** One thing an element's kind has a place for, and what the element has there. */
 export interface Feature { name: string; title: string; type: string; values: MemoElement[] }
 
-/** The elements that have a workflow of this level without being one, and what each says about itself. */
-function subjectCatalog(model: MemoModelDTO, workflowKind: string) {
+/** The elements that have a workflow of this level without being one, and what each says about itself. A use case that
+ * others specialize is a heading for them, not one of them. */
+function subjectCatalog(model: MemoModelDTO, workflowKind: string, isHeading: (id: string) => boolean) {
     const kinds = indexKinds(model.registries?.kinds ?? []);
     const conforms = (kind: string | undefined, to: string) => !!kind && kindConformsTo(kind, to, kinds);
     const subjectKinds = (model.registries?.kinds ?? []).filter(kind => declaredFeatures(model, kind.name).some(item => !item.owned && conforms(item.type, workflowKind))).map(kind => kind.name);
-    const subjects = Object.values(model.elements).filter(item => !item.isDefinition && subjectKinds.includes(item.kind));
+    const subjects = Object.values(model.elements).filter(item => !item.isDefinition && subjectKinds.includes(item.kind) && !isHeading(item.id));
     const owned = new Map<string, MemoElement[]>();
     const ids = new Set(subjects.map(item => item.id));
     for (const item of Object.values(model.elements)) if (item.owner && ids.has(item.owner)) owned.set(item.owner, [...owned.get(item.owner) ?? [], item]);
@@ -85,7 +86,9 @@ function subjectCatalog(model: MemoModelDTO, workflowKind: string) {
         values: unique(isOwned ? (owned.get(subject.id) ?? []).filter(item => conforms(item.kind, type))
             : (linked.get(subject.id) ?? []).filter(item => item.type === type).map(item => item.target)),
     }));
-    const workflowsOf = (subject: MemoElement) => unique(features(subject).filter(item => conforms(item.type, workflowKind)).flatMap(item => item.values));
+    const carriedOut = workflowCaseLinks(model).filter(link => ids.has(link.useCaseId) && conforms(model.elements[link.workflowId]?.kind, workflowKind));
+    const workflowsOf = (subject: MemoElement) => unique([...features(subject).filter(item => conforms(item.type, workflowKind)).flatMap(item => item.values),
+        ...carriedOut.filter(link => link.useCaseId === subject.id).map(link => model.elements[link.workflowId])]);
     const byWorkflow = new Map<string, MemoElement[]>();
     for (const subject of subjects) for (const workflow of workflowsOf(subject)) byWorkflow.set(workflow.id, [...byWorkflow.get(workflow.id) ?? [], subject]);
     return { subjects, features, workflowsOf, isWorkflowFeature: (item: Feature) => conforms(item.type, workflowKind), subjectsOf: (workflowId: string) => byWorkflow.get(workflowId) ?? [] };
@@ -100,29 +103,32 @@ export function workCatalog(model: MemoModelDTO, level: 'clinical' | 'operationa
     const cases = new Set(useCases.map(item => item.id));
     const { from, to } = edgeIndex(model);
     const links = stepLinks(model);
-    const subjects = subjectCatalog(model, kinds.workflow);
 
     /** The use cases that are a kind of one, and the more general ones it is a kind of. */
     const kindsOf = (id: string) => unique(to(id, 'specialization').filter(x => cases.has(x.id)));
+    const subjects = subjectCatalog(model, kinds.workflow, id => cases.has(id) && kindsOf(id).length > 0);
     const generalOf = (id: string) => unique(from(id, 'specialization').filter(x => cases.has(x.id)));
     /** The use cases one always or sometimes carries out: its own and what the more general ones include. */
     const includes = (id: string, seen: Set<string> = new Set()): MemoElement[] => seen.has(id) ? [] : (seen.add(id), unique([...from(id, 'includesStep').filter(x => cases.has(x.id)), ...generalOf(id).flatMap(x => includes(x.id, seen))]));
     const children = (id: string) => useCasesUnder(model, id).filter(x => cases.has(x.id));
     const roots = useCases.filter(item => !generalOf(item.id).length && !to(item.id, 'includesStep').some(parent => cases.has(parent.id)));
     const families = roots.filter(item => children(item.id).length);
-    const realizedBy = (id: string) => unique(to(id, 'realizesUseCase').filter(w => operationalConforms(model, w.id, kinds.workflow)));
+    const carried = workflowCaseLinks(model);
+    const realizedBy = (id: string) => unique(carried.filter(link => link.useCaseId === id && operationalConforms(model, link.workflowId, kinds.workflow)).map(link => model.elements[link.workflowId]));
     /** What a use case is a heading for: the cases that are a kind of it or, when no workflow carries it out, those it includes. */
     const members = (id: string) => { const kinds = kindsOf(id); return kinds.length || realizedBy(id).length ? kinds : children(id); };
     const carriedIn = (subject: MemoElement) => unique(subjects.workflowsOf(subject).flatMap(item => uses(item.id)));
-    /** The subject, such as a procedure, that is a use case: each has only the other. None for a use case that groups others. */
+    /** The subject, such as a procedure, that a use case is: itself, or the one that has only its workflow. None for a use case that groups others. */
     const carriedBy = (id: string): MemoElement | undefined => {
+        const own = subjects.subjects.find(item => item.id === id);
+        if (own) return own;
         const found = kindsOf(id).length ? [] : unique(realizedBy(id).flatMap(item => subjects.subjectsOf(item.id)));
         return found.length === 1 && carriedIn(found[0]).length === 1 ? found[0] : undefined;
     };
     /** The use case a subject is. */
-    const carries = (subject: MemoElement) => carriedIn(subject).find(item => carriedBy(item.id) === subject);
+    const carries = (subject: MemoElement) => cases.has(subject.id) ? subject : carriedIn(subject).find(item => carriedBy(item.id) === subject);
     const capabilitiesFor = (id: string) => unique(to(id, 'enablesUseCase').filter(c => operationalConforms(model, c.id, 'OperationalCapability')));
-    const uses = (id: string) => unique(from(id, 'realizesUseCase').filter(x => cases.has(x.id)));
+    const uses = (id: string) => unique(carried.filter(link => link.workflowId === id && cases.has(link.useCaseId)).map(link => model.elements[link.useCaseId]));
     /** The operational work that realizes a piece of clinical work. */
     const realization = (id: string) => unique(to(id, 'realizes').filter(x => operationalWorkLevel(model, x.id) === 'operational'));
     /** The clinical work a piece of operational work realizes. */
