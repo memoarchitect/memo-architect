@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { useNavigation } from '../navigation/use-navigation';
 import { readReleaseDhf, requestReleaseDhf } from '../store/ws-client';
@@ -502,6 +503,13 @@ function SoupSystemPane({
     const unverifiedReqs = summary.requirementsTotal - summary.requirementsWithEvidence;
     const unevaluatedDefects = summary.defectsTotal - summary.defectsEvaluated;
     const missingDocs = summary.documentsTotal - summary.documentsWithRevision;
+    const navigate = useNavigate();
+    const openAddRelease = () => {
+        const state = useModelStore.getState();
+        state.setActiveMode('dashboard');
+        state.setActiveView({ type: 'releases' });
+        navigate(`/releases?system=${encodeURIComponent(view.system.id)}&create=1`);
+    };
 
     return (
         <div className="soup-system-scroll" data-testid="soup-system-view">
@@ -527,7 +535,19 @@ function SoupSystemPane({
                     <label>
                         <span>Release</span>
                         {view.system.releases.length === 0 ? (
-                            <span className="soup-badge soup-badge--gap" data-testid="soup-no-release-badge">No release yet</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <span className="soup-badge soup-badge--gap" data-testid="soup-no-release-badge">No release yet</span>
+                                <button
+                                    type="button"
+                                    onClick={openAddRelease}
+                                    style={{
+                                        border: 'none', background: 'none', padding: 0, cursor: 'pointer',
+                                        color: COLOR.accent, fontSize: '13px', fontWeight: 600,
+                                    }}
+                                >
+                                    Add release →
+                                </button>
+                            </span>
                         ) : (
                             <select
                                 data-testid="soup-release-select"
@@ -547,7 +567,17 @@ function SoupSystemPane({
                         <strong>{view.system.name} has no release record yet.</strong>{' '}
                         {view.items.length === 0
                             ? 'No SOUP is linked to this system’s software either.'
-                            : `${view.items.length} SOUP item${view.items.length === 1 ? ' is' : 's are'} used by its software, but none can be pinned to a shipped version until a release record exists.`}
+                            : `${view.items.length} SOUP item${view.items.length === 1 ? ' is' : 's are'} used by its software, but none can be pinned to a shipped version until a release record exists.`}{' '}
+                        <button
+                            type="button"
+                            onClick={openAddRelease}
+                            style={{
+                                border: 'none', background: 'none', padding: 0, cursor: 'pointer',
+                                color: COLOR.accent, font: 'inherit', fontWeight: 600, textDecoration: 'underline',
+                            }}
+                        >
+                            Create a release for {view.system.name} →
+                        </button>
                     </div>
                 )}
 

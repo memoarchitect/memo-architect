@@ -9,6 +9,7 @@
 
 import { inferVerification } from '../lib/release-verification';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { defaultReleaseFile, indexKinds, kindConformsTo, type ModelDiffSummary } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { ShownSystem } from '../components/ShownSystem';
@@ -50,9 +51,10 @@ export function Releases() {
     const features = useMemo(() => (model ? variabilityView(model, validation, workspace).features : []), [model, validation, workspace]);
     const soup = useMemo(() => (model ? soupItems(model, validation) : []), [model, validation]);
     const devices = useMemo(() => (model ? regulatedDevices(model, workspace) : []), [model, workspace]);
+    const [searchParams] = useSearchParams();
     const [diff, setDiff] = useState<{ title: string; summary?: ModelDiffSummary; error?: string; busy?: boolean } | null>(null);
-    const [creating, setCreating] = useState(false);
-    const [systemId, setSystemId] = useState<string | null>(null);
+    const [creating, setCreating] = useState(() => searchParams.get('create') === '1');
+    const [systemId, setSystemId] = useState<string | null>(() => searchParams.get('system'));
     const [stage, setStage] = useState<Stage>('released');
     /** A release by id, or by the name it was just written under, before the model has it. */
     const [chosen, setChosen] = useState<string | null>(null);
