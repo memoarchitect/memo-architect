@@ -49,6 +49,15 @@ it('reads a link\'s topic from its ports and a transfer\'s carrier from its allo
     expect(carriers.has('p::filtered')).toBe(false);
 });
 
+it('reads the carrier of a transfer allocated to a plain connection', () => {
+    const m = model();
+    m.relationships.push(
+        { id: 'p::wire', type: 'connect', sourceId: 'p::sensor', targetId: 'p::filter' } as never,
+        { id: 'a5', type: 'allocatedTo', sourceId: 'p::filtered', targetId: 'p::wire' } as never,
+    );
+    expect(carrierIndex(m).get('p::filtered')?.map(c => c.link.id)).toEqual(['p::wire']);
+});
+
 it('traces an item by its type, names each topic, and marks a cross-node hop nothing carries', () => {
     const result = queryDataTrace(dataTraceIndex(model()), 'pose', 'All', false);
     expect(result.rows.map(row => [row.action.id, row.status])).toEqual([['p::sense', 'Source'], ['p::smooth', 'Process'], ['p::show', 'Sink']]);

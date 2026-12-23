@@ -79,7 +79,7 @@ export function topicOfLink(model: MemoModelDTO, link: MemoRelationship): MemoEl
 
 /** Every transfer allocated to a link, with the link and its topic. One transfer may be carried by several links. */
 export function carrierIndex(model: MemoModelDTO): Map<string, Carrier[]> {
-    const links = new Map(relationshipsOfType(model, 'interface', 'connection', 'flow').map(r => [r.id, r]));
+    const links = new Map(relationshipsOfType(model, 'interface', 'connect', 'flow').map(r => [r.id, r]));
     const index = new Map<string, Carrier[]>();
     for (const rel of relationshipsOfType(model, 'allocatedTo')) {
         const link = links.get(rel.targetId);
