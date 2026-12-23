@@ -680,6 +680,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
             interfaces: [],
             sbomRows: [],
             soupItems: [],
+            cybersecurityItems: [],
             deploymentRows: [],
             deploymentDiagram: null,
             containmentItems: [],
@@ -4319,7 +4320,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                         </svg>
                                     </div>
                                     <div className="se-wb-tile-title">Cybersecurity</div>
-                                    <div className="se-wb-tile-sub">Threats and attack surface</div>
+                                    <div className="se-wb-tile-sub">{swOverview.cybersecurityItems.length > 0 ? `${swOverview.cybersecurityItems.length} ${swOverview.cybersecurityItems.length === 1 ? 'item' : 'items'}` : 'Threats and attack surface'}</div>
                                 </button>
 
                                 <button type="button" className={`se-wb-tile${hasDeploy ? ' is-available' : ' is-disabled'}`} disabled={!hasDeploy} onClick={() => setSwSection('deployment')}>
