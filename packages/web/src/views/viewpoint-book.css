@@ -210,7 +210,7 @@
 .library-card .library-chapter { padding-top: 66px; height: 100%; }
 .library-icon {
     position: absolute; top: 18px; left: 20px; width: 44px; height: 44px; display: grid; place-items: center;
-    border-radius: 12px; background: var(--wash); color: var(--teal); cursor: pointer;
+    border-radius: 12px; background: var(--item, var(--teal)); color: var(--paper); cursor: pointer;
 }
 .library-cover + .library-icon { top: 24px; left: 28px; background: color-mix(in srgb, var(--paper) 14%, transparent); color: var(--paper); }
 .library-icon img { width: 44px; height: 44px; object-fit: contain; border-radius: 12px; padding: 3px; background: var(--paper); }

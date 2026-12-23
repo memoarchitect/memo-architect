@@ -28,6 +28,7 @@ import { Donut } from '../components/ui/Donut';
 import { Sparkline } from '../components/ui/Sparkline';
 import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
 import { itemColor } from '../lib/item-colors';
+import { ITEM_GLYPHS } from '../lib/item-glyphs';
 import { ItemColors } from '../components/ItemColors';
 import { viewpointCaption } from './DashboardList';
 import { ExploreLandingPage } from './ExploreLandingPage';
@@ -559,7 +560,7 @@ function HealthWidget() {
 
 
 /** The pages in the navigation that Architect builds from the model, each switched on, as tiles. */
-const FEATURE_PAGES = ['traceability', 'review-dashboard', 'statistics', 'suspect-links', 'interfaces', 'releases', 'change', 'dsm'];
+const FEATURE_PAGES = ['traceability', 'review-dashboard', 'statistics', 'suspect-links', 'interfaces', 'releases', 'change', 'dsm'] as const;
 
 function FeatureDashboardsWidget() {
     const { openEntry } = useNavigation();
@@ -570,24 +571,13 @@ function FeatureDashboardsWidget() {
     return (
         <Rail label="Feature dashboards" per={2.12}>
             {entries.map(entry => (
-                <ItemColors key={entry.id} of={entry.id}><WideCard icon={FEATURE_GLYPHS[entry.id] ?? GLYPHS.page} title={entry.label}
+                <ItemColors key={entry.id} of={entry.id}><WideCard icon={ITEM_GLYPHS[entry.id as typeof FEATURE_PAGES[number]]} title={entry.label}
                     caption={FEATURE_CAPTIONS[entry.id]} chips={[NAV_SECTIONS.find(section => section.id === entry.section)?.label ?? '']}
                     onOpen={() => openEntry(entry)} /></ItemColors>
             ))}
         </Rail>
     );
 }
-
-const FEATURE_GLYPHS: Record<string, string> = {
-    traceability: 'M3 4h18v16H3zM3 10h18M3 15h18M9 4v16M15 4v16',
-    'review-dashboard': 'M9 4h6v3H9zM6 6h12v15H6zM9 13l2 2 4-4',
-    statistics: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-    'suspect-links': 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
-    interfaces: 'M4 12h6M14 12h6M10 8v8M14 8v8',
-    releases: 'M12 2l9 5v10l-9 5-9-5V7z',
-    change: 'M4 7h13l-3-3M20 17H7l3 3',
-    dsm: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
-};
 
 const FEATURE_CAPTIONS: Record<string, string> = {
     traceability: 'What traces to what',

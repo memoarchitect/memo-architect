@@ -9,6 +9,7 @@ import { openExplorer, useBrowserMode } from '../store/browser-mode';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { LEVEL_NAMES, viewToPath } from '../view-routes';
 import { itemColor, type ItemGroup } from '../lib/item-colors';
+import { ITEM_GLYPHS } from '../lib/item-glyphs';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
 import { launcherIsAvailable, openLauncher } from '../lib/launcher-client';
 import { SidebarIcon } from './sidebar-icons';
@@ -225,26 +226,14 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'dsm',
             label: 'Design Structure Matrix',
             path: '/dsm',
-            icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="3" width="18" height="18" rx="2" />
-                    <path d="M9 3v18M15 3v18M3 9h18M3 15h18" />
-                    <circle cx="12" cy="6" r="1" fill="currentColor" />
-                    <circle cx="18" cy="12" r="1" fill="currentColor" />
-                </svg>
-            ),
+            icon: <Glyph path={ITEM_GLYPHS.dsm} />,
             onLaunch: () => openView({ type: 'dsm' }, 'dashboard', '/dsm'),
         }] : []),
         {
             id: 'interfaces', kind: 'LogicalInterface',
             label: 'Interfaces',
             path: '/interfaces',
-            icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                </svg>
-            ),
+            icon: <Glyph path={ITEM_GLYPHS.interfaces} />,
             onLaunch: () => openView({ type: 'interfaces' }, 'dashboard', '/interfaces'),
         },
         {
@@ -321,12 +310,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'traceability',
             label: 'Traceability',
             path: '/traceability',
-            icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M9 11l3 3L22 4" />
-                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-                </svg>
-            ),
+            icon: <Glyph path={ITEM_GLYPHS.traceability} />,
             onLaunch: () => openView({ type: 'traceability' }, 'dashboard', '/traceability'),
         }] : []),
         {
@@ -345,12 +329,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'releases',
             label: 'Releases',
             path: '/releases',
-            icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z" />
-                    <circle cx="7" cy="7" r="1.2" fill="currentColor" />
-                </svg>
-            ),
+            icon: <Glyph path={ITEM_GLYPHS.releases} />,
             onLaunch: () => openView({ type: 'releases' }, 'dashboard', '/releases'),
         },
         riskTile,
@@ -370,37 +349,21 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'review',
             label: 'Design Review',
             path: '/review',
-            icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                    <circle cx="12" cy="12" r="3" />
-                </svg>
-            ),
+            icon: <Glyph path={ITEM_GLYPHS.review} />,
             onLaunch: () => openView({ type: 'review-dashboard' }, 'dashboard', '/review'),
         }] : []),
         {
             id: 'suspect',
             label: 'Suspect Links',
             path: '/suspect-links',
-            icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-                    <path d="M12 9v4M12 17h.01" />
-                </svg>
-            ),
+            icon: <Glyph path={ITEM_GLYPHS.suspect} />,
             onLaunch: () => openView({ type: 'suspect-links' }, 'dashboard', '/suspect-links'),
         },
         {
             id: 'projects',
             label: 'Projects and Impact',
             path: '/projects',
-            icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="18" cy="18" r="3" />
-                    <circle cx="6" cy="6" r="3" />
-                    <path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12" />
-                </svg>
-            ),
+            icon: <Glyph path={ITEM_GLYPHS.projects} />,
             onLaunch: () => openView({ type: 'change' }, 'dashboard', '/projects'),
         },
         ...(isFeatureEnabled('model-tools') ? [
@@ -419,11 +382,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
                 id: 'statistics',
                 label: 'Statistics',
                 path: '/statistics',
-                icon: (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M18 20V10M12 20V4M6 20v-6" />
-                    </svg>
-                ),
+                icon: <Glyph path={ITEM_GLYPHS.statistics} />,
                 onLaunch: () => openView({ type: 'statistics' }, 'dashboard', '/statistics'),
             },
         ] : []),
@@ -462,14 +421,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'ontology',
             label: 'Ontology',
             path: '/ontology',
-            icon: (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="5" r="2.5" />
-                    <circle cx="5" cy="19" r="2.5" />
-                    <circle cx="19" cy="19" r="2.5" />
-                    <path d="M12 7.5 6.5 16.5M12 7.5l5.5 9M7.5 19h9" />
-                </svg>
-            ),
+            icon: <Glyph path={ITEM_GLYPHS.ontology} />,
             onLaunch: () => openView({ type: 'ontology' }, 'dashboard', '/ontology'),
         }] : []),
         {

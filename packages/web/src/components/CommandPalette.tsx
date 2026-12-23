@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, type CSSProperties } from 'react';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { DIAGRAM_TYPE_META } from '../constants';
 import { FONT } from '../styles/tokens';
@@ -6,6 +6,8 @@ import type { MemoElement, DiagramDTO } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 import { itemColor } from '../lib/item-colors';
+import { ITEM_GLYPHS } from '../lib/item-glyphs';
+import { GLYPHS, IconTile } from './ui/Cards';
 
 /** Dispatched on window to open the palette without the keyboard. */
 export const OPEN_COMMAND_PALETTE = 'memo:open-command-palette';
@@ -16,6 +18,8 @@ interface PaletteItem {
     sublabel?: string;
     kind: 'element' | 'diagram' | 'tool' | 'viewpoint';
     color?: string;
+    /** Its own icon; absent, its kind's. */
+    glyph?: string;
     action: () => void;
 }
 
@@ -62,10 +66,10 @@ export function CommandPalette() {
 
         // Tools
         result.push(
-            { id: 'tool:dsm', color: itemColor('dsm'), label: 'DSM', sublabel: 'Design Structure Matrix', kind: 'tool', action: () => setActiveView({ type: 'dsm' }) },
-            { id: 'tool:traceability', color: itemColor('traceability'), label: 'Traceability Matrix', sublabel: 'N\u00d7N trace matrix with presets', kind: 'tool', action: () => setActiveView({ type: 'traceability' }) },
-            { id: 'tool:interfaces', color: itemColor('interfaces'), label: 'Interfaces', sublabel: 'The interfaces between two parts, savable as a page', kind: 'tool', action: () => setActiveView({ type: 'interfaces' }) },
-            { id: 'tool:ontology', color: itemColor('ontology'), label: 'Ontology', sublabel: 'Ontology Viewer', kind: 'tool', action: () => setActiveView({ type: 'ontology' }) },
+            { id: 'tool:dsm', color: itemColor('dsm'), glyph: ITEM_GLYPHS.dsm, label: 'DSM', sublabel: 'Design Structure Matrix', kind: 'tool', action: () => setActiveView({ type: 'dsm' }) },
+            { id: 'tool:traceability', color: itemColor('traceability'), glyph: ITEM_GLYPHS.traceability, label: 'Traceability Matrix', sublabel: 'N\u00d7N trace matrix with presets', kind: 'tool', action: () => setActiveView({ type: 'traceability' }) },
+            { id: 'tool:interfaces', color: itemColor('interfaces'), glyph: ITEM_GLYPHS.interfaces, label: 'Interfaces', sublabel: 'The interfaces between two parts, savable as a page', kind: 'tool', action: () => setActiveView({ type: 'interfaces' }) },
+            { id: 'tool:ontology', color: itemColor('ontology'), glyph: ITEM_GLYPHS.ontology, label: 'Ontology', sublabel: 'Ontology Viewer', kind: 'tool', action: () => setActiveView({ type: 'ontology' }) },
         );
 
         if (!model) return result;
@@ -143,12 +147,7 @@ export function CommandPalette() {
 
     if (!open) return null;
 
-    const kindIcon: Record<string, string> = {
-        element: '\u25CB',
-        diagram: '\u25A6',
-        tool: '\u2699',
-        viewpoint: '\u25C9',
-    };
+    const kindGlyph = { element: GLYPHS.element, diagram: GLYPHS.view, tool: GLYPHS.page, viewpoint: GLYPHS.viewpoint };
 
     return (
         <div
@@ -194,9 +193,7 @@ export function CommandPalette() {
                             onMouseEnter={() => setSelectedIdx(idx)}
                             onClick={() => { item.action(); setOpen(false); }}
                         >
-                            <span style={{ color: item.color || '#9CA3AF', fontSize: '12px' }}>
-                                {kindIcon[item.kind] || '\u25CB'}
-                            </span>
+                            <span style={{ display: 'contents', '--item': item.color } as CSSProperties}><IconTile path={item.glyph ?? kindGlyph[item.kind]} size="small" /></span>
                             <span className="text-sm truncate" style={{ color: '#1a1a1a' }}>{item.label}</span>
                             {item.sublabel && (
                                 <span className="text-xs truncate ml-auto" style={{ color: '#9CA3AF' }}>{item.sublabel}</span>
