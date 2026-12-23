@@ -29,7 +29,7 @@ export interface ScenarioPageProps {
     model: MemoModelDTO;
     scenario: Element;
     selectedId?: string;
-    /** The method's word for a level ("Clinical", "Operational"). */
+    /** The word before a kind of work ("Clinical", "Operational"). */
     levelName: (level?: OperationalWorkLevel) => string;
     writable: boolean;
     diagram: ReactNode;

@@ -1,3 +1,4 @@
+import { LEVEL_NAMES } from '../view-routes';
 import { workCatalog } from '../lib/work-levels';
 import { bookLink } from '../lib/book-document';
 import { listsBySystem } from '../lib/system-sections';
@@ -1546,7 +1547,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                                 <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
                                             </svg>
-                                            Clinical
+                                            {LEVEL_NAMES.clinical}
                                         </Link>
                                     )}
                                     {libraryLink && (

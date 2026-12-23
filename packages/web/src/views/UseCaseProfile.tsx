@@ -23,7 +23,7 @@ const field = { font: 'inherit', fontSize: 14, padding: '8px 10px', border: `1px
 export interface UseCaseProfileProps {
     model: MemoModelDTO;
     useCase: Element;
-    /** The method's word for a level ("Clinical", "Operational"). */
+    /** The word before a kind of work ("Clinical", "Operational"). */
     levelName: (level?: OperationalWorkLevel) => string;
     writable: boolean;
     busy: boolean;
