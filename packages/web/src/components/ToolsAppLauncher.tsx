@@ -568,11 +568,12 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         { title: 'Software', apps: software },
         { title: 'Hardware', apps: hardware },
         ...layerGroups.filter(group => group.title !== STRUCTURAL),
-        // What works across the layers, and any tool whose kind the method puts in none.
+        // Review and verification tools, generated artifacts, then workspace tools and settings.
+        { title: 'Review', apps: byId(['traceability', 'review', 'suspect', 'rules', 'diff', 'dsm', 'statistics']) },
+        { title: 'Artifacts', apps: byId(['dhf', 'releases', 'analysis']) },
         { title: 'Tools & workspace', apps: [
             ...layered.filter(tool => !placed.has(tool.id)),
-            ...byId(['traceability', 'dhf', 'releases', 'review', 'dsm', 'variability', 'rules', 'suspect', 'ai', 'analysis',
-                'projects', 'diff', 'statistics', 'launcher', 'import', 'ontology', 'settings']),
+            ...byId(['variability', 'projects', 'ai', 'launcher', 'import', 'ontology', 'settings']),
         ] },
     ].filter(g => g.apps.length > 0);
 
