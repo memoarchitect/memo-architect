@@ -893,6 +893,7 @@ function UrlNavigationSync() {
             url = viewToPath(activeView);
         }
 
+        const viewAddress = url;
         const carriedElementId = diagramChanged ? null : selectedElementId;
         if (url && activeView.type !== 'element-detail' && activeView.type !== 'welcome' && carriedElementId) {
             const el = model?.elements[carriedElementId];
@@ -924,7 +925,7 @@ function UrlNavigationSync() {
         if ((activeView.type === 'pathway' || activeView.type === 'explore' || isWorkLevel(activeView.type)) && url) {
             const address = routerAddress();
             const current = pathToView(address.pathname, address.search);
-            if (current?.type === activeView.type && viewToPath(current) === url
+            if (current?.type === activeView.type && viewToPath(current) === viewAddress
                 && address.pathname + address.search !== location.pathname + location.search) return;
         }
 
