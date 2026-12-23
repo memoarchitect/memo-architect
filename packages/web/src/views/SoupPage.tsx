@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { useNavigation } from '../navigation/use-navigation';
 import { readReleaseDhf, requestReleaseDhf } from '../store/ws-client';
+import { ShownSystem } from '../components/ShownSystem';
 import { SearchField, Segmented } from '../components/ui/Controls';
 import { DocumentSheetReader, type SheetDocumentMeta } from './DocumentSheetReader';
 import { attributeLabel } from '../lib/ontology-labels';
@@ -138,6 +139,7 @@ export function SoupPage({
 
     return (
         <div className="soup-shell" data-testid="soup-page">
+            <ShownSystem id={tab === 'system' ? activeSystemId : null} />
             <div className="soup-top">
                 <h1>SOUP</h1>
                 <Segmented

@@ -8,6 +8,7 @@ import { createElement } from 'react';
 import { act } from 'react-dom/test-utils';
 import { Releases } from '../views/Releases';
 import { useModelStore } from '../store/model-store';
+import { useShownSystem } from '../components/ShownSystem';
 
 const diffs: Array<[string, string]> = [];
 const created: Array<Record<string, unknown>> = [];
@@ -99,6 +100,17 @@ describe('the Design History page', () => {
         expect(view.querySelector('[data-testid="release-facts"]')!.textContent).toBe('Pump · PN-relPumpA · revision A · released · commit aaaaaaa');
         choose(view, 'Pump', 'In preparation');
         expect(offered(view)).toEqual(['relPumpB · revision B · draft']);
+    });
+
+    it('tells the top bar which system is chosen, until the page closes', () => {
+        useModelStore.setState({ workspace: 'Lab' });
+        const view = render();
+        expect(useShownSystem.getState().id).toBe('Lab');
+        choose(view, 'Pump');
+        expect(useShownSystem.getState().id).toBe('Pump');
+        expect(useModelStore.getState().workspace).toBe('Lab');
+        act(() => root!.unmount()); root = null;
+        expect(useShownSystem.getState().id).toBeUndefined();
     });
 
     it('lists every system of the model, nested as the model holds them, on the page and in Create a release', () => {

@@ -11,6 +11,7 @@ import { inferVerification } from '../lib/release-verification';
 import { useMemo, useState } from 'react';
 import { defaultReleaseFile, indexKinds, kindConformsTo, type ModelDiffSummary } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
+import { ShownSystem } from '../components/ShownSystem';
 import { PageFrame } from '../components/ui/PageFrame';
 import { requestReleaseCreate, requestReleaseDiff, sendElementUpdate, sendVersionOpen } from '../store/ws-client';
 import { isReleased, releaseRecords, systemReleases, type ReleaseRecordRow, type SystemReleases } from '../lib/releases-view';
@@ -121,6 +122,7 @@ export function Releases() {
 
     return (
         <PageFrame title="Releases" about="The documents of each release of a system, and the SOUP it contains." tools={!pinned && <button type="button" className="ui-pill" data-testid="create-release" disabled={!connected} onClick={() => setCreating(c => !c)}>{creating ? 'Close' : 'Create a release'}</button>}><div data-testid="releases">
+            <ShownSystem id={system?.systemId ?? null} />
             {creating && !pinned && <CreateRelease rows={rows} choices={choices} systemId={system?.systemId} features={features.map(f => ({ id: f.id, label: f.label }))}
                 onDone={made => { setCreating(false); show({ system: made.itemId, stage: made.released ? 'released' : 'preparation', release: made.name }); setWritten(made.label); }} />}
 
