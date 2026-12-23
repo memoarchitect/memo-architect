@@ -2608,7 +2608,19 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
     const allFeatures = useMemo(() => featureViewpoints(wholeModel), [wholeModel]);
     const sections = useMemo(() => {
         if (!model || !bySystem) return [];
-        const views = systemSections(model.diagrams ?? [], view => homeOfView(view, membership), membership);
+        const scoped = model.diagrams ?? [];
+        const scopedIds = new Set(scoped.map(v => v.id));
+        const unlinked = (wholeModel?.diagrams ?? []).filter(v =>
+            !scopedIds.has(v.id) && !homeOfView(v, wholeModel?.workspaceMembership),
+        );
+        const allViews = [...scoped, ...unlinked];
+        const homeOf = (view: DiagramDTO): string | undefined => {
+            if (view.matrix?.system) return homeOfView(view, membership);
+            const hasSystemElement = (view.elementIds ?? []).some(id => Boolean(membership?.home?.[id]));
+            if (!hasSystemElement) return undefined;
+            return homeOfView(view, membership);
+        };
+        const views = systemSections(allViews, homeOf, membership);
         // A feature that shows no view yet is listed at its own home, which may have no view either.
         const bare = allFeatures.features.filter(feature => feature.diagrams.length === 0 && model.elements[feature.featureId]);
         const homes = systemSections(bare, feature => membership?.home?.[feature.featureId], membership);
@@ -2616,7 +2628,7 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
             [...views, ...homes.filter(home => !views.some(section => section.key === home.key)).map(home => ({ ...home, items: [] as DiagramDTO[] }))],
             section => section.root, membership,
         ).map(({ items: [section] }) => ({ ...section, model: { ...model, diagrams: section.items } }));
-    }, [model, bySystem, membership, allFeatures]);
+    }, [model, wholeModel, bySystem, membership, allFeatures]);
 
     const tree = (sectionModel: MemoModelDTO | null, scope: string, keepFeature: (id: string) => boolean) => (
         <ViewpointTree
