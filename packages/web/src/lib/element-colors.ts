@@ -11,6 +11,7 @@
 
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
+import { getKindColorOverride, getLayerColorOverride } from './color-overrides';
 
 const WHITE = [1, 1, 1], linear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 const luminance = ([r, g, b]: number[]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
@@ -58,17 +59,23 @@ function kindIndex(model: ColorSource): Map<string, string> | undefined {
     return index;
 }
 
-/** The colour of a kind, by its declared name. */
+/** The colour of a kind, by its declared name (honouring user overrides in Settings > Colors). */
 export function kindColor(kind: string | undefined, model?: ColorSource): string {
+    if (kind) {
+        const override = getKindColorOverride(kind);
+        if (override) return override;
+    }
     return (kind && kindIndex(sourceOf(model))?.get(kind)) || NEUTRAL_COLOR;
 }
 
-/** The colour of an element: its kind's, else its definition's kind (for usages), else its layer's. */
+/** The colour of an element: user kind override, then its kind's, else its definition's kind (for usages), else its layer's. */
 export function elementColor(
     element: (Pick<MemoElement, 'kind'> & Partial<Pick<MemoElement, 'id' | 'layer'>>) | null | undefined,
     model?: ColorSource,
 ): string {
     if (!element) return NEUTRAL_COLOR;
+    const kindOverride = getKindColorOverride(element.kind);
+    if (kindOverride) return kindOverride;
     const source = sourceOf(model);
     const index = kindIndex(source);
     const direct = element.kind ? index?.get(element.kind) : undefined;
@@ -76,6 +83,8 @@ export function elementColor(
     if (element.id && source?.elements) {
         const defId = source.workspaceMembership?.definitionOf?.[element.id];
         const defEl = defId ? source.elements[defId] : undefined;
+        const defKindOverride = getKindColorOverride(defEl?.kind);
+        if (defKindOverride) return defKindOverride;
         const fromDef = defEl?.kind ? index?.get(defEl.kind) : undefined;
         if (fromDef) return fromDef;
         if (defEl?.layer) {
@@ -119,8 +128,11 @@ const normalize = (layer: string) => layer.trim().toLowerCase().replace(/[\s_]+/
  * share, so a layer always reads in the colour of what it holds.
  */
 export function layerColor(layer: string | undefined, given?: ColorSource): string {
+    if (!layer) return NEUTRAL_COLOR;
+    const override = getLayerColorOverride(layer);
+    if (override) return override;
     const model = sourceOf(given);
-    if (!layer || !model) return NEUTRAL_COLOR;
+    if (!model) return NEUTRAL_COLOR;
     const key = normalize(layer);
     const authored = layerPalette(useModelStore.getState().availableOntologies).get(key);
     if (authored) return authored;

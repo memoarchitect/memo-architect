@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { CSSProperties } from 'react';
+import { getLayerColorOverride } from './color-overrides';
 
 interface ItemGroupColors {
     /** The group's colour, then its variations. The items take them in turn. */
@@ -50,8 +51,24 @@ export const groupColors = (group: ItemGroup): readonly string[] => GROUPS[group
 const COLOR_OF = new Map(Object.values(GROUPS).flatMap(({ colors, items }) =>
     items.flatMap((ids, at) => ids.map(id => [id, colors[at % colors.length]] as const))));
 
+const ITEM_LAYER_ALIAS: Record<string, string> = {
+    operational: 'operational', 'operational-explorer': 'operational', clinical: 'operational', 'clinical-explorer': 'operational',
+    functional: 'functional', 'functional-explorer': 'functional', functions: 'functional',
+    logical: 'logical', 'explore-home': 'logical', explore: 'logical', interfaces: 'logical',
+    software: 'software', soup: 'software', sbom: 'software', 'ui-screens': 'software',
+    hardware: 'hardware', bom: 'hardware',
+    requirements: 'requirements', risk: 'safety-risk', 'risk-analysis': 'safety-risk',
+    cybersecurity: 'cybersecurity', 'human-factors': 'human-factors', verification: 'verification-validation',
+    dhf: 'artifacts', viewpoints: 'artifacts', diagram: 'artifacts', 'view-explorer': 'artifacts',
+};
+
 /** The colour of an item, or of a group, by its id. One that is not listed, such as a layer a project adds, has the colour of `otherwise`. */
 export function itemColor(item: string | undefined, otherwise: ItemGroup = 'information'): string {
+    if (item) {
+        const layerKey = ITEM_LAYER_ALIAS[item];
+        const override = layerKey ? getLayerColorOverride(layerKey) : undefined;
+        if (override) return override;
+    }
     if (item && COLOR_OF.has(item)) return COLOR_OF.get(item)!;
     return GROUPS[item && Object.hasOwn(GROUPS, item) ? item as ItemGroup : otherwise].colors[0];
 }
