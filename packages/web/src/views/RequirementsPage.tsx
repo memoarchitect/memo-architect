@@ -117,6 +117,14 @@ function collectScopeRoots(model: NonNullable<ReturnType<typeof useModelStore.ge
     return ids;
 }
 
+/** Extract the `systems/<group>/<name>` (or `systems/<name>`) prefix from a file path, if any. */
+function systemFolderOf(file?: string): string | null {
+    if (!file) return null;
+    const norm = file.replace(/\\/g, '/').toLowerCase();
+    const m = norm.match(/(?:^|\/)(systems\/[^/]+(?:\/[^/]+)?)\//);
+    return m ? m[1] : null;
+}
+
 export function RequirementsPage() {
     const model = useModelStore(s => s.model);
     const connected = useModelStore(s => s.connected);
@@ -159,6 +167,9 @@ export function RequirementsPage() {
         const registry = indexKinds(model.registries?.kinds ?? []);
         const membership = model.workspaceMembership?.membership ?? {};
         const scopeRoots = activeSystemId ? collectScopeRoots(model, activeSystemId) : null;
+        const allowedFolders = scopeRoots
+            ? new Set([...scopeRoots].map(id => systemFolderOf(model.elements[id]?.file)).filter((f): f is string => Boolean(f)))
+            : null;
 
         const reqs = Object.values(model.elements)
             .filter(el => {
@@ -166,6 +177,10 @@ export function RequirementsPage() {
                 const isReq = REQ_ROOT_KINDS.some(base => kindConformsTo(el.kind, base, registry));
                 if (!isReq) return false;
                 if (!scopeRoots) return true;
+                const elFolder = systemFolderOf(el.file);
+                // Never leak a requirement authored inside another system's folder into this system.
+                if (elFolder && allowedFolders && allowedFolders.size > 0 && !allowedFolders.has(elFolder)) return false;
+                if (elFolder && allowedFolders?.has(elFolder)) return true;
                 const holders = membership[el.id] ?? [];
                 return holders.some(h => scopeRoots.has(h));
             })
