@@ -38,7 +38,7 @@ const colorOf = (app: AppTile) => itemColor(app.id, app.group);
 interface ToolGroup { title: string; apps: AppTile[] }
 
 /** The order of the Structural section: the systems first. A layer or tool not named here comes last. */
-const STRUCTURAL_ORDER = ['explore-home', 'layer:layerLogical', 'interfaces'];
+const STRUCTURAL_ORDER = ['explore-home', 'logical', 'layer:layerLogical', 'interfaces'];
 
 const STRUCTURAL = 'Structural';
 /** A list of parts with their quantities. */
@@ -529,11 +529,12 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             : openView({ type: 'explore' }, 'diagram', '/explore?section=behavior&tab=functions'),
     };
 
-    const page = (type: 'software' | 'hardware' | 'sbom' | 'bom', label: string, glyph: string): AppTile => ({
+    const page = (type: 'logical' | 'software' | 'hardware' | 'sbom' | 'bom', label: string, glyph: string): AppTile => ({
         id: type, label, path: `/${type}`, icon: <Glyph path={glyph} />,
         onLaunch: () => openView({ type }, type === 'sbom' || type === 'bom' ? 'dashboard' : 'diagram', `/${type}`),
     });
     const partPages = [
+        page('logical', 'Logical', GLYPHS.element),
         page('software', 'Software', 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16'),
         page('sbom', 'SBOM', BILL_GLYPH),
         page('hardware', 'Hardware', 'M6 6h12v12H6zM10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4'),
@@ -550,9 +551,13 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     const layered = byId(['explore-home', 'interfaces', 'risk-analysis']);
     const holds = (layer: GuideLayer, tool: AppTile) => !!tool.kind && !!layer.elementKinds?.includes(tool.kind);
     /** A layer's own page, then the tools that work in it. */
+    const logicalTile = byId(['logical'])[0];
     const layerTiles = (layer: GuideLayer): AppTile[] => {
         const tools = layered.filter(tool => holds(layer, tool));
         const own = tools.find(tool => tool.layerPage);
+        if (layer.name === 'layerLogical' && logicalTile) {
+            return [logicalTile, ...tools];
+        }
         const view: ActiveView = { type: 'pathway', layer: layer.name };
         const page = own ? { ...own, label: layer.label } : guided ? {
             id: `layer:${layer.name}`, label: layer.label, path: viewToPath(view)!,

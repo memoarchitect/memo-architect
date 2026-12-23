@@ -74,7 +74,7 @@ it('groups the layers of the method with the tools whose kind each holds', async
         expect(Object.keys(sections)).toEqual(['Explore', 'Behavioral', 'Structural', 'Software', 'Hardware', 'Assurance', 'Review', 'Artifacts', 'Tools & workspace']);
         expect(sections.Explore).toEqual(['Home', 'Books', 'Guided Pathways', 'View Explorer', 'Model Explorer']);
         expect(sections.Behavioral).toEqual(['Context', 'Clinical Procedures', 'Operational', 'Functional', 'Functions', 'Capabilities', 'Features']);
-        expect(sections.Structural).toEqual(['Systems', 'Logical design', 'Interfaces']);
+        expect(sections.Structural).toEqual(['Systems', 'Logical', 'Interfaces']);
         expect(sections.Assurance).toEqual(['Safety and risk']);
         expect(sections.Software).toEqual(['Software', 'UI Screens', 'SOUP', 'Cybersecurity', 'SBOM']);
         expect(sections.Hardware).toEqual(['Hardware', 'BOM']);
@@ -84,8 +84,8 @@ it('groups the layers of the method with the tools whose kind each holds', async
         for (const [path, name] of [['/software', 'Software'], ['/sbom', 'SBOM'], ['/hardware', 'Hardware'], ['/bom', 'BOM'], ['/soup', 'SOUP']]) expect(openMenuAt(path).current).toEqual([name]);
         // The layers that build both are opened from those pages, and are part of Pathways.
         expect(openMenuAt('/method/layerImplementation').current).toEqual(['Guided Pathways']);
-        expect(openMenuAt('/method/layerLogical').current).toEqual(['Logical design']);
-        expect(openMenuAt('/method/layerLogical').button).toBe('Guided Pathways');
+        expect(openMenuAt('/logical').current).toEqual(['Logical']);
+        expect(openMenuAt('/method/layerLogical').current).toEqual(['Guided Pathways']);
         expect(openMenuAt('/context').current).toEqual(['Context']);
         expect(openMenuAt('/method/layerContext').current).toEqual(['Guided Pathways']);
         expect(openMenuAt('/method/disciplineSafetyRisk').current).toEqual(['Safety and risk']);

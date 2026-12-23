@@ -11,10 +11,11 @@ import { layerMember } from './layer-read-view';
 import { typeLabel } from './ontology-labels';
 import { SOUP_KIND } from './soup-view';
 
-export type PartFamily = 'software' | 'hardware';
+export type PartFamily = 'logical' | 'software' | 'hardware';
 
 /** `kinds`: the family's design. `realized`: what carries it in service. `system`: a part that is a tree whatever it holds. `elsewhere`: what has a page of its own. */
 const FAMILIES: Record<PartFamily, { kinds: string[]; realized: string[]; system: [string]; elsewhere: string[] }> = {
+    logical: { kinds: ['LogicalElement', 'LogicalComponent', 'Subsystem', 'System', 'SystemOfSystems', 'ComponentContainer'], realized: [], system: ['System'], elsewhere: ['SoftwareElement', 'PhysicalElement'] },
     software: { kinds: ['SoftwareElement'], realized: ['SoftwareDeploymentUnit', 'RuntimeEnvironment'], system: ['SoftwareSystem'], elsewhere: [SOUP_KIND, 'UIElement'] },
     hardware: { kinds: ['PhysicalElement'], realized: ['ProcessingNode', 'MemoryDevice'], system: ['HardwareSystem'], elsewhere: [] },
 };

@@ -33,6 +33,7 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     dashboard: 'guide',
     explore: 'guide',
     systems: 'guide',
+    logical: 'guide',
     software: 'guide',
     hardware: 'guide',
     sbom: 'guide',

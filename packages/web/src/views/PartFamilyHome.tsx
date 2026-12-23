@@ -28,6 +28,7 @@ import './work-reader.css';
 const VIEWS = ['tiles', 'table', 'explorer', 'diagram'] as const;
 
 const WORDS: Record<PartFamily, { title: string; lead: string; none: string }> = {
+    logical: { title: 'Logical', none: 'The model declares no logical architecture elements.', lead: 'The logical architecture of the model: systems, subsystems, logical components, and component containers with their decomposition.' },
     software: { title: 'Software', none: 'The model declares no software.', lead: 'The software of the model: each software system with what it is made of, and the runtime environments and deployment units that carry it. SOUP items and UI screens have their own pages.' },
     hardware: { title: 'Hardware', none: 'The model declares no hardware.', lead: 'The hardware of the model: each assembly with its parts, and the processing nodes and memory devices with what is deployed on them.' },
 };
@@ -87,8 +88,8 @@ export function PartFamilyHome({ family }: { family: PartFamily }) {
                 <p className="wr-lead">{words.lead}</p>
             </header>
             {!parts.trees.length && !parts.others.length && !parts.realization.length && <p className="wr-muted">{words.none}</p>}
-            {section(design?.label ?? 'Implementation', parts.trees, parts.others, `Other ${family}`, design)}
-            {section(service?.label ?? 'Realization', hosts, idle, 'Holding nothing yet', service)}
+            {section(family === 'logical' ? 'Logical architecture' : (design?.label ?? 'Implementation'), parts.trees, parts.others, `Other ${family}`, family === 'logical' ? undefined : design)}
+            {family !== 'logical' && section(service?.label ?? 'Realization', hosts, idle, 'Holding nothing yet', service)}
         </section>
     </div></div>;
 }

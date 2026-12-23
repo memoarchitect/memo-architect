@@ -177,6 +177,7 @@ export type ActiveView =
     | { type: 'ai-pending' }             // E: proposals from AI coding tools, waiting for approval (gated: ai-tools)
     | { type: 'dashboard' }           // N1: home dashboard (replaces welcome after model loads)
     | { type: 'systems' }     // the systems of the model: each system of systems with its constituent systems
+    | { type: 'logical' }     // the logical architecture of the model, separate from Guided Pathways
     | { type: 'software' }    // the software of the model, as designed and as deployed
     | { type: 'hardware' }    // the same page for its hardware
     | { type: 'sbom' }        // the software bill of materials of the whole model

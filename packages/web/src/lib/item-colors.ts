@@ -23,7 +23,7 @@ const GROUPS = {
         ['context', 'layer:layerContext'], ['clinical-explorer', 'clinical'], ['operational-explorer', 'operational', 'use-cases', 'scenario'],
         ['functional-explorer', 'functional'], ['functions'], ['capabilities', 'capabilities-features'], ['features'],
     ] },
-    structural: { colors: ['#366AF4', '#2B80FF', '#2F58DC', '#586CFF'], items: [['explore-home', 'explore'], ['layer:layerLogical'], ['interfaces']] },
+    structural: { colors: ['#366AF4', '#2B80FF', '#2F58DC', '#586CFF'], items: [['explore-home', 'explore'], ['logical', 'layer:layerLogical'], ['interfaces']] },
     software: { colors: ['#744AF2', '#7C62FF', '#6338DC', '#904EF4'], items: [
         ['software', 'layer:layerImplementation'], ['ui-screens'], ['soup'], ['cybersecurity'], ['sbom'],
     ] },

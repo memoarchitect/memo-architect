@@ -24,7 +24,7 @@ import { SystemSelect } from '../components/ui/SystemSelect';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { COLOR, FONT } from '../styles/tokens';
 
-const BILLS: Record<PartFamily, { title: string; about: string; part: string; columns: string[]; none: string }> = {
+const BILLS: Record<'software' | 'hardware', { title: string; about: string; part: string; columns: string[]; none: string }> = {
     software: {
         title: 'Software bill of materials (SBOM)',
         part: 'Component',
@@ -56,7 +56,7 @@ function declaredBills(model: MemoModelDTO) {
     })).filter(({ entries }) => entries.length);
 }
 
-export function BillOfMaterials({ family }: { family: PartFamily }) {
+export function BillOfMaterials({ family }: { family: 'software' | 'hardware' }) {
     const model = useModelStore(s => s.model);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);

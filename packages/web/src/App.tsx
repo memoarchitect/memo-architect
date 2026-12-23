@@ -136,6 +136,7 @@ export function UnifiedCanvas() {
                 return <Dashboard />;
             case 'systems':
                 return <SystemsHome />;
+            case 'logical':
             case 'software':
             case 'hardware':
                 return <PartFamilyHome key={activeView.type} family={activeView.type} />;
@@ -385,7 +386,7 @@ export function App() {
     // previous page left open (Viewpoints, say) would sit next to Settings and mean nothing there.
     const standalonePages: ReadonlySet<string> = new Set([
         'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'capabilities', 'features', 'capabilities-features', 'context', 'model-diff',
-        'statistics', 'review-dashboard', 'import', 'soup', 'rules', 'software', 'hardware', 'sbom', 'bom',
+        'statistics', 'review-dashboard', 'import', 'soup', 'rules', 'logical', 'software', 'hardware', 'sbom', 'bom',
     ]);
 
     const [problemsOpen, setProblemsOpen] = useState(false);
