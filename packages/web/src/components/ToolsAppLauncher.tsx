@@ -290,11 +290,22 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             onLaunch: () => openView({ type: 'ui-screens' }, 'ui-screens', '/ui-screens'),
         },
         {
-            id: 'capabilities-features',
-            label: 'Features & Capabilities',
-            path: '/capabilities-features',
+            id: 'capabilities',
+            label: 'Capabilities',
+            path: '/capabilities',
             icon: <Glyph path={GLYPHS.capability} />,
-            onLaunch: () => openView({ type: 'capabilities-features' }, 'diagram', '/capabilities-features'),
+            onLaunch: () => openView({ type: 'capabilities' }, 'diagram', '/capabilities'),
+        },
+        {
+            id: 'features',
+            label: 'Features',
+            path: '/features',
+            icon: (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                </svg>
+            ),
+            onLaunch: () => openView({ type: 'features' }, 'diagram', '/features'),
         },
         {
             id: 'variability',
@@ -533,7 +544,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     const byId = (ids: string[]) => ids.map(id => allTiles.find(a => a.id === id)).filter((a): a is AppTile => !!a);
 
     // The pages that read behaviour, side by side; the layers they are in are not listed again below.
-    const reading = byId(['clinical-explorer', 'operational-explorer', 'functional-explorer', 'functions', 'capabilities-features']);
+    const reading = byId(['clinical-explorer', 'operational-explorer', 'functional-explorer', 'functions', 'capabilities', 'features']);
     // The other layers and their names are the method's, and so is what each holds: a tool is in the layer that
     // holds its kind. The assurance layers keep the method's order.
     const layered = byId(['explore-home', 'interfaces', 'risk-analysis']);

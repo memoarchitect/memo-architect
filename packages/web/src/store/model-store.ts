@@ -159,7 +159,9 @@ export type ActiveView =
     | { type: 'interfaces'; a?: string; b?: string; ports?: string; doc?: string }   // the interfaces of a part, or between two (qualified ids), on one port family or all; `doc` is the interface document showing them
     | { type: 'feature'; featureId: string }   // one feature: what it is, its analysis, the views it shows
     | { type: 'variability' }          // features, design options and what each release selects (A7)
-    | { type: 'capabilities-features' } // dedicated Features & Capabilities viewer
+    | { type: 'capabilities' }            // dedicated Operational Capabilities viewer
+    | { type: 'features' }                // dedicated Product Features viewer
+    | { type: 'capabilities-features' }   // legacy alias for capabilities
     | { type: 'context'; system?: string } // dedicated System Context viewpoint page
     | { type: 'suspect-links' }       // links to imported records that moved or left their source (A9)
     | { type: 'tabular'; viewpointId?: string; diagramId?: string }  // #14: element spreadsheet

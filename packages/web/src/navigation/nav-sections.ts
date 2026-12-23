@@ -41,6 +41,8 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     clinical: 'guide',
     operational: 'guide',
     functional: 'guide',
+    capabilities: 'guide',
+    features: 'guide',
     'capabilities-features': 'guide',
     dashboards: 'guide',
     'custom-dashboard': 'guide',
