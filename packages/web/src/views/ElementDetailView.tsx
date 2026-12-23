@@ -29,7 +29,7 @@ import { ElementRelationships } from '../components/element-profile/ElementRelat
 import { AnnotationPanel } from '../components/UnifiedPropertiesPanel';
 import { ElementUsage } from '../components/element-profile/ElementUsage';
 import { fieldEditability } from '../components/element-profile/editability';
-import type { MemoElement, MemoRelationship } from '@engine/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 import { ElementAttributes } from './ElementAttributes';
@@ -352,6 +352,33 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                         );
                     })()}
 
+                    {(() => {
+                        const isFunction = element.construct === 'action' || /Function$/i.test(element.kind);
+                        if (!isFunction || !model) return null;
+                        const allocatedEdges = relationships.outgoing.filter(edge => edge.type.toLowerCase() === 'allocatedto' && model.elements[edge.targetId]);
+                        const allocatedIds = new Set(allocatedEdges.map(edge => edge.targetId));
+                        const allocatableKinds = new Set(['System', 'SystemOfSystems', 'LogicalComponent', 'HardwareComponent', 'HardwareSubsystem', 'SoftwareComponent', 'SoftwareSubsystem', 'PhysicalElement', 'SoftwareElement', 'Subsystem']);
+                        const candidates = Object.values(model.elements)
+                            .filter(el => !el.isDefinition && !allocatedIds.has(el.id) && (allocatableKinds.has(el.kind) || /(System|Subsystem|Component|Module|Assembly|Unit)$/i.test(el.kind)))
+                            .sort((a, b) => a.name.localeCompare(b.name));
+                        return (
+                            <FunctionAllocationSection
+                                element={element}
+                                model={model}
+                                allocatedEdges={allocatedEdges}
+                                candidates={candidates}
+                                writable={writable}
+                                onOpenElement={id => {
+                                    const target = model.elements[id];
+                                    if (target) {
+                                        useModelStore.getState().selectElement(id);
+                                        useModelStore.getState().setActiveView({ type: 'element-detail', elementId: id });
+                                    }
+                                }}
+                            />
+                        );
+                    })()}
+
                     <ProfileSection title="Attributes" density={DENSITY} collapsible={false}>
                         <ElementAttributes element={element} model={model!} writable={writable} violations={violations} />
                     </ProfileSection>
@@ -421,6 +448,101 @@ const SEVERITY_LOOK = {
 } as const;
 
 /** The rules this element breaks, worst first: each with its rule id, what it asks, and where to fix it. */
+function FunctionAllocationSection({ element, model, allocatedEdges, candidates, writable, onOpenElement }: {
+    element: MemoElement;
+    model: MemoModelDTO;
+    allocatedEdges: MemoRelationship[];
+    candidates: MemoElement[];
+    writable: boolean;
+    onOpenElement: (id: string) => void;
+}) {
+    const [targetId, setTargetId] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const handleAllocate = async () => {
+        if (!targetId || busy) return;
+        setBusy(true);
+        setError(null);
+        try {
+            const res = await useModelStore.getState().createRelationship({
+                type: 'allocatedTo',
+                sourceId: element.id,
+                targetId,
+                direction: 'outgoing',
+                selectedElementId: element.id,
+            });
+            if (!res.success) setError(res.error ?? 'Could not allocate function.');
+            else setTargetId('');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleRemove = async (edgeId: string) => {
+        if (busy) return;
+        setBusy(true);
+        setError(null);
+        try {
+            const res = await useModelStore.getState().deleteRelationship(edgeId);
+            if (!res.success) setError(res.error ?? 'Could not remove allocation.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <ProfileSection title="Allocated to system component" count={allocatedEdges.length || undefined} density={DENSITY} collapsible={false}>
+            {allocatedEdges.length > 0 ? (
+                <ul style={{ listStyle: 'none', margin: '0 0 12px', padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {allocatedEdges.map(edge => {
+                        const target = model.elements[edge.targetId];
+                        return (
+                            <li key={edge.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 10px', borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                                <button type="button" onClick={() => onOpenElement(edge.targetId)} style={{ border: 0, background: 'none', padding: 0, color: '#0E7490', fontWeight: 600, cursor: 'pointer', fontSize: FONT.sm, textAlign: 'left' }}>
+                                    {target?.name ?? edge.targetId}
+                                    {target?.kind && <span style={{ marginLeft: 8, fontWeight: 400, color: COLOR.muted, fontSize: FONT.xs }}>{target.kind}</span>}
+                                </button>
+                                {writable && (
+                                    <button type="button" disabled={busy} onClick={() => void handleRemove(edge.id)} style={{ border: 0, background: 'none', color: '#B42318', cursor: 'pointer', fontSize: FONT.xs }}>
+                                        Remove
+                                    </button>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            ) : (
+                <p style={{ margin: '0 0 10px', fontSize: FONT.sm, color: COLOR.muted }}>Not allocated to a system or component yet.</p>
+            )}
+            {writable && candidates.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <select
+                        aria-label="Allocate to system or component"
+                        value={targetId}
+                        onChange={e => setTargetId(e.target.value)}
+                        style={{ flex: '1 1 220px', maxWidth: 360, height: 34, padding: '0 10px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff', fontSize: FONT.sm }}
+                    >
+                        <option value="">Choose system or component…</option>
+                        {candidates.map(c => (
+                            <option key={c.id} value={c.id}>{c.name} ({c.kind})</option>
+                        ))}
+                    </select>
+                    <button
+                        type="button"
+                        disabled={!targetId || busy}
+                        onClick={() => void handleAllocate()}
+                        style={{ height: 34, padding: '0 14px', borderRadius: 8, border: 'none', background: '#0b7a5f', color: '#fff', fontWeight: 600, fontSize: FONT.sm, cursor: !targetId || busy ? 'not-allowed' : 'pointer', opacity: !targetId || busy ? 0.55 : 1 }}
+                    >
+                        {busy ? 'Saving…' : 'Allocate'}
+                    </button>
+                </div>
+            )}
+            {error && <p role="alert" style={{ margin: '8px 0 0', color: '#B42318', fontSize: FONT.xs }}>{error}</p>}
+        </ProfileSection>
+    );
+}
+
 function ElementViolations({ violations, onOpenRelations }: {
     violations: readonly { ruleId: string; description: string; severity: 'error' | 'warning' | 'info'; relations?: string[]; attributes?: string[] }[];
     onOpenRelations: () => void;

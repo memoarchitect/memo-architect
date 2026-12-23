@@ -23,24 +23,29 @@ export function NewPart({ label, kinds = [], onSave, onDone }: { label: string; 
 }
 
 /** One element drawn from the top down with its parts. A long row of parts that have none of their own is drawn as a block. */
-export function PartDrawing({ one, area, map, selectedId, writable, onSelect, onAdd, kindsFor, kept, adding, setAdding, noteOf }: {
+export function PartDrawing({ one, area, map, selectedId, writable, onSelect, onOpen, onAdd, kindsFor, kept, adding, setAdding, noteOf }: {
     one: string; area: Element; map: FunctionMap; selectedId?: string; writable: boolean;
-    onSelect: (id: string | undefined) => void; onAdd: (name: string, parentId: string, kind?: string) => void;
+    onSelect: (id: string | undefined) => void;
+    /** Double-clicking an element opens its profile page. */
+    onOpen?: (id: string) => void;
+    onAdd: (name: string, parentId: string, kind?: string) => void;
     /** What a new part of an element may be. None: it takes no parts here. Not given: there is one kind only. */
     kindsFor?: (parent: Element) => readonly NewKind[];
     kept?: (id: string) => boolean; adding?: string; setAdding: (id: string | undefined) => void; noteOf: (element: Element) => ReactNode;
 }) {
+    const childLabel = one[0].toUpperCase() + one.slice(1);
     const box = (fn: Element, top = false) => <button type="button" className={`fm-box${top ? ' fm-box--top' : ''}${kept && !kept(fn.id) ? ' fm-box--dim' : ''}`} aria-label={fn.name} aria-pressed={selectedId === fn.id}
-        onClick={() => onSelect(selectedId === fn.id ? undefined : fn.id)}>{fn.name}{noteOf(fn)}</button>;
+        onClick={() => onSelect(selectedId === fn.id ? undefined : fn.id)}
+        onDoubleClick={() => onOpen?.(fn.id)}>{fn.name}{noteOf(fn)}</button>;
     const takes = (parent: Element) => writable && (!kindsFor || kindsFor(parent).length > 0);
     const add = (parent: Element, label: string) => takes(parent) && (adding === parent.id
-        ? <NewPart label={`New part of ${parent.name}`} kinds={kindsFor?.(parent)} onSave={(name, kind) => onAdd(name, parent.id, kind)} onDone={() => setAdding(undefined)} />
-        : <button type="button" className="op-link" aria-label={`Add a part to ${parent.name}`} onClick={() => setAdding(parent.id)}>+ {label}</button>);
+        ? <NewPart label={`New ${one} of ${parent.name}`} kinds={kindsFor?.(parent)} onSave={(name, kind) => onAdd(name, parent.id, kind)} onDone={() => setAdding(undefined)} />
+        : <button type="button" className="op-link" aria-label={`Add a ${one} to ${parent.name}`} onClick={() => setAdding(parent.id)}>+ {label}</button>);
     const below = (fn: Element): ReactNode => { const parts = map.children(fn.id); return <div className="fm-kids">
-        {parts.map(part => <div key={part.id}>{box(part)}{(!!map.children(part.id).length || selectedId === part.id) && below(part)}</div>)}{add(fn, 'Part')}</div>; };
+        {parts.map(part => <div key={part.id}>{box(part)}{(!!map.children(part.id).length || selectedId === part.id) && below(part)}</div>)}{add(fn, childLabel)}</div>; };
     const parts = map.children(area.id); const single = parts.filter(part => !map.children(part.id).length);
     const block = single.length > BLOCK_FROM ? single : []; const columns = parts.filter(part => !block.includes(part));
-    const last = add(area, one[0].toUpperCase() + one.slice(1));
+    const last = add(area, childLabel);
     return <section className="fm-area" aria-label={`${area.name} and its parts`}>
         <h2>{area.name}</h2>
         <div className="fm-diagram"><div className="fm-diagram-inner">
@@ -58,8 +63,8 @@ export function PartDrawing({ one, area, map, selectedId, writable, onSelect, on
 const GROUP_LABELS: Record<TraceGroup, string> = { requirement: 'Requirements', risk: 'Risks and controls', test: 'Tests' };
 
 /** The same elements as a table of what traces to each. */
-export function TraceTable({ one, placedNote, area, map, traces, kept, selectedId, onSelect }: {
-    one: string; placedNote: string; area: Element; map: FunctionMap; traces: (id: string) => FunctionTraces; kept: (id: string) => boolean; selectedId?: string; onSelect: (id: string) => void;
+export function TraceTable({ one, placedNote, area, map, traces, kept, selectedId, onSelect, onOpen }: {
+    one: string; placedNote: string; area: Element; map: FunctionMap; traces: (id: string) => FunctionTraces; kept: (id: string) => boolean; selectedId?: string; onSelect: (id: string) => void; onOpen?: (id: string) => void;
 }) {
     const rows = map.within(area.id).filter(row => kept(row.element.id));
     const cell = (found: FunctionTraces, group: TraceGroup, leaf: boolean) => {
@@ -78,7 +83,7 @@ export function TraceTable({ one, placedNote, area, map, traces, kept, selectedI
             <thead><tr><th scope="col">{one[0].toUpperCase() + one.slice(1)}</th>{(['requirement', 'risk', 'test'] as const).map(group => <th key={group} scope="col">{GROUP_LABELS[group]}</th>)}</tr></thead>
             <tbody>{rows.map(({ element, depth }) => { const found = traces(element.id); const leaf = !map.children(element.id).length;
                 return <tr key={element.id} className={selectedId === element.id ? 'fm-row--on' : undefined}>
-                    <th scope="row" style={{ paddingLeft: 14 + depth * 18 }}><button type="button" className="op-link" aria-pressed={selectedId === element.id} onClick={() => onSelect(element.id)}>{element.name}</button></th>
+                    <th scope="row" style={{ paddingLeft: 14 + depth * 18 }}><button type="button" className="op-link" aria-pressed={selectedId === element.id} onClick={() => onSelect(element.id)} onDoubleClick={() => onOpen?.(element.id)}>{element.name}</button></th>
                     {(['requirement', 'risk', 'test'] as const).map(group => cell(found, group, leaf))}</tr>; })}</tbody>
         </table></div> : <p className="op-note">No {one} here matches.</p>}
     </section>;
