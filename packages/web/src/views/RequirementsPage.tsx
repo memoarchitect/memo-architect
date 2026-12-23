@@ -24,8 +24,33 @@ import { COLOR, FONT } from '../styles/tokens';
 
 type ReqLayout = 'table' | 'tiles' | 'diagram';
 type GapFilter = 'all' | 'unverified' | 'unsatisfied';
+type ReqBucket = 'all' | 'user-needs' | 'system' | 'software' | 'hardware' | 'ifu' | 'other';
 
 const REQ_ROOT_KINDS = ['Requirement', 'Need', 'NotificationSpec', 'SystemConstant'] as const;
+
+function reqBucketOf(el: MemoElement, registry: ReturnType<typeof indexKinds>): Exclude<ReqBucket, 'all'> {
+    if (kindConformsTo(el.kind, 'Need', registry) || kindConformsTo(el.kind, 'MemoNeed', registry)) return 'user-needs';
+    const rawType = String(el.attributes?.requirementType ?? '').split('::').pop()?.toLowerCase();
+    if (rawType === 'system') return 'system';
+    if (rawType === 'software') return 'software';
+    if (rawType === 'hardware') return 'hardware';
+    if (rawType === 'ifu') return 'ifu';
+    const k = el.kind.toLowerCase();
+    if (k.includes('software') || k.includes('soup')) return 'software';
+    if (k.includes('hardware')) return 'hardware';
+    if (k.includes('system') && !k.includes('constant')) return 'system';
+    return 'other';
+}
+
+const BUCKET_LABELS: Record<ReqBucket, string> = {
+    all: 'All',
+    'user-needs': 'User needs',
+    system: 'System',
+    software: 'Software',
+    hardware: 'Hardware',
+    ifu: 'IFU',
+    other: 'Other',
+};
 
 function firstLine(text?: string): string {
     if (!text) return '';
@@ -41,6 +66,7 @@ export function RequirementsPage() {
     const navigate = useNavigate();
 
     const [selectedSystem, setSelectedSystem] = useState<string>('');
+    const [bucketFilter, setBucketFilter] = useState<ReqBucket>('all');
     const [kindFilter, setKindFilter] = useState<string>('all');
     const [gapFilter, setGapFilter] = useState<GapFilter>('all');
     const [search, setSearch] = useState('');
@@ -59,10 +85,11 @@ export function RequirementsPage() {
     const activeSystemId = selectedSystem || (headerWorkspace && realSystems.some(w => w.root === headerWorkspace) ? headerWorkspace : '');
     const activeSystem = realSystems.find(w => w.root === activeSystemId);
 
-    const { allReqs, verifiedBy, satisfiedBy, derivedFrom, derivedChildren } = useMemo(() => {
+    const { allReqs, bucketById, verifiedBy, satisfiedBy, derivedFrom, derivedChildren } = useMemo(() => {
         if (!model) {
             return {
                 allReqs: [] as MemoElement[],
+                bucketById: new Map<string, Exclude<ReqBucket, 'all'>>(),
                 verifiedBy: new Map<string, MemoElement[]>(),
                 satisfiedBy: new Map<string, MemoElement[]>(),
                 derivedFrom: new Map<string, MemoElement[]>(),
@@ -81,6 +108,9 @@ export function RequirementsPage() {
                 return holders.includes(activeSystemId);
             })
             .sort((a, b) => (a.shortId ?? a.name).localeCompare(b.shortId ?? b.name, undefined, { numeric: true }));
+
+        const buckets = new Map<string, Exclude<ReqBucket, 'all'>>();
+        for (const r of reqs) buckets.set(r.id, reqBucketOf(r, registry));
 
         const byId = new Map(reqs.map(r => [r.id, r]));
         const addTo = (map: Map<string, MemoElement[]>, key: string, el: MemoElement) => {
@@ -119,24 +149,34 @@ export function RequirementsPage() {
             }
         }
 
-        return { allReqs: reqs, verifiedBy: ver, satisfiedBy: sat, derivedFrom: par, derivedChildren: kids };
+        return { allReqs: reqs, bucketById: buckets, verifiedBy: ver, satisfiedBy: sat, derivedFrom: par, derivedChildren: kids };
     }, [model, activeSystemId]);
+
+    const bucketCounts = useMemo(() => {
+        const counts: Record<Exclude<ReqBucket, 'all'>, number> = { 'user-needs': 0, system: 0, software: 0, hardware: 0, ifu: 0, other: 0 };
+        for (const r of allReqs) counts[bucketById.get(r.id) ?? 'other']++;
+        return counts;
+    }, [allReqs, bucketById]);
 
     const kindCounts = useMemo(() => {
         const counts = new Map<string, number>();
-        for (const r of allReqs) counts.set(r.kind, (counts.get(r.kind) ?? 0) + 1);
+        for (const r of allReqs) {
+            if (bucketFilter !== 'all' && bucketById.get(r.id) !== bucketFilter) continue;
+            counts.set(r.kind, (counts.get(r.kind) ?? 0) + 1);
+        }
         return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    }, [allReqs]);
+    }, [allReqs, bucketFilter, bucketById]);
 
     const term = search.trim().toLowerCase();
     const shown = useMemo(() => allReqs.filter(el => {
+        if (bucketFilter !== 'all' && bucketById.get(el.id) !== bucketFilter) return false;
         if (kindFilter !== 'all' && el.kind !== kindFilter) return false;
         if (gapFilter === 'unverified' && (verifiedBy.get(el.id)?.length ?? 0) > 0) return false;
         if (gapFilter === 'unsatisfied' && (satisfiedBy.get(el.id)?.length ?? 0) > 0) return false;
         if (!term) return true;
         return [el.shortId, el.name, el.kind, el.doc, el.attributes?.text]
             .some(v => v && String(v).toLowerCase().includes(term));
-    }), [allReqs, kindFilter, gapFilter, term, verifiedBy, satisfiedBy]);
+    }), [allReqs, bucketFilter, bucketById, kindFilter, gapFilter, term, verifiedBy, satisfiedBy]);
 
     const treeBranches: DecompositionNode[] = useMemo(() => {
         if (!model || layout !== 'diagram') return [];
@@ -216,15 +256,24 @@ export function RequirementsPage() {
                             </div>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <button type="button" className="op-pill" aria-pressed={kindFilter === 'all'} onClick={() => setKindFilter('all')}>
-                                All <small>{allReqs.length}</small>
-                            </button>
-                            {kindCounts.map(([kind, count]) => (
-                                <button key={kind} type="button" className="op-pill" aria-pressed={kindFilter === kind} onClick={() => setKindFilter(kind)}>
-                                    {ontologyLabel(model.registries, kind)} <small>{count}</small>
-                                </button>
-                            ))}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }} role="tablist" aria-label="Requirement level">
+                            {(['all', 'user-needs', 'system', 'software', 'hardware', ...(bucketCounts.ifu > 0 ? ['ifu'] as const : []), ...(bucketCounts.other > 0 ? ['other'] as const : [])] as const).map(bucket => {
+                                const count = bucket === 'all' ? allReqs.length : bucketCounts[bucket];
+                                const active = bucketFilter === bucket;
+                                return (
+                                    <button
+                                        key={bucket}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={active}
+                                        className="op-pill"
+                                        aria-pressed={active}
+                                        onClick={() => { setBucketFilter(bucket); setKindFilter('all'); }}
+                                    >
+                                        {BUCKET_LABELS[bucket]} <small>{count}</small>
+                                    </button>
+                                );
+                            })}
                             <span style={{ width: 1, height: 18, background: COLOR.border, margin: '0 4px' }} aria-hidden="true" />
                             <button type="button" className="op-pill" aria-pressed={gapFilter === 'unverified'} onClick={() => setGapFilter(gapFilter === 'unverified' ? 'all' : 'unverified')}>
                                 No test <small>{unverifiedCount}</small>
@@ -233,6 +282,19 @@ export function RequirementsPage() {
                                 Not allocated <small>{unsatisfiedCount}</small>
                             </button>
                         </div>
+                        {kindCounts.length > 1 && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: FONT.xs, color: COLOR.muted }}>Kind:</span>
+                                <button type="button" className="op-pill" aria-pressed={kindFilter === 'all'} onClick={() => setKindFilter('all')}>
+                                    All
+                                </button>
+                                {kindCounts.map(([kind, count]) => (
+                                    <button key={kind} type="button" className="op-pill" aria-pressed={kindFilter === kind} onClick={() => setKindFilter(kind)}>
+                                        {ontologyLabel(model.registries, kind)} <small>{count}</small>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 }
             >
@@ -258,17 +320,19 @@ export function RequirementsPage() {
                     <PageEmpty title="No requirements match the current filters." />
                 ) : (
                     <PageSection
-                        title={kindFilter === 'all' ? 'Requirements' : ontologyLabel(model.registries, kindFilter)}
+                        title={bucketFilter === 'all' ? (kindFilter === 'all' ? 'Requirements' : ontologyLabel(model.registries, kindFilter)) : BUCKET_LABELS[bucketFilter]}
                         note={shown.length === allReqs.length ? String(allReqs.length) : `${shown.length} of ${allReqs.length}`}
                     >
                         {layout === 'table' ? (
                             <Table
-                                columns={['ID', 'Requirement', 'Kind', 'Derived from', 'Satisfied by', 'Verified by']}
+                                columns={['ID', 'Requirement', 'Level', 'Derived from', 'Satisfied by', 'Verified by']}
                                 rows={shown.map(el => {
                                     const parents = derivedFrom.get(el.id) ?? [];
                                     const sat = satisfiedBy.get(el.id) ?? [];
                                     const ver = verifiedBy.get(el.id) ?? [];
                                     const text = firstLine(el.doc || (el.attributes?.text as string | undefined));
+                                    const bucket = bucketById.get(el.id) ?? 'other';
+                                    const levelText = bucket === 'other' ? ontologyLabel(model.registries, el.kind) : BUCKET_LABELS[bucket];
                                     return {
                                         id: el.id,
                                         onOpen: () => openProfile(el),
@@ -278,7 +342,7 @@ export function RequirementsPage() {
                                                 <TableLink onOpen={() => openProfile(el)}>{el.name}</TableLink>
                                                 {text && <div style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 2 }}>{text}</div>}
                                             </div>,
-                                            ontologyLabel(model.registries, el.kind),
+                                            levelText,
                                             parents.map(p => p.shortId ?? p.name).join(', ') || '—',
                                             sat.map(s => s.name).join(', ') || '—',
                                             ver.length ? ver.map(v => v.shortId ?? v.name).join(', ') : <span style={{ color: '#B42318', fontSize: FONT.xs, fontWeight: 600 }}>No test</span>,
