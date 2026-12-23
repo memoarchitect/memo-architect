@@ -18,9 +18,11 @@ import { layerMember } from '../lib/layer-read-view';
 import { attributeLabel } from '../lib/ontology-labels';
 import type { PartFamily } from '../lib/part-families';
 import { generateSbomSysml, parseCycloneDxJson, type ParsedCycloneDxSbom } from '../lib/cyclonedx';
-import { Table, TableLink } from '../components/TileViews';
+import { Table, TableLink, TileList, ViewSwitch, type TileItem } from '../components/TileViews';
 import { SearchField } from '../components/ui/Controls';
 import { SystemSelect } from '../components/ui/SystemSelect';
+import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
+import { GLYPHS } from '../components/ui/Cards';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { COLOR, FONT } from '../styles/tokens';
 
@@ -64,6 +66,7 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     const navigate = useNavigate();
     const [search, setSearch] = useState('');
     const [selectedSystem, setSelectedSystem] = useState<string>('');
+    const [hwView, setHwView] = useState<'table' | 'tiles' | 'diagram'>('table');
     const [draft, setDraft] = useState<{ parsed: ParsedCycloneDxSbom } | null>(null);
     const [importError, setImportError] = useState<string | null>(null);
     const [importStatus, setImportStatus] = useState<string | null>(null);
@@ -297,12 +300,56 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     }
 
     // Hardware Bill of Materials (BOM)
-    const value = (row: BillRow, column: string) => (column === 'version' ? row.version ?? '' : row.attributes[column] ?? '');
-    const columns = bill.columns.filter(column => hwRows.some(row => value(row, column)));
-    const counted = hwRows.some(row => row.qty > 1);
-    const shown = term
-        ? hwRows.filter(row => [row.name, row.kindLabel, row.shortId, row.parentName, ...columns.map(column => value(row, column))].some(text => text?.toLowerCase().includes(term)))
+    const membership = model.workspaceMembership?.membership ?? {};
+    const scopedHwRows = activeSystemId
+        ? hwRows.filter(row => {
+            const holders = membership[row.targetId] ?? membership[row.id] ?? [];
+            return holders.includes(activeSystemId) || row.targetId === activeSystemId;
+        })
         : hwRows;
+    const value = (row: BillRow, column: string) => (column === 'version' ? row.version ?? '' : row.attributes[column] ?? '');
+    const columns = bill.columns.filter(column => scopedHwRows.some(row => value(row, column)));
+    const counted = scopedHwRows.some(row => row.qty > 1);
+    const shown = term
+        ? scopedHwRows.filter(row => [row.name, row.kindLabel, row.shortId, row.parentName, ...columns.map(column => value(row, column))].some(text => text?.toLowerCase().includes(term)))
+        : scopedHwRows;
+
+    const hwTreeBranches: DecompositionNode[] = hwView !== 'diagram' ? [] : (() => {
+        const byId = new Map(shown.map(r => [r.targetId, r]));
+        const childrenOf = new Map<string, BillRow[]>();
+        const hasParent = new Set<string>();
+        for (const rel of relationshipsOfType(model, 'composes')) {
+            const parent = byId.get(rel.sourceId);
+            const child = byId.get(rel.targetId);
+            if (parent && child && parent.targetId !== child.targetId) {
+                const list = childrenOf.get(parent.targetId) ?? [];
+                if (!list.some(item => item.targetId === child.targetId)) list.push(child);
+                childrenOf.set(parent.targetId, list);
+                hasParent.add(child.targetId);
+            }
+        }
+        const toNode = (row: BillRow, seen: Set<string>): DecompositionNode => {
+            const nextSeen = new Set([...seen, row.targetId]);
+            const kids = (childrenOf.get(row.targetId) ?? [])
+                .filter(child => !nextSeen.has(child.targetId))
+                .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+            const meta = [
+                row.kindLabel,
+                row.qty > 1 ? `×${row.qty}` : undefined,
+                value(row, 'partNumber') || undefined,
+            ].filter((x): x is string => Boolean(x));
+            return {
+                id: row.targetId,
+                label: row.name,
+                meta,
+                children: kids.map(child => toNode(child, nextSeen)),
+            };
+        };
+        return shown
+            .filter(row => !hasParent.has(row.targetId))
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+            .map(row => toNode(row, new Set()));
+    })();
 
     return (
         <div data-testid="bom-page" style={{ display: 'contents' }}>
@@ -310,22 +357,72 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                 wide
                 title={bill.title}
                 about={bill.about}
-                tools={hwRows.length > 0 && <SearchField value={search} onChange={setSearch} placeholder="Find a part, part number, kind…" />}
+                tools={
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', width: '100%', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            {realSystems.length > 0 && (
+                                <SystemSelect
+                                    tree
+                                    label="System"
+                                    leading={[{ value: '', label: 'Whole model' }]}
+                                    choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
+                                    value={activeSystemId}
+                                    onChange={setSelectedSystem}
+                                />
+                            )}
+                            {scopedHwRows.length > 0 && (
+                                <SearchField value={search} onChange={setSearch} placeholder="Find a part, part number, kind…" />
+                            )}
+                        </div>
+                        {scopedHwRows.length > 0 && (
+                            <ViewSwitch
+                                views={['table', 'tiles', 'diagram'] as const}
+                                labels={{ table: 'Table', tiles: 'Tiles', diagram: 'Tree' }}
+                                value={hwView}
+                                onChange={setHwView}
+                            />
+                        )}
+                    </div>
+                }
             >
-                {!hwRows.length ? (
-                    <PageEmpty title={bill.none} />
+                {!scopedHwRows.length ? (
+                    <PageEmpty title={activeSystem ? `No hardware parts in ${activeSystem.name}.` : bill.none} />
                 ) : !shown.length ? (
                     <PageEmpty title="Nothing matches that search." />
                 ) : (
-                    <PageSection title="Parts" note={shown.length === hwRows.length ? String(hwRows.length) : `${shown.length} of ${hwRows.length}`}>
-                        <Table
-                            columns={[bill.part, 'Kind', ...(counted ? ['Usages'] : []), ...columns.map(attributeLabel), 'Part of', 'Description']}
-                            rows={shown.map(row => ({
-                                id: row.id,
-                                onOpen: () => open(row.targetId),
-                                cells: [<TableLink onOpen={() => open(row.targetId)}>{row.name}</TableLink>, row.kindLabel, ...(counted ? [row.qty] : []), ...columns.map(column => value(row, column)), row.parentName, row.doc],
-                            }))}
-                        />
+                    <PageSection title="Parts" note={shown.length === scopedHwRows.length ? String(scopedHwRows.length) : `${shown.length} of ${scopedHwRows.length}`}>
+                        {hwView === 'table' ? (
+                            <Table
+                                columns={[bill.part, 'Kind', ...(counted ? ['Usages'] : []), ...columns.map(attributeLabel), 'Part of', 'Description']}
+                                rows={shown.map(row => ({
+                                    id: row.id,
+                                    onOpen: () => open(row.targetId),
+                                    cells: [<TableLink onOpen={() => open(row.targetId)}>{row.name}</TableLink>, row.kindLabel, ...(counted ? [row.qty] : []), ...columns.map(column => value(row, column)), row.parentName, row.doc],
+                                }))}
+                            />
+                        ) : hwView === 'tiles' ? (
+                            <TileList
+                                view="tiles"
+                                label="Hardware parts"
+                                columns={[bill.part, 'Kind']}
+                                glyph={GLYPHS.element}
+                                items={shown.map((row): TileItem => ({
+                                    id: row.id,
+                                    title: row.name,
+                                    meta: [row.kindLabel, row.qty > 1 ? `×${row.qty}` : undefined, value(row, 'partNumber') || undefined, row.parentName || undefined].filter(Boolean).join(' · '),
+                                    glyph: GLYPHS.element,
+                                    cells: [row.name, row.kindLabel],
+                                    onOpen: () => open(row.targetId),
+                                }))}
+                            />
+                        ) : (
+                            <DecompositionTree
+                                fit
+                                rootLabel={activeSystem ? `${activeSystem.name} BOM` : 'Hardware BOM'}
+                                branches={hwTreeBranches}
+                                onSelect={open}
+                            />
+                        )}
                     </PageSection>
                 )}
             </PageFrame>
