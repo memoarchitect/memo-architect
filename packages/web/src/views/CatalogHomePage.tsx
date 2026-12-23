@@ -4,7 +4,7 @@
 // Each family card links to /catalog/:family.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useScopedModel } from '../store/scoped-model';
 import { LAYER_LABELS, LAYER_ORDER } from '../constants';
@@ -14,6 +14,7 @@ import { PageFrame, PageSection } from '../components/ui/PageFrame';
 import { GLYPHS, ListRow } from '../components/ui/Cards';
 import { SystemArtwork } from './SystemArtwork';
 import { ontologyLabel } from '../lib/ontology-labels';
+import { layerColor } from '../lib/element-colors';
 
 type FamilyInfo = { count: number; kinds: Set<string>; layer: string };
 
@@ -77,7 +78,7 @@ export function CatalogHomePage() {
             about={`Everything the model holds, by layer and kind: ${total} elements in ${families.length} kinds. Open a kind to list its elements.`}>
             {familiesByLayer.map(([layer, entries]) => (
                 <PageSection key={layer || '__none'} title={layerLabel(layer)}>
-                    <div className="pf-grid">{entries.map(([family, info], i) => {
+                    <div className="pf-grid" style={{ '--item': layerColor(layer, model) } as CSSProperties}>{entries.map(([family, info]) => {
                         const names = [...info.kinds].map(kind => ontologyLabel(model.registries, kind));
                         return <ListRow key={family} icon={GLYPHS.element}
                             title={names.slice(0, 2).join(', ') + (names.length > 2 ? ` and ${names.length - 2} more` : '')}
