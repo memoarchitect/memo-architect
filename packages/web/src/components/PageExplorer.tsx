@@ -1,16 +1,17 @@
 // The tree beside a page of the reader: what the page lists, nested as it holds it. Clinical Procedures has its
-// procedures with their workflows and scenarios, Systems its systems with their subsystems and components, Books its
+// procedures with their workflows and scenarios, Operational its use cases with theirs, Functional its flows with
+// their scenarios, Systems its systems with their subsystems and components, Books its
 // books with their viewpoints and views. Folded to a rail until a person opens it; a row opens that item's page and
 // the tree stays. Each tree comes from the same functions as the page beside it.
 
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, type NavigateFunction } from 'react-router-dom';
 import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useWorkspaceTree } from '../store/system-choices';
 import type { WorkspaceNode } from '../lib/workspace-scope';
 import { exploreDirectChildren, exploreSystemArchitecture, type ExploreCardItem } from '../lib/hierarchy-explore';
-import { workCatalog } from '../lib/work-levels';
+import { systemWork, workCatalog, type WorkLevel } from '../lib/work-levels';
 import { LEVEL_NAMES } from '../view-routes';
 import { bookLink, readBook, type Book } from '../lib/book-document';
 import { linkedChapters, viewpointChapters } from '../lib/viewpoint-book';
@@ -20,13 +21,10 @@ import { Tree, type TreeItem } from './TileViews';
 import { GLYPHS } from './ui/Cards';
 import { SearchField } from './ui/Controls';
 
-export type ExplorerPage = 'clinical' | 'systems' | 'books';
+export type ExplorerPage = WorkLevel | 'systems' | 'books';
 
-const EXPLORERS = {
-    clinical: { title: LEVEL_NAMES.clinical, search: 'Search procedures, workflows and scenarios', useItems: useClinical },
-    systems: { title: 'Systems', search: 'Search systems and components', useItems: useSystems },
-    books: { title: 'Books', search: 'Search books, viewpoints and views', useItems: useBooks },
-} as const;
+const goTo = (navigate: NavigateFunction, level: WorkLevel) => (address: object) => navigate(`/${level}?` + new URLSearchParams(Object.entries(address).filter(([, value]) => value)));
+
 
 /** The items of a page's tree, and the ids that lead to the one that is open, the outermost first. */
 interface Contents { items: TreeItem[]; at: string[] }
@@ -49,20 +47,47 @@ function PageTree({ page, query }: { page: ExplorerPage; query: string }) {
     return <div className="flex-1 overflow-y-auto py-1" role="tree" aria-label={title}><Tree items={items} at={at} query={query} /></div>;
 }
 
-/** Clinical procedure, clinical workflow, clinical scenario. */
-function useClinical(): Contents {
+/** What a level lists, each with its workflows and their scenarios: a clinical procedure, or an operational use case. */
+const useWork = (level: 'clinical' | 'operational') => (): Contents => {
     const model = useModelStore(s => s.model);
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const items = useMemo(() => {
         if (!model) return [];
-        const catalog = workCatalog(model, 'clinical');
-        const go = (address: object) => navigate('/clinical?' + new URLSearchParams(Object.entries(address).filter(([, value]) => value)));
+        const catalog = workCatalog(model, level);
+        const go = goTo(navigate, level);
         const under = underOf(catalog, go);
         return workRoots(catalog).map(({ element, address }) => ({ id: element.id, title: element.name, element, onOpen: () => go(address), under: under(element) }));
     }, [model, navigate]);
-    return { items, at: present([params.get('subject') ?? params.get('group'), params.get('workflow'), params.get('scenario')]) };
+    const workflow = params.get('workflow');
+    // A workflow opened on its own, such as from a step, is found under what it carries out.
+    const top = params.get('subject') ?? params.get('group') ?? (workflow && items.find(item => item.under?.().some(found => found.id === workflow))?.id);
+    return { items, at: present([top, workflow, params.get('scenario')]) };
+};
+
+/** Functional flow, functional scenario. */
+function useFunctional(): Contents {
+    const model = useModelStore(s => s.model);
+    const navigate = useNavigate();
+    const [params] = useSearchParams();
+    const items = useMemo(() => {
+        if (!model) return [];
+        const work = systemWork(model), go = goTo(navigate, 'functional');
+        return work.flows.map((flow): TreeItem => ({
+            id: flow.id, title: flow.name, element: flow, onOpen: () => go({ workflow: flow.id }),
+            under: () => work.scenarios(flow.id).map(found => ({ id: found.id, title: found.name, element: found, onOpen: () => go({ workflow: flow.id, scenario: found.id }) })),
+        }));
+    }, [model, navigate]);
+    return { items, at: present([params.get('workflow'), params.get('scenario')]) };
 }
+
+const EXPLORERS: Record<ExplorerPage, { title: string; search: string; useItems: () => Contents }> = {
+    clinical: { title: LEVEL_NAMES.clinical, search: 'Search procedures, workflows and scenarios', useItems: useWork('clinical') },
+    operational: { title: LEVEL_NAMES.operational, search: 'Search use cases, workflows and scenarios', useItems: useWork('operational') },
+    functional: { title: LEVEL_NAMES.functional, search: 'Search flows and scenarios', useItems: useFunctional },
+    systems: { title: 'Systems', search: 'Search systems and components', useItems: useSystems },
+    books: { title: 'Books', search: 'Search books, viewpoints and views', useItems: useBooks },
+};
 
 /** System of systems, system, subsystem, component. */
 function useSystems(): Contents {

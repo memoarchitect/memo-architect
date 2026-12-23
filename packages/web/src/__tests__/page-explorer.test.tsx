@@ -60,3 +60,20 @@ it('lists the books themselves, then their viewpoints and views, with the one be
     expect(path).toBe('/viewpoints?bookSystem=ws%3AArm&book=viewpoint-book-Arm&chapter=VP&section=V1');
     expect(rows()).toEqual(['Arm design', 'Logical Viewpoint', '*Arm parts', 'Eye design']);
 });
+
+it('lists operational use cases with their workflows and scenarios, and functional flows with their scenarios', () => {
+    const el = (id: string, kind: string, name: string, more = {}) => ({ id, kind, name, construct: 'action', attributes: {}, ...more });
+    const elements = [el('map', 'OperationalUseCase', 'Map the site'), el('ops', 'OperationalWorkflow', 'Map with the system'), el('ops::main', 'OperativeScenario', 'Nominal mapping', { owner: 'ops' }),
+        el('show', 'FunctionalFlow', 'Show the map'), el('show::main', 'FunctionalScenario', 'Nominal display', { owner: 'show' })];
+    useModelStore.setState({ sidebarCollapsed: false, model: { elements: Object.fromEntries(elements.map(item => [item.id, item])), diagrams: [],
+        relationships: [{ id: 'r', type: 'realizesUseCase', sourceId: 'ops', targetId: 'map' }],
+        registries: { kinds: [{ name: 'Scenario' }, ...['OperativeScenario', 'FunctionalScenario'].map(name => ({ name, superType: 'Scenario' }))], relationships: [] } } as never });
+    // Opened on its own, as from a step, the workflow is found under its use case.
+    render(<PageExplorer page="operational" />, '/operational?workflow=ops');
+    expect(rows()).toEqual(['Map the site', '*Map with the system', 'Nominal mapping']);
+    click('[title="Nominal mapping"][role="treeitem"]');
+    expect(path).toBe('/operational?group=map&workflow=ops&scenario=ops%3A%3Amain');
+    act(() => root.unmount()); root = createRoot(host);
+    render(<PageExplorer page="functional" />, '/functional?workflow=show&scenario=show%3A%3Amain');
+    expect(rows()).toEqual(['Show the map', '*Nominal display']);
+});

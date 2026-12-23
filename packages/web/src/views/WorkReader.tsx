@@ -3,7 +3,6 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
-import { useToolMenu } from '../components/ToolsAppLauncher';
 import { FlowExplorer } from '../components/ui/FlowExplorer';
 import { Table, TableLink, TileList, ViewSwitch, type TileItem, type TreeItem } from '../components/TileViews';
 import { useTileView } from '../lib/tile-view';
@@ -17,7 +16,6 @@ import { LiveDiagramEmbed } from '../components/memo-markdown/LiveDiagramEmbed';
 import { PageSection, PageStats, RelationTables, type PageStat, type RelationGroup, type RelationRow } from '../components/ui/PageSections';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
 import { resolveElementImageUrl, useProjectAssets } from '../lib/explore-images';
-import { exploreRoots } from '../lib/hierarchy-explore';
 import { LEVEL_NAMES } from '../view-routes';
 import { functionParts, kindLabel, levelLabel, refinedSteps, stepOpenings, systemWork, useCaseDiagram, workCatalog, workFacts, type Feature, type StepUse, type WorkCatalog, type WorkLevel } from '../lib/work-levels';
 import { StepFacts, effortText, missingStepFacts, usedType } from '../components/StepFacts';
@@ -28,24 +26,21 @@ import './operational-pages.css';
 
 const PageExplorer = lazy(() => import('../components/PageExplorer'));
 
-const LEVELS: Record<WorkLevel, { title: string; about: string; empty: string; edit: string }> = {
+const LEVELS: Record<WorkLevel, { title: string; about: string; empty: string }> = {
     clinical: {
         title: LEVEL_NAMES.clinical,
         about: 'Clinical procedures with their workflows, scenarios and steps, independent of any system.',
         empty: 'No clinical procedure or clinical use case is defined in this model.',
-        edit: 'Clinical Procedures Explorer',
     },
     operational: {
         title: LEVEL_NAMES.operational,
         about: 'Operational use cases with their workflows, scenarios and steps. The system is a performer, seen as a black box.',
         empty: 'No operational use case is defined in this model.',
-        edit: 'Operational Use Case Explorer',
     },
     functional: {
         title: LEVEL_NAMES.functional,
         about: 'Functional flows with their scenarios and steps, and the system functions they perform.',
         empty: 'No functional flow is defined in this model, and the system performs no operative step.',
-        edit: 'Function Explorer',
     },
 };
 
@@ -85,7 +80,7 @@ interface Page { id: string; title: string; body: () => ReactNode; under?: { id:
 interface Chapter { kind: string; element: MemoElement; address: Address; pages: (Page | false | undefined)[] }
 
 /** What a page is about, read as a book: numbered contents, one page at a time. The page is part of the address. */
-function WorkBook({ title, back, onBack, chapters, at, go, actions }: { title: string; back: string; onBack: () => void; chapters: Chapter[]; at: Address; go: Go; actions?: ReactNode }) {
+function WorkBook({ title, back, onBack, chapters, at, go }: { title: string; back: string; onBack: () => void; chapters: Chapter[]; at: Address; go: Go }) {
     const select = useModelStore(s => s.selectElement);
     const [params, setParams] = useSearchParams();
     const [open, setOpen] = useState(false);
@@ -102,7 +97,7 @@ function WorkBook({ title, back, onBack, chapters, at, go, actions }: { title: s
     const turn = (item: typeof sheet | undefined) => item && { title: item.title, onOpen: () => read(item.address) };
     const layout = (value: 'book' | 'tiles') => { const next = new URLSearchParams(params); if (value === 'tiles') next.set('layout', 'tiles'); else next.delete('layout'); setParams(next); };
     return (
-        <BookFrame title={title} back={back} onBack={onBack} actions={actions} open={open} onOpen={setOpen} layout={tiles ? 'tiles' : 'book'} onLayout={layout}>
+        <BookFrame title={title} back={back} onBack={onBack} open={open} onOpen={setOpen} layout={tiles ? 'tiles' : 'book'} onLayout={layout}>
             {tiles ? <div className="book-library wr-page"><div className="library-inner">{chapters.map((chapter, c) => (
                 <Row key={c} title={chapter.element.name} note={chapter.kind} per={4.25}>{sheets.filter(item => item.c === c && item.own).map(item => (
                     <div key={item.page.id} className="library-card">
@@ -282,7 +277,6 @@ export interface ReaderProps {
     /** A project picture for an element, when it has one. */
     picture: (el: MemoElement) => string | undefined;
     /** What the page offers besides reading, such as opening its editor. */
-    actions?: ReactNode;
 }
 
 function useReaderNav() {
@@ -299,7 +293,7 @@ type Go = (address: Address) => void;
 
 // ─── Clinical and operational: use case, subject, workflow, scenario ──────────
 
-export function WorkflowReader({ model, picture, level, actions }: ReaderProps & { level: 'clinical' | 'operational' }) {
+export function WorkflowReader({ model, picture, level }: ReaderProps & { level: 'clinical' | 'operational' }) {
     const catalog = useMemo(() => workCatalog(model, level), [model, level]);
     const { go, select, ...at } = useReaderNav();
     const openLevel = useOpenLevel();
@@ -315,23 +309,22 @@ export function WorkflowReader({ model, picture, level, actions }: ReaderProps &
     // What the reader opened, then the workflows that say how it is done.
     if (group && !subject && catalog.carriedBy(group.id)) return <Navigate replace to={{ search: new URLSearchParams({ subject: catalog.carriedBy(group.id)!.id }).toString() }} />;
     const top = subject ?? group ?? workflow;
-    if (!top) return <Home actions={actions}><LevelHome {...shared} /></Home>;
+    if (!top) return <Home><LevelHome {...shared} /></Home>;
     const from: Address = subject ? { subject: subject.id } : group ? { group: group.id } : {};
     const workflows = unique([...(subject ? subjects.workflowsOf(subject) : group ? catalog.realizedBy(group.id).filter(item => !subjects.subjectsOf(item.id).length) : []), workflow]);
     const chapters = [
         ...(subject ? [subjectChapter(shared, subject, workflows)] : group ? [useCaseChapter(shared, group)] : []),
         ...workflows.map(item => workflowChapter(shared, item, from, !subject && !group)),
     ];
-    return <WorkBook key={top.id} title={top.name} back={LEVELS[level].title} onBack={() => go({})} chapters={chapters} go={go} actions={actions}
+    return <WorkBook key={top.id} title={top.name} back={LEVELS[level].title} onBack={() => go({})} chapters={chapters} go={go}
         at={{ ...from, workflow: workflow?.id, scenario: scenario?.id, tab: at.tab }} />;
 }
 
 interface ViewProps { model: MemoModelDTO; level: WorkLevel; catalog: WorkCatalog; go: Go; select: (id: string) => void; openLevel: ReturnType<typeof useOpenLevel>; picture: ReaderProps['picture'] }
 
 /** The first page of a level, as wide as the Home page. */
-function Home({ actions, children }: { actions?: ReactNode; children: ReactNode }) {
+function Home({ children }: { children: ReactNode }) {
     return <div className="el-page op-page"><div className="el-content wr-page">
-        {actions && <nav className="wr-topnav" aria-label="Page">{actions}</nav>}
         {children}
     </div></div>;
 }
@@ -719,7 +712,7 @@ function ScenarioView({ model, catalog, workflow, scenario, address, go, select,
 
 // ─── Functional: the flows the system performs, their scenarios, the functions ───
 
-export function FunctionReader({ model, picture, actions }: ReaderProps) {
+export function FunctionReader({ model, picture }: ReaderProps) {
     const links = useMemo(() => stepLinks(model), [model]);
     const work = useMemo(() => systemWork(model), [model]);
     const tree = useMemo(() => functionParts(model), [model]);
@@ -776,7 +769,7 @@ export function FunctionReader({ model, picture, actions }: ReaderProps) {
             propertiesPage(item),
         ] };
     };
-    const book = { back: LEVELS.functional.title, onBack: () => go({}), go, actions };
+    const book = { back: LEVELS.functional.title, onBack: () => go({}), go };
     const place = { workflow: flow?.id, scenario: at.scenario, tab: at.tab };
 
     if (flow && !chapter) return <WorkBook key={flow.id} {...book} title={flow.name} at={place} chapters={[flowChapter(flow)]} />;
@@ -804,7 +797,7 @@ export function FunctionReader({ model, picture, actions }: ReaderProps) {
     }
     const unused = `${plural(label('FunctionalFlow'))} no ${label('OperativeAction').toLowerCase()} performs`;
     return (
-        <Home actions={actions}><section className="wr-home" aria-label={LEVELS.functional.title}>
+        <Home><section className="wr-home" aria-label={LEVELS.functional.title}>
             <LevelHeading level="functional"><ViewSwitch value={view} onChange={setView} /></LevelHeading>
             {work.useCases.length > 0 && <Row title={plural(label('OperationalUseCase'))} note={String(work.useCases.length)}>
                 <TileList view={view} label={plural(label('OperationalUseCase'))} per={4.25} glyph={GLYPHS.workflow} columns={['Use case', 'Steps performed by the system', plural(label('SystemFunction')), plural(label('FunctionalFlow'))]} items={work.useCases.map(({ useCase, steps, functions, flows }) => asTile({
@@ -838,11 +831,6 @@ export function useOpenLevel() {
 /** `/clinical`, `/operational` and `/functional`: each level on its own page, with one design. */
 export function WorkReaderPage({ level }: { level: WorkLevel }) {
     const model = useModelStore(s => s.model);
-    const setActiveMode = useModelStore(s => s.setActiveMode);
-    const setActiveView = useModelStore(s => s.setActiveView);
-    const navigate = useNavigate();
-    const [params] = useSearchParams();
-    const { modeling, groups } = useToolMenu();
     const assets = useProjectAssets();
     const pictures = useMemo(() => new Map(assets.filter(a => a.folder === 'clinical').map(a => [a.name.replace(/\.[^.]+$/, ''), a.url])), [assets]);
     const picture = (el: MemoElement) => pictures.get(el.attributes.providedId ?? '') ?? pictures.get(el.shortId ?? '') ?? resolveElementImageUrl(model, el.id) ?? undefined;
@@ -853,39 +841,15 @@ export function WorkReaderPage({ level }: { level: WorkLevel }) {
         return { clinical: filled('clinical'), operational: filled('operational'), functional: work.useCases.length + work.flows.length > 0 };
     }, [model]);
 
-    const tool = level === 'functional' ? groups.flatMap(group => group.apps).find(app => app.id === 'functions') : modeling.find(item => item.id === level);
-    function edit() {
-        const artifactId = params.get('scenario') ?? params.get('workflow') ?? params.get('group') ?? undefined;
-        if (level === 'functional' || !artifactId) { tool?.onLaunch(); return; }
-        setActiveMode('diagram');
-        setActiveView({ type: 'pathway', layer: 'operational', work: level, artifactId });
-        navigate(`/method/operational?work=${level}&artifact=${encodeURIComponent(artifactId)}`);
-    }
-    function goSystem(nodeId: string) {
-        setActiveMode('diagram');
-        setActiveView({ type: 'explore', nodeId });
-        navigate(`/explore?node=${encodeURIComponent(nodeId)}`);
-    }
-    const system = useMemo(() => { const roots = model ? exploreRoots(model) : []; return roots.find(root => root.bucket === 'sos') ?? roots[0]; }, [model]);
-
-    // The clinical layer names no system, and the tree beside the page is its explorer.
-    const actions = level === 'clinical' ? undefined : <div className="wr-actions">
-        {system && <button type="button" className="wr-ghost" onClick={() => goSystem(system.targetId)}>System</button>}
-        {tool && <button type="button" className="wr-edit" onClick={edit}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="5" rx="1" /><rect x="14" y="16" width="7" height="5" rx="1" /><path d="M6.5 8v10.5H14" /></svg>
-            {LEVELS[level].edit}
-        </button>}
-    </div>;
-
     return (
         <>
             <WorkbenchToolbar />
             <div className="wr-body">
-            {level === 'clinical' && <Suspense fallback={null}><PageExplorer page="clinical" /></Suspense>}
+            <Suspense fallback={null}><PageExplorer page={level} /></Suspense>
             <main className="wr-main" data-testid={`${level}-reader-page`}>
-                {!model || !has?.[level] ? <Home actions={actions}><section className="wr-home"><h1>{LEVELS[level].title}</h1><p className="wr-lead">{LEVELS[level].empty}</p></section></Home>
-                    : level === 'functional' ? <FunctionReader model={model} picture={picture} actions={actions} />
-                        : <WorkflowReader key={level} model={model} picture={picture} level={level} actions={actions} />}
+                {!model || !has?.[level] ? <Home><section className="wr-home"><h1>{LEVELS[level].title}</h1><p className="wr-lead">{LEVELS[level].empty}</p></section></Home>
+                    : level === 'functional' ? <FunctionReader model={model} picture={picture} />
+                        : <WorkflowReader key={level} model={model} picture={picture} level={level} />}
             </main>
             </div>
         </>

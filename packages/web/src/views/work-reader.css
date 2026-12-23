@@ -3,7 +3,6 @@
 .wr-main { display: flex; flex: 1; min-width: 0; min-height: 0; }
 .wr-sheet { margin-top: 18px; }
 .wr-home .ui-filter { margin: 0 0 14px; }
-.wr-topnav { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #e2eaf0; }
 .wr-page { color: #112c49; font-size: 15px; line-height: 1.45; }
 :where(.wr-page button) { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
 .wr-page h1 { font-size: clamp(28px, 3vw, 42px); margin: 0; line-height: 1.12; letter-spacing: -.03em; }
@@ -26,11 +25,6 @@
 .wr-page .wr-link { color: #075e96; padding: 2px 0; text-align: left; display: inline-block; font-size: 14px; font-weight: 550; }
 .wr-page .wr-link:hover { text-decoration: underline; }
 .wr-note { padding-top: 12px; font-size: 13px; color: #64748b; }
-.wr-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.wr-page .wr-ghost { font-size: 14px; font-weight: 600; border-radius: 9px; padding: 8px 14px; border: 1px solid #d0dde6; background: #ffffff; color: #163554; }
-.wr-page .wr-ghost:hover { background: #f3f8fb; border-color: #9cb6c9; }
-.wr-page .wr-edit { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; padding: 9px 16px; border-radius: 9px; background: #0c3558; color: #ffffff; }
-.wr-page .wr-edit:hover { background: #092844; }
 .wr-heading { margin: 4px 0 18px; }
 .wr-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .wr-heading-row > .ui-segmented { flex-shrink: 0; }
@@ -51,9 +45,6 @@
 .wr-figure figcaption { margin-top: 6px; font-size: 13px; color: #64748b; }
 @media (max-width: 760px) { .wr-hero--picture { grid-template-columns: minmax(0, 1fr); gap: 18px; } .wr-figure { max-width: 320px; } }
 .wr-others { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; font-size: 14px; color: #5b6f84; }
-.book-toolbar :is(.wr-ghost, .wr-edit) { color: var(--teal); font-weight: 600; }
-.book-toolbar .wr-edit svg { display: none; }
-@media (max-width: 760px) { .book-toolbar .wr-actions { display: none; } }
 .wr-page .fe-step small { padding: 0 11px 6px; font-size: 12px; color: #475569; }
 .wr-page .fe-step small.fe-step-actors { padding-top: 8px; color: #0f766e; }
 
