@@ -61,12 +61,13 @@ Every colour, font size, radius, shadow and transition comes from `src/styles/to
 - **Element and layer colours come from the ontology**, through `lib/element-colors.ts`. Never pick a
   colour for a kind or a layer (see "Code is shared, never copied" in the workspace `AGENTS.md`).
 - **The colour of a page, tool, book, view or document comes from `lib/item-colors.ts`, and shows its group.** The
-  items of a group take slight variations of its colour, and their icon tells them apart. Architecture's groups are
-  neighbours on the cool side of the colour wheel (behavioral, structural, software, hardware); assurance's layers run
-  from red to orange, about as far apart. What displays information from the model (books, viewpoints, views, tables,
-  documents), the tools, and the app itself (grey) have a colour each. Put a new item in its group in `GROUPS`;
-  `itemColor(id)` is its colour, and tiles and covers (`.ui-tone-*`) take the colour of the page they are on, or of the
-  `ItemColors` around them.
+  items of a group take slight variations of its colour, and their icon tells them apart. Architecture runs from blue
+  to purple (behavioral, structural, software, hardware) and assurance from red to orange, a layer at a time. What
+  displays information from the model (books, viewpoints, views, tables, documents) is yellow-green, the tools are teal,
+  and the app itself and its settings are grey. Put a new item in its group in `GROUPS`; `itemColor(id)` is its colour.
+- **An item's icon looks the same everywhere: white on a solid tile of the item's colour** (`IconTile`), as in the app
+  menu. Pale tints (`.ui-tone-*`) are for the ground of a picture. Both take the colour of the page they are on, or of
+  the `ItemColors` around them.
 - Status, severity, flow kind and port direction keep their own colours, also as tokens.
 
 ## Navigation (sidebar)

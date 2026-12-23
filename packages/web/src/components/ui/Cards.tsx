@@ -1,13 +1,14 @@
 // The cards a dashboard's rails hold, each drawn one way (docs/design/ui-guidelines.md):
 //
+//   IconTile              an item's icon, white on a solid tile of the item's colour, as in the app menu
 //   ListColumn + ListRow  rows of three in a white card, an icon tile, a title, a small line and Open
-//   ArtCard               a tinted top with the icon raised on it, then a kicker, a title and a small line
+//   ArtCard               a tinted top with the icon tile on it, then a kicker, a title and a small line
 //   WideCard              a large icon tile beside a title, a small line and chips
 //   PreviewCard           a page's title, a badge and a small line, its first line of text under them
 //   Bars + Bar            labelled bars with counts, in one card, two columns
 //   NextCard              the dark card that says what to do next
 //
-// Tones are numbered 0–4 and cycle; `toneOf` picks one for a list position. They are tints of the colour of the item the
+// Tones are for the ground of a picture, never of an icon: numbered 0–4, `toneOf` picks one for a list position. They are tints of the colour of the item the
 // page or section is about (lib/item-colors.ts); `ItemColors` sets it for a section about another item than its page.
 // Views only: what a card opens is the caller's.
 
@@ -39,19 +40,24 @@ export const GLYPHS = {
     capability: 'M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z',
 };
 
+/** An item's icon, white on a solid tile of `--item` (`ItemColors`), the same on every page as in the app menu. */
+export function IconTile({ path, size = 'medium' }: { path: string; size?: 'small' | 'medium' | 'large' }) {
+    return <span className={`ui-icon-tile ui-icon-tile--${size}`}><Glyph path={path} size={{ small: 14, medium: 20, large: 26 }[size]} /></span>;
+}
+
 export function ListColumn({ children }: { children: ReactNode }) {
     return <div className="ui-list-col">{children}</div>;
 }
 
-export function ListRow({ icon, tone, title, caption, onOpen, corner, faded, openLabel = 'Open' }: {
-    icon: string; tone: Tone; title: string; caption?: string; onOpen?: () => void; corner?: ReactNode; faded?: boolean;
+export function ListRow({ icon, title, caption, onOpen, corner, faded, openLabel = 'Open' }: {
+    icon: string; title: string; caption?: string; onOpen?: () => void; corner?: ReactNode; faded?: boolean;
     /** What the row's button says: Open, or Start for something not made yet. */
     openLabel?: string;
 }) {
     return (
         <div className={faded ? 'ui-list-row ui-list-row--faded' : 'ui-list-row'}>
             <button type="button" className="ui-list-open" onClick={onOpen} disabled={!onOpen}>
-                <span className={`ui-icon-tile ui-tone-${tone}`}><Glyph path={icon} /></span>
+                <IconTile path={icon} />
                 <span className="ui-list-text">
                     <span className="ui-list-title">{title}</span>
                     {caption && <span className="ui-list-caption">{caption}</span>}
@@ -69,7 +75,7 @@ export function ArtCard({ icon, tone, kicker, title, caption, onOpen, corner }: 
     return (
         <div className="ui-art-card">
             <button type="button" className="ui-art-open" onClick={onOpen}>
-                <span className={`ui-art-top ui-tone-${tone}`}><span className="ui-art-badge"><Glyph path={icon} size={22} /></span></span>
+                <span className={`ui-art-top ui-tone-${tone}`}><IconTile path={icon} /></span>
                 <span className="ui-art-text">
                     {kicker && <span className="ui-card-kicker2">{kicker}</span>}
                     <span className="ui-art-title">{title}</span>
@@ -81,12 +87,12 @@ export function ArtCard({ icon, tone, kicker, title, caption, onOpen, corner }: 
     );
 }
 
-export function WideCard({ icon, tone, title, caption, chips = [], onOpen }: {
-    icon: string; tone: Tone; title: string; caption?: string; chips?: string[]; onOpen: () => void;
+export function WideCard({ icon, title, caption, chips = [], onOpen }: {
+    icon: string; title: string; caption?: string; chips?: string[]; onOpen: () => void;
 }) {
     return (
         <button type="button" className="ui-wide-card" onClick={onOpen}>
-            <span className={`ui-icon-tile ui-icon-tile--large ui-tone-${tone}`}><Glyph path={icon} size={26} /></span>
+            <IconTile path={icon} size="large" />
             <span className="ui-wide-text">
                 <span className="ui-art-title">{title}</span>
                 {caption && <span className="ui-list-caption">{caption}</span>}

@@ -11,7 +11,7 @@ import { LAYER_LABELS, LAYER_ORDER } from '../constants';
 import { FONT, COLOR } from '../styles/tokens';
 import { familyUrl } from '../router';
 import { PageFrame, PageSection } from '../components/ui/PageFrame';
-import { GLYPHS, ListRow, toneOf } from '../components/ui/Cards';
+import { GLYPHS, ListRow } from '../components/ui/Cards';
 import { SystemArtwork } from './SystemArtwork';
 import { ontologyLabel } from '../lib/ontology-labels';
 
@@ -79,7 +79,7 @@ export function CatalogHomePage() {
                 <PageSection key={layer || '__none'} title={layerLabel(layer)}>
                     <div className="pf-grid">{entries.map(([family, info], i) => {
                         const names = [...info.kinds].map(kind => ontologyLabel(model.registries, kind));
-                        return <ListRow key={family} icon={GLYPHS.element} tone={toneOf(i)}
+                        return <ListRow key={family} icon={GLYPHS.element}
                             title={names.slice(0, 2).join(', ') + (names.length > 2 ? ` and ${names.length - 2} more` : '')}
                             caption={`${info.count} element${info.count === 1 ? '' : 's'} · ${family}`} onOpen={() => navigate(familyUrl(family))} />;
                     })}</div>

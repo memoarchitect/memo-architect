@@ -1,10 +1,10 @@
 // ─── The colour of an item of the app ────────────────────────────────────────
 //
 // One place answers "what colour is this page, tool, book, view or document?". The colour shows the group: the items of
-// a group take slight variations of its colour, and their icon tells them apart. The groups of architecture are
-// neighbours on the cool side of the colour wheel; the layers of assurance run from red to orange, about as far apart
-// as those neighbours. What displays information from the model, the tools and the app itself have a colour each. A
-// white icon is readable on every colour (at least 3:1).
+// a group take slight variations of its colour, and their icon tells them apart. Architecture runs from blue to purple
+// (behavioral, structural, software, hardware), assurance from red to orange, a layer at a time. What displays
+// information from the model is yellow-green, the tools are teal, and the app itself is grey. A white icon is readable
+// on every colour (at least 3:1).
 //
 // An element's colour is not here: a kind and a layer have the ontology's (lib/element-colors.ts).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -19,27 +19,27 @@ interface ItemGroupColors {
 }
 
 const GROUPS = {
-    behavioral: { colors: ['#7453E5', '#7666F8', '#7145D7', '#8755E6'], items: [
+    behavioral: { colors: ['#008EDB', '#029CE6', '#047CC7', '#1B8CF5'], items: [
         ['layer:layerContext'], ['clinical-explorer', 'clinical'], ['operational-explorer', 'operational', 'use-cases', 'scenario'],
         ['functional-explorer', 'functional'], ['functions'],
     ] },
-    structural: { colors: ['#237DEE', '#0B8FFC', '#286FE3', '#497EF7'], items: [['explore-home', 'explore'], ['layer:layerLogical'], ['interfaces']] },
-    software: { colors: ['#0397C0', '#0DA0C3', '#078BB5', '#159BD1'], items: [
+    structural: { colors: ['#366AF4', '#2B80FF', '#2F58DC', '#586CFF'], items: [['explore-home', 'explore'], ['layer:layerLogical'], ['interfaces']] },
+    software: { colors: ['#744AF2', '#7C62FF', '#6338DC', '#904EF4'], items: [
         ['software', 'layer:layerImplementation'], ['ui-screens'], ['soup'], ['cybersecurity'], ['sbom'],
     ] },
-    hardware: { colors: ['#188D7C', '#359B84', '#058275', '#18938A'], items: [['hardware', 'layer:layerRealization'], ['bom']] },
-    assurance: { colors: ['#E84D17', '#DB2940', '#E06E03', '#D38005'], items: [
+    hardware: { colors: ['#AA3FE0', '#B952F0', '#9630CD', '#BF46D2'], items: [['hardware', 'layer:layerRealization'], ['bom']] },
+    assurance: { colors: ['#E54D1F', '#DC3335', '#DF6712', '#D47B0C'], items: [
         ['layer:disciplineRequirements', 'requirements'], ['risk-analysis', 'risk'], ['layer:disciplineHumanFactors'],
         ['layer:disciplineVerification', 'verification'],
     ] },
-    information: { colors: ['#3A982A', '#59A42A', '#1D8E27', '#1CA045'], items: [
+    information: { colors: ['#689600', '#7EA008', '#548504', '#559E22'], items: [
         ['viewpoints', 'diagram'], ['view-explorer'], ['model-tree'], ['dhf'], ['tables'], ['dashboards'],
     ] },
-    tools: { colors: ['#AC48CF', '#B35BE6', '#A43ABF', '#BC4ACA'], items: [
+    tools: { colors: ['#069488', '#18A293', '#07827A', '#0E9AA0'], items: [
         ['method', 'guide'], ['traceability'], ['releases'], ['review', 'review-dashboard'], ['dsm'], ['variability'], ['rules'],
         ['suspect', 'suspect-links'], ['ai'], ['analysis'], ['projects', 'change'], ['diff', 'model-diff'], ['statistics'], ['import'],
     ] },
-    app: { colors: ['#6C7989', '#778696', '#636E7F', '#747E90'], items: [['home', 'dashboard'], ['launcher'], ['ontology'], ['settings']] },
+    app: { colors: ['#6B7888', '#798799', '#5C6878', '#768196'], items: [['home', 'dashboard'], ['launcher'], ['ontology'], ['settings']] },
 } satisfies Record<string, ItemGroupColors>;
 
 export type ItemGroup = keyof typeof GROUPS;

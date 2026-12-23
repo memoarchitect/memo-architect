@@ -35,7 +35,7 @@ import { OntologyKindCatalog } from '../lib/ontology-kinds';
 import { DEFAULT_TRACE_PRESETS, type TracePreset } from '../lib/trace-presets';
 import type { PresetCounts } from '../lib/use-preset-counts';
 import { PageFrame, PageSection } from '../components/ui/PageFrame';
-import { GLYPHS, ListRow, toneOf } from '../components/ui/Cards';
+import { GLYPHS, ListRow } from '../components/ui/Cards';
 import { scopeModel } from '../lib/workspace-scope';
 import { useTraceAxis } from '../lib/use-trace-axis';
 import { useTraceDraft } from '../lib/use-trace-draft';
@@ -380,14 +380,14 @@ function TraceStart({ presets, counts, onPreset, onCustom }: {
             tools={<button type="button" className="ui-pill" onClick={onCustom}>Pick rows and columns</button>}>
             <PageSection title="Ready-made traces" note="Built from the links in the model">
                 <div className="pf-grid">{usable.map((preset, i) =>
-                    <ListRow key={preset.id} icon={GLYPHS.view} tone={toneOf(i)} title={preset.label} caption={caption(preset)}
+                    <ListRow key={preset.id} icon={GLYPHS.view} title={preset.label} caption={caption(preset)}
                         onOpen={counts.get(preset.id) ? () => onPreset(preset) : undefined} />)}
                 </div>
             </PageSection>
             {empty.length > 0 && (
                 <PageSection title="Nothing to trace yet" note="One side has no elements in this model">
                     <div className="pf-grid">{empty.map(preset =>
-                        <ListRow key={preset.id} icon={GLYPHS.view} tone={0} title={preset.label} caption={caption(preset)} faded />)}
+                        <ListRow key={preset.id} icon={GLYPHS.view} title={preset.label} caption={caption(preset)} faded />)}
                     </div>
                 </PageSection>
             )}

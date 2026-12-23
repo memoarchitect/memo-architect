@@ -234,7 +234,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                     <h2>Modeling</h2>
                     <Rail label="Modeling" per={3}>
                         {modeling.map(tool => (
-                            <ItemColors key={tool.id} of={tool.id}><WideCard title={tool.label} icon={tool.glyph} tone={0}
+                            <ItemColors key={tool.id} of={tool.id}><WideCard title={tool.label} icon={tool.glyph}
                                 caption={tool.caption} onOpen={tool.onLaunch} /></ItemColors>
                         ))}
                     </Rail>

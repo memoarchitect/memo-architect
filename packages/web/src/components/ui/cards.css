@@ -7,7 +7,9 @@
 .ui-tone-3 { background: color-mix(in srgb, var(--item, var(--color-text-secondary)) 21%, #fff); color: color-mix(in srgb, var(--item, var(--color-text-secondary)) 85%, #000); }
 .ui-tone-4 { background: color-mix(in srgb, var(--item, var(--color-text-secondary)) 15%, #fff); color: color-mix(in srgb, var(--item, var(--color-text-secondary)) 85%, #000); }
 
-.ui-icon-tile { width: 46px; height: 46px; flex-shrink: 0; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; }
+/* An icon has one look on every page: white on a solid tile of its item's colour. */
+.ui-icon-tile { width: 46px; height: 46px; flex-shrink: 0; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--item, var(--color-text-secondary)); color: #fff; }
+.ui-icon-tile--small { width: 24px; height: 24px; border-radius: 6px; }
 .ui-icon-tile--large { width: 64px; height: 64px; border-radius: 16px; }
 
 .ui-list-caption { font-size: 12.5px; color: #7f93a5; }
@@ -26,13 +28,12 @@
 .ui-pill { height: 28px; padding: 0 12px; border: none; border-radius: 14px; background: #eef2f5; color: #0b7a5f; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
 .ui-pill:hover { background: #e2e8ee; }
 
-/* A tinted top, the icon raised on it. */
+/* A tinted top, the icon tile on it. */
 .ui-art-card { position: relative; display: flex; border: 1px solid #ebeef2; border-radius: 18px; background: #fff; overflow: hidden; transition: transform 0.18s ease, box-shadow 0.18s ease; }
 .ui-art-card:hover, .ui-wide-card:hover, .ui-preview-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -12px rgba(11, 30, 45, 0.28); }
 .ui-art-open { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0; border: none; background: none; font: inherit; text-align: left; cursor: pointer; color: #0b1e2d; }
 .ui-art-top { height: 92px; display: flex; align-items: flex-end; padding: 12px; box-sizing: border-box; }
 .ui-art-top.ui-tone-0, .ui-art-top.ui-tone-1, .ui-art-top.ui-tone-2, .ui-art-top.ui-tone-3, .ui-art-top.ui-tone-4 { background-image: linear-gradient(135deg, transparent, rgba(255, 255, 255, 0.85) 85%); }
-.ui-art-badge { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: #fff; box-shadow: 0 2px 8px rgba(11, 30, 45, 0.1); }
 .ui-art-text { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px 14px; }
 .ui-art-title { font-size: 15px; font-weight: 650; line-height: 1.3; color: #0b1e2d; }
 

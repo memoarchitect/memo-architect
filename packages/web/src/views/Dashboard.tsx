@@ -570,7 +570,7 @@ function FeatureDashboardsWidget() {
     return (
         <Rail label="Feature dashboards" per={2.12}>
             {entries.map(entry => (
-                <ItemColors key={entry.id} of={entry.id}><WideCard icon={FEATURE_GLYPHS[entry.id] ?? GLYPHS.page} tone={0} title={entry.label}
+                <ItemColors key={entry.id} of={entry.id}><WideCard icon={FEATURE_GLYPHS[entry.id] ?? GLYPHS.page} title={entry.label}
                     caption={FEATURE_CAPTIONS[entry.id]} chips={[NAV_SECTIONS.find(section => section.id === entry.section)?.label ?? '']}
                     onOpen={() => openEntry(entry)} /></ItemColors>
             ))}

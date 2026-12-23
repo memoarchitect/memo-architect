@@ -11,7 +11,7 @@ import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { Donut } from '../components/ui/Donut';
-import { Bar, Bars, GLYPHS, ListColumn, ListRow, toneOf } from '../components/ui/Cards';
+import { Bar, Bars, GLYPHS, ListColumn, ListRow } from '../components/ui/Cards';
 import { SystemArtwork } from './SystemArtwork';
 import { STAT_COLOR, statTone } from '../styles/tokens';
 import './home-dashboard.css';
@@ -124,7 +124,7 @@ export function ReviewDashboard() {
                 </PageSection>
                 <PageSection title="Main parts" note={parts.length ? undefined : 'None yet'}>
                     {parts.length > 0 && <ListColumn>{parts.map((el, index) =>
-                        <ListRow key={el.id} icon={GLYPHS.element} tone={toneOf(index)} title={el.name} caption={ontologyLabel(registries, el.kind)}
+                        <ListRow key={el.id} icon={GLYPHS.element} title={el.name} caption={ontologyLabel(registries, el.kind)}
                             onOpen={() => setActiveView({ type: 'element-detail', elementId: el.id })} />)}</ListColumn>}
                 </PageSection>
             </div>

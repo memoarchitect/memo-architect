@@ -37,7 +37,7 @@ import { ActionButton, ControlIcon } from '../components/TraceControls';
 import { COLOR, FONT } from '../styles/tokens';
 import type { InterfacePart, InterfaceParts, MemoModelDTO } from '@engine/browser';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
-import { GLYPHS, ListRow, toneOf } from '../components/ui/Cards';
+import { GLYPHS, ListRow } from '../components/ui/Cards';
 import { ontologyLabel } from '../lib/ontology-labels';
 
 const ALERT = '#B91C1C';
@@ -327,7 +327,7 @@ function InterfacesStart({ model, index, onOpen }: { model: MemoModelDTO; index:
     return <>{layers.map(({ layer, label, parts }) => (
         <PageSection key={layer} title={label} note="The parts most interfaces cross">
             <div className="pf-grid">{parts.map(({ part, count }, i) =>
-                <ListRow key={part.id} icon={GLYPHS.element} tone={toneOf(i)} title={part.name}
+                <ListRow key={part.id} icon={GLYPHS.element} title={part.name}
                     caption={`${count} interface${count === 1 ? '' : 's'} · ${ontologyLabel(model.registries, part.kind)}`} onOpen={() => onOpen(part.id)} />)}
             </div>
         </PageSection>

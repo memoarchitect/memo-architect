@@ -44,7 +44,7 @@ import { Icon, IconToggle } from './DiagramToolbarControls';
 import { MatrixDefinitionTree, type MatrixStarter } from '../components/MatrixDefinitionTree';
 import { operationalConforms, type MemoModelDTO } from '@engine/browser';
 import { PageFrame, PageSection, PageEmpty } from '../components/ui/PageFrame';
-import { GLYPHS, ListRow, toneOf } from '../components/ui/Cards';
+import { GLYPHS, ListRow } from '../components/ui/Cards';
 import { MatrixDefinitionBar } from '../components/MatrixDefinitionBar';
 import { MatrixAxisEditor } from '../components/MatrixAxisEditor';
 import { MatrixSystemSelect, useSystemOptions } from '../components/MatrixSystemSelect';
@@ -645,7 +645,7 @@ function DsmStart({ model, onStart }: { model: MemoModelDTO; onStart: (name: str
                 ? <PageEmpty title="Nothing to put in a matrix yet" text="A matrix needs at least two components, functions, software items or hardware parts. Add them in the architecture pages first." />
                 : <PageSection title="Ready-made matrices" note={connected ? 'Each opens with its name and rows filled in' : 'Connect to the project to keep one'}>
                     <div className="pf-grid">{starters.map((starter, i) =>
-                        <ListRow key={starter.kind} icon={GLYPHS.view} tone={toneOf(i)} title={starter.name} caption={`${starter.count} elements · ${starter.about}`}
+                        <ListRow key={starter.kind} icon={GLYPHS.view} title={starter.name} caption={`${starter.count} elements · ${starter.about}`}
                             onOpen={connected ? () => onStart(starter.name, starter.kind) : undefined} />)}
                     </div>
                 </PageSection>}

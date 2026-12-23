@@ -8,7 +8,7 @@ import { DHF_GROUPS, type DhfTemplate } from '../dhf/dhf-groups';
 import { NewDocumentWizard, type NewDocSpec } from '../dhf/NewDocumentWizard';
 import { createWorkbenchDocuments } from '../dhf/workbench-documents';
 import { PageFrame, PageSection } from '../components/ui/PageFrame';
-import { GLYPHS, ListRow, toneOf } from '../components/ui/Cards';
+import { GLYPHS, ListRow } from '../components/ui/Cards';
 
 export function DhfStart({ onSettings }: { onSettings: () => void }) {
     const documents = useModelStore(s => s.dhfDocuments);
@@ -48,7 +48,7 @@ export function DhfStart({ onSettings }: { onSettings: () => void }) {
                 <PageSection key={group.id} title={group.label}>
                     <div className="pf-grid">{group.templates.map((template, i) => {
                         const ids = byTemplate.get(template.id);
-                        return <ListRow key={template.id} icon={GLYPHS.page} tone={toneOf(i)} title={template.title} caption={caption(template)} faded={!ids} openLabel={ids ? 'Open' : 'Start'}
+                        return <ListRow key={template.id} icon={GLYPHS.page} title={template.title} caption={caption(template)} faded={!ids} openLabel={ids ? 'Open' : 'Start'}
                             onOpen={ids ? () => setActiveView({ type: 'dhf-document', docId: ids[0] }) : connected ? () => setWizard({ groupId: group.id }) : undefined} />;
                     })}</div>
                 </PageSection>
