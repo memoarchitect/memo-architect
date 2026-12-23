@@ -142,7 +142,7 @@ export function RequirementsPage() {
 
     const activeSystemId = selectedSystem && realSystems.some(w => w.root === selectedSystem)
         ? selectedSystem
-        : (realSystems[0]?.root ?? '');
+        : '';
     const activeSystem = realSystems.find(w => w.root === activeSystemId);
 
     const { allReqs, bucketById, verifiedBy, satisfiedBy, derivedFrom, derivedChildren } = useMemo(() => {
@@ -221,7 +221,7 @@ export function RequirementsPage() {
         if (gapFilter === 'unverified' && (verifiedBy.get(el.id)?.length ?? 0) > 0) return false;
         if (gapFilter === 'unsatisfied' && (satisfiedBy.get(el.id)?.length ?? 0) > 0) return false;
         if (!term) return true;
-        return [el.shortId, el.name, el.kind, el.doc, el.attributes?.text]
+        return [el.shortId, el.attributes?.providedId, el.name, el.kind, el.doc, el.attributes?.text, el.attributes?.sourceFolder]
             .some(v => v && String(v).toLowerCase().includes(term));
     }), [allReqs, bucketFilter, bucketById, gapFilter, term, verifiedBy, satisfiedBy]);
 
@@ -316,7 +316,10 @@ export function RequirementsPage() {
                             {realSystems.length > 0 && (
                                 <SystemSelect
                                     label="System"
-                                    choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: 0 }))}
+                                    choices={[
+                                        { key: '__all__', value: '', label: 'All systems', depth: 0 },
+                                        ...realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: 0 })),
+                                    ]}
                                     value={activeSystemId}
                                     onChange={setSelectedSystem}
                                 />
