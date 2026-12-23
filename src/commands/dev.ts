@@ -39,7 +39,9 @@ export async function runningArchitectsForProject(
         const { stdout } = await run('ps', ['-axo', 'pid=,command=']);
         const candidates = stdout.split('\n').flatMap(line => {
             const match = line.trim().match(/^(\d+)\s+(.+)$/);
-            return match && /(?:^|\/)memo-architect(?:\.js)?\s+dev\b/.test(match[2])
+            // The program itself or node running it, never a shell whose command text names it.
+            return match && /^(?:\S*node\s+(?:-\S+\s+)*)?(?:.*\/)?memo-architect(?:\.js)?\s+dev\b/.test(match[2])
+                && !/^\S*\b(?:ba|z|da|k|fi)?sh\s/.test(match[2])
                 && Number(match[1]) !== process.pid
                 ? [{ pid: Number(match[1]), command: match[2] }]
                 : [];

@@ -56,13 +56,14 @@ describe('runningArchitectsForProject', () => {
                 return {
                     stdout: [
                         '100 node /workspace/pump/node_modules/.bin/memo-architect dev --port 3111',
+                        '150 /bin/bash -c cd /workspace/pump && node node_modules/@memoarchitect/architect/lib/bin/memo-architect.js dev --port 3111',
                         '200 node /workspace/other/node_modules/.bin/memo-architect dev --port 3112',
                     ].join('\n'),
                     stderr: '',
                 };
             }
             expect(file).toBe('lsof');
-            return { stdout: args[2] === '100' ? 'pcwd\nn/workspace/pump\n' : 'pcwd\nn/workspace/other\n', stderr: '' };
+            return { stdout: args[2] !== '200' ? 'pcwd\nn/workspace/pump\n' : 'pcwd\nn/workspace/other\n', stderr: '' };
         };
 
         await expect(runningArchitectsForProject('/workspace/pump', run)).resolves.toEqual([
