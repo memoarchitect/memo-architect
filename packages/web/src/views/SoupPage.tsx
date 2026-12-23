@@ -17,6 +17,7 @@ import { useNavigation } from '../navigation/use-navigation';
 import { readReleaseDhf, requestReleaseDhf } from '../store/ws-client';
 import { ShownSystem } from '../components/ShownSystem';
 import { SearchField, Segmented } from '../components/ui/Controls';
+import { ViewSwitch } from '../components/TileViews';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
 import { GLYPHS, ListRow } from '../components/ui/Cards';
@@ -270,6 +271,7 @@ function SoupLibraryDetail({
     entry: SoupEntry;
     onOpenInSystem: (systemId: string, soupId: string) => void;
 }) {
+    const { show } = useNavigation();
     const inspect = useModelStore(s => s.inspectElement);
 
     return (
@@ -305,63 +307,25 @@ function SoupLibraryDetail({
                 {entry.versions.length === 0 ? (
                     <p className="dh-muted">No version is recorded for this SOUP yet.</p>
                 ) : (
-                    <div className="soup-version-grid">
+                    <div className="pf-grid" data-testid="soup-versions">
                         {entry.versions.map(version => {
                             const hasDraftRelease = !version.shipped && version.releases.length > 0;
+                            const statusLabel = version.shipped ? 'Shipped' : hasDraftRelease ? 'In preparation' : 'Not in a release';
+                            const defectLabel = version.defects.length === 0
+                                ? 'No defects'
+                                : `${version.defects.length} defect${version.defects.length === 1 ? '' : 's'}`;
+                            const releaseLabel = version.releases.length === 0
+                                ? undefined
+                                : version.releases.map(r => r.name).join(', ');
+                            const caption = [statusLabel, defectLabel, releaseLabel].filter(Boolean).join(' · ');
                             return (
-                                <article key={version.id} className="soup-version-card" data-testid="soup-version-card">
-                                    <div className="soup-version-card-head">
-                                        <span className="soup-version-rev">
-                                            <Open to={{ id: version.id, name: version.revision }} strong />
-                                        </span>
-                                        {version.shipped ? (
-                                            <span className="soup-badge soup-badge--ok">Shipped</span>
-                                        ) : hasDraftRelease ? (
-                                            <span className="soup-badge soup-badge--warn">In preparation</span>
-                                        ) : (
-                                            <span className="soup-badge">Not in a release</span>
-                                        )}
-                                    </div>
-
-                                    {version.description && <div className="soup-muted">{version.description}</div>}
-
-                                    <div className="soup-version-block">
-                                        <span className="soup-version-label">Releases</span>
-                                        {version.releases.length === 0 ? (
-                                            <Muted>Not contained in any product release</Muted>
-                                        ) : (
-                                            version.releases.map(rel => (
-                                                <div key={rel.id}>
-                                                    <Open to={rel} />
-                                                    {rel.systemName && <Muted> · {rel.systemName}</Muted>}
-                                                    {rel.status && <Muted> · {attributeLabel(rel.status)}</Muted>}
-                                                </div>
-                                            ))
-                                        )}
-                                    </div>
-
-                                    <div className="soup-version-block">
-                                        <span className="soup-version-label">Supplier defects</span>
-                                        {version.defects.length === 0 ? (
-                                            <Muted>None recorded</Muted>
-                                        ) : (
-                                            version.defects.map(defect => (
-                                                <div key={defect.id}>
-                                                    {defect.ref && <span className="soup-code">{defect.ref} </span>}
-                                                    <Open to={defect} />
-                                                </div>
-                                            ))
-                                        )}
-                                    </div>
-
-                                    {version.facts.length > 0 && (
-                                        <div className="soup-version-block">
-                                            {version.facts.map(f => (
-                                                <div key={f.label} className="soup-muted">{f.label}: {f.value}</div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </article>
+                                <ListRow
+                                    key={version.id}
+                                    icon={GLYPHS.element}
+                                    title={version.revision}
+                                    caption={caption}
+                                    onOpen={() => show({ type: 'element-detail', elementId: version.id })}
+                                />
                             );
                         })}
                     </div>
@@ -503,6 +467,8 @@ function SoupSystemPane({
     const unverifiedReqs = summary.requirementsTotal - summary.requirementsWithEvidence;
     const unevaluatedDefects = summary.defectsTotal - summary.defectsEvaluated;
     const missingDocs = summary.documentsTotal - summary.documentsWithRevision;
+    const [viewMode, setViewMode] = useState<'tiles' | 'table' | 'diagram'>('table');
+    const activeViewMode = section === 'by-soup' ? viewMode : (viewMode === 'diagram' ? 'table' : viewMode);
     const navigate = useNavigate();
     const openAddRelease = () => {
         const state = useModelStore.getState();
@@ -633,30 +599,38 @@ function SoupSystemPane({
                         onChange={onSectionChange}
                     />
                     {section !== 'dhf' && (
-                        <div className="soup-search">
-                            <SearchField
-                                value={search}
-                                onChange={setSearch}
-                                placeholder={section === 'by-requirement' ? 'Find requirement or SOUP…' : 'Find SOUP, requirement, risk…'}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <ViewSwitch
+                                views={section === 'by-soup' ? (['tiles', 'table', 'diagram'] as const) : (['tiles', 'table'] as const)}
+                                labels={section === 'by-soup' ? { tiles: 'Tiles', table: 'Detailed cards', diagram: 'Tree' } : { tiles: 'Tiles', table: 'Table' }}
+                                value={activeViewMode}
+                                onChange={setViewMode}
                             />
+                            <div className="soup-search">
+                                <SearchField
+                                    value={search}
+                                    onChange={setSearch}
+                                    placeholder={section === 'by-requirement' ? 'Find requirement or SOUP…' : 'Find SOUP, requirement, risk…'}
+                                />
+                            </div>
                         </div>
                     )}
                 </div>
 
                 {section === 'by-soup' && (
-                    <SystemBySoup view={view} search={search} focusedSoupId={focusedSoupId} />
+                    <SystemBySoup view={view} search={search} focusedSoupId={focusedSoupId} mode={activeViewMode} />
                 )}
                 {section === 'by-requirement' && (
-                    <SystemByRequirement view={view} search={search} />
+                    <SystemByRequirement view={view} search={search} mode={activeViewMode === 'tiles' ? 'tiles' : 'table'} />
                 )}
                 {section === 'defects' && (
-                    <SystemSoupDefects view={view} search={search} />
+                    <SystemSoupDefects view={view} search={search} mode={activeViewMode === 'tiles' ? 'tiles' : 'table'} />
                 )}
                 {section === 'traceability' && (
-                    <SystemSoupTraceability view={view} search={search} />
+                    <SystemSoupTraceability view={view} search={search} mode={activeViewMode === 'tiles' ? 'tiles' : 'table'} />
                 )}
                 {section === 'risk' && (
-                    <SystemSoupRisk view={view} search={search} />
+                    <SystemSoupRisk view={view} search={search} mode={activeViewMode === 'tiles' ? 'tiles' : 'table'} />
                 )}
                 {section === 'dhf' && (
                     <SystemDhfDocuments
@@ -674,23 +648,17 @@ function SoupSystemPane({
     );
 }
 
-type BySoupLayout = 'detailed' | 'tiles' | 'tree';
-const BY_SOUP_LAYOUTS: readonly { value: BySoupLayout; label: string; title: string }[] = [
-    { value: 'detailed', label: 'Detailed cards', title: 'Full SOUP cards with requirements, tests, evidence, and risk' },
-    { value: 'tiles', label: 'Tiles', title: 'Compact SOUP summary tiles' },
-    { value: 'tree', label: 'Tree', title: 'Collapsible tree of SOUP items, components, and API functions' },
-];
-
 function SystemBySoup({
     view,
     search,
     focusedSoupId,
+    mode,
 }: {
     view: SoupSystemView;
     search: string;
     focusedSoupId: string | null;
+    mode: 'tiles' | 'table' | 'diagram';
 }) {
-    const [layout, setLayout] = useState<BySoupLayout>('detailed');
     const { show } = useNavigation();
     const openElement = (id: string) => show({ type: 'element-detail', elementId: id });
     const term = search.trim().toLowerCase();
@@ -745,18 +713,14 @@ function SystemBySoup({
 
     return (
         <div data-testid="soup-by-soup">
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-                <Segmented label="SOUP display mode" options={BY_SOUP_LAYOUTS} value={layout} onChange={setLayout} />
-            </div>
-
-            {layout === 'tree' ? (
+            {mode === 'diagram' ? (
                 <DecompositionTree
                     fit
                     rootLabel={view.system.name}
                     branches={treeBranches}
                     onSelect={id => openElement(id)}
                 />
-            ) : layout === 'tiles' ? (
+            ) : mode === 'tiles' ? (
                 <div className="pf-grid" data-testid="soup-tiles">
                     {shown.map(item => {
                         const versionText = item.shippedVersions.length > 0
@@ -909,7 +873,8 @@ function SystemBySoup({
     );
 }
 
-function SystemByRequirement({ view, search }: { view: SoupSystemView; search: string }) {
+function SystemByRequirement({ view, search, mode }: { view: SoupSystemView; search: string; mode: 'tiles' | 'table' }) {
+    const { show } = useNavigation();
     const term = search.trim().toLowerCase();
     const versionBySoup = new Map(view.items.map(i => [i.entry.id, i.shippedVersions.map(v => v.revision)]));
     const shown = view.requirements.filter(req => {
@@ -923,6 +888,31 @@ function SystemByRequirement({ view, search }: { view: SoupSystemView; search: s
     }
     if (shown.length === 0) {
         return <p className="dh-muted">No requirement matches that search.</p>;
+    }
+
+    if (mode === 'tiles') {
+        return (
+            <div className="pf-grid" data-testid="soup-by-requirement-tiles">
+                {shown.map(req => {
+                    const testCount = req.tests.length;
+                    const soupNames = req.soup.map(s => s.name).join(', ');
+                    const caption = [
+                        req.ref,
+                        soupNames,
+                        testCount === 0 ? 'No test' : `${testCount} test${testCount === 1 ? '' : 's'}`,
+                    ].filter(Boolean).join(' · ');
+                    return (
+                        <ListRow
+                            key={req.id}
+                            icon={GLYPHS.page}
+                            title={req.name}
+                            caption={caption}
+                            onOpen={() => show({ type: 'element-detail', elementId: req.id })}
+                        />
+                    );
+                })}
+            </div>
+        );
     }
 
     return (
@@ -1206,7 +1196,8 @@ function testRows(
     ));
 }
 
-function SystemSoupDefects({ view, search }: { view: SoupSystemView; search: string }) {
+function SystemSoupDefects({ view, search, mode }: { view: SoupSystemView; search: string; mode: 'tiles' | 'table' }) {
+    const { show } = useNavigation();
     const term = search.trim().toLowerCase();
     const rows = view.items.flatMap(item =>
         item.defects.map(d => ({ item, ...d })),
@@ -1220,6 +1211,32 @@ function SystemSoupDefects({ view, search }: { view: SoupSystemView; search: str
 
     if (rows.length === 0) {
         return <p className="dh-muted">{term ? 'No SOUP defect matches that search.' : `No supplier anomalies or defects recorded for ${view.system.name}.`}</p>;
+    }
+
+    if (mode === 'tiles') {
+        return (
+            <div className="pf-grid" data-testid="soup-defects-tiles">
+                {rows.map(({ item, defect, versions, evaluations }) => {
+                    const status = evaluations.length === 0
+                        ? 'Not evaluated'
+                        : evaluations.map(ev => [ev.decision, ev.defectStatus].filter(Boolean).join(' · ') || 'Evaluated').join(', ');
+                    const caption = [
+                        item.entry.name,
+                        versions.length > 0 ? `v${versions.join(', v')}` : undefined,
+                        status,
+                    ].filter(Boolean).join(' · ');
+                    return (
+                        <ListRow
+                            key={`${item.entry.id}:${defect.id}`}
+                            icon={GLYPHS.element}
+                            title={defect.ref ? `${defect.ref} ${defect.name}` : defect.name}
+                            caption={caption}
+                            onOpen={() => show({ type: 'element-detail', elementId: defect.id })}
+                        />
+                    );
+                })}
+            </div>
+        );
     }
 
     return (
@@ -1280,7 +1297,8 @@ function SystemSoupDefects({ view, search }: { view: SoupSystemView; search: str
     );
 }
 
-function SystemSoupTraceability({ view, search }: { view: SoupSystemView; search: string }) {
+function SystemSoupTraceability({ view, search, mode }: { view: SoupSystemView; search: string; mode: 'tiles' | 'table' }) {
+    const { show } = useNavigation();
     const term = search.trim().toLowerCase();
     const rows = view.items.flatMap(item => {
         const components = item.entry.components.length > 0 ? item.entry.components : [item.entry];
@@ -1301,6 +1319,29 @@ function SystemSoupTraceability({ view, search }: { view: SoupSystemView; search
 
     if (rows.length === 0) {
         return <p className="dh-muted">{term ? 'No traceability row matches that search.' : `No SOUP requirements linked in ${view.system.name} yet.`}</p>;
+    }
+
+    if (mode === 'tiles') {
+        return (
+            <div className="pf-grid" data-testid="soup-traceability-tiles">
+                {rows.map(({ item, req, apiFunctions }) => {
+                    const caption = [
+                        item.entry.name,
+                        apiFunctions.length > 0 ? `${apiFunctions.length} API` : 'No API',
+                        req.tests.length > 0 ? `${req.tests.length} test${req.tests.length === 1 ? '' : 's'}` : 'No test',
+                    ].join(' · ');
+                    return (
+                        <ListRow
+                            key={`${item.entry.id}:${req.id}`}
+                            icon={GLYPHS.workflow}
+                            title={req.ref ? `${req.ref} ${req.name}` : req.name}
+                            caption={caption}
+                            onOpen={() => show({ type: 'element-detail', elementId: req.id })}
+                        />
+                    );
+                })}
+            </div>
+        );
     }
 
     return (
@@ -1344,7 +1385,8 @@ function SystemSoupTraceability({ view, search }: { view: SoupSystemView; search
     );
 }
 
-function SystemSoupRisk({ view, search }: { view: SoupSystemView; search: string }) {
+function SystemSoupRisk({ view, search, mode }: { view: SoupSystemView; search: string; mode: 'tiles' | 'table' }) {
+    const { show } = useNavigation();
     const term = search.trim().toLowerCase();
     const factOf = (item: SoupSystemItem, pattern: RegExp) =>
         item.entry.facts.find(f => pattern.test(f.label))?.value;
@@ -1360,6 +1402,29 @@ function SystemSoupRisk({ view, search }: { view: SoupSystemView; search: string
 
     if (shown.length === 0) {
         return <p className="dh-muted">{term ? 'No SOUP risk record matches that search.' : `No SOUP items in ${view.system.name}.`}</p>;
+    }
+
+    if (mode === 'tiles') {
+        return (
+            <div className="pf-grid" data-testid="soup-risk-tiles">
+                {shown.map(item => {
+                    const safetyClass = factOf(item, /safety class/i) ?? 'Not classified';
+                    const caption = [
+                        safetyClass,
+                        `${item.failureModes.length} failure mode${item.failureModes.length === 1 ? '' : 's'}`,
+                    ].join(' · ');
+                    return (
+                        <ListRow
+                            key={item.entry.id}
+                            icon={GLYPHS.element}
+                            title={item.entry.name}
+                            caption={caption}
+                            onOpen={() => show({ type: 'element-detail', elementId: item.entry.id })}
+                        />
+                    );
+                })}
+            </div>
+        );
     }
 
     return (
