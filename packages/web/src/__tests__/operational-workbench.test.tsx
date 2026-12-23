@@ -459,6 +459,29 @@ describe('guided operational work', () => {
         expect(container.querySelector('[aria-label="Realizes clinical steps"]')!.textContent).toContain('Observe condition');
     });
 
+    it('clears who performs a step, person and system, one write after the other', async () => {
+        const state = useModelStore.getState(), data = state.model!;
+        data.relationships.push(edge('teamPerforms', 'performs', 'team', 'report'), edge('hostPerforms', 'allocatedTo', 'report', 'host'));
+        useModelStore.setState({ model: { ...data, revision: 1 } });
+        let writes = 0;
+        const deleteRelationship = vi.fn(async (id: string) => {
+            const current = useModelStore.getState().model!;
+            useModelStore.setState({ model: { ...current, revision: 1 + ++writes, relationships: current.relationships.filter(item => item.id !== id) } });
+            return { success: true };
+        });
+        useModelStore.setState({ deleteRelationship: deleteRelationship as never });
+        try {
+            await render(); await click('Operational'); await click('Table'); await click('Workflows (1)'); await click('Visual');
+            const scenario = [...container.querySelectorAll('[aria-label="Workflow structure"] button')].find(button => button.textContent?.includes('Monitoring path')) as HTMLButtonElement;
+            act(() => scenario.click()); await settle(); await settle();
+            act(() => container.querySelector<HTMLButtonElement>('[aria-label="Scenario diagram"] [data-node="report"]')!.click()); await settle();
+            await click('Clear'); await settle(); await settle();
+            expect(deleteRelationship.mock.calls.map(([id]) => id).sort()).toEqual(['hostPerforms', 'teamPerforms']);
+            expect(container.querySelector('[aria-label="Selection"]')!.textContent).toContain('No one yet');
+            expect(buttons('Clear')).toHaveLength(0);
+        } finally { useModelStore.setState({ deleteRelationship: state.deleteRelationship }); }
+    });
+
     it('creates a real use-case diagram with exact selected include and subject context', async () => {
         await render(); await click('Operational');
         let request: any;
