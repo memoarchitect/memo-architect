@@ -789,7 +789,7 @@ export function exploreNodeInfo(model: MemoModelDTO, nodeId: string, summaryLimi
             else if (rel.type === 'deployedOn' || rel.type === 'deploysTo') {
                 addLink(`Deployed on ${displayNameOf(target)}`, target.id, rel.type);
             }
-            else if (rel.type === 'contains') {
+            else if (rel.type === 'contains' || rel.type === 'containsPart') {
                 addLink(`Contains ${displayNameOf(target)}`, target.id, rel.type);
             }
         }
