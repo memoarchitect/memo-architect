@@ -65,7 +65,7 @@ export function FunctionTreeChooser({ model, workspace, home, disabled, onAdopt,
             <form className="op-tools" onSubmit={event => { event.preventDefault(); if (!disabled && rootName.trim()) onStart(rootName.trim()); }}>
                 <label className="fm-start">Its top function<input aria-label="Top function name" className="fm-name" value={rootName} onChange={event => setRootName(event.target.value)} /></label>
                 <button className="op-pill" disabled={disabled || !rootName.trim()}>Start the function tree</button></form>
-            <p className="op-note">It sums up what {name} is for. You break it into parts next.</p>
+            <p className="op-note">It sums up what {name} is for. You break it into functions next.</p>
             {home && <details className="op-quiet"><summary>Where this is saved</summary><code>{home}</code></details>}</section>
         {!!taken.length && <details className="op-quiet"><summary>Trees other systems already have ({taken.length})</summary>
             <ul>{taken.map(tree => <li key={tree.root.id}>{tree.root.name}: {tree.systems.map(id => model.elements[id]?.name ?? id).join(', ')}</li>)}</ul></details>}

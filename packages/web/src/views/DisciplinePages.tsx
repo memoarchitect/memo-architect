@@ -9,7 +9,7 @@
 
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { indexKinds, kindConformsTo, relationshipsOfType, type MemoElement } from '@engine/browser';
+import { functionalStructure, indexKinds, kindConformsTo, relationshipsOfType, type MemoElement } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { Table, TableLink, TileList, ViewSwitch, type TileItem } from '../components/TileViews';
 import { SearchField } from '../components/ui/Controls';
@@ -46,7 +46,7 @@ function useRealSystems() {
     }, [model]);
     const activeSystemId = selectedSystem || (headerWorkspace && realSystems.some(w => w.root === headerWorkspace) ? headerWorkspace : '');
     const activeSystem = realSystems.find(w => w.root === activeSystemId);
-    return { realSystems, activeSystemId, activeSystem, setSelectedSystem };
+    return { realSystems, activeSystemId, activeSystem, selectedSystem, setSelectedSystem };
 }
 
 function useOpenElementProfile() {
@@ -65,7 +65,7 @@ export function RiskPage() {
     const guide = useModelStore(s => s.guide);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
-    const { realSystems, activeSystemId, setSelectedSystem } = useRealSystems();
+    const { realSystems, activeSystemId, setSelectedSystem, selectedSystem } = useRealSystems();
     const openProfile = useOpenElementProfile();
 
     if (!model) return <p role="status" style={{ padding: 24 }}>Loading risk analysis…</p>;
@@ -374,10 +374,23 @@ export function FunctionsPage() {
     const guide = useModelStore(s => s.guide);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
-    const { realSystems, activeSystemId, setSelectedSystem } = useRealSystems();
+    const { realSystems, activeSystemId, setSelectedSystem, selectedSystem } = useRealSystems();
     const openProfile = useOpenElementProfile();
     const [page, setPage] = useState<string | undefined>(undefined);
     const [artifactId, setArtifactId] = useState<string | undefined>(undefined);
+
+    const systemsOnly = useMemo(
+        () => realSystems.filter(w => w.scope === 'system'),
+        [realSystems],
+    );
+    const defaultSystem = useMemo(() => {
+        if (!model) return '';
+        const withTree = systemsOnly.find(w => Boolean(functionalStructure(model, w.root).root));
+        if (withTree) return withTree.root;
+        const anyWithTree = realSystems.find(w => Boolean(functionalStructure(model, w.root).root));
+        if (anyWithTree) return anyWithTree.root;
+        return systemsOnly[0]?.root ?? realSystems[0]?.root ?? '';
+    }, [model, systemsOnly, realSystems]);
 
     if (!model) return <p role="status" style={{ padding: 24 }}>Loading functions…</p>;
     const row = guide?.layers.find(l => l.workbench === 'functional') ?? {
@@ -392,7 +405,9 @@ export function FunctionsPage() {
         importable: false,
         methodology: '',
     };
-    const effectiveWorkspace = activeSystemId || realSystems[0]?.root || null;
+    const effectiveWorkspace = (activeSystemId && realSystems.some(w => w.root === activeSystemId) && (selectedSystem || Boolean(functionalStructure(model, activeSystemId).root)))
+        ? activeSystemId
+        : (defaultSystem || null);
 
     return (
         <main data-testid="functions-page" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: 'var(--color-bg)', overflow: 'auto' }}>
