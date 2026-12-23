@@ -80,15 +80,18 @@ export interface ViewKindMeta {
     color: string;
 }
 
+/** The shades that stay readable as a badge's small text. */
+const VIEW_SHADES = [0, 3, 5].map(shade => familyShade('information', shade));
+
 export const VIEW_KIND_META: Record<ViewKind, ViewKindMeta> = {
-    general:         { label: 'GEN',  fullName: 'General View',          color: familyShade('information', 0) },
-    interconnection: { label: 'INT',  fullName: 'Interconnection View',  color: familyShade('information', 1) },
-    actionflow:      { label: 'ACT',  fullName: 'Action Flow View',      color: familyShade('information', 2) },
-    statetransition: { label: 'STM',  fullName: 'State Transition View', color: familyShade('information', 3) },
-    sequence:        { label: 'SEQ',  fullName: 'Sequence View',         color: familyShade('information', 4) },
-    grid:            { label: 'GRID', fullName: 'Grid View',             color: familyShade('information', 5) },
-    browser:         { label: 'BRW',  fullName: 'Browser View',          color: familyShade('information', 6) },
-    geometry:        { label: 'GEO',  fullName: 'Geometry View',         color: familyShade('information', 7) },
+    general:         { label: 'GEN',  fullName: 'General View',          color: VIEW_SHADES[0] },
+    interconnection: { label: 'INT',  fullName: 'Interconnection View',  color: VIEW_SHADES[1] },
+    actionflow:      { label: 'ACT',  fullName: 'Action Flow View',      color: VIEW_SHADES[2] },
+    statetransition: { label: 'STM',  fullName: 'State Transition View', color: VIEW_SHADES[0] },
+    sequence:        { label: 'SEQ',  fullName: 'Sequence View',         color: VIEW_SHADES[1] },
+    grid:            { label: 'GRID', fullName: 'Grid View',             color: VIEW_SHADES[2] },
+    browser:         { label: 'BRW',  fullName: 'Browser View',          color: VIEW_SHADES[0] },
+    geometry:        { label: 'GEO',  fullName: 'Geometry View',         color: VIEW_SHADES[1] },
 };
 
 // ─── Diagram Type Metadata ──────────────────────────────────────────────────

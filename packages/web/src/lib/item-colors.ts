@@ -1,9 +1,9 @@
 // ─── The colour of an item of the app ────────────────────────────────────────
 //
 // One place answers "what colour is this page, tool, book, view or document?". Items come in five families, each with
-// one hue: architecture, assurance, what displays information from the model, tools, and the app itself (grey). The
-// items of a family take shades of its hue and are told apart by their icon. White text and icons are readable on
-// every shade (at least 4.5:1).
+// one colour: architecture, assurance, what displays information from the model, tools, and the app itself (grey). The
+// items of a family take shades of it, and their icon tells them apart too. A white icon is readable on every shade
+// (at least 3:1), and no shade is very dark.
 //
 // An element's colour is not here: a kind and a layer have the ontology's (lib/element-colors.ts).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -12,29 +12,36 @@ import type { CSSProperties } from 'react';
 
 export type ItemFamily = 'architecture' | 'assurance' | 'information' | 'tools' | 'app';
 
-/** Shades of one hue, light to dark. */
+/** Shades of one colour. Each differs from the next in both lightness and hue, so neighbouring items are told apart. */
 const SHADES: Record<ItemFamily, readonly string[]> = {
-    architecture: ['#2B6DD2', '#2063C7', '#1559BD', '#0750B2', '#0247A4', '#013F93', '#013883', '#03306F'],
-    assurance: ['#BF427C', '#B23571', '#A52866', '#98185C', '#8C0251'],
-    information: ['#0A8377', '#01796D', '#036F64', '#04655B', '#045B52', '#055149'],
-    tools: ['#8161D4', '#7757C9', '#6E4CBE', '#6542B3', '#5C38A8', '#532D9D'],
-    app: ['#637080', '#546171', '#465261', '#384352', '#2C3643'],
+    architecture: ['#0A9DDB', '#3266E4', '#4495EA', '#1174B4', '#6E85F0', '#317DE9', '#2892CF', '#4F58E5'],
+    assurance: ['#E37109', '#DA3C1C', '#C8800D', '#EE5E23', '#BF5914'],
+    information: ['#038476', '#1CA866', '#069E98', '#1E8347', '#1CA686', '#228F6B'],
+    tools: ['#7F4BDC', '#B56FDC', '#A83FB8', '#8C79E0', '#8A42BE', '#C462CA', '#955BE3'],
+    app: ['#667383', '#8893A2', '#586474', '#76828B'],
 };
 
 /**
- * The items of each family, in the order of their shades: the items of one entry share a shade. In architecture an
- * entry is a layer. An id is the launcher's; the navigation's own id follows it where the two differ.
+ * The items of each family, in the order the menu lists them; each takes the next shade, and the ids of one entry are
+ * one item. An id is the launcher's; the navigation's own id follows it where the two differ.
  */
 const ITEMS: Record<ItemFamily, readonly (readonly string[])[]> = {
     architecture: [
         ['layer:layerContext'],
         ['clinical-explorer', 'clinical'],
         ['operational-explorer', 'operational', 'use-cases', 'scenario'],
-        ['functional-explorer', 'functional', 'functions'],
+        ['functional-explorer', 'functional'],
+        ['functions'],
         ['explore-home', 'explore'],
-        ['layer:layerLogical', 'interfaces'],
-        ['software', 'ui-screens', 'soup', 'cybersecurity', 'sbom', 'layer:layerImplementation'],
-        ['hardware', 'bom', 'layer:layerRealization'],
+        ['layer:layerLogical'],
+        ['interfaces'],
+        ['software', 'layer:layerImplementation'],
+        ['ui-screens'],
+        ['soup'],
+        ['cybersecurity'],
+        ['sbom'],
+        ['hardware', 'layer:layerRealization'],
+        ['bom'],
     ],
     assurance: [
         ['layer:disciplineRequirements', 'requirements'],
