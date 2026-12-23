@@ -17,10 +17,10 @@ import { useNavigation } from '../navigation/use-navigation';
 import { readReleaseDhf, requestReleaseDhf } from '../store/ws-client';
 import { ShownSystem } from '../components/ShownSystem';
 import { SearchField, Segmented } from '../components/ui/Controls';
-import { ViewSwitch } from '../components/TileViews';
+import { Table, TableLink, TileList, ViewSwitch } from '../components/TileViews';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
-import { GLYPHS, ListRow } from '../components/ui/Cards';
+import { GLYPHS } from '../components/ui/Cards';
 import { DocumentSheetReader, type SheetDocumentMeta } from './DocumentSheetReader';
 import { attributeLabel } from '../lib/ontology-labels';
 import type { DocumentRow, DocumentState, ReleaseDhf } from '../lib/design-history-view';
@@ -271,7 +271,10 @@ function SoupLibraryDetail({
     entry: SoupEntry;
     onOpenInSystem: (systemId: string, soupId: string) => void;
 }) {
+    const model = useModelStore(s => s.model);
+    const connected = useModelStore(s => s.connected);
     const { show } = useNavigation();
+    const [addingVersion, setAddingVersion] = useState(false);
     const inspect = useModelStore(s => s.inspectElement);
 
     return (
@@ -303,31 +306,44 @@ function SoupLibraryDetail({
             )}
 
             <div>
-                <h3 className="soup-section-title">Versions ({entry.versions.length})</h3>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
+                    <h3 className="soup-section-title" style={{ margin: 0 }}>Versions ({entry.versions.length})</h3>
+                    {connected && model && !addingVersion && (
+                        <button type="button" className="ui-pill" onClick={() => setAddingVersion(true)}>+ Add SOUP version</button>
+                    )}
+                </div>
+                {addingVersion && model && (
+                    <div className="soup-adding" style={{ marginBottom: 12 }}>
+                        <NewElementForm model={model} kinds={['SOUPVersion']} addLabel="Add SOUP version" inside={entry.id} initiallyOpen
+                            onCreated={() => setAddingVersion(false)} onCancel={() => setAddingVersion(false)} />
+                    </div>
+                )}
                 {entry.versions.length === 0 ? (
                     <p className="dh-muted">No version is recorded for this SOUP yet.</p>
                 ) : (
-                    <div className="pf-grid" data-testid="soup-versions">
-                        {entry.versions.map(version => {
-                            const hasDraftRelease = !version.shipped && version.releases.length > 0;
-                            const statusLabel = version.shipped ? 'Shipped' : hasDraftRelease ? 'In preparation' : 'Not in a release';
-                            const defectLabel = version.defects.length === 0
-                                ? 'No defects'
-                                : `${version.defects.length} defect${version.defects.length === 1 ? '' : 's'}`;
-                            const releaseLabel = version.releases.length === 0
-                                ? undefined
-                                : version.releases.map(r => r.name).join(', ');
-                            const caption = [statusLabel, defectLabel, releaseLabel].filter(Boolean).join(' · ');
-                            return (
-                                <ListRow
-                                    key={version.id}
-                                    icon={GLYPHS.element}
-                                    title={version.revision}
-                                    caption={caption}
-                                    onOpen={() => show({ type: 'element-detail', elementId: version.id })}
-                                />
-                            );
-                        })}
+                    <div data-testid="soup-versions">
+                        <TileList
+                            view="tiles"
+                            label="Versions"
+                            columns={['Version', 'Status']}
+                            glyph={GLYPHS.element}
+                            items={entry.versions.map(version => {
+                                const hasDraftRelease = !version.shipped && version.releases.length > 0;
+                                const statusLabel = version.shipped ? 'Shipped' : hasDraftRelease ? 'In preparation' : 'Not in a release';
+                                const defectLabel = version.defects.length === 0
+                                    ? 'No defects'
+                                    : `${version.defects.length} defect${version.defects.length === 1 ? '' : 's'}`;
+                                const releaseLabel = version.releases.length === 0
+                                    ? undefined
+                                    : version.releases.map(r => r.name).join(', ');
+                                return {
+                                    id: version.id,
+                                    title: version.revision,
+                                    meta: [statusLabel, defectLabel, releaseLabel].filter(Boolean).join(' · '),
+                                    onOpen: () => show({ type: 'element-detail', elementId: version.id }),
+                                };
+                            })}
+                        />
                     </div>
                 )}
             </div>
@@ -337,22 +353,22 @@ function SoupLibraryDetail({
                 {entry.systems.length === 0 ? (
                     <p className="dh-muted">Not used by any system yet.</p>
                 ) : (
-                    <div className="pf-grid" data-testid="soup-used-by">
-                        {entry.systems.map(sys => {
-                            const caption = [
-                                sys.versions.length > 0 ? `Version ${sys.versions.join(', ')}` : 'No version in a release',
-                                sys.software.length > 0 ? sys.software.map(s => s.name).join(', ') : undefined,
-                            ].filter(Boolean).join(' · ');
-                            return (
-                                <ListRow
-                                    key={sys.id}
-                                    icon={GLYPHS.element}
-                                    title={sys.name}
-                                    caption={caption}
-                                    onOpen={() => onOpenInSystem(sys.id, entry.id)}
-                                />
-                            );
-                        })}
+                    <div data-testid="soup-used-by">
+                        <TileList
+                            view="tiles"
+                            label="Used by"
+                            columns={['System', 'Usage']}
+                            glyph={GLYPHS.element}
+                            items={entry.systems.map(sys => ({
+                                id: sys.id,
+                                title: sys.name,
+                                meta: [
+                                    sys.versions.length > 0 ? `Version ${sys.versions.join(', ')}` : 'No version in a release',
+                                    sys.software.length > 0 ? sys.software.map(s => s.name).join(', ') : undefined,
+                                ].filter(Boolean).join(' · '),
+                                onOpen: () => onOpenInSystem(sys.id, entry.id),
+                            }))}
+                        />
                     </div>
                 )}
             </div>
@@ -466,9 +482,19 @@ function SoupSystemPane({
     const unverifiedReqs = summary.requirementsTotal - summary.requirementsWithEvidence;
     const unevaluatedDefects = summary.defectsTotal - summary.defectsEvaluated;
     const missingDocs = summary.documentsTotal - summary.documentsWithRevision;
-    const [viewMode, setViewMode] = useState<'tiles' | 'table' | 'diagram'>('table');
-    const activeViewMode = section === 'by-soup' ? viewMode : (viewMode === 'diagram' ? 'table' : viewMode);
+    const [viewMode, setViewMode] = useState<'tiles' | 'table' | 'explorer' | 'diagram'>('table');
+    const [addingKind, setAddingKind] = useState<{ label: string; kinds: string[] } | null>(null);
+    const activeViewMode = section === 'by-soup'
+        ? viewMode
+        : (viewMode === 'tiles' ? 'tiles' : 'table');
     const navigate = useNavigate();
+
+    const contextualAdd: { label: string; kinds: string[] } | null =
+        section === 'by-soup' ? { label: 'Add SOUP', kinds: [SOUP_KIND, 'OTSSoftwareModule'] }
+        : section === 'by-requirement' ? { label: 'Add SOUP requirement', kinds: ['SoftwareRequirement', 'Requirement'] }
+        : section === 'defects' ? { label: 'Add SOUP defect', kinds: ['FailureCause', 'ChangeRequest'] }
+        : section === 'risk' ? { label: 'Add failure mode', kinds: ['FailureMode'] }
+        : null;
     const openAddRelease = () => {
         const state = useModelStore.getState();
         state.setActiveMode('dashboard');
@@ -595,16 +621,27 @@ function SoupSystemPane({
                         label="System SOUP view"
                         options={SYSTEM_SECTIONS}
                         value={section}
-                        onChange={onSectionChange}
+                        onChange={next => { setAddingKind(null); onSectionChange(next); }}
                     />
-                    {section !== 'dhf' && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <ViewSwitch
-                                views={section === 'by-soup' ? (['tiles', 'table', 'diagram'] as const) : (['tiles', 'table'] as const)}
-                                labels={section === 'by-soup' ? { tiles: 'Tiles', table: 'Detailed cards', diagram: 'Tree' } : { tiles: 'Tiles', table: 'Table' }}
-                                value={activeViewMode}
-                                onChange={setViewMode}
-                            />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <ViewSwitch
+                            views={section === 'by-soup' ? (['tiles', 'table', 'explorer', 'diagram'] as const) : (['tiles', 'table'] as const)}
+                            labels={section === 'by-soup'
+                                ? { tiles: 'Tiles', table: 'Table', explorer: 'Detailed cards', diagram: 'Tree' }
+                                : { tiles: 'Tiles', table: 'Table' }}
+                            value={activeViewMode}
+                            onChange={setViewMode}
+                        />
+                        {contextualAdd && connected && model && (
+                            <button
+                                type="button"
+                                className="ui-pill"
+                                onClick={() => setAddingKind(contextualAdd)}
+                            >
+                                + {contextualAdd.label}
+                            </button>
+                        )}
+                        {section !== 'dhf' && (
                             <div className="soup-search">
                                 <SearchField
                                     value={search}
@@ -612,9 +649,23 @@ function SoupSystemPane({
                                     placeholder={section === 'by-requirement' ? 'Find requirement or SOUP…' : 'Find SOUP, requirement, risk…'}
                                 />
                             </div>
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </div>
+
+                {addingKind && model && (
+                    <div className="soup-adding" style={{ marginBottom: 14 }}>
+                        <NewElementForm
+                            model={model}
+                            kinds={addingKind.kinds}
+                            addLabel={addingKind.label}
+                            inside={view.system.id}
+                            initiallyOpen
+                            onCreated={() => setAddingKind(null)}
+                            onCancel={() => setAddingKind(null)}
+                        />
+                    </div>
+                )}
 
                 {section === 'by-soup' && (
                     <SystemBySoup view={view} search={search} focusedSoupId={focusedSoupId} mode={activeViewMode} />
@@ -640,6 +691,7 @@ function SoupSystemPane({
                         onDhfChange={setDhf}
                         documents={view.documents}
                         onOpenDoc={onOpenDoc}
+                        mode={activeViewMode === 'tiles' ? 'tiles' : 'table'}
                     />
                 )}
             </div>
@@ -656,7 +708,7 @@ function SystemBySoup({
     view: SoupSystemView;
     search: string;
     focusedSoupId: string | null;
-    mode: 'tiles' | 'table' | 'diagram';
+    mode: 'tiles' | 'table' | 'explorer' | 'diagram';
 }) {
     const { show } = useNavigation();
     const openElement = (id: string) => show({ type: 'element-detail', elementId: id });
@@ -720,27 +772,51 @@ function SystemBySoup({
                     onSelect={id => openElement(id)}
                 />
             ) : mode === 'tiles' ? (
-                <div className="pf-grid" data-testid="soup-tiles">
-                    {shown.map(item => {
-                        const versionText = item.shippedVersions.length > 0
-                            ? item.shippedVersions.map(v => `v${v.revision}`).join(', ')
-                            : (view.release ? 'No version in release' : 'No release yet');
-                        const caption = [
-                            item.entry.ref,
-                            versionText,
-                            `${item.requirements.length} req${item.requirements.length === 1 ? '' : 's'}`,
-                            `${item.defects.length} defect${item.defects.length === 1 ? '' : 's'}`,
-                        ].filter(Boolean).join(' · ');
-                        return (
-                            <ListRow
-                                key={item.entry.id}
-                                icon={GLYPHS.element}
-                                title={item.entry.name}
-                                caption={caption}
-                                onOpen={() => openElement(item.entry.id)}
-                            />
-                        );
-                    })}
+                <div data-testid="soup-tiles">
+                    <TileList
+                        view="tiles"
+                        label="SOUP"
+                        columns={['SOUP', 'Summary']}
+                        glyph={GLYPHS.element}
+                        items={shown.map(item => {
+                            const versionText = item.shippedVersions.length > 0
+                                ? item.shippedVersions.map(v => `v${v.revision}`).join(', ')
+                                : (view.release ? 'No version in release' : 'No release yet');
+                            return {
+                                id: item.entry.id,
+                                title: item.entry.name,
+                                meta: [
+                                    item.entry.ref,
+                                    versionText,
+                                    `${item.requirements.length} req${item.requirements.length === 1 ? '' : 's'}`,
+                                    `${item.defects.length} defect${item.defects.length === 1 ? '' : 's'}`,
+                                ].filter(Boolean).join(' · '),
+                                onOpen: () => openElement(item.entry.id),
+                            };
+                        })}
+                    />
+                </div>
+            ) : mode === 'table' ? (
+                <div data-testid="soup-by-soup-table">
+                    <Table
+                        columns={['SOUP', 'Ref', 'Library', 'Shipped version', 'Used by', 'Requirements', 'Defects', 'Failure modes']}
+                        rows={shown.map(item => ({
+                            id: item.entry.id,
+                            onOpen: () => openElement(item.entry.id),
+                            cells: [
+                                <TableLink onOpen={() => openElement(item.entry.id)}>{item.entry.name}</TableLink>,
+                                item.entry.ref ?? '',
+                                item.entry.libraryName ?? '',
+                                item.shippedVersions.length > 0
+                                    ? item.shippedVersions.map(v => `v${v.revision}`).join(', ')
+                                    : (view.release ? 'No version' : 'No release yet'),
+                                item.software.map(s => s.name).join(', '),
+                                String(item.requirements.length),
+                                String(item.defects.length),
+                                String(item.failureModes.length),
+                            ],
+                        }))}
+                    />
                 </div>
             ) : (
         <div className="soup-cards">
@@ -891,25 +967,22 @@ function SystemByRequirement({ view, search, mode }: { view: SoupSystemView; sea
 
     if (mode === 'tiles') {
         return (
-            <div className="pf-grid" data-testid="soup-by-requirement-tiles">
-                {shown.map(req => {
-                    const testCount = req.tests.length;
-                    const soupNames = req.soup.map(s => s.name).join(', ');
-                    const caption = [
-                        req.ref,
-                        soupNames,
-                        testCount === 0 ? 'No test' : `${testCount} test${testCount === 1 ? '' : 's'}`,
-                    ].filter(Boolean).join(' · ');
-                    return (
-                        <ListRow
-                            key={req.id}
-                            icon={GLYPHS.page}
-                            title={req.name}
-                            caption={caption}
-                            onOpen={() => show({ type: 'element-detail', elementId: req.id })}
-                        />
-                    );
-                })}
+            <div data-testid="soup-by-requirement-tiles">
+                <TileList
+                    view="tiles"
+                    label="SOUP requirements"
+                    columns={['Requirement', 'Summary']}
+                    glyph={GLYPHS.page}
+                    items={shown.map(req => ({
+                        id: req.id,
+                        title: req.ref ? `${req.ref} ${req.name}` : req.name,
+                        meta: [
+                            req.soup.map(s => s.name).join(', '),
+                            req.tests.length === 0 ? 'No test' : `${req.tests.length} test${req.tests.length === 1 ? '' : 's'}`,
+                        ].filter(Boolean).join(' · '),
+                        onOpen: () => show({ type: 'element-detail', elementId: req.id }),
+                    }))}
+                />
             </div>
         );
     }
@@ -958,6 +1031,7 @@ function SystemDhfDocuments({
     onDhfChange,
     documents,
     onOpenDoc,
+    mode,
 }: {
     systemName: string;
     release?: ReleaseRecordRow;
@@ -966,6 +1040,7 @@ function SystemDhfDocuments({
     onDhfChange: (next: ReleaseDhf | undefined) => void;
     documents: DocumentRow[];
     onOpenDoc: (doc: { meta: SheetDocumentMeta; content?: string } | null) => void;
+    mode: 'tiles' | 'table';
 }) {
     const writtenDocs = useModelStore(s => s.dhfDocuments);
     const { show } = useNavigation();
@@ -1063,6 +1138,30 @@ function SystemDhfDocuments({
 
             {problem && <p className="dh-problem">{problem}</p>}
 
+            {mode === 'tiles' ? (
+                <div data-testid="soup-dhf-tiles">
+                    <TileList
+                        view="tiles"
+                        label="DHF documents"
+                        columns={['Document', 'Status']}
+                        glyph={GLYPHS.book}
+                        items={documents.map(doc => {
+                            const hasRevision = doc.revisions.length > 0;
+                            const stateLabel = hasRevision ? DOC_STATE.recorded : DOC_STATE[doc.state];
+                            const revText = hasRevision ? doc.revisions.map(r => r.revision).join(', ') : (hasRelease ? 'No revision yet' : 'No release yet');
+                            return {
+                                id: doc.id,
+                                title: doc.number ? `${doc.number} ${doc.title}` : doc.title,
+                                meta: [doc.kind ? attributeLabel(doc.kind) : undefined, revText, stateLabel].filter(Boolean).join(' · '),
+                                onOpen: () => {
+                                    if (doc.builtId) void read(doc);
+                                    else show({ type: 'element-detail', elementId: doc.id });
+                                },
+                            };
+                        })}
+                    />
+                </div>
+            ) : (
             <table className="dh-table soup-table">
                 <thead>
                     <tr><th>Number</th><th>Document</th><th>Kind</th><th>Revision</th><th>Status</th><th>State</th><th></th></tr>
@@ -1127,6 +1226,7 @@ function SystemDhfDocuments({
                     })}
                 </tbody>
             </table>
+            )}
         </div>
     );
 }
@@ -1214,26 +1314,24 @@ function SystemSoupDefects({ view, search, mode }: { view: SoupSystemView; searc
 
     if (mode === 'tiles') {
         return (
-            <div className="pf-grid" data-testid="soup-defects-tiles">
-                {rows.map(({ item, defect, versions, evaluations }) => {
-                    const status = evaluations.length === 0
-                        ? 'Not evaluated'
-                        : evaluations.map(ev => [ev.decision, ev.defectStatus].filter(Boolean).join(' · ') || 'Evaluated').join(', ');
-                    const caption = [
-                        item.entry.name,
-                        versions.length > 0 ? `v${versions.join(', v')}` : undefined,
-                        status,
-                    ].filter(Boolean).join(' · ');
-                    return (
-                        <ListRow
-                            key={`${item.entry.id}:${defect.id}`}
-                            icon={GLYPHS.element}
-                            title={defect.ref ? `${defect.ref} ${defect.name}` : defect.name}
-                            caption={caption}
-                            onOpen={() => show({ type: 'element-detail', elementId: defect.id })}
-                        />
-                    );
-                })}
+            <div data-testid="soup-defects-tiles">
+                <TileList
+                    view="tiles"
+                    label="SOUP defects"
+                    columns={['Defect', 'Status']}
+                    glyph={GLYPHS.element}
+                    items={rows.map(({ item, defect, versions, evaluations }) => {
+                        const status = evaluations.length === 0
+                            ? 'Not evaluated'
+                            : evaluations.map(ev => [ev.decision, ev.defectStatus].filter(Boolean).join(' · ') || 'Evaluated').join(', ');
+                        return {
+                            id: `${item.entry.id}:${defect.id}`,
+                            title: defect.ref ? `${defect.ref} ${defect.name}` : defect.name,
+                            meta: [item.entry.name, versions.length > 0 ? `v${versions.join(', v')}` : undefined, status].filter(Boolean).join(' · '),
+                            onOpen: () => show({ type: 'element-detail', elementId: defect.id }),
+                        };
+                    })}
+                />
             </div>
         );
     }
@@ -1322,23 +1420,23 @@ function SystemSoupTraceability({ view, search, mode }: { view: SoupSystemView; 
 
     if (mode === 'tiles') {
         return (
-            <div className="pf-grid" data-testid="soup-traceability-tiles">
-                {rows.map(({ item, req, apiFunctions }) => {
-                    const caption = [
-                        item.entry.name,
-                        apiFunctions.length > 0 ? `${apiFunctions.length} API` : 'No API',
-                        req.tests.length > 0 ? `${req.tests.length} test${req.tests.length === 1 ? '' : 's'}` : 'No test',
-                    ].join(' · ');
-                    return (
-                        <ListRow
-                            key={`${item.entry.id}:${req.id}`}
-                            icon={GLYPHS.workflow}
-                            title={req.ref ? `${req.ref} ${req.name}` : req.name}
-                            caption={caption}
-                            onOpen={() => show({ type: 'element-detail', elementId: req.id })}
-                        />
-                    );
-                })}
+            <div data-testid="soup-traceability-tiles">
+                <TileList
+                    view="tiles"
+                    label="SOUP traceability"
+                    columns={['Requirement', 'Coverage']}
+                    glyph={GLYPHS.workflow}
+                    items={rows.map(({ item, req, apiFunctions }) => ({
+                        id: `${item.entry.id}:${req.id}`,
+                        title: req.ref ? `${req.ref} ${req.name}` : req.name,
+                        meta: [
+                            item.entry.name,
+                            apiFunctions.length > 0 ? `${apiFunctions.length} API` : 'No API',
+                            req.tests.length > 0 ? `${req.tests.length} test${req.tests.length === 1 ? '' : 's'}` : 'No test',
+                        ].join(' · '),
+                        onOpen: () => show({ type: 'element-detail', elementId: req.id }),
+                    }))}
+                />
             </div>
         );
     }
@@ -1390,38 +1488,67 @@ function SystemSoupRisk({ view, search, mode }: { view: SoupSystemView; search: 
     const factOf = (item: SoupSystemItem, pattern: RegExp) =>
         item.entry.facts.find(f => pattern.test(f.label))?.value;
 
-    const shown = view.items.filter(item => {
+    const failureRows = view.items.flatMap(item =>
+        item.failureModes.map(fm => ({
+            item,
+            fm,
+            safetyClass: factOf(item, /safety class/i),
+            integration: factOf(item, /integration/i),
+            acceptance: factOf(item, /risk acceptance/i),
+        })),
+    ).filter(({ item, fm, safetyClass, integration, acceptance }) => {
         if (!term) return true;
         return [
-            item.entry.name, item.entry.ref,
-            ...item.entry.facts.map(f => `${f.label} ${f.value}`),
-            ...item.failureModes.flatMap(fm => [fm.name, fm.effect, ...fm.mitigations.map(m => m.name)]),
+            item.entry.name, item.entry.ref, fm.name, fm.ref, fm.effect,
+            safetyClass, integration, acceptance,
+            ...fm.mitigations.map(m => m.name),
         ].some(t => t?.toLowerCase().includes(term));
     });
 
-    if (shown.length === 0) {
-        return <p className="dh-muted">{term ? 'No SOUP risk record matches that search.' : `No SOUP items in ${view.system.name}.`}</p>;
+    const unclassifiedCount = view.items.filter(item => !factOf(item, /safety class/i)).length;
+    const withoutRiskCount = view.items.filter(item => item.failureModes.length === 0).length;
+
+    if (failureRows.length === 0) {
+        return (
+            <div data-testid="soup-risk-empty">
+                <p className="dh-muted">
+                    {term
+                        ? 'No SOUP failure mode or risk matches that search.'
+                        : `No SOUP failure modes recorded in ${view.system.name} yet.`}
+                </p>
+                {!term && view.items.length > 0 && (
+                    <p className="soup-muted">
+                        {withoutRiskCount} of {view.items.length} SOUP item{view.items.length === 1 ? '' : 's'} have no failure mode linked; {unclassifiedCount} have no safety class set. Use <strong>+ Add failure mode</strong> above to record SOUP failure modes and risk controls (IEC 62304 §7.1.2).
+                    </p>
+                )}
+            </div>
+        );
     }
 
     if (mode === 'tiles') {
         return (
-            <div className="pf-grid" data-testid="soup-risk-tiles">
-                {shown.map(item => {
-                    const safetyClass = factOf(item, /safety class/i) ?? 'Not classified';
-                    const caption = [
-                        safetyClass,
-                        `${item.failureModes.length} failure mode${item.failureModes.length === 1 ? '' : 's'}`,
-                    ].join(' · ');
-                    return (
-                        <ListRow
-                            key={item.entry.id}
-                            icon={GLYPHS.element}
-                            title={item.entry.name}
-                            caption={caption}
-                            onOpen={() => show({ type: 'element-detail', elementId: item.entry.id })}
-                        />
-                    );
-                })}
+            <div data-testid="soup-risk-tiles">
+                <TileList
+                    view="tiles"
+                    label="SOUP failure modes & risks"
+                    columns={['Failure mode', 'Summary']}
+                    glyph={GLYPHS.element}
+                    items={failureRows.map(({ item, fm, safetyClass }) => ({
+                        id: `${item.entry.id}:${fm.id}`,
+                        title: fm.ref ? `${fm.ref} ${fm.name}` : fm.name,
+                        meta: [
+                            item.entry.name,
+                            safetyClass,
+                            fm.mitigations.length > 0 ? `${fm.mitigations.length} mitigation${fm.mitigations.length === 1 ? '' : 's'}` : 'No mitigation',
+                        ].filter(Boolean).join(' · '),
+                        onOpen: () => show({ type: 'element-detail', elementId: fm.id }),
+                    }))}
+                />
+                {withoutRiskCount > 0 && (
+                    <p className="soup-muted" style={{ marginTop: 12 }}>
+                        {withoutRiskCount} other SOUP item{withoutRiskCount === 1 ? '' : 's'} in {view.system.name} have no failure modes recorded yet.
+                    </p>
+                )}
             </div>
         );
     }
@@ -1431,72 +1558,52 @@ function SystemSoupRisk({ view, search, mode }: { view: SoupSystemView; search: 
             <table className="dh-table soup-table">
                 <thead>
                     <tr>
+                        <th>Failure mode (IEC 62304 §7.1.2)</th>
                         <th>SOUP</th>
-                        <th>Safety class &amp; integration (IEC 62304 §5.3.5)</th>
-                        <th>Failure modes (IEC 62304 §7.1.2)</th>
+                        <th>Safety class &amp; segregation (§5.3.5)</th>
                         <th>Mitigations / risk controls</th>
-                        <th>Risk acceptance &amp; support plan</th>
+                        <th>Risk acceptance</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {shown.map(item => {
-                        const safetyClass = factOf(item, /safety class/i);
-                        const integration = factOf(item, /integration/i);
-                        const docLevel = factOf(item, /documentation level/i);
-                        const acceptance = factOf(item, /risk acceptance/i);
-                        const support = factOf(item, /support plan/i);
-                        const mitigations = item.failureModes.flatMap(fm => fm.mitigations);
-                        return (
-                            <tr key={item.entry.id}>
-                                <td>
-                                    <Open to={item.entry} strong />
-                                    {item.entry.ref && <div className="soup-code">{item.entry.ref}</div>}
-                                </td>
-                                <td>
-                                    {[safetyClass, integration, docLevel].filter(Boolean).length === 0 ? (
-                                        <span className="soup-badge soup-badge--gap">Not classified</span>
-                                    ) : (
-                                        <div>
-                                            {safetyClass && <div><strong>{safetyClass}</strong></div>}
-                                            {integration && <div className="soup-muted">{integration}</div>}
-                                            {docLevel && <div className="soup-muted">Doc: {docLevel}</div>}
-                                        </div>
-                                    )}
-                                </td>
-                                <td>
-                                    {item.failureModes.length === 0 ? (
-                                        <span className="soup-muted">None recorded</span>
-                                    ) : (
-                                        item.failureModes.map(fm => (
-                                            <div key={fm.id}>
-                                                <Open to={fm} />
-                                                {fm.effect && <div className="soup-muted">{fm.effect}</div>}
-                                            </div>
-                                        ))
-                                    )}
-                                </td>
-                                <td>
-                                    {mitigations.length === 0 ? (
-                                        <span className="soup-muted">—</span>
-                                    ) : (
-                                        mitigations.map(m => <div key={m.id}><Open to={m} /></div>)
-                                    )}
-                                </td>
-                                <td>
-                                    {!acceptance && !support ? (
-                                        <span className="soup-muted">—</span>
-                                    ) : (
-                                        <div>
-                                            {acceptance && <div>{acceptance}</div>}
-                                            {support && <div className="soup-muted">Support: {support}</div>}
-                                        </div>
-                                    )}
-                                </td>
-                            </tr>
-                        );
-                    })}
+                    {failureRows.map(({ item, fm, safetyClass, integration, acceptance }) => (
+                        <tr key={`${item.entry.id}:${fm.id}`}>
+                            <td>
+                                {fm.ref && <span className="soup-code">{fm.ref} </span>}
+                                <Open to={fm} strong />
+                                {fm.effect && <div className="soup-muted">{fm.effect}</div>}
+                            </td>
+                            <td>
+                                <Open to={item.entry} strong />
+                                {item.entry.ref && <div className="soup-code">{item.entry.ref}</div>}
+                            </td>
+                            <td>
+                                {!safetyClass && !integration ? (
+                                    <span className="soup-badge soup-badge--gap">Not classified</span>
+                                ) : (
+                                    <div>
+                                        {safetyClass && <div><strong>{safetyClass}</strong></div>}
+                                        {integration && <div className="soup-muted">{integration}</div>}
+                                    </div>
+                                )}
+                            </td>
+                            <td>
+                                {fm.mitigations.length === 0 ? (
+                                    <span className="soup-badge soup-badge--gap">No mitigation</span>
+                                ) : (
+                                    fm.mitigations.map(m => <div key={m.id}><Open to={m} /></div>)
+                                )}
+                            </td>
+                            <td>{acceptance || <span className="soup-muted">—</span>}</td>
+                        </tr>
+                    ))}
                 </tbody>
             </table>
+            {withoutRiskCount > 0 && (
+                <p className="soup-muted" style={{ marginTop: 10 }}>
+                    {withoutRiskCount} other SOUP item{withoutRiskCount === 1 ? '' : 's'} in {view.system.name} have no failure modes recorded yet.
+                </p>
+            )}
         </div>
     );
 }
