@@ -209,57 +209,148 @@ function SoupLibraryPane({
     onOpenInSystem: (systemId: string, soupId: string) => void;
 }) {
     const [search, setSearch] = useState('');
+    const [viewMode, setViewMode] = useState<'tiles' | 'table' | 'explorer' | 'diagram'>('explorer');
     const filtered = useMemo(() => filterSoupLibrary(entries, search), [entries, search]);
     const selected = filtered.find(e => e.id === selectedId) ?? filtered[0] ?? null;
 
+    const openDetail = (id: string) => {
+        onSelect(id);
+        setViewMode('explorer');
+    };
+
+    const treeBranches: DecompositionNode[] = useMemo(() => filtered.map(entry => ({
+        id: entry.id,
+        label: entry.name,
+        meta: [
+            entry.ref,
+            `${entry.versions.length} version${entry.versions.length === 1 ? '' : 's'}`,
+            entry.systems.length ? `${entry.systems.length} system${entry.systems.length === 1 ? '' : 's'}` : 'unused',
+        ].filter((v): v is string => Boolean(v)),
+        children: entry.versions.map(v => ({
+            id: v.id,
+            label: v.revision,
+            meta: [
+                v.shipped ? 'Shipped' : 'Not shipped',
+                v.defects.length ? `${v.defects.length} defect${v.defects.length === 1 ? '' : 's'}` : undefined,
+            ].filter((x): x is string => Boolean(x)),
+        })),
+    })), [filtered]);
+
     return (
-        <div className="soup-library" data-testid="soup-library">
-            <aside className="soup-list-pane" aria-label="SOUP items">
-                <div className="soup-list-search">
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }} data-testid="soup-library">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '10px 18px', borderBottom: '1px solid var(--color-border, #e2e8f0)', background: 'var(--color-surface, #fff)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                     <SearchField value={search} onChange={setSearch} placeholder="Find SOUP, version, supplier…" />
-                    <div className="soup-list-count">
+                    <span className="soup-list-count" style={{ margin: 0 }}>
                         {filtered.length === entries.length
                             ? `${entries.length} SOUP item${entries.length === 1 ? '' : 's'}`
                             : `${filtered.length} of ${entries.length} SOUP items`}
-                    </div>
+                    </span>
                 </div>
-                <div className="soup-list-items">
-                    {filtered.length === 0 ? (
-                        <p className="dh-muted" style={{ padding: '12px 8px' }}>No SOUP matches that search.</p>
-                    ) : filtered.map(entry => {
-                        const active = selected?.id === entry.id;
-                        const shippedCount = entry.versions.filter(v => v.shipped).length;
-                        return (
-                            <button
-                                key={entry.id}
-                                type="button"
-                                data-testid="soup-library-item"
-                                className={active ? 'soup-list-row soup-list-row--active' : 'soup-list-row'}
-                                aria-current={active ? 'true' : undefined}
-                                onClick={() => onSelect(entry.id)}
-                            >
-                                <div className="soup-list-row-head">
-                                    <span className="soup-list-row-name">{entry.name}</span>
-                                    {entry.ref && <span className="soup-code">{entry.ref}</span>}
-                                </div>
-                                <div className="soup-list-row-meta">
-                                    <span>{entry.versions.length} version{entry.versions.length === 1 ? '' : 's'}</span>
-                                    {shippedCount > 0 && <span>· {shippedCount} shipped</span>}
-                                    <span>· {entry.systems.length === 0 ? 'unused' : `${entry.systems.length} system${entry.systems.length === 1 ? '' : 's'}`}</span>
-                                </div>
-                            </button>
-                        );
-                    })}
-                </div>
-            </aside>
+                <ViewSwitch
+                    views={['tiles', 'table', 'explorer', 'diagram'] as const}
+                    labels={{ tiles: 'Tiles', table: 'Table', explorer: 'Detailed', diagram: 'Tree' }}
+                    value={viewMode}
+                    onChange={setViewMode}
+                />
+            </div>
 
-            <section className="soup-detail-pane" aria-label="SOUP details">
-                {!selected ? (
-                    <p className="dh-muted">Select a SOUP item on the left to inspect its details and versions.</p>
-                ) : (
-                    <SoupLibraryDetail entry={selected} onOpenInSystem={onOpenInSystem} />
-                )}
-            </section>
+            {viewMode === 'explorer' ? (
+                <div className="soup-library" style={{ flex: 1, minHeight: 0 }}>
+                    <aside className="soup-list-pane" aria-label="SOUP items">
+                        <div className="soup-list-items">
+                            {filtered.length === 0 ? (
+                                <p className="dh-muted" style={{ padding: '12px 8px' }}>No SOUP matches that search.</p>
+                            ) : filtered.map(entry => {
+                                const active = selected?.id === entry.id;
+                                const shippedCount = entry.versions.filter(v => v.shipped).length;
+                                return (
+                                    <button
+                                        key={entry.id}
+                                        type="button"
+                                        data-testid="soup-library-item"
+                                        className={active ? 'soup-list-row soup-list-row--active' : 'soup-list-row'}
+                                        aria-current={active ? 'true' : undefined}
+                                        onClick={() => onSelect(entry.id)}
+                                    >
+                                        <div className="soup-list-row-head">
+                                            <span className="soup-list-row-name">{entry.name}</span>
+                                            {entry.ref && <span className="soup-code">{entry.ref}</span>}
+                                        </div>
+                                        <div className="soup-list-row-meta">
+                                            <span>{entry.versions.length} version{entry.versions.length === 1 ? '' : 's'}</span>
+                                            {shippedCount > 0 && <span>· {shippedCount} shipped</span>}
+                                            <span>· {entry.systems.length === 0 ? 'unused' : `${entry.systems.length} system${entry.systems.length === 1 ? '' : 's'}`}</span>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </aside>
+
+                    <section className="soup-detail-pane" aria-label="SOUP details">
+                        {!selected ? (
+                            <p className="dh-muted">Select a SOUP item on the left to inspect its details and versions.</p>
+                        ) : (
+                            <SoupLibraryDetail entry={selected} onOpenInSystem={onOpenInSystem} />
+                        )}
+                    </section>
+                </div>
+            ) : (
+                <div style={{ flex: 1, overflow: 'auto', padding: '18px 24px' }}>
+                    {filtered.length === 0 ? (
+                        <p className="dh-muted">No SOUP matches that search.</p>
+                    ) : viewMode === 'tiles' ? (
+                        <TileList
+                            view="tiles"
+                            label="SOUP library"
+                            columns={['SOUP', 'Versions']}
+                            glyph={GLYPHS.element}
+                            items={filtered.map(entry => {
+                                const shippedCount = entry.versions.filter(v => v.shipped).length;
+                                const meta = [
+                                    entry.ref,
+                                    `${entry.versions.length} version${entry.versions.length === 1 ? '' : 's'}`,
+                                    shippedCount ? `${shippedCount} shipped` : undefined,
+                                    entry.systems.length ? `${entry.systems.length} system${entry.systems.length === 1 ? '' : 's'}` : 'unused',
+                                ].filter(Boolean).join(' · ');
+                                return {
+                                    id: entry.id,
+                                    title: entry.name,
+                                    meta,
+                                    glyph: GLYPHS.element,
+                                    cells: [entry.name, String(entry.versions.length)],
+                                    onOpen: () => openDetail(entry.id),
+                                };
+                            })}
+                        />
+                    ) : viewMode === 'table' ? (
+                        <Table
+                            columns={['SOUP', 'ID', 'Versions', 'Shipped', 'Used by systems']}
+                            rows={filtered.map(entry => ({
+                                id: entry.id,
+                                cells: [
+                                    <TableLink key="n" onOpen={() => openDetail(entry.id)}>{entry.name}</TableLink>,
+                                    entry.ref ?? '—',
+                                    entry.versions.map(v => v.revision).join(', ') || 'None',
+                                    String(entry.versions.filter(v => v.shipped).length),
+                                    entry.systems.map(s => s.name).join(', ') || 'Unused',
+                                ],
+                            }))}
+                        />
+                    ) : (
+                        <DecompositionTree
+                            fit
+                            rootLabel="SOUP library"
+                            branches={treeBranches}
+                            onSelect={id => {
+                                const parent = filtered.find(e => e.id === id || e.versions.some(v => v.id === id));
+                                if (parent) openDetail(parent.id);
+                            }}
+                        />
+                    )}
+                </div>
+            )}
         </div>
     );
 }
