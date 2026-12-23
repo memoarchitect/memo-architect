@@ -27,7 +27,7 @@ import { createContext, useContext, type CSSProperties, type ReactNode } from 'r
 import type { PortInfo, PortSide } from '../../views/templates/interconnection-view';
 import {
     INTERCONNECTION_PORT_SIZE, NESTED_PITCH, NESTED_PIN_INSET, NESTED_HOUSING_DEPTH,
-    PORT_DIR_COLORS,
+    PORT_DIR_COLORS, PORT_LABEL_MAX,
 } from '../../views/templates/interconnection-view';
 
 export type RouteQuality = 'direct' | 'tidy';
@@ -328,6 +328,14 @@ function ibdArrowPath(direction: PortInfo['direction'], side: PortSide): string 
     }
 }
 
+/**
+ * The box of a caption beside a side wall: as wide as its text, up to the width the part's gutter reserves for it
+ * (`PORT_LABEL_MAX`). A longer name takes the caption's second line, so it never runs over the next part or its ports.
+ */
+const SIDE_CAPTION_BOX: CSSProperties = {
+    writingMode: 'horizontal-tb', whiteSpace: 'normal', overflowWrap: 'anywhere', width: 'max-content', maxWidth: PORT_LABEL_MAX,
+};
+
 export class IbdInterconnectionRenderer extends BaseInterconnectionRenderer {
     override get id(): string { return 'memo.renderer.ibd'; }
 
@@ -371,15 +379,15 @@ export class IbdInterconnectionRenderer extends BaseInterconnectionRenderer {
     override portLabelPlacement(port: PortInfo, { labelOffset: o }: PortLabelContext): CSSProperties {
         const isOutputish = port.x > 0 || String(port.id ?? '').toLowerCase().includes('output');
         if (port.side === 'left' && isOutputish)
-            return { left: o + 6, bottom: '50%', marginBottom: 2, textAlign: 'left', writingMode: 'horizontal-tb', whiteSpace: 'nowrap', width: 'auto' };
+            return { left: o, bottom: '50%', marginBottom: 2, textAlign: 'left', ...SIDE_CAPTION_BOX };
         if (port.side === 'right' && port.x < 1800)
-            return { right: o + 6, bottom: '50%', marginBottom: 2, textAlign: 'right', writingMode: 'horizontal-tb', whiteSpace: 'nowrap', width: 'auto' };
+            return { right: o, bottom: '50%', marginBottom: 2, textAlign: 'right', ...SIDE_CAPTION_BOX };
         if (port.side === 'left')
             return port.nested
-                ? { right: o + 20, bottom: '50%', marginBottom: 2, textAlign: 'right', writingMode: 'horizontal-tb', whiteSpace: 'nowrap', width: 'auto' }
-                : { left: o + 6, bottom: '50%', marginBottom: 2, textAlign: 'left', writingMode: 'horizontal-tb', whiteSpace: 'nowrap', width: 'auto' };
+                ? { right: o + 20, bottom: '50%', marginBottom: 2, textAlign: 'right', ...SIDE_CAPTION_BOX }
+                : { left: o, bottom: '50%', marginBottom: 2, textAlign: 'left', ...SIDE_CAPTION_BOX };
         if (port.side === 'right')
-            return { left: port.nested ? o + 20 : o, bottom: '50%', marginBottom: 2, textAlign: 'left', writingMode: 'horizontal-tb', whiteSpace: 'nowrap', width: 'auto' };
+            return { left: port.nested ? o + 20 : o, bottom: '50%', marginBottom: 2, textAlign: 'left', ...SIDE_CAPTION_BOX };
         if (port.side === 'top')
             return port.nested || port.nestedCount
                 ? { bottom: port.nested ? o + 20 : o, left: '50%', transform: 'translateX(-50%)', textAlign: 'center', writingMode: 'horizontal-tb', whiteSpace: 'nowrap', width: 'auto' }
