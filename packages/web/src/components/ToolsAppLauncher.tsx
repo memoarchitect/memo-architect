@@ -2,7 +2,7 @@
 // Used identically in both UnifiedTopBar and SymmetricExplorePage so the Tools
 // entries never change across contexts.
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { useBrowserMode } from '../store/browser-mode';
@@ -12,6 +12,10 @@ import { COLOR } from '../styles/tokens';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
 import { launcherIsAvailable, openLauncher } from '../lib/launcher-client';
 import { Glyph, GLYPHS } from './ui/Cards';
+import { layerOfAddress, type GuideLayer } from '../lib/pathways';
+import { words } from '../lib/guide-view';
+import { guideWorkspaceName } from '../lib/workspace-scope';
+import { requestGuide } from '../store/ws-client';
 import './tools-app-launcher.css';
 
 interface AppTile {
@@ -21,12 +25,23 @@ interface AppTile {
     color: string;
     icon: React.ReactNode;
     onLaunch: () => void;
+    /** The ontology kind the tool works on: the method layer that holds the kind is the layer the tool is listed in. */
+    kind?: string;
+    /** The tool is the page of its layer, so the layer's own row opens it. */
+    layerPage?: boolean;
 }
+
+/** One layer of the method: its page, where it has one, and the other tools that work in it. */
+interface LayerRow { id: string; label: string; page?: AppTile; apps: AppTile[] }
+
+/** `rows` lists the group by layer; `apps` always holds every entry of the group. */
+interface ToolGroup { title: string; apps: AppTile[]; rows?: LayerRow[] }
 
 export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'cybersecurity') {
     const { pathname, search } = useLocation();
     const layers = useModelStore(s => s.guide?.layers);
     const navigate = useNavigate();
+    const browsingViews = useBrowserMode(s => s.books) && pathname === '/viewpoints';
     useModelStore(s => s.features);
     const setActiveMode = useModelStore(s => s.setActiveMode);
     const setActiveView = useModelStore(s => s.setActiveView);
@@ -36,6 +51,17 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         setActiveMode(mode);
         setActiveView(view);
         navigate(path);
+    };
+
+    // Books and the View Explorer share an address: the second is Books with its tree of viewpoints and views open.
+    const openBooks = (browse: boolean) => {
+        const store = useModelStore.getState();
+        if (browse && store.sidebarCollapsed) store.toggleSidebar();
+        useBrowserMode.setState({ books: browse });
+        setActiveMode('diagram');
+        setExplorerTab('views');
+        setActiveView({ type: 'welcome' });
+        navigate('/viewpoints');
     };
 
     const explorationApps: AppTile[] = [
@@ -49,7 +75,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             onLaunch: () => openView({ type: 'dashboard' }, 'dashboard', '/'),
         },
         {
-            id: 'explore-home',
+            id: 'explore-home', kind: 'System',
             label: 'Systems',
             path: '/explore',
             color: '#0D9488',
@@ -86,12 +112,15 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             path: '/viewpoints',
             color: '#0284C7',
             icon: <Glyph path={GLYPHS.book} />,
-            onLaunch: () => {
-                setActiveMode('diagram');
-                setExplorerTab('views');
-                setActiveView({ type: 'welcome' });
-                navigate('/viewpoints');
-            },
+            onLaunch: () => openBooks(false),
+        },
+        {
+            id: 'view-explorer',
+            label: 'View Explorer',
+            path: '/viewpoints',
+            color: '#4F46E5',
+            icon: <Glyph path={GLYPHS.view} />,
+            onLaunch: () => openBooks(true),
         },
         {
             id: 'tables',
@@ -186,6 +215,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         risk.onLaunch = () => openView({ type: 'explore' }, 'diagram', risk.path);
     }
     const modeling = [...useCases, risk];
+    const riskTile: AppTile = { ...risk, kind: 'Hazard', layerPage: true };
     const architectureApps: AppTile[] = [
         ...useCases,
         ...(isFeatureEnabled('analysis') ? [{
@@ -204,7 +234,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             onLaunch: () => openView({ type: 'dsm' }, 'dashboard', '/dsm'),
         }] : []),
         {
-            id: 'interfaces',
+            id: 'interfaces', kind: 'LogicalInterface',
             label: 'Interfaces',
             path: '/interfaces',
             color: '#0891B2',
@@ -232,7 +262,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             onLaunch: () => openView({ type: 'scenario-editor' }, 'scenario', '/use-cases'),
         },
         {
-            id: 'cybersecurity',
+            id: 'cybersecurity', kind: 'Threat', layerPage: true,
             label: 'Cybersecurity',
             path: '/explore?section=software&sub=cybersecurity',
             color: '#0F766E',
@@ -245,7 +275,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             onLaunch: () => openView({ type: 'explore' }, 'diagram', '/explore?section=software&sub=cybersecurity'),
         },
         {
-            id: 'ui-screens',
+            id: 'ui-screens', kind: 'UIElement',
             label: 'UI Screens',
             path: '/ui-screens',
             color: '#DB2777',
@@ -311,9 +341,9 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             ),
             onLaunch: () => openView({ type: 'releases' }, 'dashboard', '/releases'),
         },
-        risk,
+        riskTile,
         {
-            id: 'soup',
+            id: 'soup', kind: 'SOUPSoftwareModule',
             label: 'SOUP',
             path: '/soup',
             color: '#D97706',
@@ -467,18 +497,18 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         },
     ];
 
-    const reader = (type: 'clinical' | 'operational' | 'functional', label: string, color: string, glyph: string): AppTile => ({
-        id: `${type}-explorer`, label, path: `/${type}`, color, icon: <Glyph path={glyph} />,
+    const reader = (type: 'clinical' | 'operational' | 'functional', kind: string, label: string, color: string, glyph: string): AppTile => ({
+        id: `${type}-explorer`, kind, layerPage: true, label, path: `/${type}`, color, icon: <Glyph path={glyph} />,
         onLaunch: () => openView({ type }, 'diagram', `/${type}`),
     });
     const readers = [
-        reader('clinical', LEVEL_NAMES.clinical, '#0D9488', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
-        reader('operational', LEVEL_NAMES.operational, COLOR.primary, GLYPHS.viewpoint),
-        reader('functional', LEVEL_NAMES.functional, '#0F766E', GLYPHS.workflow),
+        reader('clinical', 'ClinicalUseCase', LEVEL_NAMES.clinical, '#0D9488', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
+        reader('operational', 'OperationalUseCase', LEVEL_NAMES.operational, COLOR.primary, GLYPHS.viewpoint),
+        reader('functional', 'SystemFunction', LEVEL_NAMES.functional, '#0F766E', GLYPHS.workflow),
     ];
 
     const functionsTile: AppTile = {
-        id: 'functions',
+        id: 'functions', kind: 'SystemFunction',
         label: 'Functions',
         path: guided ? `/method/${functional}` : '/explore?section=behavior&tab=functions',
         color: '#0F766E',
@@ -495,26 +525,55 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             : openView({ type: 'explore' }, 'diagram', '/explore?section=behavior&tab=functions'),
     };
 
-    const byId = (list: AppTile[], ids: string[]) => ids.map(id => list.find(a => a.id === id)).filter((a): a is AppTile => !!a);
     const allTiles: AppTile[] = [...readers, functionsTile, ...explorationApps, ...architectureApps, ...assuranceApps, ...workspaceApps];
+    const byId = (ids: string[]) => ids.map(id => allTiles.find(a => a.id === id)).filter((a): a is AppTile => !!a);
 
-    const groups: { title: string; apps: AppTile[] }[] = [
-        { title: 'Explore', apps: byId(allTiles, ['home', 'viewpoints', 'model-tree', 'method']) },
-        { title: LEVEL_NAMES.clinical, apps: byId(allTiles, ['clinical-explorer']) },
-        { title: LEVEL_NAMES.operational, apps: byId(allTiles, ['operational-explorer']) },
-        { title: LEVEL_NAMES.functional, apps: byId(allTiles, ['functional-explorer']) },
-        { title: 'System & architecture', apps: byId(allTiles, ['explore-home', 'functions', 'interfaces']) },
-        { title: 'Software', apps: byId(allTiles, ['soup', 'cybersecurity', 'ui-screens']) },
-        { title: 'Assurance & quality', apps: byId(allTiles, ['traceability', 'risk-analysis', 'dhf', 'releases', 'review']) },
-        { title: 'Tools & workspace', apps: byId(allTiles, ['dsm', 'variability', 'rules', 'suspect', 'ai', 'analysis', 'projects', 'diff', 'statistics', 'launcher', 'import', 'ontology', 'settings']) },
+    // The pages that read behaviour, side by side; the layers they are in get no row of their own below.
+    const behavioral = byId(['clinical-explorer', 'operational-explorer', 'functional-explorer', 'functions']);
+    // The other layers, their names and their order are the method's, and so is what each holds: a tool is in the
+    // layer that holds its kind.
+    const layered = byId(['explore-home', 'interfaces', 'soup', 'ui-screens', 'risk-analysis', 'cybersecurity']);
+    const holds = (layer: GuideLayer, tool: AppTile) => !!tool.kind && !!layer.elementKinds?.includes(tool.kind);
+    const layerRow = (layer: GuideLayer): LayerRow => {
+        const tools = layered.filter(tool => holds(layer, tool));
+        const own = tools.find(tool => tool.layerPage);
+        const view: ActiveView = { type: 'pathway', layer: layer.name };
+        const page = own ? { ...own, label: layer.label } : guided ? {
+            id: `layer:${layer.name}`, label: layer.label, path: viewToPath(view)!, color: COLOR.secondary, icon: <Glyph path={GLYPHS.viewpoint} />,
+            onLaunch: () => openView(view, 'diagram', viewToPath(view)!),
+        } : undefined;
+        return { id: layer.id, label: layer.label, page, apps: tools.filter(tool => tool !== own) };
+    };
+    const otherLayers = (layers ?? []).filter(layer => !behavioral.some(tool => holds(layer, tool)));
+    const layerGroups: ToolGroup[] = [...new Set(otherLayers.map(layer => layer.axis ?? ''))].map(axis => {
+        const rows = otherLayers.filter(layer => (layer.axis ?? '') === axis).map(layerRow).filter(row => row.page || row.apps.length > 0);
+        return { title: axis ? words(axis) : 'Layers', rows, apps: rows.flatMap(row => [...(row.page ? [row.page] : []), ...row.apps]) };
+    });
+    const placed = new Set(layerGroups.flatMap(group => group.apps.map(app => app.id)));
+
+    const groups: ToolGroup[] = [
+        { title: 'Explore', apps: byId(['home', 'viewpoints', 'model-tree', 'view-explorer', 'method']) },
+        { title: 'Behavioral', apps: behavioral },
+        ...layerGroups,
+        // What works across the layers, and any tool whose kind the method puts in none.
+        { title: 'Tools & workspace', apps: [
+            ...layered.filter(tool => !placed.has(tool.id)),
+            ...byId(['traceability', 'dhf', 'releases', 'review', 'dsm', 'variability', 'rules', 'suspect', 'ai', 'analysis',
+                'projects', 'diff', 'statistics', 'launcher', 'import', 'ontology', 'settings']),
+        ] },
     ].filter(g => g.apps.length > 0);
 
     const apps = groups.flatMap(group => group.apps);
     const path = toolPath(pathname);
     const work = new URLSearchParams(search).get('work');
-    const current = modeling.find(tool => tool.path === pathname + (work ? '?work=' + work : ''));
+    const [, root, address] = pathname.split('/');
+    const openLayer = root === 'method' && address ? layerOfAddress(layers ?? [], decodeURIComponent(address)) : undefined;
+    const layerPath = openLayer && viewToPath({ type: 'pathway', layer: openLayer.name });
+    const current = browsingViews ? apps.find(app => app.id === 'view-explorer')
+        : openLayer?.name === operational ? apps.find(app => app.id === `${work ?? 'operational'}-explorer`)
+        : layerPath ? apps.find(app => app.path === layerPath) : undefined;
     const active = current ?? apps.find(app => explorerTool ? app.id === explorerTool : app.path === path);
-    return { groups, active, modeling, guide: apps.find(app => app.id === 'method') };
+    return { groups, layerTools: new Set(layered.map(tool => tool.id)), active, modeling, guide: apps.find(app => app.id === 'method') };
 }
 
 // Nested routes belong to their launcher's top-level destination.
@@ -530,10 +589,33 @@ function toolPath(pathname: string) {
     }
 }
 
-export function ToolsAppLauncher({ groups, active }: ReturnType<typeof useToolMenu>) {
+/** The entry above or below: the nearest one in the next line of entries, since a line holds one, two or three. */
+function tileInNextRow(tiles: HTMLElement[], index: number, step: 1 | -1): number {
+    const from = tiles[index].getBoundingClientRect();
+    const middle = (box: DOMRect) => box.left + box.width / 2;
+    const boxes = tiles.map((tile, at) => ({ at, box: tile.getBoundingClientRect() }))
+        .filter(({ box }) => step > 0 ? box.top >= from.bottom : box.bottom <= from.top);
+    if (boxes.length === 0) return -1;
+    const line = step > 0 ? Math.min(...boxes.map(({ box }) => box.top)) : Math.max(...boxes.map(({ box }) => box.top));
+    return boxes.filter(({ box }) => Math.abs(box.top - line) < 8)
+        .sort((a, b) => Math.abs(middle(a.box) - middle(from)) - Math.abs(middle(b.box) - middle(from)))[0].at;
+}
+
+export function ToolsAppLauncher({ groups, layerTools, active }: ReturnType<typeof useToolMenu>) {
     const [open, setOpen] = useState(false);
     const wrapRef = useRef<HTMLDivElement>(null);
     const keyboardOpen = useRef(false);
+
+    // The layers come with the method, which only some pages ask for: opening the menu asks when no page has.
+    const guide = useModelStore(s => s.guide);
+    const connected = useModelStore(s => s.connected);
+    const [unread, setUnread] = useState(false);
+    const reading = !guide && connected && !unread;
+    useEffect(() => {
+        if (!open || !reading) return;
+        const { model, workspace } = useModelStore.getState();
+        requestGuide(guideWorkspaceName(model, workspace)).catch(() => setUnread(true));
+    }, [open, reading]);
 
     useEffect(() => {
         if (!open) return;
@@ -560,6 +642,20 @@ export function ToolsAppLauncher({ groups, active }: ReturnType<typeof useToolMe
         };
     }, [open]);
 
+    const entry = (app: AppTile, className: string) => (
+        <button
+            key={app.id}
+            type="button"
+            role="menuitem"
+            className={className}
+            aria-current={active?.id === app.id ? 'page' : undefined}
+            onClick={() => { setOpen(false); app.onLaunch(); }}
+        >
+            <span className="tal-tile-badge" style={{ background: app.color }} aria-hidden="true">{app.icon}</span>
+            <span className="tal-tile-label">{app.label}</span>
+        </button>
+    );
+
     return (
         <div className="tal-wrap" ref={wrapRef}
             onBlur={event => {
@@ -577,7 +673,7 @@ export function ToolsAppLauncher({ groups, active }: ReturnType<typeof useToolMe
                 if (index < 0) return;
                 const next: Record<string, number> = {
                     ArrowRight: index + 1, ArrowLeft: index - 1,
-                    ArrowDown: index + 3, ArrowUp: index - 3,
+                    ArrowDown: tileInNextRow(tiles, index, 1), ArrowUp: tileInNextRow(tiles, index, -1),
                     Home: 0, End: tiles.length - 1,
                 };
                 if (Object.hasOwn(next, event.key)) {
@@ -611,32 +707,24 @@ export function ToolsAppLauncher({ groups, active }: ReturnType<typeof useToolMe
                     </div>
 
                     <div className="tal-scroll">
-                        {groups.map(group => (
-                            <div key={group.title} className="tal-group">
-                                <div className="tal-group-label">{group.title}</div>
-                                <div className="tal-grid">
-                                    {group.apps.map(app => (
-                                        <button
-                                            key={app.id}
-                                            type="button"
-                                            role="menuitem"
-                                            className="tal-tile"
-                                            aria-current={active === app ? 'page' : undefined}
-                                            onClick={() => { setOpen(false); app.onLaunch(); }}
-                                        >
-                                            <span
-                                                className="tal-tile-badge"
-                                                style={{ background: app.color }}
-                                                aria-hidden="true"
-                                            >
-                                                {app.icon}
-                                            </span>
-                                            <span className="tal-tile-label">{app.label}</span>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        ))}
+                        {groups.map(group => {
+                            // Until the layers are read, a tool that belongs to one is not listed outside them.
+                            const apps = reading ? group.apps.filter(app => !layerTools.has(app.id)) : group.apps;
+                            return (
+                                <Fragment key={group.title}>
+                                    <div className="tal-group">
+                                        <div className="tal-group-label">{group.title}</div>
+                                        {group.rows ? group.rows.map(row => (
+                                            <div key={row.id} className="tal-layer">
+                                                {row.page ? entry(row.page, 'tal-layer-page') : <span className="tal-layer-name">{row.label}</span>}
+                                                {row.apps.length > 0 && <div className="tal-layer-apps">{row.apps.map(app => entry(app, 'tal-layer-app'))}</div>}
+                                            </div>
+                                        )) : <div className="tal-grid">{apps.map(app => entry(app, 'tal-tile'))}</div>}
+                                    </div>
+                                    {reading && group.title === 'Behavioral' && <div className="tal-group tal-note">Reading the method…</div>}
+                                </Fragment>
+                            );
+                        })}
                     </div>
                 </div>
             )}
