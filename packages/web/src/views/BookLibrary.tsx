@@ -182,7 +182,7 @@ export function SystemLibraries({ libraries }: { libraries: ReturnType<typeof sy
                 onSelect={id => {
                     const [ownerKey, bookId] = id.split('\u0000');
                     const path = '/viewpoints?' + new URLSearchParams({ bookSystem: ownerKey, library: 'system' });
-                    navigate(bookId ? path + '&layout=tiles&book=' + encodeURIComponent(bookId) : path);
+                    navigate(bookId ? path + '&book=' + encodeURIComponent(bookId) : path);
                 }}
                 branches={results.map(owner => ({ id: owner.key, label: owner.label, meta: [owner.title], count: { value: owner.linked.length, title: count(owner.linked.length, 'book') },
                     children: owner.linked.map(book => ({ id: `${owner.key}\u0000${book.id}`, label: book.title })) }))} />}
@@ -197,7 +197,7 @@ export function SystemLibraries({ libraries }: { libraries: ReturnType<typeof sy
                             const path = '/viewpoints?' + new URLSearchParams({ bookSystem: owner.key, library: 'system' });
                             const links = owner.match
                                 ? [{ id: '', title: 'All books' }, ...owner.linked] : owner.linked;
-                            const bookPath = (id: string) => path + '&layout=tiles&book=' + encodeURIComponent(id);
+                            const bookPath = (id: string) => path + '&book=' + encodeURIComponent(id);
                             return { id: owner.key, title: owner.label, onOpen: () => navigate(path), cells: [owner.linked.map(book => book.title).join(', ')],
                                 under: () => owner.linked.map(book => ({ id: book.id, title: book.title, glyph: GLYPHS.book, onOpen: () => navigate(bookPath(book.id)) })), tile: <article key={owner.key} className="se-poster owner-card" aria-label={owner.label}>
                                 <Link className="owner-name" to={path} title={owner.label}>

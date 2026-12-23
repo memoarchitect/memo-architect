@@ -107,7 +107,6 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
         if (book) {
             const params = new URLSearchParams();
             if (book.systemKey) params.set('bookSystem', book.systemKey);
-            params.set('layout', 'tiles');
             params.set('book', book.book.id);
             navigate(`/viewpoints?${params.toString()}`);
             return;

@@ -136,7 +136,7 @@ function useBooks(): Contents {
         const chapters = viewpointChapters(model, model.diagrams ?? [], role, roles);
         const address = (book: Book, more: Record<string, string>) => () => { navigate(`${bookLink(book.systemId, book.subsystemId, book.id)}&${new URLSearchParams(more)}`); };
         return dashboards.map(readBook).filter((book): book is Book => !!book).sort((a, b) => a.title.localeCompare(b.title)).map((book): TreeItem => ({
-            id: book.id, title: book.title, glyph: GLYPHS.book, onOpen: address(book, { layout: 'tiles' }),
+            id: book.id, title: book.title, glyph: GLYPHS.book, onOpen: address(book, {}),
             under: () => linkedChapters(book, chapters).map(chapter => ({
                 id: chapter.id, title: chapter.title, glyph: GLYPHS.viewpoint, onOpen: address(book, { chapter: chapter.id, section: chapter.sections[0].id }),
                 under: () => chapter.sections.map(view => ({ id: view.id, title: view.name, glyph: GLYPHS.view, onOpen: address(book, { chapter: chapter.id, section: view.id }) })),

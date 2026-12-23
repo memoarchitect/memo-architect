@@ -113,7 +113,6 @@ export function DiagramHomePage() {
         for (const name of ['book', 'chapter', 'section', 'overview', 'layout']) next.delete(name);
         if (key === 'book') {
             next.set(key, value);
-            next.set('layout', 'tiles');
         }
         else if (value) next.set(key, value);
         else if (key !== 'library') next.delete(key);
