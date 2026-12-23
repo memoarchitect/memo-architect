@@ -6,7 +6,8 @@
 import { useEffect, type ReactNode } from 'react';
 import './sheet.css';
 
-export function Sheet({ title, note, onClose, children }: { title: string; note?: string; onClose: () => void; children: ReactNode }) {
+/** `wide`: room for a picture across the page, such as a tree of systems. */
+export function Sheet({ title, note, onClose, wide = false, children }: { title: string; note?: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
     useEffect(() => {
         const close = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
         window.addEventListener('keydown', close);
@@ -15,7 +16,7 @@ export function Sheet({ title, note, onClose, children }: { title: string; note?
     return (
         <div className="ui-sheet-scrim">
             <button type="button" className="ui-sheet-away" aria-label="Close" tabIndex={-1} onClick={onClose} />
-            <aside className="ui-sheet" role="dialog" aria-modal="true" aria-label={title}>
+            <aside className={wide ? 'ui-sheet ui-sheet--wide' : 'ui-sheet'} role="dialog" aria-modal="true" aria-label={title}>
                 <div className="ui-sheet-head">
                     <span className="ui-sheet-title">{title}</span>
                     <button type="button" className="ui-sheet-done" onClick={onClose}>Done</button>

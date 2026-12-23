@@ -188,6 +188,11 @@ listed there with the reason.
 - **A system is chosen in a dialog, not a dropdown.** `SystemSelect` is a button naming the chosen system;
   it opens the app's Sheet with the systems nested as above, a search when the list is long, the current
   one ticked. Choosing one closes it. The dialog is titled as the button is labelled.
+- **Where the scope is the page's subject, the picker draws a tree** (`SystemSelect tree`, as on Guided
+  Pathways): a wide sheet with the Breakdown tree, the system in focus at the top and what it holds below.
+  Clicking a system that holds others focuses it; clicking one that holds nothing chooses it; the button
+  under the tree chooses the system in focus, or the whole model at the top. The search lists matches as the
+  plain dialog does.
 
 ### Choosing a part
 
