@@ -126,7 +126,8 @@
 .library-head h1 { font-size: clamp(34px, 3.5vw, 48px); letter-spacing: -.04em; line-height: 1.1; font-weight: 750; margin-bottom: 12px; }
 .library-scope { flex-wrap: wrap; gap: 8px; }
 .library-scope .ui-system-select { border-radius: 24px; padding: 8px 14px; color: var(--teal); background: var(--wash); font-weight: 600; max-width: min(440px,100%); }
-.library-actions { width: 410px; }
+.library-actions { width: 560px; }
+.library-actions .ui-segmented { flex-shrink: 0; }
 .library-actions .ui-search, .book-index .ui-search { flex: 1; min-height: 39px; border-radius: 14px; }
 .book-index .ui-search { flex: none; }
 .library-new { font: inherit; font-weight: 600; cursor: pointer; color: var(--teal); }
@@ -176,7 +177,6 @@
     .book-sheet > header .book-export { order: 3; margin-left: auto; }
     .book-export { position: relative; }
 }
-.library-directory .library-actions { width: 320px; }
 .library-directory .library-head h1 { margin: 0; }
 .library-directory .se-shelf-head { margin: 24px 0 6px; }
 .library-directory h2.se-shelf-title { margin: 0; font-size: 21px; }

@@ -336,3 +336,4 @@
     .el-page .ui-rail--per .ui-rail-track > :is(.el-system, .ui-art-card) { flex-basis: 58%; }
     .el-page .ui-rail--per .ui-rail-track > .ui-list-col { flex-basis: 94%; }
 }
+.el-view-bar { display: flex; justify-content: flex-end; margin: 8px 0 -8px; }

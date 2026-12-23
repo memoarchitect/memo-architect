@@ -10,6 +10,8 @@ export interface ExploreSectionProps {
     actionLabel?: string;
     onAction?: () => void;
     per?: number;
+    /** The section shows a list that is not a row of tiles, such as a table. */
+    plain?: boolean;
     children: ReactNode;
 }
 
@@ -17,7 +19,7 @@ export interface ExploreSectionProps {
  * Shared Home/Explorer rail section: keeps the title + subtitle on the left
  * and the "Explore … →" link pinned cleanly on the right without wrapping.
  */
-export function ExploreSection({ title, subtitle, actionLabel, onAction, per = 4.25, children }: ExploreSectionProps) {
+export function ExploreSection({ title, subtitle, actionLabel, onAction, per = 4.25, plain, children }: ExploreSectionProps) {
     return (
         <section className="es-section" aria-label={title}>
             <div className="es-head">
@@ -32,7 +34,7 @@ export function ExploreSection({ title, subtitle, actionLabel, onAction, per = 4
                 )}
             </div>
             {/* A section with nothing in it yet is its heading and its action only. */}
-            {Children.count(children) > 0 && <Rail label={title} per={per}>{children}</Rail>}
+            {Children.count(children) > 0 && (plain ? children : <Rail label={title} per={per}>{children}</Rail>)}
         </section>
     );
 }

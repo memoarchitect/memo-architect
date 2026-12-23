@@ -6,7 +6,9 @@ import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { Rail } from '../components/ui/Rail';
 import { useToolMenu } from '../components/ToolsAppLauncher';
 import { GLYPHS, toneOf, WideCard } from '../components/ui/Cards';
-import { ExploreSection, ExploreTile } from '../components/ui/ExploreSection';
+import { ExploreSection } from '../components/ui/ExploreSection';
+import { TileList, ViewSwitch } from '../components/TileViews';
+import { useTileView } from '../lib/tile-view';
 import { exploreDirectChildren, exploreGroupedSystems, exploreNodeInfo, exploreRoots } from '../lib/hierarchy-explore';
 import { loadSavedImage, resolveElementImageUrl, saveImage, useProjectAssets } from '../lib/explore-images';
 import { overviewContent } from '../lib/overview-content';
@@ -62,8 +64,14 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
         const items = headings.length > 1 ? headings : clinical.groups.flatMap(group => group.cases);
         return { items: items.length ? items : clinical.workflows, isGroup: items.length > 0 };
     }, [clinical, hasClinical]);
+    /** The procedures of a use case: its own and those of the use cases that are a kind of it. */
+    const proceduresUnder = (id: string, seen = new Set<string>()): string[] => seen.has(id) ? [] : (seen.add(id),
+        [...new Set([...clinical!.realizedBy(id).flatMap(item => clinical!.subjects.subjectsOf(item.id).map(subject => subject.id)), ...clinical!.kindsOf(id).flatMap(item => proceduresUnder(item.id, seen))])]);
+    const hasProcedures = !!clinical?.subjects.subjects.length;
+    const counted = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
     const clinicalPictures = useMemo(() => new Map(assets.filter(a => a.folder === 'clinical')
         .map(a => [a.name.replace(/\.[^.]+$/, ''), a.url])), [assets]);
+    const [view, setView] = useTileView('home');
     const [pickerOpen, setPickerOpen] = useState(false);
     const [assetQuery, setAssetQuery] = useState('');
     const [failedImage, setFailedImage] = useState<string | null>(null);
@@ -153,77 +161,65 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                     </section>
                 )}
                 {!rootInfo && <h1>{model?.metadata?.modelName ?? 'Home'}</h1>}
+                {(!!clinicalPreview?.items.length || !!section?.items.length || books.length > 0) && <div className="el-view-bar"><ViewSwitch value={view} onChange={setView} /></div>}
                 {clinicalPreview && clinicalPreview.items.length > 0 && (
                     <ExploreSection
+                        plain
                         title={LEVEL_NAMES.clinical}
-                        subtitle={`${clinical!.useCases.length} ${clinical!.useCases.length === 1 ? 'use case' : 'use cases'} · ${clinical!.workflows.length} ${clinical!.workflows.length === 1 ? 'workflow' : 'workflows'}`}
-                        actionLabel="Explore procedures"
+                        subtitle={clinical!.subjects.subjects.length ? counted(clinical!.subjects.subjects.length, 'procedure') : `${counted(clinical!.useCases.length, 'use case')} · ${counted(clinical!.workflows.length, 'workflow')}`}
+                        actionLabel={LEVEL_NAMES.clinical}
                         onAction={() => openClinical()}
                     >
-                        {clinicalPreview.items.map((item, index) => {
+                        <TileList view={view} label={LEVEL_NAMES.clinical} per={4.25} columns={[clinicalPreview.isGroup ? 'Use case' : 'Workflow', hasProcedures ? 'Procedures' : 'Use cases']} items={clinicalPreview.items.map((item, index) => {
                             const pic = clinicalPictures.get(item.attributes.providedId ?? '')
                                 ?? clinicalPictures.get(item.shortId ?? '')
                                 ?? resolveElementImageUrl(model, item.id);
-                            const subCount = clinicalPreview.isGroup ? clinical!.kindsOf(item.id).length : 0;
-                            return (
-                                <ExploreTile
-                                    key={item.id}
-                                    index={index}
-                                    title={item.name}
-                                    meta={subCount > 0 ? `${subCount} ${subCount === 1 ? 'use case' : 'use cases'}` : undefined}
-                                    image={pic ?? undefined}
-                                    fallback={<SystemArtwork compact variant={index + 2} />}
-                                    onOpen={() => openClinical(clinicalPreview.isGroup ? { group: item.id } : { workflow: item.id })}
-                                />
-                            );
-                        })}
+                            const subCount = !clinicalPreview.isGroup ? 0 : hasProcedures ? proceduresUnder(item.id).length : clinical!.kindsOf(item.id).length;
+                            const below = clinicalPreview.isGroup ? clinical!.members(item.id) : [];
+                            return {
+                                id: item.id, title: item.name, element: item, image: pic ?? undefined, cells: [subCount],
+                                meta: subCount > 0 ? counted(subCount, hasProcedures ? 'procedure' : 'use case') : undefined,
+                                fallback: <SystemArtwork compact variant={index + 2} />,
+                                onOpen: () => openClinical(clinicalPreview.isGroup ? { group: item.id } : { workflow: item.id }),
+                                under: () => below.map(child => ({ id: child.id, title: child.name, element: child, onOpen: () => openClinical({ group: child.id }) })),
+                            };
+                        })} />
                     </ExploreSection>
                 )}
                 {!hasClinical && (
-                    <ExploreSection title={LEVEL_NAMES.clinical} subtitle="No clinical procedures yet" actionLabel={`Start ${LEVEL_NAMES.clinical}`} onAction={() => openClinical()}>
+                    <ExploreSection title={LEVEL_NAMES.clinical} subtitle="Not specified" actionLabel={LEVEL_NAMES.clinical} onAction={() => openClinical()}>
                         {null}
                     </ExploreSection>
                 )}
                 {section && section.items.length > 0 && (
                     <ExploreSection
+                        plain
                         title={section.heading}
                         subtitle={`${section.items.length} ${section.items.length === 1 ? 'system' : 'systems'}`}
-                        actionLabel={rootInfo ? 'Explore system' : undefined}
+                        actionLabel={rootInfo ? 'System' : undefined}
                         onAction={rootInfo ? () => explore(rootInfo.id) : undefined}
                     >
-                        {section.items.map((item, index) => {
+                        <TileList view={view} label={section.heading} per={4.25} columns={['System', 'Description']} items={section.items.map((item, index) => {
                             const image = loadSavedImage(item.id) ?? loadSavedImage(item.targetId)
                                 ?? resolveElementImageUrl(model, item.id) ?? resolveElementImageUrl(model, item.targetId);
-                            return (
-                                <ExploreTile
-                                    key={item.id}
-                                    index={index}
-                                    title={item.name}
-                                    image={image ?? undefined}
-                                    fallback={<SystemArtwork compact variant={index} />}
-                                    onOpen={() => explore(item.targetId)}
-                                />
-                            );
-                        })}
+                            const element = model?.elements[item.targetId] ?? model?.elements[item.id];
+                            return { id: item.id, title: item.name, element, image: image ?? undefined, cells: [element?.doc],
+                                fallback: <SystemArtwork compact variant={index} />, onOpen: () => explore(item.targetId) };
+                        })} />
                     </ExploreSection>
                 )}
                 {books.length > 0 && (
                     <ExploreSection
+                        plain
                         title="Books"
                         subtitle={`${books.length} architecture ${books.length === 1 ? 'book' : 'books'}`}
-                        actionLabel="Explore books"
+                        actionLabel="Books"
                         onAction={() => openBooks()}
                     >
-                        {books.map((entry, index) => (
-                            <ExploreTile
-                                key={entry.book.id}
-                                index={index}
-                                title={entry.book.title}
-                                meta={`${entry.systemLabel ? `${entry.systemLabel} · ` : ''}${entry.book.chapters.length} ${entry.book.chapters.length === 1 ? 'chapter' : 'chapters'}`}
-                                glyph={GLYPHS.book}
-                                onOpen={() => openBooks(entry)}
-                            />
-                        ))}
+                        <TileList view={view} label="Books" per={4.25} glyph={GLYPHS.book} columns={['Book', 'System', 'Chapters']} items={books.map(entry => ({
+                            id: entry.book.id, title: entry.book.title, cells: [entry.systemLabel, entry.book.chapters.length], onOpen: () => openBooks(entry),
+                            meta: `${entry.systemLabel ? `${entry.systemLabel} · ` : ''}${entry.book.chapters.length} ${entry.book.chapters.length === 1 ? 'chapter' : 'chapters'}`,
+                        }))} />
                     </ExploreSection>
                 )}
                 <section>

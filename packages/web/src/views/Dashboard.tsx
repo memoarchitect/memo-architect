@@ -661,7 +661,7 @@ export function Dashboard() {
     return (
         <ExploreLandingPage>
             {(hasRecent || hasFavorites) && (
-                <section><h2>Jump back in</h2>{hasRecent ? <JumpBackInWidget /> : <FavoritesWidget />}</section>
+                <section><h2>Recent and starred</h2>{hasRecent ? <JumpBackInWidget /> : <FavoritesWidget />}</section>
             )}
         </ExploreLandingPage>
     );
