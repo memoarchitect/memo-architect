@@ -26,19 +26,53 @@ import { COLOR, FONT } from '../styles/tokens';
 
 type ReqLayout = 'tiles' | 'table' | 'explorer' | 'diagram';
 type GapFilter = 'all' | 'unverified' | 'unsatisfied';
-type ReqBucket = 'all' | 'user-needs' | 'system' | 'software' | 'hardware' | 'ifu' | 'other';
+type ReqBucket =
+    | 'all'
+    | 'user-needs'
+    | 'system'
+    | 'software'
+    | 'soup'
+    | 'hardware'
+    | 'firmware'
+    | 'security'
+    | 'usability'
+    | 'ifu'
+    | 'labeling'
+    | 'regulatory'
+    | 'other';
 
 const REQ_ROOT_KINDS = ['Requirement', 'Need', 'NotificationSpec', 'SystemConstant'] as const;
 
+function isSoupRequirement(el: MemoElement): boolean {
+    const rawType = String(el.attributes?.requirementType ?? '').split('::').pop()?.toLowerCase();
+    if (rawType === 'soup') return true;
+    if (el.kind.toLowerCase().includes('soup')) return true;
+    const file = (el.file ?? '').replace(/\\/g, '/').toLowerCase();
+    if (file.includes('/soup/')) return true;
+    const id = String(el.shortId ?? el.attributes?.providedId ?? el.name ?? '').toUpperCase();
+    if (id.startsWith('SOUP-REQ') || id.startsWith('SOUPREQ')) return true;
+    return false;
+}
+
 function reqBucketOf(el: MemoElement, registry: ReturnType<typeof indexKinds>): Exclude<ReqBucket, 'all'> {
     if (kindConformsTo(el.kind, 'Need', registry) || kindConformsTo(el.kind, 'MemoNeed', registry)) return 'user-needs';
+    if (isSoupRequirement(el)) return 'soup';
     const rawType = String(el.attributes?.requirementType ?? '').split('::').pop()?.toLowerCase();
+    if (rawType === 'userneed' || rawType === 'user-need') return 'user-needs';
     if (rawType === 'system') return 'system';
     if (rawType === 'software') return 'software';
     if (rawType === 'hardware') return 'hardware';
+    if (rawType === 'firmware') return 'firmware';
+    if (rawType === 'security') return 'security';
+    if (rawType === 'usability') return 'usability';
     if (rawType === 'ifu') return 'ifu';
+    if (rawType === 'labeling') return 'labeling';
+    if (rawType === 'regulatory') return 'regulatory';
     const k = el.kind.toLowerCase();
-    if (k.includes('software') || k.includes('soup')) return 'software';
+    if (k.includes('security') || k.includes('cyber')) return 'security';
+    if (k.includes('usability')) return 'usability';
+    if (k.includes('firmware')) return 'firmware';
+    if (k.includes('software')) return 'software';
     if (k.includes('hardware')) return 'hardware';
     if (k.includes('system') && !k.includes('constant')) return 'system';
     return 'other';
@@ -47,12 +81,22 @@ function reqBucketOf(el: MemoElement, registry: ReturnType<typeof indexKinds>): 
 const BUCKET_LABELS: Record<ReqBucket, string> = {
     all: 'All',
     'user-needs': 'User needs',
-    system: 'System',
-    software: 'Software',
-    hardware: 'Hardware',
+    system: 'System requirements',
+    software: 'Software requirements',
+    soup: 'SOUP requirements',
+    hardware: 'Hardware requirements',
+    firmware: 'Firmware requirements',
+    security: 'Security requirements',
+    usability: 'Usability requirements',
     ifu: 'IFU',
+    labeling: 'Labeling',
+    regulatory: 'Regulatory',
     other: 'Other',
 };
+
+const EXTRA_BUCKETS: readonly Exclude<ReqBucket, 'all' | 'user-needs' | 'system' | 'software' | 'soup' | 'hardware'>[] = [
+    'firmware', 'security', 'usability', 'ifu', 'labeling', 'regulatory', 'other',
+];
 
 function firstLine(text?: string): string {
     if (!text) return '';
@@ -164,7 +208,10 @@ export function RequirementsPage() {
     }, [model, activeSystemId]);
 
     const bucketCounts = useMemo(() => {
-        const counts: Record<Exclude<ReqBucket, 'all'>, number> = { 'user-needs': 0, system: 0, software: 0, hardware: 0, ifu: 0, other: 0 };
+        const counts: Record<Exclude<ReqBucket, 'all'>, number> = {
+            'user-needs': 0, system: 0, software: 0, soup: 0, hardware: 0,
+            firmware: 0, security: 0, usability: 0, ifu: 0, labeling: 0, regulatory: 0, other: 0,
+        };
         for (const r of allReqs) counts[bucketById.get(r.id) ?? 'other']++;
         return counts;
     }, [allReqs, bucketById]);
@@ -229,9 +276,11 @@ export function RequirementsPage() {
     const unverifiedCount = inBucket.filter(r => !(verifiedBy.get(r.id)?.length)).length;
     const unsatisfiedCount = inBucket.filter(r => !(satisfiedBy.get(r.id)?.length)).length;
 
-    const bucketOptions: { value: ReqBucket; label: string }[] = (
-        ['all', 'user-needs', 'system', 'software', 'hardware', ...(bucketCounts.ifu > 0 ? ['ifu'] as const : []), ...(bucketCounts.other > 0 ? ['other'] as const : [])] as const
-    ).map(bucket => ({
+    const visibleBuckets: ReqBucket[] = [
+        'all', 'user-needs', 'system', 'software', 'soup', 'hardware',
+        ...EXTRA_BUCKETS.filter(b => bucketCounts[b] > 0),
+    ];
+    const bucketOptions: { value: ReqBucket; label: string }[] = visibleBuckets.map(bucket => ({
         value: bucket,
         label: `${BUCKET_LABELS[bucket]} (${bucket === 'all' ? allReqs.length : bucketCounts[bucket]})`,
     }));
