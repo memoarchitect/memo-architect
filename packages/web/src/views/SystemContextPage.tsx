@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { DiagramKind, isContextViewpoint, operationalConforms } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { SystemSelect } from '../components/ui/SystemSelect';
@@ -120,30 +120,15 @@ export function SystemContextPage() {
                         External actors, neighboring systems, and care settings around a system.
                     </p>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flexShrink: 0 }}>
                     {systemChoices.length > 0 && (
                         <SystemSelect
                             label="System"
                             choices={systemChoices}
                             value={selectedSystemId}
                             onChange={selectSystem}
-                            style={{ maxWidth: 320 }}
+                            style={{ maxWidth: 280 }}
                         />
-                    )}
-                    {diagramHref && contextDiagram && (
-                        <Link className="op-link" to={diagramHref} style={{ textDecoration: 'none' }}>
-                            Open “{contextDiagram.name}”
-                        </Link>
-                    )}
-                    {!contextDiagram && canWrite && system && (
-                        <button
-                            type="button"
-                            className="el-primary"
-                            disabled={creating}
-                            onClick={() => void handleCreateDiagram()}
-                        >
-                            {creating ? 'Creating…' : '+ Save context diagram'}
-                        </button>
                     )}
                 </div>
             </header>

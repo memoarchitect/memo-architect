@@ -6,6 +6,7 @@ import { SearchField } from '../components/ui/Controls';
 import { Rail } from '../components/ui/Rail';
 import { Shelf } from '../components/ui/Shelf';
 import { toneOf } from '../components/ui/Cards';
+import { Table, TableLink, ViewSwitch } from '../components/TileViews';
 import { confirmDialog } from '../components/AppDialogs';
 import type { DiagramEmbed } from '../diagram/diagram-embed-context';
 import { createNamedPart } from '../lib/named-part';
@@ -27,7 +28,7 @@ import './context-page.css';
 type Element = MemoModelDTO['elements'][string];
 type Relationship = MemoModelDTO['relationships'][number];
 type Category = 'actor' | 'system' | 'setting' | 'environment';
-type View = 'rows' | 'diagram' | 'table';
+type View = 'tiles' | 'diagram' | 'table';
 
 const PER_ROW = 4.25;
 const SEARCHED_FROM = 13;
@@ -55,7 +56,7 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
     onCreateDiagram?: () => void; onClinical?: () => void; onSystemUseCases?: () => void;
     onUseCase?: (id: string) => void; onSystem?: (root: string) => void;
 }) {
-    const [view, setView] = useState<View>('rows');
+    const [view, setView] = useState<View>('tiles');
     const [selectedId, setSelectedId] = useState<string>();
     const [picker, setPicker] = useState<Category>();
     const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
@@ -207,15 +208,15 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
                 {pickerFor(category, add)}
             </Shelf>;
         })}
-        {useCases.length > 0 && useCases.some(item => matching(item.useCase)) && <Shelf title="What it is used for" note={many(useCases.length, 'use case')} {...shelf('cases')}>
-            <Rail label="What it is used for" per={PER_ROW}>{useCases.filter(item => matching(item.useCase)).map((summary, index) => <button key={summary.useCase.id} type="button" className="el-system op-card"
+        {useCases.length > 0 && useCases.some(item => matching(item.useCase)) && <Shelf title="Use cases" note={many(useCases.length, 'use case')} {...shelf('cases')}>
+            <Rail label="Use cases" per={PER_ROW}>{useCases.filter(item => matching(item.useCase)).map((summary, index) => <button key={summary.useCase.id} type="button" className="el-system op-card"
                 disabled={!onUseCase} onClick={() => onUseCase?.(summary.useCase.id)}>
                 <span className={`el-cover ui-tone-${toneOf(3)}`}><UseCaseArtwork variant={index} mirrored={index % 2 === 1} people={Math.min(summary.people.length, 2)} /></span>
                 <strong>{summary.useCase.name}</strong><small>{useCaseCaption(summary)}</small>
             </button>)}</Rail>
         </Shelf>}
-        {!words && (childSystems.length > 0 || zooms.length > 0) && <Shelf title="Inside it" {...shelf('inside')}>
-            <Rail label="Inside it" per={PER_ROW}>
+        {!words && (childSystems.length > 0 || zooms.length > 0) && <Shelf title="Subsystems & parts" {...shelf('inside')}>
+            <Rail label="Subsystems & parts" per={PER_ROW}>
                 {childSystems.map((child, index) => <button key={child.root} type="button" className="el-system op-card" disabled={!onSystem} onClick={() => onSystem?.(child.root)}>
                     <span className={`el-cover ui-tone-${toneOf(index)}`}><SystemPicture model={model} id={child.root} index={index} /></span>
                     <strong>{child.name}</strong><small>System</small></button>)}
@@ -226,15 +227,21 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
         </Shelf>}
         {words && !count && <p className="op-note">Nothing by that name.</p>}
     </>;
-    const table = <div className="fm-table"><table>
-        <thead><tr><th>Name</th><th>Kind</th><th>What is said about it</th><th /></tr></thead>
-        <tbody>{ROWS.flatMap(({ category, title }) => linksOf[category].filter(edge => matching(model.elements[edge.sourceId])).map(edge => {
-            const element = model.elements[edge.sourceId];
-            return <tr key={edge.id}><td><button type="button" className="op-link" onClick={() => setSelectedId(element.id)}>{nameOf(element)}</button></td><td>{title}</td>
-                <td>{edge.attributes?.interactionLabel || detailOf(category, element) || <span className="op-quiet">Nothing yet</span>}</td>
-                <td>{canWrite && <button type="button" className="op-link" disabled={busy} aria-label={`Remove ${nameOf(element)}`} onClick={() => void remove(edge, nameOf(element))}>Remove</button>}</td></tr>;
-        }))}</tbody>
-    </table>{!linked.size && <p className="op-note">Nothing is linked to {system.name} yet.</p>}</div>;
+    const tableRows = ROWS.flatMap(({ category, title }) => linksOf[category].filter(edge => matching(model.elements[edge.sourceId])).map(edge => {
+        const element = model.elements[edge.sourceId];
+        return {
+            id: edge.id,
+            cells: [
+                <TableLink key="n" onOpen={() => setSelectedId(element.id)}>{nameOf(element)}</TableLink>,
+                title,
+                edge.attributes?.interactionLabel || detailOf(category, element) || '—',
+                ...(canWrite ? [<button key="rm" type="button" className="op-link" disabled={busy} aria-label={`Remove ${nameOf(element)}`} onClick={() => void remove(edge, nameOf(element))}>Remove</button>] : []),
+            ],
+        };
+    }));
+    const table = tableRows.length > 0
+        ? <Table columns={['Name', 'Kind', 'Description', ...(canWrite ? [''] : [])]} rows={tableRows} />
+        : <p className="op-note">Nothing is linked to {system.name} yet.</p>;
 
     const selected = selectedId && selectedId !== system.id ? model.elements[selectedId] : undefined;
     const selectedLinks = selected ? [...interactions, ...settings].filter(edge => edge.sourceId === selected.id) : [];
@@ -263,8 +270,12 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
         </header>
         <div className="op-tools">
             {count >= SEARCHED_FROM && view !== 'diagram' && <SearchField value={query} onChange={setQuery} placeholder="Find a person, system, place or use case" />}
-            <span role="group" aria-label="Show the context as">{([['rows', 'Pictures'], ['diagram', 'Diagram'], ['table', 'Table']] as const).map(([id, label]) =>
-                <button key={id} type="button" className="op-pill" aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}</span>
+            <ViewSwitch
+                views={['tiles', 'table', 'diagram'] as const}
+                labels={{ tiles: 'Tiles', table: 'Table', diagram: 'Diagram' }}
+                value={view}
+                onChange={setView}
+            />
             {targets.length > 1 && <select className="op-select" aria-label="Where this system is used in the model" value={boundary} onChange={event => setPlaceId(event.target.value)}>
                 <option value="">Choose which use of it to add to…</option>{targets.map(item => <option key={item.id} value={item.id}>{nameOf(item)} in {model.elements[item.owner ?? '']?.name ?? item.package}</option>)}</select>}
             {diagramHref && <Link className="op-link" to={diagramHref}>{diagramSubject ? `Open the diagram of ${diagramSubject}` : diagram ? `Open “${diagram.name}”` : 'Open the saved diagram'}</Link>}
@@ -277,7 +288,7 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
                 return { success: true };
             }, `${system.name} is ready to link to.`)}>Add one</button>}</p>}
         <div className={panel ? 'fm-with-panel' : undefined}>
-            <div style={{ minWidth: 0 }}>{view === 'rows' ? rows : view === 'table' ? table : contextCanvas()}
+            <div style={{ minWidth: 0 }}>{view === 'tiles' ? rows : view === 'table' ? table : contextCanvas()}
             {(onSystemUseCases || onClinical) && <p className="cx-next">
                 {onSystemUseCases && <button type="button" className="el-primary" onClick={onSystemUseCases}>Next: what people do with it</button>}
                 {onClinical && <button type="button" className="op-link" onClick={onClinical}>See the clinical work</button>}

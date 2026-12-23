@@ -88,9 +88,11 @@ describe('guided operational work', () => {
         root = createRoot(container);
         try {
             act(() => root.render(<GuidedContextSetup model={data} system={data.elements.host} canWrite />));
-            await click('Diagram');
+            act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Diagram"]')!.click());
+            await settle();
             expect(container.querySelector('[data-testid="scoped-context-links"]')?.textContent).toBe('context-team');
-            await click('Pictures');
+            act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Tiles"]')!.click());
+            await settle();
             act(() => [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Add a system it works with'))!.click());
             await settle();
             act(() => [...container.querySelectorAll<HTMLButtonElement>('.fm-menu button')].find(button => button.textContent === data.elements.other.name)!.click());
@@ -98,7 +100,8 @@ describe('guided operational work', () => {
             expect(createRelationship).toHaveBeenCalledWith({
                 type: 'interactsInContext', contextSide: 'externalSystem', direction: 'incoming', sourceId: 'other', targetId: 'hostUsage',
             });
-            await click('Table');
+            act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Table"]')!.click());
+            await settle();
             await click('Remove');
             expect(deleteRelationship).toHaveBeenCalledWith('context-team');
         } finally {
