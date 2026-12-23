@@ -1,5 +1,6 @@
 import { RECOMMENDED_COMPILER } from '@memoarchitect/tools';
 import { realpathSync } from 'node:fs';
+import { availableParallelism, totalmem } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { searchForWorkspaceRoot } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -26,6 +27,9 @@ export default defineConfig({
         },
     },
     test: {
+        // Each worker is given 2 GB: more workers than memory holds make tests time out.
+        // `--maxWorkers` or VITEST_MAX_WORKERS chooses another number.
+        maxWorkers: Math.max(1, Math.min(availableParallelism() - 1, Math.floor(totalmem() / 2 ** 30 / 2))),
         exclude: ['dist/**', 'node_modules/**'],
         env: {
             MEMO_TOOLCHAIN_COMPILER: process.env.MEMO_TEST_COMPILER ?? process.env.MEMO_TOOLCHAIN_COMPILER ?? RECOMMENDED_COMPILER,
