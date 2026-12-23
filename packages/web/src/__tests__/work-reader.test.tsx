@@ -119,7 +119,7 @@ describe('the list of a level', () => {
         { id: 'i1', type: 'includesStep', sourceId: 'all', targetId: 'test' }, { id: 'r1', type: 'realizesUseCase', sourceId: 'flow', targetId: 'mend' }] } as unknown as MemoModelDTO;
 
     it('groups by what a use case is a kind of, as rows of tiles or tables that fold', () => {
-        open('/clinical', grouped);
+        open('/clinical?view=tiles', grouped);
         expect([...container.querySelectorAll('.ui-shelf-title')].map(item => item.textContent)).toEqual(['Treat soft tissue']);
         expect(tiles()).toEqual(['Repair']);
         press('.ui-segment[aria-label=Table]', '');
@@ -129,7 +129,7 @@ describe('the list of a level', () => {
     });
 
     it('draws the use cases as a tree whose boxes open their pages, apart from what can be included', () => {
-        open('/clinical?view=diagram', grouped);
+        open('/clinical', grouped);
         expect([...container.querySelectorAll('.dt-root, .dt-card')].map(item => item.textContent)).toEqual(['Treat', 'Treat soft tissue', 'Repair']);
         expect(container.querySelector('.wr-optional')!.textContent).toBe('includesStepTest');
         press('.dt-card', 'Repair');

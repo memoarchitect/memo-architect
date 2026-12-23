@@ -374,7 +374,7 @@ function LevelHome({ model, catalog, go, picture }: ViewProps) {
     const kind = subjects.subjects[0] && kindLabel(model, subjects.subjects[0].kind);
     const trees = catalog.roots.filter(item => catalog.members(item.id).length);
     const views = ['tiles', 'table', 'explorer', ...(trees.length ? ['diagram' as const] : [])] as const;
-    const [last, keep] = useTileView(level, views);
+    const [last, keep] = useTileView<typeof views[number]>(level, views, trees.length ? 'diagram' : 'tiles');
     const mode = views.find(item => item === params.get('view')) ?? last;
     const setMode = (value: typeof mode) => { keep(value); setParams({ view: value }); };
     const under = underOf(catalog, go);
