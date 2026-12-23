@@ -30,7 +30,7 @@ const LEVELS: Record<WorkLevel, { title: string; about: string; empty: string; e
         title: LEVEL_NAMES.clinical,
         about: 'What the care team treats and how, whatever system they use.',
         empty: 'This model has no clinical procedures yet.',
-        edit: 'Clinical Use Case Explorer',
+        edit: 'Clinical Procedures Explorer',
     },
     operational: {
         title: LEVEL_NAMES.operational,

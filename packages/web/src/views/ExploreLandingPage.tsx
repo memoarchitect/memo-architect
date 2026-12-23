@@ -180,7 +180,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                     </ExploreSection>
                 )}
                 {!hasClinical && (
-                    <ExploreSection title={LEVEL_NAMES.clinical} subtitle="No clinical procedures yet" actionLabel="Start clinical" onAction={() => openClinical()}>
+                    <ExploreSection title={LEVEL_NAMES.clinical} subtitle="No clinical procedures yet" actionLabel={`Start ${LEVEL_NAMES.clinical}`} onAction={() => openClinical()}>
                         {null}
                     </ExploreSection>
                 )}
