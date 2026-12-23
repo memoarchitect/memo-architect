@@ -182,7 +182,7 @@ export function workCatalog(model: MemoModelDTO, level: 'clinical' | 'operationa
     const loose = unique(single.flatMap(item => [item, ...children(item.id)])).filter(item => !placed.has(item.id));
     if (loose.length) groups.push({ cases: loose });
 
-    return { level, groups, useCases, workflows, unlinked, roots, families, shared, subjects, children, kindsOf, generalOf, includes, realizedBy, capabilitiesFor, uses, realization, realizes, scenarios, path, composedFrom, composes, workflowOf };
+    return { level, groups, useCases, workflows, unlinked, roots, families, shared, subjects, children, members, kindsOf, generalOf, includes, realizedBy, capabilitiesFor, uses, realization, realizes, scenarios, path, composedFrom, composes, workflowOf };
 }
 export type WorkCatalog = ReturnType<typeof workCatalog>;
 

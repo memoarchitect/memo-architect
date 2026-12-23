@@ -20,16 +20,13 @@ export function PageSection({ title, count, actions, children }: { title: string
     );
 }
 
-export interface PageStat { label: string; value: ReactNode; note?: string; onOpen?: () => void }
+export interface PageStat { label: string; value: ReactNode; onOpen?: () => void }
 
+/** One line of numbers, each opening the list it counts. What is not recorded is said in words, not as an empty number. */
 export function PageStats({ stats }: { stats: readonly PageStat[] }) {
     return (
-        <div className="se-kpi-row">{stats.map(({ label, value, note, onOpen }) => {
-            const body = <>
-                <div className="se-kpi-num">{value}</div>
-                <div className="se-kpi-label">{label}</div>
-                {note && <div className="se-kpi-note">{note}</div>}
-            </>;
+        <div className="se-kpi-row">{stats.map(({ label, value, onOpen }) => {
+            const body = <><strong>{value}</strong><span>{label}</span></>;
             return onOpen ? <button type="button" key={label} className="se-kpi" onClick={onOpen}>{body}</button> : <div key={label} className="se-kpi">{body}</div>;
         })}</div>
     );
@@ -41,11 +38,14 @@ export interface RelationRow { id: string; relLabel: string; direction: 'outgoin
 export interface RelationGroup { type: string; label: string; rows: RelationRow[] }
 
 /** The filters over the tables and one table for each group. `children` stands between them, such as a form that adds one. */
-export function RelationTables({ title, groups, onOpen, actions, empty, children }: {
+export function RelationTables({ title, shown = 'all', groups, onOpen, actions, empty, children }: {
     /** Left out when the page is headed Relations already. */
-    title?: string; groups: readonly RelationGroup[]; onOpen: (peerId: string) => void; actions?: ReactNode; empty: string; children?: ReactNode;
+    title?: string;
+    /** The group shown first, by its type. */
+    shown?: string;
+    groups: readonly RelationGroup[]; onOpen: (peerId: string) => void; actions?: ReactNode; empty: string; children?: ReactNode;
 }) {
-    const [type, setType] = useState('all');
+    const [type, setType] = useState(groups.some(group => group.type === shown) ? shown : 'all');
     const [search, setSearch] = useState('');
     const q = search.trim().toLowerCase();
     const total = groups.reduce((sum, group) => sum + group.rows.length, 0);

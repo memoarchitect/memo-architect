@@ -62,9 +62,8 @@ describe('the pages of a workflow', () => {
 
     it('says what is not recorded on the procedure', () => {
         open('/clinical?subject=treatment');
-        expect(numbers()).toContain('—PeopleNot recorded');
-        expect(numbers()).toContain('1StepsIn “Planned repair”');
-        expect(numbers()).toContain('—Average timeNot recorded on any step');
+        expect(numbers()).toEqual(['1Step', '2Scenarios']);
+        expect(container.querySelector('.wr-missing')?.textContent).toBe('Not recorded yet: people, operational workflow, instruments, time and difficulty.');
     });
 
     it('turns from page to page, the scenarios after the page that lists them', () => {
@@ -125,6 +124,12 @@ describe('the list of a level', () => {
         expect(container.querySelector('.wr-table tbody tr')!.textContent).toBe('RepairMend2');
         press('.ui-shelf-fold', 'Treat soft tissue');
         expect(container.querySelector('.ui-shelf-body')!.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('draws the use cases as a tree whose names link to their pages and to what carries them out', () => {
+        open('/clinical?view=diagram', grouped);
+        const links = [...container.querySelectorAll('.fm-box a')].map(item => [item.textContent, decodeURIComponent(item.getAttribute('href')!.split('?')[1])]);
+        expect(links).toEqual([['Treat', 'group=all'], ['Test', 'group=test'], ['Treat soft tissue', 'group=soft'], ['Mend', 'group=mend'], ['Repair', 'subject=treatment']]);
     });
 
     it('says what a use case is a kind of and what it can include', () => {
