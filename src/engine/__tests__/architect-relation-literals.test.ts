@@ -23,11 +23,7 @@ import { compiledExample, compilerConfigured, examplesPresent } from '@memoarchi
 const web = resolve(__dirname, '../../../packages/web/src');
 
 /** Undeclared literals Architect still names: `<file relative to web/src>: name`. An entry is a gap. */
-const KNOWN_UNDECLARED: Record<string, string[]> = {
-    // An untyped SysML `connection` usage is built with the construct as its type (tools'
-    // relationship-subjects.ts and data-flow.ts read it so); no ontology relationship declares it.
-    'lib/item-carriers.ts': ['connection'],
-};
+const KNOWN_UNDECLARED: Record<string, string[]> = {};
 
 function sources(dir: string, out: string[] = []): string[] {
     for (const name of readdirSync(dir)) {
