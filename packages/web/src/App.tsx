@@ -979,6 +979,7 @@ function UrlNavigationSync() {
             const written = new URLSearchParams(url.split('?')[1] ?? '');
             const owned = new Set(['element', 'definition', 'viewpoint', 'diagram', 'scope']);
             if (activeView.type === 'pathway') for (const name of ['view', 'work', 'artifact', 'createCase', 'page']) owned.add(name);
+            if (activeView.type === 'interfaces') for (const name of ['a', 'b', 'ports', 'doc']) owned.add(name);
             for (const [name, value] of new URLSearchParams(location.search)) {
                 if (!owned.has(name) && !written.has(name)) written.set(name, value);
             }
