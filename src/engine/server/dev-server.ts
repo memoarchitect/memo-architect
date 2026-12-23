@@ -6,6 +6,7 @@ import { writeOperationalWork } from './operational-writer.js';
 import { writeFunctionalFlow } from './functional-flow-writer.js';
 import { createFunction } from './function-writer.js';
 import { createRealizingPart } from './realization-writer.js';
+import { writeTriage } from './triage-writer.js';
 // ─── Dev Server ──────────────────────────────────────────────────────────────
 //
 // HTTP server with:
@@ -1891,9 +1892,11 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             // the selected lowering provider so the identity the client
             // edits next is the one this write produced. The file
             // watcher still publishes the model.
-            if (msg.type === 'element:create' && (msg.payload?.functionContext || msg.payload?.operationalContext || msg.payload?.realizationContext)) {
+            if (msg.type === 'element:create' && (msg.payload?.functionContext || msg.payload?.operationalContext || msg.payload?.realizationContext || msg.payload?.triageContext)) {
                 const writer = ['flow', 'update-flow'].includes(msg.payload.functionContext?.operation ?? '') ? writeFunctionalFlow : createFunction;
-                const result = msg.payload.realizationContext
+                const result = msg.payload.triageContext
+                    ? await writeTriage(projectRoot, currentModel()!, msg.payload.triageContext, (await authoringContext()).outlines, precondition.sourceFile)
+                    : msg.payload.realizationContext
                     ? await createRealizingPart(projectRoot, currentModel()!, msg.payload.realizationContext, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile, options.kindDefinition)
                     : msg.payload.operationalContext
                     ? await writeOperationalWork(projectRoot, currentModel()!, msg.payload.operationalContext, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile, options.kindDefinition)

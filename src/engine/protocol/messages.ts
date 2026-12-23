@@ -551,6 +551,29 @@ export interface RealizationWriteContext {
     kind: string;
 }
 
+/** A vulnerability as it is typed in or read from an imported file. */
+export interface VulnerabilityInput {
+    title: string;
+    cve?: string;
+    cwes: string[];
+    score?: number;
+    vector?: string;
+    description?: string;
+    /** The software, software versions and bill of materials entries it is in. */
+    affectedIds: string[];
+}
+
+/** Vulnerabilities to add, or one decision about one. `homeId` is the element it is written beside. */
+export type TriageWriteContext = { homeId: string } & (
+    | { operation: 'add'; vulnerabilities: VulnerabilityInput[] }
+    | {
+        operation: 'assess'; vulnerabilityId: string; softwareId?: string; systemId?: string;
+        status: string; reason?: string; statement?: string; fixedIn?: string; assessor?: string; date?: string;
+        /** The decision this one replaces. */
+        earlierId?: string;
+    }
+);
+
 /** Client requests a new element creation in SysML */
 export interface ElementCreateMessage {
     type: 'element:create';
@@ -564,6 +587,7 @@ export interface ElementCreateMessage {
         functionContext?: FunctionalWriteContext;
         operationalContext?: OperationalWriteContext;
         realizationContext?: RealizationWriteContext;
+        triageContext?: TriageWriteContext;
         attributes?: Record<string, string>;
         precondition: ModelMutationPrecondition;
         /** Answer with what the write would be (`WritePreview`) and write nothing. */
