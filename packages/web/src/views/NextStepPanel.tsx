@@ -54,7 +54,7 @@ function Progress({ index, open }: { index: number; open: number }) {
     return <div data-testid="next-step-progress" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: FONT.xs, color: COLOR.muted, marginBottom: 8 }}>
         <span aria-hidden style={{ display: 'flex', gap: 4 }}>{NEXT_STEP_LAYERS.map((entry, at) =>
             <span key={entry.key} title={entry.label} style={{ width: 8, height: 8, borderRadius: 4, background: at < index ? INK : 'transparent', border: `1.5px solid ${at <= index ? INK : COLOR.border}` }} />)}</span>
-        <span>{layer ? <><span style={{ color: COLOR.primary, fontWeight: 600 }}>{layer.label}</span> · step {index + 1} of {NEXT_STEP_LAYERS.length} · {open} {open === 1 ? 'question' : 'questions'} left</> : 'Every layer built'}</span>
+        <span>{layer ? <><span style={{ color: COLOR.primary, fontWeight: 600 }}>{layer.label}</span> · layer {index + 1} of {NEXT_STEP_LAYERS.length} · {open} {open === 1 ? 'question' : 'questions'} left in this layer</> : 'Every layer built'}</span>
     </div>;
 }
 
@@ -191,7 +191,7 @@ export function NextStepPanel() {
         </div>
         : current.answer === 'create' && action.operation === 'create-kind' ? <div data-testid="next-step-create">
             {canWrite && <NewElementForm key={current.id} model={model} kinds={action.kinds} inside={workspace} initiallyOpen
-                addLabel="Add" onCreated={id => { setFocusId(id); setNotice('Saved.'); }} />}
+                addLabel="Add" stepwise onCreated={id => { setFocusId(id); setNotice('Saved.'); }} />}
             <button type="button" data-testid="next-step-skip" style={{ ...quiet, paddingLeft: 0 }} onClick={skip}>Skip</button>
         </div>
         : current.answer === 'do' ? <div style={row}>

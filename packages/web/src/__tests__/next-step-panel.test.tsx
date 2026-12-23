@@ -79,7 +79,7 @@ describe('the Next step panel', () => {
     it('starts an empty system with its users, and shows only that question and where the build stands', () => {
         useModelStore.setState({ model: model([], [], false) });
         render();
-        expect(host.querySelector('[data-testid="next-step-progress"]')?.textContent).toBe('Context · step 1 of 8 · 3 questions left');
+        expect(host.querySelector('[data-testid="next-step-progress"]')?.textContent).toBe('Context · layer 1 of 8 · 3 questions left in this layer');
         expect(question()).toBe('Who uses Pump? Name the first user group.');
         expect(host.querySelector('[data-testid="new-element-form"]')?.textContent).toBe('User');
         // One question at a time: no list of what comes next, no second panel.
@@ -90,7 +90,7 @@ describe('the Next step panel', () => {
     it('asks who takes part in an operational use case and writes the actor it is given', async () => {
         useModelStore.setState({ model: model([bolus], [servesPain]) });
         render();
-        expect(host.querySelector('[data-testid="next-step-progress"]')?.textContent).toContain('Operational flows · step 3 of 8');
+        expect(host.querySelector('[data-testid="next-step-progress"]')?.textContent).toContain('Operational flows · layer 3 of 8');
         expect(question()).toBe('Who takes part in “Deliver bolus”? Pick a user or an external system.');
         select(host.querySelector('[data-testid="next-step-choice"]')!, 'nurse');
         await click(host.querySelector('[data-testid="next-step-save"]'));

@@ -93,4 +93,30 @@ describe('the New element form', () => {
         expect(sendElementCreate.mock.calls[0][0]).toMatchObject({ construct: 'requirement def', kind: 'Need' });
         expect(container.textContent).toContain('Not accepted');
     });
+
+    it('asks one thing at a time when stepwise: the name, each required attribute by its title, then the review', async () => {
+        sendElementCreate.mockResolvedValue({ success: true, preview: { accepted: true, files: [{ file: 'model/p.sysml', diff: '+    part collisionRisk : Risk {' }] } });
+        act(() => root.render(<NewElementForm model={model} kinds={['Risk']} inside="p::Pump" initiallyOpen stepwise addLabel="Add" onCreated={() => {}} />));
+        const count = () => container.querySelector('[data-testid="new-element-step-count"]')!.textContent;
+        const button = (text: string) => [...container.querySelectorAll('button')].find(item => item.textContent === text)!;
+        expect(count()).toBe('1 of 3');
+        // The SysML name and owner are folded under the declaration; no attribute is asked yet.
+        expect(container.querySelector('details')!.hasAttribute('open')).toBe(false);
+        expect(container.textContent).not.toContain('Severity estimate');
+        expect(button('Next').disabled).toBe(true);
+        type(inputOf('Name'), 'Collision risk');
+        expect(container.querySelector('summary')!.textContent).toContain('collisionRisk');
+        act(() => button('Next').click());
+        expect(count()).toBe('2 of 3');
+        expect(container.textContent).toContain('Severity estimate');
+        expect(container.textContent).not.toContain('severityEstimate');
+        act(() => button('Next').click());
+        expect(count()).toBe('3 of 3');
+        expect(container.textContent).toContain('Review');
+        expect(container.textContent).toContain('Not stated');
+        await act(async () => { vi.advanceTimersByTime(600); await Promise.resolve(); });
+        expect(button('Create').disabled).toBe(false);
+        act(() => button('Back').click());
+        expect(count()).toBe('2 of 3');
+    });
 });

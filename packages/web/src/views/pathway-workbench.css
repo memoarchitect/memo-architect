@@ -85,11 +85,12 @@
     color: var(--pathway-action);
 }
 
+/* The fallback is for a form shown outside the workbench, such as the Next step panel. */
 .pathway-button--primary {
-    background: var(--pathway-action);
+    background: var(--pathway-action, #126451);
     color: #fff;
     font-weight: 600;
-    border-color: var(--pathway-action);
+    border-color: var(--pathway-action, #126451);
 }
 
 .pathway-button:disabled {
@@ -1754,3 +1755,17 @@ button.fx-box { cursor: pointer; }
 .layer-read-panel .layer-read-precise-form input, .layer-read-panel .layer-read-precise-form select { width: 100%; box-sizing: border-box; padding: 6px 8px; font-weight: 400; }
 .layer-read-panel .layer-read-precise-form .layer-read-rationale { white-space: normal; }
 .layer-read-panel .layer-read-precise-form { flex-wrap: nowrap; }
+
+/* The New element form, one thing at a time (`stepwise`): a count and bar, one question, the declaration folded. */
+.new-element-steps { gap: 14px; padding: 16px 18px; border-radius: 8px; }
+.new-element-steps-count { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: #0f766e; }
+.new-element-steps-bar { flex: 1; max-width: 220px; height: 4px; border-radius: 2px; background: #dae8e4; overflow: hidden; }
+.new-element-steps-bar > span { display: block; height: 100%; background: #0f766e; }
+.new-element-steps-question { font-size: 15px; font-weight: 650; color: #0b1e2d; }
+.new-element-steps-question small { font-size: 12.5px; font-weight: 400; color: #5c7188; }
+.new-element-steps-details { font-size: 12.5px; color: #5c7188; }
+.new-element-steps-details summary { cursor: pointer; }
+.new-element-steps-details[open] { display: grid; gap: 8px; }
+.new-element-steps-review { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 13px; }
+.new-element-steps-review dt { color: #5c7188; }
+.new-element-steps-review dd { margin: 0; }
