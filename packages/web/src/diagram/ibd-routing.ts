@@ -59,6 +59,26 @@ export function mergeRenderedLayout(previous: DiagramLayout, rendered: DiagramLa
         canvas: { ...previous.canvas, ...rendered.canvas } };
 }
 
+/**
+ * What the view saved, with only what it has not saved yet added from the drawing. This is what opening a diagram may
+ * write: a box, port or route the view already places stays exactly as written, also when it is drawn differently for
+ * now, such as a part whose enclosing frame is not shown.
+ */
+export function addUnsavedGeometry(previous: DiagramLayout, rendered: DiagramLayout): DiagramLayout {
+    const nodes = { ...previous.nodes };
+    for (const [id, drawn] of Object.entries(rendered.nodes)) {
+        const saved = nodes[id];
+        nodes[id] = saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)
+            ? { ...saved, ...(drawn.ports ? { ports: { ...drawn.ports, ...saved.ports } } : {}) }
+            : drawn;
+    }
+    const edges = { ...previous.edges };
+    for (const [id, drawn] of Object.entries(rendered.edges)) {
+        if (!edges[id]?.points?.length) edges[id] = drawn;
+    }
+    return { ...previous, nodes, edges, canvas: { ...rendered.canvas, ...previous.canvas } };
+}
+
 
 export type RouteSide = 'left' | 'right' | 'top' | 'bottom';
 /** Derived drawing geometry; never persisted as authored breakpoints. */

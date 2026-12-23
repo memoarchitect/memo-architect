@@ -14,7 +14,7 @@ import { shortenAutomaticPortRoutes, improvesPlacement } from '../diagram/ibd-po
 import { elbowRoute, attachedRoute, cubicRoutePath, arcRoutePath, polylinePath } from '../diagram/ibd-routing';
 import { captureMovementGeometry, movementGeometryChanges, restoreMovementGeometry, type MovementGeometry } from '../diagram/movement-history';
 import { restoreIbdGeometry, type IbdResizeHandler } from '../diagram/ibd-resize-integration';
-import { IBD_ROUTING_TYPES, ibdRouting, withIbdRouting, mergeRenderedLayout, reconnectRoute, type RoutingLayout, type IbdRoutingType, type IbdRoutingMode } from '../diagram/ibd-routing';
+import { IBD_ROUTING_TYPES, ibdRouting, withIbdRouting, addUnsavedGeometry, mergeRenderedLayout, reconnectRoute, type RoutingLayout, type IbdRoutingType, type IbdRoutingMode } from '../diagram/ibd-routing';
 import { IbdRoutingControls } from '../diagram/toolbars/IbdRoutingControls';
 // ─── DiagramCanvas ────────────────────────────────────────────────────────────
 //
@@ -1211,6 +1211,8 @@ function DiagramCanvasInner() {
     }, []);
     useEffect(() => () => { cancelLayoutAnimationRef.current?.(); }, []);
     const [layoutEditVersion, setLayoutEditVersion] = useState(0);
+    /** Raised when a drawing shows geometry its view has not saved, which nobody edited. */
+    const [unsavedDrawing, setUnsavedDrawing] = useState(0);
     const [layoutError, setLayoutError] = useState<string | null>(null);
     const [layoutVersion, setLayoutVersion] = useState(0);
     // The minimap is bottom-left and the zoom controls bottom-right, which is
@@ -1662,7 +1664,7 @@ function DiagramCanvasInner() {
     // Save Layout workflow and rapid pointer moves do not flood the backend.
     useEffect(() => {
         if (routeCancelledRenderRef.current) { routeCancelledRenderRef.current = false; return; }
-        if (layoutAnimatingRef.current || portGestureRef.current || routeGestureRef.current || ibdResizeStartRef.current || !selectedDiagramId || isLayouting || nodes.length === 0 || layoutEditVersion === 0) return;
+        if (layoutAnimatingRef.current || portGestureRef.current || routeGestureRef.current || ibdResizeStartRef.current || !selectedDiagramId || isLayouting || nodes.length === 0 || (layoutEditVersion === 0 && unsavedDrawing === 0)) return;
         const commit = () => {
             pendingLayoutSaveRef.current = null;
             // Write the diagram as it is when the save runs, not as it was when the save was queued: a
@@ -1671,7 +1673,12 @@ function DiagramCanvasInner() {
             const nodes = nodesRef.current, edges = edgesRef.current;
             const previous = useModelStore.getState().diagramLayouts[selectedDiagramId] ?? { nodes: {}, edges: {} };
             const viewport = getViewport();
-            const layout = withContextChildCoordinates(mergeRenderedLayout(previous, {
+            // Nobody edited the drawing: only what the view has not placed is added. A layout from before the
+            // coordinate marker is rewritten whole, because its numbers change meaning with the marker.
+            const placesBoxes = Object.keys(previous.nodes).length > 0;
+            const merge = layoutEditVersion === 0 && (!placesBoxes || hasContextChildCoordinates(previous))
+                ? addUnsavedGeometry : mergeRenderedLayout;
+            const layout = withContextChildCoordinates(merge(previous, {
                 nodes: Object.fromEntries(nodes.filter(node => node.type !== 'annotationNode').map(node => [node.id, {
                     ...(previous.nodes[node.id] ?? {}),
                     x: node.position.x,
@@ -1722,6 +1729,7 @@ function DiagramCanvasInner() {
             mergeDiagramLayouts({ [selectedDiagramId]: layout });
             sendDiagramLayoutUpdate(selectedDiagramId, layout);
             setLayoutEditVersion(0);
+            setUnsavedDrawing(0);
         };
         // The edit lives in memory and is written lazily: every write reaches
         // the view's SysML file, and the rebuild that follows it is what made
@@ -1733,7 +1741,7 @@ function DiagramCanvasInner() {
             commit();
         }, LAYOUT_SAVE_DELAY_MS);
         return () => window.clearTimeout(timer);
-    }, [selectedDiagramId, autoLayoutEnabled, isLayouting, layoutEditVersion, nodes, edges, getViewport, mergeDiagramLayouts]);
+    }, [selectedDiagramId, autoLayoutEnabled, isLayouting, layoutEditVersion, unsavedDrawing, nodes, edges, getViewport, mergeDiagramLayouts]);
 
     useEffect(() => {
         const flush = () => pendingLayoutSaveRef.current?.();
@@ -1962,6 +1970,7 @@ function DiagramCanvasInner() {
     // Fresh per-diagram state: honor the view's declared layoutHint
     useEffect(() => {
         setLayoutEditVersion(0);
+        setUnsavedDrawing(0);
         // A `layoutHint: tree` on a selection that composes nothing draws a row
         // of orphan boxes; ask the tree itself whether there is one.
         const hint = selectedDiagram?.properties?.layoutHint;
@@ -3410,9 +3419,9 @@ function DiagramCanvasInner() {
             setIsLayouting(false);
             const saveIfUnsaved = () => {
                 // A view keeps the geometry it is drawn with. What this drawing shows that the view has not saved is
-                // written by the same lazy save as an edit, so the next opening draws it and computes nothing.
+                // added by the same lazy save as an edit, so the next opening draws it and computes nothing.
                 if (!readOnly && geometryOwner && drawsUnsavedGeometry(toNodes, toEdges, savedLayout)) {
-                    setLayoutEditVersion(version => version + 1);
+                    setUnsavedDrawing(version => version + 1);
                 }
             };
             // Orthogonal IBD connectors cannot interpolate around obstacles mid-tween,

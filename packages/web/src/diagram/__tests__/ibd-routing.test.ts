@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ibdRouting, reconnectRoute, orthogonalizeRoute, attachedRoute } from '../ibd-routing';
+import type { DiagramLayout } from '@engine/browser';
+import { addUnsavedGeometry, ibdRouting, reconnectRoute, orthogonalizeRoute, attachedRoute } from '../ibd-routing';
 
 describe('IBD routing compatibility and endpoint movement', () => {
     it('opens existing diagrams with saved bends in manual mode', () => {
@@ -41,4 +42,34 @@ it('draws short planned automatic terminal runs without extending and reversing 
  expect(attachedRoute(points,'orthogonal','right','left',false)).toEqual(points);
  const authored=attachedRoute(points,'orthogonal','right','left',true);
  expect(authored[1]).toEqual({x:112,y:100});expect(authored).toContainEqual(points[1]);
+});
+
+it('adds only what the view has not saved, and keeps every saved box, port and route', () => {
+    const points = [{ x: 0, y: 0 }, { x: 40, y: 0 }];
+    const saved = {
+        nodes: {
+            pump: { x: 0, y: 0, width: 400, height: 300 },
+            motor: { x: 20, y: 40, parent: 'pump', ports: { drive: { x: 90, y: 30, side: 'right' } } },
+        },
+        edges: { wire: { points, manualRoute: false } },
+        canvas: { autoLayout: false },
+    } as unknown as DiagramLayout;
+    // The enclosing pump is not drawn, so its motor is drawn on the board.
+    const drawn = {
+        nodes: {
+            motor: { x: 25, y: 45, parent: null, ports: { drive: { x: 90, y: 60, side: 'right' }, sense: { x: 0, y: 20, side: 'left' } } },
+            valve: { x: 300, y: 0, parent: null },
+        },
+        edges: { wire: { points: [{ x: 5, y: 5 }, { x: 45, y: 5 }] }, hose: { points } },
+        canvas: { autoLayout: true, zoom: 1 },
+    } as unknown as DiagramLayout;
+    expect(addUnsavedGeometry(saved, drawn)).toEqual({
+        nodes: {
+            pump: saved.nodes.pump,
+            motor: { ...saved.nodes.motor, ports: { drive: { x: 90, y: 30, side: 'right' }, sense: { x: 0, y: 20, side: 'left' } } },
+            valve: { x: 300, y: 0, parent: null },
+        },
+        edges: { wire: { points, manualRoute: false }, hose: { points } },
+        canvas: { autoLayout: false, zoom: 1 },
+    });
 });
