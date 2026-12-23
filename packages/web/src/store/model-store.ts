@@ -163,6 +163,7 @@ export type ActiveView =
     | { type: 'features' }                // dedicated Product Features viewer
     | { type: 'capabilities-features' }   // legacy alias for capabilities
     | { type: 'context'; system?: string } // dedicated System Context viewpoint page
+    | { type: 'requirements' }            // dedicated Requirements viewer (tree, tiles, table, filters)
     | { type: 'suspect-links' }       // links to imported records that moved or left their source (A9)
     | { type: 'tabular'; viewpointId?: string; diagramId?: string }  // #14: element spreadsheet
     | { type: 'scenario-editor' }

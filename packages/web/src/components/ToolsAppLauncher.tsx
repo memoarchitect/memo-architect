@@ -552,11 +552,22 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     const holds = (layer: GuideLayer, tool: AppTile) => !!tool.kind && !!layer.elementKinds?.includes(tool.kind);
     /** A layer's own page, then the tools that work in it. */
     const logicalTile = byId(['logical'])[0];
+    const requirementsTile: AppTile = {
+        id: 'requirements',
+        label: 'Requirements',
+        path: '/requirements',
+        group: 'assurance',
+        icon: <SidebarIcon name="working-sets" className="tal-layer-icon" />,
+        onLaunch: () => openView({ type: 'requirements' }, 'diagram', '/requirements'),
+    };
     const layerTiles = (layer: GuideLayer): AppTile[] => {
         const tools = layered.filter(tool => holds(layer, tool));
         const own = tools.find(tool => tool.layerPage);
         if (layer.name === 'layerLogical' && logicalTile) {
             return [logicalTile, ...tools];
+        }
+        if (layer.name === 'disciplineRequirements') {
+            return [requirementsTile, ...tools];
         }
         const view: ActiveView = { type: 'pathway', layer: layer.name };
         const page = own ? { ...own, label: layer.label } : guided ? {
