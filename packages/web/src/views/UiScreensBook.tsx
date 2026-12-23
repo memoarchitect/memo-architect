@@ -9,7 +9,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { isStaticViewer } from '../config/feature-flags';
-import { useModelStore } from '../store/model-store';
+import { useModelStore, getRelationshipsForElement } from '../store/model-store';
+import { ElementRelationships } from '../components/element-profile/ElementRelationships';
 import { DisclosureButton } from '../components/ui/DisclosureButton';
 import { SearchField } from '../components/ui/Controls';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
@@ -122,6 +123,13 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
     const pages = screenPages(chapters);
     const index = pages.findIndex(page => page.chapter === chapter && page.section === section);
     const element = section?.element ?? chapter.screen;
+    const relationships = useMemo(() => {
+        const all = getRelationshipsForElement(model, element.id);
+        return {
+            outgoing: all.filter(r => r.sourceId === element.id),
+            incoming: all.filter(r => r.targetId === element.id),
+        };
+    }, [model, element.id]);
     const summary = element.attributes?.['shortDescription']?.trim() ?? '';
     const description = element.doc?.trim() ?? '';
     const labelText = element.attributes?.['labelText']?.trim();
@@ -214,6 +222,14 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
                             </li>)}
                         </ol>
                     </section>}
+                    <section aria-label="Traceability and relations" style={{ marginTop: 24 }}>
+                        <ElementRelationships
+                            element={element}
+                            outgoing={relationships.outgoing}
+                            incoming={relationships.incoming}
+                            density="page"
+                        />
+                    </section>
                     <footer>{[-1, 1].map(delta => {
                         const page = pages[index + delta];
                         if (!page) return null;
