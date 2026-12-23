@@ -133,8 +133,8 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             const nurse = 'operational_authoring::nurse';
             const goal = await write({ operation: 'use-case', level: 'operational', subjectId: workspace }, 'Monitor condition');
             const child = await write({ operation: 'use-case', level: 'operational', useCaseId: goal, subjectId: workspace }, 'Review status');
-            await write({ operation: 'fields', level: 'operational', sourceId: goal, fields: { goalStatement: 'Keep the condition in view', doc: 'The monitoring goal.' } });
-            expect(current.elements[goal].attributes.goalStatement).toBe('Keep the condition in view');
+            await write({ operation: 'fields', level: 'operational', sourceId: goal, fields: { useCaseStatement: 'Keep the condition in view', doc: 'The monitoring goal.' } });
+            expect(current.elements[goal].attributes.useCaseStatement).toBe('Keep the condition in view');
             expect(current.elements[goal].doc).toContain('The monitoring goal.');
             const notAField = await writeOperationalWork(root, current, { workspace, operation: 'fields', level: 'operational', sourceId: goal, fields: { expectedResult: 'x' } }, '', outlines, file);
             expect(notAField.success).toBe(false);
@@ -147,7 +147,7 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             expect(actorEdge()).toBe(false);
             await write({ operation: 'unlink', level: 'operational', sourceId: goal, targetId: child, relation: 'includesStep' });
             expect(current.relationships.some(edge => edge.type === 'includesStep' && edge.sourceId === goal && edge.targetId === child)).toBe(false);
-            expect(current.elements[goal].attributes.goalStatement).toBe('Keep the condition in view');
+            expect(current.elements[goal].attributes.useCaseStatement).toBe('Keep the condition in view');
         });
     }, 240_000);
     it('lists what a step uses, keeps everything else listed there, and removes one again', async () => {

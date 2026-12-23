@@ -11,7 +11,7 @@ public import memo_extension_clinical::*;   // also brings in anatomy
 ![Clinical and anatomy extensions](../../images/modeling/ext-clinical-anatomy.svg)
 
 1. **Clinical procedure** — a `ClinicalProcedure` is one way to treat an
-   indication. It is a kind of clinical use case, so it states its goal, trigger,
+   indication. It is a kind of clinical use case, so it states what it achieves, its trigger,
    success outcome and people itself; write no use case beside it. It names its indications, its target anatomy and its workflow, and
    holds its endpoints, challenges and opportunities. It is not a workflow: it has one.
 2. **Steps** — the steps are the `ClinicalStep`s of the workflow's scenarios, with

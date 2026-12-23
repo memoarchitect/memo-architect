@@ -155,11 +155,11 @@ function WorkBook({ title, back, onBack, chapters, at, go }: { title: string; ba
 
 /** What opens a page: its numbers, then what the element is, beside its picture. `also`: what is the same thing and says more. */
 function About({ element, also, image, children }: { element: MemoElement; also?: MemoElement; image?: Picture; children?: ReactNode }) {
-    const goalStatement = element.attributes.goalStatement ?? also?.attributes.goalStatement;
-    const said = goalStatement && element.name.trim().toLowerCase() !== goalStatement.replace(/\.$/, '').trim().toLowerCase() && !element.doc?.includes(goalStatement);
+    const useCaseStatement = element.attributes.useCaseStatement ?? also?.attributes.useCaseStatement;
+    const said = useCaseStatement && element.name.trim().toLowerCase() !== useCaseStatement.replace(/\.$/, '').trim().toLowerCase() && !element.doc?.includes(useCaseStatement);
     return (
         <>{children}<div className={`wr-hero${image ? ' wr-hero--picture' : ''}`}>
-            <div className="wr-hero-copy">{said && <p className="wr-lead">{goalStatement}</p>}<Prose text={element.doc} />{also !== element && <Prose text={also?.doc} />}</div>
+            <div className="wr-hero-copy">{said && <p className="wr-lead">{useCaseStatement}</p>}<Prose text={element.doc} />{also !== element && <Prose text={also?.doc} />}</div>
             {image && <figure className="wr-figure"><img src={image.src} alt={image.of.name} />{image.of !== element && <figcaption>{image.of.name}</figcaption>}</figure>}
         </div></>
     );
@@ -428,7 +428,7 @@ function LevelHome({ model, catalog, go, picture }: ViewProps) {
                     const opens = (item: MemoElement, to: Address) => <TableLink onOpen={() => go(to)}>{item.name}</TableLink>;
                     return asTile({ element, meta, image: picture(element), under: under(element), onOpen: () => go(address) }, [
                         opens(element, address),
-                        ...(kind ? titles.map(title => isSubject && own(element).find(feature => feature.title === title)?.values.map(value => value.name).join(', ')) : [element.attributes.goalStatement || opening(element.doc)]),
+                        ...(kind ? titles.map(title => isSubject && own(element).find(feature => feature.title === title)?.values.map(value => value.name).join(', ')) : [element.attributes.useCaseStatement || opening(element.doc)]),
                         workflows.reduce((sum, item) => sum + catalog.scenarios(item.id).length, 0),
                     ]);
                 })} />

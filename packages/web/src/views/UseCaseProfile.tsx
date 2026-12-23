@@ -15,7 +15,7 @@ type Element = MemoModelDTO['elements'][string];
 // workflows that accomplish it. Fields are written in place by the operational writer; actors and
 // included use cases are lines in the use case's own body, so they are added and removed there.
 
-const FIELDS = [['goalStatement', 'What it achieves'], ['successOutcome', 'Observable result'], ['failureOutcome', 'Failure outcome'],
+const FIELDS = [['useCaseStatement', 'What it achieves'], ['successOutcome', 'Observable result'], ['failureOutcome', 'Failure outcome'],
     ['trigger', 'Trigger'], ['preCondition', 'Precondition'], ['postCondition', 'Postcondition']] as const;
 const muted = { color: COLOR.muted, fontSize: 13, lineHeight: 1.5, margin: 0 } as const;
 const field = { font: 'inherit', fontSize: 14, padding: '8px 10px', border: `1px solid ${COLOR.border}`, borderRadius: 8, width: '100%', boxSizing: 'border-box', resize: 'vertical' } as const;
@@ -82,7 +82,7 @@ export function UseCaseProfile({ model, useCase, levelName, writable, busy, lane
     return <section aria-label="Use case profile" className="pathway-profile">
         <div className="el-page op-page">
         <header className="op-hero">
-            <div><h2>{useCase.name}</h2><p>{useCase.attributes.goalStatement || useCase.doc}</p></div>
+            <div><h2>{useCase.name}</h2><p>{useCase.attributes.useCaseStatement || useCase.doc}</p></div>
             <span className="op-hero-art ui-tone-0"><UseCaseArtwork variant={3} people={2} /></span>
         </header>
         <div className="op-tools">
@@ -103,9 +103,9 @@ export function UseCaseProfile({ model, useCase, levelName, writable, busy, lane
         {around}
         <Shelf title="Details and links" open={detailsOpen} onToggle={() => setDetailsOpen(open => !open)}>
         <dl className="pathway-operational-facts">
-            {FIELDS.filter(([key]) => key !== 'goalStatement' && useCase.attributes[key]).map(([key, text]) =>
+            {FIELDS.filter(([key]) => key !== 'useCaseStatement' && useCase.attributes[key]).map(([key, text]) =>
                 <div key={key}><dt>{text}</dt><dd>{useCase.attributes[key]}</dd></div>)}
-            {useCase.doc && useCase.doc !== useCase.attributes.goalStatement && <div><dt>Description</dt><dd>{useCase.doc}</dd></div>}
+            {useCase.doc && useCase.doc !== useCase.attributes.useCaseStatement && <div><dt>Description</dt><dd>{useCase.doc}</dd></div>}
         </dl>
         <div className="pathway-profile-grid">
             <section aria-label="Actors" className="pathway-operational-panel pathway-profile-card">

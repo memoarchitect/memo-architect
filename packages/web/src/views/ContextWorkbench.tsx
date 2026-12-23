@@ -185,7 +185,7 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
             <section aria-label="Related operational work" style={boundary}>
                 <h2 style={{ margin: 0, fontSize: 18 }}>Related use cases of the system</h2>
                 {cases.length ? <div className="pathway-resources">{cases.map(useCase => <button key={useCase.id} className="pathway-resource" type="button" disabled={!onOperational}
-                    onClick={() => onOperational?.('operational', useCase.id)}><span><strong>{useCase.name}</strong>{useCase.attributes.goalStatement && <small>{useCase.attributes.goalStatement}</small>}</span></button>)}</div>
+                    onClick={() => onOperational?.('operational', useCase.id)}><span><strong>{useCase.name}</strong>{useCase.attributes.useCaseStatement && <small>{useCase.attributes.useCaseStatement}</small>}</span></button>)}</div>
                     : <p>No related use cases are recorded here yet.</p>}
                 {canWrite && workspace && onOperational && <button className="pathway-button" style={{ marginTop: 12 }} type="button" onClick={() => onOperational('operational', undefined, true)}>Add an operational use case</button>}
                 {selected?.file && <details className="pathway-related"><summary>Model details</summary><p>{selected.name}</p><code style={{ overflowWrap: 'anywhere' }}>{selected.file}</code></details>}

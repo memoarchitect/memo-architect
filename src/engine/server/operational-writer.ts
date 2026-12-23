@@ -18,7 +18,7 @@ import { applyEdits, memberEdits, memberFor } from './declaration-edit.js';
 import { commitSource } from './persistor.js';
 type Result = { success: boolean; elementId?: string; filePath: string; sourceFiles?: string[]; error?: string };
 const fieldsFor: Record<string, readonly string[]> = {
-    'use-case': ['goalStatement', 'trigger', 'preCondition', 'successOutcome', 'failureOutcome', 'postCondition'],
+    'use-case': ['useCaseStatement', 'trigger', 'preCondition', 'successOutcome', 'failureOutcome', 'postCondition'],
     workflow: ['trigger', 'preCondition', 'expectedResult', 'postCondition'], scenario: ['trigger', 'preCondition', 'postCondition', 'expectedResult', 'pathSummary'], step: ['taskGoal', 'trigger', 'preCondition', 'postCondition'], context: ['responsibility', 'operationalDomain'],
 };
 

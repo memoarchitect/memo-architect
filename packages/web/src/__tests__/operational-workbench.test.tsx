@@ -272,7 +272,7 @@ describe('guided operational work', () => {
         act(() => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(goal, 'Keep it in view'); goal.dispatchEvent(new Event('input', { bubbles: true })); }); await settle();
         vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: true, elementId: 'system' } as never);
         await click('Save');
-        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'fields', sourceId: 'system', fields: { goalStatement: 'Keep it in view' } } });
+        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'fields', sourceId: 'system', fields: { useCaseStatement: 'Keep it in view' } } });
         await click('Actor');
         expect([...container.querySelectorAll('select[aria-label="Connect existing work"] option')].map(option => option.textContent)).toContain('Nurse');
         await click('Cancel');

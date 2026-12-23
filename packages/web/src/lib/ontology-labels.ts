@@ -70,7 +70,7 @@ export function withArticle(phrase: string): string {
 /** The attributes whose declared name is not what a reader calls them. */
 const ATTRIBUTE_LABELS: Record<string, string> = {
     preCondition: 'Precondition', postCondition: 'Postcondition',
-    goalStatement: 'Use case statement', instruments: 'Uses',
+    useCaseStatement: 'Use case statement', instruments: 'Uses',
 };
 
 /** An attribute's declared name as words: `endOfSupport` as "End of support". Attributes have no label of their own. */

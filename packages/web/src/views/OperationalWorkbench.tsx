@@ -575,7 +575,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     const artifactDetails = selected && <>
         {selected.doc && <p style={muted}>{selected.doc}</p>}
         <dl className="pathway-operational-facts">
-            {['goalStatement', 'successOutcome', 'trigger', 'preCondition', 'postCondition', 'expectedResult', 'taskGoal'].filter(key => selected.attributes[key]).map(key =>
+            {['useCaseStatement', 'successOutcome', 'trigger', 'preCondition', 'postCondition', 'expectedResult', 'taskGoal'].filter(key => selected.attributes[key]).map(key =>
                 <div key={key}><dt>{fieldLabel(key)}</dt><dd>{selected.attributes[key]}</dd></div>)}
         </dl>
         <div className="pathway-scenario-actions">{creationButtons}<button style={button} disabled={!ownSelection || !!selectedLevel && selectedLevel !== level}
@@ -912,7 +912,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                                 {parent && <small>Included by {parent.name}{!inScope ? ' · Linked case' : ''}</small>}
                             </div></th>
                             <td><span className="pathway-case-level">Level {depth + 1}</span></td>
-                            <td>{item.attributes.goalStatement || item.doc || '—'}</td>
+                            <td>{item.attributes.useCaseStatement || item.doc || '—'}</td>
                             <td><div className="pathway-operational-actors">{[...new Set(caseActors(item.id))].map(name => <span key={name} className="pathway-operational-pill">{name}</span>)}</div>{!caseActors(item.id).length && '—'}</td>
                             <td><CountBadge icon={ControlIcon.workflow} count={count} one="workflow" many="workflows" /></td>
                             <td><button type="button" className="pathway-button" aria-label={`Open ${item.name}`} onClick={() => openOverviewItem(item.id)}>Open →</button></td>
@@ -926,7 +926,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                                     <span className="pathway-case-tile-title">{!parent && <span className="pathway-icon" aria-hidden="true">{ControlIcon.useCase}</span>}
                                         <strong>{item.name}</strong><span className="pathway-case-level">Level {depth + 1}</span></span>
                                     {parent && <small>Included by {parent.name}{!inScope ? ' · Linked case' : ''}</small>}
-                                    {!parent && item.attributes.goalStatement && item.attributes.goalStatement !== item.name && <span>{item.attributes.goalStatement}</span>}
+                                    {!parent && item.attributes.useCaseStatement && item.attributes.useCaseStatement !== item.name && <span>{item.attributes.useCaseStatement}</span>}
                                     <small><CountBadge icon={ControlIcon.workflow} count={count} one="workflow" many="workflows" /> <span aria-hidden="true">→</span></small>
                                     </button>
                                     {caseBranchToggle(key, item.name, childCount)}
@@ -1003,7 +1003,7 @@ function OperationalForm({ action, model, level, levelTask, workspace, disabled,
     const parents = needsParent ? operationalCatalog(model, parentKind, level === 'operational' ? workspace : null) : [];
     const create = ['context', 'use-case', 'workflow', 'scenario', 'step'].includes(action.operation);
     const subjects = level === 'clinical' ? operationalCatalog(model, 'OperationalEntity') : (model.workspaceMembership?.workspaces ?? []).flatMap(scope => model.elements[scope.root] ? [model.elements[scope.root]] : []);
-    const keys = action.operation === 'use-case' ? ['goalStatement', 'successOutcome'] : action.operation === 'workflow' ? ['trigger', 'preCondition', 'expectedResult', 'postCondition'] : action.operation === 'scenario' ? kind === 'alternate' ? ['trigger', 'postCondition'] : [] : action.operation === 'step' ? ['taskGoal'] : action.operation === 'context' ? ['responsibility'] : [];
+    const keys = action.operation === 'use-case' ? ['useCaseStatement', 'successOutcome'] : action.operation === 'workflow' ? ['trigger', 'preCondition', 'expectedResult', 'postCondition'] : action.operation === 'scenario' ? kind === 'alternate' ? ['trigger', 'postCondition'] : [] : action.operation === 'step' ? ['taskGoal'] : action.operation === 'context' ? ['responsibility'] : [];
     const context: Partial<OperationalWriteContext> = create ? { fields: Object.fromEntries(Object.entries(fields).filter(([key]) => keys.includes(key))), ...(needsParent ? action.operation === 'workflow' ? { useCaseId: parentId } : { workflowId: parentId } : {}), ...(action.operation === 'use-case' ? { subjectId: subject, ...(destinationId ? { homeId: destinationId } : {}) } : {}), ...(action.operation === 'scenario' ? { scenarioKind: kind } : {}) } : action.operation === 'link-workflow' ? (action.context.useCaseId ? { workflowId: choice } : { useCaseId: choice }) : action.operation === 'performer' ? { performerId: choice }
         : action.counterpartWorkspace ? (choice ? { sourceId: choice, level: 'operational', workspace: action.counterpartWorkspace[choice] ?? null } : {}) : { targetId: choice };
     const request = { level, workspace, ...action.context, ...context, operation: action.operation };
@@ -1105,7 +1105,7 @@ function OperationalTable({ model, level, category, items, selectedId, onSelect,
     const names = (ids: string[]) => ids.map(id => model.elements[id]?.name ?? id).join(', ') || '—';
     const title = category === 'case' ? 'use case' : category;
     const columns = category === 'case' ? ['What it achieves', 'Subject', 'Workflows'] : category === 'workflow' ? ['Use case', 'Scenarios', 'Nominal scenario'] : ['Workflow', 'Path', 'Steps'];
-    const cell = (element: Element) => category === 'case' ? [element.attributes.goalStatement || '—', names(model.relationships.filter(edge => edge.type === 'hasSubject' && edge.sourceId === element.id).map(edge => edge.targetId)), String(model.relationships.filter(edge => edge.type === 'realizesUseCase' && edge.targetId === element.id).length)]
+    const cell = (element: Element) => category === 'case' ? [element.attributes.useCaseStatement || '—', names(model.relationships.filter(edge => edge.type === 'hasSubject' && edge.sourceId === element.id).map(edge => edge.targetId)), String(model.relationships.filter(edge => edge.type === 'realizesUseCase' && edge.targetId === element.id).length)]
         : category === 'workflow' ? [names(workflowCases(model, element.id)), String(operationalChildren(model, element.id).filter(child => operationalConforms(model, child.id, 'Scenario')).length), operationalChildren(model, element.id).find(child => operationalConforms(model, child.id, 'Scenario') && !/alternate$/.test(child.attributes.scenarioKind ?? ''))?.name ?? '—']
         : [names([element.owner ?? element.parentAction ?? ''].filter(Boolean)), (element.attributes.scenarioKind ?? 'nominal').split('::').at(-1) ?? 'nominal', String(scenarioSteps(model, element.id).steps.length)];
     return <section aria-label={`${level} ${title} table`} style={{ ...card, minWidth: 0 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><h3 style={heading}>{level} {category === 'case' ? 'use cases' : category === 'workflow' ? 'workflows' : 'scenarios'}</h3><button style={button} disabled={!canWrite} onClick={onAdd}>+ {level} {title}</button></div>

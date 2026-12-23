@@ -58,7 +58,7 @@ concrete paths that need analysis (scenarios), each an ordered list of actions.
 use case ucDeliverPcaTherapy : OperationalUseCase {
     attribute :>> useCaseKind = UseCaseKind::care;
     @MemoIdentity { :>> providedId = "UC-001"; :>> label = "DeliverPatientControlledAnalgesia"; }
-    attribute :>> goalStatement = "Deliver prescribed analgesia safely while allowing patient-controlled bolus requests within configured limits.";
+    attribute :>> useCaseStatement = "Deliver prescribed analgesia safely while allowing patient-controlled bolus requests within configured limits.";
     subject supportingSystem;
     actor patientActor = actorPatient;
     actor nurseInitiator = actorNurse;
