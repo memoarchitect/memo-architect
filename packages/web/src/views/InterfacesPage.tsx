@@ -37,7 +37,8 @@ import { ActionButton, ControlIcon } from '../components/TraceControls';
 import { COLOR, FONT } from '../styles/tokens';
 import type { InterfacePart, InterfaceParts, MemoModelDTO } from '@engine/browser';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
-import { SystemSelect } from '../components/ui/SystemSelect';
+import { SystemSelect, type SystemSelectLine } from '../components/ui/SystemSelect';
+import { relationshipsOfType } from '@engine/browser';
 import { GLYPHS, ListRow } from '../components/ui/Cards';
 import { ontologyLabel } from '../lib/ontology-labels';
 
@@ -139,24 +140,69 @@ export function InterfacesPage() {
     }, [model]);
 
     const systemIds = useMemo(() => new Set(realSystems.map(w => w.root)), [realSystems]);
-    const systemOf = useCallback((partId: string): string => {
-        if (!partId) return '';
-        if (systemIds.has(partId)) return partId;
-        return documentSystemFor(model, partId) ?? '';
-    }, [model, systemIds]);
-
-    const componentsIn = useCallback((systemId: string): InterfacePart[] => {
-        if (!model || !index || !systemId) return [];
+    const partTreeChoices = useMemo<SystemSelectLine[]>(() => {
+        if (!model || !index) return [];
+        const hasSos = realSystems.some(w => w.scope === 'sos');
         const membership = model.workspaceMembership?.membership ?? {};
-        return Object.values(index.parts)
-            .filter(part => part.id !== systemId && (membership[part.id]?.includes(systemId) ?? false))
-            .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
-    }, [model, index]);
+        const childrenOf = new Map<string, InterfacePart[]>();
+        const hasParentPart = new Set<string>();
+        for (const rel of relationshipsOfType(model, 'composes')) {
+            const child = index.parts[rel.targetId];
+            if (!child || systemIds.has(child.id)) continue;
+            if (!index.parts[rel.sourceId] && !systemIds.has(rel.sourceId)) continue;
+            (childrenOf.get(rel.sourceId) ?? childrenOf.set(rel.sourceId, []).get(rel.sourceId)!).push(child);
+            if (!systemIds.has(rel.sourceId)) hasParentPart.add(child.id);
+        }
 
-    const systemA = systemOf(a);
-    const systemB = systemOf(b);
-    const componentsA = useMemo(() => componentsIn(systemA), [componentsIn, systemA]);
-    const componentsB = useMemo(() => componentsIn(systemB), [componentsIn, systemB]);
+        const out: SystemSelectLine[] = [];
+        const appendParts = (parentId: string, depth: number, seen: Set<string>) => {
+            const kids = (childrenOf.get(parentId) ?? [])
+                .filter(p => !seen.has(p.id))
+                .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+            for (const part of kids) {
+                const nextSeen = new Set([...seen, part.id]);
+                out.push({
+                    key: `${parentId}::${part.id}`,
+                    value: part.id,
+                    label: part.name,
+                    depth,
+                    tag: ontologyLabel(model.registries, part.kind),
+                });
+                appendParts(part.id, depth + 1, nextSeen);
+            }
+        };
+
+        for (const ws of realSystems) {
+            const sysDepth = ws.scope === 'sos' ? 0 : (hasSos ? 1 : 0);
+            out.push({
+                key: ws.root,
+                value: ws.root,
+                label: ws.name,
+                depth: sysDepth,
+                tag: ws.scope === 'sos' ? 'System of Systems' : 'System',
+            });
+            // Direct composed parts of this system, plus any top-level member parts not already composed under another part.
+            const direct = new Set((childrenOf.get(ws.root) ?? []).map(p => p.id));
+            const topMembers = Object.values(index.parts)
+                .filter(p => p.id !== ws.root && !systemIds.has(p.id) && (membership[p.id]?.includes(ws.root) ?? false) && !hasParentPart.has(p.id) && !direct.has(p.id));
+            const allTop = [...(childrenOf.get(ws.root) ?? []), ...topMembers]
+                .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+            const seenInSys = new Set<string>([ws.root]);
+            for (const part of allTop) {
+                if (seenInSys.has(part.id)) continue;
+                seenInSys.add(part.id);
+                out.push({
+                    key: `${ws.root}::${part.id}`,
+                    value: part.id,
+                    label: part.name,
+                    depth: sysDepth + 1,
+                    tag: ontologyLabel(model.registries, part.kind),
+                });
+                appendParts(part.id, sysDepth + 2, seenInSys);
+            }
+        }
+        return out;
+    }, [model, index, realSystems, systemIds]);
 
     const targetSystemId = useMemo(() => {
         if (!model || !a) return undefined;
@@ -226,73 +272,37 @@ export function InterfacesPage() {
                     {model && index ? (
                         <div style={card}>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', alignItems: 'start' }}>
-                                {/* Step 1: First System → Component */}
-                                <div style={{ display: 'grid', gap: '10px' }}>
-                                    <div>
-                                        <span style={stepLabel}>1. System</span>
-                                        <SystemSelect
-                                            tree
-                                            label="System"
-                                            leading={[{ value: '', label: 'Choose a system…' }]}
-                                            choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
-                                            value={systemA}
-                                            onChange={nextSys => ask({ a: nextSys, b: nextSys === b ? '' : b, ports: '' })}
-                                            style={{ width: '100%' }}
-                                        />
-                                    </div>
-                                    {systemA && (
-                                        <div>
-                                            <label htmlFor="iface-comp-a" style={stepLabel}>Component (optional)</label>
-                                            <select
-                                                id="iface-comp-a"
-                                                style={selectStyle}
-                                                value={a === systemA ? '' : a}
-                                                onChange={e => ask({ a: e.target.value || systemA, ports: '' })}
-                                            >
-                                                <option value="">Whole system ({realSystems.find(w => w.root === systemA)?.name ?? 'System'})</option>
-                                                {componentsA.map(part => (
-                                                    <option key={part.id} value={part.id}>
-                                                        {part.name} · {ontologyLabel(model.registries, part.kind)}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    )}
+                                {/* Step 1: Unified cascading System → Subsystem → Component tree picker */}
+                                <div>
+                                    <span style={stepLabel}>1. System or component</span>
+                                    <SystemSelect
+                                        tree
+                                        label="System or component"
+                                        itemNoun={['part', 'parts']}
+                                        searchPlaceholder="Find a system, subsystem, or component…"
+                                        leading={[{ value: '', label: 'Choose a system or component…' }]}
+                                        choices={partTreeChoices}
+                                        value={a}
+                                        onChange={next => ask({ a: next, b: next === b ? '' : b, ports: '' })}
+                                        style={{ width: '100%' }}
+                                    />
                                 </div>
 
-                                {/* Step 2: Optional second System → Component */}
-                                <div style={{ display: 'grid', gap: '10px', opacity: a ? 1 : 0.6 }}>
-                                    <div>
-                                        <span style={stepLabel}>2. Between two (optional)</span>
-                                        <SystemSelect
-                                            tree
-                                            label="Second system"
-                                            disabled={!a}
-                                            leading={[{ value: '', label: 'Anything outside it' }]}
-                                            choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
-                                            value={systemB}
-                                            onChange={nextSys => ask({ b: nextSys === a ? '' : nextSys })}
-                                            style={{ width: '100%' }}
-                                        />
-                                    </div>
-                                    {systemB && (
-                                        <div>
-                                            <label htmlFor="iface-comp-b" style={stepLabel}>Second component (optional)</label>
-                                            <select
-                                                id="iface-comp-b"
-                                                style={selectStyle}
-                                                value={b === systemB ? '' : b}
-                                                onChange={e => ask({ b: e.target.value || systemB })}
-                                            >
-                                                <option value="">Whole system ({realSystems.find(w => w.root === systemB)?.name ?? 'System'})</option>
-                                                {componentsB.filter(part => part.id !== a).map(part => (
-                                                    <option key={part.id} value={part.id}>
-                                                        {part.name} · {ontologyLabel(model.registries, part.kind)}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                    )}
+                                {/* Step 2: Optional second System → Subsystem → Component tree picker */}
+                                <div style={{ opacity: a ? 1 : 0.6 }}>
+                                    <span style={stepLabel}>2. Between two (optional)</span>
+                                    <SystemSelect
+                                        tree
+                                        label="Second system or component"
+                                        itemNoun={['part', 'parts']}
+                                        searchPlaceholder="Find a system, subsystem, or component…"
+                                        disabled={!a}
+                                        leading={[{ value: '', label: 'Anything outside it' }]}
+                                        choices={partTreeChoices.filter(c => c.value !== a)}
+                                        value={b}
+                                        onChange={next => ask({ b: next === a ? '' : next })}
+                                        style={{ width: '100%' }}
+                                    />
                                 </div>
                             </div>
 

@@ -39,6 +39,10 @@ export interface SystemSelectProps {
     title?: string;
     /** Draw the systems as a tree in a wide dialog, rather than as an indented list. */
     tree?: boolean;
+    /** Optional singular/plural noun for child counts in tree mode (defaults to ['system', 'systems']). */
+    itemNoun?: readonly [string, string];
+    /** Optional placeholder for the search box (defaults to 'Find a system…'). */
+    searchPlaceholder?: string;
 }
 
 /** A line of the list with the lines nested under it, rebuilt from the depths `systemChoices` gives. */
@@ -57,10 +61,10 @@ function treeOf(lines: readonly SystemSelectLine[]): TreeLine[] {
     return roots;
 }
 
-const systemsWord = (n: number) => `${n} ${n === 1 ? 'system' : 'systems'}`;
+const countWord = (n: number, [one, many]: readonly [string, string]) => `${n} ${n === 1 ? one : many}`;
 const TOP = '\u0000top';
 
-export function SystemSelect({ choices, value, onChange, label, leading = [], searchable, disabled, style, title, tree = false }: SystemSelectProps) {
+export function SystemSelect({ choices, value, onChange, label, leading = [], searchable, disabled, style, title, tree = false, itemNoun = ['system', 'systems'], searchPlaceholder = 'Find a system…' }: SystemSelectProps) {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
     const lines = useMemo(() => [
@@ -96,11 +100,11 @@ export function SystemSelect({ choices, value, onChange, label, leading = [], se
             {open && createPortal(
                 <Sheet title={label} onClose={close} wide={tree}>
                     {(tree || searchable || lines.length > 8) && (
-                        <input className="ui-system-search" aria-label={`Search ${label}`} placeholder="Find a system…" autoFocus
+                        <input className="ui-system-search" aria-label={`Search ${label}`} placeholder={searchPlaceholder} autoFocus
                             value={search} onChange={event => setSearch(event.target.value)} />
                     )}
                     {tree && !term ? (
-                        <SystemTree roots={roots} byKey={byKey} focus={focus} value={value} leading={leading}
+                        <SystemTree roots={roots} byKey={byKey} focus={focus} value={value} leading={leading} itemNoun={itemNoun}
                             onFocus={setFocus} onChoose={choose} />
                     ) : (
                     <SheetList>
@@ -126,16 +130,17 @@ export function SystemSelect({ choices, value, onChange, label, leading = [], se
 }
 
 /** The tree view of the dialog: the system in focus as the root, what it holds as branches, and how to choose. */
-function SystemTree({ roots, byKey, focus, value, leading, onFocus, onChoose }: {
+function SystemTree({ roots, byKey, focus, value, leading, itemNoun, onFocus, onChoose }: {
     roots: TreeLine[]; byKey: Map<string, TreeLine>; focus: string | null; value: string;
     leading: readonly { value: string; label: string }[];
+    itemNoun: readonly [string, string];
     onFocus: (key: string | null) => void; onChoose: (value: string) => void;
 }) {
     const node = focus ? byKey.get(focus) : undefined;
     const held = node ? node.children : roots;
     const meta = (line: TreeLine) => [
         ...(line.tag ? [line.tag] : []),
-        ...(line.children.length ? [systemsWord(line.children.length)] : []),
+        ...(line.children.length ? [countWord(line.children.length, itemNoun)] : []),
         ...(line.value === value ? ['chosen'] : []),
     ];
     const branches: DecompositionNode[] = held.map(line => ({
@@ -164,7 +169,7 @@ function SystemTree({ roots, byKey, focus, value, leading, onFocus, onChoose }: 
             <DecompositionTree
                 parent={node ? (node.parent ? { id: node.parent.key, label: node.parent.label } : { id: TOP, label: 'All systems' }) : null}
                 rootLabel={node ? node.label : 'All systems'}
-                rootMeta={node ? meta(node).join(' · ') || undefined : systemsWord(roots.length)}
+                rootMeta={node ? meta(node).join(' · ') || undefined : countWord(roots.length, itemNoun)}
                 branches={branches}
                 onSelect={select}
             />
