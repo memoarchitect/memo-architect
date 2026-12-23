@@ -42,6 +42,7 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     requirements: 'guide',
     risk: 'guide',
     'human-factors': 'guide',
+    cybersecurity: 'guide',
     verification: 'guide',
     functions: 'guide',
     clinical: 'guide',

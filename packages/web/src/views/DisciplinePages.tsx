@@ -3,22 +3,24 @@
 // Dedicated pages decoupled from Guided Pathways (/method):
 //   - /risk           (RiskPage — ISO 14971 Risk Analysis)
 //   - /human-factors  (HumanFactorsPage — IEC 62366-1 Human Factors & Use Errors)
+//   - /cybersecurity  (CybersecurityPage — the cybersecurity layer, STRIDE categories and the attack surface)
 //   - /verification   (VerificationPage — Verification & Validation cases, runs, evidence)
 //   - /functions      (FunctionsPage — System Function tree & allocation)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { functionalStructure, indexKinds, kindConformsTo, relationshipsOfType, type MemoElement } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { Table, TableLink, TileList, ViewSwitch, type TileItem } from '../components/TileViews';
-import { SearchField } from '../components/ui/Controls';
+import { SearchField, Segmented } from '../components/ui/Controls';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
 import { GLYPHS } from '../components/ui/Cards';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { NewElementForm } from './NewElementForm';
 import { RiskAnalysis } from './RiskAnalysis';
+import { AttackSurfaceView, ThreatCategoriesView } from './CybersecurityViews';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { elementUrl } from '../router';
@@ -26,6 +28,7 @@ import { COLOR, FONT } from '../styles/tokens';
 
 const RISK_KINDS = ['Hazard', 'HazardousSituation', 'Harm', 'RiskControl', 'FailureMode', 'Cause', 'SequenceOfEvents', 'RiskAnalysisRecord'];
 const HF_KINDS = ['UseError', 'UseRelatedHazard', 'UseScenario', 'UIElement', 'UserInterface'];
+const CYBER_KINDS = ['CybersecurityAsset', 'Threat', 'Vulnerability', 'CyberMitigation', 'SecurityRequirement'];
 const VV_KINDS = ['VerificationCase', 'ValidationCase', 'TestRun', 'TestStep', 'ClinicalEvaluation', 'TestEvidence', 'VerificationEvidence'];
 
 function firstLine(text?: string): string {
@@ -101,6 +104,13 @@ export function RiskPage() {
     );
 }
 
+/** Another reading of a page's elements, beside the list of them. */
+interface ExtraView {
+    id: string;
+    label: string;
+    render: (context: { items: MemoElement[]; systemId: string; term: string; onOpen: (id: string) => void }) => ReactNode;
+}
+
 function DisciplineCatalogPage({
     testId,
     title,
@@ -109,6 +119,7 @@ function DisciplineCatalogPage({
     fallbackKinds,
     addButtons,
     emptyText,
+    extraViews = [],
 }: {
     testId: string;
     title: string;
@@ -117,6 +128,7 @@ function DisciplineCatalogPage({
     fallbackKinds: readonly string[];
     addButtons: readonly { kind: string; label: string }[];
     emptyText: string;
+    extraViews?: readonly ExtraView[];
 }) {
     const model = useModelStore(s => s.model);
     const guide = useModelStore(s => s.guide);
@@ -128,8 +140,10 @@ function DisciplineCatalogPage({
     const [kindFilter, setKindFilter] = useState<string>('all');
     const [search, setSearch] = useState('');
     const [layout, setLayout] = useState<'table' | 'tiles' | 'diagram'>('table');
+    const [reading, setReading] = useState('');
     const [addingKind, setAddingKind] = useState<string | null>(null);
 
+    const extra = extraViews.find(view => view.id === reading);
     const writable = connected && !pinned;
     const baseKinds = guide?.layers.find(l => l.name === layerName)?.elementKinds ?? fallbackKinds;
 
@@ -239,18 +253,28 @@ function DisciplineCatalogPage({
                                 <SearchField value={search} onChange={setSearch} placeholder={`Find in ${title.toLowerCase()}…`} />
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                                <ViewSwitch
-                                    views={['table', 'tiles', 'diagram'] as const}
-                                    labels={{ table: 'Table', tiles: 'Tiles', diagram: 'Tree' }}
-                                    value={layout}
-                                    onChange={setLayout}
-                                />
+                                {extraViews.length > 0 && (
+                                    <Segmented
+                                        label="Read as"
+                                        value={reading}
+                                        onChange={setReading}
+                                        options={[{ value: '', label: 'Elements' }, ...extraViews.map(view => ({ value: view.id, label: view.label }))]}
+                                    />
+                                )}
+                                {!extra && (
+                                    <ViewSwitch
+                                        views={['table', 'tiles', 'diagram'] as const}
+                                        labels={{ table: 'Table', tiles: 'Tiles', diagram: 'Tree' }}
+                                        value={layout}
+                                        onChange={setLayout}
+                                    />
+                                )}
                                 {writable && addButtons.map(btn => (
                                     <button key={btn.kind} type="button" className="ui-pill" onClick={() => setAddingKind(btn.kind)}>+ {btn.label}</button>
                                 ))}
                             </div>
                         </div>
-                        {kindCounts.length > 1 && (
+                        {!extra && kindCounts.length > 1 && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                 <button type="button" className="op-pill" aria-pressed={kindFilter === 'all'} onClick={() => setKindFilter('all')}>
                                     All <small>{items.length}</small>
@@ -279,7 +303,7 @@ function DisciplineCatalogPage({
                     </div>
                 )}
 
-                {items.length === 0 ? (
+                {extra ? extra.render({ items, systemId: activeSystemId, term, onOpen: id => openProfile(model.elements[id]) }) : items.length === 0 ? (
                     <PageEmpty title={activeSystem ? `No ${title.toLowerCase()} in ${activeSystem.name} yet` : `No ${title.toLowerCase()} yet`} text={emptyText} />
                 ) : shown.length === 0 ? (
                     <PageEmpty title="Nothing matches the current filters." />
@@ -349,6 +373,24 @@ export function HumanFactorsPage() {
             fallbackKinds={HF_KINDS}
             addButtons={[{ kind: 'UseError', label: 'Add use error' }]}
             emptyText="Add a UseError element to start tracking human factors analysis."
+        />
+    );
+}
+
+export function CybersecurityPage() {
+    return (
+        <DisciplineCatalogPage
+            testId="cybersecurity-page"
+            title="Cybersecurity"
+            about="What can be attacked, how, and how it is mitigated. The attack surface is worked out from the architecture."
+            layerName="disciplineCybersecurity"
+            fallbackKinds={CYBER_KINDS}
+            addButtons={[{ kind: 'CybersecurityAsset', label: 'Add asset' }, { kind: 'Threat', label: 'Add threat' }]}
+            emptyText="Add a cybersecurity asset or a threat to start the analysis."
+            extraViews={[
+                { id: 'stride', label: 'STRIDE', render: context => <ThreatCategoriesView {...context} /> },
+                { id: 'attack-surface', label: 'Attack surface', render: context => <AttackSurfaceView {...context} /> },
+            ]}
         />
     );
 }

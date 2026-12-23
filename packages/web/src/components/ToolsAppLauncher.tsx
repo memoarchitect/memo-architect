@@ -54,7 +54,7 @@ const LAYER_ICONS: Record<string, string> = {
     disciplineVerification: 'review-dashboard',
 };
 
-export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'cybersecurity') {
+export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis') {
     const { pathname, search } = useLocation();
     const layers = useModelStore(s => s.guide?.layers);
     const navigate = useNavigate();
@@ -253,14 +253,14 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         {
             id: 'cybersecurity', kind: 'Threat', layerPage: true,
             label: 'Cybersecurity',
-            path: '/explore?section=software&sub=cybersecurity',
+            path: '/cybersecurity',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="11" width="18" height="11" rx="2" />
                     <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                 </svg>
             ),
-            onLaunch: () => openView({ type: 'explore' }, 'diagram', '/explore?section=software&sub=cybersecurity'),
+            onLaunch: () => openView({ type: 'cybersecurity' }, 'diagram', '/cybersecurity'),
         },
         {
             id: 'ui-screens', kind: 'UIElement',

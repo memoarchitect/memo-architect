@@ -6,7 +6,8 @@
 // a Boolean is Yes / No / not stated, a quantity is a number and a unit
 // (`100 [milli*s]`) whose units are the library's units of the same dimension,
 // a number is a number, anything else is text. Used by the element page and the
-// properties panel alike, so a value is entered one way everywhere.
+// properties panel alike, so a value is entered one way everywhere. An
+// enumeration attribute that holds several values is a set of check boxes.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo } from 'react';
@@ -53,6 +54,21 @@ export function AttributeField({ name, attribute, value, onChange, enumerations,
     const enumeration = useMemo(() => attribute?.valueKind === 'enum'
         ? enumerations?.find(entry => entry.name === attribute.type?.split('::').pop()) : undefined, [attribute, enumerations]);
 
+    const upper = attribute?.multiplicity?.upper;
+    if (attribute?.valueKind === 'enum' && enumeration && (upper === null || (upper ?? 1) > 1)) {
+        const chosen = value.replace(/^\s*\(|\)\s*$/g, '').split(',').map(item => enumLiteralOf(item.trim())).filter((literal): literal is string => !!literal);
+        const write = (literals: string[]) => {
+            const written = enumeration.literals.filter(literal => literals.includes(literal)).map(literal => enumLiteralValue(enumeration.name, literal));
+            onChange(written.length > 1 ? `(${written.join(', ')})` : written[0] ?? '');
+        };
+        return <span role="group" aria-label={aria} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', fontSize: FONT.sm }}>
+            {enumeration.literals.map(literal => <label key={literal} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                <input type="checkbox" disabled={disabled} checked={chosen.includes(literal)}
+                    onChange={event => write(event.target.checked ? [...chosen, literal] : chosen.filter(other => other !== literal))} />
+                {literal}
+            </label>)}
+        </span>;
+    }
     if (attribute?.valueKind === 'enum' && enumeration) {
         const current = enumLiteralOf(value);
         return <select aria-label={aria} disabled={disabled} style={control}

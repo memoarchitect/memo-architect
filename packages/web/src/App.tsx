@@ -62,6 +62,7 @@ const CapabilitiesFeaturesPage = lazy(() => import('./views/CapabilitiesFeatures
 const SystemContextPage = lazy(() => import('./views/SystemContextPage').then(m => ({ default: m.SystemContextPage })));
 const RequirementsPage = lazy(() => import('./views/RequirementsPage').then(m => ({ default: m.RequirementsPage })));
 const RiskPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.RiskPage })));
+const CybersecurityPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.CybersecurityPage })));
 const HumanFactorsPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.HumanFactorsPage })));
 const VerificationPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.VerificationPage })));
 const FunctionsPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.FunctionsPage })));
@@ -190,6 +191,8 @@ export function UnifiedCanvas() {
                 return <RiskPage />;
             case 'human-factors':
                 return <HumanFactorsPage />;
+            case 'cybersecurity':
+                return <CybersecurityPage />;
             case 'verification':
                 return <VerificationPage />;
             case 'functions':
@@ -400,7 +403,7 @@ export function App() {
     // Pages that are whole pages of their own, with no tree to browse beside them: the explorer a
     // previous page left open (Viewpoints, say) would sit next to Settings and mean nothing there.
     const standalonePages: ReadonlySet<string> = new Set([
-        'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'capabilities', 'features', 'capabilities-features', 'context', 'requirements', 'risk', 'human-factors', 'verification', 'functions', 'model-diff',
+        'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'capabilities', 'features', 'capabilities-features', 'context', 'requirements', 'risk', 'human-factors', 'cybersecurity', 'verification', 'functions', 'model-diff',
         'statistics', 'review-dashboard', 'import', 'soup', 'rules', 'logical', 'software', 'hardware', 'sbom', 'bom',
     ]);
 

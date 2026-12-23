@@ -310,10 +310,9 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     const [newRollupKey, setNewRollupKey] = useState('');
     const [newRollupAgg, setNewRollupAgg] = useState<'sum' | 'max' | 'min' | 'avg'>('sum');
     const [logicalSection, setLogicalSection] = useState<'tiles' | 'breakdown' | 'ibd' | 'interfaces'>('tiles');
-    const [swSection, setSwSection] = useState<'tiles' | 'modules' | 'breakdown' | 'ibd' | 'interfaces' | 'sbom' | 'rollups' | 'soup' | 'cybersecurity' | 'deployment' | 'containment'>('tiles');
+    const [swSection, setSwSection] = useState<'tiles' | 'modules' | 'breakdown' | 'ibd' | 'interfaces' | 'sbom' | 'rollups' | 'soup' | 'deployment' | 'containment'>('tiles');
     const explorerTool = (
-        activeTab === 'software' && swSection === 'cybersecurity' ? 'cybersecurity'
-        : activeTab === 'assurance' && assuranceSubTab === 'risk-analysis' ? 'risk-analysis'
+        activeTab === 'assurance' && assuranceSubTab === 'risk-analysis' ? 'risk-analysis'
         : 'explore-home'
     );
     const [swSbomSearch, setSwSbomSearch] = useState('');
@@ -443,7 +442,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
             setBehPage('functions');
         }
         if (targetTab === 'software' && sub === 'cybersecurity') {
-            setSwSection('cybersecurity');
+            navigate('/cybersecurity', { replace: true });
         }
         if (targetTab === 'assurance' && (sub === 'risk' || sub === 'risk-analysis')) {
             setAssuranceSubTab('risk-analysis');
@@ -681,7 +680,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
             interfaces: [],
             sbomRows: [],
             soupItems: [],
-            cybersecurityItems: [],
             deploymentRows: [],
             deploymentDiagram: null,
             containmentItems: [],
@@ -3734,7 +3732,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         const hasIfaces = swOverview.interfaces.length > 0;
                         const hasSbom = swOverview.sbomRows.length > 0;
                         const hasSoup = swOverview.soupItems.length > 0;
-                        const hasCyber = swOverview.cybersecurityItems.length > 0;
                         const hasDeploy = swOverview.deploymentRows.length > 0 || !!swOverview.deploymentDiagram;
                         const hasContain = swOverview.containmentItems.length > 0 || !!swOverview.containmentDiagram;
                         const swKindLower = node.element.kind.toLowerCase();
@@ -4116,17 +4113,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                             );
                         }
 
-                        if (swSection === 'cybersecurity') {
-                            return (
-                                <FilterableElementTable
-                                    title="Cybersecurity"
-                                    items={swOverview.cybersecurityItems}
-                                    emptyMessage="No cybersecurity threats, controls, or security requirements modeled here yet."
-                                    onSelect={el => openNode(el.id)}
-                                />
-                            );
-                        }
-
                         if (swSection === 'deployment') {
                             return (
                                 <div className="se-sos-hierarchy">
@@ -4325,7 +4311,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                     <div className="se-wb-tile-sub">{hasSoup ? `${swOverview.soupItems.length} SOUP ${swOverview.soupItems.length === 1 ? 'item' : 'items'}` : 'No SOUP items'}</div>
                                 </button>
 
-                                <button type="button" className={`se-wb-tile${hasCyber ? ' is-available' : ' is-disabled'}`} disabled={!hasCyber} onClick={() => setSwSection('cybersecurity')}>
+                                <button type="button" className="se-wb-tile is-available" onClick={() => navigate('/cybersecurity')}>
                                     <div className="se-wb-schematic" aria-hidden="true">
                                         <svg viewBox="0 0 180 78" fill="none">
                                             <path d="M90 12L122 24V42C122 56 108 64 90 69C72 64 58 56 58 42V24L90 12Z" fill="#EFF6FF" stroke="#3B82F6" strokeWidth="1.4" />
@@ -4333,7 +4319,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                         </svg>
                                     </div>
                                     <div className="se-wb-tile-title">Cybersecurity</div>
-                                    <div className="se-wb-tile-sub">{hasCyber ? `${swOverview.cybersecurityItems.length} ${swOverview.cybersecurityItems.length === 1 ? 'item' : 'items'}` : 'Not modeled yet'}</div>
+                                    <div className="se-wb-tile-sub">Threats and attack surface</div>
                                 </button>
 
                                 <button type="button" className={`se-wb-tile${hasDeploy ? ' is-available' : ' is-disabled'}`} disabled={!hasDeploy} onClick={() => setSwSection('deployment')}>
