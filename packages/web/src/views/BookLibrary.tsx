@@ -98,7 +98,7 @@ export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
                     {!isStaticViewer() && <button className="library-new" disabled={!chapters.length} onClick={onNew}>+ New book</button>}
                 </div>
             </header>
-            <BooksLead>Select a book to open it.</BooksLead>
+            <BooksLead>{books.length > 0 && 'Select a book to open it.'}</BooksLead>
             {!books.length ? <p>No books linked to this selection.</p> : view === 'diagram' ? (matches.length > 0
                 ? <BookTree label="Books" meta={count(matches.length, 'book')} onSelect={id => onOpen(id.split('\u0000')[0])}
                     branches={matches.map(({ book: b }) => {
