@@ -270,9 +270,10 @@ function DisciplineCatalogPage({
                         <NewElementForm
                             model={model}
                             kinds={[addingKind]}
+                            preferredFile={activeSystemId ? model.elements[activeSystemId]?.file : undefined}
                             addLabel={`Add ${addingKind}`}
                             initiallyOpen
-                            onCreated={() => setAddingKind(null)}
+                            onCreated={() => setAddingKind(current => (current === addingKind ? null : current))}
                             onCancel={() => setAddingKind(null)}
                         />
                     </div>

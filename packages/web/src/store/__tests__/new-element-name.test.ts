@@ -46,4 +46,13 @@ describe('a new element is named from its label, as every writer names one', () 
         expect(newElementName(model, { name: 'Servo drive port', kind: 'LogicalPort', isDefinition: true, file }))
             .toEqual({ id: 'Arm::ServoDrivePort', shortName: 'ServoDrivePort' });
     });
+
+    it('leaves the selection where it is when the caller asks, as Make precise does for the ports it writes', () => {
+        const port = { name: 'Link out', kind: 'LogicalPort', construct: 'port' as const, layer: 'logical', file, package: 'Arm::controller', doc: '', attributes: {} };
+        useModelStore.setState({ selectedElementId: existing.id });
+        useModelStore.getState().createModelElement(port, { select: false });
+        expect(useModelStore.getState().selectedElementId).toBe(existing.id);
+        const id = useModelStore.getState().createModelElement(port);
+        expect(useModelStore.getState().selectedElementId).toBe(id);
+    });
 });

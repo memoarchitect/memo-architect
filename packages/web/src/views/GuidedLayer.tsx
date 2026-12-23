@@ -197,7 +197,8 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const kindLabel = (kind: string) => model?.registries?.kinds.find(definition => definition.name === kind)?.label ?? words(kind);
     const canWrite = connected && !pinned;
     const goToRow = (name: string, diagramId?: string) => {
-        const view = { type: 'pathway' as const, layer: name, ...(diagramId ? { diagramId } : {}) };
+        // On a layer's Edit page, a view of that layer opens there too.
+        const view = { type: 'pathway' as const, layer: name, ...(diagramId ? { diagramId } : {}), ...(name === layer && requestedPage === 'edit' ? { page: requestedPage } : {}) };
         setActiveView(view); navigate(viewToPath(view)!);
     };
     // Source follows the editor prop; the visual canvas follows this shared selection.
@@ -341,6 +342,10 @@ export function GuidedLayer({ layer }: { layer: string }) {
     // "+ <kind>" opens the New element form for that kind, in the card it was asked from.
     const [adding, setAdding] = useState<{ step: string; kind: string }>();
     const [layerAdding, setLayerAdding] = useState<string>();
+    // The New form on the page now. A create can land after the reader opened another form: that one stays, with
+    // what was typed in it.
+    const openForm = useRef<{ step: string; kind: string } | string>();
+    openForm.current = adding ?? layerAdding;
     const validation = useModelStore(s => s.validation);
     // The layer's own kinds that can be made: concrete ones, as the ontology declares them.
     const creatableKinds = useMemo(() => (model?.registries?.kinds ?? []).filter(kind => paletteKinds.includes(kind.name) && !kind.isAbstract),
@@ -421,7 +426,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
                             aria-pressed={adding?.step === item.id && adding.kind === kind} onClick={() => setAdding({ step: item.id, kind })}>+ {kindLabel(kind)}</button>)}</div>
                         {adding?.step === item.id && model && <NewElementForm key={adding.kind} model={model} kinds={[adding.kind]} inside={workspace ?? undefined} initiallyOpen
                             addLabel={`New ${kindLabel(adding.kind).toLowerCase()}`} onCancel={() => setAdding(undefined)}
-                            onCreated={id => { setAdding(undefined); openElement(id); }} />}
+                            onCreated={id => { if (openForm.current === adding) { setAdding(undefined); openElement(id); } }} />}
                         {row.viewpoints.find(viewpoint => viewpoint.name === item.guideViewpoint) && <div style={{ marginTop: 8 }}>{newViewButton(row.viewpoints.find(viewpoint => viewpoint.name === item.guideViewpoint)!)}</div>}
                     </article>)}</div><h2 style={{ fontSize: 18 }}>Links with other teams</h2>{steps.some(item => item.links.length > 0) ? steps.filter(item => item.links.length > 0).map(linksFor) : <p style={{ fontSize: FONT.sm }}>This layer declares no cross-team link checks.</p>}
                 </section>}
@@ -452,7 +457,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 {row.standardReference !== 'ISO 14971' && canWrite && model && creatableKinds.length > 0 && <section aria-label="Create in this layer" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 12px', borderBottom: `1px solid ${COLOR.border}`, background: '#fff' }}>
                     {creatableKinds.map(kind => <button type="button" key={kind.name} style={button} aria-pressed={layerAdding === kind.name} onClick={() => setLayerAdding(current => current === kind.name ? undefined : kind.name)}>+ {kind.label}</button>)}
                     {layerAdding && <div style={{ flexBasis: '100%' }}><NewElementForm key={layerAdding} model={model} kinds={[layerAdding]} inside={workspace ?? undefined} initiallyOpen
-                        addLabel={`New ${kindLabel(layerAdding).toLowerCase()}`} onCancel={() => setLayerAdding(undefined)} onCreated={id => { setLayerAdding(undefined); openElement(id); }} /></div>}
+                        addLabel={`New ${kindLabel(layerAdding).toLowerCase()}`} onCancel={() => setLayerAdding(undefined)} onCreated={id => { if (openForm.current === layerAdding) { setLayerAdding(undefined); openElement(id); } }} /></div>}
                 </section>}
                 <div role="tablist" aria-label="Views in this layer" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '8px 12px', borderBottom: `1px solid ${COLOR.border}`, background: '#fff' }}>{uniqueViews.map(({ diagram }) => <button type="button" key={diagram.id} role="tab" aria-selected={diagram.id === openView?.diagram.id} style={{ ...button, background: diagram.id === openView?.diagram.id ? '#e8f8f3' : '#fff' }} onClick={() => goToRow(layer, diagram.id)}>{diagram.name}</button>)}</div>
                 {openView ? <section aria-label={openView.diagram.name} style={{ display: 'flex', flex: 1, minHeight: 450, flexDirection: 'column' }}>{selectedDiagramId === openView.diagram.id && <Suspense fallback={<p style={{ padding: 18 }}>Opening view…</p>}><PaletteKindsContext.Provider value={paletteKinds}><DiagramDisplayScope.Provider value={workspace}><DiagramEditor key={`${openView.diagram.id}:${workspace ?? 'whole'}`} diagramId={openView.diagram.id} /></DiagramDisplayScope.Provider></PaletteKindsContext.Provider></Suspense>}</section> : <section style={{ padding: 24 }}>

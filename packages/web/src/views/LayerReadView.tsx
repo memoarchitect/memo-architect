@@ -250,8 +250,8 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         try {
             const outcome = await declareInPart(placementTarget(model, selected), 'part', label, kind);
             if ('error' in outcome) { setMessage({ text: outcome.error, error: true }); return; }
-            // The new box is the one the reader works on next, where it was added.
-            setSelectedId(outcome.id);
+            // The new box is the one the reader works on next, unless they picked another while it was written.
+            setSelectedId(current => (current === selected.id ? outcome.id : current));
             setMessage({ text: `Added ${label} inside ${selected.name}.` });
         } finally {
             setAdding(false);

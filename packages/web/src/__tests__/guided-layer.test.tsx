@@ -447,6 +447,13 @@ describe('the guided layer workspace', () => {
             expect(container.querySelector('[data-testid="editor"]')?.textContent).toBe('created:created:host,fn,scenario');
         } finally { useModelStore.setState({ createDiagram: previous }); }
     });
+    it('opens a view made on a layer\'s Edit page on that page', async () => {
+        const previous = useModelStore.getState().createDiagram;
+        useModelStore.setState({ createDiagram: async () => 'created', activeView: { type: 'pathway', layer: 'layerWork', page: 'edit' } });
+        try { await render(); await click('New work architecture view');
+            expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerWork', diagramId: 'created', page: 'edit' });
+        } finally { useModelStore.setState({ createDiagram: previous }); }
+    });
     it('shows a creation diagnostic without replacing the open editor', async () => {
         const previous = useModelStore.getState().createDiagram;
         useModelStore.setState({ createDiagram: async options => { options.onError?.('The compiler rejected the declaration.'); return undefined; } });

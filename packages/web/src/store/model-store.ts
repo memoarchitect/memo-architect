@@ -542,7 +542,7 @@ export interface ModelState {
      */
     deletePackage: (qualifiedName: string, options?: { deleteContents?: boolean }) => Promise<PackageMutationResult>;
     addElement: (kind: string, name: string, targetPackage: string) => void;
-    createModelElement: (element: Omit<MemoElement, 'id'> & { id?: string; package?: string }) => string;
+    createModelElement: (element: Omit<MemoElement, 'id'> & { id?: string; package?: string }, options?: { select?: boolean }) => string;
     /** Why a created element's write failed, by element id. The optimistic copy is gone by then. */
     failedCreates: Record<string, string>;
     persistElementAttributes: (elementId: string, attributes: Record<string, string>) => void;
@@ -1624,7 +1624,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
 
         sendElementCreate(newElement);
     },
-    createModelElement: (element) => {
+    createModelElement: (element, { select = true } = {}) => {
         const named = element.id === undefined && get().model ? newElementName(get().model!, element) : undefined;
         const id = element.id ?? named?.id ?? element.name;
         const created: MemoElement = { ...element, id, ...(named ? { shortName: named.shortName } : {}) };
@@ -1632,7 +1632,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
             model: state.model
                 ? { ...state.model, elements: { ...state.model.elements, [id]: created } }
                 : null,
-            selectedElementId: id,
+            ...(select ? { selectedElementId: id } : {}),
             failedCreates: Object.fromEntries(Object.entries(state.failedCreates).filter(([key]) => key !== id)),
         }));
         // The write is asynchronous and can be refused or never sent. Roll the optimistic copy back and record

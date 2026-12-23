@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { indexKinds, kindConformsTo, toModelType, type LegalRelationshipOption, type MemoModelDTO, type MemoRelationship } from '@engine/browser';
 import { AddTile } from '../components/ui/PageTiles';
 import { confirmDialog } from '../components/AppDialogs';
@@ -142,6 +142,8 @@ export function ArchitecturePage(props: ArchitecturePageProps) {
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
     const select = (id: string | undefined) => { setSelectedId(id); const area = id && map.areaOf(id); if (area) setAreaId(area); onSelection?.(id); };
+    const selection = useRef<string>();
+    selection.current = selectedId;
     const asked = requested && (tree.nodeOf(requested) ?? given.at.get(requested)?.[0]?.element.id);
     useEffect(() => { if (!asked) return; setSelectedId(asked); const area = map.areaOf(asked); if (area) setAreaId(area); }, [asked]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { setShow('all'); setAdding(undefined); setNotice(undefined); }, [page]);
@@ -196,9 +198,11 @@ export function ArchitecturePage(props: ArchitecturePageProps) {
     const topKinds = useMemo(() => which === 'implementation' ? (layer.treeKinds ?? []).flatMap(kind => rootKinds(model, workspace, kind)) : which === 'realization' && adding === 'main' ? declarableKinds(model, kinds) : [],
         [adding, which, layer, model, workspace, kinds]);
     const addPart = (name: string, parentId: string, kind?: string) => void run(async () => {
+        const before = selection.current;
         const result = await declareInPart(placementTarget(model, model.elements[tree.anchor(parentId)]), 'part', name, model.registries?.kinds.find(item => item.name === kind));
         if ('error' in result) throw new Error(result.error);
-        select(result.id);
+        // The new part is worked on next, unless the reader picked another while it was written.
+        if (selection.current === before) select(result.id);
     }, `${name} added.`);
     const addTop = (name: string, kind?: string) => {
         if (which === 'logical') { if (systemNode) addPart(name, systemNode.id, kind); return; }
