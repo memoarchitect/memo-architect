@@ -781,6 +781,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
             onNewStep={() => begin('step', 'Add a scenario step', { scenarioId: pageScenario.id })}
             onExistingStep={() => begin('reuse-step', 'Add an existing step', { scenarioId: pageScenario.id }, operationalCatalog(model, 'ScenarioStep').filter(candidate => operationalWorkLevel(model, candidate.id) === level && canonicalFunctionId(model, candidate.id) === candidate.id && !functionalFlowSteps(model, pageScenario.id).steps.some(item => item.step.id === candidate.id)))}
             onPerformer={() => begin('performer', 'Choose the performer', { sourceId: selected!.id }, performerCandidates())}
+            onClearPerformer={() => void save(async () => { await removeLinks([...stepsBy.peopleLinks(selected!.id), ...stepsBy.systemLinks(selected!.id)]); return selected!.id; })}
             onLink={level === 'clinical' ? () => linkSystemCounterpart() : linkClinicalWork}
             onLinkFunction={level === 'operational' ? () => begin('perform-function', 'Link a function that realizes this step', { sourceId: selected!.id }, functions) : undefined}
             onOpenFunction={onFunctional ? id => onFunctional(id) : undefined}

@@ -42,6 +42,8 @@ export interface ScenarioPageProps {
     onNewStep: () => void;
     onExistingStep: () => void;
     onPerformer: () => void;
+    /** Leaves the step with nobody performing it. */
+    onClearPerformer: () => void;
     onLink: () => void;
     /** Operational steps only: link and open the functions that realize the step. */
     onLinkFunction?: () => void;
@@ -51,7 +53,7 @@ export interface ScenarioPageProps {
     onSave: (element: Element, fields: Record<string, string>) => Promise<string | undefined>;
 }
 
-export function ScenarioPage({ model, scenario, selectedId, levelName, writable, diagram, form, notice, onSelect, onOpenWork, onBack, onNewStep, onExistingStep, onPerformer, onLink, onLinkFunction, onOpenFunction, onAllProperties, onSave }: ScenarioPageProps) {
+export function ScenarioPage({ model, scenario, selectedId, levelName, writable, diagram, form, notice, onSelect, onOpenWork, onBack, onNewStep, onExistingStep, onPerformer, onClearPerformer, onLink, onLinkFunction, onOpenFunction, onAllProperties, onSave }: ScenarioPageProps) {
     const [view, setView] = useState<'diagram' | 'table'>('diagram');
     const level = operationalWorkLevel(model, scenario.id);
     const otherLevel: OperationalWorkLevel | undefined = level === 'clinical' ? 'operational' : level === 'operational' ? 'clinical' : undefined;
@@ -152,7 +154,8 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
         <dl className="pathway-scenario-selection-facts">
             {!isStep && CONDITION_FIELDS.filter(([key]) => scenario.attributes[key]).map(([key, text]) => <div key={key}><dt>{text}</dt><dd>{scenario.attributes[key]}</dd></div>)}
             {isStep && <div><dt>Performed by</dt><dd>{performersOf(selected.id).length ? performersOf(selected.id).map(item => <ElementChip key={item.id} model={model} element={item} />) : 'No one yet'}
-                <button type="button" className="pathway-link-button" disabled={!editable} onClick={onPerformer}>Set…</button></dd></div>}
+                <button type="button" className="pathway-link-button" disabled={!editable} onClick={onPerformer}>Set…</button>
+                {performersOf(selected.id).length > 0 && <button type="button" className="pathway-link-button" disabled={!editable} onClick={onClearPerformer}>Clear</button>}</dd></div>}
             {otherLevel && <div aria-label={`${linkWord} ${other.toLowerCase()} ${isStep ? 'steps' : 'work'}`}><dt>{linkWord} {other.toLowerCase()}</dt><dd>
                 {counterparts.length ? counterparts.map(item => <ElementChip key={item.id} model={model} element={item} title={scenarioOf(item.id)?.name} onClick={() => onOpenWork(item.id)} />)
                     : isStep || !stepRows.some(row => row.counterparts.length) ? 'Nothing yet'
