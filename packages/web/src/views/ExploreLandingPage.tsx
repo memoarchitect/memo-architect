@@ -120,10 +120,11 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
         navigate(`/explore?node=${encodeURIComponent(nodeId)}`);
     }
 
-    function openClinical(query?: { group?: string; workflow?: string }) {
+    function openClinical(query?: { subject?: string; group?: string; workflow?: string }) {
         setActiveMode('diagram');
         setActiveView({ type: 'clinical' });
         const params = new URLSearchParams();
+        if (query?.subject) params.set('subject', query.subject);
         if (query?.group) params.set('group', query.group);
         if (query?.workflow) params.set('workflow', query.workflow);
         const search = params.toString();
@@ -180,8 +181,8 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                                 id: item.id, title: item.name, element: item, image: pic ?? undefined, cells: [subCount],
                                 meta: subCount > 0 ? counted(subCount, hasProcedures ? 'procedure' : 'use case') : undefined,
                                 fallback: <SystemArtwork compact variant={index + 2} />,
-                                onOpen: () => openClinical(clinicalPreview.isGroup ? { group: item.id } : { workflow: item.id }),
-                                under: () => below.map(child => ({ id: child.id, title: child.name, element: child, onOpen: () => openClinical({ group: child.id }) })),
+                                onOpen: () => openClinical(clinical!.carriedBy(item.id) ? { subject: clinical!.carriedBy(item.id)!.id } : clinicalPreview.isGroup ? { group: item.id } : { workflow: item.id }),
+                                under: () => below.map(child => { const procedure = clinical!.carriedBy(child.id), element = procedure ?? child; return { id: element.id, title: element.name, element, onOpen: () => openClinical(procedure ? { subject: procedure.id } : { group: child.id }) }; }),
                             };
                         })} />
                     </ExploreSection>

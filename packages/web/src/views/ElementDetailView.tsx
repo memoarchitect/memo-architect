@@ -35,6 +35,8 @@ import * as elementColors from '../lib/element-colors';
 import { ElementAttributes } from './ElementAttributes';
 import { ElementSource } from './ElementSource';
 import { useSearchParams } from 'react-router-dom';
+import { pageOf, useOpenLevel } from './WorkReader';
+import { LEVEL_NAMES } from '../view-routes';
 
 const DENSITY = 'page' as const;
 
@@ -189,6 +191,8 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
     }, [validation, elementId]);
 
     // The tab rides in the address (`?tab=relations`), so a tab can be linked to and Back returns to it.
+    const openLevel = useOpenLevel();
+    const page = useMemo(() => element && model ? pageOf(model, element) : undefined, [element, model]);
     const [params, setParams] = useSearchParams();
     const tab = (ELEMENT_TABS.find(entry => entry.id === params.get('tab'))?.id ?? 'attributes') as ElementTab;
     const chooseTab = (id: ElementTab) => setParams(current => {
@@ -285,6 +289,8 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                         {element.name}
                         <FavoriteToggle favorite={{ type: 'element', ref: element.id }} size={18} />
                     </h1>
+                    {page && <button type="button" onClick={() => openLevel(page[0], { ...page[1] })}
+                        style={{ marginTop: 6, padding: 0, border: 0, background: 'none', color: COLOR.primary, fontSize: FONT.sm, textDecoration: 'underline', cursor: 'pointer' }}>Open in {LEVEL_NAMES[page[0]]}</button>}
 
                     <div style={{ marginTop: 9, paddingTop: 8, borderTop: `1px solid ${COLOR.borderLight}` }}>
                         <EditabilityLegend density={DENSITY} />

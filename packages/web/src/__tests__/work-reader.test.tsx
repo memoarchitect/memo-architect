@@ -123,17 +123,18 @@ describe('the list of a level', () => {
         expect([...container.querySelectorAll('.ui-shelf-title')].map(item => item.textContent)).toEqual(['Treat soft tissue']);
         expect(tiles()).toEqual(['Repair']);
         press('.ui-segment[aria-label=Table]', '');
-        expect(container.querySelector('.ui-table tbody tr')!.textContent).toBe('RepairMend2');
+        expect(container.querySelector('.ui-table tbody tr')!.textContent).toBe('Repair2');
         press('.ui-shelf-fold', 'Treat soft tissue');
         expect(container.querySelector('.ui-shelf-body')!.hasAttribute('hidden')).toBe(true);
     });
 
     it('draws the use cases as a tree whose boxes open their pages, apart from what can be included', () => {
         open('/clinical?view=diagram', grouped);
-        expect([...container.querySelectorAll('.dt-root, .dt-card')].map(item => item.textContent)).toEqual(['Treat', 'Treat soft tissue', 'Mend']);
+        expect([...container.querySelectorAll('.dt-root, .dt-card')].map(item => item.textContent)).toEqual(['Treat', 'Treat soft tissue', 'Repair']);
         expect(container.querySelector('.wr-optional')!.textContent).toBe('includesStepTest');
-        press('.dt-card', 'Mend');
-        expect(h1()).toBe('1.1 Overview');
+        press('.dt-card', 'Repair');
+        expect(container.querySelector('.book-sheet small')!.textContent).toBe('Treatment · Chapter 01');
+        expect(tiles()).toEqual(['Planned repair', 'Stop early']);
     });
 
     it('lists the same groups in the explorer, down to the scenarios', () => {
@@ -144,9 +145,25 @@ describe('the list of a level', () => {
         expect(rows()).toHaveLength(2);
     });
 
-    it('says what a use case is a kind of and what it can include', () => {
-        open('/clinical?group=mend&tab=relations', grouped);
-        expect(related()).toEqual(['Treat soft tissue | specialization | Outgoing →', 'Test | includesStep | Outgoing →', 'Repair | realizesUseCase | ← Incoming']);
+    it('reads a use case one procedure carries out as that procedure, with its workflow and scenarios', () => {
+        const stated = { ...grouped, elements: { ...grouped.elements, mend: { ...grouped.elements.mend, doc: 'The tissue is mended.', attributes: { trigger: 'The tissue is torn.' } } } } as MemoModelDTO;
+        open('/clinical?group=mend&tab=diagram', stated);
+        expect(container.querySelector('.book-sheet h2')!.textContent).toBe('Repair');
+        expect(tiles()).toEqual(['Planned repair', 'Stop early']);
+        expect(container.querySelector('.book-sheet')!.textContent).toContain('The tissue is mended.');
+        expect(sections().some(item => item!.includes('The tissue is torn.'))).toBe(true);
+        expect(container.textContent).not.toContain('Mend');
+    });
+
+    it('keeps the page of a use case that groups others, with the procedures under it', () => {
+        open('/clinical?group=soft', grouped);
+        expect(container.querySelector('.book-sheet h2')!.textContent).toBe('Treat soft tissue');
+        expect(tiles()).toEqual(['Repair']);
+    });
+
+    it('says what a procedure specializes and includes, and does not name its use case beside it', () => {
+        open('/clinical?subject=treatment&tab=relations', grouped);
+        expect(related()).toEqual(['Repair | has workflow | Outgoing →', 'Treat soft tissue | specialization | Outgoing →', 'Test | includesStep | Outgoing →']);
     });
 });
 

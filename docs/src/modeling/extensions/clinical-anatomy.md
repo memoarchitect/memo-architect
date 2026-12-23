@@ -86,11 +86,15 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
 - The **Clinical Procedures** page lists the procedures in one group for each general use
   case, as tiles, as a table or as a use case diagram. A group is a use case that others
   specialize (`:>`). In the
-  diagram, each use case links to its page and to the procedure that carries it out. Filters come from what the procedures' kind
+  diagram, each group and each procedure links to its page. Filters come from what the procedures' kind
   declares, such as target anatomy.
+- A procedure and the use case it carries out are read as one thing. The procedure's page has the
+  use case's description, trigger, success outcome, diagram and relations, and a link to the use case opens
+  the procedure. Only a use case that groups others, or that no procedure carries out, has its own page.
 - A procedure reads as a book. Its overview counts the people, systems, instruments, steps and
-  scenarios, with the average time and the difficulty its steps state. Below are a section for
-  each thing its kind declares (indications, target anatomy, endpoints, challenges and
+  scenarios, with the average time and the difficulty its steps state. Below are its clinical
+  workflow with its scenarios, and a section for each
+  thing its kind declares (indications, target anatomy, endpoints, challenges and
   opportunities). What the model does not say is listed as not specified. The next chapter is
   its workflow, with a row of scenarios. A scenario's page shows the steps as a diagram that
   reads top to bottom, tiles, a table or a tree.

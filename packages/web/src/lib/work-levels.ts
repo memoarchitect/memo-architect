@@ -113,6 +113,14 @@ export function workCatalog(model: MemoModelDTO, level: 'clinical' | 'operationa
     const realizedBy = (id: string) => unique(to(id, 'realizesUseCase').filter(w => operationalConforms(model, w.id, kinds.workflow)));
     /** What a use case is a heading for: the cases that are a kind of it or, when no workflow carries it out, those it includes. */
     const members = (id: string) => { const kinds = kindsOf(id); return kinds.length || realizedBy(id).length ? kinds : children(id); };
+    const carriedIn = (subject: MemoElement) => unique(subjects.workflowsOf(subject).flatMap(item => uses(item.id)));
+    /** The subject, such as a procedure, that is a use case: each has only the other. None for a use case that groups others. */
+    const carriedBy = (id: string): MemoElement | undefined => {
+        const found = kindsOf(id).length ? [] : unique(realizedBy(id).flatMap(item => subjects.subjectsOf(item.id)));
+        return found.length === 1 && carriedIn(found[0]).length === 1 ? found[0] : undefined;
+    };
+    /** The use case a subject is. */
+    const carries = (subject: MemoElement) => carriedIn(subject).find(item => carriedBy(item.id) === subject);
     const capabilitiesFor = (id: string) => unique(to(id, 'enablesUseCase').filter(c => operationalConforms(model, c.id, 'OperationalCapability')));
     const uses = (id: string) => unique(from(id, 'realizesUseCase').filter(x => cases.has(x.id)));
     /** The operational work that realizes a piece of clinical work. */
@@ -187,7 +195,7 @@ export function workCatalog(model: MemoModelDTO, level: 'clinical' | 'operationa
     const loose = unique(single.flatMap(item => [item, ...children(item.id)])).filter(item => !placed.has(item.id));
     if (loose.length) groups.push({ cases: loose });
 
-    return { level, groups, useCases, workflows, unlinked, roots, families, shared, subjects, children, members, kindsOf, generalOf, includes, realizedBy, capabilitiesFor, uses, realization, realizes, scenarios, path, composedFrom, composes, workflowOf };
+    return { level, groups, useCases, workflows, unlinked, roots, families, shared, subjects, children, members, kindsOf, generalOf, includes, realizedBy, carriedBy, carries, capabilitiesFor, uses, realization, realizes, scenarios, path, composedFrom, composes, workflowOf };
 }
 export type WorkCatalog = ReturnType<typeof workCatalog>;
 
