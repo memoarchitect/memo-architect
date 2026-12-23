@@ -538,7 +538,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         const view: ActiveView = { type: 'pathway', layer: layer.name };
         const page = own ? { ...own, label: layer.label } : guided ? {
             id: `layer:${layer.name}`, label: layer.label, path: viewToPath(view)!,
-            group: layer.axis === 'architecture' ? 'structural' as const : 'requirements' as const,
+            group: layer.axis === 'architecture' ? 'structural' as const : 'assurance' as const,
             icon: <SidebarIcon name={LAYER_ICONS[layer.name] ?? 'domain-architecture'} className="tal-layer-icon" />,
             onLaunch: () => openView(view, 'diagram', viewToPath(view)!),
         } : undefined;

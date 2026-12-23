@@ -1,10 +1,11 @@
-// The colour of an item shows its group: one colour per group, the same wherever the item is shown.
+// The colour of an item shows its group, and is the same wherever the item is shown.
 import { describe, expect, it } from 'vitest';
-import { itemColor, type ItemGroup } from '../lib/item-colors';
+import { groupColors, itemColor, type ItemGroup } from '../lib/item-colors';
 import { NAV_ENTRIES } from '../navigation/nav-sections';
 import { VIEW_KIND_META, DIAGRAM_TYPE_META } from '../constants';
 
-const GROUPS: ItemGroup[] = ['behavioral', 'structural', 'software', 'hardware', 'requirements', 'risk', 'humanFactors', 'verification', 'information', 'tools', 'app'];
+const GROUPS: ItemGroup[] = ['behavioral', 'structural', 'software', 'hardware', 'assurance', 'information', 'tools', 'app'];
+const ASSURANCE = ['risk', 'requirements', 'layer:disciplineHumanFactors', 'verification'];
 
 const linear = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** OKLab, where a distance is close to the difference a person sees. */
@@ -14,25 +15,37 @@ const lab = (hex: string) => {
     return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
 };
 
+/** How different two colours look. */
+const apart = (one: string, other: string) => { const from = lab(other); return Math.hypot(...lab(one).map((value, axis) => value - from[axis])); };
+const steps = (colors: string[]) => colors.slice(1).map((color, at) => apart(colors[at], color));
+
 describe('item colours', () => {
     it('keeps a white icon readable on every colour', () => {
-        for (const group of GROUPS) {
-            const [r, g, b] = linear(itemColor(group));
-            expect(1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05), group).toBeGreaterThanOrEqual(3);
+        for (const group of GROUPS) for (const color of groupColors(group)) {
+            const [r, g, b] = linear(color);
+            expect(1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05), `${group} ${color}`).toBeGreaterThanOrEqual(3);
         }
     });
 
-    it('gives every group a clearly different colour', () => {
-        for (const [at, group] of GROUPS.entries()) for (const other of GROUPS.slice(at + 1)) {
-            const from = lab(itemColor(other));
-            expect(Math.hypot(...lab(itemColor(group)).map((value, axis) => value - from[axis])), `${group} ${other}`).toBeGreaterThan(0.09);
+    it('varies the items of a group less than it sets the groups apart', () => {
+        for (const group of GROUPS.filter(group => group !== 'assurance')) {
+            const [base, ...variations] = groupColors(group);
+            for (const color of variations) expect(apart(base, color), `${group} ${color}`).toBeLessThan(0.06);
+            for (const other of GROUPS.filter(other => other !== group)) expect(apart(base, groupColors(other)[0]), `${group} ${other}`).toBeGreaterThan(0.09);
         }
     });
 
-    it('gives the items of a group one colour', () => {
-        for (const id of ['ui-screens', 'soup', 'cybersecurity', 'sbom']) expect(itemColor(id)).toBe(itemColor('software'));
-        for (const id of ['layer:layerContext', 'clinical', 'operational', 'functions']) expect(itemColor(id)).toBe(itemColor('behavioral'));
-        expect(itemColor('layer:projectLayer', 'structural')).toBe(itemColor('structural'));
+    it('sets neighbours in architecture and in assurance a similar step apart', () => {
+        const architecture = steps((['behavioral', 'structural', 'software', 'hardware'] as const).map(group => groupColors(group)[0]));
+        const assurance = steps(ASSURANCE.map(id => itemColor(id)));
+        expect(Math.max(...assurance)).toBeLessThanOrEqual(Math.max(...architecture));
+        expect(Math.min(...assurance)).toBeGreaterThan(0.04);
+    });
+
+    it('gives each item a colour of its group', () => {
+        for (const id of ['software', 'ui-screens', 'soup', 'cybersecurity', 'sbom']) expect(groupColors('software')).toContain(itemColor(id));
+        for (const id of ['layer:layerContext', 'clinical', 'operational', 'functions']) expect(groupColors('behavioral')).toContain(itemColor(id));
+        expect(itemColor('layer:projectLayer', 'structural')).toBe(groupColors('structural')[0]);
     });
 
     it('colours an item alike under its menu id and its navigation id', () => {
@@ -43,6 +56,6 @@ describe('item colours', () => {
     });
 
     it('colours views as information from the model', () => {
-        for (const meta of [...Object.values(VIEW_KIND_META), ...Object.values(DIAGRAM_TYPE_META)]) expect(meta.color).toBe(itemColor('information'));
+        for (const meta of [...Object.values(VIEW_KIND_META), ...Object.values(DIAGRAM_TYPE_META)]) expect(groupColors('information')).toContain(meta.color);
     });
 });
