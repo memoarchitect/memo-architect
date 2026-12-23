@@ -21,10 +21,11 @@ export function systemDefinition(model: MemoModelDTO, systemId: string): string 
 
 /** The ontology's one top of a system's tree in each family. */
 export const SYSTEM_TOP: Record<string, string> = { PhysicalElement: 'HardwareSystem', SoftwareElement: 'SoftwareSystem' };
+const SYSTEM_SUBSYSTEM: Record<string, string> = { PhysicalElement: 'HardwareSubsystem', SoftwareElement: 'SoftwareSubsystem' };
 
 /**
- * The kinds a new top part of a family can be. A system has one top, its Hardware system or Software system, so once
- * that is there nothing more is offered: further parts go under it. A part of a system is realized by any kind.
+ * The kinds a new top part of a family can be. A system can have one Hardware system / Software system as its top,
+ * as well as Hardware subsystems / Software subsystems realizing it. A part of a system is realized by any kind.
  */
 export function rootKinds(model: MemoModelDTO, systemId: string, family: string): KindDefinitionDTO[] {
     const registry = indexKinds(model.registries?.kinds ?? []);
@@ -32,9 +33,10 @@ export function rootKinds(model: MemoModelDTO, systemId: string, family: string)
     const kinds = (model.registries?.kinds ?? []).filter(kind => !kind.isAbstract && /^part\b/.test(kind.construct) && kindConformsTo(kind.name, family, registry));
     const top = kinds.find(kind => kind.name === SYSTEM_TOP[family]);
     if (!top || !isA(systemId, 'System')) return kinds;
+    const subsystem = kinds.find(kind => kind.name === SYSTEM_SUBSYSTEM[family]);
     const definition = systemDefinition(model, systemId);
-    const has = relationshipsOfType(model, 'realizedBy').some(link => (link.sourceId === definition || systemDefinition(model, link.sourceId) === definition) && isA(link.targetId, top.name));
-    return has ? [] : [top];
+    const hasTop = relationshipsOfType(model, 'realizedBy').some(link => (link.sourceId === definition || systemDefinition(model, link.sourceId) === definition) && isA(link.targetId, top.name));
+    return [...(hasTop ? [] : [top]), ...(subsystem ? [subsystem] : [])];
 }
 
 export async function startTree(systemId: string, label: string, kind: KindDefinitionDTO): Promise<{ id: string } | { error: string }> {

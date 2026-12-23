@@ -36,10 +36,10 @@ export function FunctionTree({ model, id, name, workspace, isFunction = false, f
         empty={filtered ? 'No function matches.' : isFunction ? 'No subfunctions yet.' : 'No functions yet.'} />;
 }
 
-export function PartTree({ model, id, name, branch, onSelect }: { model: MemoModelDTO; id: string; name: string; branch: BreakdownBranch; onSelect: (id: string) => void }) {
+export function PartTree({ model, id, name, branch, parent, onSelect }: { model: MemoModelDTO; id: string; name: string; branch: BreakdownBranch; parent?: { id: string; label: string } | null; onSelect: (id: string) => void }) {
     const writable = useWritable();
     const breakdown = useMemo(() => readBreakdown(model, id, branch), [model, id, branch]);
     const branches = useMemo(() => breakdownNodes(breakdown), [breakdown]);
     const growth = useMemo(() => writable ? breakdownGrowth(model, id, branch, breakdown) : undefined, [writable, model, id, branch, breakdown]);
-    return <GrowingTree key={`${id}:${branch}`} rootLabel={name} branches={branches} growth={growth} onSelect={onSelect} empty="No parts yet." />;
+    return <GrowingTree key={`${id}:${branch}`} rootLabel={name} parent={parent} branches={branches} growth={growth} onSelect={onSelect} empty="No parts yet." />;
 }

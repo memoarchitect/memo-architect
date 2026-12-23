@@ -1926,38 +1926,37 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
 
                                 {(() => {
                                     const parentCrumb = breadcrumbs.length > 1 ? breadcrumbs[breadcrumbs.length - 2] : null;
+                                    const parentRef = parentCrumb ? { id: parentCrumb.id, label: parentCrumb.name } : null;
                                     const isSoS = node.tier === 'sos';
-                                    const childItems = isSoS && sosGrouped
-                                        ? sosGrouped.internalGroups.flatMap(g => g.systems)
-                                        : (directChildren?.items ?? []);
+                                    const structuralBranch = node.bucket === 'hardware' ? 'hardware' as const
+                                        : node.bucket === 'software-module' || node.bucket === 'software-runtime' ? 'software' as const
+                                        : node.bucket === 'logical' || isSoS || node.tier === 'system' || node.tier === 'subsystem' ? 'logical' as const
+                                        : null;
+                                    if (structuralBranch) {
+                                        return (
+                                            <section className="se-article-section" aria-label={`${node.name} breakdown`} style={{ marginTop: 28 }}>
+                                                <h2 className="se-article-h2">Breakdown</h2>
+                                                <PartTree model={model} id={node.id} name={node.name} branch={structuralBranch} parent={parentRef} onSelect={id => openNode(id)} />
+                                            </section>
+                                        );
+                                    }
+                                    const childItems = directChildren?.items ?? [];
                                     const branches = childItems.map(item => ({
                                         id: item.targetId,
                                         label: item.name,
                                         children: buildElementDecomposition(model, item.targetId),
                                     }));
                                     const guideLayers = useModelStore.getState().guide?.layers ?? [];
-                                    const addTarget = isFeatureEnabled('guide') ? (() => {
-                                        if (node.bucket === 'functional') {
-                                            const layer = guideLayers.find(l => l.workbench === 'functional')?.name ?? 'layerFunctional';
-                                            return { label: '+ Function', layer };
-                                        }
-                                        if (node.bucket === 'hardware') {
-                                            const layer = guideLayers.find(l => l.workbench === 'hardware' || l.name.toLowerCase().includes('hardware'))?.name ?? 'layerHardware';
-                                            return { label: '+ Hardware', layer };
-                                        }
-                                        if (node.bucket === 'software-module' || node.bucket === 'software-runtime') {
-                                            const layer = guideLayers.find(l => l.workbench === 'software' || l.name.toLowerCase().includes('software'))?.name ?? 'layerSoftware';
-                                            return { label: '+ Software', layer };
-                                        }
-                                        const layer = guideLayers.find(l => l.workbench === 'logical' || l.name.toLowerCase().includes('logical'))?.name ?? 'layerLogical';
-                                        return { label: isSoS ? '+ System' : '+ Component', layer };
-                                    })() : null;
+                                    const addTarget = isFeatureEnabled('guide') && node.bucket === 'functional' ? {
+                                        label: '+ Function',
+                                        layer: guideLayers.find(l => l.workbench === 'functional')?.name ?? 'layerFunctional',
+                                    } : null;
                                     if (!parentCrumb && branches.length === 0 && !addTarget) return null;
                                     return (
                                         <section className="se-article-section" aria-label={`${node.name} breakdown`} style={{ marginTop: 28 }}>
                                             <h2 className="se-article-h2">Breakdown</h2>
                                             <DecompositionTree
-                                                parent={parentCrumb ? { id: parentCrumb.id, label: parentCrumb.name } : null}
+                                                parent={parentRef}
                                                 rootLabel={node.name}
                                                 branches={branches}
                                                 onSelect={id => openNode(id)}
