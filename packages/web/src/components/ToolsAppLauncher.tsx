@@ -735,7 +735,26 @@ export function ToolsAppLauncher({ groups, layerTools, active, shown }: ReturnTy
                 <div className="tal-popover" role="menu" aria-label="Apps and tools">
                     <div className="tal-popover-head">
                         <span className="tal-popover-title">MEMO Apps &amp; Tools</span>
-                        <span className="tal-popover-meta">{shown?.label}</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setOpen(false);
+                                    useModelStore.getState().setActiveMode('dashboard');
+                                    useModelStore.getState().setActiveView({ type: 'apps-directory' });
+                                    window.history.pushState(null, '', '/apps');
+                                    window.dispatchEvent(new PopStateEvent('popstate'));
+                                }}
+                                style={{
+                                    border: 'none', background: 'transparent', padding: '2px 6px', borderRadius: 4,
+                                    fontSize: 11, fontWeight: 600, color: '#2563EB', cursor: 'pointer',
+                                }}
+                                title="Open the full Apps & Tools directory with descriptions and when to use each"
+                            >
+                                All apps &amp; guide →
+                            </button>
+                            <span className="tal-popover-meta">{shown?.label}</span>
+                        </span>
                     </div>
 
                     <div className="tal-scroll">

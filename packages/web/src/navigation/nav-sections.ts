@@ -52,6 +52,7 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     features: 'guide',
     'capabilities-features': 'guide',
     dashboards: 'guide',
+    'apps-directory': 'guide',
     'custom-dashboard': 'guide',
     guide: 'guide',
     pathway: 'guide',
@@ -136,6 +137,7 @@ export interface NavEntry {
 export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'explore', label: 'System Explorer', icon: '◈', section: 'guide', target: { view: { type: 'explore' } } },
     { id: 'dashboard', label: 'Dashboard', icon: '⌂', section: 'guide', target: { mode: 'dashboard' } },
+    { id: 'apps-directory', label: 'Apps & Tools Guide', icon: '⊞', section: 'guide', target: { view: { type: 'apps-directory' } } },
     { id: 'guide', label: 'Guided Pathways', icon: '🧭', section: 'guide', target: { view: { type: 'guide' } }, feature: 'guide' },
 
     // The Model Explorer section: each domain entry opens the explorer on that one top-level group

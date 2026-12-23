@@ -61,6 +61,7 @@ const STATIC_VIEW_PATHS: Record<string, string> = {
     'ui-screens': '/ui-screens',
     rules: '/rules',
     dashboards: '/dashboards',
+    'apps-directory': '/apps',
     change: '/projects',
     releases: '/releases',
     soup: '/soup',
@@ -103,7 +104,7 @@ export function isWorkLevel(view: string | undefined): view is 'clinical' | 'ope
 }
 
 /** Pages that show the whole model whatever system is chosen, such as Home, Systems and the levels. */
-const WHOLE_MODEL_VIEWS: ReadonlySet<string> = new Set(['dashboard', 'systems', 'logical', 'context', 'requirements', 'risk', 'human-factors', 'cybersecurity', 'verification', 'functions', 'clinical', 'operational', 'functional', 'capabilities', 'features', 'capabilities-features', 'software', 'hardware', 'sbom', 'bom', 'dhf-dashboard', 'ui-screens',
+const WHOLE_MODEL_VIEWS: ReadonlySet<string> = new Set(['dashboard', 'apps-directory', 'systems', 'logical', 'context', 'requirements', 'risk', 'human-factors', 'cybersecurity', 'verification', 'functions', 'clinical', 'operational', 'functional', 'capabilities', 'features', 'capabilities-features', 'software', 'hardware', 'sbom', 'bom', 'dhf-dashboard', 'ui-screens',
     'ontology', 'rules', 'model-diff', 'import', 'settings']);
 
 /** The chosen system, on a page that narrows to it. On one that shows the whole model it is kept for the next

@@ -193,6 +193,7 @@ export type ActiveView =
     | { type: 'functional' }  // the same page for what the system does inside
     | { type: 'explore'; nodeId?: string; tab?: 'overview' | 'functions' | 'interfaces' | 'views' | 'assurance'; mode?: 'architecture' | 'operational' | 'assurance' | 'documents'; domain?: 'hardware' | 'software' | 'deployment' } // hierarchical SoS & systems explorer
     | { type: 'dashboards' }          // custom dashboards: list
+    | { type: 'apps-directory' }      // all apps & tools directory with guidance
     | { type: 'custom-dashboard'; dashboardId: string; scope?: DashboardScope } // one markdown dashboard
     | { type: 'review-dashboard' }    // N1: first-review "money shot" view (#132)
     | { type: 'pathway'; layer: string; diagramId?: string; work?: 'clinical' | 'operational'; artifactId?: string; createCase?: boolean; /** A page of the layer's workbench (`layerPages`). */ page?: string }
