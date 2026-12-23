@@ -17,6 +17,8 @@ const QUANTITY = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*\[([^\]]+)\]
 
 const control = { width: '100%', minWidth: 0, fontSize: FONT.sm, padding: '4px 6px', border: `1px solid ${COLOR.border}`, borderRadius: 6, background: COLOR.surface, color: COLOR.primary } as const;
 
+const STORAGE_UNITS = new Set(['B', 'byte', 'bit', 'o', 'octet']);
+
 /** The units a quantity may be written in: every unit of the library with the attribute's dimension, by symbol. */
 export function unitsFor(attribute: KindAttributeDTO, unitTable: UnitTableDTO | undefined): string[] {
     const powers = attribute.quantity?.powers;
@@ -29,7 +31,9 @@ export function unitsFor(attribute: KindAttributeDTO, unitTable: UnitTableDTO | 
     const names = Object.entries(unitTable.units).filter(([, unit]) => !unit.offset && same(unit.powers)).map(([name]) => symbols[name] ?? name);
     const reference = attribute.quantity!.unit;
     // The reference unit first, then its common decimal multiples as the examples write them, then the rest.
-    const prefixed = ['milli', 'micro', 'kilo'].filter(prefix => unitTable.prefixes[prefix] !== undefined).map(prefix => `${prefix}*${reference}`);
+    // Storage is counted in whole bytes or bits, so its multiples only go up.
+    const multiples = STORAGE_UNITS.has(reference.replace(/^.*\*/, '')) ? ['kilo', 'mega', 'giga'] : ['milli', 'micro', 'kilo'];
+    const prefixed = multiples.filter(prefix => unitTable.prefixes[prefix] !== undefined).map(prefix => `${prefix}*${reference}`);
     return [...new Set([reference, ...prefixed, ...names])];
 }
 
