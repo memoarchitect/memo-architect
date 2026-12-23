@@ -33,8 +33,15 @@ const IDENTITY_ATTRIBUTES: Record<string, string> = {
     name: 'The element name in SysML. Renaming touches every reference, so do it in the source file.',
 };
 
+/** Attributes the build reads off the declaration. The writer never states them, so an edit here would be lost. */
+const DERIVED_ATTRIBUTES: Record<string, string> = {
+    usageType: 'The type the declaration names. Change it by retyping the declaration.',
+    elementPackage: 'The package that holds the declaration.',
+};
+
 /** How an element attribute may be edited. */
 export function attributeEditability(key: string): Editability {
+    if (DERIVED_ATTRIBUTES[key]) return { kind: 'derived', reason: DERIVED_ATTRIBUTES[key] };
     const reason = IDENTITY_ATTRIBUTES[key];
     return reason ? { kind: 'identity', reason } : EDITABLE;
 }
