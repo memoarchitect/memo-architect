@@ -20,12 +20,25 @@ import { SearchField } from '../components/ui/Controls';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 
 const BILLS: Record<PartFamily, { title: string; about: string; part: string; columns: string[]; none: string }> = {
-    software: { title: 'Software bill of materials (SBOM)', part: 'Component', columns: ['version', 'supplier', 'licenseExpression', 'packageUrl'],
-        about: 'Every software component and SOUP item of the model, with its version, supplier and license where the model states them.', none: 'The model declares no software.' },
+    software: { title: 'Software bill of materials (SBOM)', part: 'Component', columns: ['version', 'supplier', 'licenseExpression', 'packageUrl', 'integrationKind', 'documentationLevel'],
+        about: 'Externally developed, OTS, and SOUP software components in the model, with their version, supplier, license and package URL.', none: 'The model declares no externally developed or SOUP software components.' },
     hardware: { title: 'Bill of materials (BOM)', part: 'Part', columns: ['partNumber', 'supplier'],
         about: 'Every hardware part of the model, with its part number and how many of it the model uses.', none: 'The model declares no hardware.' },
 };
 const SBOM_ENTRY_COLUMNS = ['componentName', 'version', 'supplier', 'licenseExpression', 'packageUrl', 'checksum'];
+const EXTERNAL_SW_KINDS = ['SOUPSoftwareModule', 'OTSSoftwareModule', 'OTSSoftwareComponent', 'SBOMEntry'] as const;
+
+/** Whether a software element is externally developed (SOUP, OTS, SBOM entry, or explicitly marked not internally developed). */
+function isExternalSoftware(model: MemoModelDTO): (id: string) => boolean {
+    const isExternalKind = layerMember(model, EXTERNAL_SW_KINDS);
+    return id => {
+        const el = model.elements[id];
+        if (!el) return false;
+        if (isExternalKind(el)) return true;
+        const internal = el.attributes?.internallyDeveloped;
+        return internal !== undefined && String(internal).toLowerCase() === 'false';
+    };
+}
 
 /** The software bills of materials the model declares, each with its entries. */
 function declaredBills(model: MemoModelDTO) {
@@ -45,9 +58,13 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
         if (!model) return [];
         const ids = Object.keys(model.elements);
         if (family === 'hardware') return hardwareBill(model, ids);
+        // SBOM lists only externally developed, OTS, and SOUP components — never internal software modules.
+        const external = isExternalSoftware(model);
         // A SOUP item's version is a release of it, so it is read where the SOUP page reads it.
         const versions = new Map(soupLibrary(model).entries.map(entry => [entry.id, entry.versions.map(version => version.revision).filter(Boolean).join(', ')]));
-        return softwareBill(model, ids).map(row => ({ ...row, version: row.version || versions.get(row.targetId) || versions.get(row.id) || undefined }));
+        return softwareBill(model, ids)
+            .filter(row => external(row.id) || external(row.targetId))
+            .map(row => ({ ...row, version: row.version || versions.get(row.targetId) || versions.get(row.id) || undefined }));
     }, [model, family]);
     const declared = useMemo(() => model && family === 'software' ? declaredBills(model) : [], [model, family]);
     if (!model) return <p role="status">Loading the bill of materials…</p>;
