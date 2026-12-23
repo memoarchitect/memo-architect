@@ -120,6 +120,33 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
             expect(readFileSync(join(root, file), 'utf8')).toBe(before);
         });
     }, 180_000); // The transaction is followed by several independent full compiler reloads.
+    it('adds a function and its allocation to the system in one edit, wherever the function sits in the tree', async () => {
+        const targets = { componentKinds: ['System', 'LogicalComponent'] };
+        const bare = source.replace('    allocation allocate sharedResponsibility to monitor;\n', '')
+            .replace('action sharedResponsibility', 'action secondTree : SystemFunction;\n    allocation allocate secondTree to pump;\n    action sharedResponsibility');
+        await withExample({ [file]: bare, [otherFile]: otherSource }, async (project, root) => {
+            const outlines = selectedOutlineSource(root, config());
+            const reload = async () => dto(await loadProjectModel({ projectRoot: root, config: config(), cache: false }));
+            const allocated = (model: ReturnType<typeof dto>, id: string) => model.relationships.filter(edge => edge.type === 'allocatedTo' && edge.sourceId === id).map(edge => edge.targetId);
+            // Two top functions and no FunctionalRoot: a named parent is enough, and the tree gets no new root.
+            const pump = { workspace: 'function_creation::PumpSystem', operation: 'system-function' as const, componentId: 'function_creation::pump', ...targets };
+            const child = await createFunction(root, dto(project), { ...pump, parentFunctionId: 'function_creation::sharedResponsibility::measure' }, 'Read sensor', outlines, file);
+            expect(child).toMatchObject({ success: true, elementId: 'function_creation::sharedResponsibility::measure::readSensor' });
+            const text = readFileSync(join(root, file), 'utf8');
+            expect(text).toContain('allocate sharedResponsibility.measure.readSensor to pump;');
+            expect(text).not.toContain('FunctionalRoot');
+            const grown = await reload();
+            expect(allocated(grown, child.elementId!)).toEqual(['function_creation::pump']);
+            // A system with no functions: its first one starts the tree, and only the function named is allocated.
+            const first = await createFunction(root, grown, { workspace: 'function_creation::MonitorSystem', operation: 'system-function', componentId: 'function_creation::monitor', ...targets }, 'Show pressure', outlines, file);
+            expect(first, first.error).toMatchObject({ success: true, elementId: 'function_creation::rootFunction::showPressure' });
+            const started = await reload();
+            expect(functionalStructure(started, 'function_creation::MonitorSystem').root?.id).toBe('function_creation::rootFunction');
+            expect(allocated(started, first.elementId!)).toEqual(['function_creation::monitor']);
+            expect(allocated(started, 'function_creation::rootFunction')).toEqual([]);
+        });
+    }, 180_000);
+
     it('guides decomposition, cross-system flows and component realization without duplicating system functions', async () => {
         await withExample({ [file]: source.replace('private import component_template::*;', 'private import component_template::*; private import monitor_functions::TelemetrySystem;'), [otherFile]: otherSource, [monitorFile]: monitorSource }, async (project, root) => {
             const outlines = selectedOutlineSource(root, config());

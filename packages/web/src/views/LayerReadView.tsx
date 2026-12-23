@@ -603,11 +603,11 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     </section>;
 }
 
-/** An empty family tree: its root is named here and written inside the system's definition, with what it realizes. */
+/** An empty family tree: its root is named here and written beside the system's definition, with what it realizes. */
 function StartTree({ model, systemId, systemName, family, kind, onStarted }: {
     model: MemoModelDTO; systemId: string; systemName: string; family: string; kind: string; onStarted: (id: string) => void;
 }) {
-    const kinds = useMemo(() => rootKinds(model, kind), [model, kind]);
+    const kinds = useMemo(() => rootKinds(model, systemId, kind), [model, systemId, kind]);
     const [label, setLabel] = useState('');
     const [kindName, setKindName] = useState('');
     const [writing, setWriting] = useState(false);
@@ -637,7 +637,7 @@ function StartTree({ model, systemId, systemName, family, kind, onStarted }: {
             </label>}
             <button type="submit" disabled={writing || !label.trim()}>
                 {writing ? 'Starting…' : `Start the ${family} tree`}</button>
-            <p className="layer-read-rationale">Writes the root as a {chosen?.label.toLowerCase()} beside {systemName}'s definition, and {systemName} realized by it inside the definition.</p>
+            <p className="layer-read-rationale">Writes the root as a {chosen?.label.toLowerCase()} beside {systemName}'s definition, and {systemName} realized by it.</p>
         </>}
         {error && <p role="alert" className="layer-read-error">{error}</p>}
     </form>;

@@ -44,15 +44,20 @@ async function createFunctionSource(
     const existingImplementation = context.componentFunctionId ? model.elements[context.componentFunctionId] : undefined;
     if (context.componentFunctionId && (!existingImplementation || existingImplementation.isDefinition || !conforms(existingImplementation.id, 'ComponentFunction') || !systemMembers.has(existingImplementation.id))) return fail('Choose a component function in this system.');
     const component = context.componentId ? model.elements[context.componentId] : undefined;
-    if (context.componentId && (!component || component.isDefinition || !(context.componentKinds ?? []).some(kind => conforms(component.id, kind)) || !model.workspaceMembership.membership[component.id]?.includes(system.id))) return fail('Choose a software or hardware component inside the selected system.');
+    if (context.componentId && (!component || component.isDefinition || !(context.componentKinds ?? []).some(kind => conforms(component.id, kind)) || !model.workspaceMembership.membership[component.id]?.includes(system.id))) return fail('Choose something inside the selected system that takes a function.');
     if ((component || operation === 'system-function') && !existingImplementation && !name.trim()) return fail('Name the component function.');
     if (operation === 'root' && root) return { success: true, elementId: root.id, filePath: root.file, sourceFiles: [] };
     if (operation === 'root' && context.rootFunctionId) return adoptFunctionTree(projectRoot, model, system, context.rootFunctionId, outlines, expectedFile, roots.length > 0);
     const { candidates, adoptable } = functionalStructure(model, system.id);
     if (!root && adoptable) root = adoptable;
-    const parent = operation === 'system-function' && root ? model.elements[canonicalFunctionId(model, context.parentFunctionId ?? root.id)] : root;
-    if (operation === 'system-function' && (!root || !parent || parent.isDefinition || !conforms(parent.id, 'SystemFunction') || !systemMembers.has(parent.id))) return fail('Set up the parent function, then choose a function in this system.');
-    const home = existingImplementation ?? (operation === 'system-function' ? parent! : root ?? system);
+    const allocatedTo = (source: string, target: string) => model.relationships.some(edge => edge.type === 'allocatedTo' && edge.sourceId === source && edge.targetId === target);
+    // A named parent is enough: a system given several top functions has no single root to start from.
+    const parentId = context.parentFunctionId ?? root?.id;
+    const parent = operation === 'system-function' ? parentId ? model.elements[canonicalFunctionId(model, parentId)] : undefined : root;
+    // The first function allocated to a system starts its function tree in the same edit.
+    const startsTree = operation === 'system-function' && !!component && !parentId;
+    if (operation === 'system-function' && !startsTree && (!parent || parent.isDefinition || !conforms(parent.id, 'SystemFunction') || !(systemMembers.has(parent.id) || (component && allocatedTo(parent.id, component.id))))) return fail('Set up the parent function, then choose a function in this system.');
+    const home = existingImplementation ?? (operation === 'system-function' ? parent ?? system : root ?? system);
     if (home.file !== expectedFile) return fail('The functional root changed; reload before creating the function.');
     if (home.provenance && !home.provenance.declaration.writable) return fail('The functional root source is read-only.');
     const absolute = resolve(projectRoot, home.file);
@@ -66,10 +71,10 @@ async function createFunctionSource(
     let newRootBody: string | undefined;
     let rootId = root?.id;
     let childId: string | undefined;
-    const childParent = operation === 'system-function' ? parent! : root;
+    const childParent = operation === 'system-function' ? parent : root;
     const childName = unique(childParent?.id ?? `${home.package}::rootFunction`, name.trim() || 'componentFunction');
     const child = !existingImplementation && (component || operation === 'system-function') ? `action ${childName} : memo_architecture_functional_functions::${operation === 'system-function' ? 'SystemFunction' : 'ComponentFunction'} {\n    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(name.trim())}; }\n}` : '';
-    if (!root) {
+    if (!root && !(operation === 'system-function' && parent)) {
         // "Start the function tree" names the top function; otherwise it is the system's function.
         const rootLabel = operation === 'root' && name.trim() ? name.trim() : `${system.name} function`;
         const rootName = unique(home.package, operation === 'root' && name.trim() ? rootLabel : 'rootFunction'); rootId = `${home.package}::${rootName}`;
@@ -81,25 +86,29 @@ async function createFunctionSource(
         newRootBody = body;
     }
     if (existingImplementation) childId = existingImplementation.id;
-    else if (component || operation === 'system-function') childId = `${operation === 'system-function' ? parent!.id : rootId}::${childName}`;
+    else if (component || operation === 'system-function') childId = `${childParent?.id ?? rootId}::${childName}`;
     // A dependency names its ends by qualified name, the shortest that resolves in this package; one written by this
     // same edit is not in the model yet, and is in this package.
     const named = (id: string) => model.elements[id]
         ? referenceName(model, id, { at: home.package!, source }, 'qualified') : id.slice(home.package!.length + 2);
-    const additions = [!roots.length ? `#memo_architecture_functional_functions::FunctionalRoot dependency from ${named(system.id)} to ${named(rootId!)};` : '',
+    // A tree the system already has through its allocations stays as it is when a function is added to it.
+    const linksRoot = !roots.length && !!rootId && !(operation === 'system-function' && component && parent);
+    const additions = [linksRoot ? `#memo_architecture_functional_functions::FunctionalRoot dependency from ${named(system.id)} to ${named(rootId!)};` : '',
         systemFunction && childId && !model.relationships.some(edge => edge.type === 'realizes' && edge.sourceId === childId && edge.targetId === systemFunction.id) ? `#ModelingMetadata::Refinement dependency from ${named(childId)} to ${named(systemFunction.id)};` : '',
     ].filter(Boolean).join('\n');
     const edits = new Map<string, { source: string; outline: SourceOutline; members: Map<string, string> }>();
     edits.set(home.file, { source, outline, members: new Map([[home.package, [newRootBody, additions].filter(Boolean).join('\n')]]) });
-    if (child && (root || operation === 'system-function')) edits.get(home.file)!.members.set(operation === 'system-function' ? parent!.id : root!.id, child);
+    if (child && childParent) edits.get(home.file)!.members.set(childParent.id, child);
     const allocated = existingImplementation ? model.relationships.filter(edge => edge.type === 'allocatedTo' && edge.sourceId === existingImplementation.id) : [];
     if (component && allocated.some(edge => edge.targetId !== component.id)) return fail('This component function is already allocated elsewhere. Review its existing allocation first.');
     if (component && !allocated.some(edge => edge.targetId === component.id)) {
         // Placed and named like every other link (`linkPlacement`): inside the definition that features the component.
         const implementationId = existingImplementation?.id ?? childId!;
-        const withChild: Pick<MemoModelDTO, 'elements'> = existingImplementation ? model : { elements: { ...model.elements, [implementationId]: {
-            id: implementationId, name: name.trim(), shortName: childName, kind: 'ComponentFunction', construct: 'action', layer: '', file: home.file,
-            package: home.package, attributes: {}, parentAction: operation === 'system-function' ? parent!.id : rootId } } };
+        const withChild: Pick<MemoModelDTO, 'elements'> = existingImplementation ? model : { elements: { ...model.elements,
+            ...(newRootBody ? { [rootId!]: { id: rootId!, name: rootId!.slice(home.package.length + 2), shortName: rootId!.slice(home.package.length + 2), kind: 'SystemFunction', construct: 'action', layer: '', file: home.file, package: home.package, attributes: {} } } : {}),
+            [implementationId]: {
+            id: implementationId, name: name.trim(), shortName: childName, kind: operation === 'system-function' ? 'SystemFunction' : 'ComponentFunction', construct: 'action', layer: '', file: home.file,
+            package: home.package, attributes: {}, parentAction: childParent?.id ?? rootId } } };
         const placed = linkPlacement({ sourceId: implementationId, targetId: component.id }, 'allocate', withChild);
         if (placed.error) return fail(placed.error);
         const featuring = placed.owner ? model.elements[placed.owner.id] : undefined;

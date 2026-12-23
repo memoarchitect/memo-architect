@@ -23,7 +23,9 @@ import { viewWriteup } from '../lib/viewpoint-book';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { documentInRelease, functionalStructure, type DiagramDTO, type MemoElement, type MemoModelDTO, type ViewpointDTO } from '@engine/browser';
-import { writeFunctionalWork } from '../lib/functional-authoring';
+import { breakdownCards, breakdownGrowth, readBreakdown, type BreakdownBranch } from '../lib/breakdown';
+import { onlySystemOf } from '../lib/function-growth';
+import { FunctionTree, PartTree } from './ElementTree';
 import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { RelationTables } from '../components/ui/PageSections';
@@ -298,6 +300,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     const [docSourceFilter, setDocSourceFilter] = useState<'all' | 'memo' | 'external'>('all');
     const [docSearch, setDocSearch] = useState('');
     const [structureView, setStructureView] = useState<'cards' | 'table'>('cards');
+    const [partView, setPartView] = useState<'cards' | 'table' | 'tree'>('tree');
     const [structureGroupByPkg, setStructureGroupByPkg] = useState(false);
     const [ifaceGroupByPkg, setIfaceGroupByPkg] = useState(false);
     const [hwSection, setHwSection] = useState<'tiles' | 'breakdown' | 'ibd' | 'interfaces' | 'bom' | 'rollups'>('tiles');
@@ -326,13 +329,9 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     useEffect(() => {
         setPickerCollapsed(behPage === 'flows');
     }, [resolvedNodeId, activeTab, behPage]);
-    const [behView, setBehView] = useState<'cards' | 'table'>('table');
+    const [behView, setBehView] = useState<'cards' | 'table' | 'tree'>('table');
     const [behGroupByPkg, setBehGroupByPkg] = useState(false);
     const [fnTreeMode, setFnTreeMode] = useState<'tree' | 'diagram'>('tree');
-    const [addingFn, setAddingFn] = useState(false);
-    const [newFnName, setNewFnName] = useState('');
-    const [fnBusy, setFnBusy] = useState(false);
-    const [fnError, setFnError] = useState<string | null>(null);
     const [addingCapFeat, setAddingCapFeat] = useState<'capability' | 'feature' | null>(null);
     const [capFeatName, setCapFeatName] = useState('');
     const [capFeatDoc, setCapFeatDoc] = useState('');
@@ -651,20 +650,31 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         () => (model && node ? exploreFunctionsTreeForNode(model, node.id) : { tree: [], totalCount: 0 }),
         [model, node],
     );
+    // What the element is made of in each branch, read wherever the model says it, and whether a first part can be added.
+    const canWrite = connected && !useModelStore(s => s.pinned);
+    const breakdowns = useMemo(() => {
+        const read = (branch: BreakdownBranch) => {
+            const found = model && node ? readBreakdown(model, node.id, branch) : { parts: [], children: () => [] };
+            return { found, canAdd: !!model && !!node && canWrite && breakdownGrowth(model, node.id, branch, found).kindsFor(undefined).length > 0 };
+        };
+        return { logical: read('logical'), hardware: read('hardware'), software: read('software') };
+    }, [model, node, canWrite]);
+    const withParts = <T extends { directBreakdown: ExploreCardItem[] }>(overview: T, branch: BreakdownBranch): T =>
+        model ? { ...overview, directBreakdown: breakdownCards(model, breakdowns[branch].found, overview.directBreakdown) } : overview;
     const hwOverview = useMemo(
-        () => (model && node ? exploreHardwareOverview(model, node.id) : { directBreakdown: [], hardwareIbds: [], hardwareInterfaces: [], bomRows: [] }),
-        [model, node],
+        () => withParts(model && node ? exploreHardwareOverview(model, node.id) : { directBreakdown: [], hardwareIbds: [], hardwareInterfaces: [], bomRows: [] }, 'hardware'),
+        [model, node, breakdowns],
     );
     const behOverview = useMemo(
         () => (model && node ? exploreBehaviorOverview(model, node.id) : { contextDiagram: null, functionalTree: null, directFunctions: [], functionalFlows: [], clinicalScenarios: [] }),
         [model, node],
     );
     const logicalOverview = useMemo(
-        () => (model && node ? exploreLogicalOverview(model, node.id) : { directBreakdown: [], blockDiagram: null, interfaces: [] }),
-        [model, node],
+        () => withParts(model && node ? exploreLogicalOverview(model, node.id) : { directBreakdown: [], blockDiagram: null, interfaces: [] }, 'logical'),
+        [model, node, breakdowns],
     );
     const swOverview = useMemo(
-        () => (model && node ? exploreSoftwareOverview(model, node.id) : {
+        () => withParts(model && node ? exploreSoftwareOverview(model, node.id) : {
             modules: [],
             directBreakdown: [],
             blockDiagram: null,
@@ -677,8 +687,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
             containmentItems: [],
             containmentDiagram: null,
             uiScreens: [],
-        }),
-        [model, node],
+        }, 'software'),
+        [model, node, breakdowns],
     );
     const viewReferences = useMemo(
         () => (model && node ? exploreViewReferences(model, node.id) : []),
@@ -2392,44 +2402,18 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         const hasScenarios = behOverview.clinicalScenarios.length > 0;
 
                         const hasTree = !!behOverview.functionalTree || hasFns;
+                        // A page below a system works in that system: the nearest one on the path to it.
+                        const roots = new Set(model.workspaceMembership?.workspaces.filter(w => w.scope !== 'virtual').map(w => w.root));
+                        const fnWorkspace = node.workspaceRoot
+                            ?? [...breadcrumbs].reverse().map(crumb => model.workspaceMembership?.definitionOf?.[crumb.id] ?? crumb.id).find(id => roots.has(id))
+                            ?? useModelStore.getState().workspace ?? (isFunctionNode ? onlySystemOf(model, node.id) : undefined) ?? undefined;
+                        const canAddFunctions = canWrite && Boolean(fnWorkspace);
                         if (behPage === 'tree') {
-                            const fnWorkspace = node.workspaceRoot ?? useModelStore.getState().workspace ?? null;
                             const fnStruct = fnWorkspace ? functionalStructure(model, fnWorkspace) : null;
                             const parentCrumb = isFunctionNode && breadcrumbs.length > 1 ? breadcrumbs[breadcrumbs.length - 2] : null;
-                            const fnBranches = isFunctionNode
-                                ? buildElementDecomposition(model, node.element.id)
-                                : behOverview.directFunctions.length > 0
-                                    ? behOverview.directFunctions.map(fn => ({
-                                        id: fn.id,
-                                        label: fn.name,
-                                        children: buildElementDecomposition(model, fn.id),
-                                    }))
-                                    : fnStruct?.root
-                                        ? buildElementDecomposition(model, fnStruct.root.id)
-                                        : [];
-                            const canAddFn = connected && !useModelStore.getState().pinned && Boolean(fnWorkspace);
-                            const parentFunctionId = isFunctionNode ? node.element.id : fnStruct?.root?.id;
-                            const submitNewFn = async (e: React.FormEvent) => {
-                                e.preventDefault();
-                                const trimmed = newFnName.trim();
-                                if (!trimmed || !fnWorkspace) return;
-                                setFnBusy(true);
-                                setFnError(null);
-                                try {
-                                    await writeFunctionalWork(
-                                        parentFunctionId
-                                            ? { workspace: fnWorkspace, operation: 'system-function', parentFunctionId }
-                                            : { workspace: fnWorkspace, operation: 'root' },
-                                        trimmed,
-                                    );
-                                    setNewFnName('');
-                                    setAddingFn(false);
-                                } catch (err) {
-                                    setFnError(err instanceof Error ? err.message : String(err));
-                                } finally {
-                                    setFnBusy(false);
-                                }
-                            };
+                            // A tree none of whose functions is allocated here yet is read from its top function.
+                            const treeFunctions = !hasFns && !isFunctionNode && fnStruct?.root
+                                ? exploreFunctionsTreeForNode(model, fnStruct.root.id).tree : behOverview.directFunctions;
                             const showDiagram = fnTreeMode === 'diagram' && !!behOverview.functionalTree;
                             return (
                                 <section className="se-group">
@@ -2473,88 +2457,12 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             onSaveAttr={updateElementAttribute}
                                         />
                                     ) : (
-                                        <>
-                                            <DecompositionTree
-                                                parent={parentCrumb ? { id: parentCrumb.id, label: parentCrumb.name } : null}
-                                                rootLabel={isFunctionNode ? node.name : (fnStruct?.root?.name ?? node.name)}
-                                                branches={fnBranches}
-                                                onSelect={id => openNode(id)}
-                                                addAction={canAddFn ? {
-                                                    label: isFunctionNode ? '+ Subfunction' : '+ Function',
-                                                    onClick: () => { setAddingFn(true); setFnError(null); },
-                                                } : null}
-                                            />
-                                            {addingFn && (
-                                                <form
-                                                    onSubmit={e => void submitNewFn(e)}
-                                                    style={{
-                                                        marginTop: 14,
-                                                        display: 'flex',
-                                                        flexWrap: 'wrap',
-                                                        alignItems: 'center',
-                                                        gap: 8,
-                                                        padding: '12px 14px',
-                                                        borderRadius: 10,
-                                                        border: '1px solid #cbd5e1',
-                                                        background: '#f8fafc',
-                                                    }}
-                                                >
-                                                    <input
-                                                        type="text"
-                                                        value={newFnName}
-                                                        onChange={e => setNewFnName(e.target.value)}
-                                                        placeholder={isFunctionNode ? 'New subfunction name…' : 'New function name…'}
-                                                        disabled={fnBusy}
-                                                        autoFocus
-                                                        style={{
-                                                            flex: '1 1 240px',
-                                                            padding: '8px 10px',
-                                                            borderRadius: 7,
-                                                            border: '1px solid #cbd5e1',
-                                                            background: '#ffffff',
-                                                            fontSize: 13.5,
-                                                        }}
-                                                    />
-                                                    <button
-                                                        type="submit"
-                                                        disabled={fnBusy || !newFnName.trim()}
-                                                        style={{
-                                                            padding: '8px 14px',
-                                                            borderRadius: 7,
-                                                            border: 'none',
-                                                            background: '#0d9488',
-                                                            color: '#ffffff',
-                                                            fontWeight: 600,
-                                                            fontSize: 13.5,
-                                                            cursor: fnBusy ? 'wait' : 'pointer',
-                                                        }}
-                                                    >
-                                                        {fnBusy ? 'Adding…' : 'Add'}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        disabled={fnBusy}
-                                                        onClick={() => { setAddingFn(false); setNewFnName(''); setFnError(null); }}
-                                                        style={{
-                                                            padding: '8px 12px',
-                                                            borderRadius: 7,
-                                                            border: '1px solid #cbd5e1',
-                                                            background: '#ffffff',
-                                                            color: '#334155',
-                                                            fontSize: 13.5,
-                                                            cursor: 'pointer',
-                                                        }}
-                                                    >
-                                                        Cancel
-                                                    </button>
-                                                    {fnError && (
-                                                        <div style={{ width: '100%', color: '#b91c1c', fontSize: 12.5 }}>
-                                                            {fnError}
-                                                        </div>
-                                                    )}
-                                                </form>
-                                            )}
-                                        </>
+                                        <FunctionTree
+                                            model={model} id={node.id} name={node.name} workspace={fnWorkspace} isFunction={isFunctionNode}
+                                            functions={treeFunctions}
+                                            parent={parentCrumb ? { id: parentCrumb.id, label: parentCrumb.name } : null}
+                                            onSelect={openNode}
+                                        />
                                     )}
                                 </section>
                             );
@@ -2803,7 +2711,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             <span className="se-tab-count">{filteredRoots.length}</span>
                                         </div>
                                         <div className="se-group-actions">
-                                            <ViewModeToggle mode={behView} onChange={setBehView} />
+                                            <ViewModeToggle mode={behView} onChange={setBehView} tree />
                                             {behView === 'table' && (
                                                 <PackageGroupToggle grouped={behGroupByPkg} onChange={setBehGroupByPkg} />
                                             )}
@@ -2827,7 +2735,10 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             )}
                                         </div>
                                     </div>
-                                    {filteredRoots.length > 0 ? (
+                                    {behView === 'tree' ? (
+                                        <FunctionTree model={model} id={node.id} name={node.name} workspace={fnWorkspace} isFunction={isFunctionNode}
+                                            functions={filteredRoots} filtered={!!q} onSelect={openNode} />
+                                    ) : filteredRoots.length > 0 ? (
                                         behView === 'cards' ? (
                                             <div className="se-rel-groups">
                                                 {levelGroups.map(grp => (
@@ -3036,8 +2947,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                 )}
 
                                 {(() => {
-                                    const canAddFunctions = !hasTree && connected && !useModelStore.getState().pinned && Boolean(node.workspaceRoot ?? useModelStore.getState().workspace);
-                                    return (
+                                        return (
                                         <button
                                             type="button"
                                             className={`se-wb-tile${hasTree || canAddFunctions ? ' is-available' : ' is-disabled'}`}
@@ -3072,11 +2982,11 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                 {!isFunctionNode && (
                                     <button
                                         type="button"
-                                        className={`se-wb-tile${hasFns ? ' is-available' : ' is-disabled'}`}
-                                        disabled={!hasFns}
-                                        title={hasFns ? `View functions allocated to ${node.name}` : 'No functions allocated to this element yet'}
+                                        className={`se-wb-tile${hasFns || canAddFunctions ? ' is-available' : ' is-disabled'}`}
+                                        disabled={!hasFns && !canAddFunctions}
+                                        title={hasFns ? `View functions allocated to ${node.name}` : canAddFunctions ? `Add functions to ${node.name}` : 'No functions allocated to this element yet'}
                                         onClick={() => {
-                                            setBehView('table');
+                                            setBehView(hasFns ? 'table' : 'tree');
                                             setBehPage('functions');
                                         }}
                                     >
@@ -3094,7 +3004,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                         </div>
                                         <div className="se-wb-tile-title">Allocated functions</div>
                                         <div className="se-wb-tile-sub">
-                                            {hasFns ? `${behOverview.directFunctions.length} allocated to ${node.name}` : 'None allocated yet'}
+                                            {hasFns ? `${behOverview.directFunctions.length} allocated to ${node.name}` : canAddFunctions ? '+ Add functions' : 'None allocated yet'}
                                         </div>
                                     </button>
                                 )}
@@ -3158,6 +3068,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                     {/* ── LOGICAL TAB (SoS / System / Subsystem only: Breakdown, Block diagram, Interfaces) ── */}
                     {activeTab === 'logical' && showLogicalTab && (() => {
                         const hasBreakdown = logicalOverview.directBreakdown.length > 0;
+                        const canAddPart = breakdowns.logical.canAdd;
                         const hasIbd = !!logicalOverview.blockDiagram;
                         const hasIfaces = logicalOverview.interfaces.length > 0;
 
@@ -3167,12 +3078,13 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                     heading="Logical breakdown"
                                     items={logicalOverview.directBreakdown}
                                     imageVersion={imageVersion}
-                                    viewMode={structureView}
-                                    onChangeViewMode={setStructureView}
+                                    viewMode={partView}
+                                    onChangeViewMode={setPartView}
                                     groupByPackage={structureGroupByPkg}
                                     onChangeGroupByPackage={setStructureGroupByPkg}
                                     onSelect={item => openNode(item.targetId)}
                                     onEditImage={id => setPickerTargetId(id)}
+                                    tree={<PartTree model={model} id={node.id} name={node.name} branch="logical" onSelect={openNode} />}
                                 />
                             );
                         }
@@ -3254,8 +3166,8 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                             <div className="se-workbench-tiles">
                                 <button
                                     type="button"
-                                    className={`se-wb-tile${hasBreakdown ? ' is-available' : ' is-disabled'}`}
-                                    disabled={!hasBreakdown}
+                                    className={`se-wb-tile${hasBreakdown || canAddPart ? ' is-available' : ' is-disabled'}`}
+                                    disabled={!hasBreakdown && !canAddPart}
                                     onClick={() => setLogicalSection('breakdown')}
                                 >
                                     <div className="se-wb-schematic" aria-hidden="true">
@@ -3269,7 +3181,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                     </div>
                                     <div className="se-wb-tile-title">Breakdown</div>
                                     <div className="se-wb-tile-sub">
-                                        {hasBreakdown ? `${logicalOverview.directBreakdown.length} direct ${logicalOverview.directBreakdown.length === 1 ? 'child' : 'children'}` : 'Not modeled yet'}
+                                        {hasBreakdown ? `${logicalOverview.directBreakdown.length} direct ${logicalOverview.directBreakdown.length === 1 ? 'child' : 'children'}` : canAddPart ? '+ Add parts' : 'Not modeled yet'}
                                     </div>
                                 </button>
 
@@ -3323,6 +3235,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                     {/* ── HARDWARE TAB (Schematic tiles → dedicated Breakdown / IBD / Interfaces / BOM pages) ── */}
                     {activeTab === 'hardware' && (() => {
                         const hasBreakdown = hwOverview.directBreakdown.length > 0;
+                        const canAddPart = breakdowns.hardware.canAdd;
                         const hasIbd = hwOverview.hardwareIbds.length > 0;
                         const hasIfaces = hwOverview.hardwareInterfaces.length > 0;
                         const hasBom = hwOverview.bomRows.length > 0;
@@ -3599,15 +3512,16 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         if (hwSection === 'breakdown') {
                             return (
                                 <SymmetricCardGroup
-                                    heading="Hardware breakdown (direct)"
+                                    heading="Hardware breakdown"
                                     items={hwOverview.directBreakdown}
                                     imageVersion={imageVersion}
-                                    viewMode={structureView}
-                                    onChangeViewMode={setStructureView}
+                                    viewMode={partView}
+                                    onChangeViewMode={setPartView}
                                     groupByPackage={structureGroupByPkg}
                                     onChangeGroupByPackage={setStructureGroupByPkg}
                                     onSelect={item => openNode(item.targetId)}
                                     onEditImage={id => setPickerTargetId(id)}
+                                    tree={<PartTree model={model} id={node.id} name={node.name} branch="hardware" onSelect={openNode} />}
                                 />
                             );
                         }
@@ -3697,9 +3611,9 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                             <div className="se-workbench-tiles">
                                 <button
                                     type="button"
-                                    className={`se-wb-tile${hasBreakdown ? ' is-available' : ' is-disabled'}`}
-                                    disabled={!hasBreakdown}
-                                    title={hasBreakdown ? 'View direct hardware children' : 'No direct hardware breakdown modeled yet'}
+                                    className={`se-wb-tile${hasBreakdown || canAddPart ? ' is-available' : ' is-disabled'}`}
+                                    disabled={!hasBreakdown && !canAddPart}
+                                    title={hasBreakdown ? 'View direct hardware children' : canAddPart ? `Add hardware to ${node.name}` : 'No direct hardware breakdown modeled yet'}
                                     onClick={() => setHwSection('breakdown')}
                                 >
                                     <div className="se-wb-schematic" aria-hidden="true">
@@ -3713,7 +3627,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                     </div>
                                     <div className="se-wb-tile-title">Breakdown</div>
                                     <div className="se-wb-tile-sub">
-                                        {hasBreakdown ? `${hwOverview.directBreakdown.length} direct ${hwOverview.directBreakdown.length === 1 ? 'child' : 'children'}` : 'Not modeled yet'}
+                                        {hasBreakdown ? `${hwOverview.directBreakdown.length} direct ${hwOverview.directBreakdown.length === 1 ? 'child' : 'children'}` : canAddPart ? '+ Add parts' : 'Not modeled yet'}
                                     </div>
                                 </button>
 
@@ -3816,6 +3730,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                     {activeTab === 'software' && (() => {
                         const hasModules = swOverview.modules.length > 0;
                         const hasBreakdown = swOverview.directBreakdown.length > 0;
+                        const canAddPart = breakdowns.software.canAdd;
                         const hasIbd = !!swOverview.blockDiagram;
                         const hasIfaces = swOverview.interfaces.length > 0;
                         const hasSbom = swOverview.sbomRows.length > 0;
@@ -3851,15 +3766,16 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         if (swSection === 'breakdown') {
                             return (
                                 <SymmetricCardGroup
-                                    heading="Software breakdown (direct)"
+                                    heading="Software breakdown"
                                     items={swOverview.directBreakdown}
                                     imageVersion={imageVersion}
-                                    viewMode={structureView}
-                                    onChangeViewMode={setStructureView}
+                                    viewMode={partView}
+                                    onChangeViewMode={setPartView}
                                     groupByPackage={structureGroupByPkg}
                                     onChangeGroupByPackage={setStructureGroupByPkg}
                                     onSelect={item => openNode(item.targetId)}
                                     onEditImage={id => setPickerTargetId(id)}
+                                    tree={<PartTree model={model} id={node.id} name={node.name} branch="software" onSelect={openNode} />}
                                 />
                             );
                         }
@@ -4324,7 +4240,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                     <div className="se-wb-tile-sub">{hasModules ? `${swOverview.modules.length} ${swOverview.modules.length === 1 ? 'module' : 'modules'}` : 'Not modeled yet'}</div>
                                 </button>
 
-                                <button type="button" className={`se-wb-tile${hasBreakdown ? ' is-available' : ' is-disabled'}`} disabled={!hasBreakdown} onClick={() => setSwSection('breakdown')}>
+                                <button type="button" className={`se-wb-tile${hasBreakdown || canAddPart ? ' is-available' : ' is-disabled'}`} disabled={!hasBreakdown && !canAddPart} onClick={() => setSwSection('breakdown')}>
                                     <div className="se-wb-schematic" aria-hidden="true">
                                         <svg viewBox="0 0 180 78" fill="none">
                                             <rect x="64" y="8" width="52" height="18" rx="4" fill="#EFF6FF" stroke="#3B82F6" strokeWidth="1.2" />
@@ -4335,7 +4251,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                         </svg>
                                     </div>
                                     <div className="se-wb-tile-title">Breakdown</div>
-                                    <div className="se-wb-tile-sub">{hasBreakdown ? `${swOverview.directBreakdown.length} direct ${swOverview.directBreakdown.length === 1 ? 'child' : 'children'}` : 'Not modeled yet'}</div>
+                                    <div className="se-wb-tile-sub">{hasBreakdown ? `${swOverview.directBreakdown.length} direct ${swOverview.directBreakdown.length === 1 ? 'child' : 'children'}` : canAddPart ? '+ Add parts' : 'Not modeled yet'}</div>
                                 </button>
 
                                 <button type="button" className={`se-wb-tile${hasIbd ? ' is-available' : ' is-disabled'}`} disabled={!hasIbd} onClick={() => setSwSection('ibd')}>
@@ -5725,8 +5641,10 @@ function AppleTvCard({
 }
 
 /** Reusable symmetric Apple TV+ shelf for any level's children */
-function ViewModeToggle({ mode, onChange }: { mode: 'cards' | 'table'; onChange: (mode: 'cards' | 'table') => void }) {
-    return <ViewSwitch views={['tiles', 'table']} value={mode === 'cards' ? 'tiles' : 'table'} onChange={view => onChange(view === 'tiles' ? 'cards' : 'table')} />;
+function ViewModeToggle<M extends 'cards' | 'table' | 'tree'>({ mode, onChange, tree = false }: { mode: M; onChange: (mode: M) => void; tree?: boolean }) {
+    const views = { cards: 'tiles', table: 'table', tree: 'diagram' } as const;
+    return <ViewSwitch views={tree ? ['tiles', 'table', 'diagram'] : ['tiles', 'table']} value={views[mode]}
+        onChange={view => onChange((view === 'tiles' ? 'cards' : view === 'diagram' ? 'tree' : 'table') as M)} />;
 }
 
 function packagePathOf(qualifiedId: string): string {
@@ -5781,28 +5699,31 @@ function PackageGroupToggle({
     );
 }
 
-function SymmetricCardGroup({
+function SymmetricCardGroup<M extends 'cards' | 'table' | 'tree' = 'cards'>({
     heading,
     items,
     imageVersion,
-    viewMode = 'cards',
+    viewMode = 'cards' as M,
     onChangeViewMode,
     groupByPackage = false,
     onChangeGroupByPackage,
     onSelect,
     onEditImage,
+    tree,
 }: {
     heading: string;
     items: readonly ExploreCardItem[];
     imageVersion: number;
-    viewMode?: 'cards' | 'table';
-    onChangeViewMode?: (mode: 'cards' | 'table') => void;
+    viewMode?: M;
+    onChangeViewMode?: (mode: M) => void;
     groupByPackage?: boolean;
     onChangeGroupByPackage?: (grouped: boolean) => void;
     onSelect: (item: ExploreCardItem) => void;
     onEditImage: (id: string) => void;
+    /** The same things as a tree, where they can be added to; it is shown even when there are none. */
+    tree?: React.ReactNode;
 }) {
-    if (items.length === 0) return null;
+    if (items.length === 0 && !tree) return null;
 
     const renderTable = (rows: readonly ExploreCardItem[]) => (
         <div className="se-table-wrap">
@@ -5870,13 +5791,13 @@ function SymmetricCardGroup({
                     <span className="se-tab-count">{items.length}</span>
                 </div>
                 <div className="se-group-actions">
-                    {onChangeViewMode && <ViewModeToggle mode={viewMode} onChange={onChangeViewMode} />}
+                    {onChangeViewMode && <ViewModeToggle mode={viewMode} onChange={onChangeViewMode} tree={!!tree} />}
                     {viewMode === 'table' && onChangeGroupByPackage && (
                         <PackageGroupToggle grouped={groupByPackage} onChange={onChangeGroupByPackage} />
                     )}
                 </div>
             </div>
-            <div className="se-rel-groups">
+            {viewMode === 'tree' ? tree : items.length === 0 ? <div className="se-empty">No parts yet.</div> : <div className="se-rel-groups">
                 {groups.map(({ label, rows }) => (
                     <div className="se-rel-group" key={label}>
                         {(groups.length > 1 || label === 'External') && <div className="se-rel-group-head">
@@ -5886,7 +5807,7 @@ function SymmetricCardGroup({
                         {renderRows(rows)}
                     </div>
                 ))}
-            </div>
+            </div>}
         </section>
     );
 }

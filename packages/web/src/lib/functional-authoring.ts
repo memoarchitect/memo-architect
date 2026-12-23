@@ -1,5 +1,6 @@
 import { functionalStructure, functionalFlowSteps, indexKinds, kindConformsTo, type FunctionalWriteContext, type MemoModelDTO } from '@engine/browser';
 import { askText, alertDialog } from '../components/AppDialogs';
+import { MODEL_ARRIVAL_TIMEOUT_MS } from '../store/await-element';
 import { useModelStore } from '../store/model-store';
 import { sendElementCreate } from '../store/ws-client';
 
@@ -31,6 +32,12 @@ export function componentAllocationSource(model: MemoModelDTO, componentId: stri
 export function componentFunctionKinds(): string[] {
     const guide = useModelStore.getState().guide;
     return guide?.layers.flatMap(layer => layer.tasks ?? []).find(task => task.kind === 'realization')?.allocationKinds ?? [];
+}
+
+/** The kinds a system function may be allocated to: of the tasks that build a tree, only the function tree's says. */
+export function systemFunctionKinds(): string[] {
+    const guide = useModelStore.getState().guide;
+    return guide?.layers.flatMap(layer => layer.tasks ?? []).find(task => task.kind === 'decomposition' && task.allocationKinds?.length)?.allocationKinds ?? [];
 }
 
 /** The server chooses the declared name and returns the compiler's canonical identity. */
@@ -67,7 +74,7 @@ export async function writeFunctionalWork(context: FunctionalWriteContext, name 
     if (!home) throw new Error('Choose a system with a writable function source.');
     const component = context.componentId ? componentAllocationSource(state.model, context.componentId) ?? home : undefined;
     const result = await sendElementCreate({ id: '', name, kind: context.operation === 'flow' ? 'FunctionalFlow' : 'SystemFunction', construct: 'action', file: home.file,
-        functionContext: { ...context, ...(component ? { componentKinds: componentFunctionKinds(), componentSourceHash: state.model.sourceHashes?.[component.file] } : {}) } });
+        functionContext: { ...context, ...(component ? { componentKinds: context.operation === 'system-function' ? systemFunctionKinds() : componentFunctionKinds(), componentSourceHash: state.model.sourceHashes?.[component.file] } : {}) } });
     if (!result.success) throw new Error(result.error ?? 'The change could not be saved.');
     // A write acknowledgement can precede the watcher's model broadcast. Keep the next task
     // from submitting a stale source hash while the new semantic state is still on its way.
@@ -86,7 +93,7 @@ export async function writeFunctionalWork(context: FunctionalWriteContext, name 
     };
     if (!ready(useModelStore.getState().model)) await new Promise<void>((resolve, reject) => {
         const unsubscribe = useModelStore.subscribe(next => { if (ready(next.model)) { clearTimeout(timer); unsubscribe(); resolve(); } });
-        const timer = setTimeout(() => { unsubscribe(); reject(new Error('The change was saved. Reload the model before making another change; its refreshed state has not arrived yet.')); }, 30_000);
+        const timer = setTimeout(() => { unsubscribe(); reject(new Error('The change was saved. Reload the model before making another change; its refreshed state has not arrived yet.')); }, MODEL_ARRIVAL_TIMEOUT_MS);
         // Cover a broadcast between the initial check and subscribing.
         if (ready(useModelStore.getState().model)) { clearTimeout(timer); unsubscribe(); resolve(); }
     });

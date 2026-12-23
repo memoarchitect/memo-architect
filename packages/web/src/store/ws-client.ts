@@ -177,7 +177,7 @@ function settleRelationshipRequest<T extends { requestId: string }>(
  * bounded by the write, not by this number" — a request timeout that fires
  * early does not fail safe, it reports a lie.
  */
-const WRITE_REQUEST_TIMEOUT_MS = 120_000;
+const WRITE_REQUEST_TIMEOUT_MS = 300_000;
 
 /** Fail every in-flight mutation, so no pending row is left waiting forever. */
 function rejectRelationshipRequests(message: string): void {
@@ -876,7 +876,7 @@ function sendElementMutation(
     return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
             elementMutationRequests.delete(requestId);
-            reject(new Error('The server did not answer the element mutation.'));
+            reject(new Error('The server has not answered yet, so the change may still be on its way. Reload the page before making it again.'));
         }, WRITE_REQUEST_TIMEOUT_MS);
         elementMutationRequests.set(requestId, { resolve, reject, timer });
         ws!.send(JSON.stringify({

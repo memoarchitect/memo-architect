@@ -540,6 +540,15 @@ export interface ElementUpdateMessage {
     };
 }
 
+/** A top hardware or software part, written with what it realizes. */
+export interface RealizationWriteContext {
+    /** The usage of the system, or of one of its logical parts, that the new part realizes. */
+    realizesId: string;
+    /** The declaration it is written beside: the system's definition, or the definition the usage is inside. */
+    homeId: string;
+    kind: string;
+}
+
 /** Client requests a new element creation in SysML */
 export interface ElementCreateMessage {
     type: 'element:create';
@@ -552,6 +561,7 @@ export interface ElementCreateMessage {
         /** Server-owned native functional structure creation; id is empty until compilation. */
         functionContext?: FunctionalWriteContext;
         operationalContext?: OperationalWriteContext;
+        realizationContext?: RealizationWriteContext;
         attributes?: Record<string, string>;
         precondition: ModelMutationPrecondition;
         /** Answer with what the write would be (`WritePreview`) and write nothing. */

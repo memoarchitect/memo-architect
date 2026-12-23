@@ -1,6 +1,7 @@
 import { useModelStore } from './model-store';
 
-const MODEL_ARRIVAL_TIMEOUT_MS = 90_000;
+/** A write checks the whole project and then rebuilds it: minutes for a large model. A refusal is told at once, not by this limit. */
+export const MODEL_ARRIVAL_TIMEOUT_MS = 300_000;
 
 /**
  * Wait for a created element to come back in the rebuilt model.
@@ -24,7 +25,7 @@ export async function awaitSavedElement(id: string, optimistic = useModelStore.g
         if (current && current !== optimistic) return id;
         await new Promise(resolve => setTimeout(resolve, 100));
     }
-    throw new Error('The new element was saved, but the rebuilt model did not arrive.');
+    throw new Error('The rebuilt model has not arrived yet, so the new element may still be on its way. Reload the page before adding it again.');
 }
 
 /**

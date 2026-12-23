@@ -193,8 +193,8 @@ export function ArchitecturePage(props: ArchitecturePageProps) {
         return [...offered.get(parent.kind)!].sort((a, b) => Number(used.has(b.name)) - Number(used.has(a.name)));
     };
     const systemNode = tree.parts.find(part => isSystem(part.id));
-    const topKinds = useMemo(() => adding !== 'main' ? [] : which === 'implementation' ? (layer.treeKinds ?? []).flatMap(kind => rootKinds(model, kind)) : which === 'realization' ? declarableKinds(model, kinds) : [],
-        [adding, which, layer, model, kinds]);
+    const topKinds = useMemo(() => which === 'implementation' ? (layer.treeKinds ?? []).flatMap(kind => rootKinds(model, workspace, kind)) : which === 'realization' && adding === 'main' ? declarableKinds(model, kinds) : [],
+        [adding, which, layer, model, workspace, kinds]);
     const addPart = (name: string, parentId: string, kind?: string) => void run(async () => {
         const result = await declareInPart(placementTarget(model, model.elements[tree.anchor(parentId)]), 'part', name, model.registries?.kinds.find(item => item.name === kind));
         if ('error' in result) throw new Error(result.error);
@@ -211,7 +211,7 @@ export function ArchitecturePage(props: ArchitecturePageProps) {
             select(result.id);
         }, `${name} added.`);
     };
-    const canAddTop = writable && (which !== 'logical' || !!systemNode && kindsFor(systemNode).length > 0);
+    const canAddTop = writable && (which !== 'implementation' || topKinds.length > 0) && (which !== 'logical' || !!systemNode && kindsFor(systemNode).length > 0);
 
     // ── What the tree and table can be narrowed to ──
     const isLeaf = (id: string) => !map.children(id).length;
