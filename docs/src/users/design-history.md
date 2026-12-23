@@ -56,7 +56,8 @@ versions can show the item and the releases of each.
 
 ## Prepare and release
 
-1. **Create a release** writes a new release record for the system, and shows it under **In preparation**.
+1. **Create a release** writes a new release record for the system you choose, and shows it under **In preparation**.
+   Every system of the model is offered, those with no release yet included.
 2. Add its documents, and record the approved revision of each.
 3. **Mark as released** sets the status of the record to released. It needs the commit the release was made from. The
    release is then shown under **Released**, and its documents can only be read there. To correct one, change the

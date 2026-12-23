@@ -57,8 +57,9 @@ function supportingRecords(model: MemoModelDTO): Set<string> {
 export function releaseRecords(model: MemoModelDTO, validation: ValidationResult | null, workspace: string | null): ReleaseRecordRow[] {
     const kinds = indexKinds(model.registries?.kinds ?? []);
     const isRecord = (id: string) => {
-        const actual = model.elements[id]?.kind;
-        return actual !== undefined && kindConformsTo(actual, RELEASE_KIND, kinds);
+        const element = model.elements[id];
+        // A definition is a type of record a model declares, not a record: only a usage is a release.
+        return element !== undefined && !element.isDefinition && kindConformsTo(element.kind, RELEASE_KIND, kinds);
     };
     const supporting = supportingRecords(model);
     const inWorkspace = idsInWorkspace(model.workspaceMembership, workspace);
