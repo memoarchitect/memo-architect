@@ -6,6 +6,7 @@ import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { createElement } from 'react';
 import { act } from 'react-dom/test-utils';
+import { MemoryRouter } from 'react-router-dom';
 import { Releases } from '../views/Releases';
 import { useModelStore } from '../store/model-store';
 import { useShownSystem } from '../components/ShownSystem';
@@ -62,7 +63,7 @@ function render(): HTMLElement {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
-    act(() => { root!.render(createElement(Releases)); });
+    act(() => { root!.render(createElement(MemoryRouter, null, createElement(Releases))); });
     return container;
 }
 const click = (element: Element | null) => act(() => { (element as HTMLElement).click(); });
