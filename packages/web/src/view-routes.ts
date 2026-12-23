@@ -110,7 +110,7 @@ const WHOLE_MODEL_VIEWS: ReadonlySet<string> = new Set(['dashboard', 'systems', 
  * scoped page, and an old link to such a page must not overwrite it. */
 export function workspaceForRoute(pathname: string, workspace: string | null): string | null {
     const path = pathname.replace(/\/+$/, '') || '/';
-    const view = PATH_TO_STATIC_VIEW[path];
+    const view = PATH_TO_STATIC_VIEW[path] ?? pathToView(path)?.type;
     return view && WHOLE_MODEL_VIEWS.has(view) ? null : workspace;
 }
 
@@ -178,6 +178,9 @@ export function viewToPath(view: ActiveView): string | null {
         // The tab rides in the path, so each settings page can be linked to.
         case 'settings':
             return view.section ? `/settings/${encodeURIComponent(view.section)}` : '/settings';
+        // Each reading of the page can be linked to.
+        case 'cybersecurity':
+            return view.view ? `/cybersecurity/${encodeURIComponent(view.view)}` : '/cybersecurity';
         case 'soup':
             return view.tab === 'system' ? '/soup/system' : '/soup';
         case 'ontology-detail':
@@ -287,6 +290,11 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
     // /settings/:section
     if (segments[0] === 'settings' && segments.length === 2) {
         return { type: 'settings', section: decodeURIComponent(segments[1]) };
+    }
+
+    // /cybersecurity/:view
+    if (segments[0] === 'cybersecurity' && segments.length === 2) {
+        return { type: 'cybersecurity', view: decodeURIComponent(segments[1]) };
     }
 
     // /soup/:tab

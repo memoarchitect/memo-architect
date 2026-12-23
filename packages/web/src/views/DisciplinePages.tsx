@@ -21,6 +21,8 @@ import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { NewElementForm } from './NewElementForm';
 import { RiskAnalysis } from './RiskAnalysis';
 import { AttackSurfaceView, ThreatCategoriesView } from './CybersecurityViews';
+import { AttackTechniquesView, TriageView, VulnerabilitiesView, WeaknessesView } from './VulnerabilityViews';
+import { useNavigation } from '../navigation/use-navigation';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { elementUrl } from '../router';
@@ -120,6 +122,8 @@ function DisciplineCatalogPage({
     addButtons,
     emptyText,
     extraViews = [],
+    reading = '',
+    onReading = () => {},
 }: {
     testId: string;
     title: string;
@@ -129,6 +133,9 @@ function DisciplineCatalogPage({
     addButtons: readonly { kind: string; label: string }[];
     emptyText: string;
     extraViews?: readonly ExtraView[];
+    /** Which of `extraViews` is shown; none is the list of elements. */
+    reading?: string;
+    onReading?: (id: string) => void;
 }) {
     const model = useModelStore(s => s.model);
     const guide = useModelStore(s => s.guide);
@@ -140,7 +147,6 @@ function DisciplineCatalogPage({
     const [kindFilter, setKindFilter] = useState<string>('all');
     const [search, setSearch] = useState('');
     const [layout, setLayout] = useState<'table' | 'tiles' | 'diagram'>('table');
-    const [reading, setReading] = useState('');
     const [addingKind, setAddingKind] = useState<string | null>(null);
 
     const extra = extraViews.find(view => view.id === reading);
@@ -257,7 +263,8 @@ function DisciplineCatalogPage({
                                     <Segmented
                                         label="Read as"
                                         value={reading}
-                                        onChange={setReading}
+                                        onChange={onReading}
+                                        wrap
                                         options={[{ value: '', label: 'Elements' }, ...extraViews.map(view => ({ value: view.id, label: view.label }))]}
                                     />
                                 )}
@@ -377,7 +384,8 @@ export function HumanFactorsPage() {
     );
 }
 
-export function CybersecurityPage() {
+export function CybersecurityPage({ view }: { view?: string }) {
+    const { show } = useNavigation();
     return (
         <DisciplineCatalogPage
             testId="cybersecurity-page"
@@ -387,9 +395,15 @@ export function CybersecurityPage() {
             fallbackKinds={CYBER_KINDS}
             addButtons={[{ kind: 'CybersecurityAsset', label: 'Add asset' }, { kind: 'Threat', label: 'Add threat' }]}
             emptyText="Add a cybersecurity asset or a threat to start the analysis."
+            reading={view}
+            onReading={id => show({ type: 'cybersecurity', ...(id ? { view: id } : {}) })}
             extraViews={[
                 { id: 'stride', label: 'STRIDE', render: context => <ThreatCategoriesView {...context} /> },
                 { id: 'attack-surface', label: 'Attack surface', render: context => <AttackSurfaceView {...context} /> },
+                { id: 'triage', label: 'Triage', render: context => <TriageView {...context} /> },
+                { id: 'vulnerabilities', label: 'Vulnerabilities', render: context => <VulnerabilitiesView {...context} /> },
+                { id: 'weaknesses', label: 'Weaknesses', render: context => <WeaknessesView {...context} /> },
+                { id: 'techniques', label: 'Attack techniques', render: context => <AttackTechniquesView {...context} /> },
             ]}
         />
     );

@@ -166,7 +166,7 @@ export type ActiveView =
     | { type: 'requirements' }            // dedicated Requirements viewer (tree, tiles, table, filters)
     | { type: 'risk' }                    // dedicated Safety & Risk (ISO 14971) page
     | { type: 'human-factors' }           // dedicated Human Factors (IEC 62366-1) page
-    | { type: 'cybersecurity' }           // the cybersecurity layer: elements, STRIDE, attack surface
+    | { type: 'cybersecurity'; view?: string }   // the cybersecurity layer; `view` is one of its readings: STRIDE, attack surface, triage…
     | { type: 'verification' }            // dedicated Verification & Validation page
     | { type: 'functions' }               // dedicated System Functions page
     | { type: 'suspect-links' }       // links to imported records that moved or left their source (A9)

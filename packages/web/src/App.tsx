@@ -192,7 +192,7 @@ export function UnifiedCanvas() {
             case 'human-factors':
                 return <HumanFactorsPage />;
             case 'cybersecurity':
-                return <CybersecurityPage />;
+                return <CybersecurityPage view={activeView.view} />;
             case 'verification':
                 return <VerificationPage />;
             case 'functions':
