@@ -27,6 +27,8 @@ const REACHED_FROM_A_PAGE = new Set([
     'dashboards',
     // The three level pages are reached from Home, the App Launcher and each other's tabs.
     'clinical', 'operational', 'functional',
+    // The systems page is Home's System button, and the App Launcher's Systems entry.
+    'systems',
 ]);
 
 const opens = (entry: (typeof NAV_ENTRIES)[number]): string | undefined =>

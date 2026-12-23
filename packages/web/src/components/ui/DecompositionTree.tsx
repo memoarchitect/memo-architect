@@ -17,6 +17,8 @@ export interface DecompositionTreeProps {
     branches: DecompositionNode[];
     onSelect?: (id: string) => void;
     addAction?: { label: string; onClick: () => void } | null;
+    /** Share the page's width among the branches, rather than give each a fixed width that may run off the edge. */
+    fit?: boolean;
 }
 
 const CONTROL_KINDS = new Set([
@@ -100,11 +102,11 @@ export function buildElementDecomposition(model: MemoModelDTO | null, elementId:
  * Reusable org-chart decomposition tree (root → horizontal branches → stacked child cards).
  * Scales across Systems, Functions, Clinical procedures, Scenarios, and Element profiles.
  */
-export function DecompositionTree({ parent, rootLabel, rootId, rootMeta, branches, onSelect, addAction }: DecompositionTreeProps) {
+export function DecompositionTree({ parent, rootLabel, rootId, rootMeta, branches, onSelect, addAction, fit = false }: DecompositionTreeProps) {
     if (!parent && branches.length === 0 && !addAction) return null;
 
     return (
-        <div className="dt-wrap" role="tree" aria-label={`${rootLabel} decomposition`}>
+        <div className={fit ? 'dt-wrap dt-wrap--fit' : 'dt-wrap'} role="tree" aria-label={`${rootLabel} decomposition`}>
             <div className="dt-canvas">
                 {parent && (
                     <>

@@ -25,6 +25,7 @@ import type { ActiveView } from './store/model-store';
  */
 const STATIC_VIEW_PATHS: Record<string, string> = {
     dashboard: '/',
+    systems: '/systems',
     clinical: '/clinical',
     operational: '/operational',
     functional: '/functional',

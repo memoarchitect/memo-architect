@@ -120,6 +120,12 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
         navigate(`/explore?node=${encodeURIComponent(nodeId)}`);
     }
 
+    function openSystems() {
+        setActiveMode('diagram');
+        setActiveView({ type: 'systems' });
+        navigate('/systems');
+    }
+
     function openClinical(query?: { subject?: string; group?: string; workflow?: string }) {
         setActiveMode('diagram');
         setActiveView({ type: 'clinical' });
@@ -154,7 +160,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                                 <div className="el-actions-row">
                                     {/* Always offered: an empty Clinical Procedures page is where they are started. */}
                                     <button type="button" className="el-action-btn" onClick={() => openClinical()}>{LEVEL_NAMES.clinical}</button>
-                                    <button type="button" className="el-action-btn el-action-btn--primary" onClick={() => explore(rootInfo.id)}>System</button>
+                                    <button type="button" className="el-action-btn el-action-btn--primary" onClick={openSystems}>System</button>
                                     <button type="button" className="el-action-btn" onClick={() => openBooks()}>Books</button>
                                 </div>
                             </div>

@@ -9,6 +9,7 @@ import { isFeatureEnabled } from './config/feature-flags';
 import { connectWebSocket, loadEmbeddedData } from './store/ws-client';
 import { UnifiedTopBar } from './components/UnifiedTopBar';
 import { SymmetricExplorePage } from './views/SymmetricExplorePage';
+import { SystemsHome } from './views/SystemsHome';
 import { WorkReaderPage } from './views/WorkReader';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { UnifiedPropertiesPanel } from './components/UnifiedPropertiesPanel';
@@ -126,6 +127,8 @@ export function UnifiedCanvas() {
                 return <ElementDetailView />;
             case 'dashboard':
                 return <Dashboard />;
+            case 'systems':
+                return <SystemsHome />;
             case 'clinical':
             case 'operational':
             case 'functional':
