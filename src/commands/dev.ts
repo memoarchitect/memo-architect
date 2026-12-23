@@ -135,6 +135,15 @@ function clientHtmlTransform(options: ArchitectDevOptions): ((html: string) => s
     };
 }
 
+/** What to say when the runtime ended without being asked to: a killed one has a signal and no code. */
+export function unexpectedExit(code: number | null, signal: NodeJS.Signals | null, at = new Date()): string | undefined {
+    if (code === 0) return undefined;
+    const how = signal
+        ? `was ended by ${signal}${signal === 'SIGKILL' || signal === 'SIGABRT' ? ', which is what running out of memory looks like' : ''}`
+        : `exited with code ${code}`;
+    return `✗ MEMO Architect stopped at ${at.toLocaleString()}: its runtime ${how}. Start it again to continue.\n`;
+}
+
 export async function architectDevCommand(options: ArchitectDevOptions): Promise<void> {
     if (options.pinned) {
         process.chdir(options.pinned.dir);
@@ -207,10 +216,12 @@ export async function architectDevCommand(options: ArchitectDevOptions): Promise
                     },
                 });
                 firstStart = false;
-                const [code] = await once(child, 'exit') as [number | null];
+                const [code, signal] = await once(child, 'exit') as [number | null, NodeJS.Signals | null];
                 child = undefined;
                 if (stopping || code !== 75) {
-                    if (code && code !== 0) process.exitCode = code;
+                    const message = stopping ? undefined : unexpectedExit(code, signal);
+                    if (message) process.stderr.write(message);
+                    if (code !== 0 && !stopping) process.exitCode = code ?? 1;
                     break;
                 }
                 restartStartedAt = Date.now();
