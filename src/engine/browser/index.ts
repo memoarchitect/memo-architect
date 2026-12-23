@@ -7,6 +7,8 @@ export { notationFor, notationIsNameable, type RelationshipNotation } from '../s
 export * from '../analysis/dsm.js';
 export * from '../analysis/impact.js';
 export * from '../analysis/interfaces-between.js';
+export * from '../analysis/named-element.js';
+export * from '../analysis/attack-surface.js';
 export * from '../analysis/interface-parts.js';
 export * from '../analysis/interfaces-document.js';
 export * from '../analysis/port-reading.js';

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { MemoModelDTO } from '@engine/browser';
-import { carrierIndex, resolveName, topicOfLink } from '../item-carriers';
+import { resolveName } from '@engine/browser';
+import { carrierIndex, topicOfLink } from '../item-carriers';
 import { dataTraceIndex, queryDataTrace } from '../data-trace';
 import { flowPayloads } from '../flow-payload';
 

@@ -34,8 +34,11 @@ export interface InterfaceBetween {
     name: string;
     /** The ontology kind the interface was declared as, if it was typed. */
     kind?: string;
-    /** `interface` for an interface usage, `connect` for a plain connection between the two. */
-    relation: 'interface' | 'connect';
+    /**
+     * `interface` for an interface usage, `connect` for a plain connection between the two. `flow` only from
+     * `interfacesAcross`: a flow drawn between two ports that no interface or connection joins.
+     */
+    relation: 'interface' | 'connect' | 'flow';
     attributes: Record<string, string>;
     /** Ends in declaration order; `from` is the interface's source end. */
     from: InterfaceEnd;
@@ -69,8 +72,11 @@ export interface InterfacesBetweenOptions {
 /** An end of a `bind`: the element it is written on, and the port it reaches there. */
 export interface BoundEnd { elementId: string; port: string }
 
-/** How a model's link ends reach ports, and which ports each port is bound to: a boundary port and the inner port behind it. */
-export function portBindings(model: MemoModelDTO): { portOf: (elementId: string, end: string | undefined) => string | undefined; bound: Map<string, BoundEnd[]> } {
+/**
+ * Reads the port a link end names: `q` on a part is the port of that name on the part or on its definition, and
+ * `p.q` goes one level further in. Undefined when the end names nothing, or a feature the model does not hold.
+ */
+export function portReader(model: MemoModelDTO): (elementId: string, end: string | undefined) => string | undefined {
     /** Definitions by short name, built on first use; a name two packages define resolves to neither. */
     let definitionIndex: Map<string, MemoElement | undefined> | undefined;
     const definitions = () => {
@@ -83,8 +89,7 @@ export function portBindings(model: MemoModelDTO): { portOf: (elementId: string,
         }
         return definitionIndex;
     };
-    /** The element a link end reaches: `q` on a part is the port of that name on the part or on its definition. */
-    const portOf = (elementId: string, end: string | undefined): string | undefined => {
+    return (elementId, end) => {
         let current = elementId;
         for (const segment of (end ?? '').split('.').filter(Boolean)) {
             const owned = `${current}::${segment}`;
@@ -97,6 +102,11 @@ export function portBindings(model: MemoModelDTO): { portOf: (elementId: string,
         }
         return current === elementId ? undefined : current;
     };
+}
+
+/** How a model's link ends reach ports, and which ports each port is bound to: a boundary port and the inner port behind it. */
+export function portBindings(model: MemoModelDTO): { portOf: ReturnType<typeof portReader>; bound: Map<string, BoundEnd[]> } {
+    const portOf = portReader(model);
     const bound = new Map<string, BoundEnd[]>();
     for (const { type, sourceId, sourceEnd, targetId, targetEnd } of model.relationships) {
         if (type !== 'bind') continue;
@@ -127,7 +137,7 @@ export function interfacesBetween(
     b: string,
     options: InterfacesBetweenOptions = {},
 ): InterfaceBetween[] {
-    return findInterfaces(model, [a, b], options);
+    return findInterfaces(model, askedAbout(model, [a, b], options), options);
 }
 
 /**
@@ -141,11 +151,42 @@ export function interfacesOf(
     a: string,
     options: InterfacesBetweenOptions = {},
 ): InterfaceBetween[] {
-    return findInterfaces(model, [a], options);
+    return findInterfaces(model, askedAbout(model, [a], options), options);
+}
+
+/**
+ * Every interface with one end inside a boundary and the other end not. `inside` decides what is in: a system is
+ * more than one element and what is nested in it, because its hardware and software are parts of their own. An
+ * end's `ownerId` is the part its port is on, on both sides. `reversed` is true when the interface runs inward.
+ * A flow between two ports counts where nothing else joins them, so a model that only draws flows is not read as
+ * a system with no interfaces.
+ */
+export function interfacesAcross(model: MemoModelDTO, inside: (elementId: string) => boolean): InterfaceBetween[] {
+    return findInterfaces(model, { ownerOf: id => (inside(id) ? nearestPart(model, id) : undefined), boundary: true, across: true }, {});
+}
+
+/** What a search is about: which of the asked-about elements an end belongs to, if any. */
+interface Asked {
+    ownerOf: (endId: string) => string | undefined;
+    /** Looking for what leaves the asked-about elements, rather than for what joins two of them. */
+    boundary: boolean;
+    /** The boundary holds many parts: a link between two of them stays inside, and a flow nothing else carries counts. */
+    across?: boolean;
+    /** The element an interface runs to when it is reversed; without it, whichever end is outside. */
+    second?: string;
+}
+
+function askedAbout(model: MemoModelDTO, asked: readonly string[], options: InterfacesBetweenOptions): Asked {
+    const includeNested = options.includeNested ?? true;
+    return {
+        ownerOf: endId => (includeNested ? ancestry(model, endId) : [endId, model.elements[endId]?.owner ?? '']).find(id => asked.includes(id)),
+        boundary: asked.length === 1,
+        second: asked[1],
+    };
 }
 
 /** The nearest part (usage or definition) up from an element, the element itself if it is one. */
-function nearestPart(model: MemoModelDTO, id: string): string {
+export function nearestPart(model: MemoModelDTO, id: string): string {
     for (const current of ancestry(model, id)) {
         const element = model.elements[current];
         if (element && element.construct !== 'port' && element.construct !== 'package') return current;
@@ -153,24 +194,15 @@ function nearestPart(model: MemoModelDTO, id: string): string {
     return id;
 }
 
-/**
- * The interfaces between the asked-about elements: with two, those joining one to the other; with one, those
- * joining it to anything outside it.
- */
-function findInterfaces(model: MemoModelDTO, asked: readonly string[], options: InterfacesBetweenOptions): InterfaceBetween[] {
-    const [a, b] = asked;
-    const single = asked.length === 1;
+/** The interfaces a search is about: those joining the asked-about elements, or those leaving them. */
+function findInterfaces(model: MemoModelDTO, asked: Asked, options: InterfacesBetweenOptions): InterfaceBetween[] {
+    const { ownerOf, boundary } = asked;
     const includeNested = options.includeNested ?? true;
     const matchesKind = (relationship: MemoRelationship): boolean => {
         if (!options.kind) return true;
         if (!relationship.kind) return false;
         return relationship.kind === options.kind
             || (options.kindConforms?.(relationship.kind, options.kind) ?? false);
-    };
-    /** Which of the asked-about elements an end belongs to, if any. */
-    const ownerOf = (endId: string): string | undefined => {
-        const chain = includeNested ? ancestry(model, endId) : [endId, model.elements[endId]?.owner ?? ''];
-        return chain.find(id => asked.includes(id));
     };
     const { portOf, bound } = portBindings(model);
     /** An end as asked about: on the element it names, or on the first end bound to it that belongs to either element. */
@@ -206,15 +238,28 @@ function findInterfaces(model: MemoModelDTO, asked: readonly string[], options: 
         return hopIndex;
     };
 
+    const onPort = (elementId: string, end: string | undefined) => {
+        const reached = model.elements[portOf(elementId, end) ?? elementId];
+        return reached?.construct === 'port' || model.elements[reached?.owner ?? '']?.construct === 'port';
+    };
+
     const found: InterfaceBetween[] = [];
+    /** Whether each interface that crosses a boundary starts inside it. */
+    const leaves = new Map<string, boolean>();
     for (const relationship of model.relationships) {
-        if ((relationship.type !== 'interface' && relationship.type !== 'connect') || !matchesKind(relationship)) continue;
+        const isFlow = asked.across && relationship.type === 'flow';
+        if ((relationship.type !== 'interface' && relationship.type !== 'connect' && !isFlow) || !matchesKind(relationship)) continue;
         const sourceId = relationship.sourcePortId ?? relationship.sourceId;
         const targetId = relationship.targetPortId ?? relationship.targetId;
         let from = resolve(sourceId, relationship.sourceEnd);
         let to = resolve(targetId, relationship.targetEnd);
-        // One element asked about: the end that is not on it is wherever it is, on the part its port is on.
-        if (single && (from ? !to : to)) {
+        if (isFlow && !(onPort(sourceId, relationship.sourceEnd) && onPort(targetId, relationship.targetEnd))) continue;
+        // Both ends inside the boundary: the link does not leave it.
+        if (asked.across && from && to) continue;
+        // One end asked about: the end that is not on it is wherever it is, on the part its port is on.
+        if (boundary && (from ? !to : to)) {
+            const startsInside = Boolean(from);
+            leaves.set(relationship.id, startsInside);
             const outside = (elementId: string, end: string | undefined): InterfaceEnd => {
                 const portId = portOf(elementId, end) ?? elementId;
                 return { portId, ownerId: nearestPart(model, portId) };
@@ -228,7 +273,7 @@ function findInterfaces(model: MemoModelDTO, asked: readonly string[], options: 
             // The label is what a reader calls it; the declared name is the fallback.
             name: relationship.attributes?.label ?? relationship.shortName ?? relationship.id,
             kind: relationship.kind,
-            relation: relationship.type === 'connect' ? 'connect' : 'interface',
+            relation: relationship.type as InterfaceBetween['relation'],
             attributes: Object.fromEntries(Object.entries(relationship.attributes ?? {}).filter(([key]) => key !== 'label')),
             from,
             to,
@@ -236,8 +281,13 @@ function findInterfaces(model: MemoModelDTO, asked: readonly string[], options: 
                 ...flowsOver(relationship, model.relationships).map(flow => ({ flowId: flow.id, item: carriedItem(flow, id => model.elements[id]) })),
                 ...(hopsAllocatedTo().get(relationship.id) ?? []).map(flow => ({ flowId: flow.id, item: carriedItem(flow, id => model.elements[id]), allocated: true })),
             ],
-            reversed: single ? from.ownerId !== a : from.ownerId === b,
+            reversed: boundary ? !leaves.get(relationship.id) : from.ownerId === asked.second,
         });
     }
-    return found.sort((x, y) => x.id.localeCompare(y.id));
+    const joined = new Set(found.filter(link => link.relation !== 'flow').map(link => pair(link)));
+    return found
+        .filter(link => link.relation !== 'flow' || !joined.has(pair(link)))
+        .sort((x, y) => x.id.localeCompare(y.id));
 }
+
+const pair = (link: InterfaceBetween) => [link.from.portId, link.to.portId].sort().join('|');
