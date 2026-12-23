@@ -798,6 +798,8 @@ export function savedEdgeStillAttached(
 
 export interface InterconnectionOptions {
     viewpointFilter?: (el: MemoElement) => boolean;
+    /** Diagram type (e.g. 'containment' nests GroupedIn components inside ComponentContainers). */
+    diagramType?: string;
     /** Relationship types declared by the view; when given, only these are drawn */
     relationshipTypes?: string[];
     /**
@@ -1274,7 +1276,16 @@ export async function computeInterconnectionLayout(
 
     const portDisplay: PortDisplay = options?.portDisplay ?? 'all';
     const showPorts = portDisplay !== 'none';
-    const nesting = options?.nesting;
+    const nesting = options?.nesting ?? (options?.diagramType === 'containment' ? (() => {
+        const partSet = new Set(partEls.map(el => el.id));
+        const byGroup = new Map<string, string>();
+        for (const rel of model.relationships) {
+            if (rel.type === 'groupedIn' && partSet.has(rel.sourceId) && partSet.has(rel.targetId) && rel.sourceId !== rel.targetId) {
+                byGroup.set(rel.sourceId, rel.targetId);
+            }
+        }
+        return byGroup.size > 0 ? byGroup : undefined;
+    })() : undefined);
     const tree = nesting ? nestedTree(partEls, nesting) : buildCompositionTree(partEls, model.relationships);
 
     // ── Drill-down: restrict the visible parts to the focused subtree ──

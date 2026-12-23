@@ -115,6 +115,7 @@ export const DIAGRAM_TYPE_META: Record<string, DiagramTypeMeta> = {
     trace: { code: 'TRC', label: 'TRC', fullName: 'Requirements trace', color: VIEW_KIND_META.grid.color, viewKind: 'grid' },
     bdd:  { code: 'BDD',  label: 'BDD',  fullName: 'Block Definition Diagram', color: VIEW_KIND_META.general.color, viewKind: 'general' },
     ibd:  { code: 'IBD',  label: 'IBD',  fullName: 'Internal Block Diagram',   color: VIEW_KIND_META.interconnection.color, viewKind: 'interconnection' },
+    containment: { code: 'CNT', label: 'CNT', fullName: 'Containment Diagram', color: VIEW_KIND_META.interconnection.color, viewKind: 'interconnection' },
     req:  { code: 'REQ',  label: 'REQ',  fullName: 'Requirements Diagram',     color: VIEW_KIND_META.general.color, viewKind: 'general' },
     ucd:  { code: 'UCD',  label: 'UCD',  fullName: 'Use Case Diagram',         color: VIEW_KIND_META.general.color, viewKind: 'general' },
     context: { code: 'CTX', label: 'CTX', fullName: 'System Context Diagram',  color: VIEW_KIND_META.general.color, viewKind: 'general' },

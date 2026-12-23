@@ -337,23 +337,22 @@ function SoupLibraryDetail({
                 {entry.systems.length === 0 ? (
                     <p className="dh-muted">Not used by any system yet.</p>
                 ) : (
-                    <div className="soup-used-by">
-                        {entry.systems.map(sys => (
-                            <button
-                                key={sys.id}
-                                type="button"
-                                data-testid="soup-used-by-system"
-                                className="soup-system-chip"
-                                onClick={() => onOpenInSystem(sys.id, entry.id)}
-                                title={`Open ${entry.name} inside ${sys.name}`}
-                            >
-                                <span className="soup-system-chip-name">{sys.name} →</span>
-                                <span className="soup-system-chip-meta">
-                                    {sys.versions.length > 0 ? `Version ${sys.versions.join(', ')}` : 'No version in a release'}
-                                    {sys.software.length > 0 && ` · ${sys.software.map(s => s.name).join(', ')}`}
-                                </span>
-                            </button>
-                        ))}
+                    <div className="pf-grid" data-testid="soup-used-by">
+                        {entry.systems.map(sys => {
+                            const caption = [
+                                sys.versions.length > 0 ? `Version ${sys.versions.join(', ')}` : 'No version in a release',
+                                sys.software.length > 0 ? sys.software.map(s => s.name).join(', ') : undefined,
+                            ].filter(Boolean).join(' · ');
+                            return (
+                                <ListRow
+                                    key={sys.id}
+                                    icon={GLYPHS.element}
+                                    title={sys.name}
+                                    caption={caption}
+                                    onOpen={() => onOpenInSystem(sys.id, entry.id)}
+                                />
+                            );
+                        })}
                     </div>
                 )}
             </div>

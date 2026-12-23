@@ -30,4 +30,23 @@ describe('an interconnection view nested by the page', () => {
         expect(parent).toMatchObject({ board: null, mcu: 'board', image: 'mcu', module: 'image', radio: null });
         expect(layout.edges.map(edge => edge.id)).toEqual(['talk']);
     });
+
+    it('nests GroupedIn components inside their ComponentContainer on a containment diagram', async () => {
+        forgetLayoutAnswers();
+        const containerModel = {
+            elements: {
+                containerA: { id: 'containerA', name: 'Control Container', kind: 'ComponentContainer', construct: 'part', layer: 'logical', file: 't.sysml', attributes: {} },
+                comp1: { id: 'comp1', name: 'Pump Controller', kind: 'LogicalComponent', construct: 'part', layer: 'logical', file: 't.sysml', attributes: {} },
+                comp2: { id: 'comp2', name: 'Flow Monitor', kind: 'LogicalComponent', construct: 'part', layer: 'logical', file: 't.sysml', attributes: {} },
+            },
+            relationships: [
+                { id: 'g1', type: 'groupedIn', sourceId: 'comp1', targetId: 'containerA', file: 't.sysml' },
+                { id: 'g2', type: 'groupedIn', sourceId: 'comp2', targetId: 'containerA', file: 't.sysml' },
+            ],
+            errors: [],
+        } as unknown as MemoModelDTO;
+        const layout = await computeInterconnectionLayout(containerModel, { diagramType: 'containment', routes: 'direct' });
+        const parent = Object.fromEntries(layout.nodes.map(node => [node.id, node.parentId ?? null]));
+        expect(parent).toMatchObject({ containerA: null, comp1: 'containerA', comp2: 'containerA' });
+    });
 });

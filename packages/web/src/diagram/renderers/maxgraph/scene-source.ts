@@ -129,6 +129,7 @@ export async function computeDiagramScene(request: SceneRequest): Promise<Notati
     } else if (diagramProfile === 'interconnection') {
         result = await computeInterconnectionLayout(model, {
             viewpointFilter,
+            diagramType: diagram?.diagramType,
             relationshipTypes: diagram?.relationshipTypes,
             collapsedNodes: new Set(),
             onToggleCollapse: () => {},
