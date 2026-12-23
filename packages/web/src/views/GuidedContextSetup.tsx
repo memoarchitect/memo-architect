@@ -176,7 +176,16 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
 
     const childSystems = scopePath(scopeTree(model), system.id).at(-1)?.children ?? [];
     const count = linked.size + useCases.length;
+    const contextCanvas = (inline?: boolean) => <div className={inline ? 'cx-canvas cx-canvas--inline' : 'cx-canvas'} aria-label={`Context diagram for ${system.name}`}>
+        <ScopedContextDiagram key={`${system.id}:${[...interactions, ...settings].map(edge => edge.id).join(',')}`}
+            model={model} system={system} links={[...interactions, ...settings]} systems={systemIds} label={nameOf}
+            onExplore={(value: Parameters<NonNullable<DiagramEmbed['onExplore']>>[0]) => setSelectedId(value?.type === 'relationship'
+                ? model.relationships.find(edge => edge.id === value.id)?.sourceId : value?.id)} />
+    </div>;
     const rows = <>
+        {!words && <Shelf title="Context diagram" note={diagram ? diagram.name : `${linked.size} linked`} {...shelf('diagram')}>
+            {contextCanvas(true)}
+        </Shelf>}
         {ROWS.map(({ category, title, add, empty }) => {
             const there = sources(linksOf[category]);
             const cards = there.filter(matching);
@@ -268,12 +277,7 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
                 return { success: true };
             }, `${system.name} is ready to link to.`)}>Add one</button>}</p>}
         <div className={panel ? 'fm-with-panel' : undefined}>
-            <div style={{ minWidth: 0 }}>{view === 'rows' ? rows : view === 'table' ? table : <div className="cx-canvas" aria-label={`Context diagram for ${system.name}`}>
-                <ScopedContextDiagram key={`${system.id}:${[...interactions, ...settings].map(edge => edge.id).join(',')}`}
-                    model={model} system={system} links={[...interactions, ...settings]} systems={systemIds} label={nameOf}
-                    onExplore={(value: Parameters<NonNullable<DiagramEmbed['onExplore']>>[0]) => setSelectedId(value?.type === 'relationship'
-                        ? model.relationships.find(edge => edge.id === value.id)?.sourceId : value?.id)} />
-            </div>}
+            <div style={{ minWidth: 0 }}>{view === 'rows' ? rows : view === 'table' ? table : contextCanvas()}
             {(onSystemUseCases || onClinical) && <p className="cx-next">
                 {onSystemUseCases && <button type="button" className="el-primary" onClick={onSystemUseCases}>Next: what people do with it</button>}
                 {onClinical && <button type="button" className="op-link" onClick={onClinical}>See the clinical work</button>}

@@ -7,6 +7,7 @@
 .cx-picker .fm-menu, .fm-panel .cx-picker .fm-menu { position: static; box-shadow: none; margin-top: 6px; }
 .cx-new { font-weight: 600 !important; color: var(--el-action) !important; }
 .cx-canvas { height: min(70vh, 640px); margin: 6px 0 26px; overflow: hidden; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); }
+.cx-canvas--inline { height: min(46vh, 380px); margin: 4px 0 8px; }
 .cx-next { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 22px 0 0; }
 .cx-doc { white-space: pre-line; }
 .cx-ground { flex: 1; min-height: 0; overflow: auto; background: var(--color-surface); }

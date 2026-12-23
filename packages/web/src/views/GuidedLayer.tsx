@@ -176,34 +176,15 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const requestedArtifact = activeView.type === 'pathway' && activeView.layer === layer ? activeView.artifactId : undefined;
     const boundaryId = chosen?.root ?? boundaryChoice ?? requestedArtifact
         ?? (contextDiagrams?.length ? diagramBoundary(contextDiagrams[0]) : undefined);
-    // An authored product context can orient a reader working on a child system.
-    // Keep its subject explicit and prefer a diagram authored for the selected system.
-    const contextAncestors = new Map<string, number>();
-    if (contextWorkbench && model && boundaryId) {
-        const definitions = model.workspaceMembership?.definitionOf ?? {};
-        const paths = scopePath(scopeTree(model), boundaryId);
-        paths.slice(0, -1).reverse().forEach((node, index) => contextAncestors.set(node.root, index + 1));
-        for (const element of Object.values(model.elements)) {
-            if (element.id !== boundaryId && definitions[element.id] !== boundaryId) continue;
-            const seen = new Set([element.id]);
-            let parent = element.owner;
-            for (let distance = 1; parent && !seen.has(parent); distance++) {
-                seen.add(parent);
-                for (const id of [parent, definitions[parent]]) {
-                    if (id) contextAncestors.set(id, Math.min(contextAncestors.get(id) ?? Infinity, distance));
-                }
-                parent = model.elements[parent]?.owner;
-            }
-        }
-    }
+    // Context is per system: match only context diagrams whose subject/boundary is the selected system.
     const matchingContext = contextDiagrams?.flatMap(diagram => {
         const id = diagramBoundary(diagram);
-        if (!id) return [];
+        if (!id || !boundaryId) return [];
         const definition = model?.workspaceMembership?.definitionOf[id] ?? id;
-        const distance = id === boundaryId || definition === boundaryId ? 0
-            : Math.min(contextAncestors.get(id) ?? Infinity, contextAncestors.get(definition) ?? Infinity);
-        return Number.isFinite(distance) ? [{ diagram, distance, subject: model?.elements[id]?.name }] : [];
-    }).sort((a, b) => a.distance - b.distance);
+        return id === boundaryId || definition === boundaryId
+            ? [{ diagram, distance: 0, subject: model?.elements[id]?.name }]
+            : [];
+    });
     const contextView = matchingContext?.find(({ diagram }) => diagram.id === requested) ?? matchingContext?.[0];
     const contextDiagram = contextView?.diagram;
     const displayedDiagram = contextWorkbench ? contextDiagram : openView?.diagram;
@@ -243,7 +224,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
         try {
             const id = await createDiagram({ name, viewpointId: viewpoint.id,
                 viewKind: viewpoint.viewKind ?? 'general', diagramType: contextWorkbench ? 'context' : diagramTypeFor(viewpoint.viewKind),
-                elementIds: [subject.id], elementKinds: contextWorkbench ? contextPalette : paletteKinds, properties: { autoPopulate: 'false' }, activate: false, onError: message => { reason = message; } });
+                elementIds: [subject.id], elementKinds: contextWorkbench ? contextPalette : paletteKinds, properties: { autoPopulate: 'false', ...(contextWorkbench ? { subjectElement: subject.id } : {}) }, activate: false, onError: message => { reason = message; } });
             if (!id) { setNotice(reason ?? 'The view could not be created. Check Problems for the compiler diagnostics.'); return; }
             const current = useModelStore.getState();
             if (current.activeView.type === 'pathway' && current.activeView.layer === layer && current.workspace === targetWorkspace) goToRow(layer, id);
@@ -372,7 +353,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
     return <main data-testid="guided-layer" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: 'var(--color-bg)', color: COLOR.primary }}>
         <GuidedHeading title={headingTitle} lead={headingLead} trail={row?.axis ? [words(row.axis)] : []}
             onPathways={() => { setActiveView({ type: 'guide' }); navigate('/method'); }}
-            side={<>{showScope && <><label className="gh-system">Working on{' '}<SystemSelect label="Working on" disabled={!model?.workspaceMembership} style={{ ...button, maxWidth: 320 }}
+            side={<>{showScope && <><label className="gh-system" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: FONT.sm, color: COLOR.muted }}>Working on<SystemSelect label="Working on" disabled={!model?.workspaceMembership} style={{ maxWidth: 320 }}
                 choices={systemChoiceLines} value={workspace ?? ''} onChange={value => setWorkspace(value || null)}
                 leading={requiresSystem
                     ? (chosen ? [] : [{ value: workspace ?? '', label: defaultSystemScope ? 'Selecting system…' : 'Choose a system boundary' }])
