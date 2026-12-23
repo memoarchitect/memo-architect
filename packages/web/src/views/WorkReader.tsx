@@ -601,7 +601,7 @@ function workflowChapter(shared: ViewProps, workflow: MemoElement, from: Address
             })} />
             {saysBounds(workflow) ? <Bounds element={workflow} /> : <PageSection title={`${attributeLabel('preCondition')} and ${attributeLabel('postCondition').toLowerCase()}`}><p className="wr-muted">Not specified</p></PageSection>}
             {refined.length > 0 && <PageSection title={refined.length === 1 ? kindLabel(model, 'ClinicalStep') : plural(kindLabel(model, 'ClinicalStep'))}>
-                <Table columns={[kindLabel(model, 'ClinicalStep'), kindLabel(model, 'ClinicalWorkflow'), kindLabel(model, 'ClinicalScenario')]} rows={refined.flatMap(({ step, places }) => places.map((place, i) => ({ id: `${step.id}:${i}`, cells: [i ? '' : step.name, place.workflow.name,
+                <Table columns={[kindLabel(model, 'ClinicalStep'), kindLabel(model, 'ClinicalWorkflow'), kindLabel(model, 'ClinicalScenario')]} rows={refined.flatMap(({ step, places }) => places.map((place, i) => ({ id: `${step.id}:${i}`, cells: [step.name, place.workflow.name,
                     <button type="button" className="wr-link" onClick={() => openLevel('clinical', { workflow: place.workflow.id, scenario: place.scenario.id })}>{place.scenario.name}</button>] })))} />
             </PageSection>}
         </>, under: scenarios.map(item => ({ id: item.id, title: item.name, address: { ...address, scenario: item.id }, body: () => <ScenarioView {...shared} workflow={workflow} scenario={item} address={address} /> })) },
@@ -670,7 +670,7 @@ function ScenarioView({ model, catalog, workflow, scenario, address, go, select,
             {missing && <p className="wr-note">{missing}</p>}
             {next.length > 0 && clinical && <PageSection title={plural(kindLabel(model, 'OperationalWorkflow'))}>
                 <Table columns={[kindLabel(model, 'ClinicalStep'), kindLabel(model, 'OperationalWorkflow'), kindLabel(model, 'OperativeScenario')]} rows={next.flatMap(({ step, workflows }) => workflows.map((item, i) => ({ id: `${step.id}:${i}`, cells: [
-                    i ? '' : links.title(step), button(item.workflow, () => openLevel('operational', { workflow: item.workflow.id })), button(item.scenario, () => openLevel('operational', { workflow: item.workflow.id, scenario: item.scenario.id })),
+                    links.title(step), button(item.workflow, () => openLevel('operational', { workflow: item.workflow.id })), button(item.scenario, () => openLevel('operational', { workflow: item.workflow.id, scenario: item.scenario.id })),
                 ] })))} />
             </PageSection>}
             {next.length > 0 && !clinical && <PageSection title={plural(kindLabel(model, 'SystemFunction'))}>
