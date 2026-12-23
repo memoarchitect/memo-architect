@@ -38,7 +38,7 @@ import { LiveDiagramEmbed } from '../components/memo-markdown/LiveDiagramEmbed';
 import { DisclosureButton } from '../components/ui/DisclosureButton';
 import { ProjectImagePicker } from './ProjectImagePicker';
 import { loadSavedImage, resolveElementImageUrl, saveImage, useProjectAssets } from '../lib/explore-images';
-import { useBrowserMode } from '../store/browser-mode';
+import { toggleBrowser, useBrowserMode } from '../store/browser-mode';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { overviewContent } from '../lib/overview-content';
@@ -1571,7 +1571,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                         title="Toggle System Explorer tree"
                                         onClick={() => {
                                             useModelStore.getState().setExplorerTab('model');
-                                            useBrowserMode.setState(s => ({ systems: !s.systems }));
+                                            toggleBrowser('systems');
                                         }}
                                     >
                                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -5,7 +5,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
-import { useBrowserMode } from '../store/browser-mode';
+import { openExplorer, useBrowserMode } from '../store/browser-mode';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { LEVEL_NAMES, viewToPath } from '../view-routes';
 import { COLOR } from '../styles/tokens';
@@ -63,8 +63,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
 
     // Books and the View Explorer share an address: the second is Books with its tree of viewpoints and views open.
     const openBooks = (browse: boolean) => {
-        const store = useModelStore.getState();
-        if (browse && store.sidebarCollapsed) store.toggleSidebar();
+        if (browse) openExplorer();
         useBrowserMode.setState({ books: browse });
         setActiveMode('diagram');
         setExplorerTab('views');
@@ -110,6 +109,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             onLaunch: () => {
                 setActiveMode('catalog');
                 setExplorerTab('model');
+                openExplorer();
                 setActiveView({ type: 'welcome' });
                 navigate('/catalog');
             },

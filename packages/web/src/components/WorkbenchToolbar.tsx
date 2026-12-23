@@ -1,4 +1,4 @@
-import { useBrowserMode, type BrowserPage } from '../store/browser-mode';
+import { toggleBrowser, useBrowserMode, type BrowserPage } from '../store/browser-mode';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { PinnedBanner } from './PinnedBanner';
@@ -69,11 +69,7 @@ export function WorkbenchToolbar({ drawerButton, children, explorerTool, health 
                     <button type="button" className="us-action us-browser" aria-pressed={browsing}
                         aria-label={browser === 'books' ? 'Browse viewpoints and views' : 'Browse model elements'}
                         title={browser === 'books' ? 'Browse viewpoints and views' : 'Browse model elements'}
-                        onClick={() => {
-                            const store = useModelStore.getState();
-                            if (!browsing && store.sidebarCollapsed) store.toggleSidebar();
-                            useBrowserMode.setState({ [browser]: !browsing });
-                        }}>
+                        onClick={() => toggleBrowser(browser)}>
                         <SidebarIcon name="diagram" className="" />
                     </button>
                 )}

@@ -847,7 +847,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     selectedViewpointId: null,
     selectedDiagramId: restoredActiveView.type === 'diagram' ? restoredActiveView.diagramId : null,
     searchTerm: '',
-    sidebarCollapsed: false,
+    sidebarCollapsed: true,
     propertiesPanelCollapsed: true,
     hiddenLayers: new Set<string>(),
     ontologyGroupBy: 'layer' as GroupBy,

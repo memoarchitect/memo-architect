@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ExplorerShell, NewButton } from '../ExplorerShell';
 import { useSidePanelOpen } from '../side-panel';
 import { useModelStore } from '../../store/model-store';
+import { toggleBrowser, useBrowserMode } from '../../store/browser-mode';
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
 
@@ -12,6 +13,14 @@ let menuPutAway = false;
 function Probe() { menuPutAway = useSidePanelOpen(); return null; }
 
 describe('the frame every explorer stands in', () => {
+    it('is folded when the app opens, and a page\'s explorer button unfolds it before it takes it away', () => {
+        const state = () => [useBrowserMode.getState().books, useModelStore.getState().sidebarCollapsed];
+        useModelStore.setState(useModelStore.getInitialState(), true); useBrowserMode.setState({ books: true });
+        expect(state()).toEqual([true, true]);
+        toggleBrowser('books'); expect(state()).toEqual([true, false]);
+        toggleBrowser('books'); expect(state()).toEqual([false, false]);
+    });
+
     it('gives any page list the title, New, Long names, collapse and the drag handle, and puts the menu away', () => {
         useModelStore.setState({ sidebarCollapsed: false });
         const onNew = vi.fn();

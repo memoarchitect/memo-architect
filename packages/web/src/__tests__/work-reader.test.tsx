@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
+import { forgetTileViews } from '../lib/tile-view';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { WorkflowReader } from '../views/WorkReader';
 
@@ -44,7 +45,7 @@ const related = () => [...container.querySelectorAll('.se-table tbody tr')].map(
 const contents = () => [...container.querySelectorAll('.book-section')].map(item => item.textContent);
 const current = () => container.querySelector('.book-section[aria-current]')!.textContent;
 const h1 = () => container.querySelector('h1')!.textContent;
-afterEach(() => { act(() => root.unmount()); container.remove(); });
+afterEach(() => { forgetTileViews(); act(() => root.unmount()); container.remove(); });
 
 describe('the pages of a workflow', () => {
     it('lists what has a workflow, and reads it as one book down to a scenario', () => {

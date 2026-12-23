@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { forgetTileViews } from '../lib/tile-view';
 import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { ExploreLandingPage } from '../views/ExploreLandingPage';
@@ -34,7 +35,7 @@ beforeEach(() => {
     useModelStore.setState({ model, dashboards: [] });
     host = document.createElement('div'); document.body.append(host);
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); useModelStore.setState(original, true); vi.unstubAllGlobals(); });
+afterEach(() => { forgetTileViews(); act(() => root.unmount()); host.remove(); useModelStore.setState(original, true); vi.unstubAllGlobals(); });
 const open = () => { root = createRoot(host); act(() => root.render(<MemoryRouter><ExploreLandingPage /></MemoryRouter>)); };
 
 it('counts the procedures of a use case, those of its kinds included, and each once', () => {
@@ -43,7 +44,7 @@ it('counts the procedures of a use case, those of its kinds included, and each o
     expect(host.textContent).not.toMatch(/\d+ use cases?\b/);
 });
 
-it('shows its lists as tiles, a table or the explorer, and keeps the choice', () => {
+it('shows its lists as tiles, a table or the explorer, and keeps the choice until the app is loaded again', () => {
     open();
     const views = () => [...host.querySelectorAll<HTMLButtonElement>('.el-view-bar button')];
     expect(views().map(item => item.getAttribute('aria-label'))).toEqual(['Tiles', 'Table', 'Explorer']);
@@ -53,4 +54,8 @@ it('shows its lists as tiles, a table or the explorer, and keeps the choice', ()
     act(() => root.unmount());
     open();
     expect(host.querySelector('.ui-table')).not.toBeNull();
+    act(() => root.unmount());
+    forgetTileViews();
+    open();
+    expect(host.querySelector('.ui-table')).toBeNull();
 });

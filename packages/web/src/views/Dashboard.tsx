@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
+import { openExplorer } from '../store/browser-mode';
 import './home-dashboard.css';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { guideWorkspaceName } from '../lib/workspace-scope';
@@ -428,7 +429,7 @@ function NextStepsWidget() {
                         mounted, which is why these two did nothing at
                         all. The layer-coverage cards above always got
                         this right; these did not. */}
-                    <QuickActionButton icon="🗂️" label="Browse Model" onClick={() => { setExplorerTab('model'); navigate('/catalog'); }} />
+                    <QuickActionButton icon="🗂️" label="Browse Model" onClick={() => { setExplorerTab('model'); openExplorer(); navigate('/catalog'); }} />
                     <QuickActionButton icon="📖" label="Open Books" onClick={() => { setExplorerTab('views'); navigate('/viewpoints'); }} />
                     <QuickActionButton icon="↔️" label="Traceability Matrix" onClick={() => setActiveView({ type: 'traceability' })} />
                     <QuickActionButton icon="📋" label="First Review Dashboard" onClick={() => setActiveView({ type: 'review-dashboard' })} />

@@ -6,6 +6,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { forgetTileViews } from '../lib/tile-view';
 import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { SystemsHome } from '../views/SystemsHome';
@@ -33,7 +34,7 @@ beforeEach(() => {
     useModelStore.setState({ model, dashboards: [] });
     host = document.createElement('div'); document.body.append(host);
 });
-afterEach(() => { act(() => root.unmount()); host.remove(); useModelStore.setState(original, true); vi.unstubAllGlobals(); });
+afterEach(() => { forgetTileViews(); act(() => root.unmount()); host.remove(); useModelStore.setState(original, true); vi.unstubAllGlobals(); });
 const render = (page: React.ReactNode) => { root = createRoot(host); act(() => root.render(<MemoryRouter>{page}<Where /></MemoryRouter>)); };
 const views = () => [...host.querySelectorAll<HTMLButtonElement>('.ui-segmented button')].map(item => item.getAttribute('aria-label'));
 
@@ -69,6 +70,7 @@ it('opens the books on their tree: each book with its viewpoints', () => {
     expect(views()).toEqual(['Tiles', 'Table', 'Explorer', 'Tree']);
     const tree = host.querySelector('[data-testid="book-tree"]')!;
     expect(tree.querySelector('.dt-root')!.textContent).toContain('1 book');
+    expect(host.querySelector('.library-lead')!.textContent).toMatch(/^A book describes .* or select New book/s);
     act(() => (tree.querySelector('.dt-card--top') as HTMLButtonElement).click());
     expect(opened).toEqual(['b1']);
 });

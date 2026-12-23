@@ -13,7 +13,7 @@ This page is about working with views in Architect.
 
 ## Read a book
 
-Open **Books** from the tool switcher. In a multi-system project, choose the system of systems or one constituent system first. Choose **Whole system** or a subsystem when the selector is available. A project with one system can open directly on its shelf.
+Open **Books** from the tool switcher. It opens on the tree of systems and their books; the switch beside the title shows them as tiles, a table or an explorer. **View Explorer** opens the tree of viewpoints and views on the left, which is folded when the app opens. In a multi-system project, choose the system of systems or one constituent system first. Choose **Whole system** or a subsystem when the selector is available. A project with one system can open directly on its shelf.
 
 1. Select a book by title. **Tiles** groups its viewpoints by discipline or layer.
 2. Open a tile to read the chapter. Each section is one linked view. **Contents** lets you search chapter and view titles.

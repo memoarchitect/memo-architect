@@ -2,7 +2,7 @@ import { isStaticViewer } from '../config/feature-flags';
 import { useState, type ReactNode } from 'react';
 import { loadSavedImage, saveImage, useProjectAssets } from '../lib/explore-images';
 import { useModelStore } from '../store/model-store';
-import { useBrowserMode } from '../store/browser-mode';
+import { toggleBrowser } from '../store/browser-mode';
 import { ProjectImagePicker } from './ProjectImagePicker';
 import { ExplorePosterStage, posterImage } from './ExploreVisuals';
 import './symmetric-explore.css';
@@ -49,6 +49,12 @@ function useLibraryIcons(bookId?: string) {
     return { icon, picker };
 }
 
+/** What a book is and what to do with one, under the title of the pages that list them. */
+function BooksLead({ children }: { children: ReactNode }) {
+    return <p className="library-lead">A book describes the architecture of one system. Its chapters are viewpoints: each frames the concerns of
+        its stakeholders. Its sections are the views that conform to the viewpoint, drawn from the model. {children}</p>;
+}
+
 function BookShelf({ title, children }: { title: string; children: ReactNode }) {
     const [open, setOpen] = useState(true);
     return <Shelf title={title} open={open} onToggle={() => setOpen(!open)}>
@@ -80,7 +86,7 @@ export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
                         aria-label="Toggle View Explorer"
                         onClick={() => {
                             useModelStore.getState().setExplorerTab('views');
-                            useBrowserMode.setState(s => ({ books: !s.books }));
+                            toggleBrowser('books');
                         }}
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                     >
@@ -93,6 +99,7 @@ export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
                     {!isStaticViewer() && <button className="library-new" disabled={!chapters.length} onClick={onNew}>+ New book</button>}
                 </div>
             </header>
+            <BooksLead>Select a book to read it{isStaticViewer() ? '.' : ', or select New book to choose the viewpoints and views of another.'}</BooksLead>
             {!books.length ? <p>No books linked to this selection.</p> : view === 'diagram' ? (matches.length > 0
                 ? <BookTree label="Books" meta={count(matches.length, 'book')} onSelect={id => onOpen(id.split('\u0000')[0])}
                     branches={matches.map(({ book: b }) => {
@@ -127,7 +134,7 @@ export function BookTiles({ bookId, chapters, onOpen }: {
 }) {
     const [search, setSearch] = useState('');
     const query = search.trim().toLowerCase();
-    const [view, setView] = useTileView('books', BOOK_VIEWS, 'diagram');
+    const [view, setView] = useTileView('book', BOOK_VIEWS, 'diagram');
     const { icon, picker } = useLibraryIcons(bookId);
     const shown = chapters.filter(c => [c.title, c.group, ...c.sections.map(d => d.name)].join(' ').toLowerCase().includes(query));
     const groups = [...new Set(shown.map(c => c.group))];
@@ -146,7 +153,7 @@ export function BookTiles({ bookId, chapters, onOpen }: {
                         aria-label="Toggle View Explorer"
                         onClick={() => {
                             useModelStore.getState().setExplorerTab('views');
-                            useBrowserMode.setState(s => ({ books: !s.books }));
+                            toggleBrowser('books');
                         }}
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                     >
@@ -211,7 +218,7 @@ export function SystemLibraries({ libraries }: { libraries: ReturnType<typeof sy
                         aria-label="Toggle View Explorer"
                         onClick={() => {
                             useModelStore.getState().setExplorerTab('views');
-                            useBrowserMode.setState(s => ({ books: !s.books }));
+                            toggleBrowser('books');
                         }}
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                     >
@@ -223,6 +230,7 @@ export function SystemLibraries({ libraries }: { libraries: ReturnType<typeof sy
                     </button>
                 </div>
             </header>
+            <BooksLead>Select a book to read it, or a system to see its books{isStaticViewer() ? '.' : ' and create one.'}</BooksLead>
             {view === 'diagram' && results.length > 0 && <BookTree label="Books" meta={count(results.length, 'system')}
                 onSelect={id => {
                     const [ownerKey, bookId] = id.split('\u0000');

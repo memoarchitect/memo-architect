@@ -6,7 +6,7 @@ import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { useToolMenu } from '../components/ToolsAppLauncher';
 import { FlowExplorer } from '../components/ui/FlowExplorer';
 import { Table, TableLink, TileList, ViewSwitch, type TileItem, type TreeItem } from '../components/TileViews';
-import { useTileView } from '../lib/tile-view';
+import { useTileView, type TileView } from '../lib/tile-view';
 import { GLYPHS, Glyph } from '../components/ui/Cards';
 import { BookChapter, BookContents, BookFrame, BookTurn } from '../components/ui/BookFrame';
 import { SearchField } from '../components/ui/Controls';
@@ -165,7 +165,7 @@ const asTile = ({ element, ...entry }: Entry, row?: ReactNode[]): TileItem => ({
 
 /** The things a page lists. The switch stands over them, or in the heading of the section they are in. */
 function Listing({ rows, glyph, columns, empty, label = columns[0], heading }: { rows: Entry[]; glyph: string; columns: string[]; empty: string; label?: string; heading?: string }) {
-    const [view, setView] = useTileView('lists');
+    const [view, setView] = useTileView<TileView>('lists', undefined, undefined, true);
     const list = rows.length ? <TileList view={view} label={label} glyph={glyph} columns={columns} items={rows.map(row => asTile(row))} /> : <p className="wr-muted">{empty}</p>;
     const views = rows.length > 0 && <ViewSwitch value={view} onChange={setView} />;
     return heading ? <PageSection title={heading} count={rows.length} actions={views}>{list}</PageSection> : <>{views && <div className="wr-view-bar">{views}</div>}{list}</>;
@@ -377,7 +377,7 @@ function LevelHome({ model, catalog, go, picture }: ViewProps) {
     const kind = subjects.subjects[0] && kindLabel(model, subjects.subjects[0].kind);
     const trees = catalog.roots.filter(item => catalog.members(item.id).length);
     const views = ['tiles', 'table', 'explorer', ...(trees.length ? ['diagram' as const] : [])] as const;
-    const [last, keep] = useTileView<typeof views[number]>(level, views, trees.length ? 'diagram' : 'tiles');
+    const [last, keep] = useTileView<typeof views[number]>(level, views, trees.length ? 'diagram' : 'tiles', level !== 'clinical');
     const mode = views.find(item => item === params.get('view')) ?? last;
     const setMode = (value: typeof mode) => { keep(value); setParams({ view: value }); };
     const under = underOf(catalog, go);
@@ -718,7 +718,7 @@ export function FunctionReader({ model, picture, actions }: ReaderProps) {
     const open = opener({ model, level: 'functional', go, select, openLevel });
     const chapter = work.useCases.find(item => item.useCase.id === at.group);
     const flow = work.flows.find(item => item.id === at.workflow);
-    const [view, setView] = useTileView('functional');
+    const [view, setView] = useTileView<TileView>('functional', undefined, undefined, true);
     const label = (kind: string) => kindLabel(model, kind);
     const steps = (flow: MemoElement) => work.path(flow.id).steps.length;
     const button = (item: MemoElement, title = item.name) => <button type="button" key={item.id} className="wr-link" onClick={() => open(item)}>{title}</button>;

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useModelStore } from './model-store';
 
 /** Keep the two layout preferences independent of navigation and the shared panel width. */
 export type BrowserPage = 'books' | 'systems';
@@ -28,3 +29,13 @@ useBrowserMode.subscribe(state => {
         // Ignore storage write errors in restricted contexts.
     }
 });
+
+/** Unfold the left explorer, for a person who asked for it; it is folded when the app opens. */
+export const openExplorer = () => useModelStore.setState({ sidebarCollapsed: false });
+
+/** A page's button for its explorer: shows it, unfolded, or takes it away when it can be read already. */
+export function toggleBrowser(page: BrowserPage) {
+    const shown = useBrowserMode.getState()[page] && !useModelStore.getState().sidebarCollapsed;
+    if (!shown) openExplorer();
+    useBrowserMode.setState({ [page]: !shown });
+}
