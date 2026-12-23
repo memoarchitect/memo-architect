@@ -8,6 +8,7 @@ import { Table, TableLink, TileList, ViewSwitch, type TileItem, type TreeItem } 
 import { useTileView } from '../lib/tile-view';
 import { GLYPHS, Glyph } from '../components/ui/Cards';
 import { BookChapter, BookContents, BookFrame, BookTurn } from '../components/ui/BookFrame';
+import { DisclosureButton } from '../components/ui/DisclosureButton';
 import { SearchField } from '../components/ui/Controls';
 import { FilterRow, FilterSection } from '../components/ui/FilterSection';
 import { Rail } from '../components/ui/Rail';
@@ -85,6 +86,7 @@ function WorkBook({ title, back, onBack, chapters, at, go }: { title: string; ba
     const [params, setParams] = useSearchParams();
     const [open, setOpen] = useState(false);
     const [unfolded, setUnfolded] = useState<number>();
+    const [workflowsOpen, setWorkflowsOpen] = useState(true);
     const tiles = params.get('layout') === 'tiles';
     const same = (address: Address) => (['group', 'subject', 'workflow', 'scenario'] as const).every(key => (address[key] ?? '') === (at[key] ?? ''));
     const sheets = chapters.flatMap((chapter, c) => chapter.pages.filter((page): page is Page => !!page).flatMap((page, p) => [
@@ -106,11 +108,37 @@ function WorkBook({ title, back, onBack, chapters, at, go }: { title: string; ba
                     </div>
                 ))}</Row>
             ))}</div></div> : <div className="book-body">
-                <BookContents>{chapters.map((chapter, c) => (
-                    <div key={c}><BookChapter number={c + 1} title={chapters.some((other, o) => o !== c && other.element.name === chapter.element.name) ? chapter.kind : chapter.element.name}
-                        active={c === sheet.c} expanded={(unfolded ?? sheet.c) === c} onToggle={() => c === sheet.c ? setUnfolded((unfolded ?? sheet.c) === c ? -1 : c) : read(chapter.address)}
-                        sections={sheets.filter(item => item.c === c && item.own).map(item => ({ id: item.page.id, number: item.p + 1, title: item.title, current: item.page === sheet.page, onOpen: () => read(item.address) }))} /></div>
-                ))}</BookContents>
+                <BookContents>{(() => {
+                    const renderChapter = (chapter: Chapter, c: number) => (
+                        <div key={c}><BookChapter number={c + 1} title={chapters.some((other, o) => o !== c && other.element.name === chapter.element.name) ? chapter.kind : chapter.element.name}
+                            active={c === sheet.c} expanded={(unfolded ?? sheet.c) === c} onToggle={() => c === sheet.c ? setUnfolded((unfolded ?? sheet.c) === c ? -1 : c) : read(chapter.address)}
+                            sections={sheets.filter(item => item.c === c && item.own).map(item => ({ id: item.page.id, number: item.p + 1, title: item.title, current: item.page === sheet.page, onOpen: () => read(item.address) }))} /></div>
+                    );
+                    const indexed = chapters.map((chapter, c) => ({ chapter, c }));
+                    const workflowEntries = indexed.filter(({ chapter, c }) => c > 0 && /workflow/i.test(chapter.kind));
+                    if (workflowEntries.length === 0) return indexed.map(({ chapter, c }) => renderChapter(chapter, c));
+                    const primaryEntries = indexed.filter(entry => !workflowEntries.includes(entry));
+                    const activeInWorkflows = workflowEntries.some(({ c }) => c === sheet.c);
+                    return <>
+                        {primaryEntries.map(({ chapter, c }) => renderChapter(chapter, c))}
+                        <div style={{ marginTop: 8 }}>
+                            <DisclosureButton
+                                className="book-chapter"
+                                data-active={activeInWorkflows}
+                                expanded={workflowsOpen}
+                                onClick={() => setWorkflowsOpen(prev => !prev)}
+                                style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--muted)' }}
+                            >
+                                Workflows ({workflowEntries.length})
+                            </DisclosureButton>
+                            {workflowsOpen && (
+                                <div style={{ paddingLeft: 14, borderLeft: '2px solid var(--line)', marginLeft: 8 }}>
+                                    {workflowEntries.map(({ chapter, c }) => renderChapter(chapter, c))}
+                                </div>
+                            )}
+                        </div>
+                    </>;
+                })()}</BookContents>
                 <article key={index} className="book-page"><div className="book-sheet">
                     <header>
                         <div><small>{sheet.chapter.kind} · Chapter {String(sheet.c + 1).padStart(2, '0')}</small><h2>{sheet.chapter.element.name}</h2></div>
