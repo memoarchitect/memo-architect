@@ -1583,23 +1583,14 @@ export function exploreSoftwareOverview(model: MemoModelDTO, nodeId: string): Ex
 
     const sbomRows = softwareBill(model, subtreeIds.filter(id => id !== nodeId && id !== defId));
 
-    // 6. Cybersecurity items (threats, security controls, security requirements, trust boundaries)
+    // 6. Cybersecurity items: every kind the ontology declares under cybersecurity, and what specializes one.
+    const cyberKinds = (model.registries?.kinds ?? []).filter(kind => kind.namespace?.includes('cybersecurity')).map(kind => kind.name);
     const cybersecurityItems: MemoElement[] = [];
     const seenCyber = new Set<string>();
     for (const id of subtreeIds) {
         const c = model.elements[id];
         if (!c || seenCyber.has(c.id)) continue;
-        const k = c.kind.toLowerCase();
-        const cid = c.id.toLowerCase();
-        if (
-            conformsAny(c.kind, ['SecurityRequirement', 'Threat', 'SecurityControl', 'TrustBoundary', 'CyberAsset'], model)
-            || k.includes('cyber')
-            || k.includes('security')
-            || k.includes('threat')
-            || k.includes('vulnerab')
-            || k.includes('trustboundary')
-            || cid.includes('cybersecurity')
-        ) {
+        if (conformsAny(c.kind, cyberKinds, model)) {
             seenCyber.add(c.id);
             cybersecurityItems.push(c);
         }
