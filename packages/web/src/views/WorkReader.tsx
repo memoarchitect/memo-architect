@@ -127,7 +127,7 @@ function WorkBook({ title, back, onBack, chapters, at, go }: { title: string; ba
                                 data-active={activeInWorkflows}
                                 expanded={workflowsOpen}
                                 onClick={() => setWorkflowsOpen(prev => !prev)}
-                                style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--muted)' }}
+                                style={{ gridTemplateColumns: '1fr auto', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--muted)' }}
                             >
                                 Workflows ({workflowEntries.length})
                             </DisclosureButton>
