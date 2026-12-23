@@ -39,7 +39,7 @@ export function inkColor(color: string): string {
 /** What anything with no colour of its own is drawn in. */
 export const NEUTRAL_COLOR = '#9CA3AF';
 
-type ColorSource = Pick<MemoModelDTO, 'registries' | 'architectureLayers'> | null | undefined;
+type ColorSource = (Pick<MemoModelDTO, 'registries' | 'architectureLayers'> & Partial<Pick<MemoModelDTO, 'elements' | 'workspaceMembership'>>) | null | undefined;
 
 /** The model a colour is read from: the one given (a layout computes from its own), else the one the app shows. */
 const sourceOf = (model: ColorSource): ColorSource => model ?? useModelStore.getState().model;
@@ -63,9 +63,31 @@ export function kindColor(kind: string | undefined, model?: ColorSource): string
     return (kind && kindIndex(sourceOf(model))?.get(kind)) || NEUTRAL_COLOR;
 }
 
-/** The colour of an element: its kind's. */
-export function elementColor(element: Pick<MemoElement, 'kind'> | null | undefined, model?: ColorSource): string {
-    return kindColor(element?.kind, model);
+/** The colour of an element: its kind's, else its definition's kind (for usages), else its layer's. */
+export function elementColor(
+    element: (Pick<MemoElement, 'kind'> & Partial<Pick<MemoElement, 'id' | 'layer'>>) | null | undefined,
+    model?: ColorSource,
+): string {
+    if (!element) return NEUTRAL_COLOR;
+    const source = sourceOf(model);
+    const index = kindIndex(source);
+    const direct = element.kind ? index?.get(element.kind) : undefined;
+    if (direct) return direct;
+    if (element.id && source?.elements) {
+        const defId = source.workspaceMembership?.definitionOf?.[element.id];
+        const defEl = defId ? source.elements[defId] : undefined;
+        const fromDef = defEl?.kind ? index?.get(defEl.kind) : undefined;
+        if (fromDef) return fromDef;
+        if (defEl?.layer) {
+            const fromDefLayer = layerColor(defEl.layer, source);
+            if (fromDefLayer !== NEUTRAL_COLOR) return fromDefLayer;
+        }
+    }
+    if (element.layer) {
+        const fromLayer = layerColor(element.layer, source);
+        if (fromLayer !== NEUTRAL_COLOR) return fromLayer;
+    }
+    return NEUTRAL_COLOR;
 }
 
 /** The colour of the element an id names. */
