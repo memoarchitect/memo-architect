@@ -109,6 +109,8 @@ describe('finding the kept questions', () => {
         expect(found[0].query).toEqual({ of: 'p::lidar', with: 'p::nav' });
         expect(sameQuery(found[0].query, { of: 'p::lidar', with: 'p::nav' })).toBe(true);
         expect(sameQuery(found[0].query, { of: 'p::lidar' })).toBe(false);
+        expect(sameQuery({ of: 'p::lidar', ports: 'A, B' }, { of: 'p::lidar', ports: 'B,A' })).toBe(true);
+        expect(sameQuery({ of: 'p::lidar', ports: 'A, B' }, { of: 'p::lidar', ports: 'A' })).toBe(false);
     });
 
     it('files a document under the narrowest system holding the part, never a virtual one', () => {
