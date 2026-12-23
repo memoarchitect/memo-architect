@@ -137,6 +137,33 @@ describe.runIf(compilerConfigured)('IR identity', () => {
 // ─── Element write-back ─────────────────────────────────────────────────────
 
 describe.runIf(compilerConfigured)('element write-back', () => {
+    it('keeps several values of an enumeration a list, whatever else the save changes', async () => {
+        // The model gives the values without the parentheses the source states them with.
+        const source = (category: string, vector: string) => `package P {
+    enum def K { enum a; enum b; enum c; }
+    part def Threat { attribute category : K[1..*]; attribute vector : ScalarValues::String; }
+    part t : Threat {
+        attribute :>> category = ${category};
+        attribute :>> vector = "${vector}";
+    }
+}
+`;
+        const held = { category: 'K::a, K::b', vector: 'usb' };
+        const save = async (attributes: Record<string, string>, current?: Record<string, string>) => {
+            writeProjectFile('model/p.sysml', source('(K::a, K::b)', 'usb'));
+            const result = await saveElementToFile(projectRoot, {
+                id: 'P::t', shortName: 't', kind: 'Threat', construct: 'part', file: 'model/p.sysml', attributes,
+                ...(current ? { current: { kind: 'Threat', attributes: current } } : {}),
+            }, await compile());
+            expect(result.error).toBeUndefined();
+            return readProjectFile('model/p.sysml');
+        };
+        expect(await save({ ...held, vector: 'network' }, held)).toBe(source('(K::a, K::b)', 'network'));
+        expect(await save({ ...held, vector: 'network' })).toBe(source('(K::a, K::b)', 'network'));
+        expect(await save({ ...held, category: '(K::b, K::c)' }, held)).toBe(source('(K::b, K::c)', 'usb'));
+        expect(await save({ ...held, category: 'K::c' }, held)).toBe(source('K::c', 'usb'));
+    });
+
     it('writes a USAGE when the caller holds a kind\u2019s declaration construct', async () => {
         writeProjectFile('model/plant.sysml', 'package Plant {\n}\n');
 

@@ -16,6 +16,8 @@ describe('threatsByCategory', () => {
         expect(categories.map(category => [category.label, category.threats.map(t => t.id)])).toEqual([
             ['Spoofing', []], ['Tampering', ['a', 'b']], ['Elevation of privilege', ['a']],
         ]);
+        const edited = threatsByCategory(model, [threat('d', '(ThreatCategoryKind::spoofing, ThreatCategoryKind::tampering)')]);
+        expect(edited.categories.map(category => category.threats.length)).toEqual([1, 1, 0]);
         expect(uncategorized.map(t => t.id)).toEqual(['c']);
     });
 });

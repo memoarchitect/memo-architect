@@ -1,7 +1,8 @@
 // ─── Threats by category ─────────────────────────────────────────────────────
 //
 // The categories are the literals of the enumeration the ontology types `threatCategory` by, in its order: STRIDE's
-// six, then MEMO's own. A threat can be in several, written `(Kind::a, Kind::b)`.
+// six, then MEMO's own. A threat can be in several: `Kind::a, Kind::b` from the
+// compiler, `(Kind::a, Kind::b)` where it was just edited.
 
 import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO } from '@engine/browser';
 
@@ -18,7 +19,7 @@ export function literalLabel(literal: string): string {
 export function threatsByCategory(model: MemoModelDTO, items: readonly MemoElement[]): { categories: ThreatCategory[]; uncategorized: MemoElement[] } {
     const registry = indexKinds(model.registries?.kinds ?? []);
     const threats = items.filter(item => kindConformsTo(item.kind, 'Threat', registry));
-    const categoriesOf = (threat: MemoElement) => (threat.attributes?.threatCategory ?? '').split(',').map(literalOf).filter(Boolean);
+    const categoriesOf = (threat: MemoElement) => (threat.attributes?.threatCategory ?? '').replace(/^\s*\(|\)\s*$/g, '').split(',').map(literalOf).filter(Boolean);
     const declared = model.enumerations?.find(entry => entry.name === 'ThreatCategoryKind')?.literals ?? [];
     const literals = [...new Set([...declared, ...threats.flatMap(categoriesOf)])];
     return {
