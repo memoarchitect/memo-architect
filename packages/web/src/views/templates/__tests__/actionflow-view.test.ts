@@ -6,7 +6,7 @@ import {
     collectActionFlowActions, collectNestedActionFlowActions,
     actionPortNames, parameterOfHandle, assignLanes, UNALLOCATED_LANE, UNSTAGED_LANE,
     classifyFlow, isControlNode, activityNodeType, displayElementAtLevel, displayNameAtLevel, commonDisplayLevels,
-    findFloatingActions, flatExpandedGroups, findFeedbackSuccessionIds, computeActionFlowViewLayout,
+    findFloatingActions, flatExpandedGroups, findFeedbackSuccessionIds, computeActionFlowViewLayout, savedFlowDirection,
 } from '../actionflow-view';
 
 function el(id: string, overrides: Partial<MemoElement> = {}): MemoElement {
@@ -757,5 +757,26 @@ describe('computeActionFlowViewLayout: flow items and connectors', () => {
         expect(hidden.edges.find(e => e.id === 'hop')).toBeUndefined();
         const at = (nodes: typeof shown.nodes, id: string) => nodes.find(n => n.id === id)?.position;
         expect(at(hidden.nodes, 'consume')).toEqual(at(shown.nodes, 'consume'));
+    });
+});
+
+describe('the reading direction', () => {
+    const flow = () => model([el('a'), el('b', { name: 'Bring the instrument to the place that was planned' }), el('check', { construct: 'decide' as MemoElement['construct'] }), el('end')], [
+        { id: 'ab', type: 'succession', sourceId: 'a', targetId: 'b' }, { id: 'bc', type: 'succession', sourceId: 'b', targetId: 'check' },
+        { id: 'ce', type: 'succession', sourceId: 'check', targetId: 'end' }, { id: 'back', type: 'succession', sourceId: 'check', targetId: 'b' },
+    ] as MemoRelationship[]);
+
+    it('is read from a saved arrangement, and unknown when nothing is saved', () => {
+        const at = (x: number, y: number) => ({ x, y, width: 140, height: 40 });
+        expect(savedFlowDirection({ a: at(0, 0), b: at(200, 90), check: at(400, 0) }, flow())).toBe('horizontal');
+        expect(savedFlowDirection({ a: at(0, 0), b: at(200, 90), check: at(0, 180) }, flow())).toBe('vertical');
+        expect(savedFlowDirection({}, flow())).toBeUndefined();
+    });
+
+    it('reading down, keeps cards narrow at one height, with room for the lines of the longest name', async () => {
+        const { nodes } = await computeActionFlowViewLayout(flow(), { direction: 'vertical' });
+        const size = (id: string) => nodes.find(node => node.id === id)!.style as { width: number; height: number };
+        expect(size('b').width).toBeLessThanOrEqual(190);
+        expect(size('a').height).toBe(size('b').height);
     });
 });

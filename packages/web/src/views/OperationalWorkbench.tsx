@@ -98,7 +98,8 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
     const typed = category === 'case' ? useCases : category === 'workflow' ? workflows : scenarios;
     const typeLabel = category === 'case' ? 'use cases' : category === 'workflow' ? 'workflows' : 'scenarios';
     // The level words are the method's: each work task carries its level and its label.
-    const levelName = (at?: OperationalWorkLevel) => tasks.find(item => item.level === at)?.label ?? at ?? 'Unclassified';
+    // The word before "use case" or "step". The level's own name is its task's label.
+    const levelName = (at?: OperationalWorkLevel) => at ? at.charAt(0).toUpperCase() + at.slice(1) : 'Unclassified';
     const levelLabel = levelName(level);
     // The tree is the model layer's (memo-tools operationalTree), the one the Use Cases explorer lists too.
     const hierarchy = useMemo(() => operationalTree(model, { level, workspace, kinds: task ?? {} }),
@@ -834,7 +835,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                     onProperties={() => useModelStore.getState().inspectElement(pageCase.id)}
                     onContext={onContext} />}
                 {showOverviewDetails && detail}
-            </> : action ? detail : browse === 'rows' ? <OperationalHome key={`${level}:${workspace ?? ''}`} model={model} title={levelLabel} useCases={useCases} hierarchy={hierarchy.children} links={stepsBy}
+            </> : action ? detail : browse === 'rows' ? <OperationalHome key={`${level}:${workspace ?? ''}`} model={model} title={task?.label ?? levelLabel} useCases={useCases} hierarchy={hierarchy.children} links={stepsBy}
                 purpose={level === 'operational' ? `What people need to get done, and who does each step. ${root ? `${root.name} is not one of the people` : 'The system is not one of the people'}: you mark the steps it helps with, and those become functions.`
                     : 'What has to be achieved, and who does each step, independent of the selected product.'}
                 participants={participants} asksForFunctions={level === 'operational'} canWrite={newWrite} onOpen={openOverviewItem}

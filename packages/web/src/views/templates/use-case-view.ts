@@ -377,6 +377,7 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
             sourceNodeId: source, targetNodeId: target, sourceSide, targetSide,
         };
     });
+    const bends = groupBends(routeRequests.map((request, i) => ({ ...request, group: `${edgeDrafts[i].edge.data?.relType}:${/^(specialization|extends)$/.test(String(edgeDrafts[i].edge.data?.relType)) ? request.targetNodeId : request.sourceNodeId}` })));
     const obstacles: RouteObstacle[] = nodes
         .filter(node => node.type === 'useCase' || node.type === 'useCaseActor')
         .map(node => ({ id: node.id, x: node.position.x, y: node.position.y, ...dimensions(node) }));
@@ -400,6 +401,7 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
         data: {
             ...edge.data,
             points: routes.get(edge.id) ?? [],
+            bendAt: bends.get(edge.id),
             labelPoint: labelPoints.get(edge.id),
             // The shared drag scheduler uses these relative anchors to reroute
             // against current node positions after a user moves any endpoint.
@@ -410,4 +412,43 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
         },
     }));
     return { nodes, edges };
+}
+
+/**
+ * Where each line between two columns turns, as a share of its way across. The lines of one group, such as the kinds
+ * of one use case, turn at one place and so read as one trunk. Groups that reach over the same rows turn at different
+ * places, ordered so that as few lines as possible cross: a trunk they shared would join cases that are not related.
+ */
+function groupBends(lines: readonly { id: string; group: string; source: { x: number; y: number }; target: { x: number; y: number }; sourceSide: string; targetSide: string }[]): Map<string, number> {
+    interface Trunk { left: number[]; right: number[]; top: number; bottom: number; ids: string[] }
+    const columns = new Map<string, Map<string, Trunk>>();
+    const byId = new Map(lines.map(line => [line.id, line]));
+    for (const { id, group, source, target, sourceSide, targetSide } of lines) {
+        const facing = sourceSide === 'left' && targetSide === 'right' || sourceSide === 'right' && targetSide === 'left';
+        if (!facing) continue;
+        const [left, right] = source.x < target.x ? [source, target] : [target, source];
+        const key = `${left.x}:${right.x}`, trunks = columns.get(key) ?? new Map<string, Trunk>();
+        const trunk = trunks.get(group) ?? { left: [], right: [], top: Infinity, bottom: -Infinity, ids: [] };
+        trunk.left.push(left.y); trunk.right.push(right.y); trunk.ids.push(id);
+        trunk.top = Math.min(trunk.top, left.y, right.y); trunk.bottom = Math.max(trunk.bottom, left.y, right.y);
+        columns.set(key, trunks.set(group, trunk));
+    }
+    const within = (trunk: Trunk, y: number) => y > trunk.top && y < trunk.bottom;
+    /** Lines that cross when `a` turns before `b`: what reaches b from the left meets a's trunk, what leaves a to the right meets b's. */
+    const crossings = (a: Trunk, b: Trunk) => new Set(b.left.filter(y => within(a, y))).size + new Set(a.right.filter(y => within(b, y))).size;
+    const bends = new Map<string, number>();
+    for (const found of columns.values()) {
+        const lanes: Trunk[] = [];
+        for (const trunk of [...found.values()].sort((a, b) => a.top - b.top)) {
+            const cost = (at: number) => lanes.reduce((sum, other, i) => sum + (i < at ? crossings(other, trunk) : crossings(trunk, other)), 0);
+            let best = lanes.length;
+            for (let at = lanes.length - 1; at >= 0; at--) if (cost(at) < cost(best)) best = at;
+            lanes.splice(best, 0, trunk);
+        }
+        lanes.forEach((trunk, i) => {
+            const share = (i + 1) / (lanes.length + 1);
+            for (const id of trunk.ids) bends.set(id, byId.get(id)!.source.x < byId.get(id)!.target.x ? share : 1 - share);
+        });
+    }
+    return bends;
 }

@@ -37,7 +37,9 @@ const open = (address: string, shown = model) => {
 };
 const press = (selector: string, text: string) => act(() => [...container.querySelectorAll<HTMLButtonElement>(selector)].find(item => item.textContent!.startsWith(text))!.click());
 const tiles = () => [...container.querySelectorAll('.library-cover strong')].map(item => item.textContent);
-const conditions = () => [...container.querySelectorAll('.wr-profile-card')].map(item => item.textContent);
+const sections = () => [...container.querySelectorAll('.se-group')].map(item => item.textContent);
+const numbers = () => [...container.querySelectorAll('.se-kpi')].map(item => item.textContent);
+const related = () => [...container.querySelectorAll('.se-table tbody tr')].map(item => [...item.children].map(cell => cell.textContent).slice(0, 3).join(' | '));
 const contents = () => [...container.querySelectorAll('.book-section')].map(item => item.textContent);
 const current = () => container.querySelector('.book-section[aria-current]')!.textContent;
 const h1 = () => container.querySelector('h1')!.textContent;
@@ -49,34 +51,35 @@ describe('the pages of a workflow', () => {
         expect(tiles()).toEqual(['Repair']);
         press('.library-cover', 'Repair');
         expect(h1()).toBe('1.1 Overview');
-        expect(contents()).toEqual(['1.1Overview', '1.2People', '1.3Instruments', '1.4Systems', '1.5Properties']);
+        expect(contents()).toEqual(['1.1Overview', '1.2Relations', '1.3Properties']);
         press('.book-chapter', '2.Clinical workflow');
-        press('.book-section', '2.2Scenarios');
+        expect(h1()).toBe('2.1 Overview');
         expect(tiles()).toEqual(['Planned repair', 'Stop early']);
         press('.library-cover', 'Stop early');
-        expect(h1()).toBe('2.2 Stop early');
-        expect(current()).toBe('2.2Scenarios');
+        expect(h1()).toBe('2.1 Stop early');
+        expect(current()).toBe('2.1Overview');
     });
 
     it('says what is not recorded on the procedure', () => {
         open('/clinical?subject=treatment');
-        expect(conditions()).toContain('Total timeNot recorded: none of its 1 step says how long it takes.');
-        expect(conditions()).toContain('PeopleNot recorded');
+        expect(numbers()).toContain('—PeopleNot recorded');
+        expect(numbers()).toContain('1StepsIn “Planned repair”');
+        expect(numbers()).toContain('—Average timeNot recorded on any step');
     });
 
     it('turns from page to page, the scenarios after the page that lists them', () => {
-        open('/clinical?workflow=flow&tab=scenarios');
-        expect(h1()).toBe('2.2 Scenarios');
+        open('/clinical?workflow=flow');
+        expect(h1()).toBe('2.1 Overview');
         press('.book-sheet > footer [data-next=true]', 'Next section');
-        expect(h1()).toBe('2.2 Planned repair');
+        expect(h1()).toBe('2.1 Planned repair');
         press('.book-sheet > footer [data-next=true]', 'Next section');
-        expect(h1()).toBe('2.2 Stop early');
+        expect(h1()).toBe('2.1 Stop early');
         press('.book-sheet > footer [data-next=true]', 'Next section');
-        expect(h1()).toBe('2.3 Relations');
+        expect(h1()).toBe('2.2 Relations');
     });
 
     it('leaves the steps to the page of the scenario that has them', () => {
-        open('/clinical?workflow=flow&tab=scenarios');
+        open('/clinical?workflow=flow');
         expect(container.textContent).toContain('Nominal · 1 step');
         expect(container.textContent).not.toContain('Open the site');
         press('.library-cover', 'Planned repair');
@@ -87,18 +90,18 @@ describe('the pages of a workflow', () => {
 
     it('says where the work begins and ends on the workflow, and what differs on an alternate', () => {
         open('/clinical?workflow=flow');
-        expect(conditions()).toEqual(['Before it startsThe patient is ready.', 'When it endsThe site is closed.']);
-        press('.book-section', '2.2Scenarios');
+        expect(sections().slice(1)).toEqual(['Before it startsThe patient is ready.', 'When it endsThe site is closed.']);
         press('.library-cover', 'Planned repair');
-        expect(conditions()).toEqual([]);
+        expect(sections()).toEqual([expect.stringContaining('No operational step yet')]);
         press('.wr-case', 'Stop early');
-        expect(conditions()).toEqual(['Starts whenThe team decides to stop.']);
+        expect(sections()[0]).toBe('Starts whenThe team decides to stop.');
     });
 
     it('shows the pages as tiles, and opens the one that is pressed', () => {
         open('/clinical?subject=treatment&layout=tiles');
         press('.library-chapter', 'Relations');
-        expect(h1()).toBe('2.3 Relations');
+        expect(h1()).toBe('1.2 Relations');
+        expect(related()).toEqual(['Repair | has workflow | Outgoing →']);
     });
 
     it('shows only its own level: the steps have no view of the system or its functions', () => {
@@ -125,7 +128,19 @@ describe('the list of a level', () => {
     });
 
     it('says what a use case is a kind of and what it can include', () => {
-        open('/clinical?group=mend', grouped);
-        expect([...container.querySelectorAll('.wr-band')].map(item => item.textContent)).toEqual(['A kind ofTreat soft tissue', 'Can includeTest']);
+        open('/clinical?group=mend&tab=relations', grouped);
+        expect(related()).toEqual(['Treat soft tissue | A kind of | Outgoing →', 'Test | Can include | Outgoing →', 'Repair | realizesUseCase | ← Incoming']);
+    });
+});
+
+describe('a clinical step done with the system', () => {
+    it('names the operational steps that do it, and the workflow they are in', () => {
+        const linked = { ...model, elements: { ...model.elements, ...Object.fromEntries([
+            el('ops', 'OperationalWorkflow', 'Repair with the system'), el('ops::main', 'OperativeScenario', 'Assisted repair', { owner: 'ops' }), el('ops::main::guide', 'OperativeAction', 'Guide the cut', { owner: 'ops::main' }),
+        ].map(item => [item.id, item])) }, relationships: [...model.relationships, { id: 'o1', type: 'realizes', sourceId: 'ops::main::guide', targetId: 'flow::main::cut' }],
+        registries: { ...model.registries, kinds: [...model.registries!.kinds!, { name: 'OperationalWorkflow', label: 'Operational workflow' }] } } as unknown as MemoModelDTO;
+        open('/clinical?workflow=flow&scenario=flow::main', linked);
+        expect(sections().at(-1)).toContain('Repair with the system · Assisted repair');
+        expect(container.querySelector('.wr-table tbody tr')!.textContent).toBe('Open the siteGuide the cut');
     });
 });

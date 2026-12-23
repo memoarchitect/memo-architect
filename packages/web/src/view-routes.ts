@@ -78,6 +78,9 @@ const PATH_TO_STATIC_VIEW: Record<string, string> = {
     ...ALIAS_PATHS,
 };
 
+/** What each level is called, in the menus, on Home and on its own page. */
+export const LEVEL_NAMES = { clinical: 'Clinical Procedures', operational: 'Operational', functional: 'Functional' } as const;
+
 /** The pages that read the work at one level: clinical, operational or functional. */
 export function isWorkLevel(view: string | undefined): view is 'clinical' | 'operational' | 'functional' {
     return view === 'clinical' || view === 'operational' || view === 'functional';

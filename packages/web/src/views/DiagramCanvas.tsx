@@ -94,7 +94,7 @@ import {
     INTERCONNECTION_PORT_SIZE, PORT_LABEL_OFFSET, NESTED_PITCH, NESTED_PIN_INSET, NESTED_HOUSING_DEPTH,
     savedEdgeStillAttached, foldedAtDepth, isPortElement, type PortDisplay, type PortSide, type PortInfo, type PreviousPlacement,
 } from './templates/interconnection-view';
-import { allocationTargets, assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, parameterOfHandle, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting } from './templates/actionflow-view';
+import { allocationTargets, assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, parameterOfHandle, savedFlowDirection, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting } from './templates/actionflow-view';
 import { isStateElement } from './templates/statetransition-view';
 import { drawsUnsavedGeometry, spokeLabelPoint } from './templates/layout-rules';
 import { bendConnector, type Wall } from './templates/connector-bend';
@@ -629,7 +629,7 @@ function reroutePositionedEdges(
         if (edge.type === 'useCaseEdge' && edge.data?.sourceSide && edge.data?.targetSide) {
             return withRoute(edge, bendConnector(
                 request.source, request.target, request.sourceSide as Wall | undefined, request.targetSide as Wall | undefined,
-                edge.data.routing as UseCaseEdgeStyle | undefined));
+                edge.data.routing as UseCaseEdgeStyle | undefined, edge.data.bendAt as number | undefined));
         }
         const points = routes.get(edge.id);
         return points ? withRoute(edge, points) : edge;
@@ -1257,7 +1257,8 @@ function DiagramCanvasInner() {
     const [gridVisible, setGridVisible] = useState(true);
     // Action Flow template (KK-4): allocation lanes are on by default.
     const [swimlanesOn, setSwimlanesOn] = useState(!actionSubject || !!embed?.previewDiagram);
-    const [actionFlowDirection, setActionFlowDirection] = useState<'horizontal' | 'vertical'>('horizontal');
+    /** The reading direction the reader picked, for the diagram they picked it on. */
+    const [pickedFlowDirection, setPickedFlowDirection] = useState<{ diagramId: string | null; direction: 'horizontal' | 'vertical' }>();
     const [walking, setWalking] = useState(false);
     const [cardDismissedFor, setCardDismissedFor] = useState<string | null>(null);
     const [neighbourCardOn, setNeighbourCardOn] = useState(() => {
@@ -1422,6 +1423,12 @@ function DiagramCanvasInner() {
     const selectedDiagram = embed?.previewDiagram ?? getDiagram(model, selectedDiagramId);
     const diagramMeta = selectedDiagram ? DIAGRAM_TYPE_META[selectedDiagram.diagramType] : null;
     const currentLayout = selectedDiagramId ? diagramLayouts[selectedDiagramId] : undefined;
+    // A flow reads from the top down unless the reader turned it or it was saved reading across. The saved way is read
+    // when the flow opens, so dragging a step never turns the drawing.
+    const flowIsSaved = Object.keys(currentLayout?.nodes ?? {}).length > 0;
+    const savedDirection = useMemo(() => model && flowIsSaved ? savedFlowDirection(currentLayout?.nodes, model) : undefined,
+        [selectedDiagramId, flowIsSaved, !model]); // eslint-disable-line react-hooks/exhaustive-deps
+    const actionFlowDirection = (pickedFlowDirection?.diagramId === selectedDiagramId ? pickedFlowDirection.direction : undefined) ?? savedDirection ?? 'vertical';
     // Per-view renderer profile: a view opts into the dedicated IBD canvas via
     // its layout companion (`canvas.renderer`); everything else keeps the base
     // profile, so no other diagram is affected by the IBD rules.
@@ -1577,7 +1584,7 @@ function DiagramCanvasInner() {
      * came out overlapping each other instead of running as parallel tracks.
      */
     const changeActionFlowDirection = useCallback((next: 'horizontal' | 'vertical') => {
-        setActionFlowDirection(next);
+        setPickedFlowDirection({ diagramId: selectedDiagramId ?? null, direction: next });
         // The control handles move from left/right to top/bottom. React Flow
         // caches their bounds, so refresh them before the re-laid edges draw.
         requestAnimationFrame(() => updateNodeInternals(nodesRef.current.map(node => node.id)));
@@ -2096,6 +2103,8 @@ function DiagramCanvasInner() {
     // templates to show a "navigate to view" button on nodes.
     const childViewIndex = useMemo(() => {
         const index = new Map<string, string>();
+        // A page that says what its boxes open into decides it for the whole drawing.
+        if (embed?.openings) { for (const id of embed.openings.keys()) index.set(id, id); return index; }
         if (!model?.diagrams || !model.elements) return index;
         const byName = new Map<string, MemoElement>();
         for (const el of Object.values(model.elements)) if (!byName.has(el.name)) byName.set(el.name, el);
@@ -2132,7 +2141,7 @@ function DiagramCanvasInner() {
             if (view && !index.has(usage)) index.set(usage, view);
         }
         return index;
-    }, [model, selectedDiagramId, selectedDiagram?.diagramType]);
+    }, [model, selectedDiagramId, selectedDiagram?.diagramType, embed?.openings]);
 
     // Reverse of childViewIndex: if the current view is a child view that
     // drills into a composite element, find which diagram is its parent (the
@@ -2197,8 +2206,9 @@ function DiagramCanvasInner() {
     }, [model, selectedDiagramId, selectedDiagram]);
 
     const navigateToView = useCallback((diagramId: string) => {
-        setActiveView({ type: 'diagram', diagramId });
-    }, [setActiveView]);
+        const open = embed?.openings?.get(diagramId);
+        if (open) open(); else setActiveView({ type: 'diagram', diagramId });
+    }, [setActiveView, embed?.openings]);
 
     /**
      * IBD containers deep enough to fold on open.

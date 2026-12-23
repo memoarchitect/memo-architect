@@ -1,3 +1,4 @@
+import { LEVEL_NAMES } from '../view-routes';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
@@ -142,8 +143,8 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                             <div className="el-actions" role="group" aria-label="Explore">
                                 <span className="el-actions-label">Explore</span>
                                 <div className="el-actions-row">
-                                    {/* Always offered: an empty Clinical page is where clinical use cases are started. */}
-                                    <button type="button" className="el-action-btn" onClick={() => openClinical()}>Procedure - Use case</button>
+                                    {/* Always offered: an empty Clinical Procedures page is where they are started. */}
+                                    <button type="button" className="el-action-btn" onClick={() => openClinical()}>{LEVEL_NAMES.clinical}</button>
                                     <button type="button" className="el-action-btn el-action-btn--primary" onClick={() => explore(rootInfo.id)}>System</button>
                                     <button type="button" className="el-action-btn" onClick={() => openBooks()}>Books</button>
                                 </div>
@@ -154,7 +155,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                 {!rootInfo && <h1>{model?.metadata?.modelName ?? 'Home'}</h1>}
                 {clinicalPreview && clinicalPreview.items.length > 0 && (
                     <ExploreSection
-                        title="Procedure - Use case"
+                        title={LEVEL_NAMES.clinical}
                         subtitle={`${clinical!.useCases.length} ${clinical!.useCases.length === 1 ? 'use case' : 'use cases'} · ${clinical!.workflows.length} ${clinical!.workflows.length === 1 ? 'workflow' : 'workflows'}`}
                         actionLabel="Explore procedures"
                         onAction={() => openClinical()}
@@ -179,7 +180,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                     </ExploreSection>
                 )}
                 {!hasClinical && (
-                    <ExploreSection title="Procedure - Use case" subtitle="No clinical use cases or workflows yet" actionLabel="Start clinical" onAction={() => openClinical()}>
+                    <ExploreSection title={LEVEL_NAMES.clinical} subtitle="No clinical procedures yet" actionLabel="Start clinical" onAction={() => openClinical()}>
                         {null}
                     </ExploreSection>
                 )}

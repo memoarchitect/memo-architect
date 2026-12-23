@@ -83,18 +83,22 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
 
 ## Views
 
-- The **Procedure - Use case** page starts with the use case diagram, then lists the
-  procedures in one group for each general use case, as tiles or as a table. A group is a
-  use case that others specialize (`:>`). Filters come from what the procedures' kind
+- The **Clinical Procedures** page lists the procedures in one group for each general use
+  case, as tiles, as a table or as a use case diagram. A group is a use case that others
+  specialize (`:>`). Press a use case in the diagram to open its page. Filters come from what the procedures' kind
   declares, such as target anatomy.
-- A procedure reads as a book. Its overview has one card for each thing its kind declares
-  (indications, target anatomy, endpoints, challenges and opportunities), and for the time,
-  instruments, systems and people that its steps state. What the model does not say is
-  shown as not recorded. The next chapter is its workflow, with a row of scenarios.
-  A scenario's page shows the steps as a diagram, tiles, a table or a tree.
+- A procedure reads as a book. Its overview counts the people, systems, instruments, steps and
+  scenarios, with the average time and the difficulty its steps state. Below are a section for
+  each thing its kind declares (indications, target anatomy, endpoints, challenges and
+  opportunities). What the model does not say is shown as not recorded. The next chapter is
+  its workflow, with a row of scenarios. A scenario's page shows the steps as a diagram that
+  reads top to bottom, tiles, a table or a tree.
+- **Relations** lists the people, systems and instruments with the steps they take part in,
+  then every other link, in the same tables as a system's page.
 - A clinical step names no system. The systems on the page are those that perform the
-  operational steps that refine it, and the workflow's **Relations** page links to the
-  operational workflow that does the same work with the system.
+  operational steps that refine it. **Done with the system** on a scenario's page links each
+  step to those operational steps, or says that there is none yet. ↗ on a step in the
+  diagram opens their workflow.
 - An operational flow ([action flow view](../views/action-flow.md)) with a
   swimlane per role shows the procedure.
 - **Sidebar › Views › Use Cases** groups procedures under the use cases they realize,

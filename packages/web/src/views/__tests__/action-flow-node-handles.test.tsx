@@ -72,7 +72,7 @@ describe('ActionFlowNode title', () => {
         expect(title('horizontal')).not.toBe('nowrap');
     });
 
-    it('keeps one line when reading top to bottom, where the name widens its card', () => {
-        expect(title('vertical')).toBe('nowrap');
+    it('wraps when reading top to bottom too, where the cards are kept narrow', () => {
+        expect(title('vertical')).not.toBe('nowrap');
     });
 });

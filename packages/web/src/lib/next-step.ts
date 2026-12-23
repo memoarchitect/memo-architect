@@ -6,7 +6,7 @@
 // MEMO's method rows lay them out), and asks one question at a time about the layer being built:
 //
 //   1 Context              who uses the system, where, and what it is intended for
-//   2 Clinical flows       the care team or setting, its clinical use cases, their workflows, paths, steps, performers
+//   2 Clinical Procedures  the care team or setting, its clinical use cases, their workflows, paths, steps, performers
 //   3 Operational flows    the same with the system, each use case realizing a clinical one
 //   4 Functional           the parent function, the function each system step calls, the functional flows
 //   5 Logical              the components, and every function allocated to one
@@ -33,7 +33,7 @@ import { scenarioSteps } from './scenario-steps';
 /** The layers in the order they are built. */
 export const NEXT_STEP_LAYERS = [
     { key: 'context', label: 'Context', row: 'layerContext' },
-    { key: 'clinical', label: 'Clinical flows', row: 'layerOperational' },
+    { key: 'clinical', label: 'Clinical Procedures', row: 'layerOperational' },
     { key: 'operational', label: 'Operational flows', row: 'layerOperational' },
     { key: 'functional', label: 'Functional flows and tree', row: 'layerFunctional' },
     { key: 'logical', label: 'Logical architecture', row: 'layerLogical' },

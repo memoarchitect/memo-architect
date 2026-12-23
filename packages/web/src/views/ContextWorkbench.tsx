@@ -92,7 +92,7 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
             <div><h1>System context</h1>
                 <p>{system?.name ?? 'Choose a system to see its setting and interactions.'}</p></div>
             <div className="pathway-context-actions">
-                {onOperational && !diagram && <button type="button" className={`pathway-button${system ? ' pathway-button--primary' : ''}`} onClick={() => onOperational('clinical')}>Continue to clinical use cases <span aria-hidden="true">→</span></button>}
+                {onOperational && !diagram && <button type="button" className={`pathway-button${system ? ' pathway-button--primary' : ''}`} onClick={() => onOperational('clinical')}>Continue to Clinical Procedures <span aria-hidden="true">→</span></button>}
             </div>
         </header>}
         {diagram && system && <section className="pathway-context-diagram" aria-label="Context diagram">
@@ -142,7 +142,7 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
                         {onOperational && cases.map(useCase => <button className="pathway-resource" type="button" key={useCase.id} onClick={() => onOperational('operational', useCase.id)}>
                             <strong>{useCase.name}</strong>
                         </button>)}
-                        {onOperational && <button className="pathway-button pathway-button--primary" type="button" onClick={() => onOperational('clinical')}>{guided ? 'Continue to clinical use cases' : 'Explore clinical use cases'} →</button>}
+                        {onOperational && <button className="pathway-button pathway-button--primary" type="button" onClick={() => onOperational('clinical')}>{guided ? 'Continue to Clinical Procedures' : 'Explore Clinical Procedures'} →</button>}
                         {diagramHref && <Link className="pathway-button" to={diagramHref}>{canWrite ? 'Edit boundary and interactions' : 'Open full diagram'}</Link>}
                     </div>
                 </aside>

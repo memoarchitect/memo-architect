@@ -7,7 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { useBrowserMode } from '../store/browser-mode';
 import { isFeatureEnabled } from '../config/feature-flags';
-import { viewToPath } from '../view-routes';
+import { LEVEL_NAMES, viewToPath } from '../view-routes';
 import { COLOR } from '../styles/tokens';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
 import { launcherIsAvailable, openLauncher } from '../lib/launcher-client';
@@ -173,7 +173,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     };
     const guided = isFeatureEnabled('guide');
     const useCases = guided ? (['operational', 'clinical'] as const).map(work => modelingTool(
-        work, work === 'clinical' ? 'Procedure - Use case' : 'Operational',
+        work, LEVEL_NAMES[work],
         work === 'clinical' ? 'Clinical workflows and scenarios' : 'System workflows and scenarios',
         work === 'clinical' ? 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' : GLYPHS.viewpoint,
         work === 'clinical' ? COLOR.secondary : COLOR.primary, { type: 'pathway', layer: operational, work },
@@ -472,9 +472,9 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         onLaunch: () => openView({ type }, 'diagram', `/${type}`),
     });
     const readers = [
-        reader('clinical', 'Procedure - Use case', '#0D9488', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
-        reader('operational', 'Operational', COLOR.primary, GLYPHS.viewpoint),
-        reader('functional', 'Functional', '#0F766E', GLYPHS.workflow),
+        reader('clinical', LEVEL_NAMES.clinical, '#0D9488', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
+        reader('operational', LEVEL_NAMES.operational, COLOR.primary, GLYPHS.viewpoint),
+        reader('functional', LEVEL_NAMES.functional, '#0F766E', GLYPHS.workflow),
     ];
 
     const functionsTile: AppTile = {
@@ -500,9 +500,9 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
 
     const groups: { title: string; apps: AppTile[] }[] = [
         { title: 'Explore', apps: byId(allTiles, ['home', 'viewpoints', 'model-tree', 'method']) },
-        { title: 'Procedure - Use case', apps: byId(allTiles, ['clinical-explorer']) },
-        { title: 'Operational', apps: byId(allTiles, ['operational-explorer']) },
-        { title: 'Functional', apps: byId(allTiles, ['functional-explorer']) },
+        { title: LEVEL_NAMES.clinical, apps: byId(allTiles, ['clinical-explorer']) },
+        { title: LEVEL_NAMES.operational, apps: byId(allTiles, ['operational-explorer']) },
+        { title: LEVEL_NAMES.functional, apps: byId(allTiles, ['functional-explorer']) },
         { title: 'System & architecture', apps: byId(allTiles, ['explore-home', 'functions', 'interfaces']) },
         { title: 'Software', apps: byId(allTiles, ['soup', 'cybersecurity', 'ui-screens']) },
         { title: 'Assurance & quality', apps: byId(allTiles, ['traceability', 'risk-analysis', 'dhf', 'releases', 'review']) },

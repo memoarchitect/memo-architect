@@ -139,12 +139,16 @@ export function routeDirectOrthogonal(request: OrthogonalRouteRequest): RoutePoi
     const stub = Math.min(PORT_STUB, span / 3);
     const s = sourceSide && stub > 0.5 ? stepOffSide(source, sourceSide, stub) : source;
     const t = targetSide && stub > 0.5 ? stepOffSide(target, targetSide, stub) : target;
+    // Two ends on the same side are joined out past both of them: halfway between would run through the nearer box.
+    const outer = sourceSide !== targetSide || !sourceSide ? undefined
+        : sourceSide === 'right' ? Math.max(s.x, t.x) : sourceSide === 'left' ? Math.min(s.x, t.x)
+            : sourceSide === 'bottom' ? Math.max(s.y, t.y) : Math.min(s.y, t.y);
     const between: RoutePoint[] =
         Math.abs(s.x - t.x) < 0.5 || Math.abs(s.y - t.y) < 0.5 ? []
         : isHorizontalSide(sourceSide) === isHorizontalSide(targetSide)
             ? (isHorizontalSide(sourceSide) || !sourceSide
-                ? [{ x: (s.x + t.x) / 2, y: s.y }, { x: (s.x + t.x) / 2, y: t.y }]
-                : [{ x: s.x, y: (s.y + t.y) / 2 }, { x: t.x, y: (s.y + t.y) / 2 }])
+                ? [{ x: outer ?? (s.x + t.x) / 2, y: s.y }, { x: outer ?? (s.x + t.x) / 2, y: t.y }]
+                : [{ x: s.x, y: outer ?? (s.y + t.y) / 2 }, { x: t.x, y: outer ?? (s.y + t.y) / 2 }])
         : isHorizontalSide(sourceSide)
             ? [{ x: t.x, y: s.y }]
             : [{ x: s.x, y: t.y }];

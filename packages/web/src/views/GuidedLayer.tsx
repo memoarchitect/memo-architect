@@ -381,7 +381,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
             <SystemChooser model={model} tree={scopeTree(model)} current={workspace} canWrite={canWrite} onChoose={root => { setChoosing(false); setWorkspace(root); }}
                 purpose={options.length ? `${row.label} is worked out for one system at a time. Choose the one to work on.` : 'Everything here describes a system. Name the one you are designing.'}
                 back={choosing && chosen ? { label: `Back to ${chosen.name}`, onBack: () => setChoosing(false) }
-                    : operationalWorkbench && !chosen ? { label: 'Clinical work, which needs no system', onBack: () => goToOperational('clinical') } : undefined} />
+                    : operationalWorkbench && !chosen ? { label: 'Clinical Procedures, which need no system', onBack: () => goToOperational('clinical') } : undefined} />
         </div> : contextWorkbench ? <div className="cx-ground">
             <ContextWorkbench key={workspace ?? ''} model={model} workspace={workspace} canWrite={canWrite} guided
                 boundaryId={boundaryId} onBoundary={setBoundaryChoice}

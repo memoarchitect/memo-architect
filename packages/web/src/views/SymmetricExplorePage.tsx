@@ -25,6 +25,7 @@ import { documentInRelease, functionalStructure, type DiagramDTO, type MemoEleme
 import { writeFunctionalWork } from '../lib/functional-authoring';
 import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
+import { RelationTables } from '../components/ui/PageSections';
 import { AddRelationshipDialog } from '../components/AddRelationshipDialog';
 import { DecompositionTree, buildElementDecomposition } from '../components/ui/DecompositionTree';
 import { useScopedModel } from '../store/scoped-model';
@@ -351,9 +352,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     const [editingHeroDoc, setEditingHeroDoc] = useState(false);
     const [heroDocDraft, setHeroDocDraft] = useState('');
 
-    // Relations tab filter & inline Add Relation composer state
-    const [relTypeFilter, setRelTypeFilter] = useState('all');
-    const [relSearch, setRelSearch] = useState('');
+    // Relations tab: the Add Relation composer
     const [addingRelation, setAddingRelation] = useState(false);
     const [newRelType, setNewRelType] = useState('');
     const [newRelDirection, setNewRelDirection] = useState<'outgoing' | 'incoming'>('outgoing');
@@ -422,8 +421,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         setSaveError(null);
         setEditingHeroDoc(false);
         setAddingRelation(false);
-        setRelTypeFilter('all');
-        setRelSearch('');
         setRelError(null);
         setEditingPropKey(null);
         setAddingProp(false);
@@ -4610,20 +4607,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
 
                     {/* ── RELATIONS TAB (Tabular, segregated by type, with + Add relation) ── */}
                     {activeTab === 'relations' && (() => {
-                        const q = relSearch.trim().toLowerCase();
-                        const visibleRelGroups = relationGroups
-                            .filter(g => relTypeFilter === 'all' || g.type === relTypeFilter)
-                            .map(g => ({
-                                ...g,
-                                rows: !q ? g.rows : g.rows.filter(r =>
-                                    r.peerName.toLowerCase().includes(q)
-                                    || r.peerKind.toLowerCase().includes(q)
-                                    || (r.peerShortId?.toLowerCase().includes(q) ?? false)
-                                    || g.label.toLowerCase().includes(q),
-                                ),
-                            }))
-                            .filter(g => g.rows.length > 0);
-
                         const peerQuery = newRelPeerQuery.trim().toLowerCase();
                         const peerCandidates = addingRelation
                             ? Object.values(model.elements)
@@ -4671,36 +4654,9 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         };
 
                         return (
-                            <section className="se-group">
-                                <div className="se-group-head">
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                        <h2 className="se-group-title">Relations</h2>
-                                        <span className="se-tab-count">{totalRelations}</span>
-                                    </div>
-                                    <div className="se-group-actions">
-                                        {relationGroups.length > 1 && (
-                                            <select
-                                                className="se-select"
-                                                aria-label="Filter by relation type"
-                                                value={relTypeFilter}
-                                                onChange={e => setRelTypeFilter(e.target.value)}
-                                            >
-                                                <option value="all">All element types</option>
-                                                {relationGroups.map(g => (
-                                                    <option key={g.type} value={g.type}>
-                                                        {g.label} ({g.rows.length})
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        )}
-                                        <input
-                                            type="search"
-                                            className="se-inline-search"
-                                            placeholder="Search relations…"
-                                            value={relSearch}
-                                            onChange={e => setRelSearch(e.target.value)}
-                                        />
-                                        {connected && (
+                            <RelationTables key={node.id} title="Relations" groups={relationGroups} onOpen={openNode}
+                                empty='No relationships are attached to this element yet. Click "+ Add relation" to link one.'
+                                actions={connected && (
                                             <button
                                                 type="button"
                                                 className="se-btn-primary"
@@ -4715,9 +4671,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                                 {addingRelation ? 'Close' : '+ Add relation'}
                                             </button>
                                         )}
-                                    </div>
-                                </div>
-
+                            >
                                 {addingRelation && (() => {
                                     const registries = getRegistries(model);
                                     const allRels = getRelationshipsForElement(model, node.element.id);
@@ -4746,60 +4700,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                         />
                                     );
                                 })()}
-
-                                {visibleRelGroups.length > 0 ? (
-                                    <div className="se-rel-groups">
-                                        {visibleRelGroups.map(group => (
-                                            <div key={group.type} className="se-rel-group">
-                                                <div className="se-rel-group-head">
-                                                    <span className="se-vp-title">{group.label}</span>
-                                                    <span className="se-tab-count">{group.rows.length}</span>
-                                                </div>
-                                                <div className="se-table-wrap">
-                                                    <table className="se-table">
-                                                        <thead>
-                                                            <tr>
-                                                                <th>Related element</th>
-                                                                <th style={{ width: 180 }}>Relation</th>
-                                                                <th style={{ width: 130 }}>Direction</th>
-                                                                <th style={{ width: 130 }}>ID</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            {group.rows.map(row => (
-                                                                <tr key={`${group.type}-${row.id}-${row.peerId}`}>
-                                                                    <td className="se-td-strong">
-                                                                        <button
-                                                                            type="button"
-                                                                            className="se-inline-link"
-                                                                            onClick={() => openNode(row.peerId)}
-                                                                        >
-                                                                            {row.peerName}
-                                                                        </button>
-                                                                    </td>
-                                                                    <td><span className="se-pill">{row.relLabel}</span></td>
-                                                                    <td className="se-muted">
-                                                                        {row.direction === 'outgoing' ? 'Outgoing →' : '← Incoming'}
-                                                                    </td>
-                                                                    <td className="se-muted">
-                                                                        {row.peerShortId ? <code>{row.peerShortId}</code> : '—'}
-                                                                    </td>
-                                                                </tr>
-                                                            ))}
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <div className="se-empty">
-                                        {totalRelations === 0
-                                            ? 'No relationships are attached to this element yet. Click "+ Add relation" to link one.'
-                                            : 'No relations match your current filter.'}
-                                    </div>
-                                )}
-                            </section>
+                            </RelationTables>
                         );
                     })()}
 

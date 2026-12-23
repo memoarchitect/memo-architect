@@ -211,6 +211,9 @@ body .react-flow {
 }
 
 .memo-diagram-canvas .react-flow__pane.selection,
+/* A read-only drawing takes no pointer on its boxes; the buttons on them still open and unfold. */
+.react-flow__node button { pointer-events: auto; }
+
 .memo-diagram-canvas .react-flow__node.draggable {
     cursor: default;
 }

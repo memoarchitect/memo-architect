@@ -32,11 +32,13 @@ export interface FlowExplorerProps {
     capabilities?: MemoElement[];
     traceabilityNote?: string;
     defaultMode?: FlowViewMode;
+    /** What a step opens into, by step id. Keep the object between renders: the diagram is drawn from it. */
+    openings?: ReadonlyMap<string, () => void>;
     onSelectElement: (id: string) => void;
 }
 
 /**
- * Reusable flow explorer for Clinical flows, Operative flows, and Functional flows.
+ * Reusable flow explorer for clinical, operational and functional flows.
  * Lets the reader switch smoothly between the live MEMO Diagram (OFD/FFD),
  * numbered Tiles, a Performers × Steps Matrix, and a hierarchical Step Tree.
  */
@@ -54,6 +56,7 @@ export function FlowExplorer({
     capabilities = [],
     traceabilityNote = 'MEMO traceability: activity → performer → supporting system function → system element',
     defaultMode,
+    openings,
     onSelectElement,
 }: FlowExplorerProps) {
     const actors = useMemo(() => {
@@ -141,7 +144,8 @@ export function FlowExplorer({
                         diagramRef={(activeDiagram ?? previewDiagram)!.id}
                         preview={activeDiagram ? undefined : previewDiagram}
                         model={model}
-                        options={{ height: '480' }}
+                        options={{ height: String(Math.min(1400, Math.max(480, 180 + 110 * steps.length))) }}
+                        openings={openings}
                         showOpenButton={!!activeDiagram}
                     />
                 </div>

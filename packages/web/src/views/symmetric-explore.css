@@ -2923,6 +2923,46 @@
     color: #64748B;
 }
 
+.se-kpi-note {
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: #334155;
+}
+
+button.se-kpi {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+button.se-kpi:hover {
+    border-color: #0D9488;
+}
+
+.se-rel-group .se-table-wrap {
+    overflow-x: auto;
+}
+
+.se-rel-group .se-table {
+    min-width: 700px;
+}
+
+.se-rel-group .se-table th:first-child {
+    min-width: 170px;
+}
+
+.se-group-actions {
+    flex-wrap: wrap;
+}
+
+.se-group-head--tools {
+    justify-content: flex-end;
+}
+
 .se-dhf-list {
     margin-top: 18px;
     display: grid;

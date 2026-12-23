@@ -207,7 +207,7 @@ export function stepOpenings(model: MemoModelDTO, clinical: WorkCatalog, operati
     };
 }
 
-/** What the steps of some scenarios say together: who does them, what they use, the systems that take part and how long they take. */
+/** What the steps of some scenarios say together: who does them, what they use, the systems that take part, how long they take and how hard they are. */
 export interface StepUse { element: MemoElement; steps: MemoElement[] }
 export function workFacts(model: MemoModelDTO, catalog: WorkCatalog, workflows: readonly MemoElement[], links: StepLinks = stepLinks(model)) {
     const people = new Map<string, StepUse>(), instruments = new Map<string, StepUse>(), systems = new Map<string, StepUse>();
@@ -223,8 +223,8 @@ export function workFacts(model: MemoModelDTO, catalog: WorkCatalog, workflows: 
         add(systems, [step, ...openings?.(step.id, workflow.id).flatMap(item => item.steps) ?? []].flatMap(item => systemsOf(item.id)), step);
     }
     const first = workflows.map(item => catalog.scenarios(item.id)[0]).find(Boolean);
-    const timed = first ? catalog.path(first.id).steps.map(item => links.effort(item.step.id).time) : [];
-    return { people: [...people.values()], instruments: [...instruments.values()], systems: [...systems.values()], scenario: first, times: timed };
+    const efforts = first ? catalog.path(first.id).steps.map(item => links.effort(item.step.id)) : [];
+    return { people: [...people.values()], instruments: [...instruments.values()], systems: [...systems.values()], scenario: first, times: efforts.map(item => item.time), difficulties: efforts.map(item => item.difficulty) };
 }
 
 /** The use case diagram the model draws about a use case. */

@@ -340,6 +340,8 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
                 border: `1.5px solid ${color}`,
                 borderRadius: 3,
                 minWidth: '140px',
+                // Reading down, the cards share a height: each fills it, so a line meets its edge.
+                ...(d.flowDirection === 'vertical' ? { height: '100%', boxSizing: 'border-box' as const, display: 'flex', flexDirection: 'column' as const, justifyContent: 'center' } : {}),
                 boxShadow: selected
                     ? '0 0 0 3px #2DD4A8, 0 4px 12px rgba(45, 212, 168, 0.35)'
                     : hovered ? `0 0 0 2px ${color}22` : 'none',
@@ -356,18 +358,11 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
                 background: `${color}0D`,
                 borderBottom: bodyHeight > 0 ? '1px solid #E5E5E0' : 'none',
                 textAlign: 'center',
-                // Reading left-to-right every card shares a width, so a long
-                // name wraps and its card grows taller. Reading top-to-bottom
-                // the cards share a height instead and the name widens its own
-                // card, where wrapping would break the shared height.
-                ...(d.flowDirection === 'vertical'
-                    ? { whiteSpace: 'nowrap' as const }
-                    : { whiteSpace: 'normal' as const, overflowWrap: 'anywhere' as const, lineHeight: 1.25 }),
+                whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.25,
             }}>
                 {actionStereotype && <div style={{ fontSize: 10, color, fontStyle: 'italic', marginBottom: 2 }}>{actionStereotype}</div>}
-                {/* The title inherits the header's wrapping: a nowrap here would stop a long name from wrapping and the card would clip it. */}
-                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, maxWidth: '100%', whiteSpace: 'inherit' }}>
-                    <span style={{ minWidth: 0, overflowWrap: d.flowDirection === 'vertical' ? undefined : 'anywhere' }}>{label}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, maxWidth: '100%' }}>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{label}</span>
                     {d.onNavigateToView && (
                         <button
                             aria-label={`Go to ${label} view`}

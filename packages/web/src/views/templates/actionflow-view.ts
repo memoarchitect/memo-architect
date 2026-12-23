@@ -471,8 +471,14 @@ function laneLabelNode(
 
 /** Card geometry: one dimension is uniform, the other absorbs the name. */
 const CARD_MIN_WIDTH = 140;
-/** Where a name stops widening the card and starts wrapping instead. */
+/** Where a name stops widening the card and starts wrapping instead. Reading down, the lanes stand side by side, so a
+ * card is kept narrower for the drawing to be legible on a page. */
 const CARD_MAX_WIDTH = 240;
+const CARD_MAX_WIDTH_DOWN = 190;
+/** Room one button beside the title takes. */
+const TITLE_BUTTON_WIDTH = 22;
+/** The decision and merge glyph. */
+const DIAMOND_SIZE = 64;
 /** Width of one character of the card's title, near enough for line counting. */
 const TITLE_CHAR_WIDTH = 9;
 /** Height of one wrapped title line beyond the first. */
@@ -485,15 +491,18 @@ function preferredCardWidth(el: MemoElement): number {
     return Math.max(el.name.length * TITLE_CHAR_WIDTH + TITLE_PADDING, CARD_MIN_WIDTH);
 }
 
+/** Lines a name takes on a card of this width, beside its buttons. */
+const titleLines = (el: MemoElement, width: number, buttons: number) => Math.max(1, Math.ceil(
+    (el.name.length * 7.5) / Math.max(1, width - TITLE_PADDING - buttons * TITLE_BUTTON_WIDTH)));
+const cardWidthDown = (el: MemoElement, buttons: number) => Math.min(CARD_MAX_WIDTH_DOWN, preferredCardWidth(el) + buttons * TITLE_BUTTON_WIDTH);
+
 /**
  * The card dimension every action shares, and which one it is.
  *
- * Cards are uniform *across* the reading direction and free along it: reading
- * left-to-right, every card is the same width and a long name wraps onto more
- * lines, making that card taller; reading top-to-bottom it is flipped, so
- * heights match and a long name widens its card instead. Either way the steps
- * line up on the axis the eye follows, and the lane grows to fit whichever
- * dimension varies.
+ * Reading left-to-right, every card is the same width and a long name makes its
+ * card taller. Reading top-to-bottom every card is the same height, that of the
+ * tallest, and a short name keeps a narrower card. Either way the steps line up
+ * on the axis the eye follows.
  */
 function uniformCardExtent(
     actions: MemoElement[],
@@ -501,6 +510,7 @@ function uniformCardExtent(
     direction: 'horizontal' | 'vertical',
     registries?: OntologyRegistriesDTO,
     variantRows: ReadonlyMap<string, number> = new Map(),
+    buttonsOf: (id: string) => number = () => 0,
 ): number {
     const cards = actions.filter(el => {
         const type = activityNodeType(el, registries);
@@ -511,10 +521,8 @@ function uniformCardExtent(
     if (direction === 'horizontal') {
         return Math.min(CARD_MAX_WIDTH, Math.max(...cards.map(preferredCardWidth)));
     }
-    // Vertical: the shared dimension is height, so take the tallest card at its
-    // own natural width — no wrapping, since wrapping is what would make a card
-    // taller than the height they all share.
-    return Math.max(...cards.map(el => cardBodyHeight(portsByAction.get(el.id), el, variantRows.get(el.id)) + HEADER_HEIGHT));
+    return Math.max(...cards.map(el => cardBodyHeight(portsByAction.get(el.id), el, variantRows.get(el.id)) + HEADER_HEIGHT
+        + (titleLines(el, cardWidthDown(el, buttonsOf(el.id)), buttonsOf(el.id)) - 1) * TITLE_LINE_HEIGHT));
 }
 
 /** Height below the title: port rows and the allocation badge. */
@@ -536,6 +544,7 @@ function nodeSize(
     registries?: OntologyRegistriesDTO,
     uniformExtent?: number,
     variantRows = 0,
+    buttons = 0,
 ) {
     const type = activityNodeType(el, registries);
     // The diamond is 64×64; the name is drawn below it (6px gap + ~16px per
@@ -564,9 +573,8 @@ function nodeSize(
     }
     const body = cardBodyHeight(ports, el, variantRows);
     if (direction === 'vertical') {
-        // Flipped: heights match and the name widens its own card.
         return {
-            width: preferredCardWidth(el),
+            width: cardWidthDown(el, buttons),
             height: uniformExtent ?? HEADER_HEIGHT + body,
         };
     }
@@ -616,6 +624,23 @@ export interface ActionFlowViewOptions {
     onNavigateToView?: (diagramId: string) => void;
     /** Map from element ID to the diagram ID of a child view about that element. */
     childViewIds?: ReadonlyMap<string, string>;
+}
+
+/**
+ * The way a saved arrangement reads: across when most steps that follow another stand to its right, down when they
+ * stand below it. Undefined when the view saved no two steps in a row.
+ */
+export function savedFlowDirection(saved: DiagramLayout['nodes'] | undefined, model: MemoModelDTO): 'horizontal' | 'vertical' | undefined {
+    let across = 0, down = 0;
+    const steps = relationshipsOfType(model, 'succession'), back = findFeedbackSuccessionIds(steps, new Set(Object.keys(saved ?? {})));
+    for (const edge of steps) {
+        if (back.has(edge.id)) continue;
+        const from = saved?.[edge.sourceId], to = saved?.[edge.targetId];
+        if (!from || !to || from.parent !== to.parent) continue;
+        if (to.x >= from.x + (from.width ?? CARD_MIN_WIDTH)) across++;
+        if (to.y >= from.y + (from.height ?? 0)) down++;
+    }
+    return across + down === 0 ? undefined : down > across ? 'vertical' : 'horizontal';
 }
 
 export type ActionFlowKind = 'control' | 'data' | 'energy' | 'material';
@@ -835,12 +860,16 @@ export async function computeActionFlowViewLayout(
     // One variant is nothing to compare, so its name would only repeat on every step.
     const overlay = refined.variants.length > 1 ? refined : { variants: [], rows: new Map() as typeof refined.rows };
     const variantRowCount = new Map([...overlay.rows].map(([id, rows]) => [id, rows.length] as const));
+    const composites = new Set(Object.values(model.elements).flatMap(element => element.parentAction ? [element.parentAction] : []));
+    const buttonsOf = (id: string) => Number(Boolean(options?.childViewIds?.has(id) && options.onNavigateToView))
+        + Number(Boolean(options?.onDrillInAction && (composites.has(id) || options.canDrillIn?.(id))))
+        + Number(Boolean(options?.onToggleAction && composites.has(id)));
     const cardExtent = compact && direction === 'horizontal' ? CARD_MIN_WIDTH
-        : uniformCardExtent(actions, portsByAction, direction, model.registries, variantRowCount);
+        : uniformCardExtent(actions, portsByAction, direction, model.registries, variantRowCount, buttonsOf);
     const leafBox = (id: string) => {
         const el = actionById.get(id);
         return el
-            ? nodeSize(el, portsByAction.get(id)!, direction, model.registries, cardExtent, variantRowCount.get(id))
+            ? nodeSize(el, portsByAction.get(id)!, direction, model.registries, cardExtent, variantRowCount.get(id), buttonsOf(id))
             : { width: PSEUDO_NODE_SIZE, height: PSEUDO_NODE_SIZE };
     };
     const allElkEdges: ElkEdge[] = [...visibleFlows, ...layoutSuccs].map((rel, i) => ({
@@ -1237,6 +1266,12 @@ export async function computeActionFlowViewLayout(
         }
     }
 
+    // Reading down, a decision reserved the width of the name under it. The node is the diamond, in the middle of that.
+    if (direction === 'vertical') for (const action of actions) {
+        const type = activityNodeType(action, model.registries), p = positions.get(action.id);
+        if (p && p.width > DIAMOND_SIZE && (type === 'decision' || type === 'merge')) positions.set(action.id, { ...p, x: p.x + (p.width - DIAMOND_SIZE) / 2, width: DIAMOND_SIZE });
+    }
+
     // ── Retained boundaries for flat-mode expanded composites ──
     // Derived from the steps' final positions rather than laid out by ELK: a
     // swimlane pass rewrites absolute positions, so a real container and a lane
@@ -1461,9 +1496,11 @@ export async function computeActionFlowViewLayout(
     const edgeAnchor = (nodeId: string, side: Side) => {
         const p = positions.get(nodeId);
         if (!p) return undefined;
+        const type = model.elements[nodeId] && activityNodeType(model.elements[nodeId], model.registries);
+        const middle = direction === 'vertical' && (type === 'decision' || type === 'merge') ? DIAMOND_SIZE / 2 : p.height / 2;
         switch (side) {
-            case 'left': return { x: 0, y: p.height / 2 };
-            case 'right': return { x: p.width, y: p.height / 2 };
+            case 'left': return { x: 0, y: middle };
+            case 'right': return { x: p.width, y: middle };
             case 'top': return { x: p.width / 2, y: 0 };
             case 'bottom': return { x: p.width / 2, y: p.height };
         }
@@ -1517,16 +1554,16 @@ export async function computeActionFlowViewLayout(
             },
         });
     }
-    // A step back beside its target leaves and returns on the free side, so its line does not run through the steps
-    // between. To another lane it runs back along its own lane and turns to the side that faces it.
+    // A step back leaves and returns on one side, so its line runs neither through the steps between nor along the line
+    // that enters the step it leaves. The side is the target's near one when the target is in a later lane.
     const [beforeSide, afterSide]: Side[] = direction === 'vertical' ? ['left', 'right'] : ['top', 'bottom'];
     const across = (id: string) => {
         const p = positions.get(id);
         return p ? direction === 'vertical' ? [p.x, p.x + p.width] : [p.y, p.y + p.height] : [0, 0];
     };
     const backSides = ({ sourceId, targetId }: MemoRelationship): [Side, Side] => {
-        const [from, to] = [across(sourceId), across(targetId)];
-        return to[0] >= from[1] ? [inSide, beforeSide] : to[1] <= from[0] ? [inSide, afterSide] : [afterSide, afterSide];
+        const side = across(targetId)[0] >= across(sourceId)[1] ? beforeSide : afterSide;
+        return [side, side];
     };
     for (const rel of drawConnectors ? visibleSuccs : []) {
         const [from, to] = feedbackSuccessionIds.has(rel.id) ? backSides(rel) : [outSide, inSide];
