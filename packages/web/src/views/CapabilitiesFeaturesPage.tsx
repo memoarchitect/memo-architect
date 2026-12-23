@@ -17,6 +17,7 @@ import { DecompositionTree, type DecompositionNode } from '../components/ui/Deco
 import { GLYPHS } from '../components/ui/Cards';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { Table, TableLink, TileList, ViewSwitch, type TileItem } from '../components/TileViews';
+import { SystemSelect } from '../components/ui/SystemSelect';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
@@ -102,7 +103,7 @@ function DomainCatalogPage({ mode }: { mode: Mode }) {
         if (!model) {
             return {
                 items: [] as MemoElement[],
-                systems: [] as { id: string; name: string }[],
+                systems: [] as { id: string; name: string; isSos: boolean }[],
                 realizers: new Map<string, { relId: string; sourceId: string; sourceName: string }[]>(),
             };
         }
@@ -115,8 +116,8 @@ function DomainCatalogPage({ mode }: { mode: Mode }) {
             .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
         const sysList = (model.workspaceMembership?.workspaces ?? [])
             .filter(w => w.scope !== 'virtual' && Boolean(model.elements[w.root]))
-            .map(w => ({ id: w.root, name: w.name }))
-            .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+            .map(w => ({ id: w.root, name: w.name, isSos: w.scope === 'sos' }))
+            .sort((a, b) => Number(b.isSos) - Number(a.isSos) || a.name.localeCompare(b.name, undefined, { numeric: true }));
 
         const byTarget = new Map<string, { relId: string; sourceId: string; sourceName: string }[]>();
         for (const rel of relationshipsOfType(model, relType)) {
@@ -188,19 +189,16 @@ function DomainCatalogPage({ mode }: { mode: Mode }) {
                     </span>
                 ))}
                 {writable && available.length > 0 && (
-                    <select
-                        aria-label={`Link system to ${model?.elements[targetId]?.name ?? targetId}`}
+                    <SystemSelect
+                        tree
+                        label={`Link system to ${model?.elements[targetId]?.name ?? targetId}`}
                         disabled={busyId === targetId}
+                        leading={[{ value: '', label: '+ Link system' }]}
+                        choices={available.map(s => ({ key: s.id, value: s.id, label: s.name, depth: s.isSos ? 0 : 1 }))}
                         value=""
-                        onChange={e => { if (e.target.value) void linkSystem(targetId, e.target.value); }}
-                        style={{
-                            padding: '2px 6px', borderRadius: 6, border: `1px solid ${COLOR.border}`,
-                            background: COLOR.surface, color: COLOR.secondary, fontSize: FONT.xs,
-                        }}
-                    >
-                        <option value="">+ Link system…</option>
-                        {available.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
+                        onChange={id => { if (id) void linkSystem(targetId, id); }}
+                        style={{ minWidth: 132, minHeight: 28, padding: '3px 10px', fontSize: FONT.xs, borderRadius: 999 }}
+                    />
                 )}
             </div>
         );
