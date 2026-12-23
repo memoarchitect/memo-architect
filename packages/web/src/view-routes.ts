@@ -285,6 +285,9 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
         if (seg === 'system' || seg === 'systems') return { type: 'soup', tab: 'system' };
         if (seg === 'requirements') return { type: 'soup', tab: 'system', section: 'by-soup' };
         if (seg === 'by-requirement') return { type: 'soup', tab: 'system', section: 'by-requirement' };
+        if (seg === 'defects') return { type: 'soup', tab: 'system', section: 'defects' };
+        if (seg === 'traceability') return { type: 'soup', tab: 'system', section: 'traceability' };
+        if (seg === 'risk') return { type: 'soup', tab: 'system', section: 'risk' };
         return { type: 'soup' };
     }
 
