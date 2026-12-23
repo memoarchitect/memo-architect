@@ -151,22 +151,14 @@ export function RequirementsPage() {
             if (byId.has(rel.sourceId) && model.elements[rel.targetId]) addTo(sat, rel.sourceId, model.elements[rel.targetId]);
             if (byId.has(rel.targetId) && model.elements[rel.sourceId]) addTo(sat, rel.targetId, model.elements[rel.sourceId]);
         }
-        for (const rel of [...relationshipsOfType(model, 'derivedFrom'), ...relationshipsOfType(model, 'refines')]) {
-            const child = byId.get(rel.sourceId);
-            const parent = byId.get(rel.targetId);
-            if (child && parent && child.id !== parent.id) {
-                addTo(par, child.id, parent);
-                addTo(kids, parent.id, child);
-            }
-        }
-        for (const rel of relationshipsOfType(model, 'composes')) {
-            const parent = byId.get(rel.sourceId);
-            const child = byId.get(rel.targetId);
-            if (child && parent && child.id !== parent.id) {
-                addTo(par, child.id, parent);
-                addTo(kids, parent.id, child);
-            }
-        }
+        const addParent = (child: MemoElement | undefined, parent: MemoElement | undefined) => {
+            if (!child || !parent || child.id === parent.id) return;
+            addTo(par, child.id, parent);
+            addTo(kids, parent.id, child);
+        };
+        // `DerivesFrom` and `Composes` run from the parent to the child, a refinement from the child to the parent.
+        for (const rel of relationshipsOfType(model, 'derivesFrom', 'composes')) addParent(byId.get(rel.targetId), byId.get(rel.sourceId));
+        for (const rel of relationshipsOfType(model, 'realizes')) addParent(byId.get(rel.sourceId), byId.get(rel.targetId));
 
         return { allReqs: reqs, bucketById: buckets, verifiedBy: ver, satisfiedBy: sat, derivedFrom: par, derivedChildren: kids };
     }, [model, activeSystemId]);
