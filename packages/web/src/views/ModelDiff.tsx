@@ -211,7 +211,7 @@ export function ModelDiff() {
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-xs font-medium truncate" style={{ color: '#374151' }}>{element.name}</span>
                                                     <span className="text-xs px-1.5 py-0.5 rounded"
-                                                        style={{ background: elementColors.elementColor(element) + '18', color: elementColors.elementColor(element) }}>
+                                                        style={{ background: elementColors.elementColor(element) + '18', color: elementColors.inkColor(elementColors.elementColor(element)) }}>
                                                         {element.kind}
                                                     </span>
                                                 </div>
@@ -290,7 +290,7 @@ function DiffRow({ element, type, onClick }: { element: MemoElement; type: 'adde
             <span style={{ color: colors.dot }}>{'\u25CF'}</span>
             <span className="font-medium truncate" style={{ color: '#374151' }}>{element.name}</span>
             <span className="ml-auto px-1.5 py-0.5 rounded"
-                style={{ background: elementColors.elementColor(element) + '18', color: elementColors.elementColor(element) }}>
+                style={{ background: elementColors.elementColor(element) + '18', color: elementColors.inkColor(elementColors.elementColor(element)) }}>
                 {element.kind}
             </span>
         </div>

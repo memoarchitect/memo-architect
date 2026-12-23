@@ -10,6 +10,7 @@
 import type { CSSProperties } from 'react';
 import { useModelStore } from '../store/model-store';
 import { presentElement } from '../lib/element-presentation';
+import { inkColor } from '../lib/element-colors';
 import { FONT } from '../styles/tokens';
 
 export interface ElementHeadingStyle {
@@ -50,7 +51,7 @@ export function ElementHeading({ name, kind, color, nameColor = '#0F172A', frame
             }}>
                 {name}
             </span>
-            <span style={{ display: 'block', maxWidth: '100%', minWidth: frame ? 0 : undefined, flex: frame ? '0 100 auto' : undefined, fontSize: '9px', lineHeight: 1.15, fontWeight: 650, letterSpacing: '0.055em', color: style?.textColor ?? accent, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <span style={{ display: 'block', maxWidth: '100%', minWidth: frame ? 0 : undefined, flex: frame ? '0 100 auto' : undefined, fontSize: '9px', lineHeight: 1.15, fontWeight: 650, letterSpacing: '0.055em', color: style?.textColor ?? inkColor(accent), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {frame ? `: ${presentation.typeName}` : `«${presentation.stereotype}»`}
             </span>
         </span>

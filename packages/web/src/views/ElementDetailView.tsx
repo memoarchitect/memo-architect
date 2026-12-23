@@ -108,7 +108,7 @@ function ScenarioFlowchart({ element, layerColor, onSave }: {
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 4 }}>
                 <div style={{
                     padding: '6px 20px', borderRadius: '999px', fontSize: FONT.xs, fontWeight: 700,
-                    background: layerColor, color: '#fff', letterSpacing: '0.06em',
+                    background: elementColors.inkColor(layerColor), color: '#fff', letterSpacing: '0.06em',
                 }}>
                     Start
                 </div>
@@ -126,7 +126,7 @@ function ScenarioFlowchart({ element, layerColor, onSave }: {
                             <span style={{
                                 flexShrink: 0, width: '24px', height: '24px', borderRadius: '50%',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                background: layerColor + '18', color: layerColor, fontSize: FONT.xs, fontWeight: 700,
+                                background: layerColor + '18', color: elementColors.inkColor(layerColor), fontSize: FONT.xs, fontWeight: 700,
                             }}>
                                 {idx + 1}
                             </span>
@@ -140,7 +140,7 @@ function ScenarioFlowchart({ element, layerColor, onSave }: {
                 <Connector color={layerColor} />
                 <div style={{
                     padding: '6px 20px', borderRadius: '999px', fontSize: FONT.xs, fontWeight: 700,
-                    background: layerColor + '20', color: layerColor, letterSpacing: '0.06em',
+                    background: layerColor + '20', color: elementColors.inkColor(layerColor), letterSpacing: '0.06em',
                     border: `1px solid ${layerColor}40`,
                 }}>
                     End
@@ -260,7 +260,7 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                     <div className="flex items-center gap-2 flex-wrap" style={{ marginBottom: 8 }}>
                         <span
                             className="px-2 py-0.5 rounded-md font-semibold"
-                            style={{ background: layerColor + '18', color: layerColor, fontSize: FONT.xs }}
+                            style={{ background: layerColor + '18', color: elementColors.inkColor(layerColor), fontSize: FONT.xs }}
                         >
                             {ontologyLabel(useModelStore.getState().model?.registries, element.kind)}
                         </span>

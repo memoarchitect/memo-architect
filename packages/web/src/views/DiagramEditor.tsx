@@ -103,7 +103,7 @@ function ElementMembershipPanel({ diagram }: { diagram: DiagramDTO }) {
                     const layerColor = elementColors.layerColor(layer);
                     return (
                         <div key={layer}>
-                            <div className="px-2 py-1 font-semibold" style={{ color: layerColor, fontSize: FONT.badge }}>
+                            <div className="px-2 py-1 font-semibold" style={{ color: elementColors.inkColor(layerColor), fontSize: FONT.badge }}>
                                 {LAYER_LABELS[layer] ?? layer}
                             </div>
                             {els.map(el => (

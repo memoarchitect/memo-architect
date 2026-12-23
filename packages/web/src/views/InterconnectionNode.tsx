@@ -31,6 +31,7 @@ import {
 } from './templates/interconnection-view';
 import { useInterconnectionRenderer } from '../diagram/renderers/interconnection-renderer';
 import { ElementHeading } from '../components/ElementHeading';
+import { inkColor } from '../lib/element-colors';
 
 export interface InterconnectionNodeData extends Record<string, unknown> {
     onIbdResize?: IbdResizeHandler;
@@ -96,7 +97,7 @@ function NodeBadges({ badges, color, elementId }: { badges: readonly DiagramBadg
                 fontSize: 9, lineHeight: '12px', fontWeight: 650, padding: '0 5px', borderRadius: 6, whiteSpace: 'nowrap' as const,
                 ...(badge.tone
                     ? { color: CHANGE_MARKS[badge.tone].color, background: CHANGE_MARKS[badge.tone].background, border: `1px solid ${CHANGE_MARKS[badge.tone].color}` }
-                    : { color, background: '#F1F5F9', border: '1px solid #E2E8F0' }),
+                    : { color: inkColor(color), background: '#F1F5F9', border: '1px solid #E2E8F0' }),
             };
             return onBadge && badge.targets?.length
                 ? <button type="button" key={badge.text} className="nodrag nopan" title={`${badge.title ?? badge.text}. Open where it is modelled.`}
@@ -742,7 +743,7 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                     borderBottom: '1px solid #E2E8F0',
                     borderRadius: '9px 9px 0 0',
                 }}>
-                    <span style={{ padding: '2px 6px', borderRadius: 4, background: renderer.frameBadgeBackground(color), color: '#FFFFFF', fontSize: 9, fontWeight: 800, letterSpacing: '0.08em' }}>IBD</span>
+                    <span style={{ padding: '2px 6px', borderRadius: 4, background: inkColor(renderer.frameBadgeBackground(color)), color: '#FFFFFF', fontSize: 9, fontWeight: 800, letterSpacing: '0.08em' }}>IBD</span>
                     <ElementHeading name={label} kind={kind} color={color} frame style={headingStyle} />
                     {badges?.length ? <NodeBadges badges={badges} color={color} elementId={id} /> : null}
                     {/* The frame is already the diagram's root, so it offers no

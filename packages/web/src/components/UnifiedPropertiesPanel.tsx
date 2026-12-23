@@ -85,7 +85,7 @@ function TreeRow({ label, kind, kindColor, onClick, arrow, typeBadge, typeColor,
             {typeBadge && (
                 <span className="px-1 py-0.5 rounded" style={{
                     background: (typeColor || '#2563EB') + '18',
-                    color: typeColor || '#2563EB',
+                    color: elementColors.inkColor(typeColor || '#2563EB'),
                     fontSize: FONT.xs,
                 }}>{typeBadge}</span>
             )}
@@ -93,7 +93,7 @@ function TreeRow({ label, kind, kindColor, onClick, arrow, typeBadge, typeColor,
             {kind && (
                 <span className="ml-auto flex-shrink-0 px-1 py-0.5 rounded" style={{
                     background: (kindColor || '#666') + '15',
-                    color: kindColor || '#666',
+                    color: elementColors.inkColor(kindColor || '#666666'),
                     fontSize: FONT.badge,
                 }}>{kind}</span>
             )}

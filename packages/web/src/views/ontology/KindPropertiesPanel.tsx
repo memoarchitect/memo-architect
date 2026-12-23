@@ -70,7 +70,7 @@ export function KindPropertiesPanel({ kind, layers, onKindClick, onClose, allOnt
                     </span>
                     <span
                         className="px-2 py-0.5 text-xs rounded font-medium"
-                        style={{ background: `${layerColor}15`, color: layerColor, border: `1px solid ${layerColor}30` }}
+                        style={{ background: `${layerColor}15`, color: elementColors.inkColor(layerColor), border: `1px solid ${layerColor}30` }}
                     >
                         {kind.layer}
                     </span>

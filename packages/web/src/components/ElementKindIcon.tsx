@@ -2,6 +2,7 @@
 // row icon, shared so every explorer row and tag draws a kind the same way.
 
 import { COLOR } from '../styles/tokens';
+import { inkColor } from '../lib/element-colors';
 
 export function ElementKindIcon({ color = COLOR.muted }: { color?: string }) {
     return (
@@ -19,7 +20,7 @@ export function ElementKindTag({ color, title, children }: { color: string; titl
     return (
         <span title={title} style={{
             display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, padding: '1px 7px', borderRadius: 999,
-            fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', background: `${color}1A`, color, border: `1px solid ${color}40`,
+            fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', background: `${color}1A`, color: inkColor(color), border: `1px solid ${color}40`,
         }}>{children}</span>
     );
 }

@@ -185,7 +185,7 @@ function KindCard({ kind, layerColor, domainBg, selected, onClick, onContextMenu
                     style={{
                         fontSize: '9px',
                         fontFamily: 'monospace',
-                        color: layerColor,
+                        color: elementColors.inkColor(layerColor),
                         opacity: 0.8,
                         letterSpacing: '0.02em',
                         lineHeight: 1,
@@ -214,7 +214,7 @@ function KindCard({ kind, layerColor, domainBg, selected, onClick, onContextMenu
                 style={{
                     fontSize: '11px',
                     fontWeight: kind.derivesFrom ? 400 : 600,
-                    color: selected ? layerColor : '#1F2937',
+                    color: selected ? elementColors.inkColor(layerColor) : '#1F2937',
                     lineHeight: 1.3,
                     wordBreak: 'break-word',
                 }}

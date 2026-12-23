@@ -212,7 +212,7 @@ function ElementRow({ element, zebra, onClick }: { element: MemoElement; zebra: 
             </span>
             <span style={{
                 fontSize: '11px',
-                color: layerColor,
+                color: elementColors.inkColor(layerColor),
                 fontWeight: 500,
                 background: layerColor + '15',
                 padding: '2px 6px',

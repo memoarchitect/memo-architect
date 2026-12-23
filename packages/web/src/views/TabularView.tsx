@@ -328,7 +328,7 @@ export function TabularView() {
                                             style={{
                                                 fontSize: '10px', fontWeight: 600,
                                                 background: layerColor + '1A',
-                                                color: layerColor,
+                                                color: elementColors.inkColor(layerColor),
                                                 whiteSpace: 'nowrap',
                                             }}
                                         >

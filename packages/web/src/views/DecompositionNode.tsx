@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { memo } from 'react';
+import { inkColor } from '../lib/element-colors';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { MemoElement } from '@engine/browser';
 import { FONT } from '../styles/tokens';
@@ -80,7 +81,7 @@ function DecompositionNodeInner({ data }: NodeProps) {
                             borderRadius: 2,
                             border: `1px solid ${layerColor}`,
                             background: isExpanded ? layerColor + '12' : '#FFFFFF',
-                            color: layerColor,
+                            color: inkColor(layerColor),
                             fontSize: FONT.md,
                             fontWeight: 700,
                             cursor: 'pointer',
@@ -129,7 +130,7 @@ function DecompositionNodeInner({ data }: NodeProps) {
                 <span style={{
                     fontSize: FONT.md,
                     fontWeight: 600,
-                    color: isExpandedContainer ? layerColor : '#1a1a1a',
+                    color: isExpandedContainer ? inkColor(layerColor) : '#1a1a1a',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',

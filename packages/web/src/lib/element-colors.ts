@@ -4,13 +4,37 @@
 // kind's colour is the one the ontology's `KindRendering` gives it, resolved
 // through its supertypes in memo-tools (`registries.kinds[].color`), so every
 // view, page and application that reads the model draws a kind the same way. A
-// layer's colour is the ontology's `LayerRendering`. No view keeps a table of
-// its own. A view's authored legend still decides colour on that view; that is
+// layer's colour is the ontology's `LayerRendering`. Words in a colour are drawn
+// in its ink (`inkColor`), deep enough to read. No view keeps a table of its own. A view's authored legend still decides colour on that view; that is
 // the view's statement, not a palette.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
+
+const WHITE = [1, 1, 1], linear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+const luminance = ([r, g, b]: number[]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+const mix = (from: number[], to: number[], share: number) => from.map((value, at) => value * (1 - share) + to[at] * share);
+/** The strongest tint of its own colour that a word is drawn on: a selected or counted row. */
+const TINT = 0.15;
+const inks = new Map<string, string>();
+
+/**
+ * The colour for words in `color`, on white or on a pale tint of it, and for a fill with white words on it: the
+ * colour itself where that reads (4.5:1), else the nearest deeper shade that does.
+ */
+export function inkColor(color: string): string {
+    const known = inks.get(color);
+    if (known) return known;
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return color;
+    const rgb = [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16) / 255);
+    const ground = luminance(mix(WHITE, rgb, TINT)) + 0.05;
+    let ink = rgb;
+    for (let share = 0; ground / (luminance(ink) + 0.05) < 4.5; share += 0.02) ink = mix(rgb, [0, 0, 0], share);
+    const hex = ink === rgb ? color : `#${ink.map(value => Math.floor(value * 255).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+    inks.set(color, hex);
+    return hex;
+}
 
 /** What anything with no colour of its own is drawn in. */
 export const NEUTRAL_COLOR = '#9CA3AF';
@@ -50,6 +74,22 @@ export function elementIdColor(id: string | undefined, model?: ColorSource & Pic
     return elementColor(id ? source?.elements?.[id] : undefined, source);
 }
 
+type Ontologies = ReturnType<typeof useModelStore.getState>['availableOntologies'];
+const palettes = new WeakMap<object, Map<string, string>>();
+
+/** The colour the ontology's `LayerRendering` gives each layer, from the packages the server read. */
+function layerPalette(ontologies: Ontologies): Map<string, string> {
+    let index = palettes.get(ontologies);
+    if (!index) {
+        index = new Map();
+        for (const { layerPalette: entries = [] } of ontologies) for (const { layerId, layerColor: color } of entries) {
+            if (!index.has(normalize(layerId))) index.set(normalize(layerId), color);
+        }
+        palettes.set(ontologies, index);
+    }
+    return index;
+}
+
 const normalize = (layer: string) => layer.trim().toLowerCase().replace(/[\s_]+/g, '-');
 
 /**
@@ -60,6 +100,8 @@ export function layerColor(layer: string | undefined, given?: ColorSource): stri
     const model = sourceOf(given);
     if (!layer || !model) return NEUTRAL_COLOR;
     const key = normalize(layer);
+    const authored = layerPalette(useModelStore.getState().availableOntologies).get(key);
+    if (authored) return authored;
     const source = model.registries?.kinds ?? model.architectureLayers;
     if (!source) return NEUTRAL_COLOR;
     let index = layerColors.get(source);
