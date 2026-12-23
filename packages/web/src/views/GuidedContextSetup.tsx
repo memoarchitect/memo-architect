@@ -249,7 +249,7 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
 
     return <div className="el-page op-page fm-page" aria-busy={busy}>
         <header className="op-hero">
-            <div><h1>Context</h1><p>{system.doc?.trim() || `Who uses ${system.name}, what it works with, and where it is used.`}</p></div>
+            <div><p>{system.doc?.trim() || `Who uses ${system.name}, what it works with, and where it is used.`}</p></div>
             <span className="op-hero-art ui-tone-0"><SystemPicture model={model} id={system.id} index={1} /></span>
         </header>
         <div className="op-tools">

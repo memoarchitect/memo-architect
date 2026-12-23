@@ -428,7 +428,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     return <section aria-label={`${layer.label} read view`} className="layer-read">
         <header className="layer-read-head">
             <div>
-                <h1>{layer.label} architecture</h1>
+                <h2>{layer.label} architecture</h2>
                 <p>{placement
                     ? `What ${systemName} is deployed and built as: each item holds what is placed on it.`
                     : family

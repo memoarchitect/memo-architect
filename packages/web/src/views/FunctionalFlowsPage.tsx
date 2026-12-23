@@ -54,7 +54,7 @@ export function FunctionalFlowsHome({ model, flows, functions, where, supports, 
     const shelf = (id: string) => ({ open: !folded.has(id), onToggle: () => setFolded(previous => { const next = new Set(previous); if (!next.delete(id)) next.add(id); return next; }) });
     return <div className="el-page op-page fm-page">
         <header className="op-hero">
-            <div><h1>Functional flows</h1><p>The order functions run in to support a use case, and what passes between them.</p></div>
+            <div><h2>Functional flows</h2><p>The order functions run in to support a use case, and what passes between them.</p></div>
             <span className="op-hero-art ui-tone-2"><FlowArtwork steps={8} variant={1} /></span>
         </header>
         <div className="op-tools">
@@ -120,7 +120,7 @@ export function FunctionalFlowPage({ model, flow, functions, where, supports, to
     return <div className="el-page op-page fm-page">
         <button type="button" className="op-link" onClick={() => onOpen(undefined)}>← Functional flows</button>
         <header className="op-hero">
-            <div><h1>{flow.name}</h1><p>{cases.length ? <>Supports {cases.map((item, index) => <span key={item.id}>{index > 0 && ', '}{onOpenUseCase ? <button type="button" className="op-link fm-inline" onClick={() => onOpenUseCase(item.id)}>{item.name}</button> : item.name}</span>)}</> : 'Supports no use case yet. Link it from the use case’s page.'}</p></div>
+            <div><h2>{flow.name}</h2><p>{cases.length ? <>Supports {cases.map((item, index) => <span key={item.id}>{index > 0 && ', '}{onOpenUseCase ? <button type="button" className="op-link fm-inline" onClick={() => onOpenUseCase(item.id)}>{item.name}</button> : item.name}</span>)}</> : 'Supports no use case yet. Link it from the use case’s page.'}</p></div>
             <span className="op-hero-art ui-tone-2"><FlowArtwork steps={steps.length} variant={1} /></span>
         </header>
         <div className="op-tools"><span className="op-quiet">{many(steps.length, 'function')}</span><button type="button" className="op-link op-push" onClick={onTable}>Open as a table</button><button type="button" className="op-link" onClick={onDiagram}>Open as a diagram</button></div>

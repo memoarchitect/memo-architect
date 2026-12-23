@@ -270,8 +270,6 @@ export function ArchitecturePage(props: ArchitecturePageProps) {
     const kept = tests[show];
     const areas = map.areas.filter(item => !isSystem(item.id));
     return <section className="ar-page" data-testid="architecture-page"><div className="ar-inner el-page op-page fm-page">
-        <header className="op-hero"><div><h1>{layer.label}</h1><p>{words.about} This is {systemName}.</p></div>
-            <span className="op-hero-art ui-tone-1"><SystemArtwork compact variant={which === 'logical' ? 1 : which === 'implementation' ? 2 : 3} /></span></header>
         {tabs}
         {notice && <p className="fm-notice" role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
         {page === 'allocation' ? <AllocationPane sourceTitle={which === 'logical' ? 'Functions' : which === 'implementation' ? 'Logical components' : 'Software and units'} source={words.source} sources={sources.list} sourceMap={sources.map}

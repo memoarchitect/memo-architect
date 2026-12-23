@@ -65,7 +65,7 @@ export function SystemChooser({ model, tree, purpose, current, canWrite, onChoos
     return <section aria-label="Choose a system"><div className="el-page op-page fm-page">
         {back && <button type="button" className="op-link" onClick={back.onBack}>← {back.label}</button>}
         <header className="op-hero">
-            <div><h1>{total ? 'Which system?' : 'Start with your system'}</h1><p>{purpose}</p></div>
+            <div><h2>{total ? 'Which system?' : 'Start with your system'}</h2><p>{purpose}</p></div>
             <span className="op-hero-art ui-tone-1"><SystemArtwork compact variant={1} /></span>
         </header>
         {total >= SEARCHED_FROM && <div className="op-tools"><SearchField value={query} onChange={setQuery} placeholder="Find a system" /></div>}

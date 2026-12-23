@@ -23,12 +23,11 @@ export function useCaseCaption({ steps, scenarios, people }: UseCaseSummary) {
     return `${work}${names ? ` · ${names}${people.length > 2 ? ` +${people.length - 2}` : ''}` : ''}`;
 }
 
-// The Operational page: who takes part, then one row of use cases per capability. Every row scrolls sideways or opens
+// The Operational page, under the Guided Pathways heading: the use cases, one row per capability, then who takes part.
+// Who takes part in no use case yet is folded away. Every row scrolls sideways or opens
 // into a grid, so a hundred use cases read the same way as five.
-export function OperationalHome({ model, title, purpose, useCases, hierarchy, links, participants, asksForFunctions, canWrite, onOpen, onAddCase, onAddPerson, onAddCapability, form }: {
+export function OperationalHome({ model, useCases, hierarchy, links, participants, asksForFunctions, canWrite, onOpen, onAddCase, onAddPerson, onAddCapability, form }: {
     model: MemoModelDTO;
-    title: string;
-    purpose: string;
     useCases: readonly Element[];
     /** Use case to workflow to scenario, from the model's operational tree. */
     hierarchy: ReadonlyMap<string, readonly string[]>;
@@ -49,6 +48,7 @@ export function OperationalHome({ model, title, purpose, useCases, hierarchy, li
     const [show, setShow] = useState<Show>('all');
     const [person, setPerson] = useState<string>();
     const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+    const [everyone, setEveryone] = useState(false);
     const summaries = useMemo(() => summarizeUseCases(model, hierarchy, useCases, links), [model, hierarchy, useCases, links]);
     const groups = useMemo(() => groupUseCases(model, summaries, hasGroups => hasGroups ? 'Other use cases' : 'Use cases'), [model, summaries]);
     const people = useMemo(() => {
@@ -56,6 +56,7 @@ export function OperationalHome({ model, title, purpose, useCases, hierarchy, li
         for (const summary of summaries) for (const item of summary.people) counts.set(item.id, (counts.get(item.id) ?? 0) + 1);
         return [...counts].flatMap(([id, count]) => model.elements[id] ? [{ element: model.elements[id], count }] : []).sort((a, b) => b.count - a.count || a.element.name.localeCompare(b.element.name));
     }, [model, summaries, participants]);
+    const taking = people.filter(item => item.count > 0), idle = people.filter(item => !item.count);
     const unwritten = summaries.filter(summary => !summary.steps).length;
     const waiting = summaries.filter(summary => summary.waiting).length;
     const words = query.trim().toLowerCase();
@@ -74,10 +75,6 @@ export function OperationalHome({ model, title, purpose, useCases, hierarchy, li
     };
     const filters: [Show, string, number][] = [['all', 'All', summaries.length], ['unwritten', 'No steps yet', unwritten], ...(asksForFunctions ? [['waiting', 'Helped, no function', waiting] as [Show, string, number]] : [])];
     return <div className="el-page op-page">
-        <header className="op-hero">
-            <div><h1>{title}</h1><p>{purpose}</p></div>
-            <span className="op-hero-art ui-tone-0"><UseCaseArtwork variant={3} people={2} /></span>
-        </header>
         <div className="op-tools">
             <SearchField value={query} onChange={setQuery} placeholder="Find a use case, person or capability" />
             <span role="group" aria-label="Show use cases">{filters.map(([id, label, count]) =>
@@ -88,16 +85,7 @@ export function OperationalHome({ model, title, purpose, useCases, hierarchy, li
             {canWrite && <button type="button" className="op-link" onClick={onAddCapability}>+ Add a capability</button>}
         </div>
         {form}
-        {(!words || people.some(item => has(item.element.name))) && <Shelf title="People and equipment" note={many(people.length, 'participant')} {...shelf('people')}>
-            <Rail label="People and equipment" per={PER_ROW}>
-                {people.filter(item => !words || has(item.element.name)).map(({ element, count }, index) => <button key={element.id} type="button" className="el-system op-card" aria-pressed={person === element.id}
-                    onClick={() => setPerson(person === element.id ? undefined : element.id)}>
-                    <span className={`el-cover ui-tone-${toneOf(index)}`}><PersonArtwork /></span>
-                    <strong>{element.name}</strong><small>{count ? many(count, 'use case') : 'In no use case yet'}</small>
-                </button>)}
-                {canWrite && <AddTile label="Add a person" onAdd={onAddPerson} />}
-            </Rail>
-        </Shelf>}
+        <h2 className="op-section">Use cases <small>{summaries.length}</small></h2>
         {chosen && <p className="op-note">Showing what {chosen.name} takes part in. <button type="button" className="op-link" onClick={() => setPerson(undefined)}>Show everyone</button></p>}
         {rows.map(({ group, index, cases }) => <div key={group.id} id={`operational-row-${group.id}`}>
             <Shelf title={group.title} note={cases.length === group.cases.length ? String(cases.length) : `${cases.length} of ${group.cases.length}`} {...shelf(group.id)}>
@@ -112,5 +100,16 @@ export function OperationalHome({ model, title, purpose, useCases, hierarchy, li
             </Shelf>
         </div>)}
         {!rows.length && <p className="op-note">No use case matches. <button type="button" className="op-link" onClick={() => { setQuery(''); setShow('all'); setPerson(undefined); }}>Show all</button></p>}
+        {(!words || people.some(item => has(item.element.name))) && <Shelf title="Operational participants" note={`${many(taking.length, 'participant')} in a use case${idle.length ? ` · ${idle.length} in none` : ''}`} {...shelf('people')}>
+            <Rail label="Operational participants" per={PER_ROW}>
+                {(everyone ? people : taking).filter(item => !words || has(item.element.name)).map(({ element, count }, index) => <button key={element.id} type="button" className="el-system op-card" aria-pressed={person === element.id}
+                    onClick={() => setPerson(person === element.id ? undefined : element.id)}>
+                    <span className={`el-cover ui-tone-${toneOf(index)}`}><PersonArtwork /></span>
+                    <strong>{element.name}</strong><small>{count ? many(count, 'use case') : 'In no use case yet'}</small>
+                </button>)}
+                {canWrite && <AddTile label="Add a person" onAdd={onAddPerson} />}
+            </Rail>
+            {idle.length > 0 && <button type="button" className="op-link" aria-expanded={everyone} onClick={() => setEveryone(value => !value)}>{everyone ? `Hide the ${idle.length} in no use case` : `Show the ${idle.length} in no use case`}</button>}
+        </Shelf>}
     </div>;
 }

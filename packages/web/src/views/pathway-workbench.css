@@ -23,7 +23,7 @@
     gap: 12px;
 }
 
-.pathway-header h1 {
+.pathway-header h1, .pathway-header h2 {
     margin: 0;
     font-size: 26px;
     line-height: 1.2;
@@ -1650,7 +1650,7 @@ button.fx-box { cursor: pointer; }
 .layer-read { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .layer-read-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 20px 8px; }
 .layer-read-tabs { margin: 0 20px; }
-.layer-read-head h1 { font-size: 20px; margin: 0 0 4px; }
+.layer-read-head h2 { font-size: 20px; margin: 0 0 4px; }
 .layer-read-head p { margin: 0; font-size: 13px; color: #5b6b78; }
 .layer-read-open { margin: 0 20px 12px; padding: 10px 14px; border: 1px solid #e3e8ec; border-radius: 8px; background: #fff; }
 .layer-read-open h2 { font-size: 14px; margin: 0; }

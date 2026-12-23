@@ -80,7 +80,7 @@ connection : RealizesUseCase
 
 ## In Architect
 
-Open **Operational** from the method map. The guided workspace has two tasks:
+Open **Operational** from **Guided Pathways**. The guided workspace has two tasks:
 
 - **Clinical** describes the product-independent baseline. Choose an operational
   entity as the subject of a clinical use case. Add a clinical workflow for the

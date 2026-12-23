@@ -82,7 +82,7 @@ export function UseCaseProfile({ model, useCase, levelName, writable, busy, lane
     return <section aria-label="Use case profile" className="pathway-profile">
         <div className="el-page op-page">
         <header className="op-hero">
-            <div><h1>{useCase.name}</h1><p>{useCase.attributes.goalStatement || useCase.doc}</p></div>
+            <div><h2>{useCase.name}</h2><p>{useCase.attributes.goalStatement || useCase.doc}</p></div>
             <span className="op-hero-art ui-tone-0"><UseCaseArtwork variant={3} people={2} /></span>
         </header>
         <div className="op-tools">

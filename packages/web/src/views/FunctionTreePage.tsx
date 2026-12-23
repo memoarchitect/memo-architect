@@ -79,7 +79,7 @@ export function FunctionTreePage(props: FunctionTreePageProps) {
     };
     return <div className="el-page op-page fm-page">
         <header className="op-hero">
-            <div><h1>Function tree</h1>
+            <div><h2>Function tree</h2>
                 <p>What {systemName} must do, broken into parts. {!map.whole && map.areas[0]?.id !== root.id && <>It all serves <button type="button" className="op-link fm-inline" onClick={() => onSelect(root.id)}>{root.name}</button>. </>}The order functions run in is on Functional flows.</p></div>
             <span className="op-hero-art ui-tone-1"><SystemArtwork compact variant={1} /></span>
         </header>

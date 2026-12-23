@@ -88,6 +88,10 @@ describe('the guided layer workspace', () => {
         prepareFunctionalWorkbench();
         useModelStore.setState({ workspace: null });
         await render();
+        // Every Guided Pathways page is headed the same way, the chooser included: the feature, the layer, one title.
+        const heading = container.querySelector('[data-testid="guided-heading"]')!;
+        expect(heading.querySelector('.gh-eyebrow')!.textContent).toMatch(/^Guided Pathways/);
+        expect([...container.querySelectorAll('h1')].map(node => node.textContent)).toEqual([heading.querySelector('h1')!.textContent]);
         const chooser = () => container.querySelector('[aria-label="Choose a system"]');
         expect([...chooser()!.querySelectorAll('.op-card strong')].map(node => node.textContent)).toEqual(['Host', 'Other']);
         expect(useModelStore.getState().workspace).toBeNull();
@@ -318,7 +322,7 @@ describe('the guided layer workspace', () => {
 
     it('draws the function tree and shows a function beside it', async () => {
         prepareFunctionalWorkbench(); await render();
-        expect(container.querySelector('[data-testid="functional-workbench"] h1')!.textContent).toBe('Function tree');
+        expect(container.querySelector('[data-testid="functional-workbench"] h2')!.textContent).toBe('Function tree');
         await click('Compute signal');
         const panel = container.querySelector('[aria-label="About Compute signal"]')!;
         expect(panel.textContent).toContain('Run measurement');

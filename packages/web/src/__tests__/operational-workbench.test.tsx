@@ -134,7 +134,12 @@ describe('guided operational work', () => {
         await render();
         await click('Operational');
         const cards = (row: string) => [...container.querySelectorAll(`section[aria-label="${row}"] .op-card strong`)].map(node => node.textContent);
-        expect(cards('People and equipment')).toEqual(['Care team']);
+        // The use cases come first; who takes part in none of them is folded away until asked for.
+        const titles = [...container.querySelectorAll('.op-page h2, .op-page .ui-shelf')].map(node => node.tagName === 'H2' ? node.textContent : node.getAttribute('aria-label'));
+        expect(titles.indexOf('Keep watch')).toBeLessThan(titles.indexOf('Operational participants'));
+        expect(cards('Operational participants')).toEqual([]);
+        await click('Show the 1 in no use case');
+        expect(cards('Operational participants')).toEqual(['Care team']);
         // The case it includes stands in the same row.
         expect(cards('Keep watch')).toEqual(['Monitor condition', 'External use case']);
         const search = container.querySelector<HTMLInputElement>('[aria-label="Find a use case, person or capability"]')!;
@@ -366,7 +371,7 @@ describe('guided operational work', () => {
         expect(container.querySelector('[aria-label="Boundary overview"]')?.textContent).toContain('Outpatient clinic');
         expect(container.querySelector('[aria-label="Related operational work"]')?.textContent).not.toContain('External use case');
         await click('Monitor condition');
-        expect(container.querySelector('[aria-label="Use case profile"] h1')?.textContent).toBe('Monitor condition');
+        expect(container.querySelector('[aria-label="Use case profile"] h2')?.textContent).toBe('Monitor condition');
         const overview = container.querySelector('[aria-label="Use case workflow map"]')!;
         expect(overview.textContent).toContain('Monitoring work');
         expect(container.querySelector('[aria-label="Operational element types"]')).toBeNull();
@@ -474,7 +479,7 @@ describe('guided operational work', () => {
     });
 
     it('shows clinical work independently of the product and system refinements as labelled context', async () => {
-        await render(); expect(container.textContent).toContain('independent of the selected product');
+        await render(); expect(buttons('Clinical')[0].getAttribute('aria-pressed')).toBe('true');
         await chooseNode('Assess condition'); expect(container.querySelector('[aria-label="Operational hierarchy"]')!.textContent).toContain('Monitor condition');
     });
     it('navigates from clinical intent to its system use case without copying the hierarchy', async () => {
@@ -489,14 +494,14 @@ describe('guided operational work', () => {
         const detail = container.querySelector('[aria-label="Current operational task"]')!;
         expect(detail.textContent).toContain('Acquire signal'); expect(detail.textContent).toContain('Realizes clinical work');
         await click('Signal flow'); await settle(); expect(useModelStore.getState().activeView).toMatchObject({ type: 'pathway', layer: 'fn' });
-        expect(container.querySelector('[data-testid="functional-workbench"] h1')!.textContent).toBe('Signal flow'); expect(buttons('Functional flows')[0].getAttribute('aria-pressed')).toBe('true');
+        expect(container.querySelector('[data-testid="functional-workbench"] h2')!.textContent).toBe('Signal flow'); expect(buttons('Functional flows')[0].getAttribute('aria-pressed')).toBe('true');
     });
     it('switches to the flow’s system when opening a flow from clinical context', async () => {
         useModelStore.setState({ workspace: 'other' }); await render();
         await chooseNode('Assess condition'); await chooseNode('Assessment work'); await chooseNode('Assessment path'); await chooseNode('Observe condition'); await chooseNode('Read signal');
         await click('Signal flow'); await settle();
         expect(useModelStore.getState().workspace).toBe('host');
-        expect(container.querySelector('[data-testid="functional-workbench"] h1')!.textContent).toBe('Signal flow');
+        expect(container.querySelector('[data-testid="functional-workbench"] h2')!.textContent).toBe('Signal flow');
     });
 
     it('folds the scenario steps to a rail of numbers', async () => {

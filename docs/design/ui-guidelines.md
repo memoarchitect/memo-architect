@@ -226,6 +226,16 @@ listed there with the reason.
   for its direction come from the port type's items and `@MemoDirectionWords` in the ontology, never from a list
   in the app. The Port type choice lists only the types the chosen part holds (`portTypesOfPart`).
 
+## Guided Pathways
+
+Every Guided Pathways page, the map and each layer, opens with `GuidedHeading`
+(`components/GuidedHeading.tsx`), in the same place: a small line naming Guided Pathways and the
+layer's axis, the layer's label as the method declares it as the page's one `h1`, the layer's
+purpose under it, and on the right the system the work is for with the page's own buttons. A page
+inside a layer never draws a second `h1`: its own title is an `h2`, and a title that only repeats
+the layer's label is left out. The breadcrumb draws no trail on these pages, so the heading does
+not move. The feature has one name, Guided Pathways, in the menu, the heading and the text.
+
 ## Interaction
 
 - **Hover and focus are CSS**, never `onMouseEnter`/`onMouseLeave` writing `style`. Every interactive

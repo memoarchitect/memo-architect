@@ -34,6 +34,7 @@ import { diagramUrl, elementUrl } from '../router';
 import { PaletteKindsContext } from './DiagramPalette';
 import { DiagramDisplayScope } from '../diagram/display-scope';
 import { SystemSelect } from '../components/ui/SystemSelect';
+import { GUIDED_PATHWAYS, GuidedHeading } from '../components/GuidedHeading';
 import { useSystemChoices } from '../store/system-choices';
 import { useSidePanel } from '../components/side-panel';
 import { ExplorerActionRow, ExplorerTreeRow } from '../components/ExplorerTreeRow';
@@ -150,6 +151,10 @@ export function GuidedLayer({ layer }: { layer: string }) {
     useEffect(() => {
         if (defaultSystemScope) setWorkspace(defaultSystemScope.root);
     }, [defaultSystemScope, setWorkspace]);
+    // The heading names the layer as the method declares it; the Operational layer's clinical work is Clinical Procedures.
+    const clinicalWork = operationalWorkbench && operationalMode === 'clinical';
+    const headingTitle = !row ? (guide ? 'Unknown layer' : GUIDED_PATHWAYS) : clinicalWork ? row.tasks?.find(task => task.level === 'clinical')?.label ?? 'Clinical Procedures' : row.label;
+    const headingLead = clinicalWork ? 'What has to be achieved, and who does each step, independent of the selected product.' : row?.purpose;
     const scope = model && chosen ? scopePath(scopeTree(model), chosen.root).map(node => node.name).join(' › ') || chosen.name
         : requiresSystem ? defaultSystemScope?.name ?? 'Choose a system boundary' : pending ? 'Loading selected system…' : 'Whole model';
     const inScope = useMemo(() => { const ids = idsInWorkspace(model?.workspaceMembership, workspace); return model && workspace && ids ? functionalDisplayIds(model, workspace, ids) : ids; }, [model, workspace]);
@@ -365,17 +370,17 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const inputs = model && steps[0] ? elementsOfKinds(model, steps[0].inputKinds, workspace) : [];
     const linksFor = (item: GuideStepStatus) => <StepLinks key={item.id} step={item} steps={guide?.steps ?? []} elementName={id => model?.elements[id]?.name ?? id} onElement={openElement} onLink={canWrite ? setLinkFrom : undefined} />;
     return <main data-testid="guided-layer" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: 'var(--color-bg)', color: COLOR.primary }}>
-        {(showScope || (!contextWorkbench && !taskWorkbench)) && <header style={{ padding: '12px 18px', borderBottom: `1px solid ${COLOR.border}`, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, background: '#fff' }}>
-            {showScope && <><label style={{ fontSize: FONT.sm }}>Working on{' '}<SystemSelect label="Working on" disabled={!model?.workspaceMembership} style={{ ...button, maxWidth: 300 }}
+        <GuidedHeading title={headingTitle} lead={headingLead} trail={row?.axis ? [words(row.axis)] : []}
+            onPathways={() => { setActiveView({ type: 'guide' }); navigate('/method'); }}
+            side={<>{showScope && <><label className="gh-system">Working on{' '}<SystemSelect label="Working on" disabled={!model?.workspaceMembership} style={{ ...button, maxWidth: 320 }}
                 choices={systemChoiceLines} value={workspace ?? ''} onChange={value => setWorkspace(value || null)}
                 leading={requiresSystem
                     ? (chosen ? [] : [{ value: workspace ?? '', label: defaultSystemScope ? 'Selecting system…' : 'Choose a system boundary' }])
                     : [{ value: '', label: 'Whole model' }, ...(pending && workspace ? [{ value: workspace, label: 'Selected system (loading…)' }] : [])]} /></label>
-            <span data-testid="layer-scope" style={{ fontSize: FONT.xs, color: COLOR.muted }}>{scope}</span>
-            {options.length > 1 && !choosesSystem && <button type="button" style={link} onClick={() => setChoosing(true)}>See all systems</button>}</>}<span style={{ flex: 1 }} />
+            {scope.includes(' › ') && <span data-testid="layer-scope" style={{ fontSize: FONT.xs, color: COLOR.muted }}>{scope}</span>}
+            {options.length > 1 && !choosesSystem && <button type="button" style={link} onClick={() => setChoosing(true)}>See all systems</button>}</>}
             {!contextWorkbench && !taskWorkbench && steps.length > 0 && <button type="button" style={button} aria-expanded={railOpen} onClick={() => setRailOpen(value => !value)}>{railOpen ? 'Hide guidance' : 'Show guidance'}</button>}
-            {!contextWorkbench && !taskWorkbench && <button type="button" style={button} aria-expanded={viewpointsOpen} onClick={() => setViewpointsOpen(value => !value)}>{viewpointsOpen ? 'Hide layer browser' : 'Show layer browser'}</button>}
-        </header>}
+            {!contextWorkbench && !taskWorkbench && <button type="button" style={button} aria-expanded={viewpointsOpen} onClick={() => setViewpointsOpen(value => !value)}>{viewpointsOpen ? 'Hide layer browser' : 'Show layer browser'}</button>}</>} />
         {problem && <p role="alert" style={{ margin: 12, color: '#B42318' }}>{problem}</p>}{notice && <p role="status" style={{ margin: 12 }}>{notice}</p>}
         {!guide || !model || pending ? <p style={{ padding: 20 }}>Reading the method…</p> : !row ? <p style={{ padding: 20 }}>This layer is not part of the selected method. Choose another layer in the sidebar.</p> : choosesSystem ? <div className="cx-ground">
             <SystemChooser model={model} tree={scopeTree(model)} current={workspace} canWrite={canWrite} onChoose={root => { setChoosing(false); setWorkspace(root); }}
@@ -410,7 +415,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
                     canWrite={canWrite} onEdit={() => onPage('edit')} placement={rulePlacement} onGo={goToFix} onOpenElsewhere={goToCounterpart} requested={requestedArtifact} />} />
             : <p style={{ padding: 20 }}>Choose a system to read its {row.label.toLowerCase()} architecture.</p>) : <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
             {steps.length > 0 && railOpen && <aside aria-label="Layer guidance" data-testid="guide-rail" style={{ ...panel, width: 270, borderRight: `1px solid ${COLOR.border}` }}>
-                <h1 style={{ fontSize: 20, margin: '0 0 8px' }}>{row.label}</h1><p style={{ fontSize: FONT.sm, color: COLOR.muted }}>{row.purpose}</p>
+                
                 {starting && <section aria-label="Start here" style={{ padding: 12, background: '#eef8f5', borderRadius: 8, marginBottom: 16 }}>
                     <h2 style={{ fontSize: FONT.md, margin: '0 0 8px' }}>Start here</h2>
                     {row.importable && isFeatureEnabled('import') && <button type="button" style={button} onClick={() => { setActiveView({ type: 'import' }); navigate('/import'); }}>Import…</button>}
@@ -427,7 +432,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
             <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
                 {row.standardReference === 'ISO 14971' && <RiskAnalysis key={workspace} model={model} workspace={workspace}
                     kinds={paletteKinds} canWrite={canWrite} onOpen={openElement} />}
-                {(!railOpen || steps.length === 0) && <section aria-label="Your work" style={{ padding: 18 }}><h1 style={{ fontSize: 20, marginTop: 0 }}>{row.label}</h1><p>{row.purpose}</p><h2 style={{ fontSize: 18 }}>Your work</h2>
+                {(!railOpen || steps.length === 0) && <section aria-label="Your work" style={{ padding: 18 }}><h2 style={{ fontSize: 18, marginTop: 0 }}>Your work</h2>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>{steps.map(item => <article key={item.id} style={{ background: '#fff', border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: 14 }}>
                         <h3 style={{ fontSize: FONT.md, marginTop: 0 }}>{item.label ?? words(item.name)}</h3><p style={{ fontSize: FONT.sm }}>{item.objective}</p>
                         <div style={{ display: 'grid', maxHeight: 150, overflow: 'auto' }}>{elementsOfKinds(model, item.outputKinds, workspace).map(element => elementButton(element.id))}</div>

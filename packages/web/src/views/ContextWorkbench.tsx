@@ -89,7 +89,7 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
         onSystemUseCases={onOperational && (() => onOperational('operational'))} /></section>;
     return <section className="pathway-workspace pathway-context-workspace" aria-label="System context">
         {<header className="pathway-header">
-            <div><h1>System context</h1>
+            <div><h2>System context</h2>
                 <p>{system?.name ?? 'Choose a system to see its setting and interactions.'}</p></div>
             <div className="pathway-context-actions">
                 {onOperational && !diagram && <button type="button" className={`pathway-button${system ? ' pathway-button--primary' : ''}`} onClick={() => onOperational('clinical')}>Continue to Clinical Procedures <span aria-hidden="true">→</span></button>}

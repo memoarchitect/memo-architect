@@ -41,7 +41,7 @@ export function FunctionTreeChooser({ model, workspace, home, disabled, onAdopt,
     const parts = picked ? functionalCatalog(model, null).filter(element => (element.parentAction ?? element.owner) === picked.root.id) : [];
     return <section aria-label="Give this system a function tree" className="el-page op-page fm-page">
         <header className="op-hero">
-            <div><h1>Function tree</h1><p>{inside.length ? `The model has functions for ${name}, but they are not one tree yet.` : `${name} has no function tree yet.`} Give it one the model already has, or start one.</p></div>
+            <div><h2>Function tree</h2><p>{inside.length ? `The model has functions for ${name}, but they are not one tree yet.` : `${name} has no function tree yet.`} Give it one the model already has, or start one.</p></div>
             <span className="op-hero-art ui-tone-1"><SystemArtwork compact variant={1} /></span>
         </header>
         {free.length ? <section aria-label="Use a function tree that already exists">

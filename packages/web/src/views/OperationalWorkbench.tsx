@@ -770,7 +770,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
             </section>) : <OperationalTable model={model} level={levelLabel} category={category} items={visibleItems} selectedId={selectedId} onSelect={choose} onAdd={addTyped} canWrite={newWrite} filter={filter} setFilter={setFilter} review={review} setReview={setReview} />;
     return <section ref={page} className={`pathway-workspace${pageCase || atRows ? ' op-ground' : ''}`} data-testid="operational-workbench" style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 20 }}><div style={{ maxWidth: presentation === 'visual' ? undefined : 1440, margin: 'auto' }}>
         {!pageScenario && (presentation !== 'overview' || !selected && (browse === 'catalog' || !!action)) && <header className="pathway-header">
-            <div><h1>{levelLabel} {presentation === 'overview' ? 'use cases' : typeLabel}</h1><p>{level === 'clinical' ? 'Clinical Procedures · independent of the selected product' : root ? root.name : 'Choose a system to add or connect work'}</p></div>
+            <div><h2>{levelLabel} {presentation === 'overview' ? 'use cases' : typeLabel}</h2><p>{level === 'clinical' ? 'Clinical Procedures · independent of the selected product' : root ? root.name : 'Choose a system to add or connect work'}</p></div>
             <button type="button" className="pathway-button pathway-button--primary" disabled={!newWrite} onClick={presentation === 'overview' ? () => {
                 backToUseCases(); begin('use-case', `Add ${withArticle(`${level} use case`)}`);
             } : addTyped}>{ControlIcon.plus} Add {presentation === 'overview' || category === 'case' ? 'use case' : category}</button>
@@ -789,7 +789,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         {!pageScenario && !isScenarioPage && <div className="pathway-toolbar">
             <nav className="pathway-segments" aria-label="Operational tasks">{tasks.filter(task => task.primary).map(candidate => <button type="button" key={candidate.id}
                 aria-pressed={candidate.id === task?.id} onClick={() => setTaskId(candidate.id)}>{candidate.label}</button>)}</nav>
-            {(!selected || presentation !== 'overview') && <nav className="pathway-segments" aria-label="Operational element types">{([
+            {(presentation !== 'overview' || !selected && browse === 'catalog') && <nav className="pathway-segments" aria-label="Operational element types">{([
                 ['case', 'Use cases', useCases.length], ['workflow', 'Workflows', workflows.length], ['scenario', 'Scenarios', scenarios.length],
             ] as const).map(([key, label, count]) => <button key={key} type="button" aria-pressed={category === key} onClick={() => {
                     if (presentation === 'overview' && key !== 'case') setPresentation('table');
@@ -835,9 +835,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
                     onProperties={() => useModelStore.getState().inspectElement(pageCase.id)}
                     onContext={onContext} />}
                 {showOverviewDetails && detail}
-            </> : action ? detail : browse === 'rows' ? <OperationalHome key={`${level}:${workspace ?? ''}`} model={model} title={task?.label ?? levelLabel} useCases={useCases} hierarchy={hierarchy.children} links={stepsBy}
-                purpose={level === 'operational' ? `What people need to get done, and who does each step. ${root ? `${root.name} is not one of the people` : 'The system is not one of the people'}: you mark the steps it helps with, and those become functions.`
-                    : 'What has to be achieved, and who does each step, independent of the selected product.'}
+            </> : action ? detail : browse === 'rows' ? <OperationalHome key={`${level}:${workspace ?? ''}`} model={model} useCases={useCases} hierarchy={hierarchy.children} links={stepsBy}
                 participants={participants} asksForFunctions={level === 'operational'} canWrite={newWrite} onOpen={openOverviewItem}
                 onAddCase={capability => { begin('use-case', capability ? `Add a use case to ${capability.name}` : `Add ${withArticle(`${level} use case`)}`); if (capability) setAction(previous => previous && { ...previous, capabilityId: capability.id }); }}
                 onAddPerson={() => setAdding('person')} onAddCapability={() => setAdding('capability')}

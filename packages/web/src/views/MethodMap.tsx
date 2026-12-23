@@ -26,6 +26,7 @@ import { COLOR, FONT } from '../styles/tokens';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { useSystemChoices } from '../store/system-choices';
 import { NextStepPanel } from './NextStepPanel';
+import { GuidedHeading } from '../components/GuidedHeading';
 
 // Architect's tokens (index.css :root) where it has them; the teal shades are the mockup's.
 const INK = '#0f766e';
@@ -87,10 +88,8 @@ export function MethodMap() {
     const systemName = chosen?.name ?? (workspace ? 'Selected system' : 'the whole model');
 
     return (
-        <div data-testid="method-map" style={{ flex: 1, display: 'flex', minHeight: 0, background: 'var(--color-bg)', color: 'var(--color-text)' }}>
-            <div style={{ flex: 1, overflow: 'auto', padding: '20px 28px 32px', minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-                    <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: TITLE }}>Guided Pathways</h1>
+        <div data-testid="method-map" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, background: 'var(--color-bg)', color: 'var(--color-text)' }}>
+            <GuidedHeading title="Layers" lead="Each layer of the method, with the steps done for the chosen system." side={<>
                     {/* The app's one system picker, drawn as a tree: Working on names the system the steps are for. */}
                     <span data-testid="map-scope" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: FONT.sm, border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: '3px 4px 3px 10px', background: '#fff' }}>
                         <span style={{ color: COLOR.muted }}>Working on</span>
@@ -99,8 +98,9 @@ export function MethodMap() {
                             title={path.length > 1 ? path.map(node => node.name).join(' ▸ ') : systemName}
                             style={{ border: 'none', background: SOFT_BLUE, borderRadius: 6, padding: '3px 10px', fontWeight: 600, color: TITLE, maxWidth: 420 }} />
                         {chosen && <span style={{ fontSize: 10, fontWeight: 700, color: '#1D4ED8', padding: '1px 6px 1px 0' }}>{chosen.scope === 'sos' ? 'SYSTEM OF SYSTEMS' : chosen.scope === 'virtual' ? 'VIRTUAL SYSTEM' : 'SYSTEM'}</span>}
-                    </span>
-                </div>
+                    </span></>} />
+            <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+            <div style={{ flex: 1, overflow: 'auto', padding: '20px 28px 32px', minWidth: 0 }}>
                 {problem && <p data-testid="map-problem" style={{ fontSize: FONT.sm, color: '#B42318' }}>{problem}</p>}
 
                 {isFeatureEnabled('next-step') && <NextStepPanel />}
@@ -161,7 +161,7 @@ export function MethodMap() {
                 )}
                 <p style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 14 }}>Rows, their views and links are read from the ontology; steps and progress from the method.</p>
             </div>
-        </div>
+        </div></div>
     );
 }
 

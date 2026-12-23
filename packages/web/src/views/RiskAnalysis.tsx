@@ -13,7 +13,7 @@ export function RiskAnalysis({ model, workspace, kinds, canWrite, onOpen }: {
     const [selected, setSelected] = useState(groups[0].label);
     const group = groups.find(entry => entry.label === selected)!;
     return <section aria-label="Risk analysis" className="p-4 flex flex-col gap-3" style={{ background: COLOR.surface, fontSize: FONT.md }}>
-        <h1 className="font-bold text-xl">Risk analysis · ISO 14971</h1>
+        <h2 className="font-bold text-xl">Risk analysis · ISO 14971</h2>
         <Segmented label="Risk analysis stages" wrap value={selected} onChange={setSelected}
             options={groups.map(entry => ({ value: entry.label, label: `${entry.label} (${entry.rows.length})` }))} />
         {canWrite && group.kinds.length > 0 && <div>

@@ -68,7 +68,7 @@ allocate infusionDeliveryFlow.acquireSensors to gpcaDevice.gpcaDeviceSensors;
 
 ## In Architect
 
-Choose a system in **Working on**, then open **Functional** from the method map.
+Open **Functional** from **Guided Pathways**, then choose a system in **Working on** at the right of the page heading.
 Choose a system in **Working on**. The page has four tabs:
 
 - **Overview**: how many functions the system has, how many are allocated, how many

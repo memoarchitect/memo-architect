@@ -384,7 +384,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
         <div style={{ maxWidth: presentation === 'visual' && page === 'task' ? undefined : 1400, margin: '0 auto' }}>
             {!pictured && !choosing && <header className="pathway-header fx-header">
                 <div className="fx-header-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-2h12v2" /></svg></div>
-                <div className="fx-header-text"><h1>{row.label}{page === 'task' && task ? ` — ${task.label}` : page === 'allocation' ? ' — Allocation' : page === 'coverage' ? ' — Coverage' : ''}</h1>
+                <div className="fx-header-text"><h2>{page === 'task' && task ? task.label : page === 'allocation' ? 'Allocation' : page === 'coverage' ? 'Coverage' : 'Overview'}</h2>
                     <p>{workspace ? `What ${systemName} must do, in what order, and where each function is allocated.` : 'Choose a system to work on its functions.'}</p>
                     {workspace && root && <div className="fx-chips">
                         <span className="fx-chip fx-chip--ok">{summary.allocated} of {summary.total} functions allocated</span>
