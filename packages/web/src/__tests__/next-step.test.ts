@@ -11,7 +11,7 @@ const kinds = [
     { name: 'Workflow' }, { name: 'OperationalWorkflow', superType: 'Workflow' }, { name: 'ClinicalWorkflow', superType: 'Workflow' },
     { name: 'Scenario' }, { name: 'OperativeScenario', superType: 'Scenario' }, { name: 'ClinicalScenario', superType: 'Scenario' }, { name: 'ScenarioStep' }, { name: 'OperativeAction', superType: 'ScenarioStep' }, { name: 'ClinicalStep', superType: 'ScenarioStep' },
     { name: 'MemoFunction' }, { name: 'SystemFunction', superType: 'MemoFunction' }, { name: 'FunctionalFlow' },
-    { name: 'SoftwareElement', superType: 'MemoPart' }, { name: 'SoftwareSystem', superType: 'SoftwareElement' }, { name: 'PhysicalElement', superType: 'MemoPart' },
+    { name: 'SoftwareElement', superType: 'MemoPart' }, { name: 'SoftwareSystem', superType: 'SoftwareElement' }, { name: 'PhysicalElement', superType: 'MemoPart' }, { name: 'PhysicalAssembly', superType: 'PhysicalElement' }, { name: 'HardwareSystem', superType: 'PhysicalAssembly' },
     { name: 'SoftwareDeploymentUnit' },
     { name: 'MemoRequirementElement' }, { name: 'Requirement', superType: 'MemoRequirementElement' },
     { name: 'RiskItem' }, { name: 'Hazard', superType: 'RiskItem' }, { name: 'RiskControlMeasure' },
@@ -147,6 +147,14 @@ describe('next step builds a model top down', () => {
     it('goes on to components, software and hardware, requirements, then deployment', () => {
         const functional = [...operational, root, pumpFn, flow];
         expect(ids(model(functional, functionalLinks))).toEqual(['components:pump', 'implementation:pump', 'requirements:pump']);
+        const kindsOffered = (m: MemoModelDTO) => {
+            const action = nextStepPrompts(m, { workspace: 'pump' }).find(item => item.check === 'implementation')!.action;
+            return action.operation === 'create-kind' ? action.kinds : [];
+        };
+        const built = model(functional, functionalLinks);
+        expect(kindsOffered(built)).toEqual(['SoftwareSystem', 'HardwareSystem']);
+        const older = { ...built, registries: { ...built.registries!, kinds: built.registries!.kinds.filter(kind => kind.name !== 'HardwareSystem') } };
+        expect(kindsOffered(older)).toEqual(['SoftwareSystem', 'PhysicalAssembly']);
         const software = model([...functional, { id: 'sw', name: 'Pump software', kind: 'SoftwareSystem' }], functionalLinks);
         expect(ids(software)).toEqual(['components:pump', 'requirements:pump', 'deployment:pump']);
     });

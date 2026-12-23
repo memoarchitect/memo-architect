@@ -412,9 +412,11 @@ function architecturePrompts(model: MemoModelDTO, workspace: string): NextStepPr
         check: 'components', layer: 'logical', subjectId: workspace, order: 10, answer: 'create', action: { operation: 'create-kind', kinds: ['LogicalComponent'] },
         question: `What is ${system} made of? Name its first logical component.`, why: 'The system is divided into parts, independent of technology, before it is built.',
     }));
+    // A project on a MEMO version without hardware systems starts its hardware from an assembly.
+    const firstHardware = model.registries?.kinds.some(kind => kind.name === 'HardwareSystem') ? 'HardwareSystem' : 'PhysicalAssembly';
     if (!present(model, ['SoftwareElement', 'PhysicalElement'], workspace).length) prompts.push(ask({
-        check: 'implementation', layer: 'implementation', subjectId: workspace, order: 10, answer: 'create', action: { operation: 'create-kind', kinds: ['SoftwareSystem', 'PhysicalAssembly'] },
-        question: `What builds ${system}? Declare its software or its first hardware assembly.`, why: 'Each logical component is realized by software, hardware or both.',
+        check: 'implementation', layer: 'implementation', subjectId: workspace, order: 10, answer: 'create', action: { operation: 'create-kind', kinds: ['SoftwareSystem', firstHardware] },
+        question: `What builds ${system}? Declare its software system or its hardware.`, why: 'Each logical component is realized by software, hardware or both.',
     }));
     if (!present(model, ['Requirement'], workspace).length) prompts.push(ask({
         check: 'requirements', layer: 'implementation', subjectId: workspace, order: 12, answer: 'create', action: { operation: 'create-kind', kinds: ['Requirement'] },

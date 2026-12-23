@@ -16,7 +16,7 @@ export type PartFamily = 'software' | 'hardware';
 /** `kinds`: the family's design. `realized`: what carries it in service. `system`: a part that is a tree whatever it holds. `elsewhere`: what has a page of its own. */
 const FAMILIES: Record<PartFamily, { kinds: string[]; realized: string[]; system: string[]; elsewhere: string[] }> = {
     software: { kinds: ['SoftwareElement'], realized: ['SoftwareDeploymentUnit', 'RuntimeEnvironment'], system: ['SoftwareSystem'], elsewhere: [SOUP_KIND, 'UIElement'] },
-    hardware: { kinds: ['PhysicalElement'], realized: ['ProcessingNode', 'MemoryDevice'], system: [], elsewhere: [] },
+    hardware: { kinds: ['PhysicalElement'], realized: ['ProcessingNode', 'MemoryDevice'], system: ['HardwareSystem'], elsewhere: [] },
 };
 
 export interface FamilyPart {

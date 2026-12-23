@@ -65,6 +65,12 @@ it('reads each family from its own top parts, with SOUP and screens left to thei
     expect(names(hardware.realization[0].children())).toEqual(['Controller runtime']);
 });
 
+it('shows a hardware system as a tree before it has parts', () => {
+    const pump = el('pumpHardware', 'HardwareSystem', 'Pump hardware');
+    const early = { ...model, elements: { ...model.elements, pumpHardware: pump }, registries: { ...model.registries, kinds: [...model.registries!.kinds, kind('HardwareSystem', 'Hardware system', 'HardwareAssembly')] } } as unknown as MemoModelDTO;
+    expect(names(familyParts(early, 'hardware', ['deployedOn']).trees)).toEqual(['Cabinet', 'Pump hardware']);
+});
+
 it('counts usages in a bill, not the definition as well, and keeps SOUP items of one definition apart', () => {
     const board = hardwareBill(model, ids).find(row => row.targetId === 'Board')!;
     expect([board.name, board.qty, board.attributes.partNumber]).toEqual(['Control board', 2, 'PN-1']);
