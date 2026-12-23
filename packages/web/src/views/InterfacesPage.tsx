@@ -18,7 +18,7 @@
 // workspace chosen in the header.
 
 import { useCallback, useMemo, useState } from 'react';
-import { interfaceParts, interfacesDocument, interfacesFor, interfacesQueryBlock, portTypeList, portTypesOfPart } from '@engine/browser';
+import { homeOfView, interfaceParts, interfacesDocument, interfacesFor, interfacesQueryBlock, portTypeList, portTypesOfPart } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useWorkspaceTree } from '../store/system-choices';
 import {
@@ -32,7 +32,7 @@ import { viewFor } from './DashboardPage';
 import { InterfacesPanel } from '../components/InterfacesPanel';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { DocumentExportButton } from '../components/DocumentExportButton';
-import { PartChooser, PartField, PortTypeSelect, layerName } from '../components/PartPicker';
+import { PartChooser, PortTypeSelect } from '../components/PartPicker';
 import { ActionButton, ControlIcon } from '../components/TraceControls';
 import { COLOR, FONT } from '../styles/tokens';
 import type { InterfacePart, InterfaceParts, MemoModelDTO } from '@engine/browser';
@@ -130,13 +130,48 @@ export function InterfacesPage() {
             window.setTimeout(() => setCopied(false), 1600);
         });
     };
+    const realSystems = useMemo(() => {
+        const ws = model?.workspaceMembership?.workspaces ?? [];
+        return ws
+            .filter(w => w.scope !== 'virtual' && Boolean(model?.elements[w.root]))
+            .sort((x, y) => Number(y.scope === 'sos') - Number(x.scope === 'sos') || x.name.localeCompare(y.name, undefined, { numeric: true }));
+    }, [model]);
+
+    const systemIds = useMemo(() => new Set(realSystems.map(w => w.root)), [realSystems]);
+    const systemOf = useCallback((partId: string): string => {
+        if (!partId) return '';
+        if (systemIds.has(partId)) return partId;
+        return documentSystemFor(model, partId) ?? '';
+    }, [model, systemIds]);
+
+    const componentsIn = useCallback((systemId: string): InterfacePart[] => {
+        if (!model || !index || !systemId) return [];
+        const membership = model.workspaceMembership?.membership ?? {};
+        return Object.values(index.parts)
+            .filter(part => part.id !== systemId && (membership[part.id]?.includes(systemId) ?? false))
+            .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+    }, [model, index]);
+
+    const systemA = systemOf(a);
+    const systemB = systemOf(b);
+    const componentsA = useMemo(() => componentsIn(systemA), [componentsIn, systemA]);
+    const componentsB = useMemo(() => componentsIn(systemB), [componentsIn, systemB]);
+
+    const targetSystemId = useMemo(() => {
+        if (!model || !a) return undefined;
+        if (b) {
+            return homeOfView({ elementIds: [a, b] }, model.workspaceMembership) ?? documentSystemFor(model, a);
+        }
+        return documentSystemFor(model, a) ?? (systemIds.has(a) ? a : undefined);
+    }, [model, a, b, systemIds]);
+    const targetSystemName = targetSystemId ? (model?.elements[targetSystemId]?.name ?? realSystems.find(w => w.root === targetSystemId)?.name) : undefined;
+
     const createDocument = () => {
         if (!model) return;
         const id = nextInterfaceDocumentId(documents, dhfSettings.documentNumberingPrefix);
         const title = defaultInterfacesTitle(model, query);
-        const system = documentSystemFor(model, a);
         addDhfDocument({
-            id, title, group: INTERFACE_GROUP, templateId: INTERFACE_TEMPLATE, ...(system ? { systemId: system } : {}),
+            id, title, group: INTERFACE_GROUP, templateId: INTERFACE_TEMPLATE, ...(targetSystemId ? { systemId: targetSystemId } : {}),
             content: interfaceDocumentContent(model, query, id, title), createdAt: Date.now(), authors: '', approvers: '',
         });
         setActiveView({ type: 'interfaces', doc: id });
@@ -147,6 +182,13 @@ export function InterfacesPage() {
     };
 
     const SECOND = { label: 'Anything outside it', note: 'every interface across the first part\'s boundary' };
+    const selectStyle: React.CSSProperties = {
+        width: '100%', padding: '8px 10px', borderRadius: 8, border: `1px solid ${COLOR.border}`,
+        background: COLOR.surface, color: COLOR.primary, fontSize: FONT.sm, fontFamily: 'inherit',
+    };
+    const stepLabel: React.CSSProperties = {
+        fontSize: FONT.xs, fontWeight: 650, color: COLOR.secondary, marginBottom: 4, display: 'block',
+    };
 
     return (
         <div className="flex-1 flex overflow-hidden" style={{ background: COLOR.surfaceAlt }}>
@@ -177,29 +219,111 @@ export function InterfacesPage() {
                 </div>
             ) : (
             <PageFrame title="Interfaces" tone={1}
-                about="Choose a part to see its ports: what each carries, which way, and what it connects to. Choose a second part to keep only the ports that connect the two.">
+                about="Start by choosing a system (and optionally a component inside it). Add a second system or component to focus on interfaces between the two, then generate an interface document filed under that system.">
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' }}>
 
                     {model && index ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', gap: '10px', alignItems: 'center' }}>
-                            <PartField label="Part" value={a || undefined} index={index} model={model} onOpen={() => setChoosing('a')} />
-                            <button
-                                type="button" aria-label="Swap the two parts" title={b ? 'Swap the two parts' : 'Choose a second part to swap'}
-                                disabled={!a || !b} onClick={() => ask({ a: b, b: a })}
-                                style={{ width: 32, height: 32, borderRadius: 16, border: `1px solid ${COLOR.border}`, background: COLOR.surface, color: COLOR.muted, cursor: a && b ? 'pointer' : 'default', opacity: a && b ? 1 : 0.5 }}
-                            >⇄</button>
-                            <PartField label="With (optional)" value={b || undefined} index={index} model={model} disabled={!a} none={SECOND}
-                                onOpen={() => setChoosing('b')} />
+                        <div style={card}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', alignItems: 'start' }}>
+                                {/* Step 1: First System → Component */}
+                                <div style={{ display: 'grid', gap: '10px' }}>
+                                    <div>
+                                        <label htmlFor="iface-sys-a" style={stepLabel}>1. System</label>
+                                        <select
+                                            id="iface-sys-a"
+                                            style={selectStyle}
+                                            value={systemA}
+                                            onChange={e => {
+                                                const nextSys = e.target.value;
+                                                ask({ a: nextSys, b: nextSys === b ? '' : b, ports: '' });
+                                            }}
+                                        >
+                                            <option value="">Choose a system…</option>
+                                            {realSystems.map(w => (
+                                                <option key={w.root} value={w.root}>{w.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    {systemA && (
+                                        <div>
+                                            <label htmlFor="iface-comp-a" style={stepLabel}>Component (optional)</label>
+                                            <select
+                                                id="iface-comp-a"
+                                                style={selectStyle}
+                                                value={a === systemA ? '' : a}
+                                                onChange={e => ask({ a: e.target.value || systemA, ports: '' })}
+                                            >
+                                                <option value="">Whole system ({realSystems.find(w => w.root === systemA)?.name ?? 'System'})</option>
+                                                {componentsA.map(part => (
+                                                    <option key={part.id} value={part.id}>
+                                                        {part.name} · {ontologyLabel(model.registries, part.kind)}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Step 2: Optional second System → Component */}
+                                <div style={{ display: 'grid', gap: '10px', opacity: a ? 1 : 0.6 }}>
+                                    <div>
+                                        <label htmlFor="iface-sys-b" style={stepLabel}>2. Between two (optional)</label>
+                                        <select
+                                            id="iface-sys-b"
+                                            style={selectStyle}
+                                            disabled={!a}
+                                            value={systemB}
+                                            onChange={e => {
+                                                const nextSys = e.target.value;
+                                                ask({ b: nextSys === a ? '' : nextSys });
+                                            }}
+                                        >
+                                            <option value="">Anything outside it</option>
+                                            {realSystems.map(w => (
+                                                <option key={w.root} value={w.root}>{w.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    {systemB && (
+                                        <div>
+                                            <label htmlFor="iface-comp-b" style={stepLabel}>Second component (optional)</label>
+                                            <select
+                                                id="iface-comp-b"
+                                                style={selectStyle}
+                                                value={b === systemB ? '' : b}
+                                                onChange={e => ask({ b: e.target.value || systemB })}
+                                            >
+                                                <option value="">Whole system ({realSystems.find(w => w.root === systemB)?.name ?? 'System'})</option>
+                                                {componentsB.filter(part => part.id !== a).map(part => (
+                                                    <option key={part.id} value={part.id}>
+                                                        {part.name} · {ontologyLabel(model.registries, part.kind)}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div style={{ ...toolbar, justifyContent: 'space-between', paddingTop: 4, borderTop: `1px solid ${COLOR.border}` }}>
+                                <div style={toolbar}>
+                                    {index.portTypes.length > 0 && (
+                                        <>
+                                            <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.secondary }}>Port type</span>
+                                            <PortTypeSelect index={index} model={model} part={a || undefined} value={ports} onChange={next => ask({ ports: next })} />
+                                        </>
+                                    )}
+                                    {a && b && (
+                                        <ActionButton onClick={() => ask({ a: b, b: a })} title="Swap the two sides">⇄ Swap</ActionButton>
+                                    )}
+                                </div>
+                                <div style={toolbar}>
+                                    <button type="button" style={{ ...linkButton, fontSize: FONT.xs }} onClick={() => setChoosing('a')}>Browse all parts…</button>
+                                </div>
+                            </div>
                         </div>
                     ) : (
                         <div style={{ fontSize: FONT.sm, color: COLOR.muted }}>Loading the model…</div>
-                    )}
-
-                    {index && index.portTypes.length > 0 && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.secondary }}>Port type</span>
-                            <PortTypeSelect index={index} model={model ?? undefined} part={a || undefined} value={ports} onChange={next => ask({ ports: next })} />
-                        </div>
                     )}
 
                     {index && index.layers.length === 0 && (
@@ -246,9 +370,14 @@ export function InterfacesPage() {
                         <div style={card}>
                             <div style={toolbar}>
                                 <ActionButton variant="primary" icon={ControlIcon.plus} disabled={!connected} onClick={createDocument}
-                                    title="A document with your own write-up around this section, exportable to Word and PDF">
-                                    Create interface document
+                                    title="Generate an interface control document automatically associated with this system's docs">
+                                    Generate interface document
                                 </ActionButton>
+                                {targetSystemName && (
+                                    <span style={{ fontSize: FONT.xs, color: COLOR.secondary }}>
+                                        Filed under <strong>{targetSystemName}</strong> documents
+                                    </span>
+                                )}
                                 <DocumentExportButton
                                     doc={{
                                         id: 'interfaces-preview',
@@ -293,7 +422,7 @@ export function InterfacesPage() {
                     )}
 
                     {!openDoc && !docId && !a && model && index && index.layers.length > 0 && (
-                        <InterfacesStart model={model} index={index} onOpen={id => ask({ a: id })} />
+                        <InterfacesStart model={model} index={index} systems={realSystems} onOpen={id => ask({ a: id })} />
                     )}
                 </div>
             </PageFrame>
@@ -302,34 +431,40 @@ export function InterfacesPage() {
     );
 }
 
-/** The parts with the most interfaces at the top of each layer, held to this many a layer so the page opens at once. */
-const START_PARTS = 12;
-
 /**
- * What the page shows before a part is chosen: per layer, its top parts and the parts directly under them, the ones
- * crossed by the most interfaces first, so the page opens on the model's interfaces rather than on an empty question.
+ * Guided start screen: start from a System (one card per real system), rather than a flat wall of parts.
  */
-function InterfacesStart({ model, index, onOpen }: { model: MemoModelDTO; index: InterfaceParts; onOpen: (id: string) => void }) {
-    const completeness = useModelStore(s => s.completeness);
-    const layers = useMemo(() => index.layers.map(({ layer, roots }) => {
-        const near = [...roots, ...roots.flatMap(root => index.parts[root]?.children ?? [])];
-        const parts = near.map(id => ({ part: index.parts[id], count: interfacesFor(model, { of: id }).length }))
-            .filter((entry): entry is { part: InterfacePart; count: number } => Boolean(entry.part) && entry.count > 0)
-            .sort((x, y) => y.count - x.count || x.part.name.localeCompare(y.part.name))
-            .slice(0, START_PARTS);
-        const label = completeness?.layers.find(l => l.layerId === layer)?.layerLabel ?? layerName(layer);
-        return { layer, label, parts };
-    }).filter(entry => entry.parts.length > 0), [model, index, completeness]);
+function InterfacesStart({ model, index, systems, onOpen }: {
+    model: MemoModelDTO;
+    index: InterfaceParts;
+    systems: readonly { root: string; name: string; scope: string }[];
+    onOpen: (id: string) => void;
+}) {
+    const cards = useMemo(() => {
+        const membership = model.workspaceMembership?.membership ?? {};
+        return systems.map(w => {
+            const count = interfacesFor(model, { of: w.root }).length;
+            const comps = Object.values(index.parts).filter(p => p.id !== w.root && (membership[p.id]?.includes(w.root) ?? false)).length;
+            return { id: w.root, name: w.name, count, comps };
+        });
+    }, [model, index, systems]);
 
-    if (layers.length === 0) {
-        return <PageEmpty title="No interfaces yet" text="No part's ports are connected to another part yet. Connect two ports in an architecture view, then come back." />;
+    if (cards.length === 0) {
+        return <PageEmpty title="No systems yet" text="Add a system with ports, then come back to explore its interfaces." />;
     }
-    return <>{layers.map(({ layer, label, parts }) => (
-        <PageSection key={layer} title={label} note="The parts most interfaces cross">
-            <div className="pf-grid">{parts.map(({ part, count }, i) =>
-                <ListRow key={part.id} icon={GLYPHS.element} title={part.name}
-                    caption={`${count} interface${count === 1 ? '' : 's'} · ${ontologyLabel(model.registries, part.kind)}`} onOpen={() => onOpen(part.id)} />)}
+    return (
+        <PageSection title="Start from a system" note="Choose a system, then narrow to a component if needed">
+            <div className="pf-grid">
+                {cards.map(({ id, name, count, comps }) => (
+                    <ListRow
+                        key={id}
+                        icon={GLYPHS.element}
+                        title={name}
+                        caption={`${count} interface${count === 1 ? '' : 's'} · ${comps} component${comps === 1 ? '' : 's'} with ports`}
+                        onOpen={() => onOpen(id)}
+                    />
+                ))}
             </div>
         </PageSection>
-    ))}</>;
+    );
 }
