@@ -290,6 +290,13 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             onLaunch: () => openView({ type: 'ui-screens' }, 'ui-screens', '/ui-screens'),
         },
         {
+            id: 'capabilities-features',
+            label: 'Features & Capabilities',
+            path: '/capabilities-features',
+            icon: <Glyph path={GLYPHS.capability} />,
+            onLaunch: () => openView({ type: 'capabilities-features' }, 'diagram', '/capabilities-features'),
+        },
+        {
             id: 'variability',
             label: 'Variability',
             path: '/variability',
@@ -526,7 +533,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     const byId = (ids: string[]) => ids.map(id => allTiles.find(a => a.id === id)).filter((a): a is AppTile => !!a);
 
     // The pages that read behaviour, side by side; the layers they are in are not listed again below.
-    const reading = byId(['clinical-explorer', 'operational-explorer', 'functional-explorer', 'functions']);
+    const reading = byId(['clinical-explorer', 'operational-explorer', 'functional-explorer', 'functions', 'capabilities-features']);
     // The other layers and their names are the method's, and so is what each holds: a tool is in the layer that
     // holds its kind. The assurance layers keep the method's order.
     const layered = byId(['explore-home', 'interfaces', 'risk-analysis']);

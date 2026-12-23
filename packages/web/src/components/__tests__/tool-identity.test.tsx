@@ -73,7 +73,7 @@ it('groups the layers of the method with the tools whose kind each holds', async
         const { sections } = openMenuAt('/');
         expect(Object.keys(sections)).toEqual(['Explore', 'Behavioral', 'Structural', 'Software', 'Hardware', 'Assurance', 'Review', 'Artifacts', 'Tools & workspace']);
         expect(sections.Explore).toEqual(['Home', 'Books', 'Guided Pathways', 'View Explorer', 'Model Explorer']);
-        expect(sections.Behavioral).toEqual(['Context', 'Clinical Procedures', 'Operational', 'Functional', 'Functions']);
+        expect(sections.Behavioral).toEqual(['Context', 'Clinical Procedures', 'Operational', 'Functional', 'Functions', 'Features & Capabilities']);
         expect(sections.Structural).toEqual(['Systems', 'Logical design', 'Interfaces']);
         expect(sections.Assurance).toEqual(['Safety and risk']);
         expect(sections.Software).toEqual(['Software', 'UI Screens', 'SOUP', 'Cybersecurity', 'SBOM']);

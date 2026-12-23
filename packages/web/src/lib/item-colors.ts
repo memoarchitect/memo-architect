@@ -21,7 +21,7 @@ interface ItemGroupColors {
 const GROUPS = {
     behavioral: { colors: ['#008EDB', '#029CE6', '#047CC7', '#1B8CF5'], items: [
         ['layer:layerContext'], ['clinical-explorer', 'clinical'], ['operational-explorer', 'operational', 'use-cases', 'scenario'],
-        ['functional-explorer', 'functional'], ['functions'],
+        ['functional-explorer', 'functional'], ['functions'], ['capabilities-features'],
     ] },
     structural: { colors: ['#366AF4', '#2B80FF', '#2F58DC', '#586CFF'], items: [['explore-home', 'explore'], ['layer:layerLogical'], ['interfaces']] },
     software: { colors: ['#744AF2', '#7C62FF', '#6338DC', '#904EF4'], items: [

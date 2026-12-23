@@ -40,6 +40,7 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     clinical: 'guide',
     operational: 'guide',
     functional: 'guide',
+    'capabilities-features': 'guide',
     dashboards: 'guide',
     'custom-dashboard': 'guide',
     guide: 'guide',
@@ -143,6 +144,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'soup', label: 'SOUP', icon: '⧉', section: 'views', group: 'Software', target: { view: { type: 'soup' } } },
 
     { id: 'variability', label: 'Variability', icon: '⑂', section: 'advanced', target: { view: { type: 'variability' } } },
+    { id: 'capabilities-features', label: 'Features & Capabilities', icon: '★', section: 'guide', target: { view: { type: 'capabilities-features' } } },
     { id: 'change', label: 'Projects and Impact', icon: '↔', section: 'advanced', target: { view: { type: 'change' } } },
     { id: 'suspect-links', label: 'Suspect Links', icon: '⚑', section: 'advanced', target: { view: { type: 'suspect-links' } } },
     { id: 'dsm', label: 'Design Structure Matrix', icon: '▤', section: 'advanced', target: { view: { type: 'dsm' } }, feature: 'analysis' },

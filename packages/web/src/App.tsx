@@ -56,6 +56,7 @@ const TabularView = lazy(() => import('./views/TabularView').then(m => ({ defaul
 const ImportView = lazy(() => import('./views/ImportView').then(m => ({ default: m.ImportView })));
 const AnalysisWorkspace = lazy(() => import('./views/AnalysisWorkspace').then(m => ({ default: m.AnalysisWorkspace })));
 const InterfacesPage = lazy(() => import('./views/InterfacesPage').then(m => ({ default: m.InterfacesPage })));
+const CapabilitiesFeaturesPage = lazy(() => import('./views/CapabilitiesFeaturesPage').then(m => ({ default: m.CapabilitiesFeaturesPage })));
 const UiScreensWorkspace = lazy(() => import('./views/UiScreensWorkspace').then(m => ({ default: m.UiScreensWorkspace })));
 const RulesWorkspace = lazy(() => import('./views/RulesWorkspace').then(m => ({ default: m.RulesWorkspace })));
 const FeaturePage = lazy(() => import('./views/FeaturePage').then(m => ({ default: m.FeaturePage })));
@@ -166,6 +167,8 @@ export function UnifiedCanvas() {
                 return <RulesWorkspace />;
             case 'variability':
                 return <VariabilityPage />;
+            case 'capabilities-features':
+                return <CapabilitiesFeaturesPage />;
             case 'feature':
                 return <FeaturePage featureId={activeView.featureId} />;
             case 'suspect-links':
@@ -372,7 +375,7 @@ export function App() {
     // Pages that are whole pages of their own, with no tree to browse beside them: the explorer a
     // previous page left open (Viewpoints, say) would sit next to Settings and mean nothing there.
     const standalonePages: ReadonlySet<string> = new Set([
-        'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'model-diff',
+        'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'capabilities-features', 'model-diff',
         'statistics', 'review-dashboard', 'import', 'soup', 'rules', 'software', 'hardware', 'sbom', 'bom',
     ]);
 
