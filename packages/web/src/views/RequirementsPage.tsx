@@ -461,6 +461,37 @@ export function RequirementsPage() {
                                         overflowY: 'auto',
                                     }}
                                 >
+                                    <div style={{
+                                        position: 'sticky', top: 0, zIndex: 2,
+                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+                                        padding: '7px 10px',
+                                        background: COLOR.surfaceAlt,
+                                        borderBottom: `1px solid ${COLOR.border}`,
+                                    }}>
+                                        <span style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted }}>
+                                            {groupByFolder ? 'By package' : 'Flat list'} · {shown.length}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            aria-label={groupByFolder ? 'Ungroup packages' : 'Group by package'}
+                                            aria-pressed={groupByFolder}
+                                            title={groupByFolder ? 'Show flat list (ungroup packages)' : 'Group by SysML package'}
+                                            onClick={() => setGroupByFolder(v => !v)}
+                                            style={{
+                                                display: 'inline-flex', alignItems: 'center', gap: 4,
+                                                padding: '3px 7px', borderRadius: 6, cursor: 'pointer',
+                                                border: `1px solid ${groupByFolder ? '#2563EB' : COLOR.border}`,
+                                                background: groupByFolder ? '#EFF6FF' : '#FFFFFF',
+                                                color: groupByFolder ? '#1D4ED8' : COLOR.primary,
+                                                fontSize: 11, fontWeight: 600,
+                                            }}
+                                        >
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+                                            </svg>
+                                            <span>{groupByFolder ? 'Grouped' : 'Packages'}</span>
+                                        </button>
+                                    </div>
                                     {groupByFolder ? (
                                         (() => {
                                             const renderFolder = (node: ReqFolderNode, depth: number): React.ReactNode => {
