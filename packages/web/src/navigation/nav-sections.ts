@@ -157,7 +157,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'change', label: 'Projects and Impact', icon: '↔', section: 'advanced', target: { view: { type: 'change' } } },
     { id: 'suspect-links', label: 'Suspect Links', icon: '⚑', section: 'advanced', target: { view: { type: 'suspect-links' } } },
     { id: 'dsm', label: 'Design Structure Matrix', icon: '▤', section: 'advanced', target: { view: { type: 'dsm' } }, feature: 'analysis' },
-    { id: 'analysis', label: 'Notebooks', icon: '⌁', section: 'advanced', target: { view: { type: 'analysis' } }, feature: 'analysis' },
+    { id: 'analysis', label: 'Jupyter Notebooks', icon: '⌁', section: 'advanced', target: { view: { type: 'analysis' } }, feature: 'analysis' },
     { id: 'review-dashboard', label: 'Design Review', icon: '📋', section: 'advanced', target: { view: { type: 'review-dashboard' } }, feature: 'model-tools' },
     { id: 'statistics', label: 'Statistics', icon: '⊠', section: 'advanced', target: { view: { type: 'statistics' } }, feature: 'model-tools' },
     { id: 'ai', label: 'AI Tools', icon: '✦', section: 'advanced', target: { mode: 'ai' }, feature: 'ai-tools' },

@@ -187,7 +187,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         }] : []),
         ...(isFeatureEnabled('analysis') ? [{
             id: 'analysis',
-            label: 'Notebooks',
+            label: 'Jupyter Notebooks',
             path: '/analysis',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
