@@ -33,6 +33,10 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     dashboard: 'guide',
     explore: 'guide',
     systems: 'guide',
+    software: 'guide',
+    hardware: 'guide',
+    sbom: 'guide',
+    bom: 'guide',
     clinical: 'guide',
     operational: 'guide',
     functional: 'guide',
@@ -121,7 +125,7 @@ export interface NavEntry {
 export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'explore', label: 'System Explorer', icon: '◈', section: 'guide', target: { view: { type: 'explore' } } },
     { id: 'dashboard', label: 'Dashboard', icon: '⌂', section: 'guide', target: { mode: 'dashboard' } },
-    { id: 'guide', label: 'Pathways', icon: '🧭', section: 'guide', target: { view: { type: 'guide' } }, feature: 'guide' },
+    { id: 'guide', label: 'Guided Pathways', icon: '🧭', section: 'guide', target: { view: { type: 'guide' } }, feature: 'guide' },
 
     // The Model Explorer section: each domain entry opens the explorer on that one top-level group
     // (and the explorer offers the whole tree again).

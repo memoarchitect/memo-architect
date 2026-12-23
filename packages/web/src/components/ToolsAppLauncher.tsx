@@ -30,23 +30,21 @@ interface AppTile {
     kind?: string;
     /** The tool is the page of its layer, so the layer's own tile opens it. */
     layerPage?: boolean;
-    /** The tile starts a line of its section's grid. */
-    startsLine?: boolean;
 }
 
 interface ToolGroup { title: string; apps: AppTile[] }
 
-/** The order of the Structural section: the systems first, the two layers that build them side by side, and the
- * hardware and software tools together on the next line. A layer or tool not named here comes last. */
-const STRUCTURAL_ORDER = ['explore-home', 'layer:layerLogical', 'interfaces', 'layer:layerImplementation', 'layer:layerRealization', 'soup', 'ui-screens'];
-const STRUCTURAL_LINES = new Set(['layer:layerImplementation', 'soup']);
+/** The order of the Structural section: the systems first. A layer or tool not named here comes last. */
+const STRUCTURAL_ORDER = ['explore-home', 'layer:layerLogical', 'interfaces'];
+
+const STRUCTURAL = 'Structural';
+/** A list of parts with their quantities. */
+const BILL_GLYPH = 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3';
 
 /** The icon of a method layer, by its name in the method; a layer a project adds has the general one. */
 const LAYER_ICONS: Record<string, string> = {
     layerContext: 'ontology',
     layerLogical: 'diagram',
-    layerImplementation: 'extension',
-    layerRealization: 'dashboards',
     disciplineRequirements: 'working-sets',
     disciplineHumanFactors: 'person',
     disciplineVerification: 'review-dashboard',
@@ -167,7 +165,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         }] : []),
         ...(isFeatureEnabled('guide') ? [{
             id: 'method',
-            label: 'Pathways',
+            label: 'Guided Pathways',
             path: '/method',
             color: '#0D9488',
             icon: (
@@ -540,14 +538,25 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             : openView({ type: 'explore' }, 'diagram', '/explore?section=behavior&tab=functions'),
     };
 
-    const allTiles: AppTile[] = [...readers, functionsTile, ...explorationApps, ...architectureApps, ...assuranceApps, ...workspaceApps];
+    const page = (type: 'software' | 'hardware' | 'sbom' | 'bom', label: string, color: string, glyph: string): AppTile => ({
+        id: type, label, path: `/${type}`, color, icon: <Glyph path={glyph} />,
+        onLaunch: () => openView({ type }, type === 'sbom' || type === 'bom' ? 'dashboard' : 'diagram', `/${type}`),
+    });
+    const partPages = [
+        page('software', 'Software', '#4F46E5', 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16'),
+        page('sbom', 'SBOM', '#0284C7', BILL_GLYPH),
+        page('hardware', 'Hardware', '#475569', 'M6 6h12v12H6zM10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4'),
+        page('bom', 'BOM', '#EA580C', BILL_GLYPH),
+    ];
+
+    const allTiles: AppTile[] = [...readers, functionsTile, ...partPages, ...explorationApps, ...architectureApps, ...assuranceApps, ...workspaceApps];
     const byId = (ids: string[]) => ids.map(id => allTiles.find(a => a.id === id)).filter((a): a is AppTile => !!a);
 
     // The pages that read behaviour, side by side; the layers they are in are not listed again below.
     const reading = byId(['clinical-explorer', 'operational-explorer', 'functional-explorer', 'functions']);
     // The other layers and their names are the method's, and so is what each holds: a tool is in the layer that
     // holds its kind. The assurance layers keep the method's order.
-    const layered = byId(['explore-home', 'interfaces', 'soup', 'ui-screens', 'risk-analysis', 'cybersecurity']);
+    const layered = byId(['explore-home', 'interfaces', 'risk-analysis']);
     const holds = (layer: GuideLayer, tool: AppTile) => !!tool.kind && !!layer.elementKinds?.includes(tool.kind);
     /** A layer's own page, then the tools that work in it. */
     const layerTiles = (layer: GuideLayer): AppTile[] => {
@@ -563,12 +572,17 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     };
     const context = layers?.find(layer => layer.name === 'layerContext');
     const behavioral = [...(context ? layerTiles(context) : []), ...reading];
-    const otherLayers = (layers ?? []).filter(layer => layer !== context && !reading.some(tool => holds(layer, tool)));
+    // Software and hardware each have a section, whatever the method: their pages cover the layers that build them, the one
+    // that nests the two apart and the one that places by allocation, so those layers are not listed again.
+    const software = byId(['software', 'ui-screens', 'soup', 'cybersecurity', 'sbom']);
+    const hardware = byId(['hardware', 'bom']);
+    const listed = [...reading, ...software.filter(tool => tool.layerPage)];
+    const otherLayers = (layers ?? []).filter(layer => layer !== context && !layer.treeKinds?.length && !layer.placedBy?.length && !listed.some(tool => holds(layer, tool)));
     const rank = (app: AppTile) => { const at = STRUCTURAL_ORDER.indexOf(app.id); return at < 0 ? STRUCTURAL_ORDER.length : at; };
     const layerGroups: ToolGroup[] = [...new Set(otherLayers.map(layer => layer.axis ?? ''))].map(axis => {
         const tiles = otherLayers.filter(layer => (layer.axis ?? '') === axis).flatMap(layerTiles);
         return axis === 'architecture'
-            ? { title: 'Structural', apps: tiles.sort((a, b) => rank(a) - rank(b)).map(app => STRUCTURAL_LINES.has(app.id) ? { ...app, startsLine: true } : app) }
+            ? { title: STRUCTURAL, apps: tiles.sort((a, b) => rank(a) - rank(b)) }
             : { title: axis ? words(axis) : 'Layers', apps: tiles };
     });
     const placed = new Set([...behavioral, ...layerGroups.flatMap(group => group.apps)].map(app => app.id));
@@ -576,7 +590,10 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     const groups: ToolGroup[] = [
         { title: 'Explore', apps: byId(['home', 'viewpoints', 'method', 'view-explorer', 'model-tree']) },
         { title: 'Behavioral', apps: behavioral },
-        ...layerGroups,
+        ...layerGroups.filter(group => group.title === STRUCTURAL),
+        { title: 'Software', apps: software },
+        { title: 'Hardware', apps: hardware },
+        ...layerGroups.filter(group => group.title !== STRUCTURAL),
         // What works across the layers, and any tool whose kind the method puts in none.
         { title: 'Tools & workspace', apps: [
             ...layered.filter(tool => !placed.has(tool.id)),
@@ -595,7 +612,9 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         : openLayer?.name === operational ? apps.find(app => app.id === `${work ?? 'operational'}-explorer`)
         : layerPath ? apps.find(app => app.path === layerPath) : undefined;
     const active = current ?? apps.find(app => explorerTool ? app.id === explorerTool : app.path === path);
-    return { groups, layerTools: new Set(layered.map(tool => tool.id)), active, modeling, guide: apps.find(app => app.id === 'method') };
+    const guide = apps.find(app => app.id === 'method');
+    // A layer's page is part of Guided Pathways, so the button names that; the menu marks the layer's own entry.
+    return { groups, layerTools: new Set(layered.map(tool => tool.id)), active, shown: root === 'method' ? guide ?? active : active, modeling, guide };
 }
 
 // Nested routes belong to their launcher's top-level destination.
@@ -623,7 +642,7 @@ function tileInNextRow(tiles: HTMLElement[], index: number, step: 1 | -1): numbe
         .sort((a, b) => Math.abs(middle(a.box) - middle(from)) - Math.abs(middle(b.box) - middle(from)))[0].at;
 }
 
-export function ToolsAppLauncher({ groups, layerTools, active }: ReturnType<typeof useToolMenu>) {
+export function ToolsAppLauncher({ groups, layerTools, active, shown }: ReturnType<typeof useToolMenu>) {
     const [open, setOpen] = useState(false);
     const wrapRef = useRef<HTMLDivElement>(null);
     const keyboardOpen = useRef(false);
@@ -669,7 +688,7 @@ export function ToolsAppLauncher({ groups, layerTools, active }: ReturnType<type
             key={app.id}
             type="button"
             role="menuitem"
-            className={app.startsLine ? 'tal-tile tal-tile--line' : 'tal-tile'}
+            className="tal-tile"
             aria-current={active?.id === app.id ? 'page' : undefined}
             onClick={() => { setOpen(false); app.onLaunch(); }}
         >
@@ -709,13 +728,13 @@ export function ToolsAppLauncher({ groups, layerTools, active }: ReturnType<type
                 onClick={event => { keyboardOpen.current = !open && event.detail === 0; setOpen(!open); }}
                 aria-expanded={open}
                 aria-haspopup="menu"
-                aria-label={`Apps & Tools · ${active?.label ?? 'Switch tool'}`}
+                aria-label={`Apps & Tools · ${shown?.label ?? 'Switch tool'}`}
                 title="Switch tool"
             >
-                <span className="tal-symbol" style={{ background: active?.color }} aria-hidden="true">
-                    {active?.icon ?? '✦'}
+                <span className="tal-symbol" style={{ background: shown?.color }} aria-hidden="true">
+                    {shown?.icon ?? '✦'}
                 </span>
-                <span className="tal-name">{active?.label ?? 'Apps & Tools'}</span>
+                <span className="tal-name">{shown?.label ?? 'Apps & Tools'}</span>
                 <svg className="tal-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -725,7 +744,7 @@ export function ToolsAppLauncher({ groups, layerTools, active }: ReturnType<type
                 <div className="tal-popover" role="menu" aria-label="Apps and tools">
                     <div className="tal-popover-head">
                         <span className="tal-popover-title">MEMO Apps &amp; Tools</span>
-                        <span className="tal-popover-meta">{active?.label}</span>
+                        <span className="tal-popover-meta">{shown?.label}</span>
                     </div>
 
                     <div className="tal-scroll">

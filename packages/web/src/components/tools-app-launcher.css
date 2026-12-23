@@ -173,7 +173,6 @@
     font-weight: 700;
 }
 
-.tal-tile--line { grid-column-start: 1; }
 .tal-layer-icon { width: 20px; height: 20px; }
 .tal-note { font-size: 11.5px; color: #64748B; }
 

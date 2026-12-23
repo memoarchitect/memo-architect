@@ -173,6 +173,10 @@ export type ActiveView =
     | { type: 'ai-pending' }             // E: proposals from AI coding tools, waiting for approval (gated: ai-tools)
     | { type: 'dashboard' }           // N1: home dashboard (replaces welcome after model loads)
     | { type: 'systems' }     // the systems of the model: each system of systems with its constituent systems
+    | { type: 'software' }    // the software of the model, as designed and as deployed
+    | { type: 'hardware' }    // the same page for its hardware
+    | { type: 'sbom' }        // the software bill of materials of the whole model
+    | { type: 'bom' }         // the bill of materials of its hardware
     | { type: 'clinical' }    // the care team's work, whatever system it uses, read like a book
     | { type: 'operational' } // the same page for the work done with the system as a black box
     | { type: 'functional' }  // the same page for what the system does inside

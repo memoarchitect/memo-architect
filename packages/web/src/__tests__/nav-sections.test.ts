@@ -29,6 +29,8 @@ const REACHED_FROM_A_PAGE = new Set([
     'clinical', 'operational', 'functional',
     // The systems page is Home's System button, and the App Launcher's Systems entry.
     'systems',
+    // Software, Hardware and their bills of materials are the App Launcher's.
+    'software', 'hardware', 'sbom', 'bom',
 ]);
 
 const opens = (entry: (typeof NAV_ENTRIES)[number]): string | undefined =>

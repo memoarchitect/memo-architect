@@ -175,9 +175,9 @@ button.dt-root:hover {
     border-color: #2563eb;
 }
 
-/* fit: the tree takes the page's width and its branches share it, so a wide level wraps its text, not the page. */
-.dt-wrap--fit { overflow-x: visible; }
-.dt-wrap--fit .dt-canvas { width: 100%; }
+/* fit: the tree takes the page's width and its branches share it, so a wide level wraps its text, not the page.
+   A level too wide for its names to stay readable scrolls sideways. */
+.dt-wrap--fit .dt-canvas { width: 100%; min-width: min-content; }
 .dt-wrap--fit .dt-branches { width: 100%; }
-.dt-wrap--fit .dt-branch { flex: 1 1 0; width: auto; min-width: 0; max-width: 240px; }
+.dt-wrap--fit .dt-branch { flex: 1 1 0; width: auto; min-width: 128px; max-width: 240px; }
 .dt-wrap--fit .dt-card { overflow-wrap: anywhere; }

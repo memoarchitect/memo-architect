@@ -10,6 +10,8 @@ import { connectWebSocket, loadEmbeddedData } from './store/ws-client';
 import { UnifiedTopBar } from './components/UnifiedTopBar';
 import { SymmetricExplorePage } from './views/SymmetricExplorePage';
 import { SystemsHome } from './views/SystemsHome';
+import { PartFamilyHome } from './views/PartFamilyHome';
+import { BillOfMaterials } from './views/BillOfMaterials';
 import { WorkReaderPage } from './views/WorkReader';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { UnifiedPropertiesPanel } from './components/UnifiedPropertiesPanel';
@@ -129,6 +131,12 @@ export function UnifiedCanvas() {
                 return <Dashboard />;
             case 'systems':
                 return <SystemsHome />;
+            case 'software':
+            case 'hardware':
+                return <PartFamilyHome key={activeView.type} family={activeView.type} />;
+            case 'sbom':
+            case 'bom':
+                return <BillOfMaterials key={activeView.type} family={activeView.type === 'sbom' ? 'software' : 'hardware'} />;
             case 'clinical':
             case 'operational':
             case 'functional':
@@ -364,7 +372,7 @@ export function App() {
     // previous page left open (Viewpoints, say) would sit next to Settings and mean nothing there.
     const standalonePages: ReadonlySet<string> = new Set([
         'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'model-diff',
-        'statistics', 'review-dashboard', 'import', 'soup', 'rules',
+        'statistics', 'review-dashboard', 'import', 'soup', 'rules', 'software', 'hardware', 'sbom', 'bom',
     ]);
 
     const [problemsOpen, setProblemsOpen] = useState(false);

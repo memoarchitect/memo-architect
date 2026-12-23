@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+//
+// The Software and Hardware pages list a family's parts whether or not the model links them to a system, and the
+// bills of materials count each part once for each usage.
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { MemoModelDTO } from '@engine/browser';
+import { forgetTileViews } from '../lib/tile-view';
+import { familyParts } from '../lib/part-families';
+import { hardwareBill, softwareBill } from '../lib/hierarchy-explore';
+import { useModelStore } from '../store/model-store';
+import { PartFamilyHome } from '../views/PartFamilyHome';
+import { BillOfMaterials } from '../views/BillOfMaterials';
+
+const el = (id: string, kind: string, name: string, more = {}) => ({ id, kind, name, construct: 'part', attributes: {}, ...more });
+const link = (type: string, sourceId: string, targetId: string) => ({ id: `${type}:${sourceId}:${targetId}`, type, sourceId, targetId });
+const kind = (name: string, label: string, superType?: string) => ({ name, label, superType, construct: 'part def' });
+const model = {
+    elements: Object.fromEntries([
+        el('arm', 'System', 'Arm'),
+        el('app', 'SoftwareSystem', 'Arm software'), el('motion', 'SoftwareModule', 'Motion', { owner: 'app' }), el('screen', 'UIElement', 'Start button', { owner: 'motion' }),
+        el('tool', 'SoftwareModule', 'Build tool'), el('Library', 'SOUPSoftwareModule', 'Library', { isDefinition: true }), el('png', 'SOUPSoftwareModule', 'libpng'), el('zlib', 'SOUPSoftwareModule', 'zlib', { attributes: { supplier: 'Example supplier' } }),
+        el('runtime', 'ContainerRuntime', 'Controller runtime'),
+        el('Board', 'HardwareAssembly', 'Control board', { isDefinition: true, attributes: { partNumber: 'PN-1' } }),
+        el('cabinet', 'HardwareAssembly', 'Cabinet'), el('left', 'HardwareAssembly', 'left', { owner: 'cabinet' }), el('right', 'HardwareAssembly', 'right', { owner: 'cabinet' }),
+        el('cpu', 'ProcessingNode', 'Controller CPU'), el('cable', 'Cable', 'Cable'),
+        el('sbom', 'SoftwareBillOfMaterials', 'Release SBOM'), el('entry', 'SBOMEntry', 'entry', { owner: 'sbom', attributes: { componentName: 'zlib', version: '1.3' } }),
+    ].map(item => [item.id, item])),
+    relationships: [link('composes', 'app', 'motion'), link('composes', 'motion', 'screen'), link('composes', 'cabinet', 'left'), link('composes', 'cabinet', 'right'),
+        link('composes', 'sbom', 'entry'), link('realizedBy', 'arm', 'app'), link('deployedOn', 'runtime', 'cpu')],
+    diagrams: [],
+    registries: { kinds: [kind('System', 'System'), kind('SoftwareElement', 'Software element'), kind('SoftwareSystem', 'Software system', 'SoftwareElement'), kind('SoftwareModule', 'Software module', 'SoftwareElement'),
+        kind('SOUPSoftwareModule', 'SOUP', 'SoftwareModule'), kind('UIElement', 'UI element', 'SoftwareElement'), kind('RuntimeEnvironment', 'Runtime environment'), kind('ContainerRuntime', 'Container runtime', 'RuntimeEnvironment'),
+        kind('PhysicalElement', 'Physical element'), kind('HardwareAssembly', 'Hardware assembly', 'PhysicalElement'), kind('Cable', 'Cable', 'PhysicalElement'), kind('ProcessingNode', 'Processing node', 'PhysicalElement'),
+        kind('SoftwareBillOfMaterials', 'Software bill of materials'), kind('SBOMEntry', 'SBOM entry')], relationships: [{ name: 'deployedOn', label: 'Deployed on' }] },
+    workspaceMembership: { workspaces: [{ root: 'arm', scope: 'system', name: 'Arm' }], membership: {}, definitionOf: { left: 'Board', right: 'Board', png: 'Library', zlib: 'Library' }, unassigned: [] },
+} as unknown as MemoModelDTO;
+const ids = Object.keys(model.elements);
+const names = (parts: { element: { name: string } }[]) => parts.map(part => part.element.name);
+
+const original = useModelStore.getState();
+let root: Root | undefined, host: HTMLDivElement, at = '';
+function Where() { const { pathname, search } = useLocation(); at = pathname + search; return null; }
+beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    useModelStore.setState({ model, connected: false, guide: { steps: [], methodologies: [], roleViews: [], layers: [
+        { name: 'layerImplementation', label: 'Implementation', treeKinds: ['PhysicalElement', 'SoftwareElement'] }, { name: 'layerRealization', label: 'Realization', placedBy: ['deployedOn'] }] } as never });
+    host = document.createElement('div'); document.body.append(host);
+});
+afterEach(() => { forgetTileViews(); act(() => root?.unmount()); root = undefined; host.remove(); useModelStore.setState(original, true); vi.unstubAllGlobals(); });
+const render = (page: React.ReactNode) => { root = createRoot(host); act(() => root!.render(<MemoryRouter>{page}<Where /></MemoryRouter>)); };
+
+it('reads each family from its own top parts, with SOUP and screens left to their pages', () => {
+    const software = familyParts(model, 'software', ['deployedOn']), hardware = familyParts(model, 'hardware', ['deployedOn']);
+    expect(names(software.trees)).toEqual(['Arm software']);
+    expect(software.trees[0].notes).toEqual(['Realizes Arm']);
+    expect(names(software.trees[0].children())).toEqual(['Motion']);
+    expect(names(software.others)).toEqual(['Build tool']);
+    expect(software.realization.map(part => [part.element.name, part.notes])).toEqual([['Controller runtime', ['Deployed on Controller CPU']]]);
+    // No hardware is linked to a system here, and the definition with usages is not listed beside them.
+    expect(names(hardware.trees)).toEqual(['Cabinet']);
+    expect(names(hardware.others)).toEqual(['Cable']);
+    expect(names(hardware.realization[0].children())).toEqual(['Controller runtime']);
+});
+
+it('counts usages in a bill, not the definition as well, and keeps SOUP items of one definition apart', () => {
+    const board = hardwareBill(model, ids).find(row => row.targetId === 'Board')!;
+    expect([board.name, board.qty, board.attributes.partNumber]).toEqual(['Control board', 2, 'PN-1']);
+    expect(hardwareBill(model, ids).map(row => row.name)).toEqual(['Cabinet', 'Cable', 'Control board', 'Controller CPU']);
+    expect(softwareBill(model, ids).map(row => [row.name, row.qty])).toEqual([['Arm software', 1], ['Build tool', 1], ['libpng', 1], ['Motion', 1], ['zlib', 1]]);
+});
+
+it('opens Software on its tree, and leads to a part and to the layers', () => {
+    render(<PartFamilyHome family="software" />);
+    expect(host.querySelector('h1')!.textContent).toBe('Software');
+    expect([...host.querySelectorAll('.ui-shelf-title')].map(item => item.textContent)).toEqual(['Implementation', 'Other software', 'Realization']);
+    act(() => [...host.querySelectorAll<HTMLButtonElement>('.wr-link')].find(item => item.textContent === 'Open Realization')!.click());
+    expect(at).toBe('/method/layerRealization');
+    act(() => host.querySelector<HTMLButtonElement>('.dt-card--top')!.click());
+    expect(at).toBe('/explore?node=app');
+});
+
+it('shows the software bill with the one the model declares, and only the columns that have a value', () => {
+    render(<BillOfMaterials family="software" />);
+    expect([...host.querySelectorAll('.pf-section h2')].map(item => item.textContent)).toEqual(['Release SBOM', 'Components']);
+    const heads = [...host.querySelectorAll('table')].map(table => [...table.querySelectorAll('th')].map(item => item.textContent));
+    expect(heads[1]).toEqual(['Component', 'Kind', 'Supplier', 'Part of', 'Description']);
+});
