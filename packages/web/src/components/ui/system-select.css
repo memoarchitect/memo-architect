@@ -1,8 +1,36 @@
 /* SystemSelect: the button naming the chosen system, and the rows of the dialog it opens. */
-.ui-system-select { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; text-align: left; cursor: pointer; font: inherit; }
-.ui-system-select:disabled { cursor: not-allowed; opacity: 0.6; }
+.ui-system-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 180px;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid var(--color-border, #d8e1ea);
+    border-radius: 10px;
+    background: var(--color-surface, #fff);
+    color: var(--color-text, #0b1e2d);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(11, 30, 45, 0.04);
+    transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+.ui-system-select:not(:disabled):hover {
+    border-color: var(--color-text-muted, #94a3b8);
+    background: var(--color-surface-alt, #f8fafc);
+}
+.ui-system-select:focus-visible {
+    outline: none;
+    border-color: var(--color-accent, #0b7a5f);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent, #0b7a5f) 18%, transparent);
+}
+.ui-system-select:disabled { cursor: not-allowed; opacity: 0.55; }
 .ui-system-select-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-system-select-caret { flex-shrink: 0; font-size: 0.8em; opacity: 0.7; }
+.ui-system-select-caret { flex-shrink: 0; font-size: 0.8em; color: var(--color-text-secondary, #64748b); }
 .ui-system-search { height: 36px; padding: 0 12px; border: 1px solid #dfe5eb; border-radius: 10px; font: inherit; font-size: 14px; }
 .ui-system-option { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: none; background: none; font: inherit; font-size: 14px; color: #0b1e2d; text-align: left; cursor: pointer; }
 .ui-system-option + .ui-system-option { border-top: 1px solid #f0f3f6; }

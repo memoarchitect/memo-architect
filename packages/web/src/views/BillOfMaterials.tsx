@@ -20,6 +20,7 @@ import type { PartFamily } from '../lib/part-families';
 import { generateSbomSysml, parseCycloneDxJson, type ParsedCycloneDxSbom } from '../lib/cyclonedx';
 import { Table, TableLink } from '../components/TileViews';
 import { SearchField } from '../components/ui/Controls';
+import { SystemSelect } from '../components/ui/SystemSelect';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { COLOR, FONT } from '../styles/tokens';
 
@@ -166,21 +167,14 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
                     about={bill.about}
                     tools={
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                            <label htmlFor="sbom-system-select" style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.secondary }}>System</label>
-                            <select
-                                id="sbom-system-select"
+                            <SystemSelect
+                                tree
+                                label="System"
+                                leading={[{ value: '', label: 'All systems' }]}
+                                choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
                                 value={activeSystemId}
-                                onChange={e => setSelectedSystem(e.target.value)}
-                                style={{
-                                    padding: '6px 10px', borderRadius: 8, border: `1px solid ${COLOR.border}`,
-                                    background: COLOR.surface, color: COLOR.primary, fontSize: FONT.xs, minWidth: 180,
-                                }}
-                            >
-                                <option value="">All systems</option>
-                                {realSystems.map(w => (
-                                    <option key={w.root} value={w.root}>{w.name}</option>
-                                ))}
-                            </select>
+                                onChange={setSelectedSystem}
+                            />
                             {totalEntries > 0 && (
                                 <SearchField value={search} onChange={setSearch} placeholder="Find an SBOM component, supplier, purl…" />
                             )}

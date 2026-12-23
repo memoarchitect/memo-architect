@@ -37,6 +37,7 @@ import { ActionButton, ControlIcon } from '../components/TraceControls';
 import { COLOR, FONT } from '../styles/tokens';
 import type { InterfacePart, InterfaceParts, MemoModelDTO } from '@engine/browser';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
+import { SystemSelect } from '../components/ui/SystemSelect';
 import { GLYPHS, ListRow } from '../components/ui/Cards';
 import { ontologyLabel } from '../lib/ontology-labels';
 
@@ -228,21 +229,16 @@ export function InterfacesPage() {
                                 {/* Step 1: First System → Component */}
                                 <div style={{ display: 'grid', gap: '10px' }}>
                                     <div>
-                                        <label htmlFor="iface-sys-a" style={stepLabel}>1. System</label>
-                                        <select
-                                            id="iface-sys-a"
-                                            style={selectStyle}
+                                        <span style={stepLabel}>1. System</span>
+                                        <SystemSelect
+                                            tree
+                                            label="System"
+                                            leading={[{ value: '', label: 'Choose a system…' }]}
+                                            choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
                                             value={systemA}
-                                            onChange={e => {
-                                                const nextSys = e.target.value;
-                                                ask({ a: nextSys, b: nextSys === b ? '' : b, ports: '' });
-                                            }}
-                                        >
-                                            <option value="">Choose a system…</option>
-                                            {realSystems.map(w => (
-                                                <option key={w.root} value={w.root}>{w.name}</option>
-                                            ))}
-                                        </select>
+                                            onChange={nextSys => ask({ a: nextSys, b: nextSys === b ? '' : b, ports: '' })}
+                                            style={{ width: '100%' }}
+                                        />
                                     </div>
                                     {systemA && (
                                         <div>
@@ -267,22 +263,17 @@ export function InterfacesPage() {
                                 {/* Step 2: Optional second System → Component */}
                                 <div style={{ display: 'grid', gap: '10px', opacity: a ? 1 : 0.6 }}>
                                     <div>
-                                        <label htmlFor="iface-sys-b" style={stepLabel}>2. Between two (optional)</label>
-                                        <select
-                                            id="iface-sys-b"
-                                            style={selectStyle}
+                                        <span style={stepLabel}>2. Between two (optional)</span>
+                                        <SystemSelect
+                                            tree
+                                            label="Second system"
                                             disabled={!a}
+                                            leading={[{ value: '', label: 'Anything outside it' }]}
+                                            choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
                                             value={systemB}
-                                            onChange={e => {
-                                                const nextSys = e.target.value;
-                                                ask({ b: nextSys === a ? '' : nextSys });
-                                            }}
-                                        >
-                                            <option value="">Anything outside it</option>
-                                            {realSystems.map(w => (
-                                                <option key={w.root} value={w.root}>{w.name}</option>
-                                            ))}
-                                        </select>
+                                            onChange={nextSys => ask({ b: nextSys === a ? '' : nextSys })}
+                                            style={{ width: '100%' }}
+                                        />
                                     </div>
                                     {systemB && (
                                         <div>

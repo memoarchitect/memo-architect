@@ -16,6 +16,7 @@ import { useNavigation } from '../navigation/use-navigation';
 import { readReleaseDhf, requestReleaseDhf } from '../store/ws-client';
 import { ShownSystem } from '../components/ShownSystem';
 import { SearchField, Segmented } from '../components/ui/Controls';
+import { SystemSelect } from '../components/ui/SystemSelect';
 import { DocumentSheetReader, type SheetDocumentMeta } from './DocumentSheetReader';
 import { attributeLabel } from '../lib/ontology-labels';
 import type { DocumentRow, DocumentState, ReleaseDhf } from '../lib/design-history-view';
@@ -503,17 +504,19 @@ function SoupSystemPane({
                 <div className="soup-system-bar">
                     <label>
                         <span>System</span>
-                        <select
-                            data-testid="soup-system-select"
+                        <SystemSelect
+                            label="System"
+                            searchable
+                            choices={data.systems.map(sys => ({
+                                key: sys.id,
+                                value: sys.id,
+                                label: sys.name,
+                                depth: 0,
+                                tag: sys.releases.length === 0 ? 'no release' : undefined,
+                            }))}
                             value={view.system.id}
-                            onChange={e => onSystemChange(e.target.value)}
-                        >
-                            {data.systems.map(sys => (
-                                <option key={sys.id} value={sys.id}>
-                                    {sys.name}{sys.releases.length === 0 ? ' (no release)' : ''}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={onSystemChange}
+                        />
                     </label>
 
                     <label>
