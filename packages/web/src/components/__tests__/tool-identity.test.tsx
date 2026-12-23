@@ -76,7 +76,7 @@ function openMenuAt(path: string) {
     return read;
 }
 
-it('lists the layers as the method declares them, each with the tools whose kind it holds', async () => {
+it('groups the layers of the method with the tools whose kind each holds', async () => {
     const { useModelStore } = await import('../../store/model-store');
     const { useBrowserMode } = await import('../../store/browser-mode');
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -90,17 +90,20 @@ it('lists the layers as the method declares them, each with the tools whose kind
             layer('layerOperational', 'Operational', 'architecture', ['ClinicalUseCase', 'OperationalUseCase'], 'operational'),
             layer('layerFunctional', 'Functional', 'architecture', ['SystemFunction'], 'functional'),
             layer('layerLogical', 'Logical design', 'architecture', ['System', 'LogicalInterface'], 'architecture'),
+            layer('layerImplementation', 'Implementation', 'architecture', ['UIElement', 'SOUPSoftwareModule'], 'architecture'),
+            layer('layerRealization', 'Realization', 'architecture', [], 'architecture'),
             layer('disciplineSafetyRisk', 'Safety and risk', 'assurance', ['Hazard']),
         ] } as never });
         const { sections } = openMenuAt('/');
-        expect(Object.keys(sections)).toEqual(['Explore', 'Behavioral', 'Architecture', 'Assurance', 'Tools & workspace']);
-        expect(sections.Explore).toEqual(['Home', 'Books', 'Model Explorer', 'View Explorer', 'Pathways']);
-        expect(sections.Behavioral).toEqual(['Clinical Procedures', 'Operational', 'Functional', 'Functions']);
-        expect(sections.Architecture).toEqual(['Context', 'Logical design', 'Systems', 'Interfaces']);
+        expect(Object.keys(sections)).toEqual(['Explore', 'Behavioral', 'Structural', 'Assurance', 'Tools & workspace']);
+        expect(sections.Explore).toEqual(['Home', 'Books', 'Pathways', 'View Explorer', 'Model Explorer']);
+        expect(sections.Behavioral).toEqual(['Context', 'Clinical Procedures', 'Operational', 'Functional', 'Functions']);
+        expect(sections.Structural).toEqual(['Systems', 'Logical design', 'Interfaces', 'Implementation', 'Realization', 'SOUP', 'UI Screens']);
         expect(sections.Assurance).toEqual(['Safety and risk']);
         // A tool whose kind is in no layer of this method stays reachable.
-        expect(sections['Tools & workspace']).toEqual(expect.arrayContaining(['SOUP', 'UI Screens', 'Cybersecurity']));
+        expect(sections['Tools & workspace']).toEqual(expect.arrayContaining(['Cybersecurity']));
         expect(openMenuAt('/method/layerLogical').current).toEqual(['Logical design']);
+        expect(openMenuAt('/method/layerContext').current).toEqual(['Context']);
         expect(openMenuAt('/method/disciplineSafetyRisk').current).toEqual(['Safety and risk']);
         expect(openMenuAt('/method/operational?work=clinical').current).toEqual(['Clinical Procedures']);
         expect(openMenuAt('/method').current).toEqual(['Pathways']);

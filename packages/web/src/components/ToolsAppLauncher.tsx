@@ -30,9 +30,16 @@ interface AppTile {
     kind?: string;
     /** The tool is the page of its layer, so the layer's own tile opens it. */
     layerPage?: boolean;
+    /** The tile starts a line of its section's grid. */
+    startsLine?: boolean;
 }
 
 interface ToolGroup { title: string; apps: AppTile[] }
+
+/** The order of the Structural section: the systems first, the two layers that build them side by side, and the
+ * hardware and software tools together on the next line. A layer or tool not named here comes last. */
+const STRUCTURAL_ORDER = ['explore-home', 'layer:layerLogical', 'interfaces', 'layer:layerImplementation', 'layer:layerRealization', 'soup', 'ui-screens'];
+const STRUCTURAL_LINES = new Set(['layer:layerImplementation', 'soup']);
 
 /** The icon of a method layer, by its name in the method; a layer a project adds has the general one. */
 const LAYER_ICONS: Record<string, string> = {
@@ -537,9 +544,9 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     const byId = (ids: string[]) => ids.map(id => allTiles.find(a => a.id === id)).filter((a): a is AppTile => !!a);
 
     // The pages that read behaviour, side by side; the layers they are in are not listed again below.
-    const behavioral = byId(['clinical-explorer', 'operational-explorer', 'functional-explorer', 'functions']);
-    // The other layers, their names and their order are the method's, and so is what each holds: a tool is in the
-    // layer that holds its kind.
+    const reading = byId(['clinical-explorer', 'operational-explorer', 'functional-explorer', 'functions']);
+    // The other layers and their names are the method's, and so is what each holds: a tool is in the layer that
+    // holds its kind. The assurance layers keep the method's order.
     const layered = byId(['explore-home', 'interfaces', 'soup', 'ui-screens', 'risk-analysis', 'cybersecurity']);
     const holds = (layer: GuideLayer, tool: AppTile) => !!tool.kind && !!layer.elementKinds?.includes(tool.kind);
     /** A layer's own page, then the tools that work in it. */
@@ -554,15 +561,20 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         } : undefined;
         return [...(page ? [page] : []), ...tools.filter(tool => tool !== own)];
     };
-    const otherLayers = (layers ?? []).filter(layer => !behavioral.some(tool => holds(layer, tool)));
-    const layerGroups: ToolGroup[] = [...new Set(otherLayers.map(layer => layer.axis ?? ''))].map(axis => ({
-        title: axis ? words(axis) : 'Layers',
-        apps: otherLayers.filter(layer => (layer.axis ?? '') === axis).flatMap(layerTiles),
-    }));
-    const placed = new Set(layerGroups.flatMap(group => group.apps.map(app => app.id)));
+    const context = layers?.find(layer => layer.name === 'layerContext');
+    const behavioral = [...(context ? layerTiles(context) : []), ...reading];
+    const otherLayers = (layers ?? []).filter(layer => layer !== context && !reading.some(tool => holds(layer, tool)));
+    const rank = (app: AppTile) => { const at = STRUCTURAL_ORDER.indexOf(app.id); return at < 0 ? STRUCTURAL_ORDER.length : at; };
+    const layerGroups: ToolGroup[] = [...new Set(otherLayers.map(layer => layer.axis ?? ''))].map(axis => {
+        const tiles = otherLayers.filter(layer => (layer.axis ?? '') === axis).flatMap(layerTiles);
+        return axis === 'architecture'
+            ? { title: 'Structural', apps: tiles.sort((a, b) => rank(a) - rank(b)).map(app => STRUCTURAL_LINES.has(app.id) ? { ...app, startsLine: true } : app) }
+            : { title: axis ? words(axis) : 'Layers', apps: tiles };
+    });
+    const placed = new Set([...behavioral, ...layerGroups.flatMap(group => group.apps)].map(app => app.id));
 
     const groups: ToolGroup[] = [
-        { title: 'Explore', apps: byId(['home', 'viewpoints', 'model-tree', 'view-explorer', 'method']) },
+        { title: 'Explore', apps: byId(['home', 'viewpoints', 'method', 'view-explorer', 'model-tree']) },
         { title: 'Behavioral', apps: behavioral },
         ...layerGroups,
         // What works across the layers, and any tool whose kind the method puts in none.
@@ -657,7 +669,7 @@ export function ToolsAppLauncher({ groups, layerTools, active }: ReturnType<type
             key={app.id}
             type="button"
             role="menuitem"
-            className="tal-tile"
+            className={app.startsLine ? 'tal-tile tal-tile--line' : 'tal-tile'}
             aria-current={active?.id === app.id ? 'page' : undefined}
             onClick={() => { setOpen(false); app.onLaunch(); }}
         >
