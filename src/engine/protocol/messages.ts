@@ -57,6 +57,7 @@ export type ServerMessage =
     | ErrorMessage
     | ImportResultMessage
     | SourceImportResultMessage
+    | SbomImportResultMessage
     | SuspectReviewResultMessage
     | DiagramParseResultMessage
     | DiagramSourceResultMessage
@@ -441,6 +442,7 @@ export type ClientMessage =
     | ScreenCaptureUploadMessage
     | CsvImportMessage
     | SourceImportMessage
+    | SbomImportMessage
     | SuspectReviewMessage
     | DiagramCreateMessage
     | QueryRunMessage
@@ -1786,6 +1788,16 @@ export interface SourceImportPayload {
  * nothing; `import:apply` computes the same thing and writes the file the source
  * owns. Both answer with `source-import:result`.
  */
+export interface SbomImportMessage {
+    type: 'sbom:import';
+    payload: { requestId?: string; fileName: string; sysml: string };
+}
+
+export interface SbomImportResultMessage {
+    type: 'sbom:import:result';
+    payload: { requestId?: string; path?: string; error?: string };
+}
+
 export interface SourceImportMessage {
     type: 'import:preview' | 'import:apply';
     payload: SourceImportPayload;

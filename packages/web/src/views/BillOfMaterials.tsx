@@ -1,72 +1,81 @@
 // ─── SBOM and BOM ────────────────────────────────────────────────────────────
 //
-// The bill of the whole model: the software bill of materials (every software element and SOUP item) and the bill of
-// materials (every physical element), one row for each part with how many the model uses. It is the roll-up the System
-// page's Software and Hardware tabs show for one system (lib/hierarchy-explore.ts). A column is shown when a row has a
-// value for it. A software bill of materials the model declares is listed as declared, above the roll-up.
+// Software bill of materials (SBOM): declared SoftwareBillOfMaterials records
+// and their SBOMEntry inventory (CycloneDX / SPDX), with CycloneDX JSON import.
+// Distinct from SOUP (/soup), which tracks direct third-party dependencies with
+// IEC 62304 anomaly and risk properties.
+//
+// Bill of materials (BOM): hardware parts roll-up across the model.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { relationshipsOfType, type MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
-import { hardwareBill, softwareBill, type BillRow } from '../lib/hierarchy-explore';
+import { requestSbomImport } from '../store/ws-client';
+import { hardwareBill, type BillRow } from '../lib/hierarchy-explore';
 import { layerMember } from '../lib/layer-read-view';
 import { attributeLabel } from '../lib/ontology-labels';
 import type { PartFamily } from '../lib/part-families';
-import { soupLibrary } from '../lib/soup-page';
+import { generateSbomSysml, parseCycloneDxJson, type ParsedCycloneDxSbom } from '../lib/cyclonedx';
 import { Table, TableLink } from '../components/TileViews';
 import { SearchField } from '../components/ui/Controls';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
+import { COLOR, FONT } from '../styles/tokens';
 
 const BILLS: Record<PartFamily, { title: string; about: string; part: string; columns: string[]; none: string }> = {
-    software: { title: 'Software bill of materials (SBOM)', part: 'Component', columns: ['version', 'supplier', 'licenseExpression', 'packageUrl', 'integrationKind', 'documentationLevel'],
-        about: 'Externally developed, OTS, and SOUP software components in the model, with their version, supplier, license and package URL.', none: 'The model declares no externally developed or SOUP software components.' },
-    hardware: { title: 'Bill of materials (BOM)', part: 'Part', columns: ['partNumber', 'supplier'],
-        about: 'Every hardware part of the model, with its part number and how many of it the model uses.', none: 'The model declares no hardware.' },
+    software: {
+        title: 'Software bill of materials (SBOM)',
+        part: 'Component',
+        columns: ['version', 'supplier', 'licenseExpression', 'packageUrl'],
+        about: 'Declared Software Bill of Materials (CycloneDX / SPDX) inventory entries. Direct third-party SOUP dependencies are managed separately on the SOUP page.',
+        none: 'No SBOM declared yet. Import a CycloneDX JSON file to add one to the model.',
+    },
+    hardware: {
+        title: 'Bill of materials (BOM)',
+        part: 'Part',
+        columns: ['partNumber', 'supplier'],
+        about: 'Every hardware part of the model, with its part number and how many of it the model uses.',
+        none: 'The model declares no hardware.',
+    },
 };
-const SBOM_ENTRY_COLUMNS = ['componentName', 'version', 'supplier', 'licenseExpression', 'packageUrl', 'checksum'];
-const EXTERNAL_SW_KINDS = ['SOUPSoftwareModule', 'OTSSoftwareModule', 'OTSSoftwareComponent', 'SBOMEntry'] as const;
 
-/** Whether a software element is externally developed (SOUP, OTS, SBOM entry, or explicitly marked not internally developed). */
-function isExternalSoftware(model: MemoModelDTO): (id: string) => boolean {
-    const isExternalKind = layerMember(model, EXTERNAL_SW_KINDS);
-    return id => {
-        const el = model.elements[id];
-        if (!el) return false;
-        if (isExternalKind(el)) return true;
-        const internal = el.attributes?.internallyDeveloped;
-        return internal !== undefined && String(internal).toLowerCase() === 'false';
-    };
-}
+const SBOM_ENTRY_COLUMNS = ['componentName', 'version', 'supplier', 'licenseExpression', 'packageUrl', 'checksum'];
 
 /** The software bills of materials the model declares, each with its entries. */
 function declaredBills(model: MemoModelDTO) {
     const isBill = layerMember(model, ['SoftwareBillOfMaterials']), isEntry = layerMember(model, ['SBOMEntry']);
     const parts = relationshipsOfType(model, 'composes');
     return Object.values(model.elements).filter(isBill).map(bill => ({
-        bill, entries: parts.filter(link => link.sourceId === bill.id).map(link => model.elements[link.targetId]).filter(entry => entry && isEntry(entry)),
+        bill,
+        entries: parts
+            .filter(link => link.sourceId === bill.id)
+            .map(link => model.elements[link.targetId])
+            .filter(entry => entry && isEntry(entry)),
     })).filter(({ entries }) => entries.length);
 }
 
 export function BillOfMaterials({ family }: { family: PartFamily }) {
     const model = useModelStore(s => s.model);
+    const connected = useModelStore(s => s.connected);
+    const pinned = useModelStore(s => s.pinned);
     const navigate = useNavigate();
     const [search, setSearch] = useState('');
+    const [draft, setDraft] = useState<{ parsed: ParsedCycloneDxSbom; fileName: string; sysml: string } | null>(null);
+    const [importError, setImportError] = useState<string | null>(null);
+    const [importStatus, setImportStatus] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
     const bill = BILLS[family];
-    const rows = useMemo<BillRow[]>(() => {
-        if (!model) return [];
-        const ids = Object.keys(model.elements);
-        if (family === 'hardware') return hardwareBill(model, ids);
-        // SBOM lists only externally developed, OTS, and SOUP components — never internal software modules.
-        const external = isExternalSoftware(model);
-        // A SOUP item's version is a release of it, so it is read where the SOUP page reads it.
-        const versions = new Map(soupLibrary(model).entries.map(entry => [entry.id, entry.versions.map(version => version.revision).filter(Boolean).join(', ')]));
-        return softwareBill(model, ids)
-            .filter(row => external(row.id) || external(row.targetId))
-            .map(row => ({ ...row, version: row.version || versions.get(row.targetId) || versions.get(row.id) || undefined }));
+    const writable = connected && !pinned;
+
+    const hwRows = useMemo<BillRow[]>(() => {
+        if (!model || family !== 'hardware') return [];
+        return hardwareBill(model, Object.keys(model.elements));
     }, [model, family]);
-    const declared = useMemo(() => model && family === 'software' ? declaredBills(model) : [], [model, family]);
+
+    const declared = useMemo(() => (model && family === 'software' ? declaredBills(model) : []), [model, family]);
     if (!model) return <p role="status">Loading the bill of materials…</p>;
 
     const open = (id: string) => {
@@ -75,29 +84,218 @@ export function BillOfMaterials({ family }: { family: PartFamily }) {
         state.setActiveView({ type: 'explore', nodeId: id });
         navigate(`/explore?node=${encodeURIComponent(id)}`);
     };
-    const value = (row: BillRow, column: string) => column === 'version' ? row.version ?? '' : row.attributes[column] ?? '';
-    const columns = bill.columns.filter(column => rows.some(row => value(row, column)));
-    const counted = rows.some(row => row.qty > 1);
-    const term = search.trim().toLowerCase();
-    const shown = term ? rows.filter(row => [row.name, row.kindLabel, row.shortId, row.parentName, ...columns.map(column => value(row, column))].some(text => text?.toLowerCase().includes(term))) : rows;
 
-    return <div data-testid={family === 'software' ? 'sbom-page' : 'bom-page'} style={{ display: 'contents' }}>
-        <PageFrame wide title={bill.title} about={bill.about}
-            tools={rows.length > 0 && <SearchField value={search} onChange={setSearch} placeholder={family === 'software' ? 'Find a component, supplier, license…' : 'Find a part, part number, kind…'} />}>
-            {declared.map(({ bill: document, entries }) => <PageSection key={document.id} title={document.name} note={`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`}>
-                <Table columns={SBOM_ENTRY_COLUMNS.map(attributeLabel)} rows={entries.map(entry => ({
-                    id: entry.id, onOpen: () => open(entry.id),
-                    cells: SBOM_ENTRY_COLUMNS.map((column, index) => index ? entry.attributes?.[column] : <TableLink onOpen={() => open(entry.id)}>{entry.attributes?.[column] || entry.name}</TableLink>),
-                }))} />
-            </PageSection>)}
-            {!rows.length ? <PageEmpty title={bill.none} />
-                : !shown.length ? <PageEmpty title="Nothing matches that search." />
-                : <PageSection title={family === 'software' ? 'Components' : 'Parts'} note={shown.length === rows.length ? String(rows.length) : `${shown.length} of ${rows.length}`}>
-                    <Table columns={[bill.part, 'Kind', ...(counted ? ['Usages'] : []), ...columns.map(attributeLabel), 'Part of', 'Description']} rows={shown.map(row => ({
-                        id: row.id, onOpen: () => open(row.targetId),
-                        cells: [<TableLink onOpen={() => open(row.targetId)}>{row.name}</TableLink>, row.kindLabel, ...(counted ? [row.qty] : []), ...columns.map(column => value(row, column)), row.parentName, row.doc],
-                    }))} />
-                </PageSection>}
-        </PageFrame>
-    </div>;
+    const onPickCycloneDx = async (file: File | undefined) => {
+        if (!file) return;
+        setImportError(null);
+        setImportStatus(null);
+        try {
+            const text = await file.text();
+            const parsed = parseCycloneDxJson(text, file.name);
+            const { fileName, sysml } = generateSbomSysml(parsed);
+            setDraft({ parsed, fileName, sysml });
+        } catch (err) {
+            setDraft(null);
+            setImportError(err instanceof Error ? err.message : String(err));
+        }
+    };
+
+    const saveCycloneDx = async () => {
+        if (!draft || !writable || saving) return;
+        setSaving(true);
+        setImportError(null);
+        setImportStatus(null);
+        try {
+            const res = await requestSbomImport(draft.fileName, draft.sysml);
+            if (res.error) {
+                setImportError(res.error);
+            } else {
+                setImportStatus(`Saved ${draft.parsed.entries.length} SBOM entries to ${res.path ?? draft.fileName}. Rebuilding model…`);
+                setDraft(null);
+            }
+        } catch (err) {
+            setImportError(err instanceof Error ? err.message : String(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const term = search.trim().toLowerCase();
+
+    if (family === 'software') {
+        const filteredDeclared = declared.map(({ bill: doc, entries }) => ({
+            bill: doc,
+            entries: term
+                ? entries.filter(entry =>
+                    [entry.name, ...SBOM_ENTRY_COLUMNS.map(col => entry.attributes?.[col] ?? '')]
+                        .some(v => v.toLowerCase().includes(term)),
+                )
+                : entries,
+        })).filter(({ entries }) => entries.length > 0 || !term);
+
+        const totalEntries = declared.reduce((sum, item) => sum + item.entries.length, 0);
+
+        return (
+            <div data-testid="sbom-page" style={{ display: 'contents' }}>
+                <PageFrame
+                    wide
+                    title={bill.title}
+                    about={bill.about}
+                    tools={
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            {totalEntries > 0 && (
+                                <SearchField value={search} onChange={setSearch} placeholder="Find an SBOM component, supplier, purl…" />
+                            )}
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept=".json,.cdx.json,application/json"
+                                style={{ display: 'none' }}
+                                onChange={e => {
+                                    void onPickCycloneDx(e.target.files?.[0]);
+                                    e.target.value = '';
+                                }}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                style={{
+                                    padding: '7px 14px', borderRadius: 8, border: `1px solid ${COLOR.accent}`,
+                                    background: COLOR.accent, color: '#fff', fontSize: FONT.xs, fontWeight: 600, cursor: 'pointer',
+                                }}
+                            >
+                                Import CycloneDX SBOM
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const state = useModelStore.getState();
+                                    state.setActiveMode('dashboard');
+                                    state.setActiveView({ type: 'soup' });
+                                    navigate('/soup');
+                                }}
+                                style={{
+                                    padding: '7px 12px', borderRadius: 8, border: `1px solid ${COLOR.border}`,
+                                    background: COLOR.surface, color: COLOR.primary, fontSize: FONT.xs, fontWeight: 600, cursor: 'pointer',
+                                }}
+                            >
+                                Open SOUP (direct dependencies)
+                            </button>
+                        </div>
+                    }
+                >
+                    {importError && <p role="alert" style={{ fontSize: FONT.sm, color: '#B42318', margin: '0 0 12px' }}>{importError}</p>}
+                    {importStatus && <p role="status" style={{ fontSize: FONT.sm, color: '#1B7F4B', margin: '0 0 12px' }}>{importStatus}</p>}
+
+                    {draft && (
+                        <PageSection
+                            title={`CycloneDX import preview · ${draft.parsed.title}`}
+                            note={`CycloneDX ${draft.parsed.specVersion} · ${draft.parsed.entries.length} ${draft.parsed.entries.length === 1 ? 'component' : 'components'}`}
+                        >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    disabled={!writable || saving}
+                                    onClick={() => void saveCycloneDx()}
+                                    style={{
+                                        padding: '7px 14px', borderRadius: 8, border: 0,
+                                        background: writable ? COLOR.accent : COLOR.border, color: '#fff',
+                                        fontSize: FONT.xs, fontWeight: 600, cursor: writable && !saving ? 'pointer' : 'not-allowed',
+                                    }}
+                                >
+                                    {saving ? 'Saving…' : `Save to model/sbom/${draft.fileName}`}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setDraft(null)}
+                                    style={{
+                                        padding: '7px 12px', borderRadius: 8, border: `1px solid ${COLOR.border}`,
+                                        background: COLOR.surface, color: COLOR.secondary, fontSize: FONT.xs, cursor: 'pointer',
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                                {!writable && <span style={{ fontSize: FONT.xs, color: COLOR.muted }}>Connect to a writable project to save into the model.</span>}
+                            </div>
+                            <Table
+                                columns={SBOM_ENTRY_COLUMNS.map(attributeLabel)}
+                                rows={draft.parsed.entries.slice(0, 50).map((entry, idx) => ({
+                                    id: `${entry.bomReference || entry.componentName}-${idx}`,
+                                    cells: [entry.componentName, entry.version, entry.supplier, entry.licenseExpression, entry.packageUrl, entry.checksum],
+                                }))}
+                            />
+                            {draft.parsed.entries.length > 50 && (
+                                <p style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 8 }}>
+                                    Showing first 50 of {draft.parsed.entries.length} components. All {draft.parsed.entries.length} will be saved.
+                                </p>
+                            )}
+                        </PageSection>
+                    )}
+
+                    {declared.length === 0 && !draft ? (
+                        <PageEmpty title="No SBOM declared yet" text={bill.none} />
+                    ) : filteredDeclared.length === 0 ? (
+                        <PageEmpty title="Nothing matches that search." />
+                    ) : (
+                        filteredDeclared.map(({ bill: document, entries }) => (
+                            <PageSection
+                                key={document.id}
+                                title={document.name}
+                                note={`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}${document.attributes?.specVersion ? ` · CycloneDX ${document.attributes.specVersion}` : ''}`}
+                            >
+                                <Table
+                                    columns={SBOM_ENTRY_COLUMNS.map(attributeLabel)}
+                                    rows={entries.map(entry => ({
+                                        id: entry.id,
+                                        onOpen: () => open(entry.id),
+                                        cells: SBOM_ENTRY_COLUMNS.map((column, index) =>
+                                            index
+                                                ? entry.attributes?.[column]
+                                                : <TableLink onOpen={() => open(entry.id)}>{entry.attributes?.[column] || entry.name}</TableLink>,
+                                        ),
+                                    }))}
+                                />
+                            </PageSection>
+                        ))
+                    )}
+                </PageFrame>
+            </div>
+        );
+    }
+
+    // Hardware Bill of Materials (BOM)
+    const value = (row: BillRow, column: string) => (column === 'version' ? row.version ?? '' : row.attributes[column] ?? '');
+    const columns = bill.columns.filter(column => hwRows.some(row => value(row, column)));
+    const counted = hwRows.some(row => row.qty > 1);
+    const shown = term
+        ? hwRows.filter(row => [row.name, row.kindLabel, row.shortId, row.parentName, ...columns.map(column => value(row, column))].some(text => text?.toLowerCase().includes(term)))
+        : hwRows;
+
+    return (
+        <div data-testid="bom-page" style={{ display: 'contents' }}>
+            <PageFrame
+                wide
+                title={bill.title}
+                about={bill.about}
+                tools={hwRows.length > 0 && <SearchField value={search} onChange={setSearch} placeholder="Find a part, part number, kind…" />}
+            >
+                {!hwRows.length ? (
+                    <PageEmpty title={bill.none} />
+                ) : !shown.length ? (
+                    <PageEmpty title="Nothing matches that search." />
+                ) : (
+                    <PageSection title="Parts" note={shown.length === hwRows.length ? String(hwRows.length) : `${shown.length} of ${hwRows.length}`}>
+                        <Table
+                            columns={[bill.part, 'Kind', ...(counted ? ['Usages'] : []), ...columns.map(attributeLabel), 'Part of', 'Description']}
+                            rows={shown.map(row => ({
+                                id: row.id,
+                                onOpen: () => open(row.targetId),
+                                cells: [<TableLink onOpen={() => open(row.targetId)}>{row.name}</TableLink>, row.kindLabel, ...(counted ? [row.qty] : []), ...columns.map(column => value(row, column)), row.parentName, row.doc],
+                            }))}
+                        />
+                    </PageSection>
+                )}
+            </PageFrame>
+        </div>
+    );
 }

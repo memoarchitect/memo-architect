@@ -3190,6 +3190,22 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'dhf:asset:save:result', payload: { requestId, error: e?.message ?? String(e) } }));
                     }
+                } else if (msg.type === 'sbom:import') {
+                    const { requestId, fileName, sysml } = msg.payload ?? {};
+                    try {
+                        const base = String(fileName ?? '').replace(/[^A-Za-z0-9._-]/g, '_');
+                        if (!base || !base.endsWith('.sysml') || base.includes('..')) {
+                            throw new Error('Invalid SBOM file name.');
+                        }
+                        const { mkdirSync, writeFileSync } = await import('node:fs');
+                        const sbomDir = resolve(options.projectRoot, 'model', 'sbom');
+                        mkdirSync(sbomDir, { recursive: true });
+                        const target = resolve(sbomDir, base);
+                        writeFileSync(target, String(sysml ?? ''), 'utf-8');
+                        ws.send(JSON.stringify({ type: 'sbom:import:result', payload: { requestId, path: `model/sbom/${base}` } }));
+                    } catch (e: any) {
+                        ws.send(JSON.stringify({ type: 'sbom:import:result', payload: { requestId, error: e?.message ?? String(e) } }));
+                    }
                 } else if (msg.type === 'ontology:remove') {
                     // Remove an installed ontology package
                     const { projectRoot } = options;

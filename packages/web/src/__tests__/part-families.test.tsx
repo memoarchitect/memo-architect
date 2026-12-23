@@ -99,12 +99,11 @@ it('opens Software on its tree, and leads to a part and to the layers', () => {
     expect(at).toBe('/explore?node=app');
 });
 
-it('shows the software bill with the one the model declares, only externally developed/SOUP components, and only the columns that have a value', () => {
+it('shows only declared SoftwareBillOfMaterials entries on SBOM (separate from SOUP and internal modules)', () => {
     render(<BillOfMaterials family="software" />);
-    expect([...host.querySelectorAll('.pf-section h2')].map(item => item.textContent)).toEqual(['Release SBOM', 'Components']);
+    expect([...host.querySelectorAll('.pf-section h2')].map(item => item.textContent)).toEqual(['Release SBOM']);
     const tables = [...host.querySelectorAll('table')];
-    const heads = tables.map(table => [...table.querySelectorAll('th')].map(item => item.textContent));
-    expect(heads[1]).toEqual(['Component', 'Kind', 'Supplier', 'Part of', 'Description']);
-    const listed = [...tables[1].querySelectorAll('tbody tr td:first-child')].map(cell => cell.textContent);
-    expect(listed).toEqual(['libpng', 'zlib']);
+    expect(tables).toHaveLength(1);
+    const listed = [...tables[0].querySelectorAll('tbody tr td:first-child')].map(cell => cell.textContent);
+    expect(listed).toEqual(['zlib']);
 });
