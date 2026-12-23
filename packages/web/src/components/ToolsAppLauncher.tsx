@@ -214,13 +214,9 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         work === 'clinical' ? 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' : GLYPHS.viewpoint,
         { type: 'pathway', layer: operational, work },
     )) : [];
-    const risk = modelingTool('risk-analysis', 'Risk Analysis', guided ? 'ISO 14971 · Hazards, harms and controls' : 'System risks and controls',
+    const risk = modelingTool('risk-analysis', 'Risk Analysis', 'ISO 14971 · Hazards, harms and controls',
         'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10ZM12 8v4M12 16h.01',
-        { type: 'pathway', layer: safety });
-    if (!guided) {
-        risk.path = '/explore?section=assurance&sub=risk';
-        risk.onLaunch = () => openView({ type: 'explore' }, 'diagram', risk.path);
-    }
+        { type: 'risk' });
     const modeling = [...useCases, risk];
     const riskTile: AppTile = { ...risk, kind: 'Hazard', layerPage: true };
     const architectureApps: AppTile[] = [
@@ -515,7 +511,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     const functionsTile: AppTile = {
         id: 'functions', kind: 'SystemFunction',
         label: 'Functions',
-        path: guided ? `/method/${functional}` : '/explore?section=behavior&tab=functions',
+        path: '/functions',
         icon: (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="9" y="3" width="6" height="5" rx="1" />
@@ -524,9 +520,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
                 <path d="M12 8v4M5 16v-4h14v4" />
             </svg>
         ),
-        onLaunch: () => guided
-            ? openView({ type: 'pathway', layer: functional }, 'diagram', `/method/${functional}`)
-            : openView({ type: 'explore' }, 'diagram', '/explore?section=behavior&tab=functions'),
+        onLaunch: () => openView({ type: 'functions' }, 'diagram', '/functions'),
     };
 
     const page = (type: 'logical' | 'software' | 'hardware' | 'sbom' | 'bom', label: string, glyph: string): AppTile => ({
@@ -560,6 +554,22 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         icon: <SidebarIcon name="working-sets" className="tal-layer-icon" />,
         onLaunch: () => openView({ type: 'requirements' }, 'diagram', '/requirements'),
     };
+    const humanFactorsTile: AppTile = {
+        id: 'human-factors',
+        label: 'Human factors',
+        path: '/human-factors',
+        group: 'assurance',
+        icon: <SidebarIcon name="domain-architecture" className="tal-layer-icon" />,
+        onLaunch: () => openView({ type: 'human-factors' }, 'diagram', '/human-factors'),
+    };
+    const verificationTile: AppTile = {
+        id: 'verification',
+        label: 'Verification and validation',
+        path: '/verification',
+        group: 'assurance',
+        icon: <SidebarIcon name="rules" className="tal-layer-icon" />,
+        onLaunch: () => openView({ type: 'verification' }, 'diagram', '/verification'),
+    };
     const layerTiles = (layer: GuideLayer): AppTile[] => {
         const tools = layered.filter(tool => holds(layer, tool));
         const own = tools.find(tool => tool.layerPage);
@@ -568,6 +578,12 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         }
         if (layer.name === 'disciplineRequirements') {
             return [requirementsTile, ...tools];
+        }
+        if (layer.name === 'disciplineHumanFactors') {
+            return [{ ...humanFactorsTile, label: layer.label }, ...tools];
+        }
+        if (layer.name === 'disciplineVerification') {
+            return [{ ...verificationTile, label: layer.label }, ...tools];
         }
         const view: ActiveView = { type: 'pathway', layer: layer.name };
         const page = own ? { ...own, label: layer.label } : guided ? {

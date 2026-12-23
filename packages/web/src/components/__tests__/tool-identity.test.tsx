@@ -88,7 +88,8 @@ it('groups the layers of the method with the tools whose kind each holds', async
         expect(openMenuAt('/method/layerLogical').current).toEqual(['Guided Pathways']);
         expect(openMenuAt('/context').current).toEqual(['Context']);
         expect(openMenuAt('/method/layerContext').current).toEqual(['Guided Pathways']);
-        expect(openMenuAt('/method/disciplineSafetyRisk').current).toEqual(['Safety and risk']);
+        expect(openMenuAt('/risk').current).toEqual(['Safety and risk']);
+        expect(openMenuAt('/method/disciplineSafetyRisk').current).toEqual(['Guided Pathways']);
         expect(openMenuAt('/method/operational?work=clinical').current).toEqual(['Clinical Procedures']);
         expect(openMenuAt('/method').current).toEqual(['Guided Pathways']);
         expect(openMenuAt('/systems').current).toEqual(['Systems']);

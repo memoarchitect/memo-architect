@@ -61,6 +61,10 @@ const FeaturesPage = lazy(() => import('./views/CapabilitiesFeaturesPage').then(
 const CapabilitiesFeaturesPage = lazy(() => import('./views/CapabilitiesFeaturesPage').then(m => ({ default: m.CapabilitiesFeaturesPage })));
 const SystemContextPage = lazy(() => import('./views/SystemContextPage').then(m => ({ default: m.SystemContextPage })));
 const RequirementsPage = lazy(() => import('./views/RequirementsPage').then(m => ({ default: m.RequirementsPage })));
+const RiskPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.RiskPage })));
+const HumanFactorsPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.HumanFactorsPage })));
+const VerificationPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.VerificationPage })));
+const FunctionsPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.FunctionsPage })));
 const UiScreensWorkspace = lazy(() => import('./views/UiScreensWorkspace').then(m => ({ default: m.UiScreensWorkspace })));
 const RulesWorkspace = lazy(() => import('./views/RulesWorkspace').then(m => ({ default: m.RulesWorkspace })));
 const FeaturePage = lazy(() => import('./views/FeaturePage').then(m => ({ default: m.FeaturePage })));
@@ -182,6 +186,14 @@ export function UnifiedCanvas() {
                 return <SystemContextPage />;
             case 'requirements':
                 return <RequirementsPage />;
+            case 'risk':
+                return <RiskPage />;
+            case 'human-factors':
+                return <HumanFactorsPage />;
+            case 'verification':
+                return <VerificationPage />;
+            case 'functions':
+                return <FunctionsPage />;
             case 'feature':
                 return <FeaturePage featureId={activeView.featureId} />;
             case 'suspect-links':
@@ -388,7 +400,7 @@ export function App() {
     // Pages that are whole pages of their own, with no tree to browse beside them: the explorer a
     // previous page left open (Viewpoints, say) would sit next to Settings and mean nothing there.
     const standalonePages: ReadonlySet<string> = new Set([
-        'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'capabilities', 'features', 'capabilities-features', 'context', 'requirements', 'model-diff',
+        'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'capabilities', 'features', 'capabilities-features', 'context', 'requirements', 'risk', 'human-factors', 'verification', 'functions', 'model-diff',
         'statistics', 'review-dashboard', 'import', 'soup', 'rules', 'logical', 'software', 'hardware', 'sbom', 'bom',
     ]);
 

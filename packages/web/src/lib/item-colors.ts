@@ -29,7 +29,7 @@ const GROUPS = {
     ] },
     hardware: { colors: ['#AA3FE0', '#B952F0', '#9630CD', '#BF46D2'], items: [['hardware', 'layer:layerRealization'], ['bom']] },
     assurance: { colors: ['#E54D1F', '#DC3335', '#DF6712', '#D47B0C'], items: [
-        ['layer:disciplineRequirements', 'requirements'], ['risk-analysis', 'risk'], ['layer:disciplineHumanFactors'],
+        ['layer:disciplineRequirements', 'requirements'], ['risk-analysis', 'risk', 'layer:disciplineSafetyRisk'], ['layer:disciplineHumanFactors', 'human-factors'],
         ['layer:disciplineVerification', 'verification'],
     ] },
     information: { colors: ['#689600', '#7EA008', '#548504', '#559E22'], items: [

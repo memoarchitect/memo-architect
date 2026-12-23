@@ -164,6 +164,10 @@ export type ActiveView =
     | { type: 'capabilities-features' }   // legacy alias for capabilities
     | { type: 'context'; system?: string } // dedicated System Context viewpoint page
     | { type: 'requirements' }            // dedicated Requirements viewer (tree, tiles, table, filters)
+    | { type: 'risk' }                    // dedicated Safety & Risk (ISO 14971) page
+    | { type: 'human-factors' }           // dedicated Human Factors (IEC 62366-1) page
+    | { type: 'verification' }            // dedicated Verification & Validation page
+    | { type: 'functions' }               // dedicated System Functions page
     | { type: 'suspect-links' }       // links to imported records that moved or left their source (A9)
     | { type: 'tabular'; viewpointId?: string; diagramId?: string }  // #14: element spreadsheet
     | { type: 'scenario-editor' }
