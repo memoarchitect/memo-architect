@@ -340,7 +340,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                 </select>
             </label>
             {precise[field] === NEW && <label>Name of the new {noun}{' '}
-                <input value={precise[named]} required placeholder={noun === 'port def' ? 'Servo drive port' : 'Servo drive link'}
+                <input value={precise[named]} required placeholder={`${nameOf(connection.sourceId)} ${noun === 'port def' ? 'port' : 'link'}`}
                     onChange={event => setPrecise({ ...precise, [named]: event.target.value })} />
             </label>}
         </>;
@@ -350,7 +350,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         return <form className="layer-read-precise-form" aria-label={`Make ${nameOf(connection.sourceId)} → ${nameOf(connection.targetId)} precise`}
             onSubmit={event => { event.preventDefault(); void writePrecise(connection); }}>
             <label>Interface name{' '}
-                <input value={precise.label} required placeholder="Wrist drive link" onChange={event => setPrecise({ ...precise, label: event.target.value })} />
+                <input value={precise.label} required placeholder={`${nameOf(connection.sourceId)} to ${nameOf(connection.targetId)}`} onChange={event => setPrecise({ ...precise, label: event.target.value })} />
             </label>
             {options.length > 1 && <label>Kind{' '}
                 <select value={option.definition.name} onChange={event => setPrecise({ ...precise, kind: event.target.value, portDef: '', interfaceDef: '' })}>
