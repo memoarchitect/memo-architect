@@ -125,7 +125,6 @@ export function RequirementsPage() {
 
     const [selectedSystem, setSelectedSystem] = useState<string>('');
     const [bucketFilter, setBucketFilter] = useState<ReqBucket>('all');
-    const [kindFilter, setKindFilter] = useState<string>('all');
     const [gapFilter, setGapFilter] = useState<GapFilter>('all');
     const [search, setSearch] = useState('');
     const [layout, setLayout] = useState<ReqLayout>('explorer');
@@ -216,19 +215,9 @@ export function RequirementsPage() {
         return counts;
     }, [allReqs, bucketById]);
 
-    const kindCounts = useMemo(() => {
-        const counts = new Map<string, number>();
-        for (const r of allReqs) {
-            if (bucketFilter !== 'all' && bucketById.get(r.id) !== bucketFilter) continue;
-            counts.set(r.kind, (counts.get(r.kind) ?? 0) + 1);
-        }
-        return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    }, [allReqs, bucketFilter, bucketById]);
-
     const term = search.trim().toLowerCase();
     const shown = useMemo(() => allReqs.filter(el => {
         if (bucketFilter !== 'all' && bucketById.get(el.id) !== bucketFilter) return false;
-        if (kindFilter !== 'all' && el.kind !== kindFilter) return false;
         if (gapFilter === 'unverified' && (verifiedBy.get(el.id)?.length ?? 0) > 0) return false;
         if (gapFilter === 'unsatisfied' && (satisfiedBy.get(el.id)?.length ?? 0) > 0) return false;
         if (!term) return true;
@@ -303,7 +292,7 @@ export function RequirementsPage() {
                                 wrap
                                 options={bucketOptions}
                                 value={bucketFilter}
-                                onChange={next => { setBucketFilter(next); setKindFilter('all'); }}
+                                onChange={next => { setBucketFilter(next); }}
                             />
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                                 <ViewSwitch
@@ -339,11 +328,6 @@ export function RequirementsPage() {
                             <button type="button" className="op-pill" aria-pressed={gapFilter === 'unsatisfied'} onClick={() => setGapFilter(gapFilter === 'unsatisfied' ? 'all' : 'unsatisfied')}>
                                 Not allocated <small>{unsatisfiedCount}</small>
                             </button>
-                            {kindCounts.length > 1 && kindCounts.map(([kind, count]) => (
-                                <button key={kind} type="button" className="op-pill" aria-pressed={kindFilter === kind} onClick={() => setKindFilter(kindFilter === kind ? 'all' : kind)}>
-                                    {ontologyLabel(model.registries, kind)} <small>{count}</small>
-                                </button>
-                            ))}
                         </div>
                     </div>
                 }
