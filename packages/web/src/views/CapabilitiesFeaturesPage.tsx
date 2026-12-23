@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { indexKinds, kindConformsTo, relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
+import { requestRelationshipCreate, requestRelationshipDelete } from '../store/ws-client';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
 import { GLYPHS, ListRow } from '../components/ui/Cards';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
@@ -80,6 +81,8 @@ function buildTree(model: MemoModelDTO, items: readonly MemoElement[], relType: 
 
 export function CapabilitiesFeaturesPage() {
     const model = useModelStore(s => s.model);
+    const connected = useModelStore(s => s.connected);
+    const pinned = useModelStore(s => s.pinned);
     const setActiveMode = useModelStore(s => s.setActiveMode);
     const setActiveView = useModelStore(s => s.setActiveView);
     const navigate = useNavigate();
@@ -87,9 +90,20 @@ export function CapabilitiesFeaturesPage() {
     const [scope, setScope] = useState<Scope>('all');
     const [layout, setLayout] = useState<Layout>('diagram');
     const [query, setQuery] = useState('');
+    const [busyId, setBusyId] = useState<string | null>(null);
+    const [linkError, setLinkError] = useState<string | null>(null);
+    const writable = connected && !pinned;
 
-    const { capabilities, features } = useMemo(() => {
-        if (!model) return { capabilities: [] as MemoElement[], features: [] as MemoElement[] };
+    const { capabilities, features, systems, capRealizers, featRealizers } = useMemo(() => {
+        if (!model) {
+            return {
+                capabilities: [] as MemoElement[],
+                features: [] as MemoElement[],
+                systems: [] as { id: string; name: string }[],
+                capRealizers: new Map<string, { relId: string; sourceId: string; sourceName: string }[]>(),
+                featRealizers: new Map<string, { relId: string; sourceId: string; sourceName: string }[]>(),
+            };
+        }
         const registry = indexKinds(model.registries?.kinds ?? []);
         const all = Object.values(model.elements).filter(el => !el.isDefinition);
         const q = query.trim().toLowerCase();
@@ -100,11 +114,108 @@ export function CapabilitiesFeaturesPage() {
         const feats = all
             .filter(el => kindConformsTo(el.kind, 'ProductFeature', registry) && matches(el))
             .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-        return { capabilities: caps, features: feats };
+        const sysList = (model.workspaceMembership?.workspaces ?? [])
+            .filter(w => w.scope !== 'virtual' && Boolean(model.elements[w.root]))
+            .map(w => ({ id: w.root, name: w.name }))
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+        const collectRealizers = (relType: string) => {
+            const byTarget = new Map<string, { relId: string; sourceId: string; sourceName: string }[]>();
+            for (const rel of relationshipsOfType(model, relType)) {
+                const src = model.elements[rel.sourceId];
+                if (!src) continue;
+                const list = byTarget.get(rel.targetId) ?? [];
+                list.push({ relId: rel.id, sourceId: rel.sourceId, sourceName: src.name });
+                byTarget.set(rel.targetId, list);
+            }
+            return byTarget;
+        };
+
+        return {
+            capabilities: caps,
+            features: feats,
+            systems: sysList,
+            capRealizers: collectRealizers('realizesCapability'),
+            featRealizers: collectRealizers('realizesFeature'),
+        };
     }, [model, query]);
 
-    const capTree = useMemo(() => (model ? buildTree(model, capabilities, 'requiresCapability') : []), [model, capabilities]);
+    const capTree = useMemo(() => (model ? buildTree(model, capabilities, 'realizesCapability') : []), [model, capabilities]);
     const featTree = useMemo(() => (model ? buildTree(model, features, 'realizesFeature') : []), [model, features]);
+
+    const linkSystem = async (targetId: string, systemId: string, relType: 'realizesCapability' | 'realizesFeature') => {
+        if (!systemId || !writable) return;
+        setBusyId(targetId);
+        setLinkError(null);
+        try {
+            const res = await requestRelationshipCreate({ type: relType, sourceId: systemId, targetId, direction: 'outgoing' });
+            if (!res.success) setLinkError(res.error ?? 'Could not link system.');
+        } catch (err) {
+            setLinkError(err instanceof Error ? err.message : String(err));
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const unlinkSystem = async (targetId: string, relId: string) => {
+        if (!writable) return;
+        setBusyId(targetId);
+        setLinkError(null);
+        try {
+            const res = await requestRelationshipDelete({ relationshipId: relId });
+            if (!res.success) setLinkError(res.error ?? 'Could not remove link.');
+        } catch (err) {
+            setLinkError(err instanceof Error ? err.message : String(err));
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const renderSystemLinks = (targetId: string, relType: 'realizesCapability' | 'realizesFeature', links: { relId: string; sourceId: string; sourceName: string }[]) => {
+        const linkedIds = new Set(links.map(l => l.sourceId));
+        const available = systems.filter(s => !linkedIds.has(s.id));
+        return (
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                {links.map(l => (
+                    <span
+                        key={l.relId}
+                        style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 4,
+                            padding: '2px 8px', borderRadius: 999,
+                            background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}`,
+                            fontSize: FONT.xs, color: COLOR.primary,
+                        }}
+                    >
+                        {l.sourceName}
+                        {writable && (
+                            <button
+                                type="button"
+                                disabled={busyId === targetId}
+                                aria-label={`Unlink ${l.sourceName}`}
+                                onClick={() => void unlinkSystem(targetId, l.relId)}
+                                style={{ border: 0, background: 'none', cursor: 'pointer', color: COLOR.muted, padding: 0, fontSize: 12 }}
+                            >×</button>
+                        )}
+                    </span>
+                ))}
+                {writable && available.length > 0 && (
+                    <select
+                        aria-label={`Link system to ${model?.elements[targetId]?.name ?? targetId}`}
+                        disabled={busyId === targetId}
+                        value=""
+                        onChange={e => { if (e.target.value) void linkSystem(targetId, e.target.value, relType); }}
+                        style={{
+                            padding: '2px 6px', borderRadius: 6, border: `1px solid ${COLOR.border}`,
+                            background: COLOR.surface, color: COLOR.secondary, fontSize: FONT.xs,
+                        }}
+                    >
+                        <option value="">+ Link system…</option>
+                        {available.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                )}
+            </div>
+        );
+    };
 
     const openCapability = (id: string) => {
         setActiveMode('diagram');
@@ -176,6 +287,8 @@ export function CapabilitiesFeaturesPage() {
                 </div>
             </div>
 
+            {linkError && <p role="alert" style={{ fontSize: FONT.xs, color: '#B42318', margin: '0 0 12px' }}>{linkError}</p>}
+
             {!model ? (
                 <div style={{ fontSize: FONT.sm, color: COLOR.muted }}>Loading the model…</div>
             ) : capabilities.length === 0 && features.length === 0 ? (
@@ -194,13 +307,15 @@ export function CapabilitiesFeaturesPage() {
                             ) : (
                                 <div className="pf-grid">
                                     {capabilities.map(cap => (
-                                        <ListRow
-                                            key={cap.id}
-                                            icon={GLYPHS.capability}
-                                            title={cap.name}
-                                            caption={summarize(cap) ?? ontologyLabel(model.registries, cap.kind)}
-                                            onOpen={() => openCapability(cap.id)}
-                                        />
+                                        <div key={cap.id}>
+                                            <ListRow
+                                                icon={GLYPHS.capability}
+                                                title={cap.name}
+                                                caption={summarize(cap) ?? ontologyLabel(model.registries, cap.kind)}
+                                                onOpen={() => openCapability(cap.id)}
+                                            />
+                                            {renderSystemLinks(cap.id, 'realizesCapability', capRealizers.get(cap.id) ?? [])}
+                                        </div>
                                     ))}
                                 </div>
                             )}
@@ -216,13 +331,15 @@ export function CapabilitiesFeaturesPage() {
                             ) : (
                                 <div className="pf-grid">
                                     {features.map(feat => (
-                                        <ListRow
-                                            key={feat.id}
-                                            icon={GLYPHS.capability}
-                                            title={feat.name}
-                                            caption={summarize(feat) ?? ontologyLabel(model.registries, feat.kind)}
-                                            onOpen={() => openFeature(feat.id)}
-                                        />
+                                        <div key={feat.id}>
+                                            <ListRow
+                                                icon={GLYPHS.capability}
+                                                title={feat.name}
+                                                caption={summarize(feat) ?? ontologyLabel(model.registries, feat.kind)}
+                                                onOpen={() => openFeature(feat.id)}
+                                            />
+                                            {renderSystemLinks(feat.id, 'realizesFeature', featRealizers.get(feat.id) ?? [])}
+                                        </div>
                                     ))}
                                 </div>
                             )}
