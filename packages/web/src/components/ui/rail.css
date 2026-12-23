@@ -92,5 +92,8 @@
 .ui-rail--all .ui-rail-track > * { min-width: 0; }
 
 /* A set number to a row: the cards share the width, the last one cut off at the edge. */
-.ui-rail--per .ui-rail-track > :not(.pt-tile--form) { flex: 0 0 calc((100% - 12px * (var(--rail-per) - 1)) / var(--rail-per)); min-width: 0; box-sizing: border-box; }
+.ui-rail--per .ui-rail-track > :not(.pt-tile--form) { flex: 0 0 min(100%, max(var(--rail-card-min, 0px), calc((100% - 12px * (var(--rail-per) - 1)) / var(--rail-per)))); min-width: 0; box-sizing: border-box; }
+/* A cover has a large title. In a narrow page, such as one beside an open side menu, it keeps the width it has in a grid
+   (.ui-tile-grid) and the row holds fewer, so the title neither breaks inside a word nor reaches the icon. */
+.ui-rail--per .ui-rail-track > .library-card { --rail-card-min: 240px; }
 .ui-rail--per.ui-rail--all .ui-rail-track { grid-template-columns: repeat(auto-fill, minmax(var(--rail-min), 1fr)); }
