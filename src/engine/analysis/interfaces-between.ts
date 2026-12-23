@@ -66,6 +66,48 @@ export interface InterfacesBetweenOptions {
     includeNested?: boolean;
 }
 
+/** An end of a `bind`: the element it is written on, and the port it reaches there. */
+export interface BoundEnd { elementId: string; port: string }
+
+/** How a model's link ends reach ports, and which ports each port is bound to: a boundary port and the inner port behind it. */
+export function portBindings(model: MemoModelDTO): { portOf: (elementId: string, end: string | undefined) => string | undefined; bound: Map<string, BoundEnd[]> } {
+    /** Definitions by short name, built on first use; a name two packages define resolves to neither. */
+    let definitionIndex: Map<string, MemoElement | undefined> | undefined;
+    const definitions = () => {
+        if (definitionIndex) return definitionIndex;
+        definitionIndex = new Map();
+        for (const e of Object.values(model.elements)) {
+            if (!e.isDefinition) continue;
+            const name = e.shortName ?? e.name;
+            definitionIndex.set(name, definitionIndex.has(name) ? undefined : e);
+        }
+        return definitionIndex;
+    };
+    /** The element a link end reaches: `q` on a part is the port of that name on the part or on its definition. */
+    const portOf = (elementId: string, end: string | undefined): string | undefined => {
+        let current = elementId;
+        for (const segment of (end ?? '').split('.').filter(Boolean)) {
+            const owned = `${current}::${segment}`;
+            if (model.elements[owned]) { current = owned; continue; }
+            const element = model.elements[current];
+            const definition = element && !element.isDefinition ? definitions().get(element.kind) : undefined;
+            const inherited = definition ? `${definition.id}::${segment}` : undefined;
+            if (!inherited || !model.elements[inherited]) return undefined;
+            current = inherited;
+        }
+        return current === elementId ? undefined : current;
+    };
+    const bound = new Map<string, BoundEnd[]>();
+    for (const { type, sourceId, sourceEnd, targetId, targetEnd } of model.relationships) {
+        if (type !== 'bind') continue;
+        const source = { elementId: sourceId, port: portOf(sourceId, sourceEnd) ?? sourceId };
+        const target = { elementId: targetId, port: portOf(targetId, targetEnd) ?? targetId };
+        bound.set(source.port, [...(bound.get(source.port) ?? []), target]);
+        bound.set(target.port, [...(bound.get(target.port) ?? []), source]);
+    }
+    return { portOf, bound };
+}
+
 /** The owner chain of an element id, nearest first, ending at the element itself. */
 function ancestry(model: MemoModelDTO, id: string): string[] {
     const chain: string[] = [];
@@ -130,41 +172,7 @@ function findInterfaces(model: MemoModelDTO, asked: readonly string[], options: 
         const chain = includeNested ? ancestry(model, endId) : [endId, model.elements[endId]?.owner ?? ''];
         return chain.find(id => asked.includes(id));
     };
-    /** Definitions by short name, built on first use; a name two packages define resolves to neither. */
-    let definitionIndex: Map<string, MemoElement | undefined> | undefined;
-    const definitions = () => {
-        if (definitionIndex) return definitionIndex;
-        definitionIndex = new Map();
-        for (const e of Object.values(model.elements)) {
-            if (!e.isDefinition) continue;
-            const name = e.shortName ?? e.name;
-            definitionIndex.set(name, definitionIndex.has(name) ? undefined : e);
-        }
-        return definitionIndex;
-    };
-    /** The element a link end reaches: `q` on a part is the port of that name on the part or on its definition. */
-    const portOf = (elementId: string, end: string | undefined): string | undefined => {
-        let current = elementId;
-        for (const segment of (end ?? '').split('.').filter(Boolean)) {
-            const owned = `${current}::${segment}`;
-            if (model.elements[owned]) { current = owned; continue; }
-            const element = model.elements[current];
-            const definition = element && !element.isDefinition ? definitions().get(element.kind) : undefined;
-            const inherited = definition ? `${definition.id}::${segment}` : undefined;
-            if (!inherited || !model.elements[inherited]) return undefined;
-            current = inherited;
-        }
-        return current === elementId ? undefined : current;
-    };
-    interface BoundEnd { elementId: string; port: string }
-    const bound = new Map<string, BoundEnd[]>();
-    for (const { type, sourceId, sourceEnd, targetId, targetEnd } of model.relationships) {
-        if (type !== 'bind') continue;
-        const source = { elementId: sourceId, port: portOf(sourceId, sourceEnd) ?? sourceId };
-        const target = { elementId: targetId, port: portOf(targetId, targetEnd) ?? targetId };
-        bound.set(source.port, [...(bound.get(source.port) ?? []), target]);
-        bound.set(target.port, [...(bound.get(target.port) ?? []), source]);
-    }
+    const { portOf, bound } = portBindings(model);
     /** An end as asked about: on the element it names, or on the first end bound to it that belongs to either element. */
     const resolve = (elementId: string, end: string | undefined): InterfaceEnd | undefined => {
         const written = portOf(elementId, end) ?? elementId;

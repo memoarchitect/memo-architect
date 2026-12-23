@@ -22,7 +22,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools';
-import { interfacesBetween, interfacesOf, type InterfaceBetween, type InterfaceEnd } from './interfaces-between.js';
+import { interfacesBetween, interfacesOf, portBindings, type InterfaceBetween, type InterfaceEnd } from './interfaces-between.js';
 import { interfaceParts, portIsOfType, portTypeList, portTypesByKind, type InterfaceParts } from './interface-parts.js';
 import { BOOKKEEPING_ATTRIBUTES, dataElements, kindChain, kindLabel, plainValue, readPort, type CarriedItem, type PortReading } from './port-reading.js';
 
@@ -356,6 +356,12 @@ export function interfacesDocument(model: MemoModelDTO, query: InterfacesQuery, 
         entry.links.push(f);
         ports.set(end.portId, entry);
     }
+    // A boundary port with no link of its own can hand over to a port inside the part, by `bind`.
+    let bindings: ReturnType<typeof portBindings>['bound'] | undefined;
+    const boundTo = (p: BoundaryPort) => (p.links.length ? [] : ((bindings ??= portBindings(model).bound).get(p.id) ?? []))
+        .filter(end => model.elements[end.port])
+        .map(end => ({ port: end.port, owner: model.elements[end.port].owner ?? end.elementId }));
+    const boundText = (p: BoundaryPort, say: (id: string) => string) => boundTo(p).map(end => `${say(end.port)} of ${say(end.owner)}`);
     const readings = new Map<string, PortReading>();
     const reading = (p: BoundaryPort) => { let r = readings.get(p.id); if (!r) readings.set(p.id, r = readPort(model, p.id)); return r; };
     // A port's type as the ontology names it ("ROS publisher"), read once per port kind: grouping and counting go over
@@ -431,7 +437,7 @@ export function interfacesDocument(model: MemoModelDTO, query: InterfacesQuery, 
     for (const p of shown) {
         const r = reading(p);
         if (!docOf(model, model.elements[p.id])) open.push(`Port ${named(p.id)}: a description of what it is for.`);
-        if (p.links.length === 0) open.push(`Port ${named(p.id)}: it is not connected to anything.`);
+        if (p.links.length === 0 && boundTo(p).length === 0) open.push(`Port ${named(p.id)}: it is not connected to anything.`);
         // What the port leaves empty but the item it carries states (a topic's transport) is not missing.
         const said = new Set(r.carries.flatMap(c => (c.item?.details ?? []).map(d => d.slice(0, d.indexOf(': ')))));
         const unstated = r.unstated.filter(k => !said.has(k));
@@ -494,7 +500,7 @@ export function interfacesDocument(model: MemoModelDTO, query: InterfacesQuery, 
                 { heading: 'Direction', value: p => (sayDirection ? directionOf(p) : ''), optional: true },
                 { heading: 'Carries', value: p => reading(p).carries.map(c => carried(p, c)).join(', '), optional: true },
                 // A part across the boundary of what holds this one is marked: that interface crosses it.
-                { heading: 'Connects to', value: p => (p.links.length ? entitiesOf(p).map(e => `${cell(name(e))}${home && !isInside(e) ? ' (outside)' : ''}`).join(', ') : 'Not connected') },
+                { heading: 'Connects to', value: p => (p.links.length ? entitiesOf(p).map(e => `${cell(name(e))}${home && !isInside(e) ? ' (outside)' : ''}`).join(', ') : boundText(p, id => cell(name(id))).map(text => `Bound to ${text}`).join(', ') || 'Not connected') },
             ]), ...more];
         },
         'port-details': () => {
@@ -534,7 +540,7 @@ export function interfacesDocument(model: MemoModelDTO, query: InterfacesQuery, 
                     said.push(`It ${verb || 'carries'} ${carriedBold(p, c)}${to.length ? ` ${prep(c.direction ?? r.direction)} ${andList(to)}` : ''}.`);
                 }
                 if (r.carries.length === 0 && to.length) said.push(`It connects to ${andList(to)}.`);
-                if (to.length === 0) said.push('It is not connected.');
+                if (to.length === 0) said.push(boundTo(p).length ? `It is bound to ${andList(boundText(p, named))}.` : 'It is not connected.');
                 if (grouped && port?.portSpec?.isConjugated) said.push('It is conjugated.');
                 out.push('', said.join(' '));
                 if (r.stated.length) out.push('', `${inlineFacts(r.stated)}.`);
