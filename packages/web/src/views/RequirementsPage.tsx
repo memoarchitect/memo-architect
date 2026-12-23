@@ -93,11 +93,14 @@ export function RequirementsPage() {
     const realSystems = useMemo(() => {
         const ws = model?.workspaceMembership?.workspaces ?? [];
         return ws
-            .filter(w => w.scope !== 'virtual' && Boolean(model?.elements[w.root]))
-            .sort((x, y) => Number(y.scope === 'sos') - Number(x.scope === 'sos') || x.name.localeCompare(y.name, undefined, { numeric: true }));
+            .filter(w => w.scope === 'system' && Boolean(model?.elements[w.root]))
+            .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
     }, [model]);
 
-    const activeSystem = realSystems.find(w => w.root === selectedSystem);
+    const activeSystemId = selectedSystem && realSystems.some(w => w.root === selectedSystem)
+        ? selectedSystem
+        : (realSystems[0]?.root ?? '');
+    const activeSystem = realSystems.find(w => w.root === activeSystemId);
 
     const { allReqs, bucketById, verifiedBy, satisfiedBy, derivedFrom, derivedChildren } = useMemo(() => {
         if (!model) {
@@ -112,7 +115,7 @@ export function RequirementsPage() {
         }
         const registry = indexKinds(model.registries?.kinds ?? []);
         const membership = model.workspaceMembership?.membership ?? {};
-        const scopeRoots = selectedSystem ? collectScopeRoots(model, selectedSystem) : null;
+        const scopeRoots = activeSystemId ? collectScopeRoots(model, activeSystemId) : null;
 
         const reqs = Object.values(model.elements)
             .filter(el => {
@@ -166,7 +169,7 @@ export function RequirementsPage() {
         }
 
         return { allReqs: reqs, bucketById: buckets, verifiedBy: ver, satisfiedBy: sat, derivedFrom: par, derivedChildren: kids };
-    }, [model, selectedSystem]);
+    }, [model, activeSystemId]);
 
     const bucketCounts = useMemo(() => {
         const counts: Record<Exclude<ReqBucket, 'all'>, number> = { 'user-needs': 0, system: 0, software: 0, hardware: 0, ifu: 0, other: 0 };
@@ -282,11 +285,9 @@ export function RequirementsPage() {
                             <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Filters</span>
                             {realSystems.length > 0 && (
                                 <SystemSelect
-                                    tree
                                     label="System"
-                                    leading={[{ value: '', label: 'Whole model' }]}
-                                    choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
-                                    value={selectedSystem}
+                                    choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: 0 }))}
+                                    value={activeSystemId}
                                     onChange={setSelectedSystem}
                                 />
                             )}
