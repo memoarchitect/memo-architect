@@ -133,12 +133,7 @@ interface ReqFolderNode {
     totalCount: number;
 }
 
-function folderSegmentsOf(el: MemoElement): string[] {
-    const raw = String(el.attributes?.sourceFolder ?? '').trim();
-    if (raw) {
-        const parts = raw.split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean);
-        if (parts.length > 0) return parts;
-    }
+function packageSegmentsOf(el: MemoElement): string[] {
     const pkgParts = el.id.split('::').slice(0, -1).filter(Boolean);
     return pkgParts.length > 0 ? pkgParts : ['Unfiled'];
 }
@@ -147,7 +142,7 @@ function buildFolderTree(items: readonly MemoElement[]): ReqFolderNode[] {
     interface MutableNode { path: string; name: string; children: Map<string, MutableNode>; items: MemoElement[] }
     const roots = new Map<string, MutableNode>();
     for (const el of items) {
-        const segs = folderSegmentsOf(el);
+        const segs = packageSegmentsOf(el);
         let level = roots;
         let current: MutableNode | undefined;
         let acc = '';
@@ -384,14 +379,14 @@ export function RequirementsPage() {
                                     type="button"
                                     className="op-pill"
                                     aria-pressed={groupByFolder}
-                                    title="Nest requirements by folder / package"
+                                    title="Nest requirements by SysML package"
                                     onClick={() => setGroupByFolder(v => !v)}
                                     style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
                                 >
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                         <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
                                     </svg>
-                                    <span>Folders</span>
+                                    <span>Packages</span>
                                 </button>
                                 {writable && (
                                     <>
