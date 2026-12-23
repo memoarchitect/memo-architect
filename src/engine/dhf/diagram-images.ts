@@ -9,7 +9,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import type { DhfDocument } from './document-ir.js';
-import { diagramNoteRefs, replaceDiagramNotes } from './diagram-embed.js';
+import { diagramNoteRefs, replaceDiagramNotes, resolveDiagramRef } from './diagram-embed.js';
 import type { MemoModelDTO, CompletenessReport, ValidationResult } from '@memoarchitect/tools';
 
 /**
@@ -65,7 +65,9 @@ export class DiagramPictures {
             const image = this.drawn.get(ref);
             const file = form === 'png' ? image?.png : image?.file;
             if (!file) return undefined;
-            return `![${ref}](${relative(documentDir, file).split('\\').join('/')})`;
+            // The picture is captioned with the view's name; square brackets would end the caption.
+            const caption = (resolveDiagramRef(this.source.model, ref)?.name ?? ref).replace(/[[\]]/g, '');
+            return `![${caption}](${relative(documentDir, file).split('\\').join('/')})`;
         });
     }
 

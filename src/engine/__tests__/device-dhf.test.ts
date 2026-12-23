@@ -159,7 +159,7 @@ required_for: ["MDR"]
             },
         });
         const doc = read(result, 'relOutputEu', 'documents/pictured.md');
-        expect(doc).toContain('![someView](../diagrams/someView.svg)');
+        expect(doc).toContain('![Some view](../diagrams/someView.svg)');
         expect(seen).toHaveLength(1);
         // The pinned worktree, not the working project; the model excludes the variant the release does not build.
         expect(seen[0].root).not.toBe(repo.root);

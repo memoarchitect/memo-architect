@@ -36,6 +36,12 @@ describe('a diagram reference in a generated document', () => {
         expect(pictures.warnings).toEqual(['servicingFlow has no stored layout']);
     });
 
+    it('captions a picture with the view\'s name', async () => {
+        const named = { ...source, model: { elements: {}, diagrams: [{ id: 'driveOverview', name: 'Drive [main] overview' }] } } as unknown as DiagramSource;
+        const pictures = new DiagramPictures(async (refs, outDir) => ({ images: Object.fromEntries(refs.map(ref => [ref, { file: `${outDir}/${ref}.svg` }])), warnings: [] }), '/out/diagrams', named);
+        expect(await pictures.embed(diagramNote('driveOverview'), '/out/system')).toContain('![Drive main overview](../diagrams/driveOverview.svg)');
+    });
+
     it('keeps every note, and says why, when the renderer fails', async () => {
         const pictures = new DiagramPictures(async () => { throw new Error('no browser'); }, '/out/diagrams', source);
         const out = await pictures.embed(doc, '/out/system');

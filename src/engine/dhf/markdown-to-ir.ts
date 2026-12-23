@@ -98,7 +98,7 @@ function parseBlocks(lines: string[]): DhfBlock[] {
                 quote.push(lines[i].trim().replace(/^>\s?/, ''));
                 i++;
             }
-            blocks.push({ type: 'paragraph', content: [{ type: 'text', value: quote.join(' '), italic: true }] });
+            blocks.push({ type: 'paragraph', content: parseInlines(quote.join(' ')).map(run => ({ ...run, italic: true })) });
             continue;
         }
 
