@@ -11,6 +11,7 @@ import { LEVEL_NAMES, viewToPath } from '../view-routes';
 import { COLOR } from '../styles/tokens';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
 import { launcherIsAvailable, openLauncher } from '../lib/launcher-client';
+import { SidebarIcon } from './sidebar-icons';
 import { Glyph, GLYPHS } from './ui/Cards';
 import { layerOfAddress, type GuideLayer } from '../lib/pathways';
 import { words } from '../lib/guide-view';
@@ -27,15 +28,22 @@ interface AppTile {
     onLaunch: () => void;
     /** The ontology kind the tool works on: the method layer that holds the kind is the layer the tool is listed in. */
     kind?: string;
-    /** The tool is the page of its layer, so the layer's own row opens it. */
+    /** The tool is the page of its layer, so the layer's own tile opens it. */
     layerPage?: boolean;
 }
 
-/** One layer of the method: its page, where it has one, and the other tools that work in it. */
-interface LayerRow { id: string; label: string; page?: AppTile; apps: AppTile[] }
+interface ToolGroup { title: string; apps: AppTile[] }
 
-/** `rows` lists the group by layer; `apps` always holds every entry of the group. */
-interface ToolGroup { title: string; apps: AppTile[]; rows?: LayerRow[] }
+/** The icon of a method layer, by its name in the method; a layer a project adds has the general one. */
+const LAYER_ICONS: Record<string, string> = {
+    layerContext: 'ontology',
+    layerLogical: 'diagram',
+    layerImplementation: 'extension',
+    layerRealization: 'dashboards',
+    disciplineRequirements: 'working-sets',
+    disciplineHumanFactors: 'person',
+    disciplineVerification: 'review-dashboard',
+};
 
 export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'cybersecurity') {
     const { pathname, search } = useLocation();
@@ -528,27 +536,29 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     const allTiles: AppTile[] = [...readers, functionsTile, ...explorationApps, ...architectureApps, ...assuranceApps, ...workspaceApps];
     const byId = (ids: string[]) => ids.map(id => allTiles.find(a => a.id === id)).filter((a): a is AppTile => !!a);
 
-    // The pages that read behaviour, side by side; the layers they are in get no row of their own below.
+    // The pages that read behaviour, side by side; the layers they are in are not listed again below.
     const behavioral = byId(['clinical-explorer', 'operational-explorer', 'functional-explorer', 'functions']);
     // The other layers, their names and their order are the method's, and so is what each holds: a tool is in the
     // layer that holds its kind.
     const layered = byId(['explore-home', 'interfaces', 'soup', 'ui-screens', 'risk-analysis', 'cybersecurity']);
     const holds = (layer: GuideLayer, tool: AppTile) => !!tool.kind && !!layer.elementKinds?.includes(tool.kind);
-    const layerRow = (layer: GuideLayer): LayerRow => {
+    /** A layer's own page, then the tools that work in it. */
+    const layerTiles = (layer: GuideLayer): AppTile[] => {
         const tools = layered.filter(tool => holds(layer, tool));
         const own = tools.find(tool => tool.layerPage);
         const view: ActiveView = { type: 'pathway', layer: layer.name };
         const page = own ? { ...own, label: layer.label } : guided ? {
-            id: `layer:${layer.name}`, label: layer.label, path: viewToPath(view)!, color: COLOR.secondary, icon: <Glyph path={GLYPHS.viewpoint} />,
+            id: `layer:${layer.name}`, label: layer.label, path: viewToPath(view)!, color: COLOR.secondary,
+            icon: <SidebarIcon name={LAYER_ICONS[layer.name] ?? 'domain-architecture'} className="tal-layer-icon" />,
             onLaunch: () => openView(view, 'diagram', viewToPath(view)!),
         } : undefined;
-        return { id: layer.id, label: layer.label, page, apps: tools.filter(tool => tool !== own) };
+        return [...(page ? [page] : []), ...tools.filter(tool => tool !== own)];
     };
     const otherLayers = (layers ?? []).filter(layer => !behavioral.some(tool => holds(layer, tool)));
-    const layerGroups: ToolGroup[] = [...new Set(otherLayers.map(layer => layer.axis ?? ''))].map(axis => {
-        const rows = otherLayers.filter(layer => (layer.axis ?? '') === axis).map(layerRow).filter(row => row.page || row.apps.length > 0);
-        return { title: axis ? words(axis) : 'Layers', rows, apps: rows.flatMap(row => [...(row.page ? [row.page] : []), ...row.apps]) };
-    });
+    const layerGroups: ToolGroup[] = [...new Set(otherLayers.map(layer => layer.axis ?? ''))].map(axis => ({
+        title: axis ? words(axis) : 'Layers',
+        apps: otherLayers.filter(layer => (layer.axis ?? '') === axis).flatMap(layerTiles),
+    }));
     const placed = new Set(layerGroups.flatMap(group => group.apps.map(app => app.id)));
 
     const groups: ToolGroup[] = [
@@ -589,7 +599,7 @@ function toolPath(pathname: string) {
     }
 }
 
-/** The entry above or below: the nearest one in the next line of entries, since a line holds one, two or three. */
+/** The entry above or below: the nearest one in the next line of entries, since the last line of a section may be short. */
 function tileInNextRow(tiles: HTMLElement[], index: number, step: 1 | -1): number {
     const from = tiles[index].getBoundingClientRect();
     const middle = (box: DOMRect) => box.left + box.width / 2;
@@ -642,12 +652,12 @@ export function ToolsAppLauncher({ groups, layerTools, active }: ReturnType<type
         };
     }, [open]);
 
-    const entry = (app: AppTile, className: string) => (
+    const entry = (app: AppTile) => (
         <button
             key={app.id}
             type="button"
             role="menuitem"
-            className={className}
+            className="tal-tile"
             aria-current={active?.id === app.id ? 'page' : undefined}
             onClick={() => { setOpen(false); app.onLaunch(); }}
         >
@@ -714,12 +724,7 @@ export function ToolsAppLauncher({ groups, layerTools, active }: ReturnType<type
                                 <Fragment key={group.title}>
                                     <div className="tal-group">
                                         <div className="tal-group-label">{group.title}</div>
-                                        {group.rows ? group.rows.map(row => (
-                                            <div key={row.id} className="tal-layer">
-                                                {row.page ? entry(row.page, 'tal-layer-page') : <span className="tal-layer-name">{row.label}</span>}
-                                                {row.apps.length > 0 && <div className="tal-layer-apps">{row.apps.map(app => entry(app, 'tal-layer-app'))}</div>}
-                                            </div>
-                                        )) : <div className="tal-grid">{apps.map(app => entry(app, 'tal-tile'))}</div>}
+                                        <div className="tal-grid">{apps.map(entry)}</div>
                                     </div>
                                     {reading && group.title === 'Behavioral' && <div className="tal-group tal-note">Reading the method…</div>}
                                 </Fragment>

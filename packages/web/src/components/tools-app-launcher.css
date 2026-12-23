@@ -173,38 +173,7 @@
     font-weight: 700;
 }
 
-/* A layer is one line: its page on the left, the other tools that work in it on the right. */
-.tal-layer {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px;
-}
-.tal-group:has(.tal-layer) { gap: 2px; }
-.tal-group:has(.tal-layer) .tal-group-label { margin-bottom: 6px; }
-
-.tal-layer-page, .tal-layer-app {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    padding: 4px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: transparent;
-    cursor: pointer;
-    text-align: left;
-}
-.tal-layer-name { padding: 8px 4px; font-size: 11.5px; font-weight: 550; color: #1E293B; }
-.tal-layer-apps { display: flex; gap: 2px; }
-.tal-layer-app { gap: 6px; padding-right: 7px; }
-.tal-layer-page:hover, .tal-layer-app:hover { background: #F8FAFC; border-color: #E2E8F0; }
-.tal-layer .tal-tile-badge { width: 26px; height: 26px; border-radius: 7px; box-shadow: none; }
-.tal-layer .tal-tile-badge svg { width: 15px; height: 15px; }
-.tal-layer-app .tal-tile-badge { width: 20px; height: 20px; border-radius: 6px; }
-.tal-layer-app .tal-tile-badge svg { width: 12px; height: 12px; }
-.tal-layer [aria-current="page"] { background: var(--tal-selected); }
-.tal-layer [aria-current="page"] .tal-tile-label { color: var(--tal-brand); font-weight: 700; }
+.tal-layer-icon { width: 20px; height: 20px; }
 .tal-note { font-size: 11.5px; color: #64748B; }
 
 
