@@ -130,7 +130,7 @@ import { DecisionNode, ForkNode, StartEndNode } from './WorkflowNodes';
 import { Icon } from './DiagramToolbarControls';
 import { BddTableView } from './BddTableView';
 import { allBranchIds, branchIdsToLevel, buildFlowTableTree, treeDepth } from './templates/bdd-table';
-import { resolveLegend } from './templates/legend';
+import { listAvailableLegends, resolveLegend, resolveLegendById } from './templates/legend';
 import { landingsFromPoints, type Side as DiagramEdgeSide } from './templates/landing-rules';
 import { declaredSubject, definitionIndex, resolveDefinition } from './templates/composition-tree';
 import { toolbarOperationsFor } from './diagram-toolbar-capabilities';
@@ -2338,10 +2338,22 @@ function DiagramCanvasInner() {
         return drawn.length === 0 ? { selected } : null;
     }, [model, selectedDiagram, isGeneralTemplate, generalMode]);
 
-    /** The legend the open view names, if any — drawn as a key on the canvas. */
-    const activeLegend = useMemo(
+    /** Interactive legend override for the open view (`null` = view's declared legend, `'__none__'` = default colors). */
+    const [selectedLegendId, setSelectedLegendId] = useState<string | null>(null);
+    const [legendPanelOpen, setLegendPanelOpen] = useState(false);
+    useEffect(() => { setSelectedLegendId(null); }, [selectedDiagramId]);
+
+    const availableLegends = useMemo(() => listAvailableLegends(model), [model]);
+    const declaredLegend = useMemo(
         () => (model ? resolveLegend(viewElementOf(model, selectedDiagram), model) : undefined),
         [model, selectedDiagram]);
+
+    /** The active legend on the open view (user-chosen override or the view's declared legend). */
+    const activeLegend = useMemo(() => {
+        if (selectedLegendId === '__none__') return undefined;
+        if (selectedLegendId) return resolveLegendById(selectedLegendId, model) ?? declaredLegend;
+        return declaredLegend;
+    }, [selectedLegendId, model, declaredLegend]);
 
     const decompositionHint = decompositionLayout(selectedDiagram?.properties?.layoutHint) ?? (isOutline ? 'tree' : undefined);
 
@@ -5256,31 +5268,92 @@ function DiagramCanvasInner() {
                         elements, or usages typed by them.
                     </div>
                 )}
-                {activeLegend && !isLayouting && (
-                    <div style={{
-                        position: 'absolute', right: 12, bottom: 12, zIndex: 5,
-                        background: '#FFFFFF', border: '1px solid #E5E5E0', borderRadius: 8,
-                        padding: '8px 10px', boxShadow: '0 1px 3px rgba(0,0,0,.08)',
-                        maxWidth: 220, pointerEvents: 'none',
-                    }}>
-                        <div style={{ fontSize: 10, fontWeight: 700, color: '#374151', marginBottom: 5 }}>
-                            {activeLegend.name}
+                {!isLayouting && (activeLegend || legendPanelOpen || !embed) && (
+                    <div
+                        aria-label="Diagram legend"
+                        style={{
+                            position: 'absolute', right: 12, bottom: 12, zIndex: 15,
+                            background: 'rgba(255,255,255,0.96)', border: '1px solid #CBD5E1', borderRadius: 8,
+                            padding: activeLegend || legendPanelOpen ? '8px 10px' : '4px 8px',
+                            boxShadow: '0 2px 8px rgba(15,23,42,0.10)',
+                            maxWidth: 260, minWidth: activeLegend || legendPanelOpen ? 200 : undefined,
+                        }}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                            <span style={{ fontSize: 10, fontWeight: 700, color: '#334155', letterSpacing: '0.02em' }}>
+                                {activeLegend ? activeLegend.name : 'Legend'}
+                            </span>
+                            <button
+                                type="button"
+                                aria-label={legendPanelOpen ? 'Hide legend selector' : 'Choose active legend'}
+                                onClick={() => setLegendPanelOpen(open => !open)}
+                                style={{
+                                    border: '1px solid #E2E8F0', background: '#F8FAFC', color: '#475569',
+                                    borderRadius: 4, fontSize: 9, fontWeight: 600, padding: '1px 5px', cursor: 'pointer',
+                                }}
+                            >
+                                {legendPanelOpen ? 'Done' : activeLegend ? 'Switch' : 'Attach'}
+                            </button>
                         </div>
-                        {/* The key says what the colour is OF, not just what each
-                            colour is: a legend tied to nothing is a palette. */}
-                        <div style={{ fontSize: 9, color: '#9CA3AF', marginBottom: 6 }}>
-                            {activeLegend.attributeName ?? activeLegend.enumerationName}
-                        </div>
-                        {activeLegend.swatches.map(entry => (
-                            <div key={entry.value}
-                                style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-                                <span style={{
-                                    width: 10, height: 10, borderRadius: 3, flexShrink: 0,
-                                    background: entry.color, border: '1px solid rgba(0,0,0,.12)',
-                                }} />
-                                <span style={{ fontSize: 10, color: '#4B5563' }}>{entry.label}</span>
+                        {legendPanelOpen && (
+                            <div style={{ marginTop: 6 }}>
+                                <select
+                                    aria-label="Active diagram legend"
+                                    value={selectedLegendId ?? (declaredLegend?.id ?? '__none__')}
+                                    onChange={e => setSelectedLegendId(e.target.value)}
+                                    style={{
+                                        width: '100%', fontSize: 10, padding: '3px 6px', borderRadius: 4,
+                                        border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#0F172A',
+                                    }}
+                                >
+                                    <option value="__none__">Default (Layer colours)</option>
+                                    {availableLegends.filter(l => !l.isPreset).length > 0 && (
+                                        <optgroup label="Model Legends">
+                                            {availableLegends.filter(l => !l.isPreset).map(l => (
+                                                <option key={l.id} value={l.id}>{l.name}</option>
+                                            ))}
+                                        </optgroup>
+                                    )}
+                                    <optgroup label="Built-in Presets">
+                                        {availableLegends.filter(l => l.isPreset).map(l => (
+                                            <option key={l.id} value={l.id}>{l.name}</option>
+                                        ))}
+                                    </optgroup>
+                                </select>
                             </div>
-                        ))}
+                        )}
+                        {activeLegend && (
+                            <>
+                                {(activeLegend.attributeName || activeLegend.enumerationName || activeLegend.description) && (
+                                    <div style={{ fontSize: 9, color: '#64748B', marginTop: 4, marginBottom: 6 }}>
+                                        {activeLegend.description ?? activeLegend.attributeName ?? activeLegend.enumerationName}
+                                    </div>
+                                )}
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                    {activeLegend.swatches.map(entry => (
+                                        <div key={entry.value} style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+                                            {entry.lineStyle ? (
+                                                <span style={{
+                                                    width: 16, height: 0, marginTop: 6, flexShrink: 0,
+                                                    borderTop: `2px ${entry.lineStyle} ${entry.color}`,
+                                                }} />
+                                            ) : (
+                                                <span style={{
+                                                    width: 10, height: 10, marginTop: 2, borderRadius: 3, flexShrink: 0,
+                                                    background: entry.color, border: '1px solid rgba(0,0,0,.14)',
+                                                }} />
+                                            )}
+                                            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                                                <span style={{ fontSize: 10, fontWeight: 600, color: '#1E293B', lineHeight: 1.25 }}>{entry.label}</span>
+                                                {entry.description && (
+                                                    <span style={{ fontSize: 9, color: '#64748B', lineHeight: 1.25 }}>{entry.description}</span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </>
+                        )}
                     </div>
                 )}
                 {bddMixedKinds && !isLayouting && (

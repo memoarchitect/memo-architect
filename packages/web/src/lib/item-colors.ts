@@ -19,15 +19,15 @@ interface ItemGroupColors {
 }
 
 const GROUPS = {
-    behavioral: { colors: ['#008EDB', '#029CE6', '#047CC7', '#1B8CF5'], items: [
+    behavioral: { colors: ['#1565C0', '#1976D2', '#0D54A8', '#1E72CE'], items: [
         ['context', 'layer:layerContext'], ['clinical-explorer', 'clinical'], ['operational-explorer', 'operational', 'use-cases', 'scenario'],
         ['functional-explorer', 'functional'], ['functions'], ['capabilities', 'capabilities-features'], ['features'],
     ] },
-    structural: { colors: ['#366AF4', '#2B80FF', '#2F58DC', '#586CFF'], items: [['explore-home', 'explore'], ['logical', 'layer:layerLogical'], ['interfaces']] },
-    software: { colors: ['#744AF2', '#7C62FF', '#6338DC', '#904EF4'], items: [
+    structural: { colors: ['#00796B', '#00897B', '#00695C', '#048578'], items: [['explore-home', 'explore'], ['logical', 'layer:layerLogical'], ['interfaces']] },
+    software: { colors: ['#5E35B1', '#6A42C2', '#512DA8', '#7047C4'], items: [
         ['software', 'layer:layerImplementation'], ['ui-screens'], ['soup'], ['cybersecurity'], ['sbom'],
     ] },
-    hardware: { colors: ['#AA3FE0', '#B952F0', '#9630CD', '#BF46D2'], items: [['hardware', 'layer:layerRealization'], ['bom']] },
+    hardware: { colors: ['#1E4068', '#264F7D', '#173457', '#234A75'], items: [['hardware', 'layer:layerRealization'], ['bom']] },
     assurance: { colors: ['#E54D1F', '#DC3335', '#DF6712', '#D47B0C'], items: [
         ['layer:disciplineRequirements', 'requirements'], ['risk-analysis', 'risk', 'layer:disciplineSafetyRisk'], ['layer:disciplineHumanFactors', 'human-factors'],
         ['layer:disciplineVerification', 'verification'],
@@ -35,7 +35,7 @@ const GROUPS = {
     information: { colors: ['#689600', '#7EA008', '#548504', '#559E22'], items: [
         ['viewpoints', 'diagram'], ['view-explorer'], ['model-tree'], ['dhf'], ['tables'], ['dashboards'],
     ] },
-    tools: { colors: ['#069488', '#18A293', '#07827A', '#0E9AA0'], items: [
+    tools: { colors: ['#8E3B7A', '#9E4789', '#7D306A', '#994384'], items: [
         ['method', 'guide'], ['traceability'], ['releases'], ['review', 'review-dashboard'], ['dsm'], ['variability'], ['rules'],
         ['suspect', 'suspect-links'], ['ai'], ['analysis'], ['projects', 'change'], ['diff', 'model-diff'], ['statistics'], ['import'],
     ] },
