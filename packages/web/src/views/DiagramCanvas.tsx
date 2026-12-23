@@ -94,7 +94,7 @@ import {
     INTERCONNECTION_PORT_SIZE, PORT_LABEL_OFFSET, NESTED_PITCH, NESTED_PIN_INSET, NESTED_HOUSING_DEPTH,
     savedEdgeStillAttached, foldedAtDepth, isPortElement, type PortDisplay, type PortSide, type PortInfo, type PreviousPlacement,
 } from './templates/interconnection-view';
-import { allocationTargets, assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, parameterOfHandle, savedFlowDirection, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting } from './templates/actionflow-view';
+import { allocationTargets, assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, laneTrackRect, parameterOfHandle, savedFlowDirection, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting, type LaneFlowRoom } from './templates/actionflow-view';
 import { isStateElement } from './templates/statetransition-view';
 import { drawsUnsavedGeometry, spokeLabelPoint } from './templates/layout-rules';
 import { bendConnector, type Wall } from './templates/connector-bend';
@@ -2642,36 +2642,21 @@ function DiagramCanvasInner() {
         // on both axes instead, each lane stopped at its own first and last
         // step, so a lane with one action became a small box floating beside
         // the others rather than a track running the length of the diagram.
-        const allMembers = laneNodes.flatMap(membersOf);
-        const spanMin = allMembers.length > 0
-            ? { x: Math.min(...allMembers.map(left)), y: Math.min(...allMembers.map(top)) }
-            : undefined;
-        const spanMax = allMembers.length > 0
-            ? { x: Math.max(...allMembers.map(right)), y: Math.max(...allMembers.map(bottom)) }
-            : undefined;
+        const rectOf = (n: FlowNode) => ({ x: left(n), y: top(n), width: right(n) - left(n), height: bottom(n) - top(n) });
+        const allRects = laneNodes.flatMap(membersOf).map(rectOf);
 
         const laneRects = new Map<string, { position: { x: number; y: number }; width: number; height: number }>();
         const synced = positioned.map(node => {
             if (node.type !== 'actionFlowLane') return node;
-            const data = node.data as { memberIds?: string[]; orientation?: 'row' | 'column' };
+            const data = node.data as { memberIds?: string[]; orientation?: 'row' | 'column'; flowRoom?: LaneFlowRoom };
             const members = membersOf(node);
-            if (members.length === 0 || !spanMin || !spanMax) return node;
-            const column = data.orientation === 'column';
+            if (members.length === 0) return node;
             if ((data as { boxes?: boolean }).boxes) {
-                const box = laneBoxRect(members.map(member => ({ x: left(member), y: top(member), width: right(member) - left(member), height: bottom(member) - top(member) })), data.orientation ?? 'row', (data as { outer?: boolean }).outer ? LANE_OUTER_MARGIN : 0);
+                const box = laneBoxRect(members.map(rectOf), data.orientation ?? 'row', (data as { outer?: boolean }).outer ? LANE_OUTER_MARGIN : 0);
                 laneRects.set(node.id, box);
                 return { ...node, position: box.position, style: { ...node.style, width: box.width, height: box.height } };
             }
-            // Cross axis: this lane's own members. Flow axis: the whole diagram.
-            const minX = column ? Math.min(...members.map(left)) : spanMin.x;
-            const maxX = column ? Math.max(...members.map(right)) : spanMax.x;
-            const minY = column ? spanMin.y : Math.min(...members.map(top));
-            const maxY = column ? spanMax.y : Math.max(...members.map(bottom));
-            const rect = {
-                position: { x: column ? minX - 36 : minX - 120, y: column ? minY - 32 : minY - 36 },
-                width: maxX - minX + (column ? 72 : 156),
-                height: maxY - minY + (column ? 68 : 72),
-            };
+            const rect = laneTrackRect(members.map(rectOf), allRects, data.orientation ?? 'row', data.flowRoom);
             laneRects.set(node.id, rect);
             return { ...node, position: rect.position, style: { ...node.style, ...{ width: rect.width, height: rect.height } } };
         });

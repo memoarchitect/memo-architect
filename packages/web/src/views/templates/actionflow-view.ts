@@ -288,6 +288,28 @@ export function laneBoxRect(members: readonly { x: number; y: number; width: num
     };
 }
 
+/** Room a lane keeps along the flow, before its first step and after its last, for the start and done circles. */
+export interface LaneFlowRoom { before: number; after: number }
+
+/**
+ * The rectangle of a lane that runs the whole length of the flow: across the flow it holds its own members, along the
+ * flow it holds every step (`all`) and the room for the start and done circles.
+ */
+export function laneTrackRect(
+    members: readonly { x: number; y: number; width: number; height: number }[],
+    all: readonly { x: number; y: number; width: number; height: number }[],
+    orientation: 'row' | 'column',
+    room: LaneFlowRoom = { before: 0, after: 0 },
+) {
+    const column = orientation === 'column';
+    const sideways = column ? members : all, downwards = column ? all : members;
+    const minX = Math.min(...sideways.map(m => m.x)), maxX = Math.max(...sideways.map(m => m.x + m.width));
+    const minY = Math.min(...downwards.map(m => m.y)), maxY = Math.max(...downwards.map(m => m.y + m.height));
+    return column
+        ? { position: { x: minX - LANE_PADDING, y: minY - LANE_LABEL_HEIGHT - room.before }, width: maxX - minX + LANE_PADDING * 2, height: maxY - minY + LANE_LABEL_HEIGHT + LANE_PADDING + room.before + room.after }
+        : { position: { x: minX - LANE_LABEL_WIDTH, y: minY - LANE_PADDING }, width: maxX - minX + LANE_LABEL_WIDTH + LANE_PADDING, height: maxY - minY + LANE_PADDING * 2 };
+}
+
 /** How far a group around groups stands out from them. */
 export const LANE_OUTER_MARGIN = 14;
 export type ActionFlowDisplayLevel = 'all' | number;
@@ -1122,6 +1144,7 @@ export async function computeActionFlowViewLayout(
                 data: {
                     label: lane.label, color: lane.color, orientation: 'column',
                     inspectElementId: lane.inspectElementId, memberIds: members.map(member => member.id), isFrame: true,
+                    flowRoom: { before: verticalStartRoom, after: verticalDoneRoom } satisfies LaneFlowRoom,
                 },
                 style: {
                     width: columnWidth,

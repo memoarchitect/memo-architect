@@ -6,7 +6,7 @@ import {
     collectActionFlowActions, collectNestedActionFlowActions,
     actionPortNames, parameterOfHandle, assignLanes, UNALLOCATED_LANE, UNSTAGED_LANE,
     classifyFlow, isControlNode, activityNodeType, displayElementAtLevel, displayNameAtLevel, commonDisplayLevels,
-    findFloatingActions, flatExpandedGroups, findFeedbackSuccessionIds, computeActionFlowViewLayout, savedFlowDirection,
+    findFloatingActions, flatExpandedGroups, findFeedbackSuccessionIds, computeActionFlowViewLayout, savedFlowDirection, laneTrackRect, type LaneFlowRoom,
 } from '../actionflow-view';
 
 function el(id: string, overrides: Partial<MemoElement> = {}): MemoElement {
@@ -556,6 +556,13 @@ describe('computeActionFlowViewLayout: vertical swimlane boundaries', () => {
 
         expect(start.position.y).toBeGreaterThanOrEqual(lane.position.y);
         expect(start.position.y + 28).toBeLessThanOrEqual(lane.position.y + laneHeight);
+
+        // Measured again from the steps' saved places, the lane keeps the room its start circle stands in.
+        const step = nodes.find(node => node.id === 'firstStep')!;
+        const box = { ...step.position, ...(step.style as { width: number; height: number }) };
+        const again = laneTrackRect([box], [box], 'column', (lane.data as { flowRoom: LaneFlowRoom }).flowRoom);
+        expect(again.position).toEqual(lane.position);
+        expect(again.height).toBe(laneHeight);
     });
 });
 
