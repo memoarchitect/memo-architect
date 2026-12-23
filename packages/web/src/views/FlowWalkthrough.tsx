@@ -32,7 +32,7 @@ import { Panel, ViewportPortal, useInternalNode } from '@xyflow/react';
 import { useSearchParams } from 'react-router-dom';
 import type { MemoModelDTO } from '@engine/browser';
 import {
-    autoStep, canStopHere, conditionStates, holdMs, itemsAt, stepConditions, walkFromParam, walkLength, walkStart, walkToParam, waysOn,
+    autoStep, canStopHere, conditionStates, holdMs, itemsAt, stepConditions, walkFromParam, walkLength, walkStart, walkToParam, waysOnFrom,
     type WalkConditionState, type WalkEdge, type WalkNode, type WalkStop,
 } from '../lib/flow-walkthrough';
 import { travelAlongEdge } from '../lib/edge-token';
@@ -110,7 +110,7 @@ export function FlowWalkthrough({ diagramId, nodes, edges, model, onStep, title 
     const walkedHere = useRef(false);
     const current = trail[trail.length - 1];
     const startId = useMemo(() => walkStart(nodes, edges), [nodes, edges]);
-    const paths = useMemo(() => (current ? waysOn(current, edges) : []), [current, edges]);
+    const paths = useMemo(() => (trail.length > 0 ? waysOnFrom(trail, edges, nodes) : []), [trail, edges, nodes]);
     const conditions = useMemo(() => (current ? stepConditions(model, current) : []), [current, model]);
     const stoppable = canStopHere(paths);
     const options = paths.length + (stoppable ? 1 : 0);
@@ -141,7 +141,7 @@ export function FlowWalkthrough({ diagramId, nodes, edges, model, onStep, title 
         if (index === paths.length && stoppable) { setStop({ kind: 'guards' }); return; }
         const path = paths[index];
         if (!path) return;
-        void travelAlongEdge(path.edgeId, speed, { cancelled: false });
+        if (path.edgeId) void travelAlongEdge(path.edgeId, speed, { cancelled: false });
         goTo([...trail, path.targetId]);
         if (recordingRef.current) setPlaying(true);
     }, [choice, paths, stoppable, goTo, trail, speed]);
@@ -160,13 +160,13 @@ export function FlowWalkthrough({ diagramId, nodes, edges, model, onStep, title 
         setRestored(true);
         const param = params.get(WALK_PARAM);
         if (!param || (walkedDiagram !== null && walkedDiagram !== diagramId)) return;
-        const walk = walkFromParam(param, startId, edges);
+        const walk = walkFromParam(param, startId, edges, nodes);
         const checks = stepConditions(model, walk.trail[walk.trail.length - 1]).length;
         goTo(walk.trail, walk.stop?.kind === 'check' && walk.stop.index >= checks ? null : walk.stop);
     }, [restored, startId, params, edges, model, goTo, diagramId]);
 
     // The address follows the walk, so a copy of it opens this exact path.
-    const walkParam = trail.length > 0 ? walkToParam(trail, stop, edges) : null;
+    const walkParam = trail.length > 0 ? walkToParam(trail, stop, edges, nodes) : null;
     useEffect(() => {
         if (!restored || !walkedHere.current || params.get(WALK_PARAM) === walkParam) return;
         setParams(existing => {
@@ -193,6 +193,10 @@ export function FlowWalkthrough({ diagramId, nodes, edges, model, onStep, title 
         if (!path) { setPlaying(false); return; }
         const signal = { cancelled: false };
         const timer = setTimeout(() => {
+            if (!path.edgeId) {
+                if (!signal.cancelled) goTo([...trail, path.targetId]);
+                return;
+            }
             void travelAlongEdge(path.edgeId, speed, signal).then(() => {
                 if (!signal.cancelled) goTo([...trail, path.targetId]);
             });
@@ -259,7 +263,7 @@ export function FlowWalkthrough({ diagramId, nodes, edges, model, onStep, title 
         const data = nodes.find(node => node.id === id)?.data;
         return model?.elements[id]?.name ?? (typeof data?.label === 'string' ? data.label : id);
     };
-    const total = walkLength(trail, edges);
+    const total = walkLength(trail, edges, nodes);
     const failed = stop?.kind === 'check' ? stop.index : undefined;
     const states = conditionStates(conditions.length, failed);
     return (

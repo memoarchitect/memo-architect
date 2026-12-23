@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoStep, canStopHere, conditionStates, holdMs, itemsAt, stepConditions, walkEmphasis, walkFromParam, walkLength, walkStart, walkToParam, waysOn } from '../flow-walkthrough';
+import { autoStep, canStopHere, conditionStates, holdMs, itemsAt, stepConditions, walkEmphasis, walkFromParam, walkLength, walkStart, walkStarts, walkToParam, waysOn, waysOnFrom } from '../flow-walkthrough';
 
 const control = (id: string, source: string, target: string, label?: string) => ({ id, source, target, label, data: { flowCategory: 'control' } });
 const item = (id: string, source: string, target: string, flowItem: string) => ({ id, source, target, data: { flowCategory: 'data', flowItem } });
@@ -41,6 +41,30 @@ describe('the flow walkthrough graph', () => {
     });
     it('names the items crossing at a step', () => {
         expect(itemsAt('b', edges)).toEqual({ receives: ['Sig'], sends: [] });
+    });
+    it('walks parallel entry branches one after another before entering their join step', () => {
+        const pNodes = ['flowRate', 'airLine', 'aggregate', 'monitor'].map(id => ({ id }));
+        const pEdges = [
+            control('e1', 'flowRate', 'aggregate'),
+            control('e2', 'airLine', 'aggregate'),
+            control('e3', 'aggregate', 'monitor'),
+        ];
+        expect(walkStarts(pNodes, pEdges)).toEqual(['flowRate', 'airLine']);
+        expect(walkStart(pNodes, pEdges)).toBe('flowRate');
+        // Before entering aggregate, step to the second parallel entry branch.
+        expect(waysOnFrom(['flowRate'], pEdges, pNodes)).toEqual([{ edgeId: '', targetId: 'airLine' }]);
+        // Once both parallel starts are visited, enter aggregate and proceed to monitor.
+        expect(waysOnFrom(['flowRate', 'airLine'], pEdges, pNodes)).toEqual([{ edgeId: 'e2', targetId: 'aggregate', label: undefined }]);
+        expect(waysOnFrom(['flowRate', 'airLine', 'aggregate'], pEdges, pNodes)).toEqual([{ edgeId: 'e3', targetId: 'monitor', label: undefined }]);
+        expect(walkLength(['flowRate'], pEdges, pNodes)).toBe(4);
+        // Both incoming edges to the join stay lit once the join is reached.
+        const emphasis = walkEmphasis(['flowRate', 'airLine', 'aggregate'], pEdges, pNodes);
+        expect(emphasis.edge(pEdges[0])).toBe(1);
+        expect(emphasis.edge(pEdges[1])).toBe(1);
+        // Link round-trip preserves the parallel-entry walk.
+        const trail = ['flowRate', 'airLine', 'aggregate', 'monitor'];
+        const param = walkToParam(trail, null, pEdges, pNodes);
+        expect(walkFromParam(param, 'flowRate', pEdges, pNodes)).toEqual({ trail, stop: null });
     });
 });
 

@@ -17,15 +17,54 @@ export function walkEdges<E extends WalkEdge>(edges: readonly E[]): E[] {
     return edges.filter(edge => isControl(edge) || !ordered.has(edge.source));
 }
 
-/** The step a flow starts at: its start marker, or the first step nothing leads to. */
-export function walkStart(nodes: readonly WalkNode[], edges: readonly WalkEdge[]): string | undefined {
+/** All entry steps of a flow in order: start markers with nothing leading to them, or every step nothing leads to. */
+export function walkStarts(nodes: readonly WalkNode[], edges: readonly WalkEdge[]): string[] {
     const walked = walkEdges(edges);
     const steps = new Set(walked.flatMap(edge => [edge.source, edge.target]));
     const targets = new Set(walked.map(edge => edge.target));
     const present = nodes.filter(node => steps.has(node.id));
-    return (present.find(node => node.id.endsWith('__start') && !targets.has(node.id))
-        ?? present.find(node => !targets.has(node.id))
-        ?? present[0])?.id;
+    const markers = present.filter(node => node.id.endsWith('__start') && !targets.has(node.id));
+    if (markers.length > 0) return markers.map(node => node.id);
+    const roots = present.filter(node => !targets.has(node.id));
+    if (roots.length > 0) return roots.map(node => node.id);
+    return present[0] ? [present[0].id] : [];
+}
+
+/** The step a flow starts at: its start marker, or the first step nothing leads to. */
+export function walkStart(nodes: readonly WalkNode[], edges: readonly WalkEdge[]): string | undefined {
+    return walkStarts(nodes, edges)[0];
+}
+
+function edgeStarts(walked: readonly WalkEdge[]): string[] {
+    const targets = new Set(walked.map(edge => edge.target));
+    const seen = new Set<string>();
+    const roots: string[] = [];
+    for (const edge of walked) {
+        if (!targets.has(edge.source) && !seen.has(edge.source)) {
+            seen.add(edge.source);
+            roots.push(edge.source);
+        }
+    }
+    const markers = roots.filter(id => id.endsWith('__start'));
+    return markers.length > 0 ? markers : roots;
+}
+
+function canReach(from: string, goal: string, walked: readonly WalkEdge[]): boolean {
+    if (from === goal) return true;
+    const seen = new Set<string>([from]);
+    const queue = [from];
+    while (queue.length > 0) {
+        const cur = queue.shift()!;
+        for (const edge of walked) {
+            if (edge.source !== cur) continue;
+            if (edge.target === goal) return true;
+            if (!seen.has(edge.target)) {
+                seen.add(edge.target);
+                queue.push(edge.target);
+            }
+        }
+    }
+    return false;
 }
 
 export function waysOn(nodeId: string, edges: readonly WalkEdge[]): WalkPath[] {
@@ -34,34 +73,58 @@ export function waysOn(nodeId: string, edges: readonly WalkEdge[]): WalkPath[] {
         .map(edge => ({ edgeId: edge.id, targetId: edge.target, label: typeof edge.label === 'string' ? edge.label : undefined }));
 }
 
+/**
+ * Ways on from the end of `trail`, visiting parallel entry branches one after another before entering
+ * the step where they join.
+ */
+export function waysOnFrom(trail: readonly string[], edges: readonly WalkEdge[], nodes?: readonly WalkNode[]): WalkPath[] {
+    const current = trail[trail.length - 1];
+    if (!current) return [];
+    const direct = waysOn(current, edges);
+    if (direct.length !== 1) return direct;
+    const walked = walkEdges(edges);
+    const starts = nodes ? walkStarts(nodes, edges) : edgeStarts(walked);
+    if (starts.length <= 1) return direct;
+    const joinTarget = direct[0].targetId;
+    const visited = new Set(trail);
+    const nextBranch = starts.find(start => !visited.has(start) && canReach(start, joinTarget, walked));
+    if (nextBranch) return [{ edgeId: '', targetId: nextBranch }];
+    return direct;
+}
+
 /** A decision whose guards could all be false: every way on is guarded and none is the `else`. */
 export function canStopHere(paths: readonly WalkPath[]): boolean {
     return paths.length > 0 && paths.every(path => path.label?.startsWith('[')) && !paths.some(path => path.label === '[else]');
 }
 
 /** How many steps the walk has: those walked, then the first way on from each until it ends or loops. */
-export function walkLength(trail: readonly string[], edges: readonly WalkEdge[]): number {
-    const seen = new Set(trail);
-    let steps = trail.length;
-    let next = waysOn(trail[trail.length - 1], edges)[0]?.targetId;
+export function walkLength(trail: readonly string[], edges: readonly WalkEdge[], nodes?: readonly WalkNode[]): number {
+    const simulated = [...trail];
+    const seen = new Set(simulated);
+    let next = waysOnFrom(simulated, edges, nodes)[0]?.targetId;
     while (next && !seen.has(next)) {
         seen.add(next);
-        steps++;
-        next = waysOn(next, edges)[0]?.targetId;
+        simulated.push(next);
+        next = waysOnFrom(simulated, edges, nodes)[0]?.targetId;
     }
-    return steps;
+    return simulated.length;
 }
 
 /** The opacity of each node and edge at a point in a walk. Anything that is not a step, such as a lane, stays lit. */
-export function walkEmphasis(trail: readonly string[], edges: readonly WalkEdge[]) {
+export function walkEmphasis(trail: readonly string[], edges: readonly WalkEdge[], nodes?: readonly WalkNode[]) {
     const walked = walkEdges(edges);
     const current = trail[trail.length - 1];
     const steps = new Set(walked.flatMap(edge => [edge.source, edge.target]));
     const taken = new Set(trail);
-    const next = new Set(waysOn(current, edges).map(path => path.targetId));
+    const order = new Map<string, number>();
+    trail.forEach((id, index) => { if (!order.has(id)) order.set(id, index); });
+    const next = new Set(waysOnFrom(trail, edges, nodes).map(path => path.targetId));
     const walkedIds = new Set(walked.map(edge => edge.id));
-    const takenEdges = new Set(trail.slice(1).flatMap((target, index) =>
-        walked.filter(edge => edge.source === trail[index] && edge.target === target).map(edge => edge.id)));
+    const takenEdges = new Set(walked.filter(edge => {
+        const si = order.get(edge.source);
+        const ti = order.get(edge.target);
+        return si !== undefined && ti !== undefined && si < ti;
+    }).map(edge => edge.id));
     return {
         node: (id: string) => (!steps.has(id) || taken.has(id) ? 1 : next.has(id) ? 0.75 : 0.15),
         /** Emphasis for an action/step node: dims unconnected floating actions to 0.15 instead of leaving them lit. */
@@ -148,13 +211,13 @@ export function autoStep(trail: readonly string[], paths: readonly WalkPath[]): 
 export type WalkStop = { kind: 'guards' } | { kind: 'check'; index: number };
 
 /** `s.1.0` is the start and then the way taken at each step; a last `x` is "no guard holds", `c2` the third check failing. */
-export function walkToParam(trail: readonly string[], stop: WalkStop | null, edges: readonly WalkEdge[]): string {
-    const ways = trail.slice(1).map((target, index) => waysOn(trail[index], edges).findIndex(path => path.targetId === target));
+export function walkToParam(trail: readonly string[], stop: WalkStop | null, edges: readonly WalkEdge[], nodes?: readonly WalkNode[]): string {
+    const ways = trail.slice(1).map((target, index) => waysOnFrom(trail.slice(0, index + 1), edges, nodes).findIndex(path => path.targetId === target));
     return ['s', ...ways, ...(stop ? [stop.kind === 'guards' ? 'x' : `c${stop.index}`] : [])].join('.');
 }
 
 /** Reads a walk back. A model that has changed since the link was made keeps as much of the walk as still exists. */
-export function walkFromParam(param: string, startId: string, edges: readonly WalkEdge[]): { trail: string[]; stop: WalkStop | null } {
+export function walkFromParam(param: string, startId: string, edges: readonly WalkEdge[], nodes?: readonly WalkNode[]): { trail: string[]; stop: WalkStop | null } {
     const [head, ...parts] = param.split('.');
     const trail = [startId];
     if (head !== 's') return { trail, stop: null };
@@ -164,7 +227,7 @@ export function walkFromParam(param: string, startId: string, edges: readonly Wa
             const check = /^c(\d+)$/.exec(part);
             if (check) return { trail, stop: { kind: 'check', index: Number(check[1]) } };
         }
-        const path = /^\d+$/.test(part) ? waysOn(trail[trail.length - 1], edges)[Number(part)] : undefined;
+        const path = /^\d+$/.test(part) ? waysOnFrom(trail, edges, nodes)[Number(part)] : undefined;
         if (!path) break;
         trail.push(path.targetId);
     }
