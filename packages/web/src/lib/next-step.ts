@@ -293,7 +293,10 @@ function chainPrompts(model: MemoModelDTO, useCaseId: string, level: Operational
         why: 'A use case names who takes part in it.',
     }));
     const workflows = workflowsOf(model, useCaseId);
-    if (!workflows.length) prompts.push(ask({
+    // A use case that others specialize is carried out by them, so it is not asked for a workflow of its own.
+    const specialized = model.relationships.some(edge => edge.type === 'specialization' && edge.targetId === useCaseId
+        && operationalConforms(model, edge.sourceId, 'UseCase'));
+    if (!workflows.length && !specialized) prompts.push(ask({
         ...base, check: 'workflow', subjectId: useCaseId, order: 12, answer: 'name', action: { operation: 'workflow', level, useCaseId },
         question: `How is “${name(useCaseId)}” carried out? Name the workflow that realizes it.`, why: 'Each use case is realized by a workflow.',
     }));

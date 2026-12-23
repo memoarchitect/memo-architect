@@ -107,6 +107,15 @@ describe('next step builds a model top down', () => {
         expect(firstOf(model(clinical, clinicalLinks)).layer).toBe('operational');
     });
 
+    it('asks no workflow of a use case that others specialize: they carry it out', () => {
+        const treat: Element = { id: 'treat', name: 'Treat pain', kind: 'ClinicalUseCase', construct: 'use case' };
+        const m = model([...context, careTeam, treat, analgesia], [
+            { type: 'participatesIn', sourceId: 'nurse', targetId: 'treat' }, { type: 'specialization', sourceId: 'analgesia', targetId: 'treat' },
+        ]);
+        expect(ids(m)).not.toContain('workflow:treat');
+        expect(ids(m)).toContain('workflow:analgesia');
+    });
+
     it('asks which clinical use case an operational one serves, then walks its chain', () => {
         const m = model([...clinical, bolus], clinicalLinks);
         expect(ids(m).slice(0, 3)).toEqual(['realizes-clinical:bolus', 'actor:bolus', 'workflow:bolus']);
