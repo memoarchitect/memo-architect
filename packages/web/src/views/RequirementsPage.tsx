@@ -125,6 +125,55 @@ function systemFolderOf(file?: string): string | null {
     return m ? m[1] : null;
 }
 
+interface ReqFolderNode {
+    path: string;
+    name: string;
+    folders: ReqFolderNode[];
+    items: MemoElement[];
+    totalCount: number;
+}
+
+function folderSegmentsOf(el: MemoElement): string[] {
+    const raw = String(el.attributes?.sourceFolder ?? '').trim();
+    if (raw) {
+        const parts = raw.split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean);
+        if (parts.length > 0) return parts;
+    }
+    const pkgParts = el.id.split('::').slice(0, -1).filter(Boolean);
+    return pkgParts.length > 0 ? pkgParts : ['Unfiled'];
+}
+
+function buildFolderTree(items: readonly MemoElement[]): ReqFolderNode[] {
+    interface MutableNode { path: string; name: string; children: Map<string, MutableNode>; items: MemoElement[] }
+    const roots = new Map<string, MutableNode>();
+    for (const el of items) {
+        const segs = folderSegmentsOf(el);
+        let level = roots;
+        let current: MutableNode | undefined;
+        let acc = '';
+        for (const seg of segs) {
+            acc = acc ? `${acc}/${seg}` : seg;
+            let next = level.get(seg);
+            if (!next) {
+                next = { path: acc, name: seg, children: new Map(), items: [] };
+                level.set(seg, next);
+            }
+            current = next;
+            level = next.children;
+        }
+        current?.items.push(el);
+    }
+    const finalize = (map: Map<string, MutableNode>): ReqFolderNode[] =>
+        [...map.values()]
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+            .map(node => {
+                const folders = finalize(node.children);
+                const totalCount = node.items.length + folders.reduce((sum, f) => sum + f.totalCount, 0);
+                return { path: node.path, name: node.name, folders, items: node.items, totalCount };
+            });
+    return finalize(roots);
+}
+
 export function RequirementsPage() {
     const model = useModelStore(s => s.model);
     const connected = useModelStore(s => s.connected);
@@ -136,6 +185,8 @@ export function RequirementsPage() {
     const [gapFilter, setGapFilter] = useState<GapFilter>('all');
     const [search, setSearch] = useState('');
     const [layout, setLayout] = useState<ReqLayout>('explorer');
+    const [groupByFolder, setGroupByFolder] = useState(false);
+    const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(() => new Set());
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [addingKind, setAddingKind] = useState<string | null>(null);
 
@@ -143,14 +194,18 @@ export function RequirementsPage() {
 
     const realSystems = useMemo(() => {
         const ws = model?.workspaceMembership?.workspaces ?? [];
-        return ws
+        const sos = ws
+            .filter(w => w.scope === 'sos' && Boolean(model?.elements[w.root]))
+            .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+        const systems = ws
             .filter(w => w.scope === 'system' && Boolean(model?.elements[w.root]))
             .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+        return [...sos, ...systems];
     }, [model]);
 
     const activeSystemId = selectedSystem && realSystems.some(w => w.root === selectedSystem)
         ? selectedSystem
-        : '';
+        : (realSystems[0]?.root ?? '');
     const activeSystem = realSystems.find(w => w.root === activeSystemId);
 
     const { allReqs, bucketById, verifiedBy, satisfiedBy, derivedFrom, derivedChildren } = useMemo(() => {
@@ -289,6 +344,15 @@ export function RequirementsPage() {
         label: `${BUCKET_LABELS[bucket]} (${bucket === 'all' ? allReqs.length : bucketCounts[bucket]})`,
     }));
 
+    const folderTree = useMemo(() => (groupByFolder ? buildFolderTree(shown) : []), [groupByFolder, shown]);
+    const toggleFolder = (path: string) => {
+        setCollapsedFolders(prev => {
+            const next = new Set(prev);
+            if (next.has(path)) next.delete(path); else next.add(path);
+            return next;
+        });
+    };
+
     const selectedEl = shown.find(el => el.id === selectedId) ?? shown[0] ?? null;
 
     return (
@@ -316,6 +380,19 @@ export function RequirementsPage() {
                                     value={layout}
                                     onChange={setLayout}
                                 />
+                                <button
+                                    type="button"
+                                    className="op-pill"
+                                    aria-pressed={groupByFolder}
+                                    title="Nest requirements by folder / package"
+                                    onClick={() => setGroupByFolder(v => !v)}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                                >
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+                                    </svg>
+                                    <span>Folders</span>
+                                </button>
                                 {writable && (
                                     <>
                                         <button type="button" className="ui-pill" onClick={() => setAddingKind('Need')}>+ Add need</button>
@@ -331,10 +408,12 @@ export function RequirementsPage() {
                             {realSystems.length > 0 && (
                                 <SystemSelect
                                     label="System"
-                                    choices={[
-                                        { key: '__all__', value: '', label: 'All systems', depth: 0 },
-                                        ...realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: 0 })),
-                                    ]}
+                                    choices={realSystems.map(w => ({
+                                        key: w.root,
+                                        value: w.root,
+                                        label: w.name,
+                                        depth: w.scope === 'sos' ? 0 : (realSystems.some(x => x.scope === 'sos') ? 1 : 0),
+                                    }))}
                                     value={activeSystemId}
                                     onChange={setSelectedSystem}
                                 />
@@ -387,7 +466,68 @@ export function RequirementsPage() {
                                         overflowY: 'auto',
                                     }}
                                 >
-                                    {shown.map(el => {
+                                    {groupByFolder ? (
+                                        (() => {
+                                            const renderFolder = (node: ReqFolderNode, depth: number): React.ReactNode => {
+                                                const collapsed = collapsedFolders.has(node.path);
+                                                return (
+                                                    <div key={node.path}>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => toggleFolder(node.path)}
+                                                            style={{
+                                                                display: 'flex', alignItems: 'center', gap: 6, width: '100%', textAlign: 'left',
+                                                                padding: `7px 10px 7px ${10 + depth * 14}px`, border: 0,
+                                                                borderBottom: `1px solid ${COLOR.borderLight}`,
+                                                                background: COLOR.surfaceAlt, cursor: 'pointer', fontSize: 12,
+                                                                fontWeight: 600, color: COLOR.primary,
+                                                            }}
+                                                        >
+                                                            <span style={{ fontSize: 10, color: COLOR.muted, width: 10 }}>{collapsed ? '▸' : '▾'}</span>
+                                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: COLOR.muted, flexShrink: 0 }}>
+                                                                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+                                                            </svg>
+                                                            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span>
+                                                            <span style={{ fontSize: 10, color: COLOR.muted, fontWeight: 500 }}>{node.totalCount}</span>
+                                                        </button>
+                                                        {!collapsed && (
+                                                            <>
+                                                                {node.folders.map(child => renderFolder(child, depth + 1))}
+                                                                {node.items.map(el => {
+                                                                    const active = selectedEl?.id === el.id;
+                                                                    const bucket = bucketById.get(el.id) ?? 'other';
+                                                                    const verCount = verifiedBy.get(el.id)?.length ?? 0;
+                                                                    return (
+                                                                        <button
+                                                                            key={el.id}
+                                                                            type="button"
+                                                                            onClick={() => setSelectedId(el.id)}
+                                                                            style={{
+                                                                                display: 'flex', flexDirection: 'column', gap: 3, width: '100%', textAlign: 'left',
+                                                                                padding: `8px 12px 8px ${22 + depth * 14}px`, border: 0,
+                                                                                borderBottom: `1px solid ${COLOR.borderLight}`,
+                                                                                background: active ? '#EFF6FF' : 'transparent',
+                                                                                cursor: 'pointer',
+                                                                            }}
+                                                                        >
+                                                                            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: '100%' }}>
+                                                                                <strong style={{ fontSize: 12.5, color: COLOR.primary }}>{el.name}</strong>
+                                                                                <span style={{ fontSize: 11, color: COLOR.muted, fontFamily: 'monospace', flexShrink: 0 }}>{el.shortId ?? ''}</span>
+                                                                            </span>
+                                                                            <span style={{ fontSize: 11, color: COLOR.muted }}>
+                                                                                {BUCKET_LABELS[bucket]} · {verCount > 0 ? `${verCount} test${verCount === 1 ? '' : 's'}` : 'No test'}
+                                                                            </span>
+                                                                        </button>
+                                                                    );
+                                                                })}
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                );
+                                            };
+                                            return folderTree.map(root => renderFolder(root, 0));
+                                        })()
+                                    ) : shown.map(el => {
                                         const active = selectedEl?.id === el.id;
                                         const bucket = bucketById.get(el.id) ?? 'other';
                                         const verCount = verifiedBy.get(el.id)?.length ?? 0;
