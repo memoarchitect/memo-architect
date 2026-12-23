@@ -12,6 +12,7 @@ import { createContext, memo, useContext, useState } from 'react';
 import { Handle, Position, useStore, type NodeProps } from '@xyflow/react';
 import { formatQuantity, type MemoElement, type ActionParameter } from '@engine/browser';
 import { SHADOW, RADIUS, FONT } from '../styles/tokens';
+import { inkColor, NEUTRAL_COLOR } from '../lib/element-colors';
 import { useModelStore } from '../store/model-store';
 
 /**
@@ -45,7 +46,6 @@ export interface ActionFlowNodeData {
     nodeType: 'action' | 'accept' | 'send' | 'start' | 'done' | 'fork' | 'join' | 'decision' | 'merge' | 'activityFinal' | 'flowFinal';
     parameters?: ActionParameter[];
     allocatedTo?: string;
-    laneColor: string;
     layerColor: string;
     inPorts: string[];
     outPorts: string[];
@@ -162,7 +162,7 @@ function ActionViewNavigateButton({ onNavigate, label }: {
 
 function ActionFlowNodeInner({ data, selected }: NodeProps) {
     const d = data as unknown as ActionFlowNodeData;
-    const { nodeType, label, laneColor, layerColor, inPorts, outPorts } = d;
+    const { nodeType, label, layerColor, inPorts, outPorts } = d;
     const [hovered, setHovered] = useState(false);
 
     // Start node: filled circle
@@ -266,7 +266,7 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
 
     // Action node: polished rounded card with ports. Accept/send action usages
     // retain their SysML semantic role instead of looking like generic work.
-    const color = laneColor || layerColor || '#9CA3AF';
+    const color = layerColor || NEUTRAL_COLOR;
     const actionStereotype = nodeType === 'accept' ? '«accept action»'
         : nodeType === 'send' ? '«send action»' : undefined;
 
@@ -289,7 +289,7 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
                     display: 'flex', alignItems: 'center', gap: 4,
                     padding: '10px 14px 0',
                 }}>
-                    <span style={{ fontSize: FONT.md, fontWeight: 700, color, whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: FONT.md, fontWeight: 700, color: inkColor(color), whiteSpace: 'nowrap' }}>
                         {label}
                     </span>
                     {d.allocatedTo && (
@@ -616,7 +616,7 @@ function ActionFlowLaneLabelNodeInner({ data, positionAbsoluteX, positionAbsolut
                     padding: column ? '6px 12px' : '12px 6px',
                     fontSize: FONT.xs,
                     fontWeight: 700,
-                    color: d.color,
+                    color: inkColor(d.color),
                     // The lane's title is an element's name, shown exactly as the model writes it.
                     // One longer than its row wraps inside it.
                     whiteSpace: column ? 'nowrap' : 'normal',

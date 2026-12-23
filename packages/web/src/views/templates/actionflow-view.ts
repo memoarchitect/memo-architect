@@ -266,11 +266,6 @@ export function parameterOfHandle(handleId: string | null | undefined): string |
 
 // ─── Swimlanes ───────────────────────────────────────────────────────────────
 
-const LANE_COLORS = [
-    '#4A90D9', '#E67E22', '#2ECC71', '#9B59B6',
-    '#E74C3C', '#1ABC9C', '#F39C12', '#7B68EE',
-];
-
 export const UNALLOCATED_LANE = 'Unallocated';
 export const UNSTAGED_LANE = 'Unstaged';
 export type ActionFlowLaneGrouping = 'allocation' | 'stage' | 'allocation-stage';
@@ -401,7 +396,8 @@ export function assignLanes(
                 id: laneId,
                 label: nested || grouping === 'stage' ? stage : allocatedLabel,
                 ...(nested ? { group: { id: allocatedLane, label: allocatedLabel } } : {}),
-                color: LANE_COLORS[seen.size % LANE_COLORS.length],
+                // The colour of who does it; a stage and an unallocated lane, of the steps they hold.
+                color: elementColors.elementColor(grouping === 'stage' ? el : model.elements[responsible[0]] ?? el, model),
                 inspectElementId: grouping !== 'stage' && responsible.length > 0
                     ? responsible[0]
                     : Object.values(model.elements).find(candidate => candidate.id === laneId || candidate.name === laneId)?.id
@@ -1013,7 +1009,6 @@ export async function computeActionFlowViewLayout(
     }
 
     // ── Swimlane banding: rows for horizontal flow, columns for vertical flow ──
-    const laneColor = new Map(lanes.map(l => [l.id, l.color]));
     const laneNodes: Node[] = [];
     const verticalLaneBounds = new Map<string, { left: number; width: number }>();
     // In a top-to-bottom activity, initial/final markers belong to the same
@@ -1296,7 +1291,6 @@ export async function computeActionFlowViewLayout(
                 element: composite,
                 label: composite.name,
                 nodeType: 'action',
-                laneColor: '#9CA3AF',
                 layerColor: elementColors.elementColor(composite, model),
                 inPorts: [], outPorts: [],
                 hasChildren: true,
@@ -1376,7 +1370,7 @@ export async function computeActionFlowViewLayout(
         const data: ActionFlowNodeData = {
             label: isStart ? 'Start' : 'Done',
             nodeType: isStart ? 'start' : 'done',
-            laneColor: '#374151', layerColor: '#374151',
+            layerColor: '#374151',
             inPorts: [], outPorts: [],
             flowDirection: direction,
         };
@@ -1404,7 +1398,7 @@ export async function computeActionFlowViewLayout(
                 element: el,
                 label: el.name,
                 nodeType: activityType!,
-                laneColor: '#374151', layerColor: '#374151',
+                layerColor: '#374151',
                 inPorts: [], outPorts: [],
                 flowDirection: direction,
             };
@@ -1428,7 +1422,6 @@ export async function computeActionFlowViewLayout(
             nodeType: activityType ?? 'action',
             parameters: el.parameters,
             allocatedTo: allocatedName,
-            laneColor: laneColor.get(laneId) ?? '#9CA3AF',
             layerColor: elementColors.elementColor(el, model),
             inPorts: ports.inPorts,
             outPorts: ports.outPorts,

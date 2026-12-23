@@ -704,9 +704,6 @@ export function folderMenuTarget(id: string): { type: 'kind'; kind: string; pack
     return { type: 'folder', packageName: folderPackage(id) };
 }
 
-/** A folded usage is tinted so it reads as an instance, not a peer definition. */
-const USAGE_TINT = '#7C3AED';
-
 /** Which group a subtree sits in, so a row listed under two groups (a shared element) expands in one only. */
 const ExpandScopeContext = createContext('');
 /** The elements more than one system holds. They carry a Shared badge in every explorer mode. */
@@ -769,8 +766,7 @@ export function RecursiveTree({
                                 expanded={isExpanded}
                                 onToggle={() => toggleExpand(keyOf(node.id))}
                                 onContextMenu={e => onContextMenu(e, 'folder', node.id)}
-                                color={node.isUsagesFolder ? USAGE_TINT : baseColor}
-                                tint={node.isUsagesFolder ? USAGE_TINT : undefined}
+                                color={baseColor}
                                 pkg={node.id.startsWith('f:') || node.id.startsWith('sf:')}
                                 tag={<KindTag extension={node.tag} />}
                             />
@@ -786,7 +782,7 @@ export function RecursiveTree({
                                     selectedElementIds={selectedElementIds}
                                     toggleElementSelection={toggleElementSelection}
                                     violationCounts={violationCounts}
-                                    baseColor={node.isUsagesFolder ? USAGE_TINT : baseColor}
+                                    baseColor={baseColor}
                                     onContextMenu={onContextMenu}
                                     onDragStart={onDragStart}
                                     onDrop={onDrop}
@@ -800,7 +796,7 @@ export function RecursiveTree({
                     const isSelected = selectedElementId === el.id;
                     const isChecked = selectedElementIds.has(el.id);
                     const vCount = violationCounts.get(el.id) || 0;
-                    const layerClr = node.isUsage ? USAGE_TINT : elementColors.elementColor(el);
+                    const layerClr = elementColors.elementColor(el);
                     // An element row now carries children of its own — the parts
                     // it composes, and its Usages folder — so it needs the same
                     // disclosure control a package folder has.
@@ -812,7 +808,7 @@ export function RecursiveTree({
                         <ExplorerTreeRow
                             id={el.id}
                             ariaLabel={el.name}
-                            label={<ExplorerElementIdentity element={el} selected={isSelected} tint={node.isUsage ? USAGE_TINT : undefined} />}
+                            label={<ExplorerElementIdentity element={el} selected={isSelected} />}
                             depth={compose}
                             // Folders already indent what they hold; only a part composed under an element steps in further.
                             indent={4 + compose * ELEMENT_INDENT + (node.isUsage ? 16 : 0)}

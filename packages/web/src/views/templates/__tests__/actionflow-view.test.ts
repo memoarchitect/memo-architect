@@ -202,13 +202,15 @@ describe('assignLanes', () => {
         const a = el('computeFlow', { allocatedTo: 'infusionMgr' });
         const b = el('enforceLimits', { allocatedTo: 'infusionMgr' });
         const c = el('floating');
-        const { laneOf, lanes } = assignLanes([a, b, c], model([target, a, b, c]));
+        const kinds = [{ name: 'SoftwareComponent', color: '#111111' }, { name: c.kind, color: '#222222' }];
+        const base = model([target, a, b, c]);
+        const { laneOf, lanes } = assignLanes([a, b, c], { ...base, registries: { ...base.registries, kinds } } as unknown as typeof base);
         expect(laneOf.get('computeFlow')).toBe('infusionMgr');
         expect(laneOf.get('enforceLimits')).toBe('infusionMgr');
         expect(laneOf.get('floating')).toBe(UNALLOCATED_LANE);
         expect(lanes.map(l => l.label)).toEqual(['InfusionManager', UNALLOCATED_LANE]);
-        // Stable distinct colors per lane
-        expect(new Set(lanes.map(l => l.color)).size).toBe(2);
+        // A lane has the colour of who does it, or of its steps when nobody is named.
+        expect(lanes.map(l => l.color)).toEqual(['#111111', '#222222']);
     });
 
     it('can highlight modeled workflow stages', () => {

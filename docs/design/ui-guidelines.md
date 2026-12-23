@@ -66,6 +66,9 @@ Every colour, font size, radius, shadow and transition comes from `src/styles/to
   to purple (behavioral, structural, software, hardware) and assurance from red to orange, a layer at a time. What
   displays information from the model (books, viewpoints, views, tables, documents) is yellow-green, the tools are teal,
   and the app itself and its settings are grey. Put a new item in its group in `GROUPS`; `itemColor(id)` is its colour.
+- **A layer has its menu item's colour**, so a diagram, a tree and the menu show the same grouping. An element is drawn
+  in its kind's colour (`lib/element-colors.ts`), and a swimlane in the colour of who does it. Words in a colour use
+  `inkColor`.
 - **An item's icon looks the same everywhere: white on a solid tile of the item's colour** (`IconTile`), as in the app
   menu. Pale tints (`.ui-tone-*`) are for the ground of a picture. Both take the colour of the page they are on, or of
   the `ItemColors` around them.

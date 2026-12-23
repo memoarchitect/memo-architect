@@ -1,5 +1,6 @@
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
+import { elementColor } from '../../lib/element-colors';
 import {
     CONNECTOR_LABEL_HEIGHT, connectorLabelWidth, placeConnectorLabels,
     routeOrthogonalEdges, type LayoutResult, type RouteObstacle,
@@ -292,7 +293,7 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
             positions.set(element.id, position);
             nodes.push({
                 id: element.id, type: 'useCase', position,
-                data: { label: focusSubject && subjectOf(element.id) && normalizedSubject(subjectOf(element.id)) !== normalizedSubject(focusSubject) ? `${element.name}\n[${model.elements[subjectOf(element.id)!]?.name ?? 'Other subject'} context]` : element.name, kind: element.kind, color: '#E67E22', level: depth(element.id) },
+                data: { label: focusSubject && subjectOf(element.id) && normalizedSubject(subjectOf(element.id)) !== normalizedSubject(focusSubject) ? `${element.name}\n[${model.elements[subjectOf(element.id)!]?.name ?? 'Other subject'} context]` : element.name, kind: element.kind, color: elementColor(element, model), level: depth(element.id) },
                 style: { width: CASE_W, height: CASE_H },
             });
             cursor += CASE_H + ROW_GAP;

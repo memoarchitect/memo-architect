@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { memo, useCallback } from 'react';
+import { NEUTRAL_COLOR } from '../lib/element-colors';
 import { Handle, Position, NodeResizer, useReactFlow, type NodeProps } from '@xyflow/react';
 
 // ─── Decision Node (Diamond) ─────────────────────────────────────────────────
@@ -22,7 +23,7 @@ export interface DecisionNodeData extends Record<string, unknown> {
 
 export const DecisionNode = memo(function DecisionNode({ id, data, selected }: NodeProps) {
     const d = data as DecisionNodeData;
-    const color = d.color ?? d.layerColor ?? '#E67E22';
+    const color = d.color ?? d.layerColor ?? NEUTRAL_COLOR;
     const size = 80;
 
     const onContextMenu = useCallback((e: React.MouseEvent) => {

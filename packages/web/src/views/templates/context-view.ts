@@ -22,6 +22,7 @@ import { isPortElement } from './interconnection-view';
 import type { UseCaseEdgeStyle } from './use-case-view';
 import { bendConnector } from './connector-bend';
 
+import { kindColor } from '../../lib/element-colors';
 import { usageDisplayName } from '../../lib/element-presentation';
 import { contextRelationTypes } from '@engine/browser';
 
@@ -173,7 +174,7 @@ export function computeContextViewLayout(
         // the system of interest keeps its place inside the scope.
         style: { width: boundaryWidth, height: boundaryHeight },
         data: {
-            label: 'System boundary',
+            label: 'System boundary', kind: system.kind,
             isFrame: true,
             // Floor: the black box it contains, plus the padding laid out
             // around it. Smaller than this would clip the system of interest.
@@ -331,7 +332,7 @@ export function computeContextViewLayout(
         return {
             id: draft.rel.id, source: draft.rel.sourceId, target: draft.rel.targetId, type: 'useCaseEdge',
             label: contextLabel(draft.rel),
-            style: { stroke: '#0F766E', strokeWidth: 1.5 },
+            style: { stroke: kindColor(system.kind, model), strokeWidth: 1.5 },
             data: {
                 routing: options.edgeStyle ?? 'straight',
                 contextInteraction: true,

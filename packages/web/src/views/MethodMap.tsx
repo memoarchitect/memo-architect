@@ -191,7 +191,7 @@ function LayerRowView({ row, number, continuing, onOpen, onImport }: {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: FONT.md, fontWeight: 700, color: TITLE }}>
-                    {number !== undefined && <span style={{ color: '#7C3AED', marginRight: 6 }}>{number}</span>}{layer.label}
+                    {number !== undefined && <span style={{ color: COLOR.muted, marginRight: 6 }}>{number}</span>}{layer.label}
                 </div>
                 <div style={{ fontSize: FONT.sm, color: COLOR.secondary }}>
                     {layer.purpose}{layer.standardReference ? ` · ${layer.standardReference}` : ''}

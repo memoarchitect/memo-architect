@@ -1224,11 +1224,7 @@
 
 
 .pathway-context-stage .pathway-context-canvas {
-    --context-system-border: #8a64e5;
-    --context-system-fill: #eee5ff;
-    --context-system-text: #352066;
     --context-frame-style: dashed;
-    --context-frame-fill: #f6efff;
     height: clamp(390px, calc(100dvh - 330px), 950px);
 }
 
@@ -1254,19 +1250,6 @@
     padding: 7px 9px !important;
     text-align: left !important;
     overflow-wrap: anywhere;
-    --context-participant-border: #a9ccae;
-    --context-participant-fill: #ebf7ec;
-    --context-participant-text: #245237;
-}
-.pathway-context-stage .memo-context-external-node--person {
-    --context-participant-border: #98bbf5;
-    --context-participant-fill: #e8f2ff;
-    --context-participant-text: #234b89;
-}
-.pathway-context-stage .memo-context-external-node--environment {
-    --context-participant-border: #ebc683;
-    --context-participant-fill: #fff3df;
-    --context-participant-text: #75501b;
 }
 .pathway-context-stage .memo-context-edge-label {
     border: 1px solid #dfd9ef;

@@ -8,6 +8,7 @@ import { ScreenLayoutView } from './ScreenLayoutView';
 import { captureForScreen, captureForSelectionContext, computeScreenLayout, listCaptures, type Rect } from './templates/geometry-view';
 import { Icon, IconButton, IconToggle, ToolbarCluster, ToolbarSep } from './DiagramToolbarControls';
 import { COLOR, FONT } from '../styles/tokens';
+import { kindColor } from '../lib/element-colors';
 import { detectBoundariesFromImage } from './templates/boundary-detection';
 import type { ScreenRegionProposal } from './ScreenLayoutView';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
@@ -507,7 +508,7 @@ export function UiScreensWorkspace() {
                     expanded={expandedTree.has(screenKey)}
                     selected={screenElement.id === selectedElementId}
                     badge="UIE"
-                    badgeColor="#0F766E"
+                    badgeColor={kindColor('UIElement')}
                     title="Root UIElement screen"
                     onClick={() => { if (regions.length) toggleTree(screenKey); selectLayout(layout.id, screenElement, screenElement); }}
                     onDelete={() => deleteModelElement(screenElement.id)}
@@ -555,7 +556,7 @@ export function UiScreensWorkspace() {
                 expanded={expandedTree.has(`element:${element.id}`)}
                 selected={element.id === selectedElementId}
                 badge="UIE"
-                badgeColor="#0F766E"
+                badgeColor={kindColor('UIElement')}
                 count={(composedChildren.get(element.id) ?? []).length || undefined}
                 title={`${element.name} · ${element.attributes.formKind ?? 'UIElement'}`}
                 onClick={() => {

@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { NEUTRAL_COLOR } from '../lib/element-colors';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { PersonGlyph } from './PersonGlyph';
 
@@ -10,8 +11,8 @@ export const UseCaseNode = memo(function UseCaseNode({ data }: NodeProps) {
     const d = data as UseCaseData;
     return <div style={{
         width: '100%', height: '100%', display: 'grid', placeItems: 'center', textAlign: 'center',
-        padding: '12px 22px', border: `2px solid ${d.color ?? '#E67E22'}`, borderRadius: '50%',
-        background: '#FFF9F2', color: '#2D3748', fontSize: 13, fontWeight: 600, lineHeight: 1.25,
+        padding: '12px 22px', border: `2px solid ${d.color ?? NEUTRAL_COLOR}`, borderRadius: '50%',
+        background: `color-mix(in srgb, ${d.color ?? NEUTRAL_COLOR} 7%, #FFFFFF)`, color: '#2D3748', fontSize: 13, fontWeight: 600, lineHeight: 1.25,
     }}>
         {d.label}
         <Handle type="target" position={Position.Left} style={hiddenHandle} />

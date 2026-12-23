@@ -419,7 +419,7 @@ function ElementProperties() {
                         <TreeRow
                             label={model.elements[element.allocatedTo]?.name || element.allocatedTo}
                             kind={model.elements[element.allocatedTo]?.kind}
-                            kindColor="#E67E22"
+                            kindColor={elementColors.elementIdColor(element.allocatedTo, model)}
                             arrow="→"
                             onClick={() => selectElement(element.allocatedTo!)}
                         />
