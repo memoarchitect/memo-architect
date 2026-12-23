@@ -59,9 +59,9 @@ export function PartFamilyHome({ family }: { family: PartFamily }) {
     const item = (part: FamilyPart): TileItem => {
         const { element } = part, held = part.children();
         return {
-            id: element.id, title: element.name, element, glyph: GLYPHS.element, meta: [kindLabel(model, element.kind), ...part.notes].join(' · '),
+            id: element.id, title: element.name, element, glyph: GLYPHS.element, meta: [kindLabel(model, part.kind), ...part.notes].join(' · '),
             image: resolveElementImageUrl(model, element.id) ?? undefined,
-            cells: [kindLabel(model, element.kind), part.notes.join(', '), held.length || '', element.doc?.split(/(?<=\.)\s/)[0]?.trim() ?? ''],
+            cells: [kindLabel(model, part.kind), part.notes.join(', '), held.length || '', element.doc?.split(/(?<=\.)\s/)[0]?.trim() ?? ''],
             onOpen: () => open(element.id),
             under: held.length ? () => held.map(item) : undefined,
         };
@@ -102,8 +102,8 @@ function Group({ title, count, children }: { title: string; count: number; child
 function PartTree({ model, root, parts, onOpen }: { model: MemoModelDTO; root: string; parts: FamilyPart[]; onOpen: (id: string) => void }) {
     return <div className="systems-tree" data-testid="part-tree">
         <DecompositionTree fit rootLabel={root} parent={null} onSelect={onOpen} branches={parts.map(part => ({
-            id: part.element.id, label: part.element.name, meta: [kindLabel(model, part.element.kind), ...part.notes],
-            children: part.children().map(child => ({ id: child.element.id, label: child.element.name, meta: [kindLabel(model, child.element.kind), ...child.notes] })),
+            id: part.element.id, label: part.element.name, meta: [kindLabel(model, part.kind), ...part.notes],
+            children: part.children().map(child => ({ id: child.element.id, label: child.element.name, meta: [kindLabel(model, child.kind), ...child.notes] })),
         }))} />
     </div>;
 }

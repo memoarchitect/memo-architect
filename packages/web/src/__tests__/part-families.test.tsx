@@ -71,6 +71,17 @@ it('shows a hardware system as a tree before it has parts', () => {
     expect(names(familyParts(early, 'hardware', ['deployedOn']).trees)).toEqual(['Cabinet', 'Pump hardware']);
 });
 
+it('calls a hardware system typed by a definition of the project a hardware system', () => {
+    const probe = el('probe', 'ProbeAssembly', 'Probe');
+    const typed = { ...model, elements: { ...model.elements, probe }, registries: { ...model.registries, kinds: [...model.registries!.kinds,
+        kind('HardwareSystem', 'Hardware system', 'HardwareAssembly'), kind('ProbeAssembly', 'Probe assembly', 'HardwareSystem')] } } as unknown as MemoModelDTO;
+    useModelStore.setState({ model: typed });
+    render(<PartFamilyHome family="hardware" />);
+    expect(host.textContent).toContain('Hardware system');
+    expect(host.textContent).not.toContain('Probe assembly');
+    expect(host.textContent).toContain('Hardware assembly');
+});
+
 it('counts usages in a bill, not the definition as well, and keeps SOUP items of one definition apart', () => {
     const board = hardwareBill(model, ids).find(row => row.targetId === 'Board')!;
     expect([board.name, board.qty, board.attributes.partNumber]).toEqual(['Control board', 2, 'PN-1']);

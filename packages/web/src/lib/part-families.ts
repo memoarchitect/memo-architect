@@ -14,13 +14,15 @@ import { SOUP_KIND } from './soup-view';
 export type PartFamily = 'software' | 'hardware';
 
 /** `kinds`: the family's design. `realized`: what carries it in service. `system`: a part that is a tree whatever it holds. `elsewhere`: what has a page of its own. */
-const FAMILIES: Record<PartFamily, { kinds: string[]; realized: string[]; system: string[]; elsewhere: string[] }> = {
+const FAMILIES: Record<PartFamily, { kinds: string[]; realized: string[]; system: [string]; elsewhere: string[] }> = {
     software: { kinds: ['SoftwareElement'], realized: ['SoftwareDeploymentUnit', 'RuntimeEnvironment'], system: ['SoftwareSystem'], elsewhere: [SOUP_KIND, 'UIElement'] },
     hardware: { kinds: ['PhysicalElement'], realized: ['ProcessingNode', 'MemoryDevice'], system: ['HardwareSystem'], elsewhere: [] },
 };
 
 export interface FamilyPart {
     element: MemoElement;
+    /** What the page calls it: a system of the family by the ontology's kind, also when the project types it by a definition of its own. */
+    kind: string;
     /** What the model says of it besides its kind: the systems it realizes, or what it is placed on. */
     notes: string[];
     children: () => FamilyPart[];
@@ -67,6 +69,7 @@ export function familyParts(model: MemoModelDTO, family: PartFamily, placedBy: r
     const partsOf = (id: string) => [...new Map([...held.get(id) ?? [], ...held.get(definitionOf[id]) ?? [], ...placed.get(id) ?? []].map(part => [part.id, part])).values()];
     const read = (element: MemoElement, above: ReadonlySet<string>): FamilyPart => ({
         element,
+        kind: isSystem(element) ? system[0] : element.kind,
         notes: [...realizes.get(element.id) ?? [], ...placedOn.get(element.id) ?? []],
         children: () => partsOf(element.id).filter(part => !above.has(part.id)).map(part => read(part, new Set([...above, part.id]))).sort(byName),
     });
