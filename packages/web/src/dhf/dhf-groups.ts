@@ -9,6 +9,7 @@
 
 import type { DhfRepoTemplateInfo } from '@engine/browser';
 import { listBuiltInTemplates } from './built-in-templates';
+import { familyShade } from '../lib/item-colors';
 
 export interface DhfTemplate {
     id: string;
@@ -53,21 +54,16 @@ const CATEGORY_ORDER: readonly string[] = [
     'Regulatory & Compliance',
 ];
 
-// A fixed palette indexed by a hash of the category id, so a group keeps its
-// color when a sibling is added or removed.
-const PALETTE = [
-    '#dc2626', '#2563eb', '#7c3aed', '#0891b2',
-    '#0d9488', '#4f46e5', '#059669', '#b45309', '#d97706',
-];
 
 function slugifyCategory(label: string): string {
     return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'category';
 }
 
+/** A shade of the documents' colour, by a hash of the category id, so a group keeps its color when a sibling is added or removed. */
 function colorFor(id: string): string {
     let hash = 0;
     for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-    return PALETTE[hash % PALETTE.length];
+    return familyShade('information', hash);
 }
 
 function shortStandard(designation: string | undefined): string | undefined {

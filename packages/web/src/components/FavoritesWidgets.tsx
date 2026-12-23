@@ -19,6 +19,7 @@ import { FavoriteToggle } from './FavoriteToggle';
 import '../views/home-dashboard.css';
 import { Rail, RailCard } from './ui/Rail';
 import { GLYPHS, ListColumn, ListRow, type Tone } from './ui/Cards';
+import { ItemColors } from './ui/ItemColors';
 import { Segmented } from './ui/Controls';
 import { useShelfNote } from './ui/Shelf';
 
@@ -204,12 +205,12 @@ export function JumpBackInWidget() {
                                 {three.map(entry => {
                                     const isGroup = entry.favorite.type === 'package' || entry.favorite.type === 'folder';
                                     const what = kicker(entry.what, entry.id, entry.missing);
-                                    return <ListRow key={keyOf(entry.favorite)} {...LOOK[entry.favorite.type]} title={entry.title} faded={entry.missing}
+                                    return <ItemColors key={keyOf(entry.favorite)} of="information"><ListRow {...LOOK[entry.favorite.type]} title={entry.title} faded={entry.missing}
                                         caption={isGroup && !entry.missing ? `${what} · ${favoriteMembers(model, entry.favorite).length} elements` : what}
                                         onOpen={openOf(entry)}
                                         corner={entry.missing
                                             ? (tab === 'starred' ? <button type="button" className="hd-remove" onClick={() => toggleFavorite(entry.favorite)}>Remove</button> : undefined)
-                                            : <FavoriteToggle favorite={entry.favorite} />} />;
+                                            : <FavoriteToggle favorite={entry.favorite} />} /></ItemColors>;
                                 })}
                             </ListColumn>
                         ))}

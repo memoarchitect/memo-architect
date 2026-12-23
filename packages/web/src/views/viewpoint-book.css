@@ -143,12 +143,12 @@
 }
 .library-cover {
     width: min(370px, 80vw); height: 208px; padding: 24px 28px; color: var(--paper);
-    background: linear-gradient(125deg, var(--ink) 15%, var(--teal)); box-shadow: 0 5px 10px color-mix(in srgb, var(--ink) 12%, transparent);
+    background: linear-gradient(125deg, var(--ink) 15%, var(--item-0, var(--teal))); box-shadow: 0 5px 10px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 .library-cover::before { content: ''; position: absolute; inset: 0 auto 0 8px; border-left: 1px solid currentColor; opacity: .2; }
-.library-cover[data-tone="1"] { background: linear-gradient(120deg, var(--ink), var(--muted)); }
-.library-cover[data-tone="2"] { background: linear-gradient(145deg, var(--teal), var(--sub)); }
-.library-cover .cover-art { position: absolute; top: -14px; right: -22px; width: 59%; color: var(--spot); opacity: .8; }
+.library-cover[data-tone="1"] { background: linear-gradient(120deg, var(--item-3, var(--ink)), var(--item-0, var(--muted))); }
+.library-cover[data-tone="2"] { background: linear-gradient(145deg, var(--item-1, var(--teal)), var(--ink)); }
+.library-cover .cover-art { position: absolute; top: -14px; right: -22px; width: 59%; color: color-mix(in srgb, var(--item-0, var(--spot)) 35%, var(--paper)); opacity: .8; }
 .library-cover > svg:not(.cover-art) { position: absolute; top: 24px; left: 28px; }
 .library-cover strong, .library-chapter strong { position: relative; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .library-cover strong { font-size: 26px; letter-spacing: -.03em; line-height: 1.15; }

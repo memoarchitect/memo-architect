@@ -5,7 +5,8 @@ import { useModelStore } from '../store/model-store';
 import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { Rail } from '../components/ui/Rail';
 import { useToolMenu } from '../components/ToolsAppLauncher';
-import { GLYPHS, toneOf, WideCard } from '../components/ui/Cards';
+import { GLYPHS, WideCard } from '../components/ui/Cards';
+import { ItemColors } from '../components/ui/ItemColors';
 import { ExploreSection } from '../components/ui/ExploreSection';
 import { TileList, ViewSwitch } from '../components/TileViews';
 import { useTileView } from '../lib/tile-view';
@@ -177,7 +178,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                         actionLabel={LEVEL_NAMES.clinical}
                         onAction={() => openClinical()}
                     >
-                        <TileList view={view} label={LEVEL_NAMES.clinical} per={4.25} columns={[kindLabel(model!, clinicalPreview.items[0].kind), hasProcedures ? 'Procedures' : 'Use cases']} items={clinicalPreview.items.map((item, index) => {
+                        <ItemColors of="clinical"><TileList view={view} label={LEVEL_NAMES.clinical} per={4.25} columns={[kindLabel(model!, clinicalPreview.items[0].kind), hasProcedures ? 'Procedures' : 'Use cases']} items={clinicalPreview.items.map((item, index) => {
                             const pic = clinicalPictures.get(item.attributes.providedId ?? '')
                                 ?? clinicalPictures.get(item.shortId ?? '')
                                 ?? resolveElementImageUrl(model, item.id);
@@ -190,7 +191,7 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                                 onOpen: () => openClinical(clinical!.carriedBy(item.id) ? { subject: clinical!.carriedBy(item.id)!.id } : clinicalPreview.isGroup ? { group: item.id } : { workflow: item.id }),
                                 under: () => below.map(child => { const procedure = clinical!.carriedBy(child.id), element = procedure ?? child; return { id: element.id, title: element.name, element, onOpen: () => openClinical(procedure ? { subject: procedure.id } : { group: child.id }) }; }),
                             };
-                        })} />
+                        })} /></ItemColors>
                     </ExploreSection>
                 )}
                 {!hasClinical && (
@@ -206,13 +207,13 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                         actionLabel={rootInfo ? 'System' : undefined}
                         onAction={rootInfo ? () => explore(rootInfo.id) : undefined}
                     >
-                        <TileList view={view} label={section.heading} per={4.25} columns={['System', 'Description']} items={section.items.map((item, index) => {
+                        <ItemColors of="explore-home"><TileList view={view} label={section.heading} per={4.25} columns={['System', 'Description']} items={section.items.map((item, index) => {
                             const image = loadSavedImage(item.id) ?? loadSavedImage(item.targetId)
                                 ?? resolveElementImageUrl(model, item.id) ?? resolveElementImageUrl(model, item.targetId);
                             const element = model?.elements[item.targetId] ?? model?.elements[item.id];
                             return { id: item.id, title: item.name, element, image: image ?? undefined, cells: [element?.doc],
                                 fallback: <SystemArtwork compact variant={index} />, onOpen: () => explore(item.targetId) };
-                        })} />
+                        })} /></ItemColors>
                     </ExploreSection>
                 )}
                 {books.length > 0 && (
@@ -223,18 +224,18 @@ export function ExploreLandingPage({ children }: { children?: ReactNode }) {
                         actionLabel="Books"
                         onAction={() => openBooks()}
                     >
-                        <TileList view={view} label="Books" per={4.25} glyph={GLYPHS.book} columns={['Book', 'System', 'Chapters']} items={books.map(entry => ({
+                        <ItemColors of="viewpoints"><TileList view={view} label="Books" per={4.25} glyph={GLYPHS.book} columns={['Book', 'System', 'Chapters']} items={books.map(entry => ({
                             id: entry.book.id, title: entry.book.title, cells: [entry.systemLabel, entry.book.chapters.length], onOpen: () => openBooks(entry),
                             meta: `${entry.systemLabel ? `${entry.systemLabel} · ` : ''}${entry.book.chapters.length} ${entry.book.chapters.length === 1 ? 'chapter' : 'chapters'}`,
-                        }))} />
+                        }))} /></ItemColors>
                     </ExploreSection>
                 )}
                 <section>
                     <h2>Modeling</h2>
                     <Rail label="Modeling" per={3}>
-                        {modeling.map((tool, index) => (
-                            <WideCard key={tool.id} title={tool.label} icon={tool.glyph} tone={toneOf(index)}
-                                caption={tool.caption} onOpen={tool.onLaunch} />
+                        {modeling.map(tool => (
+                            <ItemColors key={tool.id} of={tool.id}><WideCard title={tool.label} icon={tool.glyph} tone={0}
+                                caption={tool.caption} onOpen={tool.onLaunch} /></ItemColors>
                         ))}
                     </Rail>
                 </section>

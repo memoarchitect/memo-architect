@@ -60,6 +60,7 @@ import { kindExtensionTag } from '../lib/extensions';
 import { useOpenDomain } from '../lib/open-domain';
 import { operationalLevelLabel } from '../lib/pathways';
 import * as elementColors from '../lib/element-colors';
+import { itemColor } from '../lib/item-colors';
 import { placeOf } from '../navigation/nav-sections';
 
 const ScenarioExplorer = lazy(() => import('../views/ScenarioEditor').then(module => ({ default: module.ScenarioEditor })));
@@ -2961,7 +2962,7 @@ function ViewpointTree({ searchTerm, model, scope, features, expanded, toggle }:
     const renderViewpoint = (vp: ViewpointDTO, depth: number): React.ReactNode => {
                 const children = viewpointChildren.get(vp.id) ?? [];
                 const isExpanded = isOpen(vp.id);
-                const vpColor = vp.visibleLayers?.[0] ? elementColors.layerColor(vp.visibleLayers[0]) : COLOR.muted;
+                const vpColor = itemColor('viewpoints');
                 const allDiagrams = globalDiagramsFor(vp.id);
                 const displayedDiags = filterDiagrams(allDiagrams);
                 const familyCount = (function total(node: ViewpointDTO): number {

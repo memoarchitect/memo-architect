@@ -5,6 +5,7 @@ import { FONT } from '../styles/tokens';
 import type { MemoElement, DiagramDTO } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
+import { itemColor } from '../lib/item-colors';
 
 /** Dispatched on window to open the palette without the keyboard. */
 export const OPEN_COMMAND_PALETTE = 'memo:open-command-palette';
@@ -61,10 +62,10 @@ export function CommandPalette() {
 
         // Tools
         result.push(
-            { id: 'tool:dsm', label: 'DSM', sublabel: 'Design Structure Matrix', kind: 'tool', action: () => setActiveView({ type: 'dsm' }) },
-            { id: 'tool:traceability', label: 'Traceability Matrix', sublabel: 'N\u00d7N trace matrix with presets', kind: 'tool', action: () => setActiveView({ type: 'traceability' }) },
-            { id: 'tool:interfaces', label: 'Interfaces', sublabel: 'The interfaces between two parts, savable as a page', kind: 'tool', action: () => setActiveView({ type: 'interfaces' }) },
-            { id: 'tool:ontology', label: 'Ontology', sublabel: 'Ontology Viewer', kind: 'tool', action: () => setActiveView({ type: 'ontology' }) },
+            { id: 'tool:dsm', color: itemColor('dsm'), label: 'DSM', sublabel: 'Design Structure Matrix', kind: 'tool', action: () => setActiveView({ type: 'dsm' }) },
+            { id: 'tool:traceability', color: itemColor('traceability'), label: 'Traceability Matrix', sublabel: 'N\u00d7N trace matrix with presets', kind: 'tool', action: () => setActiveView({ type: 'traceability' }) },
+            { id: 'tool:interfaces', color: itemColor('interfaces'), label: 'Interfaces', sublabel: 'The interfaces between two parts, savable as a page', kind: 'tool', action: () => setActiveView({ type: 'interfaces' }) },
+            { id: 'tool:ontology', color: itemColor('ontology'), label: 'Ontology', sublabel: 'Ontology Viewer', kind: 'tool', action: () => setActiveView({ type: 'ontology' }) },
         );
 
         if (!model) return result;
@@ -93,6 +94,7 @@ export function CommandPalette() {
                 label: vp.label,
                 sublabel: 'Viewpoint',
                 kind: 'viewpoint',
+                color: itemColor('viewpoints'),
                 action: () => {
                     selectViewpoint(vp.id);
                     setExplorerTab('views');

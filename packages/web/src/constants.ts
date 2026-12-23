@@ -4,7 +4,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { ViewKind } from '@engine/browser';
+import { familyShade } from './lib/item-colors';
 
+// A view's colour is a shade of the information family (lib/item-colors.ts).
 // Colours are not kept here: an element's is its kind's and a layer's is the ontology's (lib/element-colors.ts).
 
 export const LAYER_LABELS: Record<string, string> = {
@@ -79,14 +81,14 @@ export interface ViewKindMeta {
 }
 
 export const VIEW_KIND_META: Record<ViewKind, ViewKindMeta> = {
-    general:         { label: 'GEN',  fullName: 'General View',          color: '#7B68EE' },
-    interconnection: { label: 'INT',  fullName: 'Interconnection View',  color: '#1ABC9C' },
-    actionflow:      { label: 'ACT',  fullName: 'Action Flow View',      color: '#F39C12' },
-    statetransition: { label: 'STM',  fullName: 'State Transition View', color: '#FF6B6B' },
-    sequence:        { label: 'SEQ',  fullName: 'Sequence View',         color: '#3498DB' },
-    grid:            { label: 'GRID', fullName: 'Grid View',             color: '#2ECC71' },
-    browser:         { label: 'BRW',  fullName: 'Browser View',          color: '#95A5A6' },
-    geometry:        { label: 'GEO',  fullName: 'Geometry View',         color: '#8E44AD' },
+    general:         { label: 'GEN',  fullName: 'General View',          color: familyShade('information', 0) },
+    interconnection: { label: 'INT',  fullName: 'Interconnection View',  color: familyShade('information', 1) },
+    actionflow:      { label: 'ACT',  fullName: 'Action Flow View',      color: familyShade('information', 2) },
+    statetransition: { label: 'STM',  fullName: 'State Transition View', color: familyShade('information', 3) },
+    sequence:        { label: 'SEQ',  fullName: 'Sequence View',         color: familyShade('information', 4) },
+    grid:            { label: 'GRID', fullName: 'Grid View',             color: familyShade('information', 5) },
+    browser:         { label: 'BRW',  fullName: 'Browser View',          color: familyShade('information', 6) },
+    geometry:        { label: 'GEO',  fullName: 'Geometry View',         color: familyShade('information', 7) },
 };
 
 // ─── Diagram Type Metadata ──────────────────────────────────────────────────
@@ -109,23 +111,23 @@ export const DIAGRAM_TYPE_META: Record<string, DiagramTypeMeta> = {
     browser: { code: 'BRW', label: 'BRW', fullName: 'Browser', color: VIEW_KIND_META.browser.color, viewKind: 'browser' },
     grid: { code: 'GRID', label: 'GRID', fullName: 'Grid', color: VIEW_KIND_META.grid.color, viewKind: 'grid' },
     trace: { code: 'TRC', label: 'TRC', fullName: 'Requirements trace', color: VIEW_KIND_META.grid.color, viewKind: 'grid' },
-    bdd:  { code: 'BDD',  label: 'BDD',  fullName: 'Block Definition Diagram', color: '#7B68EE', viewKind: 'general' },
-    ibd:  { code: 'IBD',  label: 'IBD',  fullName: 'Internal Block Diagram',   color: '#1ABC9C', viewKind: 'interconnection' },
-    req:  { code: 'REQ',  label: 'REQ',  fullName: 'Requirements Diagram',     color: '#4A90D9', viewKind: 'general' },
-    ucd:  { code: 'UCD',  label: 'UCD',  fullName: 'Use Case Diagram',         color: '#E67E22', viewKind: 'general' },
-    context: { code: 'CTX', label: 'CTX', fullName: 'System Context Diagram',  color: '#5DADE2', viewKind: 'general' },
-    act:  { code: 'ACT',  label: 'ACT',  fullName: 'Activity Diagram',         color: '#F39C12', viewKind: 'actionflow' },
-    afd:  { code: 'AFD',  label: 'AFD',  fullName: 'Action Flow Diagram',      color: '#FF6B6B', viewKind: 'actionflow' },
-    ofd:  { code: 'OFD',  label: 'OFD',  fullName: 'Operational Flow Diagram', color: '#F39C12', viewKind: 'actionflow' },
-    ffd:  { code: 'FFD',  label: 'FFD',  fullName: 'Functional Flow Diagram',  color: '#F39C12', viewKind: 'actionflow' },
-    pkg:  { code: 'PKG',  label: 'PKG',  fullName: 'Package Diagram',          color: '#95A5A6', viewKind: 'general' },
-    par:  { code: 'PAR',  label: 'PAR',  fullName: 'Parametric Diagram',       color: '#2ECC71', viewKind: 'interconnection' },
-    risk: { code: 'RISK', label: 'RISK', fullName: 'Risk Diagram',             color: '#E74C3C', viewKind: 'general' },
-    stm:  { code: 'STM',  label: 'STM',  fullName: 'State Transition Diagram', color: '#FF6B6B', viewKind: 'statetransition' },
-    seq:  { code: 'SEQ',  label: 'SEQ',  fullName: 'Sequence Diagram',         color: '#3498DB', viewKind: 'sequence' },
-    fmea: { code: 'FMEA', label: 'FMEA', fullName: 'FMEA Matrix',              color: '#E74C3C', viewKind: 'grid' },
-    alloc: { code: 'ALLOC', label: 'ALLOC', fullName: 'Allocation Matrix',     color: '#E67E22', viewKind: 'grid' },
-    'threat-model': { code: 'THREAT', label: 'THREAT', fullName: 'Threat Model Diagram', color: '#C0392B', viewKind: 'general' },
+    bdd:  { code: 'BDD',  label: 'BDD',  fullName: 'Block Definition Diagram', color: VIEW_KIND_META.general.color, viewKind: 'general' },
+    ibd:  { code: 'IBD',  label: 'IBD',  fullName: 'Internal Block Diagram',   color: VIEW_KIND_META.interconnection.color, viewKind: 'interconnection' },
+    req:  { code: 'REQ',  label: 'REQ',  fullName: 'Requirements Diagram',     color: VIEW_KIND_META.general.color, viewKind: 'general' },
+    ucd:  { code: 'UCD',  label: 'UCD',  fullName: 'Use Case Diagram',         color: VIEW_KIND_META.general.color, viewKind: 'general' },
+    context: { code: 'CTX', label: 'CTX', fullName: 'System Context Diagram',  color: VIEW_KIND_META.general.color, viewKind: 'general' },
+    act:  { code: 'ACT',  label: 'ACT',  fullName: 'Activity Diagram',         color: VIEW_KIND_META.actionflow.color, viewKind: 'actionflow' },
+    afd:  { code: 'AFD',  label: 'AFD',  fullName: 'Action Flow Diagram',      color: VIEW_KIND_META.actionflow.color, viewKind: 'actionflow' },
+    ofd:  { code: 'OFD',  label: 'OFD',  fullName: 'Operational Flow Diagram', color: VIEW_KIND_META.actionflow.color, viewKind: 'actionflow' },
+    ffd:  { code: 'FFD',  label: 'FFD',  fullName: 'Functional Flow Diagram',  color: VIEW_KIND_META.actionflow.color, viewKind: 'actionflow' },
+    pkg:  { code: 'PKG',  label: 'PKG',  fullName: 'Package Diagram',          color: VIEW_KIND_META.general.color, viewKind: 'general' },
+    par:  { code: 'PAR',  label: 'PAR',  fullName: 'Parametric Diagram',       color: VIEW_KIND_META.interconnection.color, viewKind: 'interconnection' },
+    risk: { code: 'RISK', label: 'RISK', fullName: 'Risk Diagram',             color: VIEW_KIND_META.general.color, viewKind: 'general' },
+    stm:  { code: 'STM',  label: 'STM',  fullName: 'State Transition Diagram', color: VIEW_KIND_META.statetransition.color, viewKind: 'statetransition' },
+    seq:  { code: 'SEQ',  label: 'SEQ',  fullName: 'Sequence Diagram',         color: VIEW_KIND_META.sequence.color, viewKind: 'sequence' },
+    fmea: { code: 'FMEA', label: 'FMEA', fullName: 'FMEA Matrix',              color: VIEW_KIND_META.grid.color, viewKind: 'grid' },
+    alloc: { code: 'ALLOC', label: 'ALLOC', fullName: 'Allocation Matrix',     color: VIEW_KIND_META.grid.color, viewKind: 'grid' },
+    'threat-model': { code: 'THREAT', label: 'THREAT', fullName: 'Threat Model Diagram', color: VIEW_KIND_META.general.color, viewKind: 'general' },
 };
 
 /**

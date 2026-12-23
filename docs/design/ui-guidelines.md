@@ -60,6 +60,11 @@ Every colour, font size, radius, shadow and transition comes from `src/styles/to
   for, then use it.
 - **Element and layer colours come from the ontology**, through `lib/element-colors.ts`. Never pick a
   colour for a kind or a layer (see "Code is shared, never copied" in the workspace `AGENTS.md`).
+- **The colour of a page, tool, book, view or document comes from `lib/item-colors.ts`.** Five families, each one hue:
+  architecture (a shade per layer), assurance, what displays information from the model (books, viewpoints, views,
+  tables, documents), tools, and the app itself in grey. The items of a family take shades and their icon tells them
+  apart. Give a new item its place in `ITEMS`; `itemColor(id)` is its colour, and tiles and covers (`.ui-tone-*`) take
+  the colour of the page they are on, or of the `ItemColors` around them.
 - Status, severity, flow kind and port direction keep their own colours, also as tokens.
 
 ## Navigation (sidebar)

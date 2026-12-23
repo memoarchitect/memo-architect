@@ -2,13 +2,13 @@
 // Used identically in both UnifiedTopBar and SymmetricExplorePage so the Tools
 // entries never change across contexts.
 
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { openExplorer, useBrowserMode } from '../store/browser-mode';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { LEVEL_NAMES, viewToPath } from '../view-routes';
-import { COLOR } from '../styles/tokens';
+import { itemColor, itemTones, type ItemFamily } from '../lib/item-colors';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
 import { launcherIsAvailable, openLauncher } from '../lib/launcher-client';
 import { SidebarIcon } from './sidebar-icons';
@@ -23,7 +23,8 @@ interface AppTile {
     id: string;
     label: string;
     path: string;
-    color: string;
+    /** The family a layer that has no colour of its own is coloured in. */
+    family?: ItemFamily;
     icon: React.ReactNode;
     onLaunch: () => void;
     /** The ontology kind the tool works on: the method layer that holds the kind is the layer the tool is listed in. */
@@ -31,6 +32,8 @@ interface AppTile {
     /** The tool is the page of its layer, so the layer's own tile opens it. */
     layerPage?: boolean;
 }
+
+const colorOf = (app: AppTile) => itemColor(app.id, app.family);
 
 interface ToolGroup { title: string; apps: AppTile[] }
 
@@ -78,7 +81,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
 
     const explorationApps: AppTile[] = [
         {
-            id: 'home', label: 'Home', path: '/', color: '#0F766E',
+            id: 'home', label: 'Home', path: '/',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round">
                     <path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z" />
@@ -90,7 +93,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'explore-home', kind: 'System',
             label: 'Systems',
             path: '/systems',
-            color: '#0D9488',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 2 2 7l10 5 10-5-10-5Z" />
@@ -104,7 +106,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'model-tree',
             label: 'Model Explorer',
             path: '/catalog',
-            color: '#2563EB',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M3 6h6v4H3zM15 4h6v4h-6zM15 16h6v4h-6z" />
@@ -123,7 +124,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'viewpoints',
             label: 'Books',
             path: '/viewpoints',
-            color: '#0284C7',
             icon: <Glyph path={GLYPHS.book} />,
             onLaunch: () => openBooks(false),
         },
@@ -131,7 +131,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'view-explorer',
             label: 'View Explorer',
             path: '/viewpoints',
-            color: '#4F46E5',
             icon: <Glyph path={GLYPHS.view} />,
             onLaunch: () => openBooks(true),
         },
@@ -139,7 +138,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'tables',
             label: 'Tables',
             path: '/table',
-            color: '#16A34A',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -152,7 +150,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'dashboards',
             label: 'Dashboards',
             path: '/dashboards',
-            color: '#0891B2',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="3" width="8" height="10" rx="1.5" />
@@ -167,7 +164,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'method',
             label: 'Guided Pathways',
             path: '/method',
-            color: '#0D9488',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="12" r="9" />
@@ -180,7 +176,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'ai',
             label: 'AI Tools',
             path: '/ai',
-            color: '#7C3AED',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="m12 3 2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5L12 3Z" />
@@ -194,7 +189,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'analysis',
             label: 'Notebooks',
             path: '/analysis',
-            color: '#EA580C',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
@@ -208,9 +202,9 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
     const operational = layers?.find(layer => layer.workbench === 'operational')?.name ?? 'layerOperational';
     const functional = layers?.find(layer => layer.workbench === 'functional')?.name ?? 'layerFunctional';
     const safety = layers?.find(layer => layer.standardReference === 'ISO 14971')?.name ?? 'disciplineSafetyRisk';
-    const modelingTool = (id: string, label: string, caption: string, glyph: string, color: string, view: ActiveView) => {
+    const modelingTool = (id: string, label: string, caption: string, glyph: string, view: ActiveView) => {
         const path = viewToPath(view)!;
-        return { id, label, caption, glyph, path, color, icon: <Glyph path={glyph} />,
+        return { id, label, caption, glyph, path, icon: <Glyph path={glyph} />,
             onLaunch: () => openView(view, 'diagram', path) };
     };
     const guided = isFeatureEnabled('guide');
@@ -218,10 +212,10 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         work, LEVEL_NAMES[work],
         work === 'clinical' ? 'Clinical workflows and scenarios' : 'System workflows and scenarios',
         work === 'clinical' ? 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z' : GLYPHS.viewpoint,
-        work === 'clinical' ? COLOR.secondary : COLOR.primary, { type: 'pathway', layer: operational, work },
+        { type: 'pathway', layer: operational, work },
     )) : [];
     const risk = modelingTool('risk-analysis', 'Risk Analysis', guided ? 'ISO 14971 · Hazards, harms and controls' : 'System risks and controls',
-        'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10ZM12 8v4M12 16h.01', COLOR.warning,
+        'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10ZM12 8v4M12 16h.01',
         { type: 'pathway', layer: safety });
     if (!guided) {
         risk.path = '/explore?section=assurance&sub=risk';
@@ -235,7 +229,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'dsm',
             label: 'Design Structure Matrix',
             path: '/dsm',
-            color: '#4F46E5',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -250,7 +243,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'interfaces', kind: 'LogicalInterface',
             label: 'Interfaces',
             path: '/interfaces',
-            color: '#0891B2',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
@@ -263,7 +255,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'use-cases',
             label: 'Use Cases',
             path: '/use-cases',
-            color: '#7C3AED',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="6" cy="6" r="3" />
@@ -278,7 +269,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'cybersecurity', kind: 'Threat', layerPage: true,
             label: 'Cybersecurity',
             path: '/explore?section=software&sub=cybersecurity',
-            color: '#0F766E',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="11" width="18" height="11" rx="2" />
@@ -291,7 +281,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'ui-screens', kind: 'UIElement',
             label: 'UI Screens',
             path: '/ui-screens',
-            color: '#DB2777',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="2" y="3" width="20" height="14" rx="2" />
@@ -304,7 +293,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'variability',
             label: 'Variability',
             path: '/variability',
-            color: '#9333EA',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
@@ -319,7 +307,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'traceability',
             label: 'Traceability',
             path: '/traceability',
-            color: '#059669',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M9 11l3 3L22 4" />
@@ -332,7 +319,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'dhf',
             label: 'Documents',
             path: '/documents',
-            color: '#1D4ED8',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
@@ -345,7 +331,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'releases',
             label: 'Releases',
             path: '/releases',
-            color: '#0F766E',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z" />
@@ -359,7 +344,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'soup', kind: 'SOUPSoftwareModule',
             label: 'SOUP',
             path: '/soup',
-            color: '#D97706',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
@@ -372,7 +356,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'review',
             label: 'Design Review',
             path: '/review',
-            color: '#2563EB',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
@@ -385,7 +368,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'suspect',
             label: 'Suspect Links',
             path: '/suspect-links',
-            color: '#DC2626',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
@@ -398,7 +380,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'projects',
             label: 'Projects and Impact',
             path: '/projects',
-            color: '#EA580C',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="18" cy="18" r="3" />
@@ -413,7 +394,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
                 id: 'diff',
                 label: 'Model Diff',
                 path: '/diff',
-                color: '#475569',
                 icon: (
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M12 3v18M5 8h4M7 6v4M15 16h4" />
@@ -425,7 +405,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
                 id: 'statistics',
                 label: 'Statistics',
                 path: '/statistics',
-                color: '#0284C7',
                 icon: (
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M18 20V10M12 20V4M6 20v-6" />
@@ -442,7 +421,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'launcher',
             label: 'Launcher',
             path: '#launcher',
-            color: '#0F172A',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="3" y="3" width="7" height="7" rx="1.5" />
@@ -457,7 +435,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'import',
             label: 'Import',
             path: '/import',
-            color: '#16A34A',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -471,7 +448,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'ontology',
             label: 'Ontology',
             path: '/ontology',
-            color: '#4F46E5',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="5" r="2.5" />
@@ -486,7 +462,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'rules',
             label: 'Rules',
             path: '/rules',
-            color: '#DC2626',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
@@ -499,7 +474,6 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             id: 'settings',
             label: 'Settings',
             path: '/settings',
-            color: '#475569',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="12" cy="12" r="3" />
@@ -510,21 +484,20 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         },
     ];
 
-    const reader = (type: 'clinical' | 'operational' | 'functional', kind: string, label: string, color: string, glyph: string): AppTile => ({
-        id: `${type}-explorer`, kind, layerPage: true, label, path: `/${type}`, color, icon: <Glyph path={glyph} />,
+    const reader = (type: 'clinical' | 'operational' | 'functional', kind: string, label: string, glyph: string): AppTile => ({
+        id: `${type}-explorer`, kind, layerPage: true, label, path: `/${type}`, icon: <Glyph path={glyph} />,
         onLaunch: () => openView({ type }, 'diagram', `/${type}`),
     });
     const readers = [
-        reader('clinical', 'ClinicalUseCase', LEVEL_NAMES.clinical, '#0D9488', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
-        reader('operational', 'OperationalUseCase', LEVEL_NAMES.operational, COLOR.primary, GLYPHS.viewpoint),
-        reader('functional', 'SystemFunction', LEVEL_NAMES.functional, '#0F766E', GLYPHS.workflow),
+        reader('clinical', 'ClinicalUseCase', LEVEL_NAMES.clinical, 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
+        reader('operational', 'OperationalUseCase', LEVEL_NAMES.operational, GLYPHS.viewpoint),
+        reader('functional', 'SystemFunction', LEVEL_NAMES.functional, GLYPHS.workflow),
     ];
 
     const functionsTile: AppTile = {
         id: 'functions', kind: 'SystemFunction',
         label: 'Functions',
         path: guided ? `/method/${functional}` : '/explore?section=behavior&tab=functions',
-        color: '#0F766E',
         icon: (
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="9" y="3" width="6" height="5" rx="1" />
@@ -538,15 +511,15 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
             : openView({ type: 'explore' }, 'diagram', '/explore?section=behavior&tab=functions'),
     };
 
-    const page = (type: 'software' | 'hardware' | 'sbom' | 'bom', label: string, color: string, glyph: string): AppTile => ({
-        id: type, label, path: `/${type}`, color, icon: <Glyph path={glyph} />,
+    const page = (type: 'software' | 'hardware' | 'sbom' | 'bom', label: string, glyph: string): AppTile => ({
+        id: type, label, path: `/${type}`, icon: <Glyph path={glyph} />,
         onLaunch: () => openView({ type }, type === 'sbom' || type === 'bom' ? 'dashboard' : 'diagram', `/${type}`),
     });
     const partPages = [
-        page('software', 'Software', '#4F46E5', 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16'),
-        page('sbom', 'SBOM', '#0284C7', BILL_GLYPH),
-        page('hardware', 'Hardware', '#475569', 'M6 6h12v12H6zM10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4'),
-        page('bom', 'BOM', '#EA580C', BILL_GLYPH),
+        page('software', 'Software', 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16'),
+        page('sbom', 'SBOM', BILL_GLYPH),
+        page('hardware', 'Hardware', 'M6 6h12v12H6zM10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4'),
+        page('bom', 'BOM', BILL_GLYPH),
     ];
 
     const allTiles: AppTile[] = [...readers, functionsTile, ...partPages, ...explorationApps, ...architectureApps, ...assuranceApps, ...workspaceApps];
@@ -564,7 +537,8 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         const own = tools.find(tool => tool.layerPage);
         const view: ActiveView = { type: 'pathway', layer: layer.name };
         const page = own ? { ...own, label: layer.label } : guided ? {
-            id: `layer:${layer.name}`, label: layer.label, path: viewToPath(view)!, color: COLOR.secondary,
+            id: `layer:${layer.name}`, label: layer.label, path: viewToPath(view)!,
+            family: layer.axis === 'architecture' ? 'architecture' as const : 'assurance' as const,
             icon: <SidebarIcon name={LAYER_ICONS[layer.name] ?? 'domain-architecture'} className="tal-layer-icon" />,
             onLaunch: () => openView(view, 'diagram', viewToPath(view)!),
         } : undefined;
@@ -647,6 +621,13 @@ export function ToolsAppLauncher({ groups, layerTools, active, shown }: ReturnTy
     const wrapRef = useRef<HTMLDivElement>(null);
     const keyboardOpen = useRef(false);
 
+    // The page is coloured as the entry it is opened from; a view, an element or a document has no entry and shows the model.
+    const page = active?.id, family = active?.family;
+    useLayoutEffect(() => {
+        const root = document.documentElement.style;
+        for (const [name, color] of Object.entries(itemTones(page, family))) root.setProperty(name, color);
+    }, [page, family]);
+
     // The layers come with the method, which only some pages ask for: opening the menu asks when no page has.
     const guide = useModelStore(s => s.guide);
     const connected = useModelStore(s => s.connected);
@@ -692,7 +673,7 @@ export function ToolsAppLauncher({ groups, layerTools, active, shown }: ReturnTy
             aria-current={active?.id === app.id ? 'page' : undefined}
             onClick={() => { setOpen(false); app.onLaunch(); }}
         >
-            <span className="tal-tile-badge" style={{ background: app.color }} aria-hidden="true">{app.icon}</span>
+            <span className="tal-tile-badge" style={{ background: colorOf(app) }} aria-hidden="true">{app.icon}</span>
             <span className="tal-tile-label">{app.label}</span>
         </button>
     );
@@ -731,7 +712,7 @@ export function ToolsAppLauncher({ groups, layerTools, active, shown }: ReturnTy
                 aria-label={`Apps & Tools · ${shown?.label ?? 'Switch tool'}`}
                 title="Switch tool"
             >
-                <span className="tal-symbol" style={{ background: shown?.color }} aria-hidden="true">
+                <span className="tal-symbol" style={{ background: shown && colorOf(shown) }} aria-hidden="true">
                     {shown?.icon ?? '✦'}
                 </span>
                 <span className="tal-name">{shown?.label ?? 'Apps & Tools'}</span>

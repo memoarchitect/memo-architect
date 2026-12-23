@@ -1,10 +1,11 @@
 /* Dashboard cards (Cards.tsx). White on the shelf's near-white ground, a hairline border, raised on hover. */
 
-.ui-tone-0 { background: #e6f8f2; color: #0b9e78; }
-.ui-tone-1 { background: #eaf2ff; color: #3b7dd8; }
-.ui-tone-2 { background: #f2eeff; color: #7c5cd6; }
-.ui-tone-3 { background: #fff3e3; color: #c77a12; }
-.ui-tone-4 { background: #fdecec; color: #c44343; }
+/* Five shades of the item a page or a section is about (lib/item-colors.ts). */
+.ui-tone-0 { background: color-mix(in srgb, var(--item-0, var(--color-text-secondary)) 12%, #fff); color: var(--item-0, var(--color-text-secondary)); }
+.ui-tone-1 { background: color-mix(in srgb, var(--item-1, var(--color-text-secondary)) 18%, #fff); color: var(--item-1, var(--color-text-secondary)); }
+.ui-tone-2 { background: color-mix(in srgb, var(--item-2, var(--color-text-secondary)) 9%, #fff); color: var(--item-2, var(--color-text-secondary)); }
+.ui-tone-3 { background: color-mix(in srgb, var(--item-3, var(--color-text-secondary)) 21%, #fff); color: var(--item-3, var(--color-text-secondary)); }
+.ui-tone-4 { background: color-mix(in srgb, var(--item-4, var(--color-text-secondary)) 15%, #fff); color: var(--item-4, var(--color-text-secondary)); }
 
 .ui-icon-tile { width: 46px; height: 46px; flex-shrink: 0; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; }
 .ui-icon-tile--large { width: 64px; height: 64px; border-radius: 16px; }

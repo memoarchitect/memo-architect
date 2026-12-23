@@ -27,7 +27,8 @@ import { useNavigation } from '../navigation/use-navigation';
 import { Donut } from '../components/ui/Donut';
 import { Sparkline } from '../components/ui/Sparkline';
 import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
-import * as elementColors from '../lib/element-colors';
+import { itemColor } from '../lib/item-colors';
+import { ItemColors } from '../components/ui/ItemColors';
 import { viewpointCaption } from './DashboardList';
 import { ExploreLandingPage } from './ExploreLandingPage';
 import { STAT_COLOR, statTone, type StatTone } from '../styles/tokens';
@@ -323,10 +324,10 @@ function SystemCoverageTable() {
     return (
         <BarTable title="Coverage by system" unit="elements" rowsAre="System"
             columns={[
-                { key: 'requirements', label: 'Requirements', color: elementColors.kindColor('MemoRequirementElement'), onOpen: () => openDomain('assurance') },
-                { key: 'risk', label: 'Risk', color: elementColors.kindColor('RiskItem'), onOpen: () => openDomain('assurance') },
-                { key: 'architecture', label: 'Architecture', color: elementColors.kindColor('LogicalComponent'), onOpen: () => openDomain('architecture') },
-                { key: 'verification', label: 'Verification', color: elementColors.kindColor('MemoVerificationCase'), onOpen: () => openDomain('assurance') },
+                { key: 'requirements', label: 'Requirements', color: itemColor('requirements'), onOpen: () => openDomain('assurance') },
+                { key: 'risk', label: 'Risk', color: itemColor('risk'), onOpen: () => openDomain('assurance') },
+                { key: 'architecture', label: 'Architecture', color: itemColor('architecture'), onOpen: () => openDomain('architecture') },
+                { key: 'verification', label: 'Verification', color: itemColor('verification'), onOpen: () => openDomain('assurance') },
             ]}
             rows={rows.map(row => ({ key: row.key, label: row.label, counts: row.coverage }))}
         />
@@ -342,10 +343,10 @@ function CoverageWidget() {
     const navigate = useNavigate();
     if (!stats) return null;
     const layers = [
-        { label: 'Requirements', count: stats.requirementsCount, color: elementColors.kindColor('MemoRequirementElement'), open: () => openDomain('assurance') },
-        { label: 'Risk', count: stats.riskCount, color: elementColors.kindColor('RiskItem'), open: () => openDomain('assurance') },
-        { label: 'Architecture', count: stats.architectureCount, color: elementColors.kindColor('LogicalComponent'), open: () => { setExplorerTab('views'); navigate('/viewpoints'); } },
-        { label: 'Verification', count: stats.verificationCount, color: elementColors.kindColor('MemoVerificationCase'), open: () => setActiveView({ type: 'traceability' }) },
+        { label: 'Requirements', count: stats.requirementsCount, color: itemColor('requirements'), open: () => openDomain('assurance') },
+        { label: 'Risk', count: stats.riskCount, color: itemColor('risk'), open: () => openDomain('assurance') },
+        { label: 'Architecture', count: stats.architectureCount, color: itemColor('architecture'), open: () => { setExplorerTab('views'); navigate('/viewpoints'); } },
+        { label: 'Verification', count: stats.verificationCount, color: itemColor('verification'), open: () => setActiveView({ type: 'traceability' }) },
     ];
     if (bySystem) return <div className="memo-widget hd-coverage-card"><SystemCoverageTable /></div>;
     const most = Math.max(1, ...layers.map(layer => layer.count));
@@ -461,9 +462,9 @@ function ViewpointDashboardsWidget({ category, loose }: { category?: string; loo
                 const id = viewpointDashboardId(vp.id);
                 const file = dashboards.find(d => d.id === id);
                 const views = vp.viewCount;
-                return <ArtCard key={vp.id} icon={GLYPHS.viewpoint} tone={toneOf(index)} kicker="Viewpoint" title={vp.label}
+                return <ItemColors key={vp.id} of="information"><ArtCard icon={GLYPHS.viewpoint} tone={toneOf(index)} kicker="Viewpoint" title={vp.label}
                     onOpen={() => setActiveView({ type: 'custom-dashboard', dashboardId: id })}
-                    caption={viewpointCaption(views, file?.scope)} />;
+                    caption={viewpointCaption(views, file?.scope)} /></ItemColors>;
             })}
         </Rail>
     );
@@ -568,10 +569,10 @@ function FeatureDashboardsWidget() {
     if (entries.length === 0) return <p className="memo-widget hd-empty"><em>Switch on a feature in Settings to list its pages here.</em></p>;
     return (
         <Rail label="Feature dashboards" per={2.12}>
-            {entries.map((entry, index) => (
-                <WideCard key={entry.id} icon={FEATURE_GLYPHS[entry.id] ?? GLYPHS.page} tone={toneOf(index + 3)} title={entry.label}
+            {entries.map(entry => (
+                <ItemColors key={entry.id} of={entry.id}><WideCard icon={FEATURE_GLYPHS[entry.id] ?? GLYPHS.page} tone={0} title={entry.label}
                     caption={FEATURE_CAPTIONS[entry.id]} chips={[NAV_SECTIONS.find(section => section.id === entry.section)?.label ?? '']}
-                    onOpen={() => openEntry(entry)} />
+                    onOpen={() => openEntry(entry)} /></ItemColors>
             ))}
         </Rail>
     );
