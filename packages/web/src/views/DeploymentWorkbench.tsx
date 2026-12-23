@@ -159,7 +159,7 @@ export function DeploymentWorkbench({ model, workspace, artifactId, canWrite, re
                             {choices.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
                         </select>
                     </label>
-                    {canWrite && <NewElementForm model={model} kinds={[kind]} addLabel={`Add ${label.toLowerCase()}`}
+                    {canWrite && <NewElementForm model={model} kinds={[kind]} preferredFile={workspace ? model.elements[workspace]?.file : undefined} addLabel={`Add ${label.toLowerCase()}`}
                         saveLabel={`Save ${label.toLowerCase()}`} onCreated={onSelect} />}
                 </section>;
             })}
