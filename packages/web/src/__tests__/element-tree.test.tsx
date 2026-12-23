@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { GrowingTree, type DecompositionNode, type TreeGrowth } from '../components/ui/DecompositionTree';
+import { DecompositionTree, GrowingTree, type DecompositionNode, type TreeGrowth } from '../components/ui/DecompositionTree';
 import { breakdownCards, breakdownGrowth, breakdownNodes, readBreakdown } from '../lib/breakdown';
 import { allocationUsage, functionGrowth } from '../lib/function-growth';
 import { writeFunctionalWork } from '../lib/functional-authoring';
@@ -163,5 +163,32 @@ describe('the tree', () => {
         expect(host.textContent).not.toContain('Child 3');
         await press('Show the 1 under Top 3'); await press('Child 3');
         expect(onSelect).toHaveBeenCalledWith('c3');
+        await press('Hide the 20 under Pump');
+        expect(host.textContent).not.toContain('Top 3');
+        await press('Show the 20 under Pump');
+        expect(host.textContent).toContain('Top 3');
+    });
+
+    it('collapses and expands DecompositionTree at root, branch, and nested child levels', async () => {
+        const nested: DecompositionNode[] = [{
+            id: 'hw', label: 'Catheter', children: [{
+                id: 'tip', label: 'Distal Tip', children: [{ id: 'elec', label: 'Electrode' }],
+            }],
+        }];
+        await show(<DecompositionTree rootLabel="Hardware" branches={nested} onSelect={() => {}} />);
+        expect(host.textContent).toContain('Electrode');
+        await press('Hide the 1 under Distal Tip');
+        expect(host.textContent).not.toContain('Electrode');
+        expect(host.textContent).toContain('Distal Tip');
+        await press('Hide the 1 under Catheter');
+        expect(host.textContent).not.toContain('Distal Tip');
+        await press('Hide the 1 under Hardware');
+        expect(host.textContent).not.toContain('Catheter');
+        await press('Show the 1 under Hardware');
+        expect(host.textContent).toContain('Catheter');
+        await press('Show the 1 under Catheter');
+        expect(host.textContent).toContain('Distal Tip');
+        await press('Show the 1 under Distal Tip');
+        expect(host.textContent).toContain('Electrode');
     });
 });

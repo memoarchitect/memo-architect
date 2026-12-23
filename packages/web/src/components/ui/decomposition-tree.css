@@ -59,6 +59,56 @@ button.dt-root {
 button.dt-root:hover {
     box-shadow: 0 3px 8px -4px rgba(15, 42, 68, 0.16);
 }
+.dt-root-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+}
+.dt-node {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.dt-card-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.dt-card-wrap > .dt-card {
+    width: 100%;
+}
+.dt-fold {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 22px;
+    padding: 1px 7px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: #475569;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    align-self: flex-start;
+}
+.dt-fold:hover {
+    background: rgba(15, 23, 42, 0.06);
+    color: #0f172a;
+}
+.dt-fold--root {
+    align-self: center;
+}
+.gt-root-tools {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 4px;
+}
 .dt-stem {
     width: 1.5px;
     height: 18px;

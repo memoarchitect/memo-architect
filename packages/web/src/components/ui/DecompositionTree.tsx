@@ -118,10 +118,70 @@ export function buildElementDecomposition(model: MemoModelDTO | null, elementId:
 
 /**
  * Reusable org-chart decomposition tree (root → horizontal branches → stacked child cards).
+ * Collapsible at the root and at every node with children.
  * Scales across Systems, Functions, Clinical procedures, Scenarios, and Element profiles.
  */
 export function DecompositionTree({ parent, rootLabel, rootId, rootMeta, branches, onSelect, addAction, fit = false }: DecompositionTreeProps) {
+    const [rootOpen, setRootOpen] = useState(true);
+    const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+
     if (!parent && branches.length === 0 && !addAction) return null;
+
+    const toggle = (id: string) => setCollapsed(prev => {
+        const next = new Set(prev);
+        if (!next.delete(id)) next.add(id);
+        return next;
+    });
+
+    const renderNode = (node: DecompositionNode, top: boolean): ReactNode => {
+        const kids = node.children ?? [];
+        const hasKids = kids.length > 0;
+        const expanded = !collapsed.has(node.id);
+        const card = (
+            <button
+                type="button"
+                className={top ? 'dt-card dt-card--top' : 'dt-card'}
+                onClick={() => onSelect?.(node.id)}
+                disabled={!onSelect}
+            >
+                {top ? <strong>{node.label}</strong> : <span>{node.label}</span>}
+                {node.meta && node.meta.length > 0 && (
+                    <span className="dt-meta">{node.meta.join(' · ')}</span>
+                )}
+                {node.count && <span className="dt-count" role="img" aria-label={node.count.title}><ExplorerCountBadge count={node.count.value} color={COLOR.muted} title={node.count.title} /></span>}
+            </button>
+        );
+        return (
+            <>
+                {hasKids ? (
+                    <div className="dt-card-wrap" role="treeitem" aria-label={node.label} aria-expanded={expanded}>
+                        {card}
+                        <button
+                            type="button"
+                            className="dt-fold"
+                            aria-label={`${expanded ? 'Hide' : 'Show'} the ${kids.length} under ${node.label}`}
+                            onClick={() => toggle(node.id)}
+                        >
+                            <ChevronIcon expanded={expanded} />{kids.length}
+                        </button>
+                    </div>
+                ) : card}
+                {hasKids && expanded && (
+                    <div className="dt-children" role="group">
+                        {kids.map(child => (
+                            <div key={child.id} className="dt-node">
+                                {renderNode(child, false)}
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </>
+        );
+    };
+
+    const rootBox = rootId && onSelect
+        ? <button type="button" className="dt-root dt-root--open" onClick={() => onSelect(rootId)}><strong>{rootLabel}</strong>{rootMeta && <small>{rootMeta}</small>}</button>
+        : <div className="dt-root"><strong>{rootLabel}</strong>{rootMeta && <small>{rootMeta}</small>}</div>;
 
     return (
         <div className={fit ? 'dt-wrap dt-wrap--fit' : 'dt-wrap'} role="tree" aria-label={`${rootLabel} decomposition`}>
@@ -139,48 +199,27 @@ export function DecompositionTree({ parent, rootLabel, rootId, rootMeta, branche
                         <div className="dt-stem" aria-hidden="true" />
                     </>
                 )}
-                {rootId && onSelect
-                    ? <button type="button" className="dt-root dt-root--open" onClick={() => onSelect(rootId)}><strong>{rootLabel}</strong>{rootMeta && <small>{rootMeta}</small>}</button>
-                    : <div className="dt-root">
-                        <strong>{rootLabel}</strong>
-                        {rootMeta && <small>{rootMeta}</small>}
-                    </div>}
-                {(branches.length > 0 || addAction) && (
+                <div className="dt-root-wrap">
+                    {rootBox}
+                    {branches.length > 0 && (
+                        <button
+                            type="button"
+                            className="dt-fold dt-fold--root"
+                            aria-label={`${rootOpen ? 'Hide' : 'Show'} the ${branches.length} under ${rootLabel}`}
+                            aria-expanded={rootOpen}
+                            onClick={() => setRootOpen(open => !open)}
+                        >
+                            <ChevronIcon expanded={rootOpen} />{branches.length}
+                        </button>
+                    )}
+                </div>
+                {rootOpen && (branches.length > 0 || addAction) && (
                     <>
                         <div className="dt-stem" aria-hidden="true" />
                         <div className="dt-branches">
                             {branches.map(branch => (
                                 <div key={branch.id} className="dt-branch">
-                                    <button
-                                        type="button"
-                                        className="dt-card dt-card--top"
-                                        onClick={() => onSelect?.(branch.id)}
-                                        disabled={!onSelect}
-                                    >
-                                        <strong>{branch.label}</strong>
-                                        {branch.meta && branch.meta.length > 0 && (
-                                            <span className="dt-meta">{branch.meta.join(' · ')}</span>
-                                        )}
-                                        {branch.count && <span className="dt-count" role="img" aria-label={branch.count.title}><ExplorerCountBadge count={branch.count.value} color={COLOR.muted} title={branch.count.title} /></span>}
-                                    </button>
-                                    {branch.children && branch.children.length > 0 && (
-                                        <div className="dt-children" role="group">
-                                            {branch.children.map(child => (
-                                                <button
-                                                    type="button"
-                                                    key={child.id}
-                                                    className="dt-card"
-                                                    onClick={() => onSelect?.(child.id)}
-                                                    disabled={!onSelect}
-                                                >
-                                                    <span>{child.label}</span>
-                                                    {child.meta && child.meta.length > 0 && (
-                                                        <span className="dt-meta">{child.meta.join(' · ')}</span>
-                                                    )}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    )}
+                                    {renderNode(branch, true)}
                                 </div>
                             ))}
                             {addAction && (
@@ -228,6 +267,7 @@ export function GrowingTree({ rootLabel, parent, branches, growth, openAll = fal
     empty?: string;
     onSelect: (id: string) => void;
 }) {
+    const [rootOpen, setRootOpen] = useState(true);
     const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(sizeOf(branches) <= DRAWN_OPEN ? withChildren(branches) : []));
     const [adding, setAdding] = useState<string | null>(null);
     const [saving, setSaving] = useState<{ at: string; name: string } | null>(null);
@@ -236,7 +276,7 @@ export function GrowingTree({ rootLabel, parent, branches, growth, openAll = fal
     const addedRef = useRef<HTMLDivElement>(null);
     // A new child is shown where the model put it, with everything above it open.
     const path = added ? pathTo(branches, added)?.join('\n') : undefined;
-    useEffect(() => { if (path !== undefined) setOpen(previous => new Set([...previous, ...path.split('\n')])); }, [path]);
+    useEffect(() => { if (path !== undefined) { setRootOpen(true); setOpen(previous => new Set([...previous, ...path.split('\n')])); } }, [path]);
     useEffect(() => { if (path !== undefined) addedRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }, [path, open]);
 
     const save = async (at: string, name: string, kind?: string) => {
@@ -272,14 +312,22 @@ export function GrowingTree({ rootLabel, parent, branches, growth, openAll = fal
             </div>}
         </>;
     };
+    const rootExpanded = openAll || rootOpen;
     return <div className={`dt-wrap gt-wrap${branches.length > ONE_ROW ? ' gt-wrap--rows' : ''}`} role="tree" aria-label={`${rootLabel} decomposition`} aria-busy={!!saving} data-testid="growing-tree">
         {error && <p className="gt-error" role="alert">{error}</p>}
         <div className="dt-canvas">
             {parent && <><button type="button" className="dt-parent" onClick={() => onSelect(parent.id)}>{parent.label}</button><div className="dt-stem" aria-hidden="true" /></>}
-            <div className="dt-root"><strong>{rootLabel}</strong>{plus('', rootLabel)}</div>
+            <div className="dt-root">
+                <strong>{rootLabel}</strong>
+                {(branches.length > 0 || takes('')) && <span className="gt-root-tools">
+                    {branches.length > 0 && <button type="button" className="gt-fold" disabled={openAll} aria-label={`${rootExpanded ? 'Hide' : 'Show'} the ${branches.length} under ${rootLabel}`} aria-expanded={rootExpanded}
+                        onClick={() => setRootOpen(prev => !prev)}><ChevronIcon expanded={rootExpanded} />{branches.length}</button>}
+                    {plus('', rootLabel)}
+                </span>}
+            </div>
             {form('', rootLabel)}
             {branches.length > 0
-                ? <><div className="dt-stem" aria-hidden="true" /><div className="dt-branches">{branches.map(branch => <div key={branch.id} className="dt-branch">{box(branch, true)}</div>)}</div></>
+                ? rootExpanded && <><div className="dt-stem" aria-hidden="true" /><div className="dt-branches">{branches.map(branch => <div key={branch.id} className="dt-branch">{box(branch, true)}</div>)}</div></>
                 : empty && adding === null && !saving && <p className="gt-empty">{empty}</p>}
         </div>
     </div>;
