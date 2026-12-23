@@ -7,7 +7,7 @@
 //   Bars + Bar            labelled bars with counts, in one card, two columns
 //   NextCard              the dark card that says what to do next
 //
-// Tones are numbered 0–4 and cycle; `toneOf` picks one for a list position. They are shades of the colour of the item the
+// Tones are numbered 0–4 and cycle; `toneOf` picks one for a list position. They are tints of the colour of the item the
 // page or section is about (lib/item-colors.ts); `ItemColors` sets it for a section about another item than its page.
 // Views only: what a card opens is the caller's.
 

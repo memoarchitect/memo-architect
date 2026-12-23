@@ -28,7 +28,7 @@ import { Donut } from '../components/ui/Donut';
 import { Sparkline } from '../components/ui/Sparkline';
 import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
 import { itemColor } from '../lib/item-colors';
-import { ItemColors } from '../components/ui/ItemColors';
+import { ItemColors } from '../components/ItemColors';
 import { viewpointCaption } from './DashboardList';
 import { ExploreLandingPage } from './ExploreLandingPage';
 import { STAT_COLOR, statTone, type StatTone } from '../styles/tokens';
@@ -326,7 +326,7 @@ function SystemCoverageTable() {
             columns={[
                 { key: 'requirements', label: 'Requirements', color: itemColor('requirements'), onOpen: () => openDomain('assurance') },
                 { key: 'risk', label: 'Risk', color: itemColor('risk'), onOpen: () => openDomain('assurance') },
-                { key: 'architecture', label: 'Architecture', color: itemColor('architecture'), onOpen: () => openDomain('architecture') },
+                { key: 'architecture', label: 'Architecture', color: itemColor('structural'), onOpen: () => openDomain('architecture') },
                 { key: 'verification', label: 'Verification', color: itemColor('verification'), onOpen: () => openDomain('assurance') },
             ]}
             rows={rows.map(row => ({ key: row.key, label: row.label, counts: row.coverage }))}
@@ -345,7 +345,7 @@ function CoverageWidget() {
     const layers = [
         { label: 'Requirements', count: stats.requirementsCount, color: itemColor('requirements'), open: () => openDomain('assurance') },
         { label: 'Risk', count: stats.riskCount, color: itemColor('risk'), open: () => openDomain('assurance') },
-        { label: 'Architecture', count: stats.architectureCount, color: itemColor('architecture'), open: () => { setExplorerTab('views'); navigate('/viewpoints'); } },
+        { label: 'Architecture', count: stats.architectureCount, color: itemColor('structural'), open: () => { setExplorerTab('views'); navigate('/viewpoints'); } },
         { label: 'Verification', count: stats.verificationCount, color: itemColor('verification'), open: () => setActiveView({ type: 'traceability' }) },
     ];
     if (bySystem) return <div className="memo-widget hd-coverage-card"><SystemCoverageTable /></div>;

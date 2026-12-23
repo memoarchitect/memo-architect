@@ -60,11 +60,12 @@ Every colour, font size, radius, shadow and transition comes from `src/styles/to
   for, then use it.
 - **Element and layer colours come from the ontology**, through `lib/element-colors.ts`. Never pick a
   colour for a kind or a layer (see "Code is shared, never copied" in the workspace `AGENTS.md`).
-- **The colour of a page, tool, book, view or document comes from `lib/item-colors.ts`.** Five families, each one colour:
-  architecture (blue), assurance (orange), what displays information from the model (books, viewpoints, views,
-  tables, documents; green), tools (violet), and the app itself in grey. Neighbouring items of a family take clearly
-  different shades, none very dark, and a white icon stays readable on each. Give a new item its place in `ITEMS`; `itemColor(id)` is its colour, and tiles and covers (`.ui-tone-*`) take
-  the colour of the page they are on, or of the `ItemColors` around them.
+- **The colour of a page, tool, book, view or document comes from `lib/item-colors.ts`, and shows its group.** Every
+  item of a group has the group's one colour; its icon tells it apart. Architecture's groups are neighbours on the cool
+  side of the colour wheel (behavioral, structural, software, hardware), assurance's layers on the warm side. What
+  displays information from the model (books, viewpoints, views, tables, documents), the tools, and the app itself
+  (grey) have one colour each. Put a new item in its group in `GROUPS`; `itemColor(id)` is its colour, and tiles and
+  covers (`.ui-tone-*`) take the colour of the page they are on, or of the `ItemColors` around them.
 - Status, severity, flow kind and port direction keep their own colours, also as tokens.
 
 ## Navigation (sidebar)

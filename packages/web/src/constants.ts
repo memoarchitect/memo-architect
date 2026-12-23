@@ -4,9 +4,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { ViewKind } from '@engine/browser';
-import { familyShade } from './lib/item-colors';
+import { itemColor } from './lib/item-colors';
 
-// A view's colour is a shade of the information family (lib/item-colors.ts).
+// A view has the colour of what displays information from the model (lib/item-colors.ts); its code tells it apart.
 // Colours are not kept here: an element's is its kind's and a layer's is the ontology's (lib/element-colors.ts).
 
 export const LAYER_LABELS: Record<string, string> = {
@@ -80,18 +80,17 @@ export interface ViewKindMeta {
     color: string;
 }
 
-/** The shades that stay readable as a badge's small text. */
-const VIEW_SHADES = [0, 3, 5].map(shade => familyShade('information', shade));
+const VIEW_COLOR = itemColor('information');
 
 export const VIEW_KIND_META: Record<ViewKind, ViewKindMeta> = {
-    general:         { label: 'GEN',  fullName: 'General View',          color: VIEW_SHADES[0] },
-    interconnection: { label: 'INT',  fullName: 'Interconnection View',  color: VIEW_SHADES[1] },
-    actionflow:      { label: 'ACT',  fullName: 'Action Flow View',      color: VIEW_SHADES[2] },
-    statetransition: { label: 'STM',  fullName: 'State Transition View', color: VIEW_SHADES[0] },
-    sequence:        { label: 'SEQ',  fullName: 'Sequence View',         color: VIEW_SHADES[1] },
-    grid:            { label: 'GRID', fullName: 'Grid View',             color: VIEW_SHADES[2] },
-    browser:         { label: 'BRW',  fullName: 'Browser View',          color: VIEW_SHADES[0] },
-    geometry:        { label: 'GEO',  fullName: 'Geometry View',         color: VIEW_SHADES[1] },
+    general:         { label: 'GEN',  fullName: 'General View',          color: VIEW_COLOR },
+    interconnection: { label: 'INT',  fullName: 'Interconnection View',  color: VIEW_COLOR },
+    actionflow:      { label: 'ACT',  fullName: 'Action Flow View',      color: VIEW_COLOR },
+    statetransition: { label: 'STM',  fullName: 'State Transition View', color: VIEW_COLOR },
+    sequence:        { label: 'SEQ',  fullName: 'Sequence View',         color: VIEW_COLOR },
+    grid:            { label: 'GRID', fullName: 'Grid View',             color: VIEW_COLOR },
+    browser:         { label: 'BRW',  fullName: 'Browser View',          color: VIEW_COLOR },
+    geometry:        { label: 'GEO',  fullName: 'Geometry View',         color: VIEW_COLOR },
 };
 
 // ─── Diagram Type Metadata ──────────────────────────────────────────────────

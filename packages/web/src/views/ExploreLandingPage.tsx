@@ -6,7 +6,7 @@ import { WorkbenchToolbar } from '../components/WorkbenchToolbar';
 import { Rail } from '../components/ui/Rail';
 import { useToolMenu } from '../components/ToolsAppLauncher';
 import { GLYPHS, WideCard } from '../components/ui/Cards';
-import { ItemColors } from '../components/ui/ItemColors';
+import { ItemColors } from '../components/ItemColors';
 import { ExploreSection } from '../components/ui/ExploreSection';
 import { TileList, ViewSwitch } from '../components/TileViews';
 import { useTileView } from '../lib/tile-view';

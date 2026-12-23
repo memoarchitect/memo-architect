@@ -19,7 +19,7 @@ import { FavoriteToggle } from './FavoriteToggle';
 import '../views/home-dashboard.css';
 import { Rail, RailCard } from './ui/Rail';
 import { GLYPHS, ListColumn, ListRow, type Tone } from './ui/Cards';
-import { ItemColors } from './ui/ItemColors';
+import { ItemColors } from './ItemColors';
 import { Segmented } from './ui/Controls';
 import { useShelfNote } from './ui/Shelf';
 

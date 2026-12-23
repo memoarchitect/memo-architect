@@ -8,7 +8,7 @@ import { useModelStore, type ActiveView } from '../store/model-store';
 import { openExplorer, useBrowserMode } from '../store/browser-mode';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { LEVEL_NAMES, viewToPath } from '../view-routes';
-import { itemColor, itemTones, type ItemFamily } from '../lib/item-colors';
+import { itemColor, type ItemGroup } from '../lib/item-colors';
 import { OPEN_AI_CHAT } from './FloatingAiChat';
 import { launcherIsAvailable, openLauncher } from '../lib/launcher-client';
 import { SidebarIcon } from './sidebar-icons';
@@ -23,8 +23,8 @@ interface AppTile {
     id: string;
     label: string;
     path: string;
-    /** The family a layer that has no colour of its own is coloured in. */
-    family?: ItemFamily;
+    /** The group whose colour a layer has that is in no group. */
+    group?: ItemGroup;
     icon: React.ReactNode;
     onLaunch: () => void;
     /** The ontology kind the tool works on: the method layer that holds the kind is the layer the tool is listed in. */
@@ -33,7 +33,7 @@ interface AppTile {
     layerPage?: boolean;
 }
 
-const colorOf = (app: AppTile) => itemColor(app.id, app.family);
+const colorOf = (app: AppTile) => itemColor(app.id, app.group);
 
 interface ToolGroup { title: string; apps: AppTile[] }
 
@@ -538,7 +538,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         const view: ActiveView = { type: 'pathway', layer: layer.name };
         const page = own ? { ...own, label: layer.label } : guided ? {
             id: `layer:${layer.name}`, label: layer.label, path: viewToPath(view)!,
-            family: layer.axis === 'architecture' ? 'architecture' as const : 'assurance' as const,
+            group: layer.axis === 'architecture' ? 'structural' as const : 'requirements' as const,
             icon: <SidebarIcon name={LAYER_ICONS[layer.name] ?? 'domain-architecture'} className="tal-layer-icon" />,
             onLaunch: () => openView(view, 'diagram', viewToPath(view)!),
         } : undefined;
@@ -622,11 +622,10 @@ export function ToolsAppLauncher({ groups, layerTools, active, shown }: ReturnTy
     const keyboardOpen = useRef(false);
 
     // The page is coloured as the entry it is opened from; a view, an element or a document has no entry and shows the model.
-    const page = active?.id, family = active?.family;
+    const pageColor = itemColor(active?.id, active?.group);
     useLayoutEffect(() => {
-        const root = document.documentElement.style;
-        for (const [name, color] of Object.entries(itemTones(page, family))) root.setProperty(name, color);
-    }, [page, family]);
+        document.documentElement.style.setProperty('--item', pageColor);
+    }, [pageColor]);
 
     // The layers come with the method, which only some pages ask for: opening the menu asks when no page has.
     const guide = useModelStore(s => s.guide);
