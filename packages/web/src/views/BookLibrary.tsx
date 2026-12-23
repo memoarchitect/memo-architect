@@ -49,10 +49,9 @@ function useLibraryIcons(bookId?: string) {
     return { icon, picker };
 }
 
-/** What a book is and what to do with one, under the title of the pages that list them. */
+/** What a book is and what to do on the page, under the title of the pages that list them. */
 function BooksLead({ children }: { children: ReactNode }) {
-    return <p className="library-lead">A book describes the architecture of one system. Its chapters are viewpoints: each frames the concerns of
-        its stakeholders. Its sections are the views that conform to the viewpoint, drawn from the model. {children}</p>;
+    return <p className="library-lead">Each book is associated with a system and covers one aspect of it, such as its clinical or system architecture. {children}</p>;
 }
 
 function BookShelf({ title, children }: { title: string; children: ReactNode }) {
@@ -99,7 +98,7 @@ export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
                     {!isStaticViewer() && <button className="library-new" disabled={!chapters.length} onClick={onNew}>+ New book</button>}
                 </div>
             </header>
-            <BooksLead>Select a book to read it{isStaticViewer() ? '.' : ', or select New book to choose the viewpoints and views of another.'}</BooksLead>
+            <BooksLead>Select a book to open it.</BooksLead>
             {!books.length ? <p>No books linked to this selection.</p> : view === 'diagram' ? (matches.length > 0
                 ? <BookTree label="Books" meta={count(matches.length, 'book')} onSelect={id => onOpen(id.split('\u0000')[0])}
                     branches={matches.map(({ book: b }) => {
@@ -230,14 +229,14 @@ export function SystemLibraries({ libraries }: { libraries: ReturnType<typeof sy
                     </button>
                 </div>
             </header>
-            <BooksLead>Select a book to read it, or a system to see its books{isStaticViewer() ? '.' : ' and create one.'}</BooksLead>
+            <BooksLead>Select a system to see its books, then select a book to open it.</BooksLead>
             {view === 'diagram' && results.length > 0 && <BookTree label="Books" meta={count(results.length, 'system')}
                 onSelect={id => {
                     const [ownerKey, bookId] = id.split('\u0000');
                     const path = '/viewpoints?' + new URLSearchParams({ bookSystem: ownerKey, library: 'system' });
                     navigate(bookId ? path + '&layout=tiles&book=' + encodeURIComponent(bookId) : path);
                 }}
-                branches={results.map(owner => ({ id: owner.key, label: owner.label, meta: [owner.title, count(owner.linked.length, 'book')],
+                branches={results.map(owner => ({ id: owner.key, label: owner.label, meta: [owner.title], count: { value: owner.linked.length, title: count(owner.linked.length, 'book') },
                     children: owner.linked.map(book => ({ id: `${owner.key}\u0000${book.id}`, label: book.title })) }))} />}
             {view !== 'diagram' && Array.from(shelves, ([key, rows]) => {
                 const { title, group } = rows[0];

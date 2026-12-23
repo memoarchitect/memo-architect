@@ -10,7 +10,7 @@ import { forgetTileViews } from '../lib/tile-view';
 import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { SystemsHome } from '../views/SystemsHome';
-import { BookLibrary } from '../views/BookLibrary';
+import { BookLibrary, SystemLibraries } from '../views/BookLibrary';
 
 const el = (id: string, kind: string, name: string, doc?: string) => ({ id, kind, name, construct: 'part', attributes: {}, doc });
 const model = {
@@ -70,7 +70,18 @@ it('opens the books on their tree: each book with its viewpoints', () => {
     expect(views()).toEqual(['Tiles', 'Table', 'Explorer', 'Tree']);
     const tree = host.querySelector('[data-testid="book-tree"]')!;
     expect(tree.querySelector('.dt-root')!.textContent).toContain('1 book');
-    expect(host.querySelector('.library-lead')!.textContent).toMatch(/^A book describes .* or select New book/s);
+    expect(host.querySelector('.library-lead')!.textContent).toMatch(/^Each book is associated with a system .* Select a book to open it\.$/s);
     act(() => (tree.querySelector('.dt-card--top') as HTMLButtonElement).click());
     expect(opened).toEqual(['b1']);
+});
+
+it('leads from a system to its books, with their number in the corner of its box', () => {
+    const owner = (key: string, linked: { id: string; title: string }[]) => ({ key, label: key, id: key, targetId: key, scope: 'system', shelf: 'Arms', order: 0, linked, search: '', views: 0, chapters: 0 });
+    render(<SystemLibraries libraries={[owner('Arm', [{ id: 'b1', title: 'Arm design' }]), owner('Eye', [])] as never} />);
+    expect(host.querySelector('.library-lead')!.textContent).toContain('Select a system to see its books, then select a book to open it.');
+    const cards = [...host.querySelectorAll<HTMLButtonElement>('.dt-card--top')];
+    expect(cards.map(card => [card.querySelector('.dt-meta')!.textContent, card.querySelector('.dt-count')!.textContent, card.querySelector('.dt-count')!.getAttribute('aria-label')]))
+        .toEqual([['Arms', '1', '1 book'], ['Arms', '0', '0 books']]);
+    act(() => cards[0].click());
+    expect(at).toBe('/viewpoints?bookSystem=Arm&library=system');
 });

@@ -1,10 +1,13 @@
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
+import { ExplorerCountBadge } from '../ExplorerCountBadge';
 import './decomposition-tree.css';
 
 export interface DecompositionNode {
     id: string;
     label: string;
     meta?: string[];
+    /** How many of something it has, as a number in the corner; `title` says of what. */
+    count?: { value: number; title: string };
     children?: DecompositionNode[];
 }
 
@@ -143,6 +146,7 @@ export function DecompositionTree({ parent, rootLabel, rootId, rootMeta, branche
                                         {branch.meta && branch.meta.length > 0 && (
                                             <span className="dt-meta">{branch.meta.join(' · ')}</span>
                                         )}
+                                        {branch.count && <span className="dt-count" role="img" aria-label={branch.count.title}><ExplorerCountBadge count={branch.count.value} color="#6B7280" title={branch.count.title} /></span>}
                                     </button>
                                     {branch.children && branch.children.length > 0 && (
                                         <div className="dt-children" role="group">
