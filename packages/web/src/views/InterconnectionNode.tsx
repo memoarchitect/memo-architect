@@ -50,6 +50,10 @@ export interface InterconnectionNodeData extends Record<string, unknown> {
     onDrillIn?: () => void;
     /** Navigate to a separate view whose subject is this element. */
     onNavigateToView?: () => void;
+    /** All authored views connected to this element (subject or member), for the quick-jump popover. */
+    connectedViews?: readonly { id: string; name: string; kind: string }[];
+    /** Open a specific connected view by ID. */
+    onOpenConnectedView?: (diagramId: string) => void;
     /** Ports straddling this part's boundary */
     ports: PortInfo[];
     showPortText?: boolean;
@@ -519,29 +523,91 @@ function DrillInButton({ label, onDrillIn, color, onColor }: {
     );
 }
 
-function ViewNavigateButton({ label, onNavigate, color, onColor }: {
-    label: string; onNavigate: () => void; color: string; onColor?: boolean;
+function ViewNavigateButton({ label, onNavigate, connectedViews, onOpenConnectedView, color, onColor }: {
+    label: string;
+    onNavigate?: () => void;
+    connectedViews?: readonly { id: string; name: string; kind: string }[];
+    onOpenConnectedView?: (diagramId: string) => void;
+    color: string;
+    onColor?: boolean;
 }) {
+    const [open, setOpen] = useState(false);
+    const views = connectedViews ?? [];
+    const multiple = views.length > 1 && !!onOpenConnectedView;
+    const singleTarget = views.length === 1 && onOpenConnectedView ? () => onOpenConnectedView(views[0].id) : onNavigate;
+    const title = multiple
+        ? `${views.length} connected views for ${label}`
+        : views.length === 1
+            ? `Open ${views[0].name}`
+            : `Navigate to ${label}'s own view`;
+
     return (
-        <button
-            aria-label={`Go to ${label} view`}
-            title={`Navigate to ${label}'s own view`}
-            className="nodrag nopan"
-            onClick={event => { event.stopPropagation(); onNavigate(); }}
-            onMouseDown={event => event.stopPropagation()}
-            onDoubleClick={event => event.stopPropagation()}
-            style={{
-                width: 18, height: 18, padding: 0, borderRadius: 3, flexShrink: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                border: onColor ? '1px solid rgba(255,255,255,0.7)' : `1px solid ${color}88`,
-                background: onColor ? 'rgba(255,255,255,0.18)' : '#FFFFFF',
-                color: onColor ? '#FFFFFF' : '#2563EB',
-                fontSize: 11, lineHeight: 1, cursor: 'pointer', fontWeight: 700,
-                position: 'relative', zIndex: 10,
-            }}
-        >
-            ↗
-        </button>
+        <span style={{ position: 'relative', display: 'inline-flex', flexShrink: 0, zIndex: open ? 40 : 10 }}>
+            <button
+                aria-label={`Go to ${label} view`}
+                aria-expanded={multiple ? open : undefined}
+                title={title}
+                className="nodrag nopan"
+                onClick={event => {
+                    event.stopPropagation();
+                    if (multiple) setOpen(v => !v);
+                    else singleTarget?.();
+                }}
+                onMouseDown={event => event.stopPropagation()}
+                onDoubleClick={event => event.stopPropagation()}
+                style={{
+                    minWidth: 18, height: 18, padding: multiple ? '0 4px' : 0, borderRadius: 3, flexShrink: 0,
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 2,
+                    border: onColor ? '1px solid rgba(255,255,255,0.7)' : `1px solid ${color}88`,
+                    background: onColor ? 'rgba(255,255,255,0.18)' : '#FFFFFF',
+                    color: onColor ? '#FFFFFF' : '#2563EB',
+                    fontSize: 10, lineHeight: 1, cursor: 'pointer', fontWeight: 700,
+                }}
+            >
+                ↗{multiple ? <span>{views.length}</span> : null}
+            </button>
+            {multiple && open && (
+                <div
+                    role="menu"
+                    className="nodrag nopan"
+                    onMouseDown={event => event.stopPropagation()}
+                    onClick={event => event.stopPropagation()}
+                    onMouseLeave={() => setOpen(false)}
+                    style={{
+                        position: 'absolute', top: 'calc(100% + 4px)', right: 0, minWidth: 190, maxWidth: 260,
+                        background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 6,
+                        boxShadow: '0 8px 20px rgba(15,23,42,0.16)', padding: 4, zIndex: 50,
+                        display: 'flex', flexDirection: 'column', gap: 2,
+                    }}
+                >
+                    <div style={{ fontSize: 10, fontWeight: 700, color: '#64748B', padding: '2px 6px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        Connected views
+                    </div>
+                    {views.map(v => (
+                        <button
+                            key={v.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={event => {
+                                event.stopPropagation();
+                                setOpen(false);
+                                onOpenConnectedView!(v.id);
+                            }}
+                            style={{
+                                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+                                width: '100%', textAlign: 'left', padding: '5px 6px', border: 'none', borderRadius: 4,
+                                background: 'transparent', cursor: 'pointer', fontSize: 11, color: '#0F172A',
+                            }}
+                            onMouseEnter={e => { e.currentTarget.style.background = '#F1F5F9'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
+                        >
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 }}>{v.name}</span>
+                            <span style={{ fontSize: 9, color: '#64748B', flexShrink: 0 }}>{v.kind}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
+        </span>
     );
 }
 
@@ -762,7 +828,7 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                     background: '#FFFFFF',
                     borderBottom: hasChildren ? '1px solid #E2E8F0' : 'none',
                     borderRadius: '7px 7px 0 0',
-                    overflow: 'hidden',
+                    overflow: 'visible',
                 }}>
                     {isPersonKind(kind) && <PersonGlyph size={24} color={color} />}
                     {image && (!imagePlacement || imagePlacement === 'icon') && (
@@ -777,8 +843,14 @@ function InterconnectionNodeInner({ id, data, selected, height }: NodeProps) {
                     {onDrillIn && (
                         <DrillInButton label={label} onDrillIn={onDrillIn} color={color} />
                     )}
-                    {onNavigateToView && (
-                        <ViewNavigateButton label={label} onNavigate={onNavigateToView} color={color} />
+                    {(onNavigateToView || (d.connectedViews?.length && d.onOpenConnectedView)) && (
+                        <ViewNavigateButton
+                            label={label}
+                            onNavigate={onNavigateToView}
+                            connectedViews={d.connectedViews}
+                            onOpenConnectedView={d.onOpenConnectedView}
+                            color={color}
+                        />
                     )}
                     {hasChildren && onToggleCollapse && (
                         <CollapseButton label={label} isCollapsed={isCollapsed} onToggle={onToggleCollapse} color={color} />

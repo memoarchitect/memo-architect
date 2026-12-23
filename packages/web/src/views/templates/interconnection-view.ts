@@ -897,6 +897,8 @@ export interface InterconnectionOptions {
     onNavigateToView?: (diagramId: string) => void;
     /** Map from element ID to the diagram ID of a child view about that element. */
     childViewIds?: ReadonlyMap<string, string>;
+    /** Map from element ID to all connected authored views (for multi-view navigation popover). */
+    connectedViewsByElement?: ReadonlyMap<string, readonly { id: string; name: string; kind: string }[]>;
 }
 
 /** A count a page puts on a box (a read view's cross-layer allocations), with the names it counts. */
@@ -2194,6 +2196,8 @@ export async function computeInterconnectionLayout(
                 onNavigateToView: options?.childViewIds?.has(partId) && options?.onNavigateToView
                     ? () => options.onNavigateToView!(options.childViewIds!.get(partId)!)
                     : undefined,
+                connectedViews: options?.connectedViewsByElement?.get(partId),
+                onOpenConnectedView: options?.onNavigateToView,
                 ports: portInfoByOwner.get(partId) ?? [],
                 showPortText: options?.showPortText !== false,
                 implicitIn: showPorts && implicitInParts.has(partId),

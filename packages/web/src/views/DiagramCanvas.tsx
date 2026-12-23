@@ -2154,6 +2154,34 @@ function DiagramCanvasInner() {
         return index;
     }, [model, selectedDiagramId, selectedDiagram?.diagramType, embed?.openings]);
 
+    // All authored views connected to each element (as subject or member), excluding the current view.
+    const connectedViewsIndex = useMemo(() => {
+        const map = new Map<string, { id: string; name: string; kind: string }[]>();
+        if (!model?.diagrams || !model.elements) return map;
+        const add = (elId: string, ref: { id: string; name: string; kind: string }, front = false) => {
+            let list = map.get(elId);
+            if (!list) { list = []; map.set(elId, list); }
+            if (list.some(v => v.id === ref.id)) return;
+            if (front) list.unshift(ref); else list.push(ref);
+        };
+        for (const diag of model.diagrams) {
+            if (diag.id === selectedDiagramId) continue;
+            const ref = { id: diag.id, name: diag.name, kind: diag.diagramType || 'view' };
+            for (const elId of diag.elementIds ?? []) add(elId, ref);
+        }
+        // Promote primary child views (subject views) to the front of each element's list.
+        for (const [elId, diagId] of childViewIndex) {
+            const diag = model.diagrams.find(d => d.id === diagId);
+            if (diag) add(elId, { id: diag.id, name: diag.name, kind: diag.diagramType || 'view' }, true);
+        }
+        // Usages also inherit their definition's connected views.
+        for (const [usage, defId] of Object.entries(model.workspaceMembership?.definitionOf ?? {})) {
+            const defViews = map.get(defId);
+            if (defViews) for (const v of defViews) add(usage, v);
+        }
+        return map;
+    }, [model, selectedDiagramId, childViewIndex]);
+
     // Reverse of childViewIndex: if the current view is a child view that
     // drills into a composite element, find which diagram is its parent (the
     // diagram whose visible elements include that composite).
@@ -3534,6 +3562,7 @@ function DiagramCanvasInner() {
                     onNavigateToView: navigateToView,
                     canDrillIn: (partId: string) => !!model && childrenOf(model, partId).length > 0,
                     childViewIds: childViewIndex,
+                    connectedViewsByElement: connectedViewsIndex,
                 },
                 actionflow: {
                     viewpointFilter,
@@ -5459,7 +5488,7 @@ function DiagramCanvasInner() {
                     onEdgesChange={readOnly ? undefined : onEdgesChange}
                     onNodeClick={embed?.onExplore ? (_, node) => { if (Date.now() >= suppressInspectUntilRef.current) embed.onExplore?.({ type: 'element', id: node.id }); }
                         : embedReadOnly ? undefined : onNodeClick}
-                    onNodeDoubleClick={readOnly ? undefined : onNodeDoubleClick}
+                    onNodeDoubleClick={onNodeDoubleClick}
                     // A box reached with Tab opens with Enter, as a click opens it.
                     onKeyDown={embed?.onExplore ? event => {
                         const id = event.key === 'Enter' ? (event.target as Element).closest?.('.react-flow__node')?.getAttribute('data-id') : null;
@@ -5526,6 +5555,43 @@ function DiagramCanvasInner() {
                     } : RF_STYLE}
                 >
                     {gridVisible && <Background color="#C5C7C2" gap={20} size={1.5} />}
+                    {embed && viewKind === 'interconnection' && interconnectionPath.length > 0 && (
+                        <Panel position="top-left">
+                            <nav aria-label="IBD drill-down path" style={{
+                                display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap',
+                                padding: '5px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.95)',
+                                border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
+                                fontSize: 11, color: '#334155',
+                            }}>
+                                <button
+                                    type="button"
+                                    onClick={() => focusInterconnection(null)}
+                                    style={{ border: 'none', background: 'transparent', color: '#2563EB', cursor: 'pointer', fontWeight: 600, padding: '1px 4px', borderRadius: 4 }}
+                                >
+                                    All
+                                </button>
+                                {interconnectionPath.map((item, idx) => {
+                                    const isLast = idx === interconnectionPath.length - 1;
+                                    return (
+                                        <span key={item.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                            <span style={{ color: '#94A3B8' }}>›</span>
+                                            {isLast ? (
+                                                <span style={{ fontWeight: 700, color: '#0F172A', padding: '1px 4px' }}>{item.name}</span>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => focusInterconnection(item.id)}
+                                                    style={{ border: 'none', background: 'transparent', color: '#2563EB', cursor: 'pointer', fontWeight: 500, padding: '1px 4px', borderRadius: 4 }}
+                                                >
+                                                    {item.name}
+                                                </button>
+                                            )}
+                                        </span>
+                                    );
+                                })}
+                            </nav>
+                        </Panel>
+                    )}
                     <ConnectorHoverStyles />
                     {/* The minimap moved to the opposite corner, so the zoom
                         stack no longer needs to be lifted clear of it. The old
