@@ -223,7 +223,7 @@ export function RequirementsPage() {
         if (!term) return true;
         return [el.shortId, el.name, el.kind, el.doc, el.attributes?.text]
             .some(v => v && String(v).toLowerCase().includes(term));
-    }), [allReqs, bucketFilter, bucketById, kindFilter, gapFilter, term, verifiedBy, satisfiedBy]);
+    }), [allReqs, bucketFilter, bucketById, gapFilter, term, verifiedBy, satisfiedBy]);
 
     const treeBranches: DecompositionNode[] = useMemo(() => {
         if (!model || layout !== 'diagram') return [];
@@ -354,7 +354,7 @@ export function RequirementsPage() {
                     <PageEmpty title="No requirements match the current filters." />
                 ) : (
                     <PageSection
-                        title={bucketFilter === 'all' ? (kindFilter === 'all' ? 'Requirements' : ontologyLabel(model.registries, kindFilter)) : BUCKET_LABELS[bucketFilter]}
+                        title={bucketFilter === 'all' ? 'Requirements' : BUCKET_LABELS[bucketFilter]}
                         note={shown.length === allReqs.length ? String(allReqs.length) : `${shown.length} of ${allReqs.length}`}
                     >
                         {layout === 'explorer' ? (
