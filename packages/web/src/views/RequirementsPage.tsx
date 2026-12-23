@@ -375,19 +375,6 @@ export function RequirementsPage() {
                                     value={layout}
                                     onChange={setLayout}
                                 />
-                                <button
-                                    type="button"
-                                    className="op-pill"
-                                    aria-pressed={groupByFolder}
-                                    title="Nest requirements by SysML package"
-                                    onClick={() => setGroupByFolder(v => !v)}
-                                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                                >
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-                                    </svg>
-                                    <span>Packages</span>
-                                </button>
                                 {writable && (
                                     <>
                                         <button type="button" className="ui-pill" onClick={() => setAddingKind('Need')}>+ Add need</button>
@@ -469,27 +456,24 @@ export function RequirementsPage() {
                                         borderBottom: `1px solid ${COLOR.border}`,
                                     }}>
                                         <span style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted }}>
-                                            {groupByFolder ? 'By package' : 'Flat list'} · {shown.length}
+                                            {shown.length}
                                         </span>
                                         <button
                                             type="button"
-                                            aria-label={groupByFolder ? 'Ungroup packages' : 'Group by package'}
+                                            aria-label={groupByFolder ? 'Show flat list' : 'Group by package'}
                                             aria-pressed={groupByFolder}
-                                            title={groupByFolder ? 'Show flat list (ungroup packages)' : 'Group by SysML package'}
+                                            title={groupByFolder ? 'Ungroup packages (show flat list)' : 'Group by package'}
                                             onClick={() => setGroupByFolder(v => !v)}
                                             style={{
-                                                display: 'inline-flex', alignItems: 'center', gap: 4,
-                                                padding: '3px 7px', borderRadius: 6, cursor: 'pointer',
-                                                border: `1px solid ${groupByFolder ? '#2563EB' : COLOR.border}`,
-                                                background: groupByFolder ? '#EFF6FF' : '#FFFFFF',
-                                                color: groupByFolder ? '#1D4ED8' : COLOR.primary,
-                                                fontSize: 11, fontWeight: 600,
+                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                                width: 26, height: 24, padding: 0, borderRadius: 6, cursor: 'pointer',
+                                                border: `1px solid ${groupByFolder ? '#D97706' : COLOR.border}`,
+                                                background: groupByFolder ? '#FEF3C7' : '#FFFFFF',
                                             }}
                                         >
-                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill={groupByFolder ? '#F59E0B' : '#FBBF24'} stroke="#B45309" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                                 <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
                                             </svg>
-                                            <span>{groupByFolder ? 'Grouped' : 'Packages'}</span>
                                         </button>
                                     </div>
                                     {groupByFolder ? (
@@ -510,7 +494,7 @@ export function RequirementsPage() {
                                                             }}
                                                         >
                                                             <span style={{ fontSize: 10, color: COLOR.muted, width: 10 }}>{collapsed ? '▸' : '▾'}</span>
-                                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: COLOR.muted, flexShrink: 0 }}>
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="#F59E0B" stroke="#B45309" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
                                                                 <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
                                                             </svg>
                                                             <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{node.name}</span>
