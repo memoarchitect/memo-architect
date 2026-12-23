@@ -77,7 +77,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         {
             id: 'explore-home', kind: 'System',
             label: 'Systems',
-            path: '/explore',
+            path: '/systems',
             color: '#0D9488',
             icon: (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -86,7 +86,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
                     <path d="m2 12 10 5 10-5" />
                 </svg>
             ),
-            onLaunch: () => openView({ type: 'explore' }, 'diagram', '/explore'),
+            onLaunch: () => openView({ type: 'systems' }, 'diagram', '/systems'),
         },
         {
             id: 'model-tree',

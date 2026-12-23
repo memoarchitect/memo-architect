@@ -104,6 +104,7 @@ it('lists the layers as the method declares them, each with the tools whose kind
         expect(openMenuAt('/method/disciplineSafetyRisk').current).toEqual(['Safety and risk']);
         expect(openMenuAt('/method/operational?work=clinical').current).toEqual(['Clinical Procedures']);
         expect(openMenuAt('/method').current).toEqual(['Pathways']);
+        expect(openMenuAt('/systems').current).toEqual(['Systems']);
         useBrowserMode.setState({ books: true });
         expect(openMenuAt('/viewpoints').current).toEqual(['View Explorer']);
         expect(openMenuAt('/viewpoints/ibd/example').current).toEqual(['Books']);
