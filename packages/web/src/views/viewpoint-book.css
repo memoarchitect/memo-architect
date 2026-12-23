@@ -148,8 +148,9 @@
 .library-cover[data-tone="2"] { background: linear-gradient(145deg, var(--teal), var(--sub)); }
 .library-cover .cover-art { position: absolute; top: -14px; right: -22px; width: 59%; color: var(--spot); opacity: .8; }
 .library-cover > svg:not(.cover-art) { position: absolute; top: 24px; left: 28px; }
-.library-cover strong, .library-chapter strong { position: relative; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.library-cover strong, .library-chapter strong { position: relative; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .library-cover strong { font-size: 26px; letter-spacing: -.03em; line-height: 1.15; }
+.library-cover[data-long=true] strong { font-size: 19px; letter-spacing: -.02em; line-height: 1.2; }
 .library-cover span, .library-chapter span { margin-top: 6px; font-size: 13px; opacity: .86; }
 .library-chapter { width: min(254px, 68vw); min-height: 134px; padding: 18px; background: var(--paper); border: 1px solid var(--line); }
 .ui-rail--all .library-chapter { width: 100%; }

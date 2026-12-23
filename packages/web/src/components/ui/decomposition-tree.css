@@ -52,6 +52,13 @@
     font-size: 12px;
     color: #64748b;
 }
+button.dt-root {
+    font: inherit;
+    cursor: pointer;
+}
+button.dt-root:hover {
+    box-shadow: 0 3px 8px -4px rgba(15, 42, 68, 0.16);
+}
 .dt-stem {
     width: 1.5px;
     height: 18px;

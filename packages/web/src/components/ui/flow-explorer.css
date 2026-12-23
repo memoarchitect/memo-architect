@@ -7,9 +7,6 @@
 .fe-toolbar-copy { flex: 1; min-width: 200px; }
 .fe-summary { margin: 0; font-size: 14px; color: #43576e; }
 
-.fe-segmented { display: inline-flex; border: 1px solid #c5d5df; border-radius: 9px; overflow: hidden; background: #f8fafc; flex-shrink: 0; }
-.fe-root .fe-segmented button { padding: 7px 15px; font-size: 13.5px; font-weight: 600; color: #3b5268; white-space: nowrap; }
-.fe-root .fe-segmented button[aria-pressed=true] { background: #0d6e68; color: #ffffff; }
 
 .fe-diagram-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .fe-root .fe-pill { padding: 6px 13px; border-radius: 99px; font-size: 13px; font-weight: 600; border: 1px solid #c5d5df; background: #ffffff; color: #334e68; }

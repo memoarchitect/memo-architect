@@ -27,6 +27,7 @@ import { writeFunctionalWork } from '../lib/functional-authoring';
 import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { RelationTables } from '../components/ui/PageSections';
+import { ViewSwitch } from '../components/TileViews';
 import { AddRelationshipDialog } from '../components/AddRelationshipDialog';
 import { DecompositionTree, buildElementDecomposition } from '../components/ui/DecompositionTree';
 import { useScopedModel } from '../store/scoped-model';
@@ -5741,46 +5742,8 @@ function AppleTvCard({
 }
 
 /** Reusable symmetric Apple TV+ shelf for any level's children */
-function ViewModeToggle({
-    mode,
-    onChange,
-}: {
-    mode: 'cards' | 'table';
-    onChange: (mode: 'cards' | 'table') => void;
-}) {
-    return (
-        <div className="se-view-toggle" role="group" aria-label="View layout">
-            <button
-                type="button"
-                className={`se-view-toggle-btn${mode === 'cards' ? ' is-active' : ''}`}
-                title="Icon / card view"
-                aria-label="Icon view"
-                aria-pressed={mode === 'cards'}
-                onClick={() => onChange('cards')}
-            >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="3" width="7" height="7" rx="1" />
-                    <rect x="14" y="3" width="7" height="7" rx="1" />
-                    <rect x="3" y="14" width="7" height="7" rx="1" />
-                    <rect x="14" y="14" width="7" height="7" rx="1" />
-                </svg>
-            </button>
-            <button
-                type="button"
-                className={`se-view-toggle-btn${mode === 'table' ? ' is-active' : ''}`}
-                title="Table view"
-                aria-label="Table view"
-                aria-pressed={mode === 'table'}
-                onClick={() => onChange('table')}
-            >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="3" y1="12" x2="21" y2="12" />
-                    <line x1="3" y1="18" x2="21" y2="18" />
-                </svg>
-            </button>
-        </div>
-    );
+function ViewModeToggle({ mode, onChange }: { mode: 'cards' | 'table'; onChange: (mode: 'cards' | 'table') => void }) {
+    return <ViewSwitch views={['tiles', 'table']} value={mode === 'cards' ? 'tiles' : 'table'} onChange={view => onChange(view === 'tiles' ? 'cards' : 'table')} />;
 }
 
 function packagePathOf(qualifiedId: string): string {

@@ -11,6 +11,8 @@ export interface DecompositionNode {
 export interface DecompositionTreeProps {
     parent?: { id: string; label: string } | null;
     rootLabel: string;
+    /** Opens the root too, where it has a page of its own. */
+    rootId?: string;
     rootMeta?: string;
     branches: DecompositionNode[];
     onSelect?: (id: string) => void;
@@ -98,7 +100,7 @@ export function buildElementDecomposition(model: MemoModelDTO | null, elementId:
  * Reusable org-chart decomposition tree (root → horizontal branches → stacked child cards).
  * Scales across Systems, Functions, Clinical procedures, Scenarios, and Element profiles.
  */
-export function DecompositionTree({ parent, rootLabel, rootMeta, branches, onSelect, addAction }: DecompositionTreeProps) {
+export function DecompositionTree({ parent, rootLabel, rootId, rootMeta, branches, onSelect, addAction }: DecompositionTreeProps) {
     if (!parent && branches.length === 0 && !addAction) return null;
 
     return (
@@ -117,10 +119,12 @@ export function DecompositionTree({ parent, rootLabel, rootMeta, branches, onSel
                         <div className="dt-stem" aria-hidden="true" />
                     </>
                 )}
-                <div className="dt-root">
-                    <strong>{rootLabel}</strong>
-                    {rootMeta && <small>{rootMeta}</small>}
-                </div>
+                {rootId && onSelect
+                    ? <button type="button" className="dt-root dt-root--open" onClick={() => onSelect(rootId)}><strong>{rootLabel}</strong>{rootMeta && <small>{rootMeta}</small>}</button>
+                    : <div className="dt-root">
+                        <strong>{rootLabel}</strong>
+                        {rootMeta && <small>{rootMeta}</small>}
+                    </div>}
                 {(branches.length > 0 || addAction) && (
                     <>
                         <div className="dt-stem" aria-hidden="true" />

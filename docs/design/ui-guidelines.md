@@ -39,6 +39,7 @@ defect even when each one looks fine on its own.
 | A dashboard number, list or card | the `.hd-*` classes in `views/home-dashboard.css` | inline colours and borders; dark blocks in the page body |
 | A sidebar icon | `SidebarIcon` (`components/sidebar-icons.tsx`) | an emoji or inline SVG |
 | A page that is not the Home, a canvas or a book: its title, a sentence on what it is for, a light picture, its tools, its sections and its empty state | `PageFrame`, `PageSection` and `PageEmpty` in `components/ui/PageFrame.tsx` | a page's own header, background or width |
+| A list of things as cover tiles, a table or the explorer's tree, and the icons that switch it | `TileList` and `ViewSwitch` in `components/TileViews.tsx`, with `useTileView`, which keeps the choice for each page. The switch stands at the right of the page's or section's heading, so no view moves it | a switch of its own, or one beside a search field that not every view has |
 | What an element is related to, and the numbers and titled sections of its page | `RelationTables`, `PageStats` and `PageSection` in `components/ui/PageSections.tsx`: one table for each kind, with a type filter and a search; one line of numbers, each opening its list, with what is missing said in words | a relations list of its own, boxed cards for plain text or numbers |
 | A share's colour (good, warn, bad) | `STAT_COLOR` and `statTone` in `styles/tokens.ts` | thresholds and colours per page |
 

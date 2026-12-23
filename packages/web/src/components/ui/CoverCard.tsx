@@ -49,6 +49,7 @@ export function CoverCard({ title, meta, variant, glyph, iconSlot, onOpen, class
                 title={title}
                 className="library-cover"
                 data-tone={variant % 3}
+                data-long={title.length > 28}
                 onClick={onOpen}
             >
                 <CoverArt variant={variant} />

@@ -1,0 +1,15 @@
+/* TileViews.tsx: a list as cover tiles, as a table or as the explorer's tree. */
+.ui-tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.ui-table { overflow-x: auto; border: 1px solid #d5e3ec; border-radius: 12px; background: #ffffff; }
+.ui-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ui-table thead th { text-align: left; padding: 10px 14px; background: #f8fbfd; color: #475d73; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid #dce6ee; }
+.ui-table tbody td { padding: 11px 14px; border-bottom: 1px solid #edf2f7; color: #2b4257; vertical-align: top; }
+.ui-table td:first-child { min-width: 150px; overflow-wrap: normal; }
+.ui-table .ui-table-open { cursor: pointer; }
+.ui-table .ui-table-open:hover { background: #f2fbfa; }
+.ui-table tbody tr:last-child td { border-bottom: 0; }
+.ui-table tbody td strong { color: #102f51; font-weight: 600; }
+.ui-table-link { border: 0; padding: 2px 0; background: none; font: inherit; font-weight: 550; text-align: left; color: #075e96; cursor: pointer; }
+.ui-table-link:hover { text-decoration: underline; }
+.ui-tree { padding: 6px 0; border: 1px solid #d5e3ec; border-radius: 12px; background: #ffffff; }
+.ui-tree .ex-row { min-height: 32px; }

@@ -14,30 +14,16 @@
 .wr-text .wr-muted { margin: 0; font-size: 15px; }
 .wr-page .wr-text .wr-link { display: inline; font-size: 16px; }
 .wr-page .wr-title-link { font-size: 18px; margin-bottom: 4px; }
-.wr-tools-end { justify-content: flex-end; }
 .wr-page .wr-case { padding: 8px 14px; border-radius: 99px; font-size: 13.5px; font-weight: 600; border: 1px solid #c5d5df; background: #ffffff; color: #1e3a5f; }
 .wr-page .wr-case:hover { border-color: #0d9488; background: #f2fbfa; }
-.wr-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
 .wr-props { margin: 0; border: 1px solid #d5e3ec; border-radius: 12px; overflow: hidden; background: #ffffff; }
 .wr-props div { display: grid; grid-template-columns: 200px 1fr; gap: 16px; padding: 11px 16px; border-bottom: 1px solid #eaf0f5; font-size: 14px; }
 .wr-props div:last-child { border-bottom: 0; }
 .wr-props div dt { font-weight: 650; color: #475d73; }
 .wr-props div dd { margin: 0; color: #112c49; }
 .wr-view-bar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-.wr-table { overflow-x: auto; border: 1px solid #d5e3ec; border-radius: 12px; background: #ffffff; }
-.wr-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.wr-table thead th { text-align: left; padding: 10px 14px; background: #f8fbfd; color: #475d73; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid #dce6ee; }
-.wr-table tbody td { padding: 11px 14px; border-bottom: 1px solid #edf2f7; color: #2b4257; vertical-align: top; }
-.wr-table td:first-child { min-width: 150px; overflow-wrap: normal; }
-.wr-table .wr-row-link { cursor: pointer; }
-.wr-table .wr-row-link:hover { background: #f2fbfa; }
-.wr-table tbody tr:last-child td { border-bottom: 0; }
-.wr-table tbody td strong { color: #102f51; font-weight: 600; }
 .wr-page .wr-link { color: #075e96; padding: 2px 0; text-align: left; display: inline-block; font-size: 14px; font-weight: 550; }
 .wr-page .wr-link:hover { text-decoration: underline; }
-.wr-segmented { display: inline-flex; border: 1px solid #c5d5df; border-radius: 9px; overflow: hidden; background: #f8fafc; }
-.wr-page .wr-segmented button { padding: 7px 14px; font-size: 13.5px; font-weight: 600; color: #3b5268; }
-.wr-page .wr-segmented button[aria-pressed=true] { background: #0d6e68; color: #ffffff; }
 .wr-note { padding-top: 12px; font-size: 13px; color: #64748b; }
 .wr-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .wr-page .wr-ghost { font-size: 14px; font-weight: 600; border-radius: 9px; padding: 8px 14px; border: 1px solid #d0dde6; background: #ffffff; color: #163554; }
@@ -45,12 +31,20 @@
 .wr-page .wr-edit { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; padding: 9px 16px; border-radius: 9px; background: #0c3558; color: #ffffff; }
 .wr-page .wr-edit:hover { background: #092844; }
 .wr-heading { margin: 4px 0 18px; }
+.wr-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.wr-heading-row > .ui-segmented { flex-shrink: 0; }
+/* The groups share one height, so what is under them starts on one line. */
+.wr-tree .dt-branches { display: grid; grid-auto-flow: column; grid-auto-columns: 200px; grid-template-rows: auto auto; }
+.wr-tree .dt-branch { display: grid; width: auto; grid-row: span 2; grid-template-rows: subgrid; align-content: start; }
+.wr-tree .dt-children { align-self: start; }
+.wr-optional { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 22px 0 0; font-size: 13px; color: #64748b; }
 .wr-heading .wr-link { margin-top: 6px; }
 .wr-hero { margin-bottom: 26px; }
 .wr-hero--picture { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); gap: 36px; align-items: start; }
 .wr-hero-copy { min-width: 0; }
-.wr-hero .se-kpi-row { margin-top: 20px; }
-.wr-missing { margin: 14px 0 0; font-size: 13.5px; }
+.wr-page .se-kpi-row { margin: 4px 0 0; }
+.wr-hero { margin-top: 22px; }
+.wr-missing { margin: 12px 0 0; font-size: 13.5px; }
 .wr-figure { margin: 0; }
 .wr-figure img { display: block; width: 100%; border-radius: 14px; }
 .wr-figure figcaption { margin-top: 6px; font-size: 13px; color: #64748b; }

@@ -82,7 +82,7 @@ describe('the pages of a workflow', () => {
         expect(container.textContent).toContain('Nominal · 1 step');
         expect(container.textContent).not.toContain('Open the site');
         press('.library-cover', 'Planned repair');
-        press('.fe-segmented button', 'Tiles');
+        press('.fe-toolbar .ui-segment', 'Tiles');
         expect(container.querySelector('.fe-tiles')!.textContent).toContain('Open the site');
         expect(container.textContent).not.toContain('Close the site');
     });
@@ -105,7 +105,7 @@ describe('the pages of a workflow', () => {
 
     it('shows only its own level: the steps have no view of the system or its functions', () => {
         open('/clinical?workflow=flow&scenario=flow::main');
-        expect([...container.querySelectorAll('.fe-segmented button')].map(item => item.textContent)).toEqual(['Diagram', 'Tiles', 'Tree']);
+        expect([...container.querySelectorAll('.fe-toolbar .ui-segment')].map(item => item.textContent)).toEqual(['Diagram', 'Tiles', 'Tree']);
     });
 });
 
@@ -120,16 +120,26 @@ describe('the list of a level', () => {
         open('/clinical', grouped);
         expect([...container.querySelectorAll('.ui-shelf-title')].map(item => item.textContent)).toEqual(['Treat soft tissue']);
         expect(tiles()).toEqual(['Repair']);
-        press('.ui-segment', 'Table');
-        expect(container.querySelector('.wr-table tbody tr')!.textContent).toBe('RepairMend2');
+        press('.ui-segment[aria-label=Table]', '');
+        expect(container.querySelector('.ui-table tbody tr')!.textContent).toBe('RepairMend2');
         press('.ui-shelf-fold', 'Treat soft tissue');
         expect(container.querySelector('.ui-shelf-body')!.hasAttribute('hidden')).toBe(true);
     });
 
-    it('draws the use cases as a tree whose names link to their pages and to what carries them out', () => {
+    it('draws the use cases as a tree whose boxes open their pages, apart from what can be included', () => {
         open('/clinical?view=diagram', grouped);
-        const links = [...container.querySelectorAll('.fm-box a')].map(item => [item.textContent, decodeURIComponent(item.getAttribute('href')!.split('?')[1])]);
-        expect(links).toEqual([['Treat', 'group=all'], ['Test', 'group=test'], ['Treat soft tissue', 'group=soft'], ['Mend', 'group=mend'], ['Repair', 'subject=treatment']]);
+        expect([...container.querySelectorAll('.dt-root, .dt-card')].map(item => item.textContent)).toEqual(['Treat', 'Treat soft tissue', 'Mend']);
+        expect(container.querySelector('.wr-optional')!.textContent).toBe('OptionalTest');
+        press('.dt-card', 'Mend');
+        expect(h1()).toBe('1.1 Overview');
+    });
+
+    it('lists the same groups in the explorer, down to the scenarios', () => {
+        open('/clinical?view=explorer', grouped);
+        const rows = () => [...container.querySelectorAll('.ui-tree .ex-row-main')].map(item => item.getAttribute('aria-label') ?? item.textContent);
+        expect(rows()).toHaveLength(1);
+        act(() => (container.querySelector('.ui-tree .ex-row-chevron') as HTMLElement).click());
+        expect(rows()).toHaveLength(2);
     });
 
     it('says what a use case is a kind of and what it can include', () => {
@@ -146,6 +156,6 @@ describe('a clinical step done with the system', () => {
         registries: { ...model.registries, kinds: [...model.registries!.kinds!, { name: 'OperationalWorkflow', label: 'Operational workflow' }] } } as unknown as MemoModelDTO;
         open('/clinical?workflow=flow&scenario=flow::main', linked);
         expect(sections().at(-1)).toContain('Repair with the system · Assisted repair');
-        expect(container.querySelector('.wr-table tbody tr')!.textContent).toBe('Open the siteGuide the cut');
+        expect(container.querySelector('.ui-table tbody tr')!.textContent).toBe('Open the siteGuide the cut');
     });
 });

@@ -4,6 +4,7 @@ import { LiveDiagramEmbed } from '../memo-markdown/LiveDiagramEmbed';
 import { ExploreTile } from './ExploreSection';
 import { DecompositionTree } from './DecompositionTree';
 import { GLYPHS } from './Cards';
+import { Segmented } from './Controls';
 import './flow-explorer.css';
 
 export interface FlowExplorerStep {
@@ -105,18 +106,7 @@ export function FlowExplorer({
                 <div className="fe-toolbar-copy">
                     {summary && <p className="fe-summary">{summary}</p>}
                 </div>
-                <div className="fe-segmented" role="group" aria-label="Flow view mode">
-                    {modes.map(m => (
-                        <button
-                            type="button"
-                            key={m.id}
-                            aria-pressed={effectiveMode === m.id}
-                            onClick={() => setMode(m.id)}
-                        >
-                            {m.label}
-                        </button>
-                    ))}
-                </div>
+                <Segmented label="Flow view mode" value={effectiveMode} onChange={setMode} options={modes.map(m => ({ value: m.id, label: m.label }))} />
             </div>
 
             {/* MODE 1: Live MEMO OFD / FFD Diagram (authored or auto-generated preview) */}

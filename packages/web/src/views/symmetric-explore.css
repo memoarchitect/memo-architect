@@ -2933,6 +2933,10 @@
     color: #64748B;
 }
 
+@media (max-width: 480px) {
+    .se-kpi { padding: 0 22px 0 0; border-left: 0; }
+}
+
 button.se-kpi {
     cursor: pointer;
 }
