@@ -104,7 +104,7 @@ import type { TemplateOptionSlices } from '../diagram/template-provider';
 import { resolveDiagramProfile } from '../diagram/diagram-profile';
 import { hasToolbarContent, resolveDiagramToolbar, type DiagramToolbarContext } from '../diagram/toolbars/diagram-toolbar';
 import {
-    hasContextChildCoordinates, rebaseForFrameChange, rebaseLegacyContextChildPosition, withContextChildCoordinates,
+    hasContextChildCoordinates, rebaseForFrameChange, rebaseLegacyContextChildPosition, savedFrame, withContextChildCoordinates,
 } from '../diagram/layout-coordinate-migration';
 import { DecompositionNode } from './DecompositionNode';
 import { CHANGE_COLOR, InterconnectionNode, changeMarkLegend } from './InterconnectionNode';
@@ -1673,6 +1673,7 @@ function DiagramCanvasInner() {
             const nodes = nodesRef.current, edges = edgesRef.current;
             const previous = useModelStore.getState().diagramLayouts[selectedDiagramId] ?? { nodes: {}, edges: {} };
             const viewport = getViewport();
+            const drawn = new Set(nodes.map(node => node.id));
             // Nobody edited the drawing: only what the view has not placed is added. A layout from before the
             // coordinate marker is rewritten whole, because its numbers change meaning with the marker.
             const placesBoxes = Object.keys(previous.nodes).length > 0;
@@ -1689,7 +1690,8 @@ function DiagramCanvasInner() {
                     // it: re-parenting a node silently reinterprets the numbers in
                     // a different frame and the node jumps. Recording the frame is
                     // what lets the loader rebase instead of guess.
-                    parent: node.parentId ?? null,
+                    parent: savedFrame(node.parentId, previous.nodes[node.id]?.parent, id => drawn.has(id),
+                        id => Boolean(useModelStore.getState().model?.elements[id])),
                     ...(Number(node.width ?? node.style?.width ?? node.measured?.width) > 0
                         ? { width: Number(node.width ?? node.style?.width ?? node.measured?.width) } : {}),
                     ...(Number(node.height ?? node.style?.height ?? node.measured?.height) > 0
@@ -2817,6 +2819,7 @@ function DiagramCanvasInner() {
             setNodes(restored.nodes); setEdges(restored.edges);
             const previous = useModelStore.getState().diagramLayouts[selectedDiagramId] ?? { nodes: {}, edges: {} };
             const entries = { ...previous.nodes };
+            const drawn = new Set(restored.nodes.map(node => node.id));
             for (const node of restored.nodes) {
                 if (!changed.nodes.has(node.id)) continue;
                 positionCacheRef.current.set(node.id, { ...node.position });
@@ -2829,7 +2832,9 @@ function DiagramCanvasInner() {
                     }
                     ports[port.id] = value as any;
                 }
-                entries[node.id] = { ...old, x: node.position.x, y: node.position.y, parent: node.parentId ?? null,
+                entries[node.id] = { ...old, x: node.position.x, y: node.position.y,
+                    parent: savedFrame(node.parentId, old?.parent, id => drawn.has(id),
+                        id => Boolean(useModelStore.getState().model?.elements[id])),
                     width: Number(node.width ?? node.style?.width), height: Number(node.height ?? node.style?.height), ports };
             }
             mergeDiagramLayouts({ [selectedDiagramId]: { ...previous, nodes: entries,
