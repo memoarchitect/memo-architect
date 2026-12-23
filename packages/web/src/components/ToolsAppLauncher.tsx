@@ -552,7 +552,15 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis' | 'c
         return [...(page ? [page] : []), ...tools.filter(tool => tool !== own)];
     };
     const context = layers?.find(layer => layer.name === 'layerContext');
-    const behavioral = [...(context ? layerTiles(context) : []), ...reading];
+    const contextTile: AppTile = {
+        id: 'context',
+        label: 'Context',
+        path: '/context',
+        group: 'behavioral',
+        icon: <SidebarIcon name="ontology" className="tal-layer-icon" />,
+        onLaunch: () => openView({ type: 'context' }, 'diagram', '/context'),
+    };
+    const behavioral = [contextTile, ...reading];
     // Software and hardware each have a section, whatever the method: their pages cover the layers that build them, the one
     // that nests the two apart and the one that places by allocation, so those layers are not listed again.
     const software = byId(['software', 'ui-screens', 'soup', 'cybersecurity', 'sbom']);

@@ -160,6 +160,7 @@ export type ActiveView =
     | { type: 'feature'; featureId: string }   // one feature: what it is, its analysis, the views it shows
     | { type: 'variability' }          // features, design options and what each release selects (A7)
     | { type: 'capabilities-features' } // dedicated Features & Capabilities viewer
+    | { type: 'context'; system?: string } // dedicated System Context viewpoint page
     | { type: 'suspect-links' }       // links to imported records that moved or left their source (A9)
     | { type: 'tabular'; viewpointId?: string; diagramId?: string }  // #14: element spreadsheet
     | { type: 'scenario-editor' }
