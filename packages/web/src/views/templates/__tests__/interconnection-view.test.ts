@@ -933,6 +933,19 @@ describe('bypassBindingDelegates (IBD toggle for binding/delegate nodes)', () =>
         ]);
     });
 
+    it('keeps a lane between the frame and a part that a line runs back to', async () => {
+        const inside = (id: string) => ({ ...mkPart(id, 'LogicalComponent'), parentId: 'frame' });
+        const flow = (id: string, from: string, to: string) => mkRel(id, 'ComponentExchange', `${from}.out`, `${to}.in`);
+        const roomBeside = async (relationships: unknown[]) => {
+            const elements = Object.fromEntries(['first', 'second'].flatMap(id => [[id, inside(id)], [`${id}.in`, mkPort(`${id}.in`, id, 'in')], [`${id}.out`, mkPort(`${id}.out`, id, 'out')]]));
+            const composed = ['first', 'second'].map(id => mkRel(`c-${id}`, 'composes', 'frame', id));
+            const { nodes } = await computeInterconnectionLayout({ elements: { frame: mkPart('frame', 'LogicalComponent'), ...elements }, relationships: [...composed, ...relationships] } as never, { connectionDisplay: 'all' });
+            return Math.min(...['first', 'second'].map(id => nodes.find(node => node.id === id)!.position.x));
+        };
+        const forward = await roomBeside([flow('go', 'first', 'second')]);
+        expect(await roomBeside([flow('go', 'first', 'second'), flow('back', 'second', 'first')])).toBeGreaterThanOrEqual(forward + 40);
+    });
+
     it('keeps a bind to a port inside a port when the line runs to the outer one', () => {
         const portOwner = new Map([['station.plug', 'station'], ['station.plug.power', 'station'], ['converter.dcOut', 'converter'], ['vehicle.inlet', 'vehicle']]);
         const rels = [mkRel('rBind', 'bind', 'converter.dcOut', 'station.plug.power'), mkRel('rPlug', 'ComponentExchange', 'station.plug', 'vehicle.inlet')];

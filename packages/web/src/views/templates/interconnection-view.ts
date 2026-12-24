@@ -321,6 +321,7 @@ const HEADER_BAND = INTERCONNECTION_HEADER_HEIGHT;
 const LEAF_HEADER = 44;   // one compact header; long names truncate with a tooltip
 const PAD_BOTTOM = 12;
 const SIDE_MIN = 14;      // inner padding on a side with no boundary ports
+const RETURN_LANE = 24;   // room for one line that runs back between a part and the frame
 /** Width of a boundary port's caption box (shared with InterconnectionNode). */
 export const PORT_LABEL_MAX = 104;
 /** Gap between the port square and its caption (shared with InterconnectionNode). */
@@ -1933,6 +1934,28 @@ export async function computeInterconnectionLayout(
                 childPos.set(id, at);
                 contentW = Math.max(contentW, at.x - g.left + kidLayouts.get(id)!.width);
                 contentBottom = Math.max(contentBottom, at.y + kidLayouts.get(id)!.height + corridorPad);
+            }
+        }
+
+        // A line that runs back leaves a part by the wall that faces the frame, so
+        // the frame keeps a lane for each one there; without it they run outside.
+        if (!fromPrevious && !savedPlacement(kids, partId)) {
+            const right = g.left + contentW + g.right;
+            const roomOf = (kid: string, side: 'left' | 'right') => side === 'left' ? childPos.get(kid)!.x : right - childPos.get(kid)!.x - kidLayouts.get(kid)!.width;
+            for (const side of ['left', 'right'] as const) {
+                const returning = elkEdges.flatMap(edge => {
+                    if (!childPos.has(edge.source) || !childPos.has(edge.target)) return [];
+                    return ([[edge.source, edge.sourcePort, edge.target], [edge.target, edge.targetPort, edge.source]] as const)
+                        .filter(([kid, port, other]) => port !== undefined && portSideOf(port) === side && roomOf(other, side) >= roomOf(kid, side))
+                        .map(([kid]) => roomOf(kid, side));
+                });
+                if (returning.length === 0) continue;
+                const nearest = Math.min(...returning);
+                const lanes = returning.filter(room => room < nearest + 2 * RETURN_LANE).length;
+                const short = PORT_SIZE / 2 + RETURN_LANE * (lanes + 1) - nearest;
+                if (short <= 0) continue;
+                g[side] += short;
+                if (side === 'left') for (const [kid, at] of childPos) childPos.set(kid, { ...at, x: at.x + short });
             }
         }
 
