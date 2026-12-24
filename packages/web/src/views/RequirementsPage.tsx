@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { indexKinds, kindConformsTo, relationshipsOfType, type MemoElement } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { Table, TableLink, TileList, ViewSwitch, type TileItem } from '../components/TileViews';
-import { SearchField, Segmented } from '../components/ui/Controls';
+import { SearchField, Segmented, ToolButton } from '../components/ui/Controls';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
 import { GLYPHS } from '../components/ui/Cards';
@@ -462,44 +462,17 @@ export function RequirementsPage() {
                                         background: COLOR.surfaceAlt,
                                         borderBottom: `1px solid ${COLOR.border}`,
                                     }}>
-                                        <span style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted }}>
+                                        <span style={{ fontSize: 13, fontWeight: 600, color: COLOR.muted }}>
                                             {shown.length}
                                         </span>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                                            {groupByFolder && expandedFolders.size > 0 && (
-                                                <button
-                                                    type="button"
-                                                    aria-label="Collapse all folders"
-                                                    title="Collapse all folders"
-                                                    onClick={() => setExpandedFolders(new Set())}
-                                                    style={{
-                                                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                                                        width: 24, height: 24, padding: 0, borderRadius: 6, cursor: 'pointer',
-                                                        border: `1px solid ${COLOR.border}`,
-                                                        background: '#FFFFFF',
-                                                        color: COLOR.secondary,
-                                                        fontSize: 12,
-                                                    }}
-                                                >
-                                                    ⤺
-                                                </button>
-                                            )}
-                                            <button
-                                                type="button"
-                                                aria-label={groupByFolder ? 'Hide package folders' : 'Group by package'}
-                                                aria-pressed={groupByFolder}
-                                                title={groupByFolder ? 'Hide package folders (show flat list)' : 'Group by package'}
-                                                onClick={() => setGroupByFolder(v => !v)}
-                                                style={{
-                                                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                                                    width: 26, height: 24, padding: 0, borderRadius: 6, cursor: 'pointer',
-                                                    border: `1px solid ${groupByFolder ? COLOR.packageFolderEdge : COLOR.border}`,
-                                                    background: groupByFolder ? '#FEF3C7' : '#FFFFFF',
-                                                }}
-                                            >
-                                                <FolderIcon open={false} pkg color={COLOR.secondary} />
-                                            </button>
-                                        </div>
+                                        <ToolButton
+                                            label="Show packages as folders"
+                                            pressed={groupByFolder}
+                                            onClick={() => setGroupByFolder(v => !v)}
+                                            title={groupByFolder ? 'Packages are folders. Click to show a flat list.' : 'Flat list. Click to show packages as folders.'}
+                                        >
+                                            <FolderIcon open={false} pkg color={COLOR.secondary} />
+                                        </ToolButton>
                                     </div>
                                     <div style={{ padding: '4px 4px' }}>
                                         {groupByFolder ? (
@@ -513,7 +486,8 @@ export function RequirementsPage() {
                                                                 <ExplorerFolderRow
                                                                     id={node.id}
                                                                     pkg
-                                                                    label={node.name}
+                                                                    label={<span style={{ fontSize: 16 }}>{node.name}</span>}
+                                                                    ariaLabel={node.name}
                                                                     count={total}
                                                                     expanded={expanded}
                                                                     depth={depth}
@@ -534,7 +508,7 @@ export function RequirementsPage() {
                                                             expanded={false}
                                                             selected={active}
                                                             color={elementColor(el, model)}
-                                                            label={<ExplorerElementIdentity element={el} selected={active} />}
+                                                            label={<ExplorerElementIdentity element={el} selected={active} fontSize="16px" />}
                                                             onClick={() => setSelectedId(el.id)}
                                                         />
                                                     );
@@ -552,7 +526,7 @@ export function RequirementsPage() {
                                                     expanded={false}
                                                     selected={active}
                                                     color={elementColor(el, model)}
-                                                    label={<ExplorerElementIdentity element={el} selected={active} />}
+                                                    label={<ExplorerElementIdentity element={el} selected={active} fontSize="16px" />}
                                                     onClick={() => setSelectedId(el.id)}
                                                 />
                                             );
