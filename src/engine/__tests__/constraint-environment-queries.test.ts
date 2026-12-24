@@ -46,10 +46,10 @@ describe.runIf(compilerConfigured)('querying constraints and environment', () =>
         expect(await run('where: construct == "state"')).toEqual(['P::Machine::modes', 'P::Machine::modes::off', 'P::Machine::modes::on', 'P::Operating', 'P::Standby', 'P::machine', 'P::machine::off', 'P::machine::on']);
     }, 120_000);
 
-    it('lists the functions available in a state, from the state that performs them', async () => {
+    it('lists the functions available in a state, from the state that invokes them', async () => {
         const model = await modelFromSources([{ source: SRC, filePath: 'p.sysml' }], { asGiven: true });
         const ctx = createQueryContext(model, validation, completeness, { modelName: 'Test' });
-        const rows = executeQuery(parseMemoQuery('select: relationships\nkind: performs\nwhere: source.construct == "state"')!, ctx)
+        const rows = executeQuery(parseMemoQuery('select: relationships\nkind: invokesFunction\nwhere: source.construct == "state"')!, ctx)
             .map(row => { const r = row as { sourceId: string; targetId: string }; return `${r.sourceId} -> ${r.targetId}`; }).sort();
         expect(rows).toEqual(['P::Machine::modes::on -> P::fnLog', 'P::Operating -> P::fnLog', 'P::machine::on -> P::fnLog']);
     }, 120_000);

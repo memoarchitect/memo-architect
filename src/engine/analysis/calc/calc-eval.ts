@@ -195,7 +195,7 @@ export class CalcEvaluator {
             case 'includedUseCases': return edges('includesStep');
             case 'successors': return this.reachable(element, 'targetId');
             case 'predecessors': return this.reachable(element, 'sourceId');
-            case 'enclosedPerformances': return [...edges('composes'), ...edges('performs'), ...edges('includesStep')].filter(isBehaviour);
+            case 'enclosedPerformances': return [...edges('composes'), ...edges('performs'), ...edges('invokesFunction'), ...edges('includesStep')].filter(isBehaviour);
             default: return undefined;
         }
     }
