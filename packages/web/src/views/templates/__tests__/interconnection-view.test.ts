@@ -933,6 +933,14 @@ describe('bypassBindingDelegates (IBD toggle for binding/delegate nodes)', () =>
         ]);
     });
 
+    it('keeps a bind to a port inside a port when the line runs to the outer one', () => {
+        const portOwner = new Map([['station.plug', 'station'], ['station.plug.power', 'station'], ['converter.dcOut', 'converter'], ['vehicle.inlet', 'vehicle']]);
+        const rels = [mkRel('rBind', 'bind', 'converter.dcOut', 'station.plug.power'), mkRel('rPlug', 'ComponentExchange', 'station.plug', 'vehicle.inlet')];
+        const result = bypassBindingDelegates(rels, rels, new Map([['station', ['converter']]]), portOwner, () => true, undefined, undefined, new Map([['station.plug.power', 'station.plug']]));
+        expect(result.connectors.map(({ id }) => id)).toEqual(['rPlug', 'rBind']);
+        expect(result.hiddenPartIds.size).toBe(0);
+    });
+
     it('bypasses a nested subsystem boundary bind directly to its inner part while keeping the parent container', () => {
         const portOwner = new Map([
             ['subsys.out', 'subsys'],

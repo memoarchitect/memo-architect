@@ -157,6 +157,14 @@ describe('routeEdges', () => {
         }
     });
 
+    it('leaves a line that goes round another box where it is when a line back is added', () => {
+        const nodes = ['a', 'b', 'c'].map(id => node(id, { ports: [{ id: 'in', label: 'in', direction: 'in' }, { id: 'out', label: 'out', direction: 'out' }] }));
+        const boxes: [string, CoreBox][] = [['a', box(0, 0, 200, 100)], ['b', box(400, 0, 200, 100)], ['c', box(800, 0, 200, 100)]];
+        const wired = (source: string, target: string) => edge(source, target, { sourcePort: 'out', targetPort: 'in' });
+        const alone = route({ nodes, edges: [wired('a', 'c')] }, boxes).get('a-c');
+        expect(route({ nodes, edges: [wired('c', 'b'), wired('c', 'a'), wired('a', 'c')] }, boxes).get('a-c')).toEqual(alone);
+    });
+
     it('draws a line from a node to itself round its corner, and none to a node that is not placed', () => {
         const routes = route({ nodes: [node('a'), node('b')], edges: [edge('a', 'a'), edge('a', 'b')] }, [['a', box(0, 0)]]);
         expect([...routes.keys()]).toEqual(['a-a']);

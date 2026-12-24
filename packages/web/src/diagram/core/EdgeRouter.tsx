@@ -93,21 +93,28 @@ export function routeEdges(graph: CoreGraph, layout: CoreLayout, { tidy = false 
 /** How many lines are taken round boxes in one drawing; past it the rest run straight, so a crowded drawing still opens at once. */
 const DETOURS = 40;
 
-/** Each line straight to where it goes, and round the boxes where one is in the way: also a box it joins, when it leaves that box to the far side. */
+/**
+ * Each line straight to where it goes, and round the boxes where one is in the way: first the lines another box blocks,
+ * then the ones that run back through a box they join, so those do not push a line that goes forward off its way.
+ */
 function clearRoutes(requests: OrthogonalRouteRequest[], obstacles: RouteObstacle[]): Map<string, RoutePoint[]> {
     const routes = routeDirectOrthogonalEdges(requests);
-    const blocked = (request: OrthogonalRouteRequest, points: readonly RoutePoint[]) => {
+    const blocked = (request: OrthogonalRouteRequest, points: readonly RoutePoint[], joinedToo: boolean) => {
         // What holds an end holds the line too.
-        const around = new Set([...request.sourceAncestorIds ?? [], ...request.targetAncestorIds ?? []]);
-        return obstacles.some(box => !around.has(box.id) && points.slice(1).some((point, at) => segmentIntersectsRect(points[at], point, box, -1)));
+        const free = new Set([...request.sourceAncestorIds ?? [], ...request.targetAncestorIds ?? [], ...joinedToo ? [] : [request.sourceNodeId, request.targetNodeId]]);
+        return obstacles.some(box => !free.has(box.id) && points.slice(1).some((point, at) => segmentIntersectsRect(points[at], point, box, -1)));
     };
-    const detours = requests.filter(request => blocked(request, routes.get(request.id)!)).slice(0, DETOURS);
-    if (detours.length === 0) return routes;
-    const moving = new Set(detours.map(({ id }) => id));
-    const planned = routeOrthogonalEdges(requests, obstacles, undefined, undefined, { fixedRoutes: new Map([...routes].filter(([id]) => !moving.has(id))) });
-    for (const request of detours) {
-        const round = planned.get(request.id);
-        if (round && !blocked(request, round)) routes.set(request.id, round);
+    let left = DETOURS;
+    for (const joinedToo of [false, true]) {
+        const detours = requests.filter(request => blocked(request, routes.get(request.id)!, joinedToo)).slice(0, left);
+        if (detours.length === 0) continue;
+        left -= detours.length;
+        const moving = new Set(detours.map(({ id }) => id));
+        const planned = routeOrthogonalEdges(requests, obstacles, undefined, undefined, { fixedRoutes: new Map([...routes].filter(([id]) => !moving.has(id))) });
+        for (const request of detours) {
+            const round = planned.get(request.id);
+            if (round && !blocked(request, round, joinedToo)) routes.set(request.id, round);
+        }
     }
     return routes;
 }

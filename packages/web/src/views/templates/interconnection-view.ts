@@ -948,7 +948,9 @@ export function changeMarkLegend(badges: ReadonlyMap<string, readonly DiagramBad
  *      delegates to a pure-bind endpoint), propagated across multi-hop chains.
  *
  * Non-bind connectors touching a delegated endpoint are rewritten to connect the
- * terminal endpoints directly (preserving connector metadata/labels). Any part
+ * terminal endpoints directly (preserving connector metadata/labels). A `bind` to
+ * a port inside a port stays when the line runs to the outer port: that line
+ * carries the whole port, so it cannot stand for the one inside. Any part
  * whose endpoints were bypassed and that has no remaining connectors and no
  * remaining visible children (and is not the drilled-in `focusId`) is returned
  * in `hiddenPartIds` so the layout omits the intermediary box.
@@ -961,6 +963,7 @@ export function bypassBindingDelegates(
     partVisible: (id: string) => boolean,
     focusId?: string,
     bindTypeNames?: ReadonlySet<string>,
+    parentPort: ReadonlyMap<string, string> = new Map(),
 ): { connectors: MemoRelationship[]; hiddenPartIds: Set<string> } {
     const isBind = (rel: MemoRelationship): boolean => {
         const modelType = toModelType(rel.type);
@@ -1113,6 +1116,24 @@ export function bypassBindingDelegates(
         if (!delegatesTo.has(rel.sourceId) && !delegatesTo.has(rel.targetId)) {
             rewritten.push(rel);
         }
+    }
+
+    const reachedThroughOuterPort = (start: string): boolean => {
+        for (let port = parentPort.get(start); port; port = parentPort.get(port)) {
+            if (hasNonBind.has(port)) return true;
+        }
+        return false;
+    };
+    const kept = [...delegatesTo.keys()].filter(id => !bypassedEndpoints.has(id) && reachedThroughOuterPort(id));
+    const keptEnds = new Set(kept);
+    for (const id of kept) {
+        for (const next of delegatesTo.get(id) ?? []) {
+            if (!keptEnds.has(next)) { keptEnds.add(next); kept.push(next); }
+        }
+    }
+    for (const rel of bindRels) {
+        if (delegatesTo.get(rel.sourceId)?.has(rel.targetId) ? keptEnds.has(rel.sourceId)
+            : delegatesTo.get(rel.targetId)?.has(rel.sourceId) && keptEnds.has(rel.targetId)) rewritten.push(rel);
     }
 
     // Hide parts that only existed as bypassed delegate intermediaries (no remaining
@@ -1370,6 +1391,7 @@ export async function computeInterconnectionLayout(
             partVisible,
             focusId,
             bindTypeNames,
+            parentPort,
         );
         rawConnectors = bypassed.connectors;
         for (const id of bypassed.hiddenPartIds) {
