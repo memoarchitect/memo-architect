@@ -2,7 +2,10 @@ import { indexKinds, kindConformsTo, usageNameFor, type MemoModelDTO } from '@me
 import { readFileSync, realpathSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 import type { OutlineSource } from '../authoring/outline-source.js';
+import { outlineNodes } from '../authoring/source-outline.js';
+import { affectedSoftware } from '../analysis/vulnerability-triage.js';
 import type { TriageWriteContext } from '../protocol/messages.js';
+import { applyEdits, memberEdits, memberFor, type TextEdit } from './declaration-edit.js';
 import { ontologyNamesShortened, projectDefinitionNames } from './package-source.js';
 import { commitSource } from './persistor.js';
 import { referenceName } from './reference-names.js';
@@ -14,9 +17,10 @@ const PACKAGE = 'memo_assurance_cybersecurity';
 const STATUSES = ['underInvestigation', 'notAffected', 'affected', 'fixed'];
 
 /**
- * What triage writes, in one checked edit beside `homeId`: vulnerabilities, typed in or read from an imported file, or
- * one decision about a vulnerability with its links to the vulnerability, the software and the system. A decision is
- * always a new assessment: the previous one is named in it and stays as it was made.
+ * What triage writes, in one checked edit: vulnerabilities, typed in or read from an imported file, beside `homeId`,
+ * with software added to the ones the model has, where they are declared; or one decision about a vulnerability with
+ * its links to the vulnerability, the software and the system. A decision is always a new assessment: the previous one
+ * is named in it and stays as it was made.
  */
 export async function writeTriage(
     projectRoot: string, model: MemoModelDTO, context: TriageWriteContext, outlines: OutlineSource, expectedFile: string,
@@ -28,10 +32,15 @@ export async function writeTriage(
         const home = model.elements[context.homeId];
         if (!home?.package || home.file !== expectedFile) return fail('The model changed; reload before adding to it.');
         if (home.provenance?.declaration.writable === false) return fail('The source this would be written to is read-only.');
-        const absolute = realpathSync(resolve(projectRoot, home.file));
-        const rel = relative(realpathSync(projectRoot), absolute);
-        if (rel === '..' || rel.startsWith(`..${sep}`)) return fail('The source this would be written to is outside this project.');
+        /** The absolute path of a project file, or undefined when it is outside the project. */
+        const inProject = (file: string) => {
+            const path = realpathSync(resolve(projectRoot, file)), rel = relative(realpathSync(projectRoot), path);
+            return rel === '..' || rel.startsWith(`..${sep}`) ? undefined : path;
+        };
+        const absolute = inProject(home.file);
+        if (!absolute) return fail('The source this would be written to is outside this project.');
         const at = home.package, source = readFileSync(absolute, 'utf8');
+        const sources = new Map([[home.file, { path: absolute, source, edits: [] as TextEdit[] }]]);
         const taken = new Set<string>();
         const declare = (name: string) => {
             const declared = usageNameFor(name, candidate => taken.has(candidate) || Boolean(model.elements[`${at}::${candidate}`]));
@@ -46,7 +55,8 @@ export async function writeTriage(
         let first: string | undefined;
 
         if (context.operation === 'add') {
-            if (!context.vulnerabilities.length) return fail('There is no vulnerability to add.');
+            const extended = context.alsoAffected ?? [];
+            if (!context.vulnerabilities.length && !extended.length) return fail('There is no vulnerability to add.');
             for (const item of context.vulnerabilities) {
                 const declared = declare(item.cve?.trim() || item.title.trim());
                 if (!declared) return fail('Give the vulnerability a title or a CVE number.');
@@ -61,6 +71,27 @@ export async function writeTriage(
                     text('cveReference', item.cve), cwes.length ? `    attribute :>> cweReference = ${list(cwes)};` : '',
                     item.score !== undefined ? `    attribute :>> cvssBaseScore = ${item.score.toFixed(1)};` : '', text('cvssVector', item.vector),
                     affected.length ? `    ref :>> affectedElement = ${list(affected)};` : ''));
+            }
+            for (const { vulnerabilityId, softwareIds } of extended) {
+                const vulnerability = model.elements[vulnerabilityId];
+                if (!isA(vulnerabilityId, 'Vulnerability')) return fail(`${vulnerabilityId} is no longer in the model.`);
+                const unknown = softwareIds.find(id => !model.elements[id]);
+                if (unknown) return fail(`${unknown} is no longer in the model.`);
+                const named = affectedSoftware(model, vulnerability), more = [...new Set(softwareIds)].filter(id => !named.includes(id));
+                if (!more.length) continue;
+                if (vulnerability.provenance?.declaration.writable === false) return fail(`${vulnerability.name} is in a read-only source.`);
+                if (!sources.has(vulnerability.file)) {
+                    const path = inProject(vulnerability.file);
+                    if (!path) return fail(`${vulnerability.name} is outside this project.`);
+                    sources.set(vulnerability.file, { path, source: readFileSync(path, 'utf8'), edits: [] });
+                }
+                const place = sources.get(vulnerability.file)!;
+                const node = [...outlineNodes(await outlines.outline(vulnerability.file, place.source))].find(candidate => candidate.key === vulnerabilityId);
+                if (!node) return fail(`The source of ${vulnerability.name} could not be located.`);
+                const stated = memberFor(node, 'affectedElement');
+                const value = stated ? /=\s*([\s\S]*?)\s*;?\s*$/.exec(place.source.slice(stated.start, stated.end))?.[1] ?? '' : '';
+                const values = [value.replace(/^\(([\s\S]*)\)$/, '$1').trim(), ...more.map(id => referenceName(model, id, { at: vulnerabilityId, source: place.source, declaring: 'affectedElement' }, 'feature'))].filter(Boolean);
+                place.edits.push(...memberEdits(place.source, node, [{ key: 'affectedElement', text: `ref :>> affectedElement = ${values.length > 1 ? `(${values.join(', ')})` : values[0]};` }]));
             }
         } else {
             if (!isA(context.vulnerabilityId, 'Vulnerability')) return fail('Choose the vulnerability to decide on.');
@@ -93,9 +124,13 @@ export async function writeTriage(
         }
 
         const written = ontologyNamesShortened(source, members.join('\n'), projectDefinitionNames(model));
-        const updated = appendMembers(source, await outlines.outline(home.file, source), new Map([[at, written]]));
+        const updated = appendMembers(source, await outlines.outline(home.file, source), new Map([[at, written]]), sources.get(home.file)!.edits);
         if (updated === undefined) return fail(`The package ${at} could not be located in ${home.file}.`);
-        const committed = await commitSource(absolute, home.file, updated, outlines, new Map(), projectRoot, new Map([[absolute, source]]));
-        return committed.success ? { success: true, elementId: `${at}::${first}`, filePath: home.file, sourceFiles: [home.file] } : fail(committed.error ?? 'The compiler refused the change.');
+        const others = [...sources].filter(([file, place]) => file !== home.file && place.edits.length);
+        const elementId = first ? `${at}::${first}` : context.operation === 'add' ? context.alsoAffected?.[0]?.vulnerabilityId : undefined;
+        if (updated === source && !others.length) return { success: true, elementId, filePath: home.file, sourceFiles: [] };
+        const committed = await commitSource(absolute, home.file, updated, outlines, new Map(others.map(([, place]) => [place.path, applyEdits(place.source, place.edits)])), projectRoot,
+            new Map([...sources.values()].map(place => [place.path, place.source])));
+        return committed.success ? { success: true, elementId, filePath: home.file, sourceFiles: [home.file, ...others.map(([file]) => file)] } : fail(committed.error ?? 'The compiler refused the change.');
     } catch (error) { return fail(error instanceof Error ? error.message : String(error)); }
 }

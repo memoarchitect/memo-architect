@@ -563,9 +563,13 @@ export interface VulnerabilityInput {
     affectedIds: string[];
 }
 
-/** Vulnerabilities to add, or one decision about one. `homeId` is the element it is written beside. */
+/** Vulnerabilities to add or to extend, or one decision about one. `homeId` is the element it is written beside. */
 export type TriageWriteContext = { homeId: string } & (
-    | { operation: 'add'; vulnerabilities: VulnerabilityInput[] }
+    | {
+        operation: 'add'; vulnerabilities: VulnerabilityInput[];
+        /** Software to name in vulnerabilities the model has already. */
+        alsoAffected?: { vulnerabilityId: string; softwareIds: string[] }[];
+    }
     | {
         operation: 'assess'; vulnerabilityId: string; softwareId?: string; systemId?: string;
         status: string; reason?: string; statement?: string; fixedIn?: string; assessor?: string; date?: string;
