@@ -8,7 +8,7 @@
 // Nothing is written here. "Edit screen" hands over to the screen editor at the same place.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { MemoElement, MemoModelDTO } from '@engine/browser';
+import { relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { isStaticViewer } from '../config/feature-flags';
 import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
 import { ElementRelationships } from '../components/element-profile/ElementRelationships';
@@ -224,12 +224,13 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
         return map;
     }, [allChapters]);
 
+    const navigation = useMemo(() => relationshipsOfType(model, 'navigatesTo'), [model]);
     // Outgoing `navigatesTo` links (activating this region/screen opens another screen/window).
     const opensScreens = useMemo(() => {
         const seen = new Set<string>();
         const out: ScreenChapter[] = [];
-        for (const rel of relationships.outgoing) {
-            if (rel.type.toLowerCase() !== 'navigatesto') continue;
+        for (const rel of navigation) {
+            if (rel.sourceId !== element.id) continue;
             const target = screenById.get(rel.targetId);
             if (target && !seen.has(target.screen.id)) {
                 seen.add(target.screen.id);
@@ -237,15 +238,14 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
             }
         }
         return out;
-    }, [relationships.outgoing, screenById]);
+    }, [navigation, element.id, screenById]);
 
     // Incoming `navigatesTo` links (which regions/screens open this screen).
     const openedFrom = useMemo(() => {
         const out: { id: string; label: string; screenId: string; regionId?: string }[] = [];
         const seen = new Set<string>();
-        for (const rel of relationships.incoming) {
-            if (rel.type.toLowerCase() !== 'navigatesto') continue;
-            if (seen.has(rel.sourceId)) continue;
+        for (const rel of navigation) {
+            if (rel.targetId !== element.id || seen.has(rel.sourceId)) continue;
             seen.add(rel.sourceId);
             const sec = sectionOwnerById.get(rel.sourceId);
             if (sec) {
@@ -263,7 +263,7 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
             }
         }
         return out;
-    }, [relationships.incoming, sectionOwnerById, screenById]);
+    }, [navigation, element.id, sectionOwnerById, screenById]);
 
     const writable = connected && !pinned && !isStaticViewer();
     const linkableScreens = useMemo(() => {

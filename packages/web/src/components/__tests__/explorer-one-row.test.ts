@@ -54,6 +54,8 @@ describe('one explorer row', () => {
         expect(offenders(/<FolderIcon\b/, {
             'components/ExplorerFolderRow.tsx': 'the folder row itself',
             'components/ExplorerPanel.tsx': 'the "packages as folders" toolbar button shows the icon it switches',
+            'views/RequirementsPage.tsx': 'the same toolbar button',
+            'views/RiskOperationsPage.tsx': 'the same toolbar button',
         })).toEqual([]);
     });
 
