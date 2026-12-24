@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LinkCoverageTable, type LinkCoverageRow } from './LinkCoverage';
-import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO, type RelationshipDirection } from '@engine/browser';
+import { indexKinds, kindConformsTo, relationshipsOfType, type MemoElement, type MemoModelDTO, type RelationshipDirection } from '@engine/browser';
 import type { DisciplineMode } from '../lib/discipline-guides';
 import { pathwayRelationship } from '../lib/pathway-relationship';
 import { PathwayRelationship } from './PathwayRelationship';
@@ -28,10 +28,10 @@ const deploysTo = {
     outgoing: { heading: 'Deploys to', peerLabel: 'Processing node', linkLabel: 'Link processing node' },
     incoming: { heading: 'Deployed units', peerLabel: 'Deployment unit', linkLabel: 'Link deployment unit' },
 } as const;
-const hostedBy = {
-    type: 'hostedBy', sourceKind: NODE, targetKind: 'PhysicalElement',
-    outgoing: { heading: 'Hosted by', peerLabel: 'Board or assembly', linkLabel: 'Link host' },
-    incoming: { heading: 'Hosts', peerLabel: 'Processing node', linkLabel: 'Link processing node' },
+const containsPart = {
+    type: 'containsPart', sourceKind: 'PhysicalElement', targetKind: NODE,
+    outgoing: { heading: 'Contains', peerLabel: 'Processing node', linkLabel: 'Link processing node' },
+    incoming: { heading: 'Contained by', peerLabel: 'Board or assembly', linkLabel: 'Link board or assembly' },
 } as const;
 const deployedOn = {
     type: 'deployedOn',
@@ -79,7 +79,21 @@ export function DeploymentLinks(props: LinkProps) {
     return <DeploymentRelationship {...props} recipe={buildsInto} />;
 }
 
-type DeploymentRecipe = typeof buildsInto | typeof deploysTo | typeof hostedBy | typeof deployedOn;
+/** What contains a node: the physical part it is nested in, else the one a ContainsPart link names. */
+function NodeContainer(props: Omit<LinkProps, 'direction'>) {
+    const { model, selected } = props;
+    const registry = indexKinds(model.registries?.kinds ?? []);
+    const owner = relationshipsOfType(model, 'composes')
+        .filter(edge => edge.targetId === selected.id).map(edge => model.elements[edge.sourceId])
+        .find(element => element && kindConformsTo(element.kind, containsPart.sourceKind, registry));
+    if (!owner || !isDeploymentPart(selected, NODE, registry)) return <DeploymentRelationship {...props} recipe={containsPart} direction="incoming" />;
+    return <section className="pathway-related" aria-label={containsPart.incoming.heading}>
+        <h4>{containsPart.incoming.heading}</h4>
+        <p>{owner.name}</p>
+    </section>;
+}
+
+type DeploymentRecipe = typeof buildsInto | typeof deploysTo | typeof containsPart | typeof deployedOn;
 
 function deploymentPeerRules(model: MemoModelDTO, workspace: string | null, selected: MemoElement, peerKinds: readonly string[],
     registry: ReturnType<typeof indexKinds>, admittedKinds?: readonly string[]) {
@@ -104,7 +118,7 @@ function DeploymentRelationship({ model, workspace, selected, canWrite, directio
     const { isPeer, allowed } = deploymentPeerRules(model, workspace, selected, endKinds(model, recipe, outgoing ? 'target' : 'source'), registry, admittedKinds);
     return <PathwayRelationship model={model} selected={selected} canWrite={canWrite} type={recipe.type} direction={direction}
         {...recipe[direction]} peerAllowed={allowed} onPeer={onPeer} canOpenPeer={isPeer}
-        placementNoun="allocation" />;
+        placementNoun={recipe === containsPart ? 'link' : 'allocation'} />;
 }
 
 const coverageChecks = [
@@ -172,8 +186,8 @@ export function DeploymentWorkbench({ model, workspace, artifactId, canWrite, re
             <DeploymentRelationship {...links} recipe={deployedOn} direction="outgoing" onPeer={onSelect} admittedKinds={realizationKinds} />
             {/* Software components deployed on an environment or node live in Implementation, so incoming DeployedOn is not narrowed to Realization kinds. */}
             <DeploymentRelationship {...links} recipe={deployedOn} direction="incoming" onPeer={onSelect} />
-            {/* The board a node is mounted on is Implementation's, so it is offered whatever the layer's own kinds. */}
-            <DeploymentRelationship {...links} recipe={hostedBy} direction="outgoing" />
+            {/* The board that contains a node is Implementation's, so it is offered whatever the layer's own kinds. */}
+            <NodeContainer {...links} />
             <details><summary>Source</summary><code>{links.selected.file}</code></details>
         </>}
     </section>;
