@@ -38,10 +38,10 @@ export function SpectraAssertionsView({ items, systemId, term, onOpen }: { items
             <BoundaryRow {...boundary} />
             <PageSection title="Information exchanged" note={String(exchanges.length)}>
                 {exchanges.length === 0 ? <p style={NOTE}>{made.exchanges.length ? 'None matches the filter.' : 'No link of this system says what it carries. Give its ports an item, or draw a flow.'}</p>
-                    : <Table columns={['From', 'To', 'Item', 'Over', 'Protocol', 'Classification', 'Encrypted', 'Authenticated', 'Crosses the boundary']} rows={exchanges.map(row => ({
+                    : <Table columns={['From', 'To', 'Item', 'Over', 'Protocol', 'Classification', 'Encrypted', 'Authenticated', 'Boundary']} rows={exchanges.map(row => ({
                         id: [row.linkId, row.fromId, row.toId, row.itemId, ...row.flowIds].join(' '),
                         cells: [link(row.fromId), link(row.toId), model.elements[row.itemId] ? link(row.itemId) : row.itemName, row.linkName,
-                            row.protocol || 'Not stated', word(row.classification) || 'Not stated', stated(row.encrypted), stated(row.authenticated), stated(row.crossesBoundary)],
+                            row.protocol || 'Not stated', word(row.classification) || 'Not stated', stated(row.encrypted), stated(row.authenticated), row.crossesBoundary ? 'Crosses it' : 'Inside'],
                     }))} />}
             </PageSection>
             <PageSection title="Assets" note={String(assets.length)}>
