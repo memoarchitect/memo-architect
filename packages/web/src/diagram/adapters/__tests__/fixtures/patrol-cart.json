@@ -747,9 +747,9 @@
    "id": "patrol_cart::dockTree::chooseWay::tryAgain",
    "shortName": "tryAgain",
    "name": "Try again",
-   "kind": "ActionUsage",
+   "kind": "BehaviorTreeDecoratorNode",
    "construct": "action",
-   "layer": "unknown",
+   "layer": "logical",
    "file": "model/catalog/patrol_cart.sysml",
    "package": "patrol_cart",
    "attributes": {
@@ -765,7 +765,7 @@
    "parameters": [],
    "typedBy": "patrol_cart::RetryNode",
    "shortId": "BHV-6:1",
-   "uuid": "ddf20258-7327-5036-ade6-d972c27fda43",
+   "uuid": "ea78991a-298e-53db-8be0-09451a855438",
    "idFamily": "BHV",
    "displayId": "BHV-6:1"
   },

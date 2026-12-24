@@ -16,7 +16,7 @@ export interface BehaviorTreeOptions extends AdapterOptions {
 
 /** The sign Groot and the BehaviorTree.CPP documents draw a control node with. */
 const SIGNS: Readonly<Record<string, string>> = {
-    sequence: '→', reactiveSequence: '→R', sequenceWithMemory: '→M', fallback: '?', reactiveFallback: '?R', parallelNode: '⇉', parallelAll: '⇉',
+    sequence: '→', asyncSequence: '→A', reactiveSequence: '→R', sequenceWithMemory: '→M', fallback: '?', asyncFallback: '?A', reactiveFallback: '?R', parallelNode: '⇉', parallelAll: '⇉',
 };
 /** What bounds a node: how often, how long, how many. */
 const LIMITS = ['numCycles', 'numAttempts', 'timeoutMs', 'delayMs', 'successThreshold', 'failureThreshold'] as const;
