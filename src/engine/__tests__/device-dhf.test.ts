@@ -81,11 +81,13 @@ empty: "none"
 
     it('lists in the standards section only the clauses its own jurisdiction requires', () => {
         const table = (result: DeviceDhfResult, release: string) =>
-            read(result, release, 'system/standards-checklist.md').split('## 2. Coverage Summary')[1].split('## 3.')[0];
+            read(result, release, 'system/standards-checklist.md').split(' Coverage Summary\n')[1].split('\n## ')[0];
         const euTable = table(eu, 'relOutputEu');
         const fdaTable = table(fda, 'relOutputUs');
         expect(euTable).toContain('ISO 13485:2016');
         expect(euTable).not.toContain('21 CFR');
+        expect(euTable).toContain('Regulation (EU) 2017/745');
+        expect(fdaTable).not.toContain('Regulation (EU) 2017/745');
         expect(fdaTable).toContain('21 CFR');
         expect(fdaTable).toContain('ISO 13485:2016');
     });
