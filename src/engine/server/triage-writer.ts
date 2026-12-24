@@ -114,7 +114,7 @@ export async function writeTriage(
             }
         } else if (context.operation === 'confirm' || context.operation === 'dismiss') {
             if (!context.entryPoints.length) return fail('Choose an entry point.');
-            const unknown = context.entryPoints.find(({ id }) => !model.elements[id]);
+            const unknown = [...context.entryPoints, ...(context.operation === 'confirm' ? context.reachableBy ?? [] : []).map(id => ({ id, name: id }))].find(({ id }) => !model.elements[id]);
             if (unknown) return fail(`${unknown.name} is no longer in the model.`);
             if (context.operation === 'dismiss') {
                 if (!context.reason.trim()) return fail('Say why this is not a way in.');
@@ -134,7 +134,8 @@ export async function writeTriage(
                     first ??= declared;
                     members.push(block(`part ${declared} : ${PACKAGE}::AttackSurface`, identity(name.trim()), doc(context.note),
                         context.interfaceKind ? `    attribute :>> entryPointKind = memo_core_enumerations::InterfaceKind::${context.interfaceKind};` : '',
-                        text('reachableFrom', context.reachableFrom), `    ref :>> exposedElement = ${usedAt(id, 'exposedElement', partId)};`), ...scopedTo(declared));
+                        text('reachableFrom', context.reachableFrom),
+                        context.reachableBy?.length ? `    ref :>> reachableBy = ${list(context.reachableBy.map(by => usedAt(by, 'reachableBy')))};` : '', `    ref :>> exposedElement = ${usedAt(id, 'exposedElement', partId)};`), ...scopedTo(declared));
                 }
             }
         } else {

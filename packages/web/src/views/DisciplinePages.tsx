@@ -26,7 +26,7 @@ import { GLYPHS } from '../components/ui/Cards';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { NewElementForm } from './NewElementForm';
 import { RiskOperationsPage } from './RiskOperationsPage';
-import { AttackSurfaceView, ThreatCategoriesView } from './CybersecurityViews';
+import { AttackSurfaceView, StorageView, ThreatCategoriesView } from './CybersecurityViews';
 import { useGuideEvaluation } from '../lib/use-guide';
 import { AttackTechniquesView, TriageView, VulnerabilitiesView, WeaknessesView } from './VulnerabilityViews';
 import { useNavigation } from '../navigation/use-navigation';
@@ -460,6 +460,7 @@ export function CybersecurityPage({ view }: { view?: string }) {
             extraViews={[
                 { id: 'stride', label: 'STRIDE', render: context => <ThreatCategoriesView {...context} /> },
                 { id: 'attack-surface', label: 'Attack surface', render: context => <AttackSurfaceView {...context} /> },
+                { id: 'storage', label: 'Storage and boundaries', render: context => <StorageView {...context} /> },
                 { id: 'triage', label: 'Triage', render: context => <TriageView {...context} /> },
                 { id: 'vulnerabilities', label: 'Vulnerabilities', render: context => <VulnerabilitiesView {...context} /> },
                 { id: 'weaknesses', label: 'Weaknesses', render: context => <WeaknessesView {...context} /> },

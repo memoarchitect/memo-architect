@@ -1,0 +1,359 @@
+// ─── What an assessment starts from, as SPECTRA CSV tables ───────────────────
+//
+// A draft based on SPECTRA 1.0 beta 1, Volume 4 (OMG ptc/25-07-01). It is not a conforming file, and says so.
+// What is exported is read from the model for a system or a `SecurityAssessmentScope`: the units it treats as
+// whole, what joins them, the information that moves and is stored, who takes part, and the controls.
+//
+//   - The literals of a column come from the ontology (`ExchangeTerm`); none is listed here.
+//   - A value the model does not state is left blank, and what is missing is listed in `gaps`. In this format a blank
+//     yes/no column reads as "no", so a row whose value is not known says so in its Notes.
+//   - The flags the format uses to check itself (`isBoundary`, `isInput`, `isStored`, …) are worked out from the rows.
+//   - The document leaves some things open or prints them wrong. The choices made: a list is separated by `;`, and the
+//     Subsystems table is identified as "Subsystems" (the document repeats "Sections", which would merge the two).
+//
+// The tables on missions, tasks and threads have only their headers: that viewpoint is optional.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools';
+import { contextRelationTypes, indexKinds, relationshipsOfType } from '@memoarchitect/tools/browser';
+import { assessmentBoundary } from './attack-surface.js';
+import { interfacesAmong, portBindings, type InterfaceBetween } from './interfaces-between.js';
+import { resolveName, resolveReferences } from './named-element.js';
+
+const FORMAT = 'SPECTRA CSV 1.0 beta 1';
+
+const COLUMNS = {
+    Sections: 'Name,Purpose,isInternal,Notes',
+    Subsystems: 'Name,Purpose,isInternal,Notes',
+    Units: 'Name,Purpose,Replication,Section,Subsystem,isInternal,isBoundary,isRedundant,Parent,Domain,Characteristics,Traits,Notes',
+    Assemblies: 'Name,Purpose,Category,isInternal,Domain,Characteristics,Nodes unique,Nodes shared,Notes',
+    Artifacts: 'Name,Purpose,Category,Unit,Supplier,CPE,isVirtualized,Host',
+    Datatypes: 'Name,Purpose,Category,Domain,Characteristics,Traits,Inverse,Datatypes,Classification,Confidentiality,Integrity,Availability,Privacy,Safety,isInput,isOutput,isProcessed,isStored,Notes',
+    Datastores: 'Name,Purpose,Unit,Datatype,isInternal,isEncrypted,Notes',
+    Channels: 'Name,Purpose,Category,Domain,Characteristics,isBoundary,isWireless,Units,Transport,Network,Network Interface,Notes,Protocol',
+    Exchanges: 'From,To,Datatype,Channel,Purpose,Domain,Characteristics,isInternal,isBoundary,isInput,isEncrypted,Notes',
+    Capabilities: 'Name,Purpose,Parent,DependsOn,Functions,Confidentiality,Integrity,Availability,Privacy,Safety,Notes',
+    Threads: 'Name,Purpose,Domain,Notes',
+    Flows: 'Thread,Seq,From,Sender,To,Receiver,Datatype,Authentication,AccessControl,isProcessed,isStored,Notes',
+    Functions: 'Name,Purpose,Domain,Characteristics,Parent,isSystem,isCollaborative,Notes',
+    Missions: 'Name,Purpose,Domain,Capability,Notes',
+    MissionPhases: 'Name,Purpose,Successors,Nodes,Tasks,Notes',
+    Tasks: 'Name,Purpose,Parent,Functions,Notes',
+    Agents: 'Name,Purpose,Category,Domain,Notes',
+    Attackers: 'Name,Purpose,Category,Accesses,Performs,Impersonates,MitigatedBy,Notes',
+    Mitigations: 'MitigationOption,Control Name,Kind,Mitigated Element,Notes',
+} as const;
+export type SpectraTableName = keyof typeof COLUMNS;
+
+export interface SpectraTable { name: SpectraTableName; title: string; columns: string[]; rows: Record<string, string>[] }
+export interface SpectraExport {
+    tables: SpectraTable[];
+    /** What the model does not state, or states in a way the format cannot take. */
+    gaps: { table: SpectraTableName; text: string }[];
+}
+
+const yes = (value: boolean) => value ? 'true' : 'false';
+const list = (values: Iterable<string>) => [...new Set(values)].join('; ');
+
+export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraExport {
+    const { elements } = model;
+    const { systems, units: assessed, references, conforms, parts, isSubject, containers, sideOf, unitOf } = assessmentBoundary(model, subjectId);
+    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
+    const usages = Object.values(elements).filter(element => !element.isDefinition);
+    const rows = Object.fromEntries(Object.keys(COLUMNS).map(name => [name, []])) as unknown as Record<SpectraTableName, Record<string, string>[]>;
+    const gaps: SpectraExport['gaps'] = [];
+    const gap = (table: SpectraTableName, count: number, one: string, many: string) => { if (count) gaps.push({ table, text: count === 1 ? `1 ${one}` : `${count} ${many}` }); };
+
+    // ── The format's own words, from the ontology ────────────────────────────
+    const kinds = indexKinds(model.registries?.kinds ?? []);
+    const terms = (element: MemoElement, column: string, attribute?: string): string[] => {
+        const stated = attribute ? [element.attributes?.[attribute]] : Object.values(element.attributes ?? {});
+        const found: string[] = [];
+        let general: string | undefined;
+        for (let kind = kinds.get(element.kind); kind; kind = kind.superType ? kinds.get(kind.superType) : undefined) {
+            const own = (kind.exchangeTerms ?? []).filter(term => term.format === FORMAT && term.column === column);
+            found.push(...own.filter(term => term.when && stated.includes(term.when)).map(term => term.value));
+            general ??= own.find(term => !term.when)?.value;
+        }
+        return found.length || !general ? found : [general];
+    };
+
+    // ── One name for each element, unique over the tables that name each other ─
+    const names = new Map<string, string>(), taken = new Set<string>();
+    const unique = (key: string, wanted: string, context?: string) => {
+        const known = names.get(key);
+        if (known) return known;
+        const base = wanted.replace(/\s*;\s*/g, ', ').replace(/\s+/g, ' ').trim();
+        const options = [base, ...(context ? [`${base} (${context})`] : [])];
+        for (let n = 2; options.every(option => taken.has(option.toLowerCase())); n++) options.push(`${base} ${n}`);
+        const name = options.find(option => !taken.has(option.toLowerCase()))!;
+        taken.add(name.toLowerCase()); names.set(key, name);
+        return name;
+    };
+    const nameOf = (id: string): string => unique(id, elements[id]?.name ?? id.split('::').pop()!, elements[elements[id]?.owner ?? '']?.name ?? elements[id]?.shortId);
+    const purpose = (id: string) => (elements[id]?.doc ?? elements[id]?.attributes?.shortDescription ?? '').trim();
+
+    // ── Units ────────────────────────────────────────────────────────────────
+    const system = systems[0];
+    const usedAs = new Map<string, string>();
+    for (const [usage, definition] of Object.entries(definitionOf)) if (!usedAs.has(definition) || sideOf(usage) === 'inside') usedAs.set(definition, usage);
+    const around = new Set(systems.flatMap(id => containers(id)));
+    const isNetwork = (id: string) => !!elements[id] && terms(elements[id], 'Channels.Category').length > 0;
+    /** The unit an element belongs to: the assessed one, else the outermost part that does not hold the assessed system. */
+    const unit = (id: string): string | undefined => {
+        const named = unitOf(id);
+        if (named) return named;
+        const chain = containers(id).map(at => elements[at]?.isDefinition ? usedAs.get(at) ?? at : at);
+        const whole = [...chain, ...containers(chain[chain.length - 1]).slice(1)];
+        // A container that also holds what is on the other side is a grouping, not a unit.
+        const apart = whole.findIndex(at => sideOf(at) !== sideOf(chain[0]));
+        const top = apart < 0 ? whole : whole.slice(0, apart);
+        const part = top.filter(at => !around.has(at) && !isSubject(at) && ['part', 'item'].includes(elements[at]?.construct ?? '')).pop();
+        return part ?? (top.some(isSubject) ? system : undefined);
+    };
+    const { bound } = portBindings(model);
+    const groups = new Map<string, string | undefined>();
+    const groupOf = (id: string) => {
+        if (!groups.has(id)) {
+            const at = unit(id);
+            // A port of the system itself hands over to the unit bound behind it, where one is.
+            groups.set(id, at === system && bound.get(id)?.some(end => unit(end.port) !== system) ? undefined : at);
+        }
+        return groups.get(id);
+    };
+    const members = new Set<string>(assessed);
+    if (!assessed.size) for (const part of Object.values(parts)) if (sideOf(part.id) === 'inside') { const at = unit(part.id); if (at && at !== system) members.add(at); }
+    const inside = (id: string) => id === system || sideOf(id) === 'inside';
+
+    // ── Channels and what moves over them ────────────────────────────────────
+    const surfaces = usages.filter(element => conforms(element, 'AttackSurface'))
+        .map(element => ({ element, about: new Set(references(element, 'exposedElement')), by: references(element, 'reachableBy') }));
+    const stated = (link: InterfaceBetween, attribute: string) => surfaces
+        .filter(({ about }) => [link.id, link.from.portId, link.to.portId, link.from.viaPortId, link.to.viaPortId].some(id => id && about.has(id)))
+        .map(({ element }) => element.attributes?.[attribute]).find(value => value === 'true' || value === 'false');
+    const data = new Map<string, { element?: MemoElement; name: string; input: boolean; output: boolean; stored: boolean }>();
+    const datum = (id: string) => {
+        const element = elements[id];
+        const entry = data.get(id) ?? { element, name: element ? nameOf(id) : unique(id, id), input: false, output: false, stored: false };
+        data.set(id, entry);
+        return entry;
+    };
+    /** The items an interface carries: by the flows over it, else by what it or one of its ports names (a topic, a payload). */
+    const itemNamed = (item: string, from: string) => resolveName(model, item.split('::').pop(), from, element => element.construct === 'item')?.id ?? item;
+    const itemsIn = (attributes: Record<string, string> | undefined, from: string) => Object.values(attributes ?? {}).filter(value => /^[A-Za-z_][\w.:]*$/.test(value))
+        .flatMap(value => resolveReferences(model, value, from)).flatMap(({ element }) => element?.construct === 'item' && !element.isDefinition ? [element.id] : []);
+    const itemsOf = (link: InterfaceBetween): Set<string> => {
+        const flowing = link.carries.flatMap(({ item }) => item ? [itemNamed(item, link.id)] : []);
+        const named = flowing.length ? flowing : itemsIn(link.attributes, link.id);
+        const ports = [link.from, link.to].flatMap(end => [end.viaPortId, end.portId]).filter((id): id is string => !!id && elements[id]?.construct === 'port');
+        for (const port of named.length ? [] : ports) {
+            const own = [...itemsIn(elements[port].attributes, port), ...(elements[port].parameters ?? []).map(parameter => itemNamed(parameter.type, port))];
+            if (own.length) return new Set(own);
+        }
+        return new Set(named);
+    };
+    let unknownSide = 0, noItem = 0, noWireless = 0, noEncryption = 0, overNetwork = 0;
+    const boundary = new Set<string>(), networks = new Map<string, Set<string>>();
+    for (const link of interfacesAmong(model, groupOf)) {
+        const from = link.from.ownerId, to = link.to.ownerId;
+        if (![from, to].some(inside)) continue;
+        if ([from, to].some(id => sideOf(id) === 'unknown' && id !== system)) { unknownSide++; continue; }
+        const medium = [from, to].find(isNetwork);
+        if (medium) {
+            const other = from === medium ? to : from;
+            networks.set(medium, (networks.get(medium) ?? new Set()).add(other));
+            members.add(other); overNetwork++;
+            continue;
+        }
+        members.add(from).add(to);
+        const crosses = inside(from) !== inside(to);
+        if (crosses) boundary.add(from).add(to);
+        const wireless = stated(link, 'wireless'), encrypted = stated(link, 'encrypted');
+        if (!wireless) noWireless++;
+        const channel = unique(link.id, link.name.split('::').pop()!, `${nameOf(from)} to ${nameOf(to)}`);
+        rows.Channels.push({
+            Name: channel, Purpose: link.attributes.shortDescription ?? '', Category: 'Link', isBoundary: yes(crosses), isWireless: wireless ?? '', Units: list([nameOf(from), nameOf(to)]),
+            Notes: wireless ? '' : 'Wireless or not: not stated in the model.', Protocol: link.attributes.protocol ?? '',
+        });
+        const items = itemsOf(link);
+        if (!items.size) noItem++;
+        for (const item of items) {
+            const entry = datum(item);
+            if (crosses) entry[inside(to) ? 'input' : 'output'] = true;
+            if (!encrypted) noEncryption++;
+            rows.Exchanges.push({
+                From: nameOf(from), To: nameOf(to), Datatype: entry.name, Channel: channel, isInternal: yes(inside(from) && inside(to)), isBoundary: yes(crosses),
+                isInput: yes(crosses && inside(to)), isEncrypted: encrypted ?? '', Notes: encrypted ? '' : 'Encrypted or not: not stated in the model.',
+            });
+        }
+    }
+    for (const [medium, on] of networks) {
+        const crosses = new Set([...on].map(inside)).size > 1;
+        members.delete(medium);
+        if (crosses) for (const id of on) boundary.add(id);
+        rows.Channels.push({
+            Name: nameOf(medium), Purpose: purpose(medium), Category: terms(elements[medium], 'Channels.Category')[0], isBoundary: yes(crosses), isWireless: '', Units: list([...on].map(nameOf)),
+            Notes: 'Wireless or not: not stated in the model.', Protocol: elements[medium].attributes?.protocol ?? '',
+        });
+    }
+
+    // ── Who takes part, and who could attack ─────────────────────────────────
+    const takesPart = contextRelationTypes(model.registries?.relationships);
+    for (const relation of model.relationships) {
+        const participant = elements[relation.sourceId];
+        if (!participant || !takesPart.has(relation.type.split('::').pop()!.toLowerCase()) || !isSubject(relation.targetId)) continue;
+        const [category] = terms(participant, 'Agents.Category');
+        if (!category) { const at = unit(participant.id); if (at && at !== system) members.add(at); continue; }
+        if (!rows.Agents.some(row => row.Name === nameOf(participant.id))) rows.Agents.push({ Name: nameOf(participant.id), Purpose: purpose(participant.id), Category: category });
+    }
+    const sources = (type: string, target: string) => relationshipsOfType(model, type).filter(link => link.targetId === target).map(link => link.sourceId);
+    const attackers = usages.filter(element => terms(element, 'Attackers.Category').length);
+
+    // ── What is stored ───────────────────────────────────────────────────────
+    let otherStores = 0;
+    for (const store of usages.filter(element => conforms(element, 'StoredInformation'))) {
+        const items = references(store, 'storedItem'), encrypted = store.attributes?.encryptedAtRest;
+        const places = references(store, 'storedIn').map(unit).filter((id): id is string => !!id && inside(id));
+        if (!places.length || !items.length) { otherStores++; continue; }
+        for (const place of new Set(places)) for (const item of items) {
+            members.add(place);
+            const entry = datum(item);
+            entry.stored = true;
+            rows.Datastores.push({
+                Name: unique(`${store.id} ${place} ${item}`, store.name, `${entry.name} in ${nameOf(place)}`), Purpose: purpose(store.id), Unit: nameOf(place), Datatype: entry.name,
+                isInternal: 'true', isEncrypted: encrypted ?? '', Notes: encrypted ? '' : 'Encrypted or not: not stated in the model.',
+            });
+        }
+    }
+
+    // ── Controls: what they protect, and the units they make a mechanism of ──
+    const traits = new Map<string, string[]>();
+    let noTarget = 0;
+    const memberOf = (id: string) => { const at = unit(id); return at && members.has(at) ? at : undefined; };
+    for (const control of usages.filter(element => conforms(element, 'CyberMitigation'))) {
+        for (const link of relationshipsOfType(model, 'controlImplementedBy').filter(link => link.sourceId === control.id)) {
+            const at = memberOf(link.targetId);
+            if (at) traits.set(at, [...(traits.get(at) ?? []), ...terms(control, 'Units.Traits')]);
+        }
+        const covered = [...new Set(references(control, 'protectedElement').map(memberOf).filter((id): id is string => !!id))];
+        if (!covered.length) { noTarget++; continue; }
+        const catalog = listed(control.attributes?.controlReference);
+        for (const at of covered) for (const name of catalog.length ? catalog : [control.name]) rows.Mitigations.push({
+            MitigationOption: control.name, 'Control Name': name, Kind: 'Unit', 'Mitigated Element': nameOf(at), Notes: catalog.length ? control.attributes?.controlCatalog ?? '' : 'No catalog control stated in the model.',
+        });
+    }
+    for (const actor of attackers) {
+        const reached = surfaces.filter(({ by }) => by.includes(actor.id)).flatMap(({ about }) => [...about].map(memberOf)).filter((id): id is string => !!id);
+        const threats = sources('attributedToThreatActor', actor.id);
+        rows.Attackers.push({
+            Name: nameOf(actor.id), Purpose: purpose(actor.id), Category: terms(actor, 'Attackers.Category')[0], Accesses: list(reached.map(nameOf)),
+            MitigatedBy: list(threats.flatMap(threat => sources('mitigates', threat)).filter(id => elements[id]).map(id => elements[id].name.replace(/;/g, ','))),
+        });
+    }
+
+    // ── The parts of the system, now that every unit is known ────────────────
+    const holderOf = (id: string, kind: string) => containers(id).slice(1).find(at => elements[at] && !elements[at].isDefinition && conforms(elements[at], kind));
+    const sections = new Set<string>(), subsystems = new Set<string>();
+    const everything = conforms(elements[system] ?? { kind: '' } as MemoElement, 'SystemOfSystems');
+    for (const id of members) {
+        if (id === system && !rows.Exchanges.concat(rows.Channels).some(row => Object.values(row).some(value => value.split('; ').includes(nameOf(system))))) continue;
+        const section = everything ? holderOf(id, 'System') : undefined, subsystem = holderOf(id, 'Subsystem');
+        if (section) sections.add(section);
+        if (subsystem) subsystems.add(subsystem);
+        rows.Units.push({
+            Name: nameOf(id), Purpose: purpose(id), Section: section ? unique(`section ${section}`, elements[section].name) : '', Subsystem: subsystem ? unique(`subsystem ${subsystem}`, elements[subsystem].name) : '',
+            isInternal: yes(inside(id)), isBoundary: yes(boundary.has(id)), Traits: list([...(elements[id] ? terms(elements[id], 'Units.Traits') : []), ...(traits.get(id) ?? [])]),
+        });
+    }
+    for (const id of sections) rows.Sections.push({ Name: unique(`section ${id}`, elements[id].name), Purpose: purpose(id), isInternal: yes(inside(id)) });
+    for (const id of subsystems) rows.Subsystems.push({ Name: unique(`subsystem ${id}`, elements[id].name), Purpose: purpose(id), isInternal: yes(inside(id)) });
+    const exported = new Set(rows.Units.map(row => row.Name));
+
+    // ── Groups of units under the same controls ──────────────────────────────
+    const enclosed = usages.filter(element => conforms(element, 'TrustBoundary')).map(element => ({
+        element, units: [...new Set(references(element, 'enclosedElement').map(unit).filter((id): id is string => !!id && exported.has(nameOf(id))))],
+    }));
+    gap('Assemblies', enclosed.filter(({ units }) => !units.length).length, 'trust boundary encloses no exported unit', 'trust boundaries enclose no exported unit');
+    const shared = (id: string) => enclosed.filter(({ units }) => units.includes(id)).length > 1;
+    for (const { element, units } of enclosed) if (units.length) rows.Assemblies.push({
+        Name: nameOf(element.id), Purpose: purpose(element.id), Category: terms(element, 'Assemblies.Category')[0] ?? '', isInternal: yes(units.every(inside)),
+        'Nodes unique': list(units.filter(id => !shared(id)).map(nameOf)), 'Nodes shared': list(units.filter(shared).map(nameOf)), Notes: element.attributes?.boundaryType ?? '',
+    });
+
+    // ── What the units are made of ───────────────────────────────────────────
+    const inventory = new Map(usages.filter(element => conforms(element, 'SBOMEntry')).flatMap(entry => references(entry, 'inventoriedElement').map(id => [id, entry] as const)));
+    const artifact = (element: MemoElement, at: string) => {
+        const [category] = terms(element, 'Artifacts.Category');
+        if (!category || !exported.has(nameOf(at))) return;
+        const entry = inventory.get(element.id), supplier = entry?.attributes?.supplier || element.attributes?.supplier || '';
+        if (supplier && !rows.Agents.some(row => row.Name === unique(`supplier ${supplier}`, supplier))) rows.Agents.push({ Name: unique(`supplier ${supplier}`, supplier), Category: 'Supplier' });
+        const key = `artifact ${element.id} ${at}`;
+        if (names.has(key)) return;
+        rows.Artifacts.push({
+            Name: unique(key, element.name, element.id === at ? category : nameOf(at)), Purpose: purpose(element.id), Category: category, Unit: nameOf(at),
+            Supplier: supplier ? unique(`supplier ${supplier}`, supplier) : '', CPE: entry?.attributes?.cpe ?? '',
+        });
+    };
+    for (const element of usages) if (element.construct === 'part' && sideOf(element.id) === 'inside') { const at = memberOf(element.id); if (at) artifact(element, at); }
+    for (const link of relationshipsOfType(model, 'dependsOnSoup')) { const at = memberOf(link.sourceId), used = elements[link.targetId]; if (at && used && inside(at)) artifact(used, at); }
+
+    // ── Functions of the units, and capabilities ─────────────────────────────
+    const functions = new Set<string>();
+    for (const link of [...relationshipsOfType(model, 'performs'), ...relationshipsOfType(model, 'allocatedTo').map(link => ({ sourceId: link.targetId, targetId: link.sourceId }))]) {
+        const at = memberOf(link.sourceId), performed = elements[link.targetId];
+        if (at && inside(at) && performed && conforms(performed, 'MemoFunction')) functions.add(performed.id);
+    }
+    for (const id of functions) {
+        const parent = elements[id].owner;
+        rows.Functions.push({ Name: nameOf(id), Purpose: purpose(id), Parent: parent && functions.has(parent) ? nameOf(parent) : '', isSystem: yes(conforms(elements[id], 'SystemFunction')) });
+    }
+    for (const element of usages) if (conforms(element, 'OperationalCapability')) rows.Capabilities.push({ Name: nameOf(element.id), Purpose: purpose(element.id) });
+
+    // ── Information, with how much its loss would matter ─────────────────────
+    const assets = usages.filter(element => conforms(element, 'CybersecurityAsset')).map(element => ({ element, items: references(element, 'protectedItem') }));
+    for (const { items } of assets) for (const item of items) datum(item);
+    let noNeeds = 0;
+    const levels = ['Low', 'Moderate', 'High', 'VeryHigh'];
+    for (const [id, { element, name, input, output, stored }] of data) {
+        const about = assets.filter(({ items }) => items.includes(id) || (!!element && items.some(item => elements[item]?.isDefinition && conforms(element, elements[item].shortName ?? elements[item].name)))).map(asset => asset.element);
+        /** The highest level any asset about it states. */
+        const need = (attribute: string | undefined, objective: string) => {
+            const found = about.flatMap(asset => [
+                ...(attribute ? terms(asset, 'Datatypes.ImpactLevel', attribute) : []),
+                ...relationshipsOfType(model, 'hasSecurityProperty').filter(link => link.sourceId === asset.id).map(link => elements[link.targetId])
+                    .filter(property => property?.attributes?.objectiveKind?.endsWith(`::${objective}`)).flatMap(property => terms(property, 'Datatypes.ImpactLevel', 'impactLevel')),
+            ]);
+            return found.sort((a, b) => levels.indexOf(b) - levels.indexOf(a))[0] ?? '';
+        };
+        const domains = [...new Set(about.flatMap(asset => terms(asset, 'Datatypes.Domain')))];
+        const row = {
+            Name: name, Purpose: purpose(id), Category: element ? terms(element, 'Datatypes.Category')[0] ?? '' : '', Domain: domains.length === 1 ? domains[0] : '',
+            Traits: list([...(element ? terms(element, 'Datatypes.Traits') : []), ...about.flatMap(asset => terms(asset, 'Datatypes.Traits'))]),
+            Confidentiality: need('confidentialityNeed', 'confidentiality'), Integrity: need('integrityNeed', 'integrity'), Availability: need('availabilityNeed', 'availability'),
+            Privacy: need(undefined, 'privacy'), Safety: need(undefined, 'safety'), isInput: yes(input), isOutput: yes(output), isStored: yes(stored), Notes: 'Whether it is processed: not stated in the export.',
+        };
+        if (!row.Confidentiality && !row.Integrity && !row.Availability) noNeeds++;
+        rows.Datatypes.push(row);
+    }
+
+    // ── What could not be said ───────────────────────────────────────────────
+    if (!assessed.size) gaps.push({ table: 'Units', text: 'The scope names no assessed units, so every outermost part is a unit, on every layer. Name them in a security assessment scope to avoid counting one thing twice.' });
+    const unnamed = rows.Units.filter(row => row.isInternal === 'true').length - [...assessed].length;
+    if (assessed.size) gap('Units', Math.max(0, unnamed), 'unit inside the system is linked but not named in the scope', 'units inside the system are linked but not named in the scope');
+    gap('Artifacts', rows.Artifacts.filter(row => !row.CPE).length, 'artifact has no CPE', 'artifacts have no CPE');
+    gap('Datatypes', noNeeds, 'datatype has no protection need', 'datatypes have no protection need');
+    if (!rows.Datastores.length) gaps.push({ table: 'Datastores', text: 'No stored information is modeled for this system.' });
+    gap('Datastores', otherStores, 'stored information element is not in this system, or names no item', 'stored information elements are not in this system, or name no item');
+    gap('Channels', unknownSide, 'link reaches an element that no system holds, and is left out', 'links reach an element that no system holds, and are left out');
+    gap('Channels', noWireless, 'link does not say whether it is wireless', 'links do not say whether they are wireless');
+    gap('Exchanges', noItem, 'link names no item it carries', 'links name no item they carry');
+    gap('Exchanges', overNetwork, 'link goes over a shared network, which does not say who sends to whom', 'links go over a shared network, which does not say who sends to whom');
+    gap('Exchanges', noEncryption, 'exchange does not say whether it is encrypted', 'exchanges do not say whether they are encrypted');
+    gap('Mitigations', noTarget, 'mitigation protects no exported unit', 'mitigations protect no exported unit');
+    gaps.push({ table: 'Threads', text: 'Threads, flows, missions, phases and tasks are not exported.' });
+
+    const subject = system ? elements[system]?.name ?? '' : '';
+    return { gaps, tables: (Object.keys(COLUMNS) as SpectraTableName[]).map(name => ({ name, title: `SPECTRA ${name} for system ${subject}`, columns: COLUMNS[name].split(','), rows: rows[name] })) };
+}
+
+const listed = (value: string | undefined) => (value ?? '').replace(/^\((.*)\)$/, '$1').split(',').map(item => item.trim().replace(/^"|"$/g, '')).filter(Boolean);

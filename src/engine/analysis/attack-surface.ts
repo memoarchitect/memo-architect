@@ -64,8 +64,8 @@ export interface AttackSurfaceResult {
 
 type Side = 'inside' | 'outside' | 'unknown';
 
-/** The attack surface of a system, a part, or what a `SecurityAssessmentScope` names. */
-export function attackSurface(model: MemoModelDTO, subjectId: string): AttackSurfaceResult {
+/** What an assessment of a system, a part or a `SecurityAssessmentScope` is about: its units, and the side of each element. */
+export function assessmentBoundary(model: MemoModelDTO, subjectId: string) {
     const { elements } = model;
     const registry = indexKinds(model.registries?.kinds ?? []);
     const conforms = (element: MemoElement, kind: string) => kindConformsTo(element.kind, kind, registry);
@@ -77,9 +77,8 @@ export function attackSurface(model: MemoModelDTO, subjectId: string): AttackSur
         });
 
     const subject = elements[subjectId];
-    if (!subject) return { systems: [], entryPoints: [], unknownSide: [], unresolved };
-    const scope = conforms(subject, 'SecurityAssessmentScope') ? subject : undefined;
-    const systems = scope ? references(scope, 'assessedSystem') : [subjectId];
+    const scope = subject && conforms(subject, 'SecurityAssessmentScope') ? subject : undefined;
+    const systems = scope ? references(scope, 'assessedSystem') : subject ? [subjectId] : [];
     const units = new Set(scope ? references(scope, 'assessedUnit') : []);
     const excluded = new Set(scope ? references(scope, 'outsideElement') : []);
 
@@ -116,6 +115,15 @@ export function attackSurface(model: MemoModelDTO, subjectId: string): AttackSur
         return roots.length ? 'unknown' : 'outside';
     };
     const unitOf = (id: string) => containers(id).find(at => units.has(at));
+    return { systems, units, unresolved, references, conforms, parts, isSubject, containerOf, containers, sideOf, unitOf };
+}
+
+/** The attack surface of a system, a part, or what a `SecurityAssessmentScope` names. */
+export function attackSurface(model: MemoModelDTO, subjectId: string): AttackSurfaceResult {
+    const { elements } = model;
+    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
+    const { systems, units, unresolved, references, conforms, parts, isSubject, containerOf, containers, sideOf, unitOf } = assessmentBoundary(model, subjectId);
+    if (!elements[subjectId]) return { systems, entryPoints: [], unknownSide: [], unresolved };
 
     // ── What the team has confirmed ──────────────────────────────────────────
     const reviewed = (kind: string, attribute: string) => {

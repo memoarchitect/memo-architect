@@ -7,15 +7,18 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useMemo, useState, type FormEvent } from 'react';
-import { attackSurface, indexKinds, kindConformsTo, type EntryPoint, type EntryPointGroup, type MemoElement } from '@engine/browser';
+import { attackSurface, indexKinds, kindConformsTo, resolveReferences, spectraTables, type EntryPoint, type EntryPointGroup, type MemoElement } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { Table, TableLink } from '../components/TileViews';
 import { PageEmpty, PageSection } from '../components/ui/PageFrame';
 import { Sheet } from '../components/ui/Sheet';
+import { downloadFile } from '../dhf/document-export';
 import { attributeLabel, ontologyLabel } from '../lib/ontology-labels';
+import { spectraZip } from '../lib/spectra-zip';
 import { threatsByCategory } from '../lib/threat-categories';
 import { triageHome } from '../lib/triage-page';
 import { NOTE, SaveRow, useSave, useWritable } from './triage-save';
+import { FONT } from '../styles/tokens';
 import './pathway-workbench.css';
 
 interface ViewContext { items: MemoElement[]; systemId: string; term: string; onOpen: (id: string) => void }
@@ -49,6 +52,36 @@ export function ThreatCategoriesView({ items, term, onOpen }: ViewContext) {
     );
 }
 
+/** Where information is kept and whether it is encrypted there, and what each trust boundary encloses. */
+export function StorageView({ items, term, onOpen }: ViewContext) {
+    const model = useModelStore(s => s.model)!;
+    const { stores, boundaries } = useMemo(() => {
+        const registry = indexKinds(model.registries?.kinds ?? []);
+        const named = (item: MemoElement, attribute: string) => resolveReferences(model, item.attributes?.[attribute], item.id).map(({ name, element }) => element?.name ?? name).join(', ');
+        return {
+            stores: items.filter(item => kindConformsTo(item.kind, 'StoredInformation', registry)).map(item => ({
+                item, what: named(item, 'storedItem'), where: named(item, 'storedIn'),
+                encrypted: ({ true: 'Yes', false: 'No' } as Record<string, string>)[item.attributes?.encryptedAtRest ?? ''] ?? 'Not stated',
+            })),
+            boundaries: items.filter(item => kindConformsTo(item.kind, 'TrustBoundary', registry)).map(item => ({ item, encloses: named(item, 'enclosedElement') })),
+        };
+    }, [model, items]);
+    if (!stores.length && !boundaries.length) return <PageEmpty title="No stored information or trust boundary yet" text="Say what is stored where, and which parts share the same controls." />;
+    const shownStores = stores.filter(row => has(term, row.item.name, row.what, row.where));
+    const shownBoundaries = boundaries.filter(row => has(term, row.item.name, row.encloses));
+    const link = (item: MemoElement) => <TableLink onOpen={() => onOpen(item.id)}>{item.name}</TableLink>;
+    return (
+        <>
+            {shownStores.length > 0 && <PageSection title="Stored information" note={String(shownStores.length)}>
+                <Table columns={['Name', 'What', 'Where', 'Encrypted at rest']} rows={shownStores.map(({ item, what, where, encrypted }) => ({ id: item.id, onOpen: () => onOpen(item.id), cells: [link(item), what, where, encrypted] }))} />
+            </PageSection>}
+            {shownBoundaries.length > 0 && <PageSection title="Trust boundaries" note={String(shownBoundaries.length)}>
+                <Table columns={['Name', 'Encloses', 'To cross it']} rows={shownBoundaries.map(({ item, encloses }) => ({ id: item.id, onOpen: () => onOpen(item.id), cells: [link(item), encloses || 'Not stated', item.attributes?.crossingConstraint] }))} />
+            </PageSection>}
+        </>
+    );
+}
+
 const GROUPS: { group: EntryPointGroup; title: string; about: string }[] = [
     { group: 'connected', title: 'Connected to something outside', about: 'Ports the model joins to a part outside the system.' },
     { group: 'open', title: 'Nothing connected in the model', about: 'Ports on the outer parts with no link. Each is a real opening, or a link still to be modeled.' },
@@ -64,7 +97,8 @@ function ReviewSheet({ entries, systemId, onClose, onSaved }: { entries: EntryPo
     const name = (id: string) => model.elements[id]?.name ?? id.split('::').pop()!;
     const [decision, setDecision] = useState<'confirm' | 'dismiss'>('confirm');
     const [kind, setKind] = useState(''), [note, setNote] = useState(''), [reason, setReason] = useState('');
-    const [reachable, setReachable] = useState(() => [...new Set(entries.flatMap(entry => entry.outside))].map(name).join(', '));
+    const outside = [...new Set(entries.flatMap(entry => entry.outside))];
+    const [reachable, setReachable] = useState(''), [by, setBy] = useState<ReadonlySet<string>>(() => new Set(outside));
     const [assessor, setAssessor] = useState(''), [date, setDate] = useState(() => new Date().toLocaleDateString('en-CA'));
     const { busy, error, save } = useSave(onSaved);
     const home = triageHome(model, systemId, { beside: entries.flatMap(entry => entry.dismissedBy) });
@@ -74,7 +108,7 @@ function ReviewSheet({ entries, systemId, onClose, onSaved }: { entries: EntryPo
         if (!home) return;
         const entryPoints = entries.map(entry => ({ id: entry.id, name: name(entry.id), partId: entry.partId }));
         void save(home, decision === 'confirm'
-            ? { operation: 'confirm', entryPoints, systemId: systemId || undefined, interfaceKind: kind || undefined, reachableFrom: reachable, note }
+            ? { operation: 'confirm', entryPoints, systemId: systemId || undefined, interfaceKind: kind || undefined, reachableFrom: reachable, reachableBy: [...by], note }
             : { operation: 'dismiss', entryPoints, systemId: systemId || undefined, reason, assessor, date });
     };
     return (
@@ -94,7 +128,13 @@ function ReviewSheet({ entries, systemId, onClose, onSaved }: { entries: EntryPo
                             {kinds.map(item => <option key={item} value={item}>{attributeLabel(item)}</option>)}
                         </select>
                     </label>
-                    <label>Reachable from <input type="text" value={reachable} onChange={event => setReachable(event.target.value)} /></label>
+                    {outside.length > 0 && <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+                        <legend>Reachable by</legend>
+                        {outside.map(id => <label key={id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <input type="checkbox" checked={by.has(id)} onChange={() => setBy(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; })} /> {name(id)}
+                        </label>)}
+                    </fieldset>}
+                    <label>Reachable from <input type="text" placeholder="Hospital network, service connector" value={reachable} onChange={event => setReachable(event.target.value)} /></label>
                     <label>Notes <textarea rows={3} value={note} onChange={event => setNote(event.target.value)} /></label>
                 </> : <>
                     <label>Why it is not a way in <textarea rows={3} value={reason} onChange={event => setReason(event.target.value)} /></label>
@@ -107,10 +147,31 @@ function ReviewSheet({ entries, systemId, onClose, onSaved }: { entries: EntryPo
     );
 }
 
+/** The tables an assessment starts from, as CSV files in one download. */
+function SpectraSheet({ subjectId, onClose }: { subjectId: string; onClose: () => void }) {
+    const model = useModelStore(s => s.model)!;
+    const made = useMemo(() => spectraTables(model, subjectId), [model, subjectId]);
+    const filled = made.tables.filter(table => table.rows.length > 0);
+    const name = model.elements[subjectId]?.name ?? '';
+    const download = () => {
+        downloadFile(`${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'system'}-spectra-draft.zip`, spectraZip(made, name), 'application/zip');
+        onClose();
+    };
+    return (
+        <Sheet title="Export SPECTRA tables" note={name} onClose={onClose}>
+            <p style={NOTE}>A draft based on SPECTRA 1.0 beta 1 (CSV): the units, links, information and controls an assessment starts from. It is made here and sent nowhere.</p>
+            <Table columns={['Table', 'Rows']} rows={filled.map(table => ({ id: table.name, cells: [table.name.replace(/([a-z])([A-Z])/g, '$1 $2'), String(table.rows.length)] }))} />
+            <h3 style={{ fontSize: FONT.md, margin: '16px 0 6px' }}>Not stated</h3>
+            <ul style={{ ...NOTE, paddingLeft: 18 }}>{made.gaps.map(gap => <li key={gap.table + gap.text}>{gap.table}: {gap.text}</li>)}</ul>
+            <button type="button" className="pathway-button pathway-button--primary" disabled={!filled.length} onClick={download}>Download</button>
+        </Sheet>
+    );
+}
+
 export function AttackSurfaceView({ items, systemId, term, onOpen }: ViewContext) {
     const model = useModelStore(s => s.model)!;
     const canWrite = useWritable();
-    const [chosen, setChosen] = useState(''), [state, setState] = useState('');
+    const [chosen, setChosen] = useState(''), [state, setState] = useState(''), [exporting, setExporting] = useState(false);
     const [picked, setPicked] = useState<ReadonlySet<string>>(new Set()), [reviewing, setReviewing] = useState<string[]>([]);
     const scopes = useMemo(() => {
         const registry = indexKinds(model.registries?.kinds ?? []);
@@ -160,6 +221,7 @@ export function AttackSurfaceView({ items, systemId, term, onOpen }: ViewContext
 
     return (
         <>
+            {subject && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}><button type="button" className="ui-pill" onClick={() => setExporting(true)}>Export SPECTRA tables…</button></div>}
             {scopes.length > 0 && (
                 <div role="group" aria-label="Boundary" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                     {systemId && <button type="button" className="op-pill" aria-pressed={!scope} onClick={() => setChosen('')}>Whole system</button>}
@@ -194,6 +256,7 @@ export function AttackSurfaceView({ items, systemId, term, onOpen }: ViewContext
                     <Table columns={['From', 'To']} rows={result.unknownSide.map(link => ({ id: link.id, cells: [link.from, link.to].map(end => `${name(end.ownerId)} · ${name(end.portId)}`) }))} />
                 </PageSection>
             )}
+            {exporting && subject && <SpectraSheet subjectId={subject} onClose={() => setExporting(false)} />}
             {inReview.length > 0 && <ReviewSheet entries={inReview} systemId={reviewSystem} onClose={() => setReviewing([])} onSaved={() => { setReviewing([]); setPicked(new Set()); }} />}
             {result?.unresolved.map(({ elementId, attribute, name: written }) => (
                 <p key={`${elementId}${attribute}${written}`} role="status" style={NOTE}>{name(elementId)} names “{written}”, which is not in the model.</p>

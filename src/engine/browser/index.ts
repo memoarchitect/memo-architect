@@ -11,6 +11,7 @@ export * from '../analysis/named-element.js';
 export * from '../analysis/attack-surface.js';
 export * from '../analysis/vulnerability-triage.js';
 export * from '../analysis/vex.js';
+export * from '../analysis/spectra.js';
 export * from '../analysis/interface-parts.js';
 export * from '../analysis/interfaces-document.js';
 export * from '../analysis/port-reading.js';

@@ -164,7 +164,12 @@ export function interfacesOf(
  * a system with no interfaces.
  */
 export function interfacesAcross(model: MemoModelDTO, inside: (elementId: string) => boolean): InterfaceBetween[] {
-    return findInterfaces(model, { ownerOf: id => (inside(id) ? nearestPart(model, id) : undefined), boundary: true, across: true }, {});
+    return findInterfaces(model, { ownerOf: id => (inside(id) ? nearestPart(model, id) : undefined), boundary: true, across: true, flows: true }, {});
+}
+
+/** Every interface that joins two groups of elements. `groupOf` says which group an element is in; one in none is passed through, by `bind`. */
+export function interfacesAmong(model: MemoModelDTO, groupOf: (elementId: string) => string | undefined): InterfaceBetween[] {
+    return findInterfaces(model, { ownerOf: groupOf, boundary: false, flows: true }, {});
 }
 
 /** What a search is about: which of the asked-about elements an end belongs to, if any. */
@@ -172,8 +177,10 @@ interface Asked {
     ownerOf: (endId: string) => string | undefined;
     /** Looking for what leaves the asked-about elements, rather than for what joins two of them. */
     boundary: boolean;
-    /** The boundary holds many parts: a link between two of them stays inside, and a flow nothing else carries counts. */
+    /** The boundary holds many parts: a link between two of them stays inside. */
     across?: boolean;
+    /** A flow between two ports counts where nothing else joins them. */
+    flows?: boolean;
     /** The element an interface runs to when it is reversed; without it, whichever end is outside. */
     second?: string;
 }
@@ -249,7 +256,7 @@ function findInterfaces(model: MemoModelDTO, asked: Asked, options: InterfacesBe
     /** Whether each interface that crosses a boundary starts inside it. */
     const leaves = new Map<string, boolean>();
     for (const relationship of model.relationships) {
-        const isFlow = asked.across && relationship.type === 'flow';
+        const isFlow = asked.flows && relationship.type === 'flow';
         if ((relationship.type !== 'interface' && relationship.type !== 'connect' && !isFlow) || !matchesKind(relationship)) continue;
         const sourceId = relationship.sourcePortId ?? relationship.sourceId;
         const targetId = relationship.targetPortId ?? relationship.targetId;

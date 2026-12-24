@@ -5,9 +5,9 @@ function quote(value: string | number): string {
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** The rows as one CSV file. The BOM makes Excel reliably recognize UTF-8 names on all supported hosts. */
-export function csvText(rows: readonly (readonly (string | number)[])[]): string {
-    return `\uFEFF${rows.map(row => row.map(quote).join(',')).join('\r\n')}\r\n`;
+/** The rows as one CSV file. The BOM makes Excel reliably recognize UTF-8 names on all supported hosts; a file for a program goes without. */
+export function csvText(rows: readonly (readonly (string | number)[])[], { bom = true } = {}): string {
+    return `${bom ? '\uFEFF' : ''}${rows.map(row => row.map(quote).join(',')).join('\r\n')}\r\n`;
 }
 
 /** Start the download of a CSV file in the browser. */

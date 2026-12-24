@@ -579,7 +579,7 @@ export type TriageWriteContext = { homeId: string } & (
         /** The decision this one replaces. */
         earlierId?: string;
     }
-    | { operation: 'confirm'; entryPoints: EntryPointInput[]; systemId?: string; interfaceKind?: string; reachableFrom?: string; note?: string }
+    | { operation: 'confirm'; entryPoints: EntryPointInput[]; systemId?: string; interfaceKind?: string; reachableFrom?: string; reachableBy?: string[]; note?: string }
     | { operation: 'dismiss'; entryPoints: EntryPointInput[]; systemId?: string; reason: string; assessor?: string; date?: string }
 );
 
