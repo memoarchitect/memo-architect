@@ -220,6 +220,16 @@ of its ports grouped by type, each port described under its type (what it carrie
 ontology gives the port's type: "It publishes …"), the parts it connects to, its characteristics with what the
 ontology says each means, and the gaps the model still has.
 
+With a part chosen, the page also answers two questions about its hardware:
+
+- **Hardware ports by type** counts the ports on the part and on the parts in it, by the technology their
+  type says: analog, digital, discrete, pulse or power, and under those USB, Ethernet and so on. A
+  connector counts once, not once for each pin, and a port bound to one inside counts once. Choose a
+  number to list its ports. **Type not stated** holds the ports typed only as a physical port.
+- **Links and speed** lists the links with what each runs at (the link's `bitRateBps`) and the most it can
+  run at, which is the slower of its two ports (`maximumBitRateBps`). When only one port states a
+  maximum it says "or less". A link faster than its ports allow is marked.
+
 **Create interface document** keeps the question as a document with one generated block per section
 (Overview, Ports, Port descriptions, Connected parts, Characteristics, Gaps in the model) and room for your own text; reorder or
 delete sections, or pick them per block with `sections:`. Export it to Word, PDF, HTML or Markdown from the page, or run
