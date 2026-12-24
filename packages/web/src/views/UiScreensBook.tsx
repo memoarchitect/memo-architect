@@ -94,7 +94,7 @@ export function ScreenFigureView({ figure, callouts = [], label, onCallout, maxH
     </figure>;
 }
 
-export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onEdit, onAddScreen }: {
+interface UiScreensBookProps {
     model: MemoModelDTO;
     groups: ScreenBookGroup[];
     /** The screen being read, by element id; the first screen when absent. */
@@ -104,7 +104,21 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
     onRead: (screenId: string, regionId?: string) => void;
     onEdit: (chapter: ScreenChapter, section?: ScreenSection) => void;
     onAddScreen?: () => void;
-}) {
+}
+
+const bookColors = { '--ink': COLOR.accentDark, '--sub': COLOR.secondary, '--muted': COLOR.muted,
+    '--line': COLOR.borderLight, '--spot': COLOR.accent, '--paper': COLOR.surface } as CSSProperties;
+
+export function UiScreensBook(props: UiScreensBookProps) {
+    const groups = useMemo(() => props.groups.filter(group => group.chapters.length > 0), [props.groups]);
+    if (groups.length === 0) return <div className="book-reader" style={bookColors}><div className="library-inner">
+        <p role="status">No UI screens yet. Add a screen in Edit to begin.</p>
+    </div></div>;
+    return <ScreenReader {...props} groups={groups} />;
+}
+
+/** The reader itself; `groups` has at least one, and each has at least one screen. */
+function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onAddScreen }: UiScreensBookProps) {
     const settings = useModelStore(s => s.dhfSettings);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
@@ -135,20 +149,14 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
         return groups[0];
     }, [groups, selectedGroupKey, chapterId]);
 
-    const chapters = useMemo(() => activeGroup?.chapters ?? [], [activeGroup]);
+    const chapters = useMemo(() => activeGroup.chapters, [activeGroup]);
     const chapter = chapters.find(c => c.screen.id === chapterId) ?? chapters[0];
-    const section = chapter?.sections.find(s => s.element.id === sectionId);
+    const section = chapter.sections.find(s => s.element.id === sectionId);
     const query = search.trim().toLowerCase();
-    useEffect(() => { setExpanded(null); setLinkingScreen(false); setLinkStatus(null); }, [chapter?.screen.id, section?.element.id]);
+    useEffect(() => { setExpanded(null); setLinkingScreen(false); setLinkStatus(null); }, [chapter.screen.id, section?.element.id]);
     useEffect(() => {
         if (!query) toc.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
     }, [chapter, section, query]);
-
-    const colors = { '--ink': COLOR.accentDark, '--sub': COLOR.secondary, '--muted': COLOR.muted,
-        '--line': COLOR.borderLight, '--spot': COLOR.accent, '--paper': COLOR.surface } as CSSProperties;
-    if (!chapter) return <div className="book-reader" style={colors}><div className="library-inner">
-        <p role="status">No UI screens yet. Add a screen in Edit to begin.</p>
-    </div></div>;
 
     const read = (screenId: string, regionId?: string) => { onRead(screenId, regionId); setOpen(false); setSearch(''); };
     const pages = screenPages(chapters);
@@ -307,7 +315,7 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
     const matches = (s: ScreenSection) => !query || [titleOf(s.element), s.number, citedId(s.element),
         s.element.attributes?.['shortDescription'], s.element.doc].join(' ').toLowerCase().includes(query);
 
-    return <div className="book-reader" style={colors} data-open={open}>
+    return <div className="book-reader" style={bookColors} data-open={open}>
         <style>{theme}{'.ui-screens-toolbar{display:none}@media (max-width:760px){.book-reader .ui-screens-toolbar{display:flex}}'}</style>
         <header className="book-toolbar ui-screens-toolbar" style={{ alignItems: 'center', gap: 12, padding: '10px 20px', borderBottom: `1px solid ${COLOR.borderLight}` }}>
             <strong style={{ flex: 1 }}>UI Screens</strong>
@@ -333,7 +341,7 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
                                 label: g.heading,
                                 depth: 0,
                             }))}
-                            value={activeGroup?.key ?? ''}
+                            value={activeGroup.key}
                             onChange={nextKey => {
                                 setSelectedGroupKey(nextKey);
                                 const nextGroup = groups.find(g => g.key === nextKey);

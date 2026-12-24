@@ -324,6 +324,12 @@ export function RequirementsPage() {
         return roots.map(el => toNode(el, new Set()));
     }, [model, layout, shown, derivedChildren, derivedFrom, verifiedBy, satisfiedBy]);
 
+    const homeMap = model?.workspaceMembership?.home;
+    const folderTree = useMemo(
+        () => (groupByFolder ? buildReqPackageForest(shown, activeSystemId, homeMap ?? {}) : []),
+        [groupByFolder, shown, activeSystemId, homeMap],
+    );
+
     if (!model) return <p role="status" style={{ padding: 24 }}>Loading requirements…</p>;
 
     const openProfile = (el: MemoElement) => {
@@ -346,11 +352,6 @@ export function RequirementsPage() {
         label: `${BUCKET_LABELS[bucket]} (${bucket === 'all' ? allReqs.length : bucketCounts[bucket]})`,
     }));
 
-    const homeMap = model.workspaceMembership?.home ?? {};
-    const folderTree = useMemo(
-        () => (groupByFolder ? buildReqPackageForest(shown, activeSystemId, homeMap) : []),
-        [groupByFolder, shown, activeSystemId, homeMap],
-    );
     const toggleFolder = (path: string) => {
         setExpandedFolders(prev => {
             const next = new Set(prev);
