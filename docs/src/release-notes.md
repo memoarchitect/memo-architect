@@ -29,7 +29,7 @@ The changes in this section are in the repository and are not yet published to n
 - Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes.
 - **Settings › Colors** sets the color of a layer or an element kind. Diagrams have a legend.
 - Documents number their sections, views and tables, and can include a glossary, abbreviations and standards.
-- The document templates have a **Reports & Studies** group.
+- The document templates have a **Reports & Studies** group and a **Labeling & User Documentation** group.
 - The `standard-sysml-diagrams` example has a sample of each kind of diagram.
 
 ### Fixed

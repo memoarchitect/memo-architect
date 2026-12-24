@@ -11,7 +11,7 @@ import { getBuiltInTemplate, listBuiltInTemplates } from '../built-in-templates'
 describe('derived DHF categories', () => {
     it('groups shipped templates by medical-device document category rather than regulation codes', () => {
         const categories = new Set(listBuiltInTemplates().map(t => t.category).filter(Boolean));
-        expect(categories.size).toBe(8);
+        expect(categories.size).toBe(9);
         expect(DHF_GROUPS.map(g => g.label)).toEqual([
             'Project Management & Planning',
             'Needs & Requirements',
@@ -19,6 +19,7 @@ describe('derived DHF categories', () => {
             'Risk & Safety',
             'Verification & Validation',
             'Reports & Studies',
+            'Labeling & User Documentation',
             'Cybersecurity & Post-Market',
             'Regulatory & Compliance',
         ]);
