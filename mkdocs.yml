@@ -27,6 +27,7 @@ theme:
   logo: images/logo-brain.svg
   favicon: images/favicon.svg
   features:
+    - navigation.footer
     # navigation.sections is deliberately absent: it renders second-level
     # groups as flat bold headers. Without it the groups collapse and expand,
     # which is what lets Learn the Model, Use the Workbench, and Practical
@@ -46,9 +47,13 @@ extra_css:
   - stylesheets/extra.css
 
 extra_javascript:
+  - https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js
   - javascripts/image-zoom.js
 
 markdown_extensions:
+  - pymdownx.arithmatex:
+      generic: true
+  - footnotes
   - admonition
   - pymdownx.details
   - pymdownx.superfences:
@@ -57,6 +62,9 @@ markdown_extensions:
         # dependency-free formatter, shared with the memo ontology docs.
         - name: sysml
           class: sysml
+          format: !!python/name:sysml_highlight.sysml_fence_format
+        - name: kerml
+          class: kerml
           format: !!python/name:sysml_highlight.sysml_fence_format
         - name: mermaid
           class: mermaid
@@ -163,6 +171,8 @@ nav:
       - Extend with a Plugin: developers/plugin-development.md
       - SysIDE Configuration: developers/syside-configuration.md
   - MEMO Family:
+      - Engineering blog: https://memoarchitect.com/blog/
+      - Community: https://memoarchitect.com/community/
       - Product website: https://memoarchitect.com/
       - Ontology documentation: https://memoarchitect.com/memo/
       - Tools documentation: https://memoarchitect.com/memo-tools/

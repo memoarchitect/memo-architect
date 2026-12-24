@@ -170,7 +170,7 @@ src/                           Architect CLI, launcher dashboard, and engine com
 viewer/                        dedicated companion book viewer (`memo-architect view`); modules in viewer/src/,
                                built into one offline page, dist-viewer/index.html, with
                                Architect's read-only canvas (packages/web/src/viewer-canvas) for views
-docs/                          MkDocs documentation source (`docs/src/`) and architecture notes
+docs/                          Zensical documentation source (`docs/src/`) and architecture notes
 ```
 
 ## Development quick start
@@ -206,7 +206,7 @@ pnpm architect -- build --output dist --standalone
 
 ## Documentation
 
-The MkDocs documentation is published at **[memoarchitect.com/memo-architect](https://memoarchitect.com/memo-architect/)**:
+The Zensical documentation is published at **[memoarchitect.com/memo-architect](https://memoarchitect.com/memo-architect/)**:
 
 - [Documentation home](https://memoarchitect.com/memo-architect/)
 - [Installation](https://memoarchitect.com/memo-architect/users/installation/) · [Running a project](https://memoarchitect.com/memo-architect/users/running/) · [Command line usage](https://memoarchitect.com/memo-architect/users/cli-usage/)
@@ -219,3 +219,5 @@ The MkDocs documentation is published at **[memoarchitect.com/memo-architect](ht
 ## License
 
 MIT © 2026 memoarchitect
+
+See [documentation development and rollback](PUBLISHING.md).
