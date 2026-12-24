@@ -158,6 +158,7 @@ export function RiskOperationsPage() {
     const storeWorkspace = useModelStore(s => s.workspace);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
+    const createRelationship = useModelStore(s => s.createRelationship);
     const navigate = useNavigate();
 
     const [selectedSystem, setSelectedSystem] = useState<string>('');
@@ -172,6 +173,9 @@ export function RiskOperationsPage() {
     const [inspectorTab, setInspectorTab] = useState<InspectorTab>('chain');
     const [matrixMode, setMatrixMode] = useState<'initial' | 'residual'>('residual');
     const [addingKind, setAddingKind] = useState<string | null>(null);
+    const [assigningComponent, setAssigningComponent] = useState(false);
+    const [assignBusy, setAssignBusy] = useState(false);
+    const [assignStatus, setAssignStatus] = useState<string | null>(null);
 
     const writable = connected && !pinned;
 
@@ -446,6 +450,45 @@ export function RiskOperationsPage() {
         return acc.includes('unacceptable') || acc.includes('alarp') || ram >= 6;
     }).length;
     const benefitRiskCount = tabBaseItems.filter(el => String(el.attributes?.residualBenefitRiskRequired ?? '').toLowerCase() === 'true').length;
+
+    const assignableComponents = useMemo(() => {
+        if (!model) return [] as MemoElement[];
+        const home = model.workspaceMembership?.home ?? {};
+        const membership = model.workspaceMembership?.membership ?? {};
+        const concreteIds = new Set(realSystems.map(w => w.root));
+        return Object.values(model.elements)
+            .filter(el => {
+                if (el.isDefinition) return false;
+                if (el.construct === 'package' || el.construct === 'port' || el.construct === 'requirement') return false;
+                const isComp = el.layer === 'hardware' || el.layer === 'software' || el.layer === 'logical'
+                    || /(System|Subsystem|Component|Module|Assembly|Board|Node|Unit|Soup|Ots|UIElement)/i.test(el.kind);
+                if (!isComp) return false;
+                if (!activeSystemId) return true;
+                const h = home[el.id];
+                if (h === activeSystemId) return true;
+                if (h && concreteIds.has(h)) return false;
+                return (membership[el.id] ?? []).includes(activeSystemId);
+            })
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    }, [model, activeSystemId, realSystems]);
+
+    const handleAssignToComponent = async (riskEl: MemoElement, componentId: string) => {
+        setAssignBusy(true);
+        setAssignStatus(null);
+        const isFm = /FailureMode|FmeaItem/i.test(riskEl.kind);
+        const outcome = await createRelationship(
+            isFm
+                ? { type: 'HasFailureMode', sourceId: componentId, targetId: riskEl.id, direction: 'incoming', selectedElementId: riskEl.id }
+                : { type: 'ScopedTo', sourceId: riskEl.id, targetId: componentId, direction: 'outgoing', selectedElementId: riskEl.id },
+        );
+        setAssignBusy(false);
+        if (outcome.success) {
+            setAssigningComponent(false);
+            setAssignStatus('Assigned to component.');
+        } else {
+            setAssignStatus(outcome.error ?? 'Could not assign to component.');
+        }
+    };
 
     if (!model) return <p role="status" style={{ padding: 24 }}>Loading risk operations…</p>;
 
@@ -1079,6 +1122,58 @@ export function RiskOperationsPage() {
                                                             <div key={m.id}><TableLink onOpen={() => openProfile(m)}>{m.shortId ? `${m.shortId} · ${m.name}` : m.name}</TableLink></div>
                                                         )) : <span style={{ color: '#B42318', fontWeight: 600, fontSize: 12 }}>No control linked</span>}
                                                     </div>
+                                                    {(() => {
+                                                        const assignedComps = linked
+                                                            .filter(l => {
+                                                                const rt = l.relType.toLowerCase();
+                                                                return (rt === 'hasfailuremode' || rt === 'scopedto' || rt === 'allocatedto')
+                                                                    && (l.el.layer === 'hardware' || l.el.layer === 'software' || l.el.layer === 'logical'
+                                                                        || /(System|Subsystem|Component|Module|Assembly|Board|Node|Unit|Soup|Ots|UIElement)/i.test(l.el.kind));
+                                                            })
+                                                            .map(l => l.el)
+                                                            .filter((v, i, arr) => arr.findIndex(x => x.id === v.id) === i);
+                                                        const assignedIds = new Set(assignedComps.map(c => c.id));
+                                                        const available = assignableComponents.filter(c => !assignedIds.has(c.id));
+                                                        return (
+                                                            <div style={{ paddingTop: 8, borderTop: `1px solid ${COLOR.borderLight}` }}>
+                                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+                                                                    <div style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Assigned Component / Item ({assignedComps.length})</div>
+                                                                    {writable && available.length > 0 && (
+                                                                        <button
+                                                                            type="button"
+                                                                            className="ui-pill"
+                                                                            style={{ fontSize: 11, padding: '2px 8px' }}
+                                                                            onClick={() => { setAssigningComponent(v => !v); setAssignStatus(null); }}
+                                                                        >
+                                                                            {assigningComponent ? 'Cancel' : '+ Assign to component'}
+                                                                        </button>
+                                                                    )}
+                                                                </div>
+                                                                {assigningComponent && (
+                                                                    <div style={{ marginBottom: 6 }}>
+                                                                        <select
+                                                                            aria-label="Assign to component"
+                                                                            disabled={assignBusy}
+                                                                            defaultValue=""
+                                                                            onChange={e => { if (e.target.value) void handleAssignToComponent(inspectedEl, e.target.value); }}
+                                                                            style={{ width: '100%', fontSize: 12, padding: '5px 8px', borderRadius: 6, border: `1px solid ${COLOR.border}`, background: '#FFFFFF' }}
+                                                                        >
+                                                                            <option value="" disabled>Choose a HW, SW, or Logical component…</option>
+                                                                            {available.map(c => (
+                                                                                <option key={c.id} value={c.id}>
+                                                                                    {c.shortId ? `[${c.shortId}] ` : ''}{c.name} ({ontologyLabel(model.registries, ontologyKindOf(model, registries, c.kind) || c.kind)})
+                                                                                </option>
+                                                                            ))}
+                                                                        </select>
+                                                                    </div>
+                                                                )}
+                                                                {assignStatus && <div style={{ fontSize: 11.5, color: COLOR.muted, marginBottom: 4 }}>{assignStatus}</div>}
+                                                                {assignedComps.length ? assignedComps.map(c => (
+                                                                    <div key={c.id}><TableLink onOpen={() => openProfile(c)}>{c.shortId ? `${c.shortId} · ${c.name}` : c.name}</TableLink></div>
+                                                                )) : <span style={{ color: COLOR.faint }}>Unassigned</span>}
+                                                            </div>
+                                                        );
+                                                    })()}
                                                 </div>
                                             </div>
                                         )}
