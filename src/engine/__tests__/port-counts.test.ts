@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { linkSpeeds, portCounts, type PortTypeCount } from '../analysis/port-counts.js';
+import { linkSpeeds } from '../analysis/link-speeds.js';
+import { portCounts, type PortTypeCount } from '../analysis/port-counts.js';
 import type { MemoElement, MemoModelDTO, MemoRelationship } from '../index.js';
 
 const at = (id: string, construct: string, kind: string, extra: Partial<MemoElement> = {}): MemoElement =>

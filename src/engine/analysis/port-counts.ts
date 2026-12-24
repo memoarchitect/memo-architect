@@ -1,7 +1,6 @@
-// ─── How many ports a part has, by type, and how fast its links run ─────────
+// ─── How many ports a part has, by type ─────────────────────────────────────
 //
-// Two questions an architect asks of hardware: how many analog or digital ports does this have, and how fast is
-// the transmission between two of them. Both are read from the model:
+// How many analog or digital ports does this have? Read from the model:
 //
 //   - A port's TYPE says its technology, so ports are counted by the ontology's port types: the first level under
 //     the family (analog, digital, power...), then the next one down (USB, Ethernet). A port typed by the family
@@ -10,20 +9,19 @@
 //     many pins it nests, and a boundary port and the inner port it is bound to are one port, the outer one.
 //   - Parts nested in the part count too, those its definition declares included; for a system, every part that
 //     belongs to it.
-//   - A port states the most it can carry (`maximumBitRateBps`, or the value its type gives it) and a link states
-//     what it runs at (`bitRateBps`). A link runs no faster than its slower port.
+//
+// How fast the links between ports run is link-speeds.ts.
 //
 // The family is the one whose types declare a maximum bit rate; no port type is named here.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { formatQuantity, looksLikeQuantity, parseQuantity, unitTableFromDTO, type MemoElement, type MemoModelDTO, type UnitTable } from '@memoarchitect/tools/browser';
-import { nearestPart, portBindings, portReader } from './interfaces-between.js';
+import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
+import { portBindings } from './interfaces-between.js';
+import { simpleName } from './port-network.js';
 import { interfaceParts, portFamilyByKind, portTypesByKind } from './interface-parts.js';
 
 /** What a port can carry at most, on the port or its type. */
-const MAXIMUM_RATE = 'maximumBitRateBps';
-/** What one link runs at. */
-const LINK_RATE = 'bitRateBps';
+export const MAXIMUM_RATE = 'maximumBitRateBps';
 /** What crosses a port, which a port can say without a type that says its technology. */
 const PORT_KIND = 'portKind';
 
@@ -54,39 +52,13 @@ export interface PortCounts {
     ports: CountedPort[];
 }
 
-export interface LinkEndSpeed {
-    portId: string;
-    partId: string;
-    /** The port's type as the ontology or project names it; absent when it says no technology. */
-    typeLabel?: string;
-    /** The most the port can carry, as a person writes it. */
-    maximum?: string;
-}
-
-export interface LinkSpeed {
-    id: string;
-    name: string;
-    from: LinkEndSpeed;
-    to: LinkEndSpeed;
-    /** False when both ports state a type and neither carries bits; undefined when a type is missing. */
-    digital?: boolean;
-    /** What the link runs at. */
-    rate?: string;
-    /** The most it can run at: the slower port's maximum. */
-    limit?: string;
-    /** Only one port states its maximum, so the link may be limited further by the other. */
-    limitFromOneEnd?: boolean;
-    /** The link states a rate above its limit. */
-    tooFast?: boolean;
-}
-
 interface RegistryKind {
     name: string; label?: string; origin?: 'ontology' | 'project';
     attributes?: { name: string }[]; values?: Record<string, string>;
 }
 
 /** What the registry says of the port types, read once per model. */
-interface PortTypes {
+export interface PortTypes {
     kinds: Map<string, RegistryKind>;
     types: Map<string, string[]>;
     /** The families whose types declare a maximum rate. */
@@ -96,7 +68,7 @@ interface PortTypes {
     rated: Set<string>;
 }
 const typesCache = new WeakMap<MemoModelDTO, PortTypes>();
-function portTypes(model: MemoModelDTO): PortTypes {
+export function portTypes(model: MemoModelDTO): PortTypes {
     const cached = typesCache.get(model);
     if (cached) return cached;
     const kinds = new Map(((model.registries?.kinds ?? []) as RegistryKind[]).map(kind => [kind.name, kind]));
@@ -109,23 +81,27 @@ function portTypes(model: MemoModelDTO): PortTypes {
     return found;
 }
 
-const inFamily = (known: PortTypes, port: MemoElement | undefined): boolean =>
-    port?.construct === 'port' && known.families.has(known.familyOf.get(port.kind) ?? '');
+/** The kind of a port: its own, or that of the port it redefines without stating one. */
+export const portKindOf = (model: MemoModelDTO, port: MemoElement): string =>
+    [port, ...structure(model).definitionsOf(port)].find(({ kind }) => portTypes(model).kinds.has(kind))?.kind ?? port.kind;
+
+export const inFamily = (known: PortTypes, kind: string): boolean => known.families.has(known.familyOf.get(kind) ?? '');
 
 /**
  * The types a port of this kind answers to under its family, the widest first. Empty when the first of them is not
  * the ontology's: a project type written straight under the family says no technology.
  */
-function technology(known: PortTypes, kind: string): string[] {
+export function technology(known: PortTypes, kind: string): string[] {
     const chain = [...(known.types.get(kind) ?? [])].reverse().slice(1);
     return chain.length > 0 && known.kinds.get(chain[0])?.origin !== 'project' ? chain : [];
 }
 
 /** "USB port" → "USB": a type named where ports are counted. */
-const shortLabel = (known: PortTypes, type: string) => (known.kinds.get(type)?.label ?? type).replace(/\s*port$/i, '');
+export const shortLabel = (known: PortTypes, type: string) => (known.kinds.get(type)?.label ?? type).replace(/\s*port$/i, '');
 
-/** The definitions a usage has its features from, nearest first. */
-function definitionReader(model: MemoModelDTO): (element: MemoElement) => MemoElement[] {
+/** What a usage has its features from, nearest first: the feature it redefines when it states no type, and its definitions. */
+function definitionReader(model: MemoModelDTO, owned: Map<string, MemoElement[]>): (element: MemoElement) => MemoElement[] {
+    const kinds = new Set((model.registries?.kinds ?? []).map(kind => kind.name));
     const byName = new Map<string, MemoElement | undefined>();
     for (const element of Object.values(model.elements)) {
         if (!element.isDefinition) continue;
@@ -133,23 +109,34 @@ function definitionReader(model: MemoModelDTO): (element: MemoElement) => MemoEl
         byName.set(name, byName.has(name) ? undefined : element);
     }
     const definitionOf = model.workspaceMembership?.definitionOf ?? {};
-    return element => {
+    /** `port :>> link` states no type: it is the port of that name its owner's definition declares. */
+    const redefined = (element: MemoElement): MemoElement | undefined => {
+        const owner = model.elements[element.owner ?? ''];
+        if (kinds.has(element.kind) || !owner || owner.isDefinition) return undefined;
+        for (const source of definitionsOf(owner)) {
+            const feature = owned.get(source.id)?.find(f => f.construct === element.construct && simpleName(f) === simpleName(element));
+            if (feature) return feature;
+        }
+        return undefined;
+    };
+    const definitionsOf = (element: MemoElement): MemoElement[] => {
         const chain: MemoElement[] = [];
-        let next: MemoElement | undefined = model.elements[definitionOf[element.id] ?? ''] ?? byName.get(element.kind);
-        while (next && next !== element && !chain.includes(next)) { chain.push(next); next = byName.get(next.kind); }
+        const nextOf = (of: MemoElement) => model.elements[definitionOf[of.id] ?? ''] ?? byName.get(of.kind) ?? redefined(of);
+        for (let next = nextOf(element); next && next !== element && !chain.includes(next); next = nextOf(next)) chain.push(next);
         return chain;
     };
+    return definitionsOf;
 }
 
 /** How the parts and ports of a model nest, read once per model. */
-interface Structure {
+export interface Structure {
     owned: Map<string, MemoElement[]>;
     composed: Map<string, string[]>;
     definitionsOf: (element: MemoElement) => MemoElement[];
     bound: ReturnType<typeof portBindings>['bound'];
 }
 const structureCache = new WeakMap<MemoModelDTO, Structure>();
-function structure(model: MemoModelDTO): Structure {
+export function structure(model: MemoModelDTO): Structure {
     const cached = structureCache.get(model);
     if (cached) return cached;
     const owned = new Map<string, MemoElement[]>();
@@ -164,12 +151,10 @@ function structure(model: MemoModelDTO): Structure {
         const list = composed.get(r.sourceId);
         if (list) list.push(r.targetId); else composed.set(r.sourceId, [r.targetId]);
     }
-    const found = { owned, composed, definitionsOf: definitionReader(model), bound: portBindings(model).bound };
+    const found = { owned, composed, definitionsOf: definitionReader(model, owned), bound: portBindings(model).bound };
     structureCache.set(model, found);
     return found;
 }
-
-const simpleName = (element: MemoElement) => element.shortName ?? element.id.split('::').pop()!;
 
 /**
  * The parts inside a part, itself first, each as often as it is used: a part a definition declares counts once for
@@ -218,6 +203,11 @@ function partInstances(model: MemoModelDTO, id: string): PartInstance[] {
     return [...found.values()];
 }
 
+/** The parts in a part that are written for themselves, not by a definition: each stands in one place. */
+export function memberParts(model: MemoModelDTO, id: string): string[] {
+    return partInstances(model, id).map(({ part }) => part.id).filter(part => part !== id && !model.elements[model.elements[part].owner ?? '']?.isDefinition);
+}
+
 /** "InterfaceKind::digitalSignal" → "Digital signal": what a port says crosses it. */
 function crosses(port: MemoElement): string | undefined {
     const literal = port.attributes?.[PORT_KIND]?.split('::').pop();
@@ -233,14 +223,15 @@ export function countedPorts(model: MemoModelDTO, id: string): CountedPort[] {
     const ports: CountedPort[] = [];
     for (const { part, features, within } of partInstances(model, id)) {
         for (const port of features) {
-            if (!inFamily(known, port)) continue;
+            const kind = port.construct === 'port' ? portKindOf(model, port) : undefined;
+            if (kind === undefined || !inFamily(known, kind)) continue;
             // Bound to a port of something this part sits in: the outer port is the one counted.
             const outer = (bound.get(port.id) ?? []).some(end => {
                 const owner = model.elements[end.port]?.owner;
                 return owner !== undefined && owner !== port.owner && within.has(owner);
             });
             if (outer) continue;
-            const types = technology(known, port.kind);
+            const types = technology(known, kind);
             const label = types.length > 0 ? shortLabel(known, types[types.length - 1]) : crosses(port);
             ports.push({ portId: port.id, partId: part.id, type: types[0] ?? '', ...(label ? { label } : {}) });
         }
@@ -263,7 +254,7 @@ export function portCounts(model: MemoModelDTO, id: string): PortCounts | undefi
         return [...byKey].map(([key, members]): PortTypeCount => ({ type: key, label: key ? labelOf(key) : 'Not stated', count: members.length, within: within(members, key) }))
             .sort((x, y) => Number(!x.type) - Number(!y.type) || y.count - x.count || x.label.localeCompare(y.label));
     };
-    const nextType = (port: CountedPort) => technology(known, model.elements[port.portId].kind)[1] ?? '';
+    const nextType = (port: CountedPort) => technology(known, portKindOf(model, model.elements[port.portId]))[1] ?? '';
     const types = groups(ports, port => port.type, type => shortLabel(known, type), (members, type) => {
         const next = type
             ? groups(members, nextType, inner => shortLabel(known, inner), () => [])
@@ -272,87 +263,4 @@ export function portCounts(model: MemoModelDTO, id: string): PortCounts | undefi
         return next.length === 1 && !next[0].type ? [] : next;
     });
     return { total: ports.length, types, ports };
-}
-
-/** A bit rate as a number to compare and as text to read; without the unit table the text is as the model writes it. */
-interface Rate { value?: number; text: string }
-function rateReader(model: MemoModelDTO): (text: string | undefined) => Rate | undefined {
-    const dto = model.registries?.unitTable;
-    const units: UnitTable | undefined = dto && unitTableFromDTO(dto);
-    return text => {
-        // An attribute with no value written holds its type's name, which is not a rate.
-        if (!text || !looksLikeQuantity(text)) return undefined;
-        let value: number | undefined;
-        // A unit the library does not define cannot be compared; the text is still shown.
-        try { value = units && parseQuantity(text, units)?.value; } catch { value = undefined; }
-        return { ...(value !== undefined ? { value } : {}), text: formatQuantity(text, dto?.symbols) ?? text };
-    };
-}
-
-/**
- * The links that touch a part or the parts in it, with what each runs at and the most it can: those that carry bits
- * first, then by name. With `other`, only the links between the two.
- */
-export function linkSpeeds(model: MemoModelDTO, id: string, other?: string): LinkSpeed[] {
-    const known = portTypes(model);
-    if (known.families.size === 0) return [];
-    const readRate = rateReader(model);
-    const portOf = portReader(model);
-    const { bound } = structure(model);
-    const scope = (of: string) => {
-        const inside = new Set<string>();
-        for (const instance of partInstances(model, of)) for (const feature of [instance.part, ...instance.features]) inside.add(feature.id);
-        // A link drawn to an outer part's port that is bound to one in here is a link of the inner port too.
-        return (portId: string) => inside.has(portId) || (bound.get(portId) ?? []).some(end => inside.has(end.port));
-    };
-    const here = scope(id);
-    const there = other ? scope(other) : undefined;
-    const valueOf = (port: MemoElement) => {
-        const own = port.attributes?.[MAXIMUM_RATE];
-        if (own && looksLikeQuantity(own)) return own;
-        for (const type of known.types.get(port.kind) ?? []) {
-            const value = known.kinds.get(type)?.values?.[MAXIMUM_RATE];
-            if (value) return value;
-        }
-        return undefined;
-    };
-    const end = (port: MemoElement) => {
-        const types = technology(known, port.kind);
-        const maximum = readRate(valueOf(port));
-        return {
-            stated: types.length > 0,
-            digital: types.some(type => known.rated.has(type)),
-            maximum,
-            read: {
-                portId: port.id, partId: nearestPart(model, port.id),
-                ...(types.length > 0 ? { typeLabel: shortLabel(known, types[types.length - 1]) } : {}),
-                ...(maximum ? { maximum: maximum.text } : {}),
-            } satisfies LinkEndSpeed,
-        };
-    };
-    const found: LinkSpeed[] = [];
-    for (const r of model.relationships) {
-        if (r.type !== 'interface' && r.type !== 'connect') continue;
-        const [fromPort, toPort] = [
-            model.elements[r.sourcePortId ?? portOf(r.sourceId, r.sourceEnd) ?? r.sourceId],
-            model.elements[r.targetPortId ?? portOf(r.targetId, r.targetEnd) ?? r.targetId],
-        ];
-        if (!fromPort || !toPort || !inFamily(known, fromPort) || !inFamily(known, toPort)) continue;
-        if (there ? !((here(fromPort.id) && there(toPort.id)) || (here(toPort.id) && there(fromPort.id))) : !here(fromPort.id) && !here(toPort.id)) continue;
-        const from = end(fromPort);
-        const to = end(toPort);
-        const rate = readRate(r.attributes?.[LINK_RATE]);
-        const maxima = [from.maximum, to.maximum].filter((m): m is { value: number; text: string } => m?.value !== undefined);
-        const limit = maxima.length ? maxima.reduce((least, m) => (m.value < least.value ? m : least)) : undefined;
-        found.push({
-            id: r.id, name: r.attributes?.label ?? r.shortName ?? r.id, from: from.read, to: to.read,
-            ...(from.digital || to.digital || rate ? { digital: true } : from.stated && to.stated ? { digital: false } : {}),
-            ...(rate ? { rate: rate.text } : {}),
-            ...(limit ? { limit: limit.text } : {}),
-            ...(maxima.length === 1 ? { limitFromOneEnd: true } : {}),
-            ...(limit && rate?.value !== undefined && rate.value > limit.value ? { tooFast: true } : {}),
-        });
-    }
-    const rank = (l: LinkSpeed) => (l.digital ? 0 : l.digital === undefined ? 1 : 2);
-    return found.sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name, undefined, { numeric: true }));
 }

@@ -230,6 +230,13 @@ With a part chosen, the page also answers two questions about its hardware:
   run at, which is the slower of its two ports (`maximumBitRateBps`). When only one port states a
   maximum it says "or less". A link faster than its ports allow is marked.
 
+With a second part chosen, **Speed from … to …** gives the speed of every path of digital links between the two,
+through the devices on the way. The slowest link sets the speed of its path and is in bold: Ethernet, then a serial line, then
+Ethernet runs at the serial line's speed. Each link says whether its speed is stated on it or is the most its
+ports allow. A path goes through a device only where the model joins the two ports, with a flow or a binding
+([how to state it](https://memoarchitect.com/memo/modeling/hardware/#find-the-speed-between-two-points)). Where it does not, the page
+names the device. If a link on the path states no speed and neither do its ports, the page names that link and the speed is not known.
+
 **Create interface document** keeps the question as a document with one generated block per section
 (Overview, Ports, Port descriptions, Connected parts, Characteristics, Gaps in the model) and room for your own text; reorder or
 delete sections, or pick them per block with `sections:`. Export it to Word, PDF, HTML or Markdown from the page, or run

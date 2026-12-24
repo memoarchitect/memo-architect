@@ -1,9 +1,10 @@
-// The hardware ports of a part, counted by the technology their type says, and the speed of the links between them.
-// The engine's readings (`portCounts`, `linkSpeeds`) say what is counted and what a link can run at; this draws them.
+// The hardware ports of a part, counted by the technology their type says, the speed of the links between them, and
+// how fast two parts can communicate over every path of links between them.
+// The engine's readings (`portCounts`, `linkSpeeds`, `linkPaths`) say what is counted and what a link can run at; this draws them.
 // Opening a number lists the ports it counts, so the ones with no type stated can be found and typed.
 
 import { useMemo, useState } from 'react';
-import { linkSpeeds, portCounts, type CountedPort, type LinkEndSpeed, type LinkSpeed, type MemoModelDTO, type PortTypeCount } from '@engine/browser';
+import { linkPaths, linkSpeeds, portCounts, type CountedPort, type LinkEndSpeed, type LinkPath, type LinkSpeed, type MemoModelDTO, type PathLink, type PortTypeCount } from '@engine/browser';
 import { DataSheet, KpiStrip, type SheetColumn } from './ui-core';
 import { PageSection } from './ui/PageFrame';
 import { STAT_COLOR } from '../styles/tokens';
@@ -21,6 +22,53 @@ const limitOf = (link: LinkSpeed) => {
     if (!link.limit) return 'Not stated';
     return link.limitFromOneEnd ? `${link.limit} or less` : link.limit;
 };
+
+const names = (list: readonly string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0] ?? '');
+
+/** "115200 bit/s, set by Service line" */
+function pathSpeed({ speed, basis, noFasterThan, links }: LinkPath): string {
+    if (speed) return `${speed}${basis === 'ports' ? ' at most' : ''}, set by ${names(links.filter(link => link.slowest).map(link => link.name))}`;
+    const unknown = links.filter(link => !link.speed).map(link => link.name);
+    return `Not known: no speed is stated for ${names(unknown)}${noFasterThan ? `. The other links allow ${noFasterThan} at most` : ''}`;
+}
+const basisOf = (link: PathLink) => (link.basis === 'stated' ? 'Stated on the link' : link.basis === 'ports' ? `Most its ${link.limitFromOneEnd ? 'one stated port allows' : 'ports allow'}` : 'Not stated');
+
+/** The ends of a link: the part and the port's type, over the port and the most it can carry. */
+const linkEnd = (name: (id: string) => string, { portId, partId, typeLabel, maximum }: LinkEndSpeed) => (
+    <><div>{name(partId)}, {typeLabel ?? 'type not stated'}</div><small>{name(portId)}{maximum && `, up to ${maximum}`}</small></>
+);
+
+function PathsSection({ model, part, other, name }: { model: MemoModelDTO; part: string; other: string; name: (id: string) => string }) {
+    const found = useMemo(() => linkPaths(model, part, other), [model, part, other]);
+    if (!found) return null;
+    const { paths, gaps, more } = found;
+    const columns: SheetColumn<PathLink>[] = [
+        { id: 'link', label: 'Link', sortable: false, value: link => link.name, render: link => <>{link.name}{link.flowOnly && <div><small>A flow; no link is modelled</small></div>}</> },
+        { id: 'from', label: 'From', sortable: false, value: link => name(link.from.partId), render: link => linkEnd(name, link.from) },
+        { id: 'to', label: 'To', sortable: false, value: link => name(link.to.partId), render: link => linkEnd(name, link.to) },
+        { id: 'speed', label: 'Speed', sortable: false, value: link => link.speed ?? 'Not known', render: link => (link.slowest ? <strong>{link.speed}</strong> : link.speed ?? 'Not known') },
+        { id: 'basis', label: 'Where it comes from', sortable: false, value: basisOf },
+    ];
+    return (
+        <PageSection title={`Speed from ${name(part)} to ${name(other)}`} note={paths.length > 1 ? `${more ? 'The first ' : ''}${paths.length} paths` : undefined}>
+            {paths.map((path, at) => (
+                <div key={path.links.map(link => link.id).join(' ')} style={{ marginBottom: 18 }}>
+                    <p style={{ marginBottom: 10 }}>
+                        <strong>{pathSpeed(path)}.</strong>
+                        {path.through.length > 0 && ` Through ${names(path.through.map(name))}.`}
+                        {path.oneWay && ` One way, from ${name(path.oneWay === 'there' ? part : other)} to ${name(path.oneWay === 'there' ? other : part)}.`}
+                    </p>
+                    <DataSheet label={`Path ${at + 1}`} columns={columns} rows={path.links} rowId={link => `${link.id} ${link.from.partId}`} />
+                </div>
+            ))}
+            {paths.length === 0 && (
+                <p role="status">{gaps.length > 0
+                    ? `Not known. The links go through ${names(gaps.map(name))}, but the model does not say that ${gaps.length > 1 ? 'they pass' : 'it passes'} messages on. A flow between two ports of the device says so.`
+                    : 'No digital links in the model lead from one to the other.'}</p>
+            )}
+        </PageSection>
+    );
+}
 
 export function PortCountsSection({ model, part, other, onOpen }: {
     model: MemoModelDTO;
@@ -42,13 +90,10 @@ export function PortCountsSection({ model, part, other, onOpen }: {
         { id: 'part', label: 'On', value: port => name(port.partId) },
         { id: 'type', label: listed?.type ? 'Type' : 'What crosses it', value: port => port.label ?? 'Not stated' },
     ];
-    const end = ({ portId, partId, typeLabel, maximum }: LinkEndSpeed) => (
-        <><div>{name(partId)}, {typeLabel ?? 'type not stated'}</div><small>{name(portId)}{maximum && `, up to ${maximum}`}</small></>
-    );
     const linkColumns: SheetColumn<LinkSpeed>[] = [
         { id: 'link', label: 'Link', value: link => link.name },
-        { id: 'from', label: 'From', value: link => name(link.from.partId), render: link => end(link.from) },
-        { id: 'to', label: 'To', value: link => name(link.to.partId), render: link => end(link.to) },
+        { id: 'from', label: 'From', value: link => name(link.from.partId), render: link => linkEnd(name, link.from) },
+        { id: 'to', label: 'To', value: link => name(link.to.partId), render: link => linkEnd(name, link.to) },
         { id: 'rate', label: 'Runs at', value: runsAt, render: link => link.tooFast ? <span style={{ color: STAT_COLOR.bad }}>{link.rate}, faster than its ports allow</span> : runsAt(link) },
         { id: 'limit', label: 'Most it can run at', value: limitOf },
     ];
@@ -65,6 +110,7 @@ export function PortCountsSection({ model, part, other, onOpen }: {
                     )}
                 </PageSection>
             )}
+            {other && <PathsSection model={model} part={part} other={other} name={name} />}
             {links.length > 0 && (
                 <PageSection title="Links and speed" note={other ? `Between ${name(part)} and ${name(other)}` : `${links.length} ${links.length === 1 ? 'link' : 'links'}`}
                     action={links.length > SHOWN_LINKS && <button type="button" className="ui-pill" onClick={() => setAllLinks(all => !all)}>{allLinks ? 'Show fewer' : `Show all ${links.length}`}</button>}>

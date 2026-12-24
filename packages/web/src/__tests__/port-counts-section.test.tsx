@@ -37,3 +37,19 @@ it('draws nothing for a part with no hardware ports', () => {
     page.show(<PortCountsSection model={{ ...model, elements: { rig: model.elements.rig }, relationships: [] }} part="rig" onOpen={() => undefined} />);
     expect(page.container.textContent).toBe('');
 });
+
+it('says how fast two parts can communicate, with the links on the way and the slowest of them', () => {
+    page.show(<PortCountsSection model={model} part="board" other="disk" onOpen={() => undefined} />);
+    const section = [...page.container.querySelectorAll('section.pf-section')].find(s => s.querySelector('h2')?.textContent === 'Speed from Board to Disk')!;
+    expect(section.querySelector('p')!.textContent).toBe('400 Mbit/s, set by storageLink.');
+    expect([...section.querySelectorAll('tbody td')].map(cell => cell.textContent)).toEqual(['storageLink', 'Board, USBStorage, up to 480 Mbit/s', 'Disk, USBData, up to 480 Mbit/s', '400 Mbit/s', 'Stated on the link']);
+});
+
+it('says when nothing joins the two, and which link states no speed', () => {
+    const without = { ...model, relationships: [] };
+    page.show(<PortCountsSection model={without} part="board" other="disk" onOpen={() => undefined} />);
+    expect(page.container.textContent).toContain('No digital links in the model lead from one to the other.');
+    const silent = { ...model, relationships: [{ ...model.relationships[0], attributes: {} }], registries: { ...model.registries!, kinds: model.registries!.kinds.map(kind => ({ ...kind, values: undefined })) } } as unknown as MemoModelDTO;
+    page.show(<PortCountsSection model={silent} part="board" other="disk" onOpen={() => undefined} />);
+    expect(page.container.textContent).toContain('Not known: no speed is stated for storageLink.');
+});
