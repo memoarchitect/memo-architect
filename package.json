@@ -8,7 +8,11 @@
   },
   "exports": {
     "./package.json": "./package.json",
-    "./dist": "./dist/index.html"
+    "./dist": "./dist/index.html",
+    "./plugin": {
+      "types": "./lib/plugin.d.ts",
+      "default": "./lib/plugin.js"
+    }
   },
   "files": [
     "dist/",

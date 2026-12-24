@@ -59,11 +59,11 @@ const APP_GUIDE: Record<string, AppGuideEntry> = {
         when: 'Use to model how users operate the system and identify hazard-related use scenarios (IEC 62366-1).',
     },
     'functional-explorer': {
-        what: 'System functions, functional flows, state machines, and behavior trees.',
+        what: 'System functions and the functional flows between them.',
         when: 'Use to specify what the system must do and how control/data flows between functions before choosing hardware or software.',
     },
     functional: {
-        what: 'System functions, functional flows, state machines, and behavior trees.',
+        what: 'System functions and the functional flows between them.',
         when: 'Use to specify what the system must do and how control/data flows between functions before choosing hardware or software.',
     },
     functions: {
@@ -87,7 +87,7 @@ const APP_GUIDE: Record<string, AppGuideEntry> = {
         when: 'Use to step down level-by-level from System of Systems into subsystems, boards, and software modules with live internal links.',
     },
     logical: {
-        what: 'Logical architecture: systems, subsystems, logical components, boundaries, and logical connections.',
+        what: 'Logical architecture: systems, subsystems, logical components, boundaries, logical connections, state machines, and behavior trees.',
         when: 'Use to define solution-neutral structure, allocate functions, and specify isolation boundaries.',
     },
     interfaces: {

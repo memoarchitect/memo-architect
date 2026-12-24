@@ -105,7 +105,8 @@ export async function pluginCreateCommand(
     console.log(chalk.gray(`\nNext steps:`));
     console.log(chalk.gray(`  1. cd ${outputDir}`));
     console.log(chalk.gray(`  2. Edit src/index.ts to implement your ${type} logic`));
-    console.log(chalk.gray(`  3. Add to memo.plugins.yaml:`));
+    console.log(chalk.gray(`  3. npm install && npm run build`));
+    console.log(chalk.gray(`  4. Add to memo.plugins.yaml:`));
     console.log(chalk.dim(`     - module: "./${outputDir.replace(cwd + '/', '')}"`));
     console.log('');
 }

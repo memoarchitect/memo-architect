@@ -70,6 +70,19 @@ memo-architect new plugin component-count --type analysis
 This writes a TypeScript package to `plugins/component-count`, with a manifest, a source file and
 a test. Use `--output` for another folder. Without `--type`, the plugin is an `export` plugin.
 
+Build it, then list its folder in `memo.plugins.yaml`:
+
+```bash
+cd plugins/component-count
+npm install && npm run build
+```
+
+```yaml
+- module: "./plugins/component-count"
+```
+
+The plugin types come from `@memoarchitect/architect/plugin`.
+
 ## 6. Share a plugin
 
 Publish the plugin as an npm package, and give the package name as the `module`.

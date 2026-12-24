@@ -575,8 +575,8 @@ function ExplorerSection() {
 
 const COLOR_LAYERS: readonly { id: string; label: string; hint: string }[] = [
     { id: 'operational', label: 'Operational', hint: 'Context, clinical procedures, workflows, and actors' },
-    { id: 'functional', label: 'Functional', hint: 'System functions, flows, state machines, and behavior trees' },
-    { id: 'logical', label: 'Logical', hint: 'Systems, logical components, interfaces, and boundaries' },
+    { id: 'functional', label: 'Functional', hint: 'System functions and the flows between them' },
+    { id: 'logical', label: 'Logical', hint: 'Systems, logical components, interfaces, boundaries, state machines, and behavior trees' },
     { id: 'software', label: 'Software (Implementation)', hint: 'Software modules, processes, runtimes, UI, and SOUP' },
     { id: 'hardware', label: 'Hardware (Realization)', hint: 'Physical assemblies, boards, nodes, and deployment' },
     { id: 'requirements', label: 'Requirements', hint: 'Stakeholder needs and system requirements' },
