@@ -96,6 +96,13 @@ describe('viewToPath / pathToView round trip', () => {
         expect(pathToView('/settings')).toEqual({ type: 'settings' });
     });
 
+    it('round-trips a risk view tab', () => {
+        expect(viewToPath({ type: 'risk' })).toBe('/risk');
+        expect(viewToPath({ type: 'risk', view: 'documents' })).toBe('/risk/documents');
+        expect(pathToView('/risk/documents')).toEqual({ type: 'risk', view: 'documents' });
+        expect(pathToView('/risk')).toEqual({ type: 'risk' });
+    });
+
     it('round-trips an ontology package', () => {
         const view: ActiveView = { type: 'ontology-detail', packageName: '@memoarchitect/ontology' };
         const path = viewToPath(view)!;

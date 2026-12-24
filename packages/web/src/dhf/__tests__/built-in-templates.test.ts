@@ -6,7 +6,8 @@
 // anywhere. These tests are the tripwire for the next such move.
 
 import { describe, it, expect } from 'vitest';
-import { builtInTemplateCount, getBuiltInTemplate } from '../built-in-templates';
+import { builtInTemplateCount, disciplinesOf, getBuiltInTemplate, listBuiltInTemplates } from '../built-in-templates';
+import { createWorkbenchDocuments } from '../workbench-documents';
 
 describe('built-in DHF templates', () => {
     it('resolves the ontology template directory at all', () => {
@@ -26,5 +27,32 @@ describe('built-in DHF templates', () => {
 
     it('returns null for an unknown template id', () => {
         expect(getBuiltInTemplate('no-such-standard/no-such-doc')).toBeNull();
+    });
+
+    it('reads disciplines and document_kind from built-in template frontmatter', () => {
+        const templates = listBuiltInTemplates();
+        const threat = templates.find(t => t.id === 'fda-cybersecurity/threat-model');
+        expect(threat?.disciplines).toEqual(['disciplineSafetyRisk', 'disciplineCybersecurity']);
+        expect(threat?.documentKind).toBe('threatModel');
+
+        const fmea = templates.find(t => t.id === 'iso-14971/fmea');
+        expect(fmea?.disciplines).toEqual(['disciplineSafetyRisk']);
+        expect(fmea?.documentKind).toBe('failureModeEffectsAnalysis');
+    });
+
+    it('extracts disciplines from document frontmatter and carries them into new workbench documents', () => {
+        const raw = '---\nid: custom\ndisciplines: ["disciplineCybersecurity"]\n---\n\n# Heading\n';
+        expect(disciplinesOf(raw)).toEqual(['disciplineCybersecurity']);
+        expect(disciplinesOf('# No frontmatter\n')).toEqual([]);
+
+        const created = createWorkbenchDocuments([], 'DOC', [{
+            title: 'Custom Security Doc',
+            prefix: 'SEC',
+            templateId: 'repo:dhf/templates/custom.md',
+            groupLabel: 'Cybersecurity & Post-Market',
+            content: raw,
+        }]);
+        expect(created).toHaveLength(1);
+        expect(disciplinesOf(created[0].content)).toEqual(['disciplineCybersecurity']);
     });
 });

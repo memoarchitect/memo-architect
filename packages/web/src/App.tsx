@@ -194,7 +194,7 @@ export function UnifiedCanvas() {
             case 'requirements':
                 return <RequirementsPage />;
             case 'risk':
-                return <RiskPage />;
+                return <RiskPage view={activeView.view} />;
             case 'human-factors':
                 return <HumanFactorsPage />;
             case 'cybersecurity':

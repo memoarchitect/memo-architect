@@ -106,10 +106,12 @@ function categoryIdForLabel(label: string): string {
     return slug || 'uncategorized';
 }
 
-export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefix, onCreate, onClose, initialSystemId, initialVersionId, initialDHF = true }: {
+export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefix, onCreate, onClose, initialSystemId, initialVersionId, initialDHF = true, initialTemplateId }: {
     initialSystemId?: string;
     initialVersionId?: string;
     initialDHF?: boolean;
+    /** Start from this MEMO template, with only its title and system left to confirm. */
+    initialTemplateId?: string;
     /** Preselect/expand a category (right-click entry) */
     initialGroupId?: string;
     existingDocs: DhfDoc[];
@@ -199,6 +201,16 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
         }
         setExpandedIds(new Set());
     }, [categories, showMemoTemplates, initialGroupId]);
+
+    useEffect(() => {
+        const group = DHF_GROUPS.find(g => g.templates.some(t => t.id === initialTemplateId));
+        const template = group?.templates.find(t => t.id === initialTemplateId);
+        if (group && template) applySelection({
+            kind: 'memo', templateId: template.id, title: template.title, prefix: template.prefix,
+            categoryId: group.id, categoryLabel: group.label, color: group.color, standard: template.standard,
+        }, true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [initialTemplateId]);
 
     const query = filterText.trim().toLowerCase();
 
@@ -469,7 +481,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                         prefix: prefixFromTitle(finalTitle),
                         templateId: `repo:${saved.path}`,
                         groupLabel: resolvedGroupLabel,
-                        content: body || raw,
+                        content: raw || body,
                     };
                 } else {
                     spec = {

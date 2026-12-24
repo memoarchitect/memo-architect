@@ -61,6 +61,10 @@ export interface BuiltInTemplateInfo {
     /** Full designation, e.g. "IEC 62304:2006+AMD1:2015" */
     standard?: string;
     clauses: string[];
+    /** The method's layers it is a document of, e.g. "disciplineSafetyRisk"; a document can be of two. */
+    disciplines: string[];
+    /** The `ArtifactKind` it is written as, where the kind belongs to those disciplines alone. */
+    documentKind?: string;
 }
 
 function frontmatterBlock(md: string): string {
@@ -103,9 +107,16 @@ export function listBuiltInTemplates(): BuiltInTemplateInfo[] {
             category,
             standard: scalar(block, 'standard'),
             clauses: list(block, 'clauses'),
+            disciplines: list(block, 'disciplines'),
+            documentKind: scalar(block, 'document_kind'),
         });
     }
     return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** The disciplines a template or a document names in its own frontmatter. */
+export function disciplinesOf(md: string): string[] {
+    return list(frontmatterBlock(md), 'disciplines');
 }
 
 /** Strip YAML frontmatter block from markdown */

@@ -181,6 +181,8 @@ export function viewToPath(view: ActiveView): string | null {
         case 'settings':
             return view.section ? `/settings/${encodeURIComponent(view.section)}` : '/settings';
         // Each reading of the page can be linked to.
+        case 'risk':
+            return view.view ? `/risk/${encodeURIComponent(view.view)}` : '/risk';
         case 'cybersecurity':
             return view.view ? `/cybersecurity/${encodeURIComponent(view.view)}` : '/cybersecurity';
         case 'soup':
@@ -294,6 +296,10 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
         return { type: 'settings', section: decodeURIComponent(segments[1]) };
     }
 
+    // /risk/:view
+    if (segments[0] === 'risk' && segments.length === 2) {
+        return { type: 'risk', view: decodeURIComponent(segments[1]) };
+    }
     // /cybersecurity/:view
     if (segments[0] === 'cybersecurity' && segments.length === 2) {
         return { type: 'cybersecurity', view: decodeURIComponent(segments[1]) };

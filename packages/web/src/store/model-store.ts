@@ -164,7 +164,7 @@ export type ActiveView =
     | { type: 'capabilities-features' }   // legacy alias for capabilities
     | { type: 'context'; system?: string } // dedicated System Context viewpoint page
     | { type: 'requirements' }            // dedicated Requirements viewer (tree, tiles, table, filters)
-    | { type: 'risk' }                    // dedicated Safety & Risk (ISO 14971) page
+    | { type: 'risk'; view?: string }     // dedicated Safety & Risk (ISO 14971) page; `view` is one of its parts: FMEA, libraries, documents…
     | { type: 'human-factors' }           // dedicated Human Factors (IEC 62366-1) page
     | { type: 'cybersecurity'; view?: string }   // the cybersecurity layer; `view` is one of its readings: STRIDE, attack surface, triage…
     | { type: 'verification' }            // dedicated Verification & Validation page

@@ -32,6 +32,7 @@ import { AttackTechniquesView, TriageView, VulnerabilitiesView, WeaknessesView }
 import { useNavigation } from '../navigation/use-navigation';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
 import { SpectraAssertionsView } from './SpectraAssertionsView';
+import { SystemDocuments } from './SystemDocuments';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { securityItemsOfSystem } from '@engine/browser';
 import { byShortId } from '../lib/system-scope';
@@ -61,14 +62,16 @@ function useOpenElementProfile() {
     };
 }
 
-export function RiskPage() {
-    return <RiskOperationsPage />;
+export function RiskPage({ view }: { view?: string }) {
+    return <RiskOperationsPage view={view} />;
 }
 
 /** Another reading of a page's elements, beside the list of them. */
 interface ExtraView {
     id: string;
     label: string;
+    /** False where the page's own Add buttons add nothing to what is shown. */
+    adds?: boolean;
     render: (context: { items: MemoElement[]; systemId: string; term: string; onOpen: (id: string) => void }) => ReactNode;
 }
 
@@ -319,7 +322,7 @@ function DisciplineCatalogPage({
                                             onAdded={id => setSelectedId(id)}
                                         />
                                     )}
-                                    {extra && writable && addButtons.map(btn => (
+                                    {extra && extra.adds !== false && writable && addButtons.map(btn => (
                                         <button key={btn.kind} type="button" className="ui-pill" onClick={() => setAddingKind(btn.kind)}>+ {btn.label}</button>
                                     ))}
                                 </div>
@@ -467,6 +470,7 @@ export function CybersecurityPage({ view }: { view?: string }) {
                 { id: 'vulnerabilities', label: 'Vulnerabilities', render: context => <VulnerabilitiesView {...context} /> },
                 { id: 'weaknesses', label: 'Weaknesses', render: context => <WeaknessesView {...context} /> },
                 { id: 'techniques', label: 'Attack techniques', render: context => <AttackTechniquesView {...context} /> },
+                { id: 'documents', label: 'Documents', adds: false, render: ({ systemId, term }) => <SystemDocuments discipline="disciplineCybersecurity" systemId={systemId} term={term} /> },
             ]}
         />
     );

@@ -27,6 +27,8 @@ import { TableLink } from '../components/TileViews';
 import { ElementRelationships } from '../components/element-profile/ElementRelationships';
 import { ElementAttributes } from './ElementAttributes';
 import { NewElementForm } from './NewElementForm';
+import { SystemDocuments } from './SystemDocuments';
+import { useNavigation } from '../navigation/use-navigation';
 import { elementColor } from '../lib/element-colors';
 import { ontologyKindOf } from '../lib/element-presentation';
 import { ontologyLabel } from '../lib/ontology-labels';
@@ -34,7 +36,8 @@ import { inSystem } from '../lib/system-scope';
 import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
 
-type RiskTab = 'sha' | 'hw-dfmea' | 'sw-dfmea' | 'pfmea' | 'ufmea' | 'clinical' | 'libraries' | 'matrix';
+const RISK_TABS = ['sha', 'hw-dfmea', 'sw-dfmea', 'pfmea', 'ufmea', 'clinical', 'libraries', 'matrix', 'documents'] as const;
+type RiskTab = typeof RISK_TABS[number];
 type LibrarySubTab = 'hazards' | 'situations' | 'harms' | 'controls' | 'items-units';
 type RiskLayout = 'explorer' | 'table';
 type InspectorTab = 'chain' | 'properties' | 'relations';
@@ -116,7 +119,7 @@ function isClinicalItem(el: MemoElement, registry: ReturnType<typeof indexKinds>
     );
 }
 
-export function RiskOperationsPage() {
+export function RiskOperationsPage({ view }: { view?: string }) {
     const model = useModelStore(s => s.model);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
@@ -130,7 +133,9 @@ export function RiskOperationsPage() {
         defaultToMostPopulated: true,
     });
 
-    const [activeTab, setActiveTab] = useState<RiskTab>('sha');
+    const { show } = useNavigation();
+    const activeTab = RISK_TABS.find(tab => tab === view) ?? 'sha';
+    const setActiveTab = (tab: RiskTab) => show({ type: 'risk', ...(tab === 'sha' ? {} : { view: tab }) });
     const [librarySubTab, setLibrarySubTab] = useState<LibrarySubTab>('hazards');
     const [layout, setLayout] = useState<RiskLayout>('explorer');
     const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
@@ -481,6 +486,7 @@ export function RiskOperationsPage() {
     if (!model) return <p role="status" style={{ padding: 24 }}>Loading risk operations…</p>;
 
     const registries = getRegistries(model);
+    const documents = activeTab === 'documents';
 
     const inspectedEl = currentItems.find(e => e.id === selectedId)
         ?? (selectedId ? model.elements[selectedId] : undefined)
@@ -641,6 +647,7 @@ export function RiskOperationsPage() {
                                 { value: 'clinical' as RiskTab, label: `Clinical / Harms (${data.clinicalItems.length})` },
                                 { value: 'libraries' as RiskTab, label: `Libraries (${libraryTotalCount})` },
                                 { value: 'matrix' as RiskTab, label: 'Risk Matrix' },
+                                { value: 'documents' as RiskTab, label: 'Documents' },
                             ]}
                             value={activeTab}
                             onChange={next => { setActiveTab(next); setSelectedId(null); }}
@@ -653,29 +660,29 @@ export function RiskOperationsPage() {
                                 elements: tabBaseItems,
                                 setSystem: id => { scope.setSystem(id); setSelectedId(null); },
                             }}
-                            search={{ value: search, onChange: setSearch, placeholder: 'Filter by ID, hazard, failure mode, harm, effect…' }}
-                            filters={statusFilters}
+                            search={{ value: search, onChange: setSearch, placeholder: documents ? 'Find in documents…' : 'Filter by ID, hazard, failure mode, harm, effect…' }}
+                            filters={documents ? [] : statusFilters}
                             filter={statusFilter}
-                            onFilter={setStatusFilter}
-                            view={activeTab !== 'matrix' && activeTab !== 'libraries' ? {
+                            onFilter={documents ? undefined : setStatusFilter}
+                            view={!documents && activeTab !== 'matrix' && activeTab !== 'libraries' ? {
                                 value: layout,
                                 onChange: v => setLayout(v as RiskLayout),
                                 views: ['explorer', 'table'] as const,
                                 labels: { explorer: 'Explorer', table: 'Sheet' },
                             } : undefined}
-                            add={[{
+                            add={documents ? [] : [{
                                 label: `+ Add ${addKindForTab.replace(/([A-Z])/g, ' $1').trim().toLowerCase()}`,
                                 kinds: [addKindForTab],
                             }]}
                             onAdded={id => setSelectedId(id)}
                         />
 
-                        <KpiStrip
+                        {!documents && <KpiStrip
                             label="Risk summary"
                             items={kpis}
                             selected={activeTab}
                             onOpen={id => { setActiveTab(id as RiskTab); setSelectedId(null); }}
-                        />
+                        />}
                     </div>
                 }
             >
@@ -693,7 +700,9 @@ export function RiskOperationsPage() {
                     </div>
                 )}
 
-                {activeTab === 'libraries' ? (() => {
+                {documents ? (
+                    <SystemDocuments discipline="disciplineSafetyRisk" systemId={scope.systemId} term={search.trim().toLowerCase()} />
+                ) : activeTab === 'libraries' ? (() => {
                     const q = search.trim().toLowerCase();
                     const filterLib = (list: MemoElement[]) => !q ? list : list.filter(el =>
                         [el.shortId, el.attributes?.providedId, el.name, el.doc, el.attributes?.clinicalImpact, el.attributes?.severity]
