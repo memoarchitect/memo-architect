@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compilerConfigured, withExample } from '@memoarchitect/tools/testing';
-import { exportBehaviorTreeCommand } from '../behavior-tree.js';
+import { exportBehaviorTreeCommand, importBehaviorTreeCommand } from '../behavior-tree.js';
 
 const MODEL = `package robot_bt {
     private import memo::*;
@@ -85,5 +85,47 @@ describe.runIf(compilerConfigured)('memo-architect export behavior-tree', () => 
         expect(out.join('\n')).toContain('Exported ReturnToDock (2 trees, 7 nodes)');
 
         await expect(exportBehaviorTreeCommand({ dir, tree: 'ReturnToDock', output })).rejects.toThrow('already there');
+    }), 240_000);
+
+    it('imports BehaviorTree.CPP 4.11 XML into a compiling SysML file and round-trips exported XML', () => project(async dir => {
+        const out = said();
+        const xmlFile = join(dir, 'exported.xml');
+        await exportBehaviorTreeCommand({ dir, tree: 'ReturnToDock', output: xmlFile });
+
+        const dryOut = join(dir, 'model/catalog/imported_bt.sysml');
+        await importBehaviorTreeCommand(xmlFile, { dir, output: dryOut, package: 'bt_roundtrip', dryRun: true });
+        expect(existsSync(dryOut)).toBe(false);
+
+        out.length = 0;
+        await importBehaviorTreeCommand(xmlFile, { dir, output: dryOut, package: 'bt_roundtrip' });
+        expect(existsSync(dryOut)).toBe(true);
+        const sysml = readFileSync(dryOut, 'utf8');
+        expect(sysml).toContain('package bt_roundtrip {');
+        expect(sysml).toContain('action returnToDock : BehaviorTree {');
+        expect(sysml).toContain('ref :>> targetTree = callForHelp;');
+        expect(sysml).toContain('attribute :>> delayMs = 2 [s];');
+        expect(out.join('\n')).toContain('It compiles with this project.');
+
+        // Also test importing an XML with blackboard bindings.
+        const bbXml = join(dir, 'patrol.xml');
+        writeFileSync(bbXml, `<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4" main_tree_to_execute="Patrol">
+  <BehaviorTree ID="Patrol">
+    <Sequence name="Patrol loop">
+      <PickGoal name="Pick goal" target="{waypoint}"/>
+      <MoveTo name="Move to goal" target="{waypoint}"/>
+    </Sequence>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Action ID="PickGoal"><output_port name="target" type="std::string"/></Action>
+    <Action ID="MoveTo"><input_port name="target" type="std::string"/></Action>
+  </TreeNodesModel>
+</root>`);
+        const bbOut = join(dir, 'model/catalog/patrol_bt.sysml');
+        await importBehaviorTreeCommand(bbXml, { dir, output: bbOut, package: 'bt_patrol' });
+        const patrolSysml = readFileSync(bbOut, 'utf8');
+        expect(patrolSysml).toContain('attribute waypoint : String;');
+        expect(patrolSysml).toContain('bind patrolLoop.pickGoal.target = waypoint;');
+        expect(patrolSysml).toContain('bind patrolLoop.moveToGoal.target = waypoint;');
     }), 240_000);
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
 import { behaviorTreeFileName, behaviorTreeXml, durationToMs } from '../analysis/behavior-tree-xml.js';
+import { behaviorTreeSysml, parseXml } from '../analysis/behavior-tree-import.js';
 
 const KINDS = [
     { name: 'BehaviorTree', superType: 'MemoAction' },
@@ -139,5 +140,71 @@ describe('behaviorTreeXml export', () => {
         expect(out.xml).toContain('<Precondition if="battery &gt; 20">');
         expect(out.xml).toContain('<ScriptCondition code="mode == 1"/>');
         expect(out.xml).toContain('<Switch3>');
+    });
+});
+
+describe('behaviorTreeSysml import', () => {
+    it('imports BehaviorTree.CPP 4 XML with controls, decorators, subtrees, ports, and blackboard bindings', () => {
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<root BTCPP_format="4" main_tree_to_execute="ReturnToDock">
+  <BehaviorTree ID="ReturnToDock">
+    <Fallback name="Find a way home">
+      <IsDocked name="On the dock?"/>
+      <RetryUntilSuccessful name="Try three times" num_attempts="3">
+        <Sequence name="Drive home">
+          <PlanRoute name="Plan the route" goal="dock" route="{route}"/>
+          <FollowRoute name="Follow the route" route="{route}"/>
+        </Sequence>
+      </RetryUntilSuccessful>
+      <SubTree ID="CallForHelp" name="Ask for help" _autoremap="true"/>
+    </Fallback>
+  </BehaviorTree>
+  <BehaviorTree ID="CallForHelp">
+    <Delay name="Wait two seconds" delay_msec="2000">
+      <PlaySound name="Play a sound"/>
+    </Delay>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <Condition ID="IsDocked"/>
+    <Action ID="PlanRoute">
+      <input_port name="goal" type="std::string"/>
+      <output_port name="route" type="std::string"/>
+    </Action>
+    <Action ID="FollowRoute">
+      <input_port name="route" type="std::string"/>
+    </Action>
+  </TreeNodesModel>
+</root>`;
+
+        const imported = behaviorTreeSysml(xml, { packageName: 'bt_dock' });
+        expect(imported.packageName).toBe('bt_dock');
+        expect(imported.trees).toEqual(['ReturnToDock', 'CallForHelp']);
+        expect(imported.nodes).toBe(9);
+        expect(imported.notes).toEqual([]);
+
+        expect(imported.sysml).toContain('package bt_dock {');
+        expect(imported.sysml).toContain('action returnToDock : BehaviorTree {');
+        expect(imported.sysml).toContain('attribute :>> treeId = "ReturnToDock";');
+        expect(imported.sysml).toContain('attribute route : String;');
+        expect(imported.sysml).toContain('attribute :>> controlKind = BehaviorTreeControlKind::fallback;');
+        expect(imported.sysml).toContain('action onTheDock : BehaviorTreeConditionNode {');
+        expect(imported.sysml).toContain('attribute :>> registrationName = "IsDocked";');
+        expect(imported.sysml).toContain('attribute :>> decoratorKind = BehaviorTreeDecoratorKind::retryUntilSuccessful;');
+        expect(imported.sysml).toContain('attribute :>> numAttempts = 3;');
+        expect(imported.sysml).toContain('in goal : String = "dock";');
+        expect(imported.sysml).toContain('out route : String;');
+        expect(imported.sysml).toContain('attribute :>> subTreeId = "CallForHelp";');
+        expect(imported.sysml).toContain('attribute :>> autoRemap = true;');
+        expect(imported.sysml).toContain('ref :>> targetTree = callForHelp;');
+        expect(imported.sysml).toContain('attribute :>> delayMs = 2 [s];');
+        expect(imported.sysml).toContain('bind findAWayHome.tryThreeTimes.driveHome.planTheRoute.route = route;');
+        expect(imported.sysml).toContain('bind findAWayHome.tryThreeTimes.driveHome.followTheRoute.route = route;');
+    });
+
+    it('rejects malformed XML and non-root documents', () => {
+        expect(() => parseXml('<root><Sequence></root>')).toThrow('unexpected closing tag');
+        expect(() => parseXml('<root><Sequence>')).toThrow('unclosed tag');
+        expect(() => behaviorTreeSysml('<other/>')).toThrow('Expected <root>');
+        expect(() => behaviorTreeSysml('<root BTCPP_format="4"/>')).toThrow('no <BehaviorTree>');
     });
 });

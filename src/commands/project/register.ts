@@ -34,7 +34,7 @@ import { importEaCommand, importCameoCommand } from './import-ea.js';
 import { importSysandCommand } from './import-sysand.js';
 import { importOwlCommand } from './import-owl.js';
 import { exportSpectraCommand, importSpectraCommand, type SpectraExportOptions, type SpectraImportOptions } from './spectra.js';
-import { exportBehaviorTreeCommand, type BehaviorTreeExportOptions } from './behavior-tree.js';
+import { exportBehaviorTreeCommand, importBehaviorTreeCommand, type BehaviorTreeExportOptions, type BehaviorTreeImportOptions } from './behavior-tree.js';
 import { lockCommand } from './lock.js';
 import { upgradeCommand } from './upgrade.js';
 import { installCommand } from './install.js';
@@ -395,6 +395,17 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
             .option('--dry-run', 'Print the SysML and the report without writing')
             .option('-C, --dir <dir>', 'Model directory', '.'),
     ).action(async (path: string, options: SpectraImportOptions) => { await orExplain(importSpectraCommand(path, options)); });
+
+    withToolchainOptions(
+        importCmd
+            .command('behavior-tree')
+            .description('Import a BehaviorTree.CPP 4.11 XML file as a new SysML file')
+            .argument('<file>', 'BehaviorTree.CPP XML file')
+            .option('-o, --output <file>', 'Output .sysml file; a file that is there is never overwritten')
+            .option('--package <name>', 'SysML package name')
+            .option('--dry-run', 'Print the SysML and notes without writing')
+            .option('-C, --dir <dir>', 'Model directory', '.'),
+    ).action(async (file: string, options: BehaviorTreeImportOptions) => { await orExplain(importBehaviorTreeCommand(file, options)); });
 
     importCmd
         .command('source')

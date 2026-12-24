@@ -13,6 +13,7 @@ export * from '../analysis/vulnerability-triage.js';
 export * from '../analysis/vex.js';
 export * from '../analysis/behavior-tree.js';
 export * from '../analysis/behavior-tree-xml.js';
+export * from '../analysis/behavior-tree-import.js';
 export * from '../analysis/spectra.js';
 export { exchangesDocument } from '../analysis/spectra-document.js';
 export { spectraFileName, spectraJson, spectraZip, SPECTRA_BASIS } from '../analysis/spectra-files.js';
