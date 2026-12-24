@@ -421,7 +421,7 @@ function resolveDirectives(
         } catch (e) {
             return `<span class="directive-error">⚠ memo-query — ${escapeHtml(e instanceof Error ? e.message : String(e))}</span>`;
         }
-        if (rows.length === 0) return `<div class="query-preview empty"><em>${escapeHtml(emptyMsg)}</em></div>`;
+        if (rows.length === 0 && (get('empty:') || displayStr !== 'count')) return `<div class="query-preview empty"><em>${escapeHtml(emptyMsg)}</em></div>`;
         if (displayStr === 'count') {
             return `<div class="query-preview count"><strong>${rows.length}</strong><span>${escapeHtml(labelStr)}</span></div>`;
         }

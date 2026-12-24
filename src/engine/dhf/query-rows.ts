@@ -609,6 +609,16 @@ function isRelationshipRow(row: QueryRow): row is MemoRelationship {
     return 'sourceId' in row;
 }
 
+const ENUM_VALUES = /^\w+Kind::(\w+|'[^']+')(\s*,\s*\w+Kind::(\w+|'[^']+'))*$/;
+
+/** A value as a document prints it: `ThreatCategoryKind::informationDisclosure` reads "information disclosure". */
+export function enumInWords(raw: string): string {
+    if (!ENUM_VALUES.test(raw)) return raw;
+    return raw
+        .replace(/\w+Kind::(?:'([^']+)'|(\w+))/g, (_, quoted?: string, plain?: string) => quoted ?? plain ?? '')
+        .replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`);
+}
+
 /** Read `field` off a row, whichever kind of row it is. */
 export function rowField(row: QueryRow, field: string, ctx: RowContext): unknown {
     return isRelationshipRow(row) ? getRelField(row, field, ctx) : getField(row, field);

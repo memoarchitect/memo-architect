@@ -120,6 +120,11 @@ describe('renderDhfDocumentHtml', () => {
         expect(html).toContain('Total hazards');
     });
 
+    it('shows 0 for a count of nothing', () => {
+        const html = renderDhfDocumentHtml('```memo-query\nkind: Nothing\ndisplay: count\nlabel: Total\n```', model, settings(), doc());
+        expect(html).toContain('<strong>0</strong>');
+    });
+
     it('renders a select: relationships block from the link list', () => {
         const md = '```memo-query\nselect: relationships\nkind: conformsTo\n```';
         const html = renderDhfDocumentHtml(md, relModel, settings(), doc());

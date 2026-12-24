@@ -36,6 +36,8 @@ The changes in this section are in the repository and are not yet published to n
 
 - Lines in a diagram go around the boxes in their way, and names stay clear of lines and of each other.
 - Opening a diagram no longer rewrites its saved layout.
+- A count in an exported document keeps its `label:`, and a count of nothing reads 0.
+- Documents write the values of an enumeration in plain words, in the preview and in the export: `information disclosure`, not `ThreatCategoryKind::informationDisclosure`.
 
 ## 0.30.4
 
