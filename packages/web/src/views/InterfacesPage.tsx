@@ -33,6 +33,7 @@ import { InterfacesPanel } from '../components/InterfacesPanel';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { DocumentExportButton } from '../components/DocumentExportButton';
 import { PartChooser, PortTypeSelect } from '../components/PartPicker';
+import { PortCountsSection } from '../components/PortCountsSection';
 import { ActionButton, ControlIcon } from '../components/TraceControls';
 import { COLOR, FONT } from '../styles/tokens';
 import type { InterfacePart, InterfaceParts, MemoModelDTO } from '@engine/browser';
@@ -365,6 +366,10 @@ export function InterfacesPage() {
                             <style>{css}</style>
                             <MemoMarkdownView className="memo-doc" html={html} model={model} />
                         </div>
+                    )}
+
+                    {!openDoc && ready && (!verdict || verdict.ok) && model && (
+                        <PortCountsSection key={`${a} ${b}`} model={model} part={a} other={b || undefined} onOpen={id => setActiveView({ type: 'explore', nodeId: id })} />
                     )}
 
                     {!openDoc && ready && (!verdict || verdict.ok) && model && (

@@ -16,6 +16,7 @@ export * from './analysis/impact.js';
 export * from './analysis/dsm.js';
 export * from './analysis/interfaces-between.js';
 export * from './analysis/interface-parts.js';
+export * from './analysis/port-counts.js';
 export * from './analysis/interfaces-document.js';
 export * from './analysis/port-reading.js';
 export * from './analysis/suspect-links.js';
