@@ -29,7 +29,7 @@ describe('parametric diagram', () => {
 
     it('draws the constraint and its values inside the part, with a line for each binding', async () => {
         const { nodes, edges } = await computeInterconnectionLayout(model, {
-            diagramType: 'par', relationshipTypes: ['Composes', 'bind'], viewpointFilter: e => e.id.startsWith('p::guard'),
+            diagramType: 'par', relationshipTypes: ['Composes', 'bind'], viewpointFilter: (e: MemoElement) => e.id.startsWith('p::guard'),
         } as never);
         expect(nodes.filter(node => node.parentId === 'p::guard').map(node => node.id).sort())
             .toEqual(['p::guard::allowedTime', 'p::guard::budget', 'p::guard::sensingTime']);

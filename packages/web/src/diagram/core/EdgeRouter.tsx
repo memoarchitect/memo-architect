@@ -1,6 +1,6 @@
 // How the lines of a placed graph run, and the line itself. Each line leaves its port or wall square on and turns at
-// right angles (`views/orthogonal-router.ts`), and one that would run through a box it does not join goes round it. The
-// tidy route plans every line against the others; it is slower, so it is asked for.
+// right angles (`views/orthogonal-router.ts`), and one that would run through a box goes round it. The tidy
+// route plans every line against the others; it is slower, so it is asked for.
 
 import { BaseEdge, type EdgeProps } from '@xyflow/react';
 import { COLOR, EDGE } from '../../styles/tokens';
@@ -93,12 +93,13 @@ export function routeEdges(graph: CoreGraph, layout: CoreLayout, { tidy = false 
 /** How many lines are taken round boxes in one drawing; past it the rest run straight, so a crowded drawing still opens at once. */
 const DETOURS = 40;
 
-/** Each line straight to where it goes, and round the boxes where one it does not join is in the way. */
+/** Each line straight to where it goes, and round the boxes where one is in the way: also a box it joins, when it leaves that box to the far side. */
 function clearRoutes(requests: OrthogonalRouteRequest[], obstacles: RouteObstacle[]): Map<string, RoutePoint[]> {
     const routes = routeDirectOrthogonalEdges(requests);
     const blocked = (request: OrthogonalRouteRequest, points: readonly RoutePoint[]) => {
-        const joined = new Set([request.sourceNodeId, request.targetNodeId, ...request.sourceAncestorIds ?? [], ...request.targetAncestorIds ?? []]);
-        return obstacles.some(box => !joined.has(box.id) && points.slice(1).some((point, at) => segmentIntersectsRect(points[at], point, box, -1)));
+        // What holds an end holds the line too.
+        const around = new Set([...request.sourceAncestorIds ?? [], ...request.targetAncestorIds ?? []]);
+        return obstacles.some(box => !around.has(box.id) && points.slice(1).some((point, at) => segmentIntersectsRect(points[at], point, box, -1)));
     };
     const detours = requests.filter(request => blocked(request, routes.get(request.id)!)).slice(0, DETOURS);
     if (detours.length === 0) return routes;

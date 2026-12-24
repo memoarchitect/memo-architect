@@ -142,6 +142,21 @@ describe('routeEdges', () => {
         expect(through(route(graph, places, true).get('a-b')!)).toBe(false);
     });
 
+    it('goes round the two boxes it joins when it runs back to an earlier one', () => {
+        const later = node('later', { ports: [{ id: 'out', label: 'feedback', direction: 'out' }] });
+        const earlier = node('earlier', { ports: [{ id: 'in', label: 'feedback', direction: 'in' }] });
+        const boxes: [string, CoreBox][] = [['earlier', box(0, 0, 200, 100)], ['later', box(400, 0, 200, 100)]];
+        const points = route({ nodes: [earlier, later], edges: [edge('later', 'earlier', { sourcePort: 'out', targetPort: 'in' })] }, boxes).get('later-earlier')!;
+        expect(squareOn(points)).toBe(true);
+        for (const [, { x, y, width, height }] of boxes) {
+            for (let at = 1; at < points.length; at++) {
+                const [a, b] = [points[at - 1], points[at]];
+                const inside = Math.max(a.x, b.x) > x + 1 && Math.min(a.x, b.x) < x + width - 1 && Math.max(a.y, b.y) > y + 1 && Math.min(a.y, b.y) < y + height - 1;
+                expect(inside).toBe(false);
+            }
+        }
+    });
+
     it('draws a line from a node to itself round its corner, and none to a node that is not placed', () => {
         const routes = route({ nodes: [node('a'), node('b')], edges: [edge('a', 'a'), edge('a', 'b')] }, [['a', box(0, 0)]]);
         expect([...routes.keys()]).toEqual(['a-a']);
