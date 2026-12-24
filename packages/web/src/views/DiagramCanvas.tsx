@@ -71,8 +71,8 @@ import { DiagramLabelStyleContext, labelStylesOf } from './label-style';
 import { lineOf, withSavedLine, type DrawnLine, type SavedLine } from './line-style';
 import { requestRelationshipUpdate, saveViewDisplay, sendElementCreate, sendDiagramLayoutUpdate as sendDiagramLayoutUpdateToServer, sendElementUpdate } from '../store/ws-client';
 import { useDiagramEmbed } from '../diagram/diagram-embed-context';
-import { isNestedSystemView } from '../diagram/nested-view';
-import { NestedSystemView } from './NestedSystemView';
+import { isDrawnFromSubject } from '../diagram/drawn-views';
+import { SubjectView } from './SubjectView';
 import { REL_COLORS, DIAGRAM_TYPE_META } from '../constants';
 import { sysmlIdentifier } from '../authoring';
 import { SelectionToolbar } from './SelectionToolbar';
@@ -5962,7 +5962,7 @@ export function DiagramCanvas() {
     const model = useModelStore(s => s.model);
     const selectedDiagramId = useModelStore(s => s.selectedDiagramId);
     const diagram = embed?.previewDiagram ?? getDiagram(model, embed ? embed.diagramId : selectedDiagramId);
-    if (diagram && isNestedSystemView(diagram)) return <NestedSystemView diagram={diagram} />;
+    if (diagram && isDrawnFromSubject(diagram)) return <SubjectView diagram={diagram} />;
     return (
         <ReactFlowProvider>
             <DiagramCanvasInner />

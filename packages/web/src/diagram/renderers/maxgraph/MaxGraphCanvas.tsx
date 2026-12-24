@@ -26,8 +26,8 @@ import { FONT } from '../../../styles/tokens';
 import { GridView } from '../../../views/GridView';
 import { BrowserView } from '../../../views/BrowserView';
 import { ScreenLayoutView } from '../../../views/ScreenLayoutView';
-import { NestedSystemView } from '../../../views/NestedSystemView';
-import { isNestedSystemView } from '../../nested-view';
+import { SubjectView } from '../../../views/SubjectView';
+import { isDrawnFromSubject } from '../../drawn-views';
 import { selectedLayoutProviderId } from '../../layout-selection';
 import { allocationTargets, commonDisplayLevels, type ActionFlowDisplayLevel, type ActionFlowKind, type ActionFlowLaneGrouping } from '../../../views/templates/actionflow-view';
 import {
@@ -195,7 +195,7 @@ export function MaxGraphCanvas() {
 
     const selectedDiagram = getDiagram(model, selectedDiagramId);
     const viewKind = resolveViewKind(selectedDiagram);
-    const nested = isNestedSystemView(selectedDiagram);
+    const fromSubject = isDrawnFromSubject(selectedDiagram);
     const nonCanvas = nonCanvasKind(viewKind);
     const currentLayout = selectedDiagramId ? diagramLayouts[selectedDiagramId] : undefined;
     const layoutProviderId = selectedLayoutProviderId(currentLayout);
@@ -208,7 +208,7 @@ export function MaxGraphCanvas() {
 
     // ── Scene computation (same template pipeline as the ReactFlow canvas) ────
     useEffect(() => {
-        if (!model || nonCanvas || nested) { setScene(null); return; }
+        if (!model || nonCanvas || fromSubject) { setScene(null); return; }
         const graph = graphRef.current;
         const modelRefresh = previousSceneModelRef.current !== model
             && previousSceneDiagramRef.current === selectedDiagramId;
@@ -253,7 +253,7 @@ export function MaxGraphCanvas() {
         });
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [model, selectedDiagram, selectedDiagramId, selectedViewpointId, hiddenLayers, layoutProviderId, nonCanvas, nested, swimlanes, laneGrouping, displayLevel, expandedActionIds, focusedActionId, useCaseSubject, visibleFlowKinds, direction]);
+    }, [model, selectedDiagram, selectedDiagramId, selectedViewpointId, hiddenLayers, layoutProviderId, nonCanvas, fromSubject, swimlanes, laneGrouping, displayLevel, expandedActionIds, focusedActionId, useCaseSubject, visibleFlowKinds, direction]);
 
     // ── Persist node drags to the sidecar layout ──────────────────────────────
     const persistMovedCells = useCallback((cells: Cell[]) => {
@@ -526,7 +526,7 @@ export function MaxGraphCanvas() {
     }, [scene, selectedDiagram?.name]);
 
     // ── Non-canvas kinds reuse their dedicated surfaces ───────────────────────
-    if (selectedDiagram && nested) return <NestedSystemView diagram={selectedDiagram} />;
+    if (selectedDiagram && fromSubject) return <SubjectView diagram={selectedDiagram} />;
     if (selectedDiagram && model && nonCanvas === 'grid') {
         return <GridView diagram={selectedDiagram} model={model} viewpointFilter={buildViewpointFilter({ model, diagram: selectedDiagram, selectedViewpointId, hiddenLayers })} />;
     }

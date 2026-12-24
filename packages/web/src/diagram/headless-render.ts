@@ -6,15 +6,15 @@
 // back to the caller instead of downloaded.
 //
 // A view is authored: its layout is stored in the view. One with no stored layout is reported, never
-// laid out here, so a document never carries a picture nobody drew. A nested system view
-// has no layout to store: its drawing comes from the model. Nothing here routes edges; the
+// laid out here, so a document never carries a picture nobody drew. A view drawn from
+// the element it names has no layout to store: its drawing comes from the model. Nothing here routes edges; the
 // canvas draws the routes it is given.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { DiagramLayout } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { captureSvgDataUrl, rasterize } from './export-diagram';
-import { isNestedSystemView } from './nested-view';
+import { isDrawnFromSubject } from './drawn-views';
 import { resolveDiagramRef } from '@engine/browser';
 
 export type HeadlessDiagram =
@@ -51,7 +51,7 @@ export async function renderDiagramForDriver(ref: string, layouts: Record<string
     const diagram = resolveDiagramRef(useModelStore.getState().model, ref);
     if (!diagram) return { ok: false, reason: `no view answers to "${ref}"` };
     const layout = useModelStore.getState().diagramLayouts[diagram.id];
-    if (!isNestedSystemView(diagram) && (!layout || Object.keys(layout.nodes ?? {}).length === 0)) {
+    if (!isDrawnFromSubject(diagram) && (!layout || Object.keys(layout.nodes ?? {}).length === 0)) {
         return { ok: false, reason: `${diagram.name} has no stored layout; lay it out in Architect and save it` };
     }
     store.selectDiagram(diagram.id);

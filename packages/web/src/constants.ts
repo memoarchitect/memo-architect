@@ -116,6 +116,7 @@ export const DIAGRAM_TYPE_META: Record<string, DiagramTypeMeta> = {
     bdd:  { code: 'BDD',  label: 'BDD',  fullName: 'Block Definition Diagram', color: VIEW_KIND_META.general.color, viewKind: 'general' },
     ibd:  { code: 'IBD',  label: 'IBD',  fullName: 'Internal Block Diagram',   color: VIEW_KIND_META.interconnection.color, viewKind: 'interconnection' },
     nested: { code: 'NSV', label: 'NSV', fullName: 'Nested System View', color: VIEW_KIND_META.interconnection.color, viewKind: 'interconnection' },
+    btree: { code: 'BT', label: 'BT', fullName: 'Behavior Tree View', color: VIEW_KIND_META.general.color, viewKind: 'general' },
     containment: { code: 'CNT', label: 'CNT', fullName: 'Containment Diagram', color: VIEW_KIND_META.interconnection.color, viewKind: 'interconnection' },
     req:  { code: 'REQ',  label: 'REQ',  fullName: 'Requirements Diagram',     color: VIEW_KIND_META.general.color, viewKind: 'general' },
     ucd:  { code: 'UCD',  label: 'UCD',  fullName: 'Use Case Diagram',         color: VIEW_KIND_META.general.color, viewKind: 'general' },
