@@ -71,7 +71,7 @@ describe('diagram embeds', () => {
 
 describe('{{diagram:…}} on the command line', () => {
     const compile = (content: string) => compileMarkdownContent({
-        content, ctx: { modelView: () => model } as unknown as QueryContext, config: {} as never,
+        content, ctx: { modelView: () => model, allElements: () => [] } as unknown as QueryContext, config: {} as never,
     });
 
     it('notes the picture by its ref alone, and writes the description as the block does', async () => {
@@ -103,7 +103,7 @@ describe('{{diagram:…}} on the command line', () => {
 
     it('keeps the note when there is no model view to check against', async () => {
         const { markdown, warnings } = await compileMarkdownContent({
-            content: '{{diagram:VIEW-MISSING}}', ctx: {} as QueryContext, config: {} as never,
+            content: '{{diagram:VIEW-MISSING}}', ctx: { allElements: () => [] } as unknown as QueryContext, config: {} as never,
         });
         expect(diagramNoteRefs(markdown)).toEqual(['VIEW-MISSING']);
         expect(warnings).toEqual([]);
