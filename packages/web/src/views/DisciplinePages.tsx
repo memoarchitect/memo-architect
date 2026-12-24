@@ -31,6 +31,7 @@ import { useGuideEvaluation } from '../lib/use-guide';
 import { AttackTechniquesView, TriageView, VulnerabilitiesView, WeaknessesView } from './VulnerabilityViews';
 import { useNavigation } from '../navigation/use-navigation';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
+import { SpectraAssertionsView } from './SpectraAssertionsView';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { securityItemsOfSystem } from '@engine/browser';
 import { byShortId } from '../lib/system-scope';
@@ -458,6 +459,7 @@ export function CybersecurityPage({ view }: { view?: string }) {
             reading={view}
             onReading={id => show({ type: 'cybersecurity', ...(id ? { view: id } : {}) })}
             extraViews={[
+                { id: 'spectra', label: 'SPECTRA', render: context => <SpectraAssertionsView {...context} /> },
                 { id: 'stride', label: 'STRIDE', render: context => <ThreatCategoriesView {...context} /> },
                 { id: 'attack-surface', label: 'Attack surface', render: context => <AttackSurfaceView {...context} /> },
                 { id: 'storage', label: 'Storage and boundaries', render: context => <StorageView {...context} /> },
