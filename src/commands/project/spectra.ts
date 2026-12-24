@@ -66,6 +66,7 @@ export async function exportSpectraCommand(options: SpectraExportOptions = {}): 
     const { dto, kinds } = await load(options);
     const made = spectraTables(dto, subjectOf(dto, options.of));
     if (!made.tables.length) throw new Error(made.gaps[0].text);
+    if (!made.tables.some(({ rows }) => rows.length)) throw new Error(`The model says nothing about what is inside ${made.system}, so there is nothing to export. Assign its parts to it, or name them in a security assessment scope.`);
     const file = target(options.output ?? spectraFileName(made, format));
     const written = format === 'sysml' ? spectraSysml(made, kinds, { comments: [`A draft made by MEMO Architect, based on ${SPECTRA_BASIS}. It does not claim conformance.`] }) : undefined;
     write(file, written?.sysml ?? (format === 'json' ? spectraJson(made, new Date().toISOString()) : spectraZip(made)));
@@ -92,6 +93,7 @@ export async function importSpectraCommand(path: string, options: SpectraImportO
     const files = filesAt(path);
     const { projectRoot, config, dto, kinds } = await load(options);
     const source = readSpectra(files, kinds);
+    if (!source.tables.some(({ rows }) => rows.length)) throw new Error(`The tables of ${path} have no rows, so there is nothing to import.`);
     const packageName = options.package ?? `spectra_${basename(path, extname(path)).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toLowerCase() || 'import'}`;
     const written = spectraSysml(source, kinds, { packageName, model: dto, comments: [`Imported from ${basename(path)}, based on ${SPECTRA_BASIS}. Check it before you use it.`] });
     if (options.dryRun) { console.log(written.sysml); report(written, source.unknown); return; }

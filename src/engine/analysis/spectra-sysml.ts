@@ -122,8 +122,9 @@ export function spectraSysml(
     const reference = (name: string, paths: readonly string[]) => paths.length ? `ref :>> ${name} = ${several(paths)};` : '';
 
     // ── What the model already has ───────────────────────────────────────────
-    const byName = new Map<string, MemoElement[]>();
-    for (const element of Object.values(model?.elements ?? {})) if (!element.isDefinition) {
+    const byName = new Map<string, MemoElement[]>(), definitions = new Map<string, MemoElement>();
+    for (const element of Object.values(model?.elements ?? {})) if (element.isDefinition) definitions.set(element.name.toLowerCase(), element);
+    else {
         for (const name of new Set([element.name, element.shortName].filter(Boolean).map(name => name!.toLowerCase()))) byName.set(name, [...(byName.get(name) ?? []), element]);
     }
     const modelKinds = indexKinds(model?.registries?.kinds ?? [...kinds]);
@@ -131,7 +132,10 @@ export function spectraSysml(
     const already = (table: string, name: string, base: string): string | undefined => {
         const found = (byName.get(name.toLowerCase()) ?? []).filter(element => kindConformsTo(element.kind, base, modelKinds));
         if (found.length > 1) leave(table, `twice ${name}`, () => `"${name}" fits ${found.length} elements of the model, so it is declared new`);
+        if (!found.length && definitions.has(name.toLowerCase()) && kindConformsTo(definitions.get(name.toLowerCase())!.kind, base, modelKinds)) leave(table, `definition ${name}`, () => `"${name}" is only a definition in the model, so a new element is declared beside it`);
         if (found.length !== 1) return undefined;
+        // Its kind is the model's own.
+        asked.add(`${table}.MEMO kind`);
         existing.push({ table, name, id: found[0].id });
         return found[0].id.split('::').map(textualName).join('::');
     };

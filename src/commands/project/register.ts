@@ -82,6 +82,14 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
     const withToolchainOptions = (command: Command): Command =>
         applyToolchainCliOptions(command, defaultRegistry);
 
+    /** A command that throws says why in one line, without a stack trace. */
+    const orExplain = async (command: Promise<void>): Promise<void> => {
+        try { await command; } catch (error) {
+            console.error(error instanceof Error ? error.message : String(error));
+            process.exit(1);
+        }
+    };
+
     // ─── memo-architect interfaces ─────────────────────────────────────────────
 
     withToolchainOptions(
@@ -236,7 +244,7 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
             .option('-f, --format <format>', 'csv (one ZIP of tables), json or sysml', 'csv')
             .option('-o, --output <file>', 'Output file; a file that is there is never overwritten')
             .option('-C, --dir <dir>', 'Model directory', '.'),
-    ).action(async (options: SpectraExportOptions) => { await exportSpectraCommand(options); });
+    ).action(async (options: SpectraExportOptions) => { await orExplain(exportSpectraCommand(options)); });
 
     exportCmd
         .command('dhf')
@@ -373,10 +381,10 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
             .description('Import SPECTRA 1.0 beta 1 tables (a folder or ZIP of CSV files, or a JSON file MEMO wrote) as a new SysML file')
             .argument('<path>', 'Folder, ZIP or JSON file')
             .option('-o, --output <file>', 'Output .sysml file; a file that is there is never overwritten')
-            .option('-p, --package <name>', 'Package name in the generated file')
+            .option('--package <name>', 'SysML package name')
             .option('--dry-run', 'Print the SysML and the report without writing')
             .option('-C, --dir <dir>', 'Model directory', '.'),
-    ).action(async (path: string, options: SpectraImportOptions) => { await importSpectraCommand(path, options); });
+    ).action(async (path: string, options: SpectraImportOptions) => { await orExplain(importSpectraCommand(path, options)); });
 
     importCmd
         .command('source')
