@@ -318,6 +318,13 @@ describe('definitionLevelElements', () => {
         expect(definitionLevelElements(els, index(els)).map(e => e.id)).toEqual(['Board']);
     });
 
+    it('finds a labelled definition by the name its source declares', () => {
+        const board = { ...def('m::Board', 'Processor board'), shortName: 'Board' };
+        const labelledBoard = { ...def('m::Panel', 'Board'), shortName: 'Panel' };
+        const els = [use('daq', 'm::Board'), labelledBoard, board];
+        expect(definitionLevelElements(els.slice(0, 1), index(els)).map(e => e.id)).toEqual(['m::Board']);
+    });
+
     it('drops a usage that defines no block', () => {
         // `action x : ComponentFunction` is classified by an ontology kind, not
         // defined by a block — there is nothing to draw.

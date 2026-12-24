@@ -71,6 +71,20 @@ describe('resolveTransitions', () => {
         expect(resolved).toHaveLength(1);
         expect(resolved[0]).toMatchObject({ sourceId: 'modeOFF', targetId: 'modeIdle', label: 'start' });
     });
+
+    it('resolves ends written as declared names from the owner outwards, whatever the states are labelled', () => {
+        const states = [
+            el('m::Cart::standby', { name: 'Standing by' }), el('m::Cart::driving', { name: 'Driving' }),
+            el('m::Cart::driving::turning', { name: 'Turning' }), el('m::Other::standby', { name: 'Standing by' }),
+        ];
+        const ends = (owner: string, sourceState: string, targetState: string) => {
+            const [found] = resolveTransitions([el('t', { kind: 'Transition', owner, attributes: { sourceState, targetState } })], states);
+            return found && [found.sourceId, found.targetId];
+        };
+        expect(ends('m::Cart', 'standby', 'driving.turning')).toEqual(['m::Cart::standby', 'm::Cart::driving::turning']);
+        expect(ends('m::Cart::driving', 'turning', 'standby')).toEqual(['m::Cart::driving::turning', 'm::Cart::standby']);
+        expect(ends('m::Cart', 'standby', 'missing')).toBeUndefined();
+    });
 });
 
 describe('transitionLabel', () => {

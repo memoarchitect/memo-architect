@@ -54,7 +54,11 @@ export function definitionIndex(
     for (const el of Object.values(allElements)) {
         if (!el.isDefinition) continue;
         definitions.set(el.id, el);
-        if (!definitions.has(el.name)) definitions.set(el.name, el);
+        if (el.shortName && !definitions.has(el.shortName)) definitions.set(el.shortName, el);
+    }
+    // A usage names its definition as declared, so a label answers only where no declared name does.
+    for (const el of Object.values(allElements)) {
+        if (el.isDefinition && !definitions.has(el.name)) definitions.set(el.name, el);
     }
     return definitions;
 }

@@ -20,14 +20,9 @@ export interface BddOptions extends AdapterOptions {
 /** What a block says without a list of values: its name and its kind. */
 const SAID = new Set(['label', 'usageType', 'actionType', 'behaviorKind']);
 
-/** The model with every element under the name its source declares: a usage names its definition by that, not by the label. */
-const byDeclaredName = (model: MemoModelDTO): MemoModelDTO => ({
-    ...model, elements: Object.fromEntries(Object.entries(model.elements).map(([id, element]) => [id, element.shortName ? { ...element, name: element.shortName } : element])),
-});
-
 export function bddGraph(model: MemoModelDTO, { view, usages, hierarchy, plain = false, ...options }: BddOptions = {}): CoreGraph {
     const read = readModel(model, options);
-    const tree = buildGeneralViewTree(byDeclaredName(model), options.include && (element => options.include!(model.elements[element.id])), hierarchy, view, usages);
+    const tree = buildGeneralViewTree(model, options.include, hierarchy, view, usages);
     const elements = [...tree.elements.keys()].map(id => model.elements[id]);
     const values = (element: MemoElement) => pickCompartmentEntries({ ...element, attributes: Object.fromEntries(Object.entries(element.attributes).filter(([name]) => !SAID.has(name))) });
     const sections = (element: MemoElement): CoreSection[] => plain ? [] : [

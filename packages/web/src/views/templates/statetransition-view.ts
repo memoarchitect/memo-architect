@@ -5,9 +5,9 @@
 // edges with trigger [guard] / effect labels, and non-state behavior
 // elements (properties, timing constraints) as side notes.
 //
-// Native transition usages carry `sourceState` / `targetState` as resolved
-// state IDs. Older part-based models carry display names; resolveTransitions
-// accepts both while fixtures migrate. They render as edges, not nodes.
+// A transition's `sourceState` / `targetState` are names seen from its owner,
+// or IDs or display names in part-based models; `resolveTransitions` reads all
+// three. Transitions render as edges, not nodes.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
@@ -84,9 +84,11 @@ export function transitionLabel(el: MemoElement): string {
 }
 
 /**
- * Resolve transition elements onto the visible states. Native transitions use
- * IDs; the display-name fallback keeps legacy part-based models renderable.
- * Transitions whose endpoints are not in the view are dropped.
+ * Resolve transition elements onto the visible states. A native transition
+ * writes its ends as names seen from its owner (`standby`, `driving.turning`),
+ * so each is looked up from the owner outwards; an ID or a display name, which
+ * part-based models carry, is accepted too. Transitions whose endpoints are not
+ * in the view are dropped.
  */
 export function resolveTransitions(
     transitions: MemoElement[],
@@ -97,10 +99,19 @@ export function resolveTransitions(
         byName.set(s.name, s.id);
         byName.set(s.id, s.id);
     }
+    const ids = new Set(states.map(state => state.id));
+    const endOf = (written: string | undefined, owner = ''): string | undefined => {
+        if (!written) return undefined;
+        const path = written.replaceAll('.', '::');
+        for (let scope = owner; scope; scope = scope.slice(0, Math.max(0, scope.lastIndexOf('::')))) {
+            if (ids.has(`${scope}::${path}`)) return `${scope}::${path}`;
+        }
+        return byName.get(written);
+    };
     const resolved: ResolvedTransition[] = [];
     for (const t of transitions) {
-        const sourceId = byName.get(t.attributes['sourceState'] ?? '');
-        const targetId = byName.get(t.attributes['targetState'] ?? '');
+        const sourceId = endOf(t.attributes['sourceState'], t.owner);
+        const targetId = endOf(t.attributes['targetState'], t.owner);
         if (!sourceId || !targetId) continue;
         resolved.push({ element: t, sourceId, targetId, label: transitionLabel(t) });
     }
