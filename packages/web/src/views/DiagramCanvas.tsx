@@ -48,7 +48,7 @@ import { LaneLink, linkedLanes } from './LaneLink';
 import { NodeNeighbourCard } from './NodeNeighbourCard';
 import { walkEmphasis } from '../lib/flow-walkthrough';
 import {
-    ReactFlow, ReactFlowProvider, Background, Controls, ControlButton, MiniMap,
+    ReactFlow, ReactFlowProvider, Background, Controls, ControlButton, MiniMap, Panel,
     useNodesState, useEdgesState, useReactFlow, useUpdateNodeInternals, addEdge,
     applyNodeChanges, NodeResizer,
     getNodesBounds,
@@ -5643,20 +5643,21 @@ function DiagramCanvasInner() {
                                 >
                                     All
                                 </button>
-                                {interconnectionPath.map((item, idx) => {
+                                {interconnectionPath.map((itemId, idx) => {
                                     const isLast = idx === interconnectionPath.length - 1;
+                                    const label = model?.elements[itemId]?.name ?? itemId;
                                     return (
-                                        <span key={item.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                        <span key={itemId} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                                             <span style={{ color: '#94A3B8' }}>›</span>
                                             {isLast ? (
-                                                <span style={{ fontWeight: 700, color: '#0F172A', padding: '1px 4px' }}>{item.name}</span>
+                                                <span style={{ fontWeight: 700, color: '#0F172A', padding: '1px 4px' }}>{label}</span>
                                             ) : (
                                                 <button
                                                     type="button"
-                                                    onClick={() => focusInterconnection(item.id)}
+                                                    onClick={() => focusInterconnection(itemId)}
                                                     style={{ border: 'none', background: 'transparent', color: '#2563EB', cursor: 'pointer', fontWeight: 500, padding: '1px 4px', borderRadius: 4 }}
                                                 >
-                                                    {item.name}
+                                                    {label}
                                                 </button>
                                             )}
                                         </span>

@@ -19,9 +19,12 @@ import { DecompositionTree, type DecompositionNode } from '../components/ui/Deco
 import { GLYPHS } from '../components/ui/Cards';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { NewElementForm } from './NewElementForm';
+import { ExplorerFolderRow, FolderIcon } from '../components/ExplorerFolderRow';
+import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
+import { elementColor } from '../lib/element-colors';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { buildPackageForest, type ForestNode } from '../lib/explorer-package-forest';
-import { scopePath, scopeTree } from '../lib/pathways';
 import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
 
@@ -105,27 +108,6 @@ function firstLine(text?: string): string {
     return line.length > 140 ? `${line.slice(0, 137)}…` : line;
 }
 
-function collectScopeRoots(model: NonNullable<ReturnType<typeof useModelStore.getState>['model']>, rootId: string): Set<string> {
-    const ids = new Set<string>([rootId]);
-    const path = scopePath(scopeTree(model), rootId);
-    const node = path.at(-1);
-    const walk = (n: typeof node) => {
-        if (!n) return;
-        ids.add(n.root);
-        for (const child of n.children) walk(child);
-    };
-    walk(node);
-    return ids;
-}
-
-/** Extract the `systems/<group>/<name>` (or `systems/<name>`) prefix from a file path, if any. */
-function systemFolderOf(file?: string): string | null {
-    if (!file) return null;
-    const norm = file.replace(/\\/g, '/').toLowerCase();
-    const m = norm.match(/(?:^|\/)(systems\/[^/]+(?:\/[^/]+)?)\//);
-    return m ? m[1] : null;
-}
-
 interface ReqForestNode extends ForestNode {
     element?: MemoElement;
     children: ReqForestNode[];
@@ -136,7 +118,7 @@ function countForestItems(node: ReqForestNode): number {
     return node.children.reduce((sum, child) => sum + countForestItems(child), 0);
 }
 
-function buildReqPackageForest(items: readonly MemoElement[]): ReqForestNode[] {
+function buildReqPackageForest(items: readonly MemoElement[], activeSystemId: string, home: Record<string, string>): ReqForestNode[] {
     const leaves: ReqForestNode[] = items.map(el => ({
         id: el.id,
         name: el.name,
@@ -144,7 +126,7 @@ function buildReqPackageForest(items: readonly MemoElement[]): ReqForestNode[] {
         element: el,
         children: [],
     }));
-    return buildPackageForest<ReqForestNode>(leaves, {
+    const roots = buildPackageForest<ReqForestNode>(leaves, {
         packageFolders: true,
         packageOf: node => node.element?.package ?? node.element?.attributes?.elementPackage,
         kindOf: node => node.element?.kind ?? '',
@@ -158,10 +140,21 @@ function buildReqPackageForest(items: readonly MemoElement[]): ReqForestNode[] {
             return parts.length > 0 ? parts : undefined;
         },
     });
+    // Put packages owned directly by the active system ahead of shared (e.g. SOUP) packages.
+    const ownsAny = (node: ReqForestNode): boolean =>
+        node.type === 'element'
+            ? Boolean(node.element && home[node.element.id] === activeSystemId)
+            : node.children.some(ownsAny);
+    return [...roots].sort((a, b) => {
+        const aOwn = ownsAny(a) ? 0 : 1;
+        const bOwn = ownsAny(b) ? 0 : 1;
+        return aOwn - bOwn || a.name.localeCompare(b.name, undefined, { numeric: true });
+    });
 }
 
 export function RequirementsPage() {
     const model = useModelStore(s => s.model);
+    const storeWorkspace = useModelStore(s => s.workspace);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
     const navigate = useNavigate();
@@ -172,26 +165,43 @@ export function RequirementsPage() {
     const [search, setSearch] = useState('');
     const [layout, setLayout] = useState<ReqLayout>('explorer');
     const [groupByFolder, setGroupByFolder] = useState(false);
-    const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(() => new Set());
+    const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set());
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [addingKind, setAddingKind] = useState<string | null>(null);
 
     const writable = connected && !pinned;
 
+    // Assurance is always tied to a concrete system (never System of Systems or virtual groups).
     const realSystems = useMemo(() => {
         const ws = model?.workspaceMembership?.workspaces ?? [];
-        const sos = ws
-            .filter(w => w.scope === 'sos' && Boolean(model?.elements[w.root]))
-            .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
         const systems = ws
             .filter(w => w.scope === 'system' && Boolean(model?.elements[w.root]))
             .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
-        return [...sos, ...systems];
+        if (systems.length > 0) return systems;
+        return ws
+            .filter(w => Boolean(model?.elements[w.root]))
+            .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
     }, [model]);
+
+    const defaultSystemId = useMemo(() => {
+        if (storeWorkspace && realSystems.some(w => w.root === storeWorkspace)) return storeWorkspace;
+        if (!model || realSystems.length === 0) return '';
+        const home = model.workspaceMembership?.home ?? {};
+        const registry = indexKinds(model.registries?.kinds ?? []);
+        const counts = new Map<string, number>();
+        for (const el of Object.values(model.elements)) {
+            if (el.isDefinition) continue;
+            if (!REQ_ROOT_KINDS.some(base => kindConformsTo(el.kind, base, registry))) continue;
+            const h = home[el.id];
+            if (h) counts.set(h, (counts.get(h) ?? 0) + 1);
+        }
+        const best = realSystems.reduce((top, w) => ((counts.get(w.root) ?? 0) > (counts.get(top.root) ?? 0) ? w : top), realSystems[0]);
+        return best.root;
+    }, [model, realSystems, storeWorkspace]);
 
     const activeSystemId = selectedSystem && realSystems.some(w => w.root === selectedSystem)
         ? selectedSystem
-        : (realSystems[0]?.root ?? '');
+        : defaultSystemId;
     const activeSystem = realSystems.find(w => w.root === activeSystemId);
 
     const { allReqs, bucketById, verifiedBy, satisfiedBy, derivedFrom, derivedChildren } = useMemo(() => {
@@ -207,23 +217,25 @@ export function RequirementsPage() {
         }
         const registry = indexKinds(model.registries?.kinds ?? []);
         const membership = model.workspaceMembership?.membership ?? {};
-        const scopeRoots = activeSystemId ? collectScopeRoots(model, activeSystemId) : null;
-        const allowedFolders = scopeRoots
-            ? new Set([...scopeRoots].map(id => systemFolderOf(model.elements[id]?.file)).filter((f): f is string => Boolean(f)))
-            : null;
+        const home = model.workspaceMembership?.home ?? {};
+        const concreteSystemIds = new Set(realSystems.map(w => w.root));
 
         const reqs = Object.values(model.elements)
             .filter(el => {
                 if (el.isDefinition) return false;
                 const isReq = REQ_ROOT_KINDS.some(base => kindConformsTo(el.kind, base, registry));
                 if (!isReq) return false;
-                if (!scopeRoots) return true;
-                const elFolder = systemFolderOf(el.file);
-                // Never leak a requirement authored inside another system's folder into this system.
-                if (elFolder && allowedFolders && allowedFolders.size > 0 && !allowedFolders.has(elFolder)) return false;
-                if (elFolder && allowedFolders?.has(elFolder)) return true;
+                if (!activeSystemId) return true;
+                const elHome = home[el.id];
+                // Directly owned by this system.
+                if (elHome === activeSystemId) return true;
+                // Owned by a different concrete system — never leak across systems.
+                if (elHome && concreteSystemIds.has(elHome)) return false;
+                // Shared catalog (e.g. SOUP with SoS home) or unhomed: include only if this system uses it.
                 const holders = membership[el.id] ?? [];
-                return holders.some(h => scopeRoots.has(h));
+                if (!holders.includes(activeSystemId)) return false;
+                if (elHome) return isSoupRequirement(el);
+                return true;
             })
             .sort((a, b) => (a.shortId ?? a.name).localeCompare(b.shortId ?? b.name, undefined, { numeric: true }));
 
@@ -260,7 +272,7 @@ export function RequirementsPage() {
         for (const rel of relationshipsOfType(model, 'realizes')) addParent(byId.get(rel.sourceId), byId.get(rel.targetId));
 
         return { allReqs: reqs, bucketById: buckets, verifiedBy: ver, satisfiedBy: sat, derivedFrom: par, derivedChildren: kids };
-    }, [model, activeSystemId]);
+    }, [model, activeSystemId, realSystems]);
 
     const bucketCounts = useMemo(() => {
         const counts: Record<Exclude<ReqBucket, 'all'>, number> = {
@@ -330,9 +342,13 @@ export function RequirementsPage() {
         label: `${BUCKET_LABELS[bucket]} (${bucket === 'all' ? allReqs.length : bucketCounts[bucket]})`,
     }));
 
-    const folderTree = useMemo(() => (groupByFolder ? buildReqPackageForest(shown) : []), [groupByFolder, shown]);
+    const homeMap = model.workspaceMembership?.home ?? {};
+    const folderTree = useMemo(
+        () => (groupByFolder ? buildReqPackageForest(shown, activeSystemId, homeMap) : []),
+        [groupByFolder, shown, activeSystemId, homeMap],
+    );
     const toggleFolder = (path: string) => {
-        setCollapsedFolders(prev => {
+        setExpandedFolders(prev => {
             const next = new Set(prev);
             if (next.has(path)) next.delete(path); else next.add(path);
             return next;
@@ -385,7 +401,7 @@ export function RequirementsPage() {
                                         key: w.root,
                                         value: w.root,
                                         label: w.name,
-                                        depth: w.scope === 'sos' ? 0 : (realSystems.some(x => x.scope === 'sos') ? 1 : 0),
+                                        depth: 0,
                                     }))}
                                     value={activeSystemId}
                                     onChange={setSelectedSystem}
@@ -442,122 +458,106 @@ export function RequirementsPage() {
                                     <div style={{
                                         position: 'sticky', top: 0, zIndex: 2,
                                         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
-                                        padding: '7px 10px',
+                                        padding: '6px 10px',
                                         background: COLOR.surfaceAlt,
                                         borderBottom: `1px solid ${COLOR.border}`,
                                     }}>
                                         <span style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted }}>
                                             {shown.length}
                                         </span>
-                                        <button
-                                            type="button"
-                                            aria-label={groupByFolder ? 'Show flat list' : 'Group by package'}
-                                            aria-pressed={groupByFolder}
-                                            title={groupByFolder ? 'Ungroup packages (show flat list)' : 'Group by package'}
-                                            onClick={() => setGroupByFolder(v => !v)}
-                                            style={{
-                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                                                width: 26, height: 24, padding: 0, borderRadius: 6, cursor: 'pointer',
-                                                border: `1px solid ${groupByFolder ? '#D97706' : COLOR.border}`,
-                                                background: groupByFolder ? '#FEF3C7' : '#FFFFFF',
-                                            }}
-                                        >
-                                            <svg width="15" height="15" viewBox="0 0 24 24" fill={groupByFolder ? '#F59E0B' : '#FBBF24'} stroke="#B45309" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-                                            </svg>
-                                        </button>
-                                    </div>
-                                    {groupByFolder ? (
-                                        (() => {
-                                            const renderNode = (node: ReqForestNode, depth: number): React.ReactNode => {
-                                                if (node.type === 'folder') {
-                                                    const collapsed = collapsedFolders.has(node.id);
-                                                    const total = countForestItems(node);
-                                                    return (
-                                                        <div key={node.id}>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => toggleFolder(node.id)}
-                                                                style={{
-                                                                    display: 'flex', alignItems: 'center', gap: 6, width: '100%', textAlign: 'left',
-                                                                    padding: `7px 10px 7px ${10 + depth * 14}px`, border: 0,
-                                                                    borderBottom: `1px solid ${COLOR.borderLight}`,
-                                                                    background: COLOR.surfaceAlt, cursor: 'pointer', fontSize: 12,
-                                                                    fontWeight: 600, color: COLOR.primary,
-                                                                }}
-                                                            >
-                                                                <span style={{ fontSize: 10, color: COLOR.muted, width: 10 }}>{collapsed ? '▸' : '▾'}</span>
-                                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="#F59E0B" stroke="#B45309" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                                                                    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-                                                                </svg>
-                                                                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={node.name}>{node.name}</span>
-                                                                <span style={{ fontSize: 10, color: COLOR.muted, fontWeight: 500 }}>{total}</span>
-                                                            </button>
-                                                            {!collapsed && node.children.map(child => renderNode(child, depth + 1))}
-                                                        </div>
-                                                    );
-                                                }
-                                                const el = node.element!;
-                                                const active = selectedEl?.id === el.id;
-                                                const bucket = bucketById.get(el.id) ?? 'other';
-                                                const verCount = verifiedBy.get(el.id)?.length ?? 0;
-                                                return (
-                                                    <button
-                                                        key={el.id}
-                                                        type="button"
-                                                        onClick={() => setSelectedId(el.id)}
-                                                        style={{
-                                                            display: 'flex', flexDirection: 'column', gap: 3, width: '100%', textAlign: 'left',
-                                                            padding: `8px 12px 8px ${14 + depth * 14}px`, border: 0,
-                                                            borderBottom: `1px solid ${COLOR.borderLight}`,
-                                                            background: active ? '#EFF6FF' : 'transparent',
-                                                            cursor: 'pointer',
-                                                        }}
-                                                    >
-                                                        <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8, width: '100%' }}>
-                                                            <strong style={{ fontSize: 12.5, color: COLOR.primary }}>{el.name}</strong>
-                                                            <span style={{ fontSize: 11, color: COLOR.muted, fontFamily: 'monospace', flexShrink: 0 }}>{el.shortId ?? ''}</span>
-                                                        </span>
-                                                        <span style={{ fontSize: 11, color: COLOR.muted }}>
-                                                            {BUCKET_LABELS[bucket]} · {verCount > 0 ? `${verCount} test${verCount === 1 ? '' : 's'}` : 'No test'}
-                                                        </span>
-                                                    </button>
-                                                );
-                                            };
-                                            return folderTree.map(root => renderNode(root, 0));
-                                        })()
-                                    ) : shown.map(el => {
-                                        const active = selectedEl?.id === el.id;
-                                        const bucket = bucketById.get(el.id) ?? 'other';
-                                        const verCount = verifiedBy.get(el.id)?.length ?? 0;
-                                        return (
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                                            {groupByFolder && expandedFolders.size > 0 && (
+                                                <button
+                                                    type="button"
+                                                    aria-label="Collapse all folders"
+                                                    title="Collapse all folders"
+                                                    onClick={() => setExpandedFolders(new Set())}
+                                                    style={{
+                                                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                                        width: 24, height: 24, padding: 0, borderRadius: 6, cursor: 'pointer',
+                                                        border: `1px solid ${COLOR.border}`,
+                                                        background: '#FFFFFF',
+                                                        color: COLOR.secondary,
+                                                        fontSize: 12,
+                                                    }}
+                                                >
+                                                    ⤺
+                                                </button>
+                                            )}
                                             <button
-                                                key={el.id}
                                                 type="button"
-                                                aria-current={active ? 'true' : undefined}
-                                                onClick={() => setSelectedId(el.id)}
-                                                onDoubleClick={() => openProfile(el)}
+                                                aria-label={groupByFolder ? 'Hide package folders' : 'Group by package'}
+                                                aria-pressed={groupByFolder}
+                                                title={groupByFolder ? 'Hide package folders (show flat list)' : 'Group by package'}
+                                                onClick={() => setGroupByFolder(v => !v)}
                                                 style={{
-                                                    display: 'block',
-                                                    width: '100%',
-                                                    textAlign: 'left',
-                                                    padding: '10px 12px',
-                                                    border: 0,
-                                                    borderBottom: `1px solid ${COLOR.borderLight}`,
-                                                    background: active ? '#f0f7ff' : 'transparent',
-                                                    cursor: 'pointer',
+                                                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                                    width: 26, height: 24, padding: 0, borderRadius: 6, cursor: 'pointer',
+                                                    border: `1px solid ${groupByFolder ? COLOR.packageFolderEdge : COLOR.border}`,
+                                                    background: groupByFolder ? '#FEF3C7' : '#FFFFFF',
                                                 }}
                                             >
-                                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-                                                    <strong style={{ fontSize: FONT.sm, color: COLOR.primary }}>{el.name}</strong>
-                                                    {el.shortId && <span style={{ fontSize: FONT.xs, color: COLOR.muted, fontFamily: 'monospace', flexShrink: 0 }}>{el.shortId}</span>}
-                                                </div>
-                                                <div style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 3 }}>
-                                                    {BUCKET_LABELS[bucket]} · {verCount ? `${verCount} test${verCount === 1 ? '' : 's'}` : 'No test'}
-                                                </div>
+                                                <FolderIcon open={false} pkg color={COLOR.secondary} />
                                             </button>
-                                        );
-                                    })}
+                                        </div>
+                                    </div>
+                                    <div style={{ padding: '4px 4px' }}>
+                                        {groupByFolder ? (
+                                            (() => {
+                                                const renderNode = (node: ReqForestNode, depth: number): React.ReactNode => {
+                                                    if (node.type === 'folder') {
+                                                        const expanded = expandedFolders.has(node.id);
+                                                        const total = countForestItems(node);
+                                                        return (
+                                                            <div key={node.id}>
+                                                                <ExplorerFolderRow
+                                                                    id={node.id}
+                                                                    pkg
+                                                                    label={node.name}
+                                                                    count={total}
+                                                                    expanded={expanded}
+                                                                    depth={depth}
+                                                                    onToggle={() => toggleFolder(node.id)}
+                                                                />
+                                                                {expanded && node.children.map(child => renderNode(child, depth + 1))}
+                                                            </div>
+                                                        );
+                                                    }
+                                                    const el = node.element!;
+                                                    const active = selectedEl?.id === el.id;
+                                                    return (
+                                                        <ExplorerTreeRow
+                                                            key={el.id}
+                                                            id={el.id}
+                                                            depth={depth}
+                                                            hasChildren={false}
+                                                            expanded={false}
+                                                            selected={active}
+                                                            color={elementColor(el, model)}
+                                                            label={<ExplorerElementIdentity element={el} selected={active} />}
+                                                            onClick={() => setSelectedId(el.id)}
+                                                        />
+                                                    );
+                                                };
+                                                return folderTree.map(root => renderNode(root, 0));
+                                            })()
+                                        ) : shown.map(el => {
+                                            const active = selectedEl?.id === el.id;
+                                            return (
+                                                <ExplorerTreeRow
+                                                    key={el.id}
+                                                    id={el.id}
+                                                    depth={0}
+                                                    hasChildren={false}
+                                                    expanded={false}
+                                                    selected={active}
+                                                    color={elementColor(el, model)}
+                                                    label={<ExplorerElementIdentity element={el} selected={active} />}
+                                                    onClick={() => setSelectedId(el.id)}
+                                                />
+                                            );
+                                        })}
+                                    </div>
                                 </aside>
 
                                 <section
