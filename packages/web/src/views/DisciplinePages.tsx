@@ -39,16 +39,17 @@ function firstLine(text?: string): string {
     return line.length > 140 ? `${line.slice(0, 137)}…` : line;
 }
 
-function useRealSystems() {
+/** `concrete`: only systems, not the system of systems. Assurance is one system's, so nothing of it is listed there. */
+function useRealSystems(concrete = false) {
     const model = useModelStore(s => s.model);
     const headerWorkspace = useModelStore(s => s.workspace);
     const [selectedSystem, setSelectedSystem] = useState<string>('');
     const realSystems = useMemo(() => {
         const ws = model?.workspaceMembership?.workspaces ?? [];
         return ws
-            .filter(w => w.scope !== 'virtual' && Boolean(model?.elements[w.root]))
+            .filter(w => w.scope !== 'virtual' && !(concrete && w.scope === 'sos') && Boolean(model?.elements[w.root]))
             .sort((x, y) => Number(y.scope === 'sos') - Number(x.scope === 'sos') || x.name.localeCompare(y.name, undefined, { numeric: true }));
-    }, [model]);
+    }, [model, concrete]);
     const activeSystemId = selectedSystem || (headerWorkspace && realSystems.some(w => w.root === headerWorkspace) ? headerWorkspace : '');
     const activeSystem = realSystems.find(w => w.root === activeSystemId);
     return { realSystems, activeSystemId, activeSystem, selectedSystem, setSelectedSystem };
@@ -87,6 +88,7 @@ function DisciplineCatalogPage({
     extraViews = [],
     reading = '',
     onReading = () => {},
+    concreteSystems = false,
 }: {
     testId: string;
     title: string;
@@ -99,12 +101,14 @@ function DisciplineCatalogPage({
     /** Which of `extraViews` is shown; none is the list of elements. */
     reading?: string;
     onReading?: (id: string) => void;
+    /** Offer systems only, and not the system of systems. */
+    concreteSystems?: boolean;
 }) {
     const model = useModelStore(s => s.model);
     const guide = useModelStore(s => s.guide);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
-    const { realSystems, activeSystemId, activeSystem, setSelectedSystem } = useRealSystems();
+    const { realSystems, activeSystemId, activeSystem, setSelectedSystem } = useRealSystems(concreteSystems);
     const openProfile = useOpenElementProfile();
 
     const [kindFilter, setKindFilter] = useState<string>('all');
@@ -358,6 +362,7 @@ export function CybersecurityPage({ view }: { view?: string }) {
             fallbackKinds={CYBER_KINDS}
             addButtons={[{ kind: 'CybersecurityAsset', label: 'Add asset' }, { kind: 'Threat', label: 'Add threat' }]}
             emptyText="Add a cybersecurity asset or a threat to start the analysis."
+            concreteSystems
             reading={view}
             onReading={id => show({ type: 'cybersecurity', ...(id ? { view: id } : {}) })}
             extraViews={[
