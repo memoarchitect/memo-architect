@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { headerHeight, nodeSize, placePorts } from '../block-metrics';
-import { absoluteBoxes, labelPoint, markPath, routeEdges, type RoutePoint } from '../EdgeRouter';
+import { absoluteBoxes, labelPoint, labelPoints, markPath, routeEdges, type RoutePoint } from '../EdgeRouter';
 import type { CoreBox, CoreGraph, CoreLayout, CoreNode } from '../graph';
 import { layoutGraph } from '../LayoutEngine';
 
@@ -16,6 +16,8 @@ describe('sizes', () => {
         expect(nodeSize(node('a', { label: 'A considerably longer name than the other' })).width).toBeGreaterThan(plain.width);
         expect(nodeSize(node('a', { sections: [{ title: 'parts', entries: ['x', 'y'] }] })).height).toBeGreaterThan(plain.height);
         expect(nodeSize(node('a', { ports: [{ id: 'p', label: 'p' }, { id: 'q', label: 'q' }] })).height).toBeGreaterThan(plain.height);
+        const [near, far] = ['a name of some length', 'another of that kind'];
+        expect(nodeSize(node('a', { ports: [{ id: 'p', label: near, direction: 'in' }, { id: 'q', label: far, direction: 'out' }] })).width).toBeGreaterThan((near.length + far.length) * 6);
         expect(nodeSize(node('a', { width: 400, height: 90 }))).toEqual({ width: 400, height: 90 });
     });
 
@@ -152,6 +154,13 @@ describe('routeEdges', () => {
 describe('the line itself', () => {
     it('names itself on its longest stretch', () => {
         expect(labelPoint([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 100 }])).toEqual({ x: 10, y: 50 });
+    });
+    it('moves its name along when another name or a box is there', () => {
+        const edges = ['e', 'f'].map(id => ({ id, source: 'a', target: 'b', label: 'carries' }));
+        const line = [{ x: 0, y: 0 }, { x: 400, y: 0 }], routes = new Map([['e', line], ['f', line]]);
+        expect([...labelPoints({ nodes: [], edges }, new Map(), routes).values()].map(({ x }) => x)).toEqual([200, 120]);
+        const layout = new Map([['c', { x: 100, y: -20, width: 200, height: 40 }]]);
+        expect(labelPoints({ nodes: [node('c')], edges: [edges[0]] }, layout, routes).get('e')!.x).toBe(60);
     });
     it('points its mark along the line', () => {
         expect(markPath('arrow', { x: 100, y: 0 }, { x: 0, y: 0 })).toBe('M90,-5 L100,0 L90,5 Z');

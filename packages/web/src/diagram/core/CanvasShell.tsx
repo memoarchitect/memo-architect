@@ -11,7 +11,7 @@ import { COLOR } from '../../styles/tokens';
 import { exportDiagram } from '../export-diagram';
 import { BlockNode, type CoreNodeProps } from './BlockNode';
 import { Crumbs, type Crumb } from './Crumbs';
-import { RoutedEdge, routeEdges, type RouteOptions } from './EdgeRouter';
+import { labelPoints, RoutedEdge, routeEdges, type RouteOptions } from './EdgeRouter';
 import { FlowNode } from './FlowNode';
 import { childrenByParent, isBlockShape, type CoreGraph, type CoreLayout, type CoreNode } from './graph';
 import { layoutGraph, type LayoutOptions } from './LayoutEngine';
@@ -117,9 +117,9 @@ function Canvas({
 
     const edges = useMemo((): Edge[] => {
         if (!placed) return [];
-        const routes = routeEdges(placed.graph, placed.layout, { tidy });
+        const routes = routeEdges(placed.graph, placed.layout, { tidy }), names = labelPoints(placed.graph, placed.layout, routes);
         return placed.graph.edges.filter(edge => routes.has(edge.id)).map(edge => ({
-            id: edge.id, type: 'core', source: edge.source, target: edge.target, data: { edge, points: routes.get(edge.id) }, zIndex: 1000,
+            id: edge.id, type: 'core', source: edge.source, target: edge.target, data: { edge, points: routes.get(edge.id), labelAt: names.get(edge.id) }, zIndex: 1000,
         }));
     }, [placed, tidy]);
 

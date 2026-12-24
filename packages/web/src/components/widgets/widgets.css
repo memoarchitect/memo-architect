@@ -1,0 +1,11 @@
+/* What the model-bound widgets add to components/ui-core. */
+.mw-description { display: grid; gap: 16px; }
+.mw-description h3 { margin: 0 0 4px; font-size: 14px; font-weight: 650; }
+.mw-description p { margin: 0; line-height: 1.6; white-space: pre-line; }
+.mw-none { color: var(--color-text-secondary); font-style: italic; }
+.mw-link { flex-basis: 100%; min-width: 0; max-width: 100%; padding: 6px 8px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: var(--color-text); font: inherit; }
+.mw-status { flex-basis: 100%; color: var(--color-text-secondary); font-size: 13px; text-align: right; }
+.mw-links { margin: 0; padding: 0; list-style: none; }
+.mw-matrix, .mw-bar { display: grid; gap: 12px; min-width: 0; }
+.mw-matrix > .ui-segmented { justify-self: start; }
+.mw-note { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 1.5; }

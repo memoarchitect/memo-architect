@@ -15,6 +15,8 @@ export interface SheetColumn<T> {
     /** What the cell sorts and exports by, and shows unless `render` draws it. */
     value: (row: T) => CellValue;
     render?: (row: T) => ReactNode;
+    /** What the cell sorts by, where its value does not say the order (a scale named in words). */
+    sortBy?: (row: T) => CellValue;
     sortable?: boolean;
     align?: 'left' | 'right';
     width?: number;
@@ -51,9 +53,10 @@ export function headerGroups<T>(columns: readonly SheetColumn<T>[]): { group?: s
 export function sortRows<T>(rows: readonly T[], columns: readonly SheetColumn<T>[], sort: SheetSort | undefined): T[] {
     const column = columns.find(candidate => candidate.id === sort?.column);
     if (!sort || !column) return [...rows];
+    const key = column.sortBy ?? column.value;
     const missing = (value: CellValue) => value === undefined || value === '';
     return [...rows].sort((left, right) => {
-        const a = column.value(left), b = column.value(right);
+        const a = key(left), b = key(right);
         if (missing(a) || missing(b)) return Number(missing(a)) - Number(missing(b));
         const order = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
         return sort.descending ? -order : order;

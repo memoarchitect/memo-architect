@@ -127,6 +127,31 @@ export function labelPoint(points: readonly RoutePoint[]): RoutePoint {
     return best;
 }
 
+/** Where each line's name goes, by the line's id: on its longest stretch, or further along where another name or a box is there. */
+export function labelPoints(graph: CoreGraph, layout: CoreLayout, routes: ReadonlyMap<string, readonly RoutePoint[]>): Map<string, RoutePoint> {
+    const holders = new Set(graph.nodes.map(({ parentId }) => parentId));
+    const taken: CoreBox[] = [...absoluteBoxes(graph, layout)].filter(([id]) => !holders.has(id)).map(([, box]) => box);
+    const [padX, padY] = EDGE.labelBgPadding;
+    const found = new Map<string, RoutePoint>();
+    for (const { id, label } of graph.edges) {
+        const points = routes.get(id);
+        if (!label || !points || points.length < 2) continue;
+        const width = label.length * LABEL_CHAR + 2 * padX, height = LABEL_LINE + 2 * padY;
+        const boxAt = ({ x, y }: RoutePoint): CoreBox => ({ x: x - width / 2, y: y - height / 2, width, height });
+        const free = (at: RoutePoint) => { const box = boxAt(at); return !taken.some(other => overlap(box, other)); };
+        const stretches = points.slice(1).map((to, at) => ({ from: points[at], to })).sort((a, b) => lengthOf(b) - lengthOf(a));
+        const along = stretches.flatMap(({ from, to }) => [0.5, 0.3, 0.7, 0.15, 0.85].map(share => ({ x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share })));
+        const at = along.find(free) ?? labelPoint(points);
+        found.set(id, at);
+        taken.push(boxAt(at));
+    }
+    return found;
+}
+/** Roughly how wide a character of a line's name is, and how tall the name. */
+const LABEL_CHAR = 6.4, LABEL_LINE = 14;
+const lengthOf = ({ from, to }: { from: RoutePoint; to: RoutePoint }) => Math.abs(from.x - to.x) + Math.abs(from.y - to.y);
+const overlap = (a: CoreBox, b: CoreBox) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
 /** The outline of a mark whose tip is at `tip`, on a line that comes from `from`. */
 export function markPath(mark: CoreEndMark, tip: RoutePoint, from: RoutePoint): string {
     if (mark === 'none') return '';
@@ -141,12 +166,12 @@ const round = (value: number) => Math.round(value * 100) / 100;
 const DASH: Record<CoreLine, string | undefined> = { solid: undefined, dashed: '7 5', dotted: '2 4' };
 export const dashOf = (line: CoreLine = 'solid') => DASH[line];
 
-export interface EdgeLineProps { edge: CoreEdge; points: readonly RoutePoint[]; selected?: boolean }
+export interface EdgeLineProps { edge: CoreEdge; points: readonly RoutePoint[]; /** Where its name goes; the middle of its longest stretch when left out. */ labelAt?: RoutePoint; selected?: boolean }
 
 /** One line with its marks and its name. */
-export function EdgeLine({ edge, points, selected = false }: EdgeLineProps) {
+export function EdgeLine({ edge, points, labelAt, selected = false }: EdgeLineProps) {
     if (points.length < 2) return null;
-    const color = edge.color ?? COLOR.muted, at = labelPoint(points);
+    const color = edge.color ?? COLOR.muted, at = labelAt ?? labelPoint(points);
     const mark = (kind: CoreEndMark, tip: RoutePoint, from: RoutePoint) => kind !== 'none'
         && <path d={markPath(kind, tip, from)} fill={kind === 'open' ? 'none' : color} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />;
     return <g>
@@ -162,6 +187,6 @@ export function EdgeLine({ edge, points, selected = false }: EdgeLineProps) {
 
 /** `EdgeLine` as React Flow draws an edge: the line and its route come in the edge's data. */
 export function RoutedEdge({ data, selected }: EdgeProps) {
-    const { edge, points } = data as unknown as EdgeLineProps;
-    return <EdgeLine edge={edge} points={points} selected={selected} />;
+    const { edge, points, labelAt } = data as unknown as EdgeLineProps;
+    return <EdgeLine edge={edge} points={points} labelAt={labelAt} selected={selected} />;
 }

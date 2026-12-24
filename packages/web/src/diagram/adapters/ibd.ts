@@ -14,21 +14,47 @@ export interface IbdOptions extends AdapterOptions {
     focus?: string;
     /** How many levels of parts to draw inside the outermost; a part that holds more can be opened. */
     depth?: number;
+    /** What holds what, when it is more than the parts written inside one another (`lib/structure-tree.ts`). */
+    tree?: IbdTree;
     /** The connector types to draw; every relation that ends at a port when left out. */
     connectors?: readonly string[];
 }
 
+export interface IbdTree {
+    elements: ReadonlyMap<string, MemoElement>;
+    childrenMap: ReadonlyMap<string, readonly string[]>;
+    /** The definition a part is drawn with the insides of: what is written on the definition is drawn on the part. */
+    definitionOf?: (id: string) => string | undefined;
+}
+
+/** Lines between the same two ends, where a part is closed and hides which port each is on, as one line that says how many. */
+function together(edges: readonly CoreEdge[]): CoreEdge[] {
+    const groups = new Map<string, CoreEdge[]>();
+    for (const edge of edges) {
+        const key = edge.sourcePort && edge.targetPort ? edge.id : [edge.source, edge.sourcePort, edge.target, edge.targetPort, edge.color, edge.line].join('|');
+        (groups.get(key) ?? groups.set(key, []).get(key)!).push(edge);
+    }
+    return [...groups.values()].map(([first, ...more]) => more.length === 0 ? first
+        : { ...first, label: `${more.length + 1} connections`, title: [first, ...more].map(edge => edge.title ?? edge.label).filter(Boolean).join('\n') || undefined });
+}
+
 const FLOW_WORDS: Record<IbdFlowKind, string> = { data: 'Data', energy: 'Energy', material: 'Material', control: 'Control' };
 
-export function ibdGraph(model: MemoModelDTO, { focus, depth = Infinity, connectors, ...options }: IbdOptions = {}): CoreGraph {
+export function ibdGraph(model: MemoModelDTO, { focus, depth = Infinity, tree: given, connectors, ...options }: IbdOptions = {}): CoreGraph {
     const read = readModel(model, options);
     const everyPort = new Map(read.elements.filter(isPortElement).map(port => [port.id, port]));
-    const parts = read.elements.filter(element => element.construct === 'part' && !element.isDefinition && !isPortElement(element));
-    const tree = buildCompositionTree(parts, model.relationships);
+    const nested = given ? undefined : buildCompositionTree(
+        read.elements.filter(element => element.construct === 'part' && !element.isDefinition && !isPortElement(element)), model.relationships);
+    const tree: IbdTree = given ?? nested!;
 
     // The parts drawn, and for each part folded away the drawn one it is inside.
     const drawn = new Map<string, { element: MemoElement; parent?: string; more: boolean }>(), foldedInto = new Map<string, string>();
-    const fold = (id: string, into: string) => { foldedInto.set(id, into); tree.childrenMap.get(id)?.forEach(child => fold(child, into)); };
+    const fold = (id: string, into: string) => {
+        // A part can be reached twice, or hold a use of itself: the first way in counts.
+        if (foldedInto.has(id) || drawn.has(id)) return;
+        foldedInto.set(id, into);
+        tree.childrenMap.get(id)?.forEach(child => fold(child, into));
+    };
     const walk = (id: string, level: number, parent?: string) => {
         const element = tree.elements.get(id), children = tree.childrenMap.get(id) ?? [];
         if (!element || drawn.has(id)) return;
@@ -36,12 +62,21 @@ export function ibdGraph(model: MemoModelDTO, { focus, depth = Infinity, connect
         drawn.set(id, { element, parent, more: children.length > 0 && !opens });
         children.forEach(child => opens ? walk(child, level + 1, id) : fold(child, id));
     };
-    (focus !== undefined ? [focus] : tree.roots).forEach(id => walk(id, 0));
+    (focus !== undefined ? [focus] : nested?.roots ?? []).forEach(id => walk(id, 0));
 
-    const { ownerPart, parentPort } = buildPortOwnership(everyPort, id => tree.elements.has(id), model.relationships);
+    // What a definition declares is drawn on the one part here that is made to it. With two such parts nothing says which.
+    const standsFor = new Map<string, string | undefined>();
+    for (const [part, at] of [...[...drawn.keys()].map(id => [id, id] as const), ...foldedInto]) {
+        const definition = tree.definitionOf?.(part);
+        if (definition === undefined || definition === part || drawn.has(definition)) continue;
+        standsFor.set(definition, standsFor.has(definition) && standsFor.get(definition) !== at ? undefined : at);
+    }
+
+    const { ownerPart, parentPort } = buildPortOwnership(everyPort, id => tree.elements.has(id) || standsFor.has(id), model.relationships);
     const portsOf = new Map<string, CorePort[]>();
     for (const [id, port] of everyPort) {
-        const owner = ownerPart.get(id);
+        const declaredOn = ownerPart.get(id);
+        const owner = declaredOn === undefined || drawn.has(declaredOn) ? declaredOn : standsFor.get(declaredOn);
         if (owner === undefined || !drawn.has(owner)) continue;
         const stated = port.portSpec?.direction ?? memberOf(port.attributes.direction);
         const direction = stated === 'in' || stated === 'out' || stated === 'inout' ? stated : declaredPortRole(port);
@@ -55,6 +90,8 @@ export function ibdGraph(model: MemoModelDTO, { focus, depth = Infinity, connect
         const part = everyPort.has(id) ? ownerPart.get(id) : id;
         if (part === undefined) return undefined;
         if (drawn.has(part)) return { node: part, port: everyPort.has(id) ? id : undefined };
+        const stands = standsFor.get(part);
+        if (stands !== undefined && !foldedInto.has(part)) return { node: stands, port: portsOf.get(stands)?.some(port => port.id === id) ? id : undefined };
         const folded = foldedInto.get(part);
         return folded === undefined ? undefined : { node: folded };
     };
@@ -73,7 +110,9 @@ export function ibdGraph(model: MemoModelDTO, { focus, depth = Infinity, connect
         if (bindings.has(rel.type)) { bound = true; return [{ ...ends, line: 'dashed', sourceMark: 'none', targetMark: 'none' }]; }
         const flow = classifyIbdFlow(rel.flowItem, rel.type);
         flows.add(flow);
-        return [{ ...ends, color: IBD_FLOW_COLORS[flow], label: connectorLabelText(rel, model) }];
+        // The name is on the line; what it is, too long for one, is in its title.
+        const title = connectorLabelText(rel, model);
+        return [{ ...ends, color: IBD_FLOW_COLORS[flow], label: title?.split(' : ')[0], title }];
     });
 
     const elements = [...drawn.values()];
@@ -84,6 +123,6 @@ export function ibdGraph(model: MemoModelDTO, { focus, depth = Infinity, connect
     ];
     return {
         nodes: elements.map(({ element, parent, more }) => read.node(element, { parentId: parent, ports: portsOf.get(element.id), drillable: more })),
-        edges, legend: { entries }, direction: 'right',
+        edges: together(edges), legend: { entries }, direction: 'right',
     };
 }

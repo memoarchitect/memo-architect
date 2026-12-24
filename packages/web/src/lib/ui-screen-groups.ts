@@ -37,14 +37,14 @@ function parentsOf(model: MemoModelDTO): Map<string, string> {
 }
 
 /** The software element that owns a screen: the nearest non-UI element above it on the Composes tree. */
-function ownerFrom(model: MemoModelDTO, parentOf: ReadonlyMap<string, string>, screenId: string): MemoElement | undefined {
+function ownerFrom(model: MemoModelDTO, parentOf: ReadonlyMap<string, string>, screenId: string, isItem: (element: MemoElement) => boolean): MemoElement | undefined {
     const seen = new Set<string>([screenId]);
     let at = parentOf.get(screenId);
     while (at && !seen.has(at)) {
         seen.add(at);
         const element = model.elements[at];
         if (!element) return undefined;
-        if (element.kind !== 'UIElement') return element;
+        if (!isItem(element)) return element;
         at = parentOf.get(at);
     }
     return undefined;
@@ -53,17 +53,19 @@ function ownerFrom(model: MemoModelDTO, parentOf: ReadonlyMap<string, string>, s
 /**
  * File screens under the software that composes them. `screenOf` reads the screen element from each item, so the
  * page can pass its own rows (a layout paired with its screen) and get them back grouped, in the order given.
+ * `isItem` says what is passed over on the way up, for a list of something other than screens.
  */
 export function groupScreensBySoftware<T>(
     model: MemoModelDTO,
     items: readonly T[],
     screenOf: (item: T) => MemoElement,
+    isItem: (element: MemoElement) => boolean = element => element.kind === 'UIElement',
 ): UiScreenGroups<T> {
     const parentOf = parentsOf(model);
     const byOwner = new Map<string, UiScreenGroup<T>>();
     const uncategorized: T[] = [];
     for (const item of items) {
-        const owner = ownerFrom(model, parentOf, screenOf(item).id);
+        const owner = ownerFrom(model, parentOf, screenOf(item).id, isItem);
         if (!owner) { uncategorized.push(item); continue; }
         const group = byOwner.get(owner.id);
         if (group) group.items.push(item); else byOwner.set(owner.id, { owner, items: [item] });

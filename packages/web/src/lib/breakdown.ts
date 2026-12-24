@@ -19,7 +19,7 @@ import { drillTarget } from './system-navigator';
 export type BreakdownBranch = 'logical' | 'hardware' | 'software';
 
 /** The ontology's kind each branch is made of: the Logical layer's, and the two families Implementation nests apart. */
-const KIND: Record<BreakdownBranch, string> = { logical: 'LogicalComponent', hardware: 'PhysicalElement', software: 'SoftwareElement' };
+export const BRANCH_KIND: Record<BreakdownBranch, string> = { logical: 'LogicalComponent', hardware: 'PhysicalElement', software: 'SoftwareElement' };
 
 export interface Breakdown {
     /** The parts directly under the page's element. */
@@ -35,7 +35,7 @@ function declarationsOf(model: MemoModelDTO, id: string): string[] {
 }
 
 export function readBreakdown(model: MemoModelDTO, id: string, branch: BreakdownBranch): Breakdown {
-    const member = layerMember(model, [KIND[branch]]);
+    const member = layerMember(model, [BRANCH_KIND[branch]]);
     const held = new Map<string, MemoElement[]>();
     for (const { sourceId, targetId } of relationshipsOfType(model, 'composes')) {
         const part = model.elements[targetId];
@@ -75,10 +75,10 @@ const writable = (model: MemoModelDTO, id: string) => !!model.elements[id] && mo
 
 /** What can be added under the page's element and under each part. Nothing here checks that the model can be written: the page does. */
 export function breakdownGrowth(model: MemoModelDTO, id: string, branch: BreakdownBranch, breakdown: Breakdown): TreeGrowth {
-    const kind = KIND[branch];
+    const kind = BRANCH_KIND[branch];
     const element = model.elements[id];
     // Hardware and software realize a logical element; inside their own family they are parts like any other.
-    const realizes = branch !== 'logical' && layerMember(model, [KIND.logical])(element);
+    const realizes = branch !== 'logical' && layerMember(model, [BRANCH_KIND.logical])(element);
     // Beside the parts already there, whichever declaration of the element holds them.
     const holder = declarationsOf(model, id).find(at => breakdown.parts.some(part => part.owner === at)) ?? placementTarget(model, element);
     const cache = new Map<string, KindDefinitionDTO[]>();

@@ -16,10 +16,12 @@ export interface FilterToolbarProps<V extends string = string> {
     search?: { value: string; onChange: (value: string) => void; placeholder: string };
     pills?: { options: readonly CountPill[]; /** The one filtered by; none shows everything. */ value?: string; onChange: (id: string | undefined) => void };
     view?: { label: string; options: readonly { value: V; label: string }[]; value: V; onChange: (value: V) => void };
+    /** At the end of the line, before the actions: a switch of its own. */
+    end?: ReactNode;
     actions?: readonly ToolbarAction[];
 }
 
-export function FilterToolbar<V extends string = string>({ label, picker, search, pills, view, actions }: FilterToolbarProps<V>) {
+export function FilterToolbar<V extends string = string>({ label, picker, search, pills, view, end, actions }: FilterToolbarProps<V>) {
     return <div className="uc-toolbar" role="toolbar" aria-label={label}>
         {picker}
         {search && <div className="uc-toolbar-search"><SearchField {...search} /></div>}
@@ -27,6 +29,7 @@ export function FilterToolbar<V extends string = string>({ label, picker, search
             <button key={id} type="button" title={title} aria-pressed={pills.value === id} onClick={() => pills.onChange(pills.value === id ? undefined : id)}>{name} <span>{count}</span></button>)}</div>}
         <div className="uc-toolbar-end">
             {view && <Segmented {...view} />}
+            {end}
             {actions?.map(({ label: name, ...action }) => <button key={name} type="button" className="ui-pill" {...action}>{name}</button>)}
         </div>
     </div>;
