@@ -1677,6 +1677,10 @@ export async function computeInterconnectionLayout(
         });
 
         const g = wallGutters(ownPorts);
+        // A port on the wall of a part inside stands half out of it, into the room this wall keeps for its captions.
+        for (const side of ['left', 'right'] as const) {
+            if (ownPorts.some(p => portSideOf(p) === side) && kids.some(kid => portsByOwner.get(kid)?.some(p => portSideOf(p) === side))) g[side] += PORT_SIZE / 2;
+        }
         const childPos = new Map<string, { x: number; y: number }>();
         let contentW = 0;
         let contentBottom = 0;

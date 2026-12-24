@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from 'vitest';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
-import { computeInterconnectionLayout } from '../interconnection-view';
+import { computeInterconnectionLayout, portCaptionWidth, INTERCONNECTION_PORT_SIZE, PORT_LABEL_OFFSET, type PortInfo } from '../interconnection-view';
 import { forgetLayoutAnswers } from '../../../diagram/layout-answers';
 
 const part = (id: string): MemoElement => ({ id, name: id, kind: 'ProcessingNode', construct: 'part', layer: 'realization', file: 't.sysml', attributes: {} });
@@ -29,6 +29,24 @@ describe('an interconnection view nested by the page', () => {
         const parent = Object.fromEntries(layout.nodes.map(node => [node.id, node.parentId ?? null]));
         expect(parent).toMatchObject({ board: null, mcu: 'board', image: 'mcu', module: 'image', radio: null });
         expect(layout.edges.map(edge => edge.id)).toEqual(['talk']);
+    });
+
+    it('keeps a boundary caption clear of the port of a part inside', async () => {
+        forgetLayoutAnswers();
+        const port = (id: string): MemoElement => ({ ...part(id), kind: 'MemoPort', construct: 'port', attributes: { direction: 'out' } });
+        const elements = Object.fromEntries([part('handle'), part('connector'), port('handleCableIo'), port('connectorCableIo')].map(e => [e.id, e]));
+        const owns = (sourceId: string, targetId: string) => ({ id: `${sourceId}>${targetId}`, type: 'composes', sourceId, targetId, file: 't.sysml' });
+        const layout = await computeInterconnectionLayout({
+            elements, errors: [],
+            relationships: [owns('handle', 'connector'), owns('handle', 'handleCableIo'), owns('connector', 'connectorCableIo'),
+                { id: 'out', type: 'bind', sourceId: 'connectorCableIo', targetId: 'handleCableIo', file: 't.sysml' }],
+        } as unknown as MemoModelDTO, { routes: 'direct' });
+        const box = (id: string) => layout.nodes.find(node => node.id === id)!;
+        const ports = (id: string) => (box(id).data as { ports: PortInfo[] }).ports;
+        const [outer] = ports('handle'), [inner] = ports('connector');
+        expect([outer.side, inner.side]).toEqual(['right', 'right']);
+        const captionStart = outer.x - PORT_LABEL_OFFSET - portCaptionWidth('handleCableIo');
+        expect(captionStart).toBeGreaterThanOrEqual(box('connector').position.x + inner.x + INTERCONNECTION_PORT_SIZE);
     });
 
     it('nests GroupedIn components inside their ComponentContainer on a containment diagram', async () => {
