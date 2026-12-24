@@ -21,7 +21,7 @@ import { join, dirname } from 'node:path';
 import { parseFrontmatter, findVendorTemplatesDir, listBuiltinTemplates } from './template-resolver.js';
 import {
     parseMemoQuery, validateQuerySpec, parseWhereClause, unqualifyEnum, selectsInterfaces,
-    selectsDiagram, htmlCommentRanges, isCommentedOut, selectsRelationships, kindList,
+    selectsDiagram, selectsExchanges, htmlCommentRanges, isCommentedOut, selectsRelationships, kindList,
     endpointOf, RELATIONSHIP_FIELDS, type MemoQuerySpec,
 } from './query-executor.js';
 import { parseMemoStandards, validateStandardsSpec } from './standards-block.js';
@@ -215,7 +215,7 @@ function lintQueryBlock(
 
     // A diagram block names a view, and views exist only in a project's model (a template's ref is
     // matched loosely against each project's views): what it says is checked above, the view at compile time.
-    if (selectsDiagram(spec)) return;
+    if (selectsDiagram(spec) || selectsExchanges(spec)) return;
 
     // 2. Compliance content must never be selected by matching text.
     //    A document whose contents depend on whether an engineer typed "emc"

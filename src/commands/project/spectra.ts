@@ -8,8 +8,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import {
-    defaultRegistry, documentModelView, findProjectRoot, indexKinds, kindConformsTo, loadProjectModel, loadProjectSettings, ownProjectFiles, readSpectra,
-    spectraFileName, spectraJson, spectraSysml, spectraTables, spectraZip, withToolchainOverrides, SPECTRA_BASIS, type MemoModelDTO, type SpectraModelText,
+    defaultRegistry, documentModelView, findProjectRoot, loadProjectModel, loadProjectSettings, ownProjectFiles, readSpectra,
+    spectraFileName, spectraJson, spectraSubjects, spectraSysml, spectraTables, spectraZip, withToolchainOverrides, SPECTRA_BASIS, type MemoModelDTO, type SpectraModelText,
 } from '../../engine/index.js';
 
 const FORMATS = ['csv', 'json', 'sysml'] as const;
@@ -28,7 +28,7 @@ async function load(options: SpectraOptions) {
 
 /** The scope or system asked for, or the only one there is. */
 function subjectOf(dto: MemoModelDTO, asked: string | undefined): string {
-    const registry = indexKinds(dto.registries?.kinds ?? []), all = Object.values(dto.elements);
+    const all = Object.values(dto.elements);
     const listed = (ids: readonly string[]) => ids.map(id => `  ${id}`).join('\n');
     if (asked) {
         const found = dto.elements[asked] ? [asked] : all.filter(element => element.name === asked || element.shortName === asked || element.shortId === asked).map(element => element.id);
@@ -36,9 +36,7 @@ function subjectOf(dto: MemoModelDTO, asked: string | undefined): string {
         if (found.length > 1) throw new Error(`"${asked}" names more than one element. Give one of these with --of:\n${listed(found)}`);
         return found[0];
     }
-    const scopes = all.filter(element => !element.isDefinition && kindConformsTo(element.kind, 'SecurityAssessmentScope', registry)).map(element => element.id);
-    const systems = (dto.workspaceMembership?.workspaces ?? []).map(({ root }) => root).filter(id => dto.elements[id]);
-    const [only, ...others] = scopes.length ? scopes : systems;
+    const [only, ...others] = spectraSubjects(dto);
     if (!only) throw new Error('The model has no security assessment scope and no system to export.');
     if (others.length) throw new Error(`Say what to export with --of:\n${listed([only, ...others])}`);
     return only;

@@ -168,6 +168,23 @@ block, for a document you already have. Its documents are filed under **Interfac
 PDF from the command line needs a Chromium: Architect uses the one Playwright installed, its cache,
 your Chrome, or the one `MEMO_CHROMIUM` names.
 
+### Information exchanged in a document
+
+A `memo-query` block with `select: exchanges` lists what the units of a system send each other. For each exchange it says
+which link carries it, with its protocol, classification, encryption and authentication, and whether it crosses the
+boundary. What the model does not state reads "Not stated".
+
+````markdown
+```memo-query
+select: exchanges
+of: security::assessmentScope
+```
+````
+
+`of` is the qualified id of a security assessment scope or a system. Without it, the block covers each scope of the model,
+or each system when there is no scope. `limit` shows at most that many exchanges of each. The rows are the ones on
+**Cybersecurity › SPECTRA**.
+
 ### Example document (diagrams, interfaces, headers & systems)
 
 The example below combines multi-system identity (`{{system.*}}`), custom page header/footer chrome with a project logo, `select: diagram` query modes, `select: interfaces` queries, and an element query table in one Markdown document:

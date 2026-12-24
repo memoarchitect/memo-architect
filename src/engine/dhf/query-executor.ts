@@ -37,10 +37,11 @@
 import { unitTable, convertQuantity, parseQuantity } from '@memoarchitect/tools';
 import type { QueryContext } from './query-engine.js';
 import { interfacesDocument } from '../analysis/interfaces-document.js';
+import { exchangesDocument } from '../analysis/spectra-document.js';
 import { diagramEmbedFromQuery, diagramNote, diagramTextMarkdown, resolveDiagramRef } from './diagram-embed.js';
 import {
     MemoQueryError, executeQuery as selectRows, htmlCommentRanges, interfacesLayoutOf, isCommentedOut, parseColumn, parseMemoQuery,
-    resolveColumns, rowField, selectsDiagram, selectsInterfaces, selectsRelationships, validateInterfacesSpec,
+    resolveColumns, rowField, selectsDiagram, selectsExchanges, selectsInterfaces, selectsRelationships, validateExchangesSpec, validateInterfacesSpec,
     validateQuerySpec as validateRows, type MemoQuerySpec, type QueryRow, type RowContext,
 } from './query-rows.js';
 
@@ -48,7 +49,7 @@ export * from './query-rows.js';
 
 /** The problems with the units a block's columns name, read against the library's unit table. */
 function unitProblems(spec: MemoQuerySpec): string[] {
-    if (selectsInterfaces(spec) || selectsDiagram(spec)) return [];
+    if (selectsInterfaces(spec) || selectsExchanges(spec) || selectsDiagram(spec)) return [];
     return resolveColumns(spec).flatMap(column => {
         const { unit } = parseColumn(column);
         if (unit === undefined) return [];
@@ -231,6 +232,17 @@ function renderInterfacesQuery(spec: MemoQuerySpec, ctx: QueryContext, where: st
     return `\n${result.markdown}\n`;
 }
 
+/** A `select: exchanges` block, the same table as in the Architect preview. */
+function renderExchangesQuery(spec: MemoQuerySpec, ctx: QueryContext, where: string): string {
+    const problems = validateExchangesSpec(spec);
+    if (problems.length > 0) throw new MemoQueryError(problems.join('; '), where);
+    const model = ctx.modelView?.();
+    if (!model) throw new MemoQueryError('`select: exchanges` needs the model view, which this caller did not provide', where);
+    const result = exchangesDocument(model, { of: spec.of?.trim(), limit: spec.limit, foreign: ctx.foreign });
+    if (result.error) throw new MemoQueryError(result.error, where);
+    return result.count === 0 ? `\n_${spec.empty ?? 'No results found.'}_\n` : `\n${result.markdown}\n`;
+}
+
 /**
  * A `select: diagram` block. The picture is a note here (the command line draws
  * none); the description and elements table are the words every surface writes.
@@ -278,6 +290,7 @@ export function processMemoQueryBlocks(
 
         try {
             if (selectsInterfaces(spec)) return renderInterfacesQuery(spec, ctx, where);
+            if (selectsExchanges(spec)) return renderExchangesQuery(spec, ctx, where);
             if (selectsDiagram(spec)) return renderDiagramQuery(spec, ctx, where);
             const elements = executeQuery(spec, ctx, where);
             return renderQueryResult(spec, elements, ctx);

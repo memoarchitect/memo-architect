@@ -29,7 +29,7 @@
 
 import { columnCell, columnLabel } from './query-columns';
 import { documentRows } from './query-context';
-import { executeQuery, interfacesDocument, interfacesLayout, parseColumn, parseInterfacesDirective, parseMemoQuery, resolveColumns, rowField, type QueryRow, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
+import { exchangesDocument, executeQuery, selectsExchanges, validateExchangesSpec, interfacesDocument, interfacesLayout, parseColumn, parseInterfacesDirective, parseMemoQuery, resolveColumns, rowField, type QueryRow, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 import { effectiveVersion, effectiveProductName, resolveDocumentSystem } from './document-chrome';
 import { extractFrontmatterScalar } from './template-utils';
@@ -407,6 +407,13 @@ function resolveDirectives(
         // The rows are the export's own (query-rows.ts), so the two cannot disagree on what a document contains.
         const spec = parseMemoQuery(block);
         if (!spec) return '<span class="directive-error">⚠ memo-query — this block is not a list of `key: value` lines</span>';
+        // `select: exchanges`: the table the export writes, cut to the preview's length.
+        if (selectsExchanges(spec)) {
+            const problems = validateExchangesSpec(spec);
+            const result = problems.length ? { error: problems.join('; '), count: 0, markdown: '' } : exchangesDocument(model, { of: spec.of?.trim(), limit: spec.limit === undefined ? opts.previewLimit : Math.min(spec.limit, opts.previewLimit ?? spec.limit) });
+            if (result.error) return `<span class="directive-error">⚠ memo-query select: exchanges — ${escapeHtml(result.error)}</span>`;
+            return `\n\n${result.count === 0 ? `_${emptyMsg}_` : result.markdown}\n\n`;
+        }
         const ctx = documentRows(model);
         let rows: QueryRow[];
         try {

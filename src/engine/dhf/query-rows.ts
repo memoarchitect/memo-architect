@@ -18,7 +18,7 @@ export type RowContext = Pick<QueryContext, 'allElements' | 'elementsByKinds' | 
 // ─── Query Block Schema ───────────────────────────────────────────────────────
 
 /** What a query selects. Relationship rows carry `source.*` / `target.*` paths. */
-export type QuerySelect = 'elements' | 'relationships' | 'interfaces' | 'diagram';
+export type QuerySelect = 'elements' | 'relationships' | 'interfaces' | 'exchanges' | 'diagram';
 
 /** One row of a result set — an element, or a relationship under `select: relationships`. */
 export type QueryRow = MemoElement | MemoRelationship;
@@ -54,7 +54,7 @@ export interface MemoQuerySpec {
     /** For metric: label + value field */
     label?: string;
     value?: string;
-    /** `select: interfaces`: the part whose boundary is asked about (a qualified id). */
+    /** `select: interfaces`: the part whose boundary is asked about (a qualified id). `select: exchanges`: the scope or system, when not each one. */
     of?: string;
     /** `select: interfaces`: only the interfaces to this part. */
     with?: string;
@@ -131,7 +131,7 @@ const KNOWN_KEYS = new Set([
 
 const KNOWN_DISPLAYS = new Set(['table', 'list', 'matrix', 'grouped', 'count', 'metric']);
 
-const KNOWN_SELECTS = new Set<QuerySelect>(['elements', 'relationships', 'interfaces', 'diagram']);
+const KNOWN_SELECTS = new Set<QuerySelect>(['elements', 'relationships', 'interfaces', 'exchanges', 'diagram']);
 
 /** What a `select: interfaces` block may say, and how it may display. */
 const INTERFACE_KEYS = new Set(['select', 'of', 'with', 'ports', 'display', 'sections', 'group', 'empty', 'limit']);
@@ -144,6 +144,21 @@ export function selectsDiagram(spec: MemoQuerySpec): boolean {
 /** True when this spec asks for interfaces (`select: interfaces`), which the interfaces document renders. */
 export function selectsInterfaces(spec: MemoQuerySpec): boolean {
     return spec.select === 'interfaces';
+}
+
+const EXCHANGE_KEYS = new Set(['select', 'of', 'empty', 'limit']);
+
+/** True when this spec asks for what crosses the links of a system (`select: exchanges`). */
+export function selectsExchanges(spec: MemoQuerySpec): boolean {
+    return spec.select === 'exchanges';
+}
+
+/** The problems with a `select: exchanges` block, checked without a model. */
+export function validateExchangesSpec(spec: MemoQuerySpec): string[] {
+    const problems = Object.keys(spec).filter(key => !EXCHANGE_KEYS.has(key)).map(key => `\`${key}:\` does not apply to \`select: exchanges\` (known: ${[...EXCHANGE_KEYS].sort().join(', ')})`);
+    if (spec.of !== undefined && (typeof spec.of !== 'string' || !spec.of.trim())) problems.push('`of:` must be the qualified id of a security assessment scope or a system');
+    if (spec.limit !== undefined && !(Number.isInteger(spec.limit) && spec.limit > 0)) problems.push('`limit:` must be a whole number above 0');
+    return problems;
 }
 
 /** The layout a `select: interfaces` block asks for; `sections:` may be a list or a comma-separated line. */
@@ -301,6 +316,7 @@ function diagnoseDottedPath(path: string, relationships: boolean): string | unde
  */
 export function validateQuerySpec(spec: MemoQuerySpec): string[] {
     if (selectsInterfaces(spec)) return validateInterfacesSpec(spec);
+    if (selectsExchanges(spec)) return validateExchangesSpec(spec);
     if (selectsDiagram(spec)) return diagramEmbedFromQuery(spec as Record<string, unknown>).problems;
     const problems: string[] = [];
     const relationships = selectsRelationships(spec);

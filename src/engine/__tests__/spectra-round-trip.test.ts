@@ -7,6 +7,7 @@ import { modelToDTO, type MemoModelDTO } from '../index.js';
 import { workspaceMembershipToDTO } from '@memoarchitect/tools';
 import { readSpectra, spectraJson, spectraZip } from '../analysis/spectra-files.js';
 import { spectraSysml } from '../analysis/spectra-sysml.js';
+import { processMemoQueryBlocks } from '../dhf/query-executor.js';
 import { spectraProblems } from '../analysis/spectra-check.js';
 import { spectraMapping, spectraTables, type SpectraExport } from '../analysis/spectra.js';
 
@@ -139,4 +140,17 @@ describe.runIf(compilerConfigured)('SPECTRA files, there and back', () => {
         expect(own(again.made)).toEqual(own(first.made));
         expect(again.made.tables.find(({ name }) => name === 'Channels')!.rows.filter(row => row.isWireless).map(row => row.Name)).toEqual(['radio']);
     }, 240_000);
+
+    it('a document lists the same exchanges, for one boundary or for each', () => {
+        const ask = (block: string) => processMemoQueryBlocks(`\`\`\`memo-query\nselect: exchanges\n${block}\`\`\``, { modelView: () => first.dto } as never);
+        const other = { modelView: () => first.dto, foreign: () => true } as never;
+        expect(processMemoQueryBlocks('```memo-query\nselect: exchanges\nempty: "None."\n```', other)).toBe('\n_None._\n');
+        const all = ask('');
+        expect(all.split('\n').filter(line => line.startsWith('| ')).length).toBe(first.made.exchanges.length + 2);
+        expect(all).toContain('| controller | server | Room reading | Site cable | HTTPS | confidential data | Yes | No | Crosses it |');
+        expect(all).toContain('| controller | panel | secret | wire | Not stated | Not stated | Not stated | Not stated | Inside |');
+        expect(ask('limit: 1\n')).toContain('more._');
+        expect(() => ask('of: nowhere\n')).toThrow('no element "nowhere"');
+        expect(() => ask('columns: name\n')).toThrow('does not apply to `select: exchanges`');
+    });
 });
