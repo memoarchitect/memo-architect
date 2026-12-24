@@ -30,7 +30,7 @@ import { DiagramKind } from '@engine/browser';
 import { actionMembers } from './operational-presentation';
 import { allocationIndex } from './functional-allocation';
 import { ontologyLabel } from './ontology-labels';
-import { securityItems } from './security-items';
+import { securityItems } from '@engine/browser';
 import { actionDrillSource, childrenOf, definitionSubtree, drillTarget } from './system-navigator';
 import { workspaceOptions, workspaceTree, type WorkspaceNode } from './workspace-scope';
 import type { DhfDoc } from '../store/model-store';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoModelDTO } from '@engine/browser';
 import { exploreSoftwareOverview } from '../hierarchy-explore';
-import { securityItemsOfSystem } from '../security-items';
+import { securityItemsOfSystem } from '@engine/browser';
 
 const element = (id: string, kind: string, attributes: Record<string, string> = {}) => ({ id, name: id, kind, construct: 'part', attributes });
 const cyber = (name: string, items: string[] = [], superType?: string) => ({ name, label: name, namespace: ['assurance', 'cybersecurity'], construct: 'part def', attributes: [], items: items.map(item => ({ name: item, isReference: true })), superType });

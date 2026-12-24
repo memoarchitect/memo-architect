@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { attackSurface } from '../analysis/attack-surface.js';
 import { spectraTables, type SpectraTableName } from '../analysis/spectra.js';
 import { brokenConstraints } from './spectra-constraints.js';
 import type { MemoElement, MemoModelDTO, MemoRelationship } from '../index.js';
@@ -10,8 +11,8 @@ const element = (id: string, construct: string, kind: string, attributes: Record
 } as MemoElement);
 const rel = (id: string, type: string, sourceId: string, targetId: string, extra: Partial<MemoRelationship> = {}): MemoRelationship =>
     ({ id, type, sourceId, targetId, sourceEnd: '', targetEnd: '', file: '', ...extra } as MemoRelationship);
-const kind = (name: string, construct: string, superType?: string, terms: [column: string, value: string, when?: string][] = []) =>
-    ({ name, construct, superType, exchangeTerms: terms.map(([column, value, when]) => ({ format: FORMAT, column, value, when })) });
+const kind = (name: string, construct: string, superType?: string, terms: [column: string, value: string, when?: string][] = [], references: string[] = [], namespace = references.length ? 'memo_cybersecurity' : '') =>
+    ({ name, construct, superType, namespace, items: references.map(reference => ({ name: reference, isReference: true })), exchangeTerms: terms.map(([column, value, when]) => ({ format: FORMAT, column, value, when })) });
 
 /** A monitor with an app and a store, joined to a server outside it. */
 function model(extra: MemoElement[] = [], links: MemoRelationship[] = []): MemoModelDTO {
@@ -25,7 +26,7 @@ function model(extra: MemoElement[] = [], links: MemoRelationship[] = []): MemoM
         element('way', 'part', 'AttackSurface', { exposedElement: 'app::net', wireless: 'true', encrypted: 'false' }),
         element('kept', 'part', 'StoredInformation', { storedItem: 'reading', storedIn: 'store', encryptedAtRest: 'true' }),
         element('zone', 'part', 'TrustBoundary', { enclosedElement: 'app, store' }),
-        element('asset', 'part', 'CybersecurityAsset', { protectedItem: 'reading', confidentialityNeed: 'SecurityNeedKind::high' }),
+        element('asset', 'part', 'CybersecurityAsset', { protectedItem: 'reading', holder: 'store', confidentialityNeed: 'SecurityNeedKind::high' }),
         element('login', 'part', 'CyberMitigation', { protectedElement: 'app', controlCatalog: 'Catalog', controlReference: 'IA-2(1), AC-3' }),
         ...extra,
     ];
@@ -41,8 +42,10 @@ function model(extra: MemoElement[] = [], links: MemoRelationship[] = []): MemoM
                 kind('MemoElement', 'part def'), kind('System', 'part def', 'MemoElement'), kind('Software', 'part def', 'MemoElement', [['Artifacts.Category', 'Software']]),
                 kind('NetPort', 'port def'), kind('Reading', 'item def', undefined, [['Datatypes.Category', 'Information']]),
                 kind('User', 'part def', 'MemoElement', [['Agents.Category', 'Operator']]),
-                kind('AttackSurface', 'part def'), kind('StoredInformation', 'part def'), kind('TrustBoundary', 'part def', undefined, [['Assemblies.Category', 'Group']]),
-                kind('CybersecurityAsset', 'part def', undefined, [['Datatypes.ImpactLevel', 'High', 'SecurityNeedKind::high']]), kind('CyberMitigation', 'part def'),
+                kind('AttackSurface', 'part def', undefined, [], ['exposedElement']), kind('StoredInformation', 'part def', undefined, [], ['storedItem', 'storedIn']), kind('TrustBoundary', 'part def', undefined, [['Assemblies.Category', 'Group']], ['enclosedElement']),
+                kind('CybersecurityAsset', 'part def', undefined, [['Datatypes.ImpactLevel', 'High', 'SecurityNeedKind::high']], ['protectedItem', 'holder']), kind('CyberMitigation', 'part def', undefined, [], ['protectedElement']),
+                kind('MemoFunction', 'action def'), kind('ThreatActor', 'part def', undefined, [['Attackers.Category', 'Attacker']], ['targets']), kind('OperationalCapability', 'part def'), kind('SecurityAssessmentScope', 'part def'),
+                kind('TopicPort', 'port def', undefined, [], ['topic'], 'memo_middleware'),
             ],
         },
         workspaceMembership: {
@@ -51,7 +54,7 @@ function model(extra: MemoElement[] = [], links: MemoRelationship[] = []): MemoM
         },
     } as unknown as MemoModelDTO;
 }
-const made = (of = model()) => spectraTables(of, 'Monitor');
+const made = (of = model(), subject = 'Monitor') => spectraTables(of, subject);
 const rows = (name: SpectraTableName, of = made()) => of.tables.find(table => table.name === name)!.rows;
 
 describe('spectraTables', () => {
@@ -87,6 +90,62 @@ describe('spectraTables', () => {
         expect(rows('Assemblies', result)).toEqual([expect.objectContaining({ Name: 'zone', Category: 'Group', 'Nodes unique': 'app; store' })]);
         expect(rows('Mitigations', result).map(row => row['Control Name'])).toEqual(['IA-2(1)', 'AC-3']);
         expect(rows('Agents', result)).toEqual([expect.objectContaining({ Name: 'nurse', Category: 'Operator' })]);
+    });
+
+    it('gives the functions of the system as a whole and of its units, not those of another', () => {
+        const result = made(model(['measure', 'show', 'serve'].map(name => element(name, 'action', 'MemoFunction')),
+            [rel('f1', 'allocatedTo', 'measure', 'monitor'), rel('f2', 'performs', 'app', 'show'), rel('f3', 'performs', 'server', 'serve')]));
+        expect(rows('Functions', result).map(row => row.Name).sort()).toEqual(['measure', 'show']);
+    });
+
+    it('names the same parties as the attack surface, through a part that groups both sides', () => {
+        const grouped = model([
+            element('all', 'part', 'Software'), element('all::p', 'port', 'NetPort'), element('ours', 'part', 'Software'),
+            element('far', 'part', 'Software'), element('far::p', 'port', 'NetPort'),
+            element('scope', 'part', 'SecurityAssessmentScope', { assessedSystem: 'monitor', assessedUnit: 'store' }),
+        ], [
+            rel('c1', 'composes', 'all', 'ours'), rel('c2', 'composes', 'all', 'far'), rel('c3', 'composes', 'ours', 'app'), rel('c4', 'composes', 'ours', 'store'),
+            rel('across', 'interface', 'app::net', 'far::p'), rel('acrossReading', 'flow', 'app::net', 'far::p', { flowItem: 'reading' }), rel('stop', 'interface', 'app::bus', 'all::p'),
+        ]);
+        Object.assign(grouped.workspaceMembership!.membership, { ours: ['Monitor'], far: ['Server'], all: ['Whole'] });
+        const result = made(grouped, 'scope'), exported = rows('Units', result).map(row => row.Name);
+        expect(brokenConstraints(result)).toEqual([]);
+        expect(exported).toEqual(expect.arrayContaining(['app', 'store', 'far']));
+        expect(exported).not.toEqual(expect.arrayContaining(['ours']));
+        expect(exported).not.toEqual(expect.arrayContaining(['all']));
+        // The link to the group itself is an entry point too, but no unit: the export lists it as a gap.
+        const named = attackSurface(grouped, 'scope').entryPoints.filter(entry => entry.group === 'connected').flatMap(entry => entry.outside.filter(outside => outside !== 'all').map(outside => `${entry.partId} ${outside}`));
+        const crossing = rows('Channels', result).filter(row => row.isBoundary === 'true').map(row => row.Units.replace(';', ''));
+        expect(new Set(crossing)).toEqual(new Set(named));
+        expect(result.gaps).toContainEqual({ table: 'Channels', text: '1 link stops at the system or a group of parts, not at a unit, and is left out' });
+    });
+
+    it('takes who sends from the port or the flow, not from how the link is written', () => {
+        const typed = (id: string, direction: string) => element(id, 'port', 'NetPort', {}, { portSpec: { type: 'NetPort', direction }, parameters: [{ name: 'payload', type: 'command', direction }] } as never);
+        const topic = element('app::t', 'port', 'TopicPort', { topic: 'command' }, { portSpec: { type: 'TopicPort', direction: 'in' } } as never);
+        const result = made(model([typed('app::a', 'in'), typed('app::b', 'inout'), topic, ...['x', 'y', 'z', 'w'].map(name => element(`server::${name}`, 'port', 'NetPort')), element('app::s', 'port', 'TopicPort', { topic: 'command' })], [
+            rel('receives', 'interface', 'app::a', 'server::x'), rel('both', 'interface', 'app::b', 'server::y'), rel('subscribes', 'interface', 'app::t', 'server::z'), rel('unsaid', 'interface', 'app::s', 'server::w'),
+            rel('answer', 'flow', 'server::api', 'app::net', { flowItem: 'command' }),
+        ]));
+        const over = (channel: string) => rows('Exchanges', result).filter(row => row.Channel === channel).map(row => `${row.From} ${row.To} ${row.isInput}`);
+        expect(over('receives')).toEqual(['server app true']);
+        expect(over('both')).toEqual(['app server false', 'server app true']);
+        expect(over('subscribes')).toEqual(['server app true']);
+        expect(over('unsaid')).toEqual([]);
+        expect(result.gaps).toContainEqual({ table: 'Exchanges', text: '1 item has no stated sender, and its exchange is left out' });
+        expect(brokenConstraints(result)).toEqual([]);
+    });
+
+    it('leaves out what is about another system', () => {
+        const other = model([
+            element('secret', 'item', 'Reading'), element('theirs', 'part', 'CybersecurityAsset', { protectedItem: 'secret', holder: 'server' }), element('thief', 'part', 'ThreatActor', { targets: 'server' }),
+            element('mine', 'part', 'ThreatActor', { targets: 'app' }), element('serving', 'part', 'OperationalCapability'), element('measuring', 'part', 'OperationalCapability'),
+        ]);
+        Object.assign(other.workspaceMembership!.membership, { theirs: ['Server'], thief: ['Server'], serving: ['Server'], measuring: ['Monitor'] });
+        const result = made(other);
+        expect(rows('Datatypes', result).map(row => row.Name)).toEqual(['reading']);
+        expect(rows('Attackers', result).map(row => row.Name)).toEqual(['mine']);
+        expect(rows('Capabilities', result).map(row => row.Name)).toEqual(['measuring']);
     });
 
     it('tells two elements with one name apart, and keeps the list separator out of names', () => {

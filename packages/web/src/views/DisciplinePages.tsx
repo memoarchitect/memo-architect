@@ -32,7 +32,7 @@ import { AttackTechniquesView, TriageView, VulnerabilitiesView, WeaknessesView }
 import { useNavigation } from '../navigation/use-navigation';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
 import { ontologyLabel } from '../lib/ontology-labels';
-import { securityItemsOfSystem } from '../lib/security-items';
+import { securityItemsOfSystem } from '@engine/browser';
 import { byShortId } from '../lib/system-scope';
 import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';

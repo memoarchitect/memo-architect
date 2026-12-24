@@ -1,4 +1,5 @@
 // The constraints SPECTRA's CSV volume states for its tables, as a check: there is no public tool to read a file with.
+// It shows that the tables agree with each other. That they agree with the model is for the tests to compare.
 
 import type { SpectraExport, SpectraTableName } from '../analysis/spectra.js';
 
