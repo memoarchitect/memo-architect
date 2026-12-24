@@ -104,6 +104,21 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis') {
             onLaunch: () => openView({ type: 'systems' }, 'diagram', '/systems'),
         },
         {
+            id: 'nested-system-explorer',
+            label: 'Nested System Explorer',
+            path: '/nested-system-explorer',
+            group: 'structural',
+            icon: (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <rect x="6" y="6" width="5" height="5" rx="1" />
+                    <rect x="13" y="13" width="5" height="5" rx="1" />
+                    <path d="M11 8.5h4.5V13" />
+                </svg>
+            ),
+            onLaunch: () => openView({ type: 'nested-system-explorer' }, 'diagram', '/nested-system-explorer'),
+        },
+        {
             id: 'model-tree',
             label: 'Model Explorer',
             path: '/catalog',
@@ -572,7 +587,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis') {
     const placed = new Set([...behavioral, ...layerGroups.flatMap(group => group.apps)].map(app => app.id));
 
     const groups: ToolGroup[] = [
-        { title: 'Explore', apps: byId(['home', 'viewpoints', 'method', 'view-explorer', 'model-tree']) },
+        { title: 'Explore', apps: byId(['home', 'viewpoints', 'method', 'view-explorer', 'model-tree', 'nested-system-explorer']) },
         { title: 'Behavioral', apps: behavioral },
         ...layerGroups.filter(group => group.title === STRUCTURAL),
         { title: 'Software', apps: software },

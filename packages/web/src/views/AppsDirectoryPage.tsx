@@ -82,6 +82,10 @@ const APP_GUIDE: Record<string, AppGuideEntry> = {
         what: 'Systems overview showing the system of systems, constituent systems, and their breakdowns.',
         when: 'Use to navigate multi-system architectures and drill into any system’s logical, software, and hardware trees.',
     },
+    'nested-system-explorer': {
+        what: 'Dedicated infinite-depth drill-down IBD explorer with separate Logical, Hardware, and Software filters and inline properties.',
+        when: 'Use to step down level-by-level from System of Systems into subsystems, boards, and software modules with live internal links.',
+    },
     logical: {
         what: 'Logical architecture: systems, subsystems, logical components, boundaries, and logical connections.',
         when: 'Use to define solution-neutral structure, allocate functions, and specify isolation boundaries.',

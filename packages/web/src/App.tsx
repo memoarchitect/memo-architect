@@ -35,6 +35,7 @@ import { routerAddress } from './lib/router-address';
 
 // ─── Lazy-loaded views (code splitting for large deps like ReactFlow/ELK) ──
 const AppsDirectoryPage = lazy(() => import('./views/AppsDirectoryPage').then(m => ({ default: m.AppsDirectoryPage })));
+const NestedSystemExplorerPage = lazy(() => import('./views/NestedSystemExplorerPage').then(m => ({ default: m.NestedSystemExplorerPage })));
 const DiagramEditor = lazy(() => import('./views/DiagramEditor').then(m => ({ default: m.DiagramEditor })));
 const PageExplorer = lazy(() => import('./components/PageExplorer'));
 const DSMView = lazy(() => import('./views/DSMView').then(m => ({ default: m.DSMView })));
@@ -158,6 +159,8 @@ export function UnifiedCanvas() {
                 return <SymmetricExplorePage nodeId={activeView.nodeId} />;
             case 'apps-directory':
                 return <AppsDirectoryPage />;
+            case 'nested-system-explorer':
+                return <NestedSystemExplorerPage />;
             case 'dashboards':
                 return isFeatureEnabled('custom-dashboards') ? <DashboardList /> : <Dashboard />;
             case 'custom-dashboard':

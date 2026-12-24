@@ -53,6 +53,7 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     'capabilities-features': 'guide',
     dashboards: 'guide',
     'apps-directory': 'guide',
+    'nested-system-explorer': 'guide',
     'custom-dashboard': 'guide',
     guide: 'guide',
     pathway: 'guide',
@@ -136,6 +137,7 @@ export interface NavEntry {
 /** What the drawer lists, in order within each section. */
 export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'explore', label: 'System Explorer', icon: '◈', section: 'guide', target: { view: { type: 'explore' } } },
+    { id: 'nested-system-explorer', label: 'Nested System Explorer', icon: '❖', section: 'guide', target: { view: { type: 'nested-system-explorer' } } },
     { id: 'dashboard', label: 'Dashboard', icon: '⌂', section: 'guide', target: { mode: 'dashboard' } },
     { id: 'apps-directory', label: 'Apps & Tools Guide', icon: '⊞', section: 'guide', target: { view: { type: 'apps-directory' } } },
     { id: 'guide', label: 'Guided Pathways', icon: '🧭', section: 'guide', target: { view: { type: 'guide' } }, feature: 'guide' },
