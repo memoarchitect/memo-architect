@@ -19,7 +19,7 @@ import { DecompositionTree, type DecompositionNode } from '../components/ui/Deco
 import { GLYPHS } from '../components/ui/Cards';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { NewElementForm } from './NewElementForm';
-import { RiskAnalysis } from './RiskAnalysis';
+import { RiskOperationsPage } from './RiskOperationsPage';
 import { AttackSurfaceView, ThreatCategoriesView } from './CybersecurityViews';
 import { AttackTechniquesView, TriageView, VulnerabilitiesView, WeaknessesView } from './VulnerabilityViews';
 import { useNavigation } from '../navigation/use-navigation';
@@ -66,44 +66,7 @@ function useOpenElementProfile() {
 }
 
 export function RiskPage() {
-    const model = useModelStore(s => s.model);
-    const guide = useModelStore(s => s.guide);
-    const connected = useModelStore(s => s.connected);
-    const pinned = useModelStore(s => s.pinned);
-    const { realSystems, activeSystemId, setSelectedSystem, selectedSystem } = useRealSystems();
-    const openProfile = useOpenElementProfile();
-
-    if (!model) return <p role="status" style={{ padding: 24 }}>Loading risk analysis…</p>;
-    const safetyKinds = guide?.layers.find(l => l.name === 'disciplineSafetyRisk')?.elementKinds ?? RISK_KINDS;
-
-    return (
-        <div data-testid="risk-page" style={{ display: 'contents' }}>
-            <PageFrame
-                wide
-                title="Safety & Risk"
-                tone={3}
-                about="ISO 14971 risk management: hazards, hazardous situations, harms, failure modes, and risk controls."
-                tools={realSystems.length > 0 && (
-                    <SystemSelect
-                        tree
-                        label="System"
-                        leading={[{ value: '', label: 'Whole model' }]}
-                        choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
-                        value={activeSystemId}
-                        onChange={setSelectedSystem}
-                    />
-                )}
-            >
-                <RiskAnalysis
-                    model={model}
-                    workspace={activeSystemId || null}
-                    kinds={safetyKinds}
-                    canWrite={connected && !pinned}
-                    onOpen={id => openProfile(model.elements[id])}
-                />
-            </PageFrame>
-        </div>
-    );
+    return <RiskOperationsPage />;
 }
 
 /** Another reading of a page's elements, beside the list of them. */

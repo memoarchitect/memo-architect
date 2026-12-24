@@ -1,0 +1,884 @@
+// ─── Safety & Risk Operations Workbench (/risk) ──────────────────────────────
+//
+// Dedicated ISO 14971 / ISO TR 24971 risk management workbench segregated by
+// analysis discipline:
+//   - System Hazard Analysis (SHA): Hazard → Situation → Harm → Risk → Controls
+//   - HW dFMEA: Hardware design failure modes, effects, S/O/RBM → RAM
+//   - SW dFMEA: Software & SOUP failure modes, effects, controls
+//   - Process FMEA (pFMEA): Manufacturing & process failure modes with detection
+//   - Use-Related Risk (uFMEA / UEIP): Use errors, critical tasks, foreseeable misuse
+//   - Clinical Risk & Benefit-Risk: Harms, adverse events, post-market, benefit-risk
+//   - Risk Matrix & Controls: Live Severity × Probability matrix + controls tracker
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO } from '@engine/browser';
+import { useModelStore, getRegistries } from '../store/model-store';
+import { PageEmpty, PageFrame } from '../components/ui/PageFrame';
+import { SearchField, Segmented } from '../components/ui/Controls';
+import { SystemSelect } from '../components/ui/SystemSelect';
+import { NewElementForm } from './NewElementForm';
+import { elementColor } from '../lib/element-colors';
+import { ontologyKindOf } from '../lib/element-presentation';
+import { ontologyLabel } from '../lib/ontology-labels';
+import { elementUrl } from '../router';
+import { COLOR, FONT } from '../styles/tokens';
+
+type RiskTab = 'sha' | 'hw-dfmea' | 'sw-dfmea' | 'pfmea' | 'ufmea' | 'clinical' | 'matrix';
+type RiskStatusFilter = 'all' | 'unmitigated' | 'elevated' | 'benefit-risk';
+type InspectorTab = 'chain' | 'properties' | 'relations';
+
+const RISK_ROOT_KINDS = [
+    'Risk', 'Hazard', 'Harm', 'HazardousSituation', 'SequenceOfEvents', 'RiskControl',
+    'RiskMatrix', 'ResidualRisk', 'OverallResidualRiskEvaluation', 'BenefitRiskAnalysis',
+    'FailureMode', 'FailureCause', 'FailureEffect', 'FmeaItem', 'FaultTreeNode',
+    'UseError', 'UseRelatedRisk', 'ForeseeableMisuse', 'CriticalTask', 'SafetyCharacteristic',
+    'AdverseEvent', 'PostMarketSignal', 'ClinicalBenefit',
+] as const;
+
+const SEVERITY_ORDER = ['negligible', 'minor', 'serious', 'critical', 'catastrophic'] as const;
+const PROBABILITY_ORDER = ['noneobserved', 'improbable', 'remote', 'occasional', 'probable', 'frequent', 'always'] as const;
+
+function cleanEnum(val: unknown): string {
+    if (val === undefined || val === null) return '';
+    return String(val).split('::').pop()?.trim() ?? '';
+}
+
+function niceEnum(val: unknown): string {
+    const raw = cleanEnum(val);
+    if (!raw) return '—';
+    return raw.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()).trim();
+}
+
+function acceptabilityTone(val: unknown): { label: string; bg: string; fg: string; border: string } {
+    const raw = cleanEnum(val).toLowerCase();
+    if (raw.includes('unacceptable') || raw.includes('intolerable') || raw.includes('high')) {
+        return { label: 'Unacceptable', bg: '#FEF2F2', fg: '#B42318', border: '#FECACA' };
+    }
+    if (raw.includes('alarp') || raw.includes('medium') || raw.includes('moderate') || raw.includes('conditional')) {
+        return { label: 'ALARP', bg: '#FFFBEB', fg: '#B45309', border: '#FDE68A' };
+    }
+    if (raw.includes('acceptable') || raw.includes('low')) {
+        return { label: 'Acceptable', bg: '#ECFDF5', fg: '#047857', border: '#A7F3D0' };
+    }
+    return { label: raw ? niceEnum(raw) : 'Unscored', bg: '#F1F5F9', fg: '#475569', border: '#CBD5E1' };
+}
+
+function classifyFailureMode(el: MemoElement, linkedElements: MemoElement[]): 'hw-dfmea' | 'sw-dfmea' | 'pfmea' | 'ufmea' {
+    const explicit = cleanEnum(el.attributes?.fmeaKind ?? el.attributes?.fmeaType ?? el.attributes?.analysisType).toLowerCase();
+    if (explicit.includes('process') || explicit === 'pfmea') return 'pfmea';
+    if (explicit.includes('use') || explicit.includes('usability') || explicit === 'ufmea') return 'ufmea';
+    if (explicit.includes('software') || explicit.includes('soup') || explicit === 'sfmea' || explicit === 'swdfmea') return 'sw-dfmea';
+    if (explicit.includes('hardware') || explicit === 'dfmea' || explicit === 'hwdfmea') return 'hw-dfmea';
+
+    const text = `${el.package ?? ''} ${el.file ?? ''} ${el.attributes?.sourceReference ?? ''} ${el.name}`.toLowerCase();
+    if (text.includes('pfmea') || text.includes('process_fmea') || text.includes('manufacturing')) return 'pfmea';
+    if (text.includes('ufmea') || text.includes('use_error') || text.includes('usability') || text.includes('ueip')) return 'ufmea';
+    if (text.includes('soup') || text.includes('sw_fmea') || text.includes('sw_dfmea') || text.includes('software_fmea') || text.includes('firmware')) return 'sw-dfmea';
+
+    const hasSwLink = linkedElements.some(x =>
+        (x.layer ?? '').toLowerCase() === 'software' || /Software|Soup|Firmware|Module|Process|Node/i.test(x.kind),
+    );
+    const hasHwLink = linkedElements.some(x =>
+        (x.layer ?? '').toLowerCase() === 'hardware' || /Hardware|Physical|Board|Assembly|Cable|Connector|Electrical/i.test(x.kind),
+    );
+    if (hasSwLink && !hasHwLink) return 'sw-dfmea';
+    return 'hw-dfmea';
+}
+
+function isUseRelatedRisk(el: MemoElement, registry: ReturnType<typeof indexKinds>): boolean {
+    if (
+        kindConformsTo(el.kind, 'UseError', registry)
+        || kindConformsTo(el.kind, 'ForeseeableMisuse', registry)
+        || kindConformsTo(el.kind, 'CriticalTask', registry)
+        || /UseError|UseRelated|Usability|Misuse|CriticalTask/i.test(el.kind)
+    ) return true;
+    const text = `${el.attributes?.sourceReference ?? ''} ${el.name} ${el.doc ?? ''}`.toLowerCase();
+    return /\b(use error|usability|ueip|ufmea|misuse|operator error|user error|labeling|ifu)\b/.test(text);
+}
+
+function isClinicalItem(el: MemoElement, registry: ReturnType<typeof indexKinds>): boolean {
+    return (
+        kindConformsTo(el.kind, 'Harm', registry)
+        || kindConformsTo(el.kind, 'AdverseEvent', registry)
+        || kindConformsTo(el.kind, 'PostMarketSignal', registry)
+        || kindConformsTo(el.kind, 'ClinicalBenefit', registry)
+        || kindConformsTo(el.kind, 'BenefitRiskAnalysis', registry)
+        || kindConformsTo(el.kind, 'OverallResidualRiskEvaluation', registry)
+        || /Harm|AdverseEvent|PostMarket|BenefitRisk|ClinicalBenefit|OverallResidual/i.test(el.kind)
+    );
+}
+
+export function RiskOperationsPage() {
+    const model = useModelStore(s => s.model);
+    const storeWorkspace = useModelStore(s => s.workspace);
+    const connected = useModelStore(s => s.connected);
+    const pinned = useModelStore(s => s.pinned);
+    const navigate = useNavigate();
+
+    const [selectedSystem, setSelectedSystem] = useState<string>('');
+    const [activeTab, setActiveTab] = useState<RiskTab>('sha');
+    const [statusFilter, setStatusFilter] = useState<RiskStatusFilter>('all');
+    const [search, setSearch] = useState('');
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [inspectorTab, setInspectorTab] = useState<InspectorTab>('chain');
+    const [matrixMode, setMatrixMode] = useState<'initial' | 'residual'>('residual');
+    const [addingKind, setAddingKind] = useState<string | null>(null);
+    const [collapsedRelGroups, setCollapsedRelGroups] = useState<Set<string>>(() => new Set());
+
+    const writable = connected && !pinned;
+
+    // Assurance / Risk is always tied to a concrete system (never System of Systems).
+    const realSystems = useMemo(() => {
+        const ws = model?.workspaceMembership?.workspaces ?? [];
+        const systems = ws
+            .filter(w => w.scope === 'system' && Boolean(model?.elements[w.root]))
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+        if (systems.length > 0) return systems;
+        return ws
+            .filter(w => Boolean(model?.elements[w.root]))
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    }, [model]);
+
+    const defaultSystemId = useMemo(() => {
+        if (storeWorkspace && realSystems.some(w => w.root === storeWorkspace)) return storeWorkspace;
+        if (!model || realSystems.length === 0) return '';
+        const home = model.workspaceMembership?.home ?? {};
+        const counts = new Map<string, number>();
+        for (const el of Object.values(model.elements)) {
+            if (el.isDefinition) continue;
+            if (el.layer !== 'safety' && !/Hazard|Harm|Risk|FailureMode|UseError/i.test(el.kind)) continue;
+            const h = home[el.id];
+            if (h) counts.set(h, (counts.get(h) ?? 0) + 1);
+        }
+        const best = realSystems.reduce((top, w) => ((counts.get(w.root) ?? 0) > (counts.get(top.root) ?? 0) ? w : top), realSystems[0]);
+        return best.root;
+    }, [model, realSystems, storeWorkspace]);
+
+    const activeSystemId = selectedSystem && realSystems.some(w => w.root === selectedSystem)
+        ? selectedSystem
+        : defaultSystemId;
+    const activeSystem = realSystems.find(w => w.root === activeSystemId);
+
+    // Scope all safety/risk elements to the selected concrete system via workspaceMembership.home.
+    const data = useMemo(() => {
+        if (!model) {
+            return {
+                allRiskElements: [] as MemoElement[],
+                shaRisks: [] as MemoElement[],
+                hwFmea: [] as MemoElement[],
+                swFmea: [] as MemoElement[],
+                pFmea: [] as MemoElement[],
+                uFmea: [] as MemoElement[],
+                clinicalItems: [] as MemoElement[],
+                hazards: [] as MemoElement[],
+                harms: [] as MemoElement[],
+                controls: [] as MemoElement[],
+                matrices: [] as MemoElement[],
+                linkedById: new Map<string, { relType: string; dir: 'out' | 'in'; el: MemoElement }[]>(),
+                mitigationsById: new Map<string, MemoElement[]>(),
+                hazardsById: new Map<string, MemoElement[]>(),
+                harmsById: new Map<string, MemoElement[]>(),
+            };
+        }
+        const registry = indexKinds(model.registries?.kinds ?? []);
+        const home = model.workspaceMembership?.home ?? {};
+        const membership = model.workspaceMembership?.membership ?? {};
+        const concreteIds = new Set(realSystems.map(w => w.root));
+
+        const inScope = (el: MemoElement): boolean => {
+            if (el.isDefinition) return false;
+            const isRiskKind = el.layer === 'safety'
+                || RISK_ROOT_KINDS.some(k => kindConformsTo(el.kind, k, registry))
+                || /Hazard|Harm|Risk|FailureMode|FailureCause|Fmea|FaultTree|UseError|Misuse|AdverseEvent|PostMarket|BenefitRisk/i.test(el.kind);
+            if (!isRiskKind) return false;
+            if (!activeSystemId) return true;
+            const h = home[el.id];
+            if (h === activeSystemId) return true;
+            if (h && concreteIds.has(h)) return false;
+            return (membership[el.id] ?? []).includes(activeSystemId);
+        };
+
+        const allRiskElements = Object.values(model.elements)
+            .filter(inScope)
+            .sort((a, b) => (a.shortId ?? a.name).localeCompare(b.shortId ?? b.name, undefined, { numeric: true }));
+        const inScopeIds = new Set(allRiskElements.map(e => e.id));
+
+        const linkedById = new Map<string, { relType: string; dir: 'out' | 'in'; el: MemoElement }[]>();
+        const mitigationsById = new Map<string, MemoElement[]>();
+        const hazardsById = new Map<string, MemoElement[]>();
+        const harmsById = new Map<string, MemoElement[]>();
+
+        const pushUnique = (map: Map<string, MemoElement[]>, key: string, target: MemoElement) => {
+            const list = map.get(key) ?? [];
+            if (!list.some(x => x.id === target.id)) list.push(target);
+            map.set(key, list);
+        };
+
+        for (const rel of model.relationships) {
+            const srcIn = inScopeIds.has(rel.sourceId);
+            const tgtIn = inScopeIds.has(rel.targetId);
+            if (!srcIn && !tgtIn) continue;
+            const src = model.elements[rel.sourceId];
+            const tgt = model.elements[rel.targetId];
+            if (!src || !tgt) continue;
+            if (srcIn) {
+                const list = linkedById.get(src.id) ?? [];
+                list.push({ relType: rel.type, dir: 'out', el: tgt });
+                linkedById.set(src.id, list);
+            }
+            if (tgtIn) {
+                const list = linkedById.get(tgt.id) ?? [];
+                list.push({ relType: rel.type, dir: 'in', el: src });
+                linkedById.set(tgt.id, list);
+            }
+            const t = rel.type.toLowerCase();
+            if (t === 'mitigates' || t === 'reduces' || t === 'controls') {
+                if (tgtIn) pushUnique(mitigationsById, tgt.id, src);
+                if (srcIn) pushUnique(mitigationsById, src.id, tgt);
+            }
+            if (t === 'estimatedfor' || t === 'leadstoharm' || t === 'tracesrisk' || t === 'causes') {
+                if (srcIn && kindConformsTo(tgt.kind, 'Hazard', registry)) pushUnique(hazardsById, src.id, tgt);
+                if (tgtIn && kindConformsTo(src.kind, 'Hazard', registry)) pushUnique(hazardsById, tgt.id, src);
+                if (srcIn && kindConformsTo(tgt.kind, 'Harm', registry)) pushUnique(harmsById, src.id, tgt);
+                if (tgtIn && kindConformsTo(src.kind, 'Harm', registry)) pushUnique(harmsById, tgt.id, src);
+            }
+        }
+
+        const shaRisks: MemoElement[] = [];
+        const hwFmea: MemoElement[] = [];
+        const swFmea: MemoElement[] = [];
+        const pFmea: MemoElement[] = [];
+        const uFmea: MemoElement[] = [];
+        const clinicalItems: MemoElement[] = [];
+        const hazards: MemoElement[] = [];
+        const harms: MemoElement[] = [];
+        const controls: MemoElement[] = [];
+        const matrices: MemoElement[] = [];
+
+        for (const el of allRiskElements) {
+            if (kindConformsTo(el.kind, 'RiskMatrix', registry)) {
+                matrices.push(el);
+                continue;
+            }
+            if (kindConformsTo(el.kind, 'Hazard', registry)) hazards.push(el);
+            if (kindConformsTo(el.kind, 'Harm', registry)) harms.push(el);
+            if (kindConformsTo(el.kind, 'RiskControl', registry)) controls.push(el);
+
+            if (kindConformsTo(el.kind, 'Risk', registry) || kindConformsTo(el.kind, 'HazardousSituation', registry)) {
+                shaRisks.push(el);
+                if (isUseRelatedRisk(el, registry)) uFmea.push(el);
+                continue;
+            }
+            if (kindConformsTo(el.kind, 'FailureMode', registry) || /FailureMode|FmeaItem/i.test(el.kind)) {
+                const linked = (linkedById.get(el.id) ?? []).map(x => x.el);
+                const bucket = classifyFailureMode(el, linked);
+                if (bucket === 'hw-dfmea') hwFmea.push(el);
+                else if (bucket === 'sw-dfmea') swFmea.push(el);
+                else if (bucket === 'pfmea') pFmea.push(el);
+                else uFmea.push(el);
+                continue;
+            }
+            if (isUseRelatedRisk(el, registry)) {
+                uFmea.push(el);
+            }
+            if (isClinicalItem(el, registry)) {
+                clinicalItems.push(el);
+            }
+        }
+
+        return {
+            allRiskElements, shaRisks, hwFmea, swFmea, pFmea, uFmea, clinicalItems,
+            hazards, harms, controls, matrices, linkedById, mitigationsById, hazardsById, harmsById,
+        };
+    }, [model, activeSystemId, realSystems]);
+
+    const openProfile = (el: MemoElement) => {
+        useModelStore.getState().selectElement(el.id);
+        useModelStore.getState().setActiveMode('catalog');
+        useModelStore.getState().setActiveView({ type: 'element-detail', elementId: el.id });
+        navigate(elementUrl(el));
+    };
+
+    const currentItems = useMemo(() => {
+        const list =
+            activeTab === 'sha' ? data.shaRisks :
+            activeTab === 'hw-dfmea' ? data.hwFmea :
+            activeTab === 'sw-dfmea' ? data.swFmea :
+            activeTab === 'pfmea' ? data.pFmea :
+            activeTab === 'ufmea' ? data.uFmea :
+            activeTab === 'clinical' ? data.clinicalItems :
+            data.hazards;
+
+        const q = search.trim().toLowerCase();
+        return list.filter(el => {
+            if (statusFilter === 'unmitigated') {
+                const directMits = data.mitigationsById.get(el.id)?.length ?? 0;
+                const hazMits = (data.hazardsById.get(el.id) ?? []).reduce((s, h) => s + (data.mitigationsById.get(h.id)?.length ?? 0), 0);
+                if (directMits + hazMits > 0) return false;
+            }
+            if (statusFilter === 'elevated') {
+                const acc = cleanEnum(el.attributes?.acceptability).toLowerCase();
+                const ram = Number(el.attributes?.ram ?? el.attributes?.rpn ?? 0);
+                if (!acc.includes('unacceptable') && !acc.includes('alarp') && ram < 6) return false;
+            }
+            if (statusFilter === 'benefit-risk') {
+                if (String(el.attributes?.residualBenefitRiskRequired ?? '').toLowerCase() !== 'true') return false;
+            }
+            if (!q) return true;
+            const hay = [
+                el.shortId, el.attributes?.providedId, el.name, el.kind, el.doc,
+                el.attributes?.effect, el.attributes?.clinicalImpact, el.attributes?.sourceReference,
+                ...(data.hazardsById.get(el.id) ?? []).map(h => h.name),
+                ...(data.harmsById.get(el.id) ?? []).map(h => `${h.name} ${h.attributes?.clinicalImpact ?? ''}`),
+            ].filter(Boolean).join(' ').toLowerCase();
+            return hay.includes(q);
+        });
+    }, [activeTab, data, search, statusFilter]);
+
+    // Build live Severity × Probability matrix counts from SHA risks.
+    const matrixCounts = useMemo(() => {
+        const grid = new Map<string, MemoElement[]>();
+        for (const r of data.shaRisks) {
+            const sev = cleanEnum(matrixMode === 'initial' ? r.attributes?.severityEstimate : (r.attributes?.residualSeverityEstimate ?? r.attributes?.severityEstimate)).toLowerCase();
+            const prob = cleanEnum(matrixMode === 'initial' ? r.attributes?.probabilityEstimate : (r.attributes?.residualProbabilityEstimate ?? r.attributes?.probabilityEstimate)).toLowerCase();
+            if (!sev || !prob) continue;
+            const key = `${sev}|${prob}`;
+            const list = grid.get(key) ?? [];
+            list.push(r);
+            grid.set(key, list);
+        }
+        return grid;
+    }, [data.shaRisks, matrixMode]);
+
+    if (!model) return <p role="status" style={{ padding: 24 }}>Loading risk operations…</p>;
+
+    const inspectedEl = currentItems.find(e => e.id === selectedId)
+        ?? (selectedId ? model.elements[selectedId] : undefined)
+        ?? currentItems[0]
+        ?? null;
+
+    const registries = getRegistries(model);
+
+    const kpis = [
+        { label: 'Hazards', value: data.hazards.length, tone: '#B42318' },
+        { label: 'Risk estimates (SHA)', value: data.shaRisks.length, tone: '#C2410C' },
+        { label: 'HW dFMEA', value: data.hwFmea.length, tone: '#B45309' },
+        { label: 'SW dFMEA', value: data.swFmea.length, tone: '#0F766E' },
+        { label: 'Use-related (UEIP)', value: data.uFmea.length, tone: '#6D28D9' },
+        { label: 'Clinical / Harms', value: data.clinicalItems.length, tone: '#1D4ED8' },
+    ];
+
+    const addKindForTab =
+        activeTab === 'sha' ? 'Risk' :
+        activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea' ? 'FailureMode' :
+        activeTab === 'ufmea' ? 'UseError' :
+        activeTab === 'clinical' ? 'Harm' : 'Hazard';
+
+    return (
+        <div data-testid="risk-page" style={{ display: 'contents' }}>
+            <PageFrame
+                wide
+                title="Safety & Risk Operations"
+                tone={3}
+                about="ISO 14971 & ISO/TR 24971 risk management workbench: segregated System Hazard Analysis, HW/SW dFMEA, pFMEA, Use-Related Risk (UEIP), Clinical & Benefit-Risk, and live Risk Matrix."
+                tools={
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }}>
+                        {/* Row 1: Segregated Risk Analysis Tabs */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                            <Segmented
+                                label="Risk analysis discipline"
+                                wrap
+                                options={[
+                                    { value: 'sha' as RiskTab, label: `Hazard Analysis (${data.shaRisks.length})` },
+                                    { value: 'hw-dfmea' as RiskTab, label: `HW dFMEA (${data.hwFmea.length})` },
+                                    { value: 'sw-dfmea' as RiskTab, label: `SW dFMEA (${data.swFmea.length})` },
+                                    { value: 'pfmea' as RiskTab, label: `pFMEA (${data.pFmea.length})` },
+                                    { value: 'ufmea' as RiskTab, label: `Use / UEIP (${data.uFmea.length})` },
+                                    { value: 'clinical' as RiskTab, label: `Clinical / Harms (${data.clinicalItems.length})` },
+                                    { value: 'matrix' as RiskTab, label: `Risk Matrix & Controls` },
+                                ]}
+                                value={activeTab}
+                                onChange={next => { setActiveTab(next); setSelectedId(null); }}
+                            />
+                            {writable && (
+                                <button type="button" className="ui-pill" onClick={() => setAddingKind(addKindForTab)}>
+                                    + Add {addKindForTab.replace(/([A-Z])/g, ' $1').trim().toLowerCase()}
+                                </button>
+                            )}
+                        </div>
+
+                        {/* Row 2: Concrete System selector + Search + Risk filters */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 12px', borderRadius: 10, background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}` }}>
+                            <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>System</span>
+                            {realSystems.length > 0 && (
+                                <SystemSelect
+                                    label="System"
+                                    choices={realSystems.map(w => ({
+                                        key: w.root,
+                                        value: w.root,
+                                        label: w.name,
+                                        depth: 0,
+                                    }))}
+                                    value={activeSystemId}
+                                    onChange={next => { setSelectedSystem(next); setSelectedId(null); }}
+                                />
+                            )}
+                            <SearchField value={search} onChange={setSearch} placeholder="Filter by ID, hazard, failure mode, harm, effect…" />
+                            <button type="button" className="op-pill" aria-pressed={statusFilter === 'unmitigated'} onClick={() => setStatusFilter(statusFilter === 'unmitigated' ? 'all' : 'unmitigated')}>
+                                Unmitigated
+                            </button>
+                            <button type="button" className="op-pill" aria-pressed={statusFilter === 'elevated'} onClick={() => setStatusFilter(statusFilter === 'elevated' ? 'all' : 'elevated')}>
+                                ALARP / Unacceptable
+                            </button>
+                            <button type="button" className="op-pill" aria-pressed={statusFilter === 'benefit-risk'} onClick={() => setStatusFilter(statusFilter === 'benefit-risk' ? 'all' : 'benefit-risk')}>
+                                Benefit-Risk Req.
+                            </button>
+                        </div>
+
+                        {/* KPI Summary Strip */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 8 }}>
+                            {kpis.map(k => (
+                                <div key={k.label} style={{
+                                    padding: '8px 12px', borderRadius: 10,
+                                    border: `1px solid ${COLOR.borderLight}`, background: COLOR.surface,
+                                    display: 'flex', flexDirection: 'column', gap: 2,
+                                }}>
+                                    <span style={{ fontSize: 11, color: COLOR.muted, fontWeight: 600 }}>{k.label}</span>
+                                    <span style={{ fontSize: 18, fontWeight: 700, color: k.tone }}>{k.value}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                }
+            >
+                {addingKind && (
+                    <div style={{ marginBottom: 16 }}>
+                        <NewElementForm
+                            model={model}
+                            kinds={[addingKind]}
+                            addLabel={`Add ${addingKind}`}
+                            initiallyOpen
+                            onCreated={() => setAddingKind(null)}
+                            onCancel={() => setAddingKind(null)}
+                        />
+                    </div>
+                )}
+
+                {activeTab === 'matrix' ? (
+                    <div style={{ display: 'grid', gap: 18 }}>
+                        <div style={{ border: `1px solid ${COLOR.border}`, borderRadius: 12, background: COLOR.surface, padding: 18 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+                                <div>
+                                    <h3 style={{ margin: 0, fontSize: 16, color: COLOR.primary }}>Risk Acceptability Matrix (ISO 14971)</h3>
+                                    <p style={{ margin: '4px 0 0', fontSize: 12.5, color: COLOR.muted }}>
+                                        {data.matrices[0]?.attributes?.acceptabilityThresholds
+                                            ? String(data.matrices[0].attributes.acceptabilityThresholds)
+                                            : 'Severity × Probability distribution of scored risks for the selected system.'}
+                                    </p>
+                                </div>
+                                <Segmented
+                                    label="Matrix score stage"
+                                    options={[
+                                        { value: 'initial' as const, label: 'Initial (Pre-control)' },
+                                        { value: 'residual' as const, label: 'Residual (Post-control)' },
+                                    ]}
+                                    value={matrixMode}
+                                    onChange={setMatrixMode}
+                                />
+                            </div>
+                            <div style={{ overflowX: 'auto' }}>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                                    <thead>
+                                        <tr>
+                                            <th style={{ textAlign: 'left', padding: '8px 10px', border: `1px solid ${COLOR.borderLight}`, background: COLOR.surfaceAlt, color: COLOR.muted }}>
+                                                Severity ↓ / Probability →
+                                            </th>
+                                            {PROBABILITY_ORDER.map((p, idx) => (
+                                                <th key={p} style={{ textAlign: 'center', padding: '8px 8px', border: `1px solid ${COLOR.borderLight}`, background: COLOR.surfaceAlt, color: COLOR.primary, fontWeight: 600 }}>
+                                                    <div>P{idx}</div>
+                                                    <div style={{ fontSize: 10.5, fontWeight: 500, color: COLOR.muted }}>{niceEnum(p)}</div>
+                                                </th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {[...SEVERITY_ORDER].reverse().map((sev, revIdx) => {
+                                            const sevScore = SEVERITY_ORDER.length - revIdx;
+                                            return (
+                                                <tr key={sev}>
+                                                    <td style={{ padding: '8px 10px', border: `1px solid ${COLOR.borderLight}`, background: COLOR.surfaceAlt, fontWeight: 600, color: COLOR.primary, whiteSpace: 'nowrap' }}>
+                                                        S{sevScore} · {niceEnum(sev)}
+                                                    </td>
+                                                    {PROBABILITY_ORDER.map((prob, probScore) => {
+                                                        const items = matrixCounts.get(`${sev}|${prob}`) ?? [];
+                                                        const score = sevScore + probScore;
+                                                        const cellBg = score > 7 ? '#FEE2E2' : score >= 6 ? '#FEF3C7' : '#DCFCE7';
+                                                        const cellFg = score > 7 ? '#991B1B' : score >= 6 ? '#92400E' : '#166534';
+                                                        return (
+                                                            <td key={prob} style={{
+                                                                textAlign: 'center', padding: '10px 8px',
+                                                                border: `1px solid ${COLOR.borderLight}`,
+                                                                background: cellBg, color: cellFg,
+                                                                fontWeight: items.length > 0 ? 700 : 400,
+                                                            }}>
+                                                                {items.length > 0 ? (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => { setActiveTab('sha'); setSelectedId(items[0].id); }}
+                                                                        title={`Score ${score}: ${items.length} risk${items.length === 1 ? '' : 's'}`}
+                                                                        style={{
+                                                                            border: 0, background: 'rgba(255,255,255,0.75)', borderRadius: 999,
+                                                                            padding: '2px 10px', fontWeight: 700, fontSize: 12.5, color: cellFg, cursor: 'pointer',
+                                                                        }}
+                                                                    >
+                                                                        {items.length}
+                                                                    </button>
+                                                                ) : (
+                                                                    <span style={{ opacity: 0.35 }}>0</span>
+                                                                )}
+                                                            </td>
+                                                        );
+                                                    })}
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        {/* Hazards library summary */}
+                        <div style={{ border: `1px solid ${COLOR.border}`, borderRadius: 12, background: COLOR.surface, overflow: 'hidden' }}>
+                            <div style={{ padding: '10px 14px', background: COLOR.surfaceAlt, borderBottom: `1px solid ${COLOR.border}`, fontWeight: 650, fontSize: 13.5, color: COLOR.primary }}>
+                                Hazard Library & Mitigation Coverage ({data.hazards.length})
+                            </div>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                                <thead>
+                                    <tr style={{ background: '#FAFBFD', borderBottom: `1px solid ${COLOR.borderLight}` }}>
+                                        <th style={{ textAlign: 'left', padding: '6px 10px', fontSize: 11, color: COLOR.muted, width: 100 }}>ID</th>
+                                        <th style={{ textAlign: 'left', padding: '6px 10px', fontSize: 11, color: COLOR.muted }}>Hazard</th>
+                                        <th style={{ textAlign: 'left', padding: '6px 10px', fontSize: 11, color: COLOR.muted, width: 140 }}>Mitigations</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {data.hazards.map((h, i) => {
+                                        const mits = data.mitigationsById.get(h.id) ?? [];
+                                        return (
+                                            <tr key={h.id} style={{ borderTop: i === 0 ? 0 : `1px solid ${COLOR.borderLight}`, background: i % 2 === 0 ? COLOR.surface : '#FAFBFD' }}>
+                                                <td style={{ padding: '6px 10px', fontFamily: 'monospace', fontSize: 11.5, color: COLOR.muted }}>{String(h.attributes?.providedId ?? h.shortId ?? '—')}</td>
+                                                <td style={{ padding: '6px 10px' }}>
+                                                    <button type="button" onClick={() => openProfile(h)} style={{ border: 0, background: 'none', padding: 0, color: '#0F628B', cursor: 'pointer', fontWeight: 500, fontSize: 12.5 }}>
+                                                        {h.name}
+                                                    </button>
+                                                </td>
+                                                <td style={{ padding: '6px 10px', fontSize: 12, color: mits.length ? '#047857' : '#B42318', fontWeight: 600 }}>
+                                                    {mits.length ? `${mits.length} control${mits.length === 1 ? '' : 's'}` : 'Unmitigated'}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                ) : currentItems.length === 0 ? (
+                    <PageEmpty
+                        title={`No items in this analysis for ${activeSystem?.name ?? 'this system'} yet`}
+                        text="Switch tabs above, clear filters, or add a new risk element to start populating this analysis."
+                    />
+                ) : (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(300px, 380px)', gap: 16, alignItems: 'start' }}>
+                        {/* Left/Main: Segregated compact risk table */}
+                        <div style={{ border: `1px solid ${COLOR.border}`, borderRadius: 12, background: COLOR.surface, overflow: 'hidden' }}>
+                            <div style={{ maxHeight: '68vh', overflow: 'auto' }}>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                                    <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+                                        <tr style={{ background: COLOR.surfaceAlt, borderBottom: `1px solid ${COLOR.border}` }}>
+                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 95 }}>ID</th>
+                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>
+                                                {activeTab === 'sha' ? 'Risk / Hazardous Situation' :
+                                                 activeTab === 'clinical' ? 'Harm / Clinical Event' :
+                                                 activeTab === 'ufmea' ? 'Use Error / Risk' : 'Failure Mode'}
+                                            </th>
+                                            {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
+                                                <>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Effect</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 85 }}>RBM → RAM</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 65 }}>RPN</th>
+                                                </>
+                                            ) : activeTab === 'clinical' ? (
+                                                <>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Clinical Impact</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 100 }}>Severity</th>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 150 }}>Hazard</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 85 }}>RBM → RAM</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 105 }}>Acceptability</th>
+                                                </>
+                                            )}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {currentItems.map((el, idx) => {
+                                            const active = inspectedEl?.id === el.id;
+                                            const idText = String(el.attributes?.providedId ?? el.shortId ?? '—');
+                                            const acc = acceptabilityTone(el.attributes?.acceptability);
+                                            const rbm = el.attributes?.rbm ? String(el.attributes.rbm) : '—';
+                                            const ram = el.attributes?.ram ? String(el.attributes.ram) : '—';
+                                            const hzList = data.hazardsById.get(el.id) ?? [];
+                                            return (
+                                                <tr
+                                                    key={el.id}
+                                                    onClick={() => setSelectedId(el.id)}
+                                                    style={{
+                                                        cursor: 'pointer',
+                                                        borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`,
+                                                        background: active ? '#EFF6FF' : (idx % 2 === 0 ? COLOR.surface : '#FAFBFD'),
+                                                    }}
+                                                >
+                                                    <td style={{ padding: '7px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
+                                                        {idText}
+                                                    </td>
+                                                    <td style={{ padding: '7px 10px', fontWeight: active ? 650 : 500, color: COLOR.primary, lineHeight: 1.35 }}>
+                                                        {el.name}
+                                                    </td>
+                                                    {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
+                                                        <>
+                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12, maxWidth: 260 }}>
+                                                                {String(el.attributes?.effect ?? el.doc ?? '—')}
+                                                            </td>
+                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
+                                                                {rbm} → {ram}
+                                                            </td>
+                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, color: COLOR.muted }}>
+                                                                {el.attributes?.rpn ? String(el.attributes.rpn) : '—'}
+                                                            </td>
+                                                        </>
+                                                    ) : activeTab === 'clinical' ? (
+                                                        <>
+                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
+                                                                {String(el.attributes?.clinicalImpact ?? el.doc ?? '—')}
+                                                            </td>
+                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontSize: 11.5, fontWeight: 600, color: COLOR.secondary }}>
+                                                                {niceEnum(el.attributes?.severity ?? el.attributes?.severityEstimate)}
+                                                            </td>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
+                                                                {hzList[0]?.name ?? '—'}
+                                                            </td>
+                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
+                                                                {rbm} → {ram}
+                                                            </td>
+                                                            <td style={{ padding: '7px 8px', textAlign: 'center' }}>
+                                                                <span style={{
+                                                                    display: 'inline-block', padding: '2px 8px', borderRadius: 999,
+                                                                    fontSize: 11, fontWeight: 600,
+                                                                    background: acc.bg, color: acc.fg, border: `1px solid ${acc.border}`,
+                                                                }}>
+                                                                    {acc.label}
+                                                                </span>
+                                                            </td>
+                                                        </>
+                                                    )}
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        {/* Right: Tabbed Risk Inspector */}
+                        <aside
+                            aria-label="Risk detail inspector"
+                            style={{
+                                border: `1px solid ${COLOR.border}`,
+                                borderRadius: 12,
+                                background: COLOR.surface,
+                                maxHeight: '68vh',
+                                overflowY: 'auto',
+                                padding: 16,
+                            }}
+                        >
+                            {inspectedEl ? (() => {
+                                const ok = ontologyKindOf(model, registries, inspectedEl.kind) || inspectedEl.kind;
+                                const kindLabel = ontologyLabel(model.registries, ok);
+                                const color = elementColor(inspectedEl, model);
+                                const acc = acceptabilityTone(inspectedEl.attributes?.acceptability);
+                                const hz = data.hazardsById.get(inspectedEl.id) ?? [];
+                                const hm = data.harmsById.get(inspectedEl.id) ?? [];
+                                const mits = [
+                                    ...(data.mitigationsById.get(inspectedEl.id) ?? []),
+                                    ...hz.flatMap(h => data.mitigationsById.get(h.id) ?? []),
+                                ].filter((v, idx, arr) => arr.findIndex(x => x.id === v.id) === idx);
+                                const linked = data.linkedById.get(inspectedEl.id) ?? [];
+                                const byType = new Map<string, { kind: string; label: string; rows: { key: string; item: MemoElement; relationLabel: string }[] }>();
+                                for (const link of linked) {
+                                    const lk = ontologyKindOf(model, registries, link.el.kind) || link.el.kind;
+                                    const label = ontologyLabel(model.registries, lk);
+                                    const dir = link.dir === 'out' ? '→' : '←';
+                                    const relLabel = `${link.relType.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())} ${dir}`;
+                                    const entry = byType.get(label) ?? { kind: lk, label, rows: [] };
+                                    const key = `${link.el.id}|${relLabel}`;
+                                    if (!entry.rows.some(r => r.key === key)) entry.rows.push({ key, item: link.el, relationLabel: relLabel });
+                                    byType.set(label, entry);
+                                }
+                                const relGroups = [...byType.values()].sort((a, b) => a.label.localeCompare(b.label));
+                                const propRows = Object.entries(inspectedEl.attributes ?? {})
+                                    .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
+                                    .map(([k, v]) => ({
+                                        key: k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()),
+                                        value: typeof v === 'string' ? v.replace(/^.*::/, '') : JSON.stringify(v),
+                                    }));
+
+                                return (
+                                    <div style={{ display: 'grid', gap: 12 }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                                            <div style={{ minWidth: 0 }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: COLOR.muted, textTransform: 'uppercase' }}>
+                                                    <span style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0 }} />
+                                                    <span>{kindLabel}</span>
+                                                    <span>· {String(inspectedEl.attributes?.providedId ?? inspectedEl.shortId ?? '')}</span>
+                                                </div>
+                                                <h3 style={{ margin: '4px 0 0', fontSize: 16, color: COLOR.primary, overflowWrap: 'anywhere' }}>{inspectedEl.name}</h3>
+                                            </div>
+                                            <button type="button" className="ui-pill" onClick={() => openProfile(inspectedEl)}>Profile</button>
+                                        </div>
+
+                                        <Segmented
+                                            label="Risk inspector tabs"
+                                            options={[
+                                                { value: 'chain' as InspectorTab, label: 'Risk Chain' },
+                                                { value: 'properties' as InspectorTab, label: `Properties (${propRows.length})` },
+                                                { value: 'relations' as InspectorTab, label: `Relations (${linked.length})` },
+                                            ]}
+                                            value={inspectorTab}
+                                            onChange={setInspectorTab}
+                                        />
+
+                                        {inspectorTab === 'chain' && (
+                                            <div style={{ display: 'grid', gap: 10, fontSize: 12.5 }}>
+                                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                                    <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600, background: acc.bg, color: acc.fg, border: `1px solid ${acc.border}` }}>
+                                                        {acc.label}
+                                                    </span>
+                                                    {inspectedEl.attributes?.rbm && (
+                                                        <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600, background: COLOR.surfaceAlt, color: COLOR.secondary }}>
+                                                            Initial RBM: {String(inspectedEl.attributes.rbm)}
+                                                        </span>
+                                                    )}
+                                                    {inspectedEl.attributes?.ram && (
+                                                        <span style={{ padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600, background: COLOR.surfaceAlt, color: COLOR.secondary }}>
+                                                            Residual RAM: {String(inspectedEl.attributes.ram)}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {(inspectedEl.doc || inspectedEl.attributes?.effect || inspectedEl.attributes?.clinicalImpact) && (
+                                                    <p style={{ margin: 0, lineHeight: 1.55, color: COLOR.secondary }}>
+                                                        {String(inspectedEl.doc || inspectedEl.attributes?.effect || inspectedEl.attributes?.clinicalImpact)}
+                                                    </p>
+                                                )}
+                                                {inspectedEl.attributes?.estimationBasis && (
+                                                    <div style={{ padding: '8px 10px', borderRadius: 8, background: COLOR.surfaceAlt, border: `1px solid ${COLOR.borderLight}` }}>
+                                                        <div style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, textTransform: 'uppercase', marginBottom: 4 }}>Estimation Basis / Rationale</div>
+                                                        <div style={{ color: COLOR.secondary, lineHeight: 1.5 }}>{String(inspectedEl.attributes.estimationBasis)}</div>
+                                                    </div>
+                                                )}
+                                                <div style={{ display: 'grid', gap: 8, paddingTop: 8, borderTop: `1px solid ${COLOR.borderLight}` }}>
+                                                    <div>
+                                                        <div style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, marginBottom: 3 }}>Hazard ({hz.length})</div>
+                                                        {hz.length ? hz.map(h => (
+                                                            <div key={h.id}><button type="button" onClick={() => openProfile(h)} style={{ border: 0, padding: 0, background: 'none', color: '#0F628B', cursor: 'pointer', fontSize: 12.5 }}>{h.name}</button></div>
+                                                        )) : <span style={{ color: COLOR.faint }}>—</span>}
+                                                    </div>
+                                                    <div>
+                                                        <div style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, marginBottom: 3 }}>Harm ({hm.length})</div>
+                                                        {hm.length ? hm.map(h => (
+                                                            <div key={h.id}><button type="button" onClick={() => openProfile(h)} style={{ border: 0, padding: 0, background: 'none', color: '#0F628B', cursor: 'pointer', fontSize: 12.5 }}>{String(h.attributes?.clinicalImpact ?? h.name)}</button></div>
+                                                        )) : <span style={{ color: COLOR.faint }}>—</span>}
+                                                    </div>
+                                                    <div>
+                                                        <div style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, marginBottom: 3 }}>Mitigations & Controls ({mits.length})</div>
+                                                        {mits.length ? mits.map(m => (
+                                                            <div key={m.id}><button type="button" onClick={() => openProfile(m)} style={{ border: 0, padding: 0, background: 'none', color: '#0F628B', cursor: 'pointer', fontSize: 12.5, textAlign: 'left' }}>{m.shortId ? `${m.shortId} · ${m.name}` : m.name}</button></div>
+                                                        )) : <span style={{ color: '#B42318', fontWeight: 600, fontSize: 12 }}>No control linked</span>}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {inspectorTab === 'properties' && (
+                                            <div style={{ border: `1px solid ${COLOR.borderLight}`, borderRadius: 8, overflow: 'hidden' }}>
+                                                {propRows.map((row, idx) => (
+                                                    <div key={row.key} style={{
+                                                        display: 'grid', gridTemplateColumns: '115px minmax(0, 1fr)', gap: 8,
+                                                        padding: '6px 10px', fontSize: 12,
+                                                        background: idx % 2 === 0 ? COLOR.surface : COLOR.surfaceAlt,
+                                                        borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`,
+                                                    }}>
+                                                        <span style={{ fontWeight: 600, color: COLOR.muted }}>{row.key}</span>
+                                                        <span style={{ color: COLOR.primary, overflowWrap: 'anywhere' }}>{row.value}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+
+                                        {inspectorTab === 'relations' && (
+                                            <div style={{ display: 'grid', gap: 8 }}>
+                                                {relGroups.length === 0 ? (
+                                                    <p style={{ margin: 0, fontSize: 12.5, color: COLOR.faint, fontStyle: 'italic' }}>No relationships yet.</p>
+                                                ) : relGroups.map(group => {
+                                                    const collapsed = collapsedRelGroups.has(group.label);
+                                                    const gColor = elementColor({ kind: group.kind }, model);
+                                                    return (
+                                                        <div key={group.label} style={{ border: `1px solid ${COLOR.borderLight}`, borderRadius: 8, overflow: 'hidden' }}>
+                                                            <button type="button" onClick={() => setCollapsedRelGroups(prev => {
+                                                                const next = new Set(prev);
+                                                                if (next.has(group.label)) next.delete(group.label); else next.add(group.label);
+                                                                return next;
+                                                            })} style={{
+                                                                display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '6px 9px',
+                                                                border: 0, background: `linear-gradient(90deg, ${gColor}12, ${COLOR.surfaceAlt} 70%)`,
+                                                                cursor: 'pointer', textAlign: 'left', fontSize: 12, fontWeight: 600, color: COLOR.primary,
+                                                            }}>
+                                                                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                                                                    style={{ color: COLOR.secondary, flexShrink: 0, transform: collapsed ? 'rotate(-90deg)' : 'rotate(0deg)', transition: 'transform 120ms ease' }}>
+                                                                    <path d="M4 6l4 4 4-4" />
+                                                                </svg>
+                                                                <span style={{ width: 7, height: 7, borderRadius: 999, background: gColor, flexShrink: 0 }} />
+                                                                <span style={{ flex: 1 }}>{group.label}</span>
+                                                                <span style={{ fontSize: 11, color: COLOR.muted }}>{group.rows.length}</span>
+                                                            </button>
+                                                            {!collapsed && group.rows.map(r => (
+                                                                <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: '5px 9px', borderTop: `1px solid ${COLOR.borderLight}`, fontSize: 12 }}>
+                                                                    <button type="button" onClick={() => openProfile(r.item)} style={{ border: 0, padding: 0, background: 'none', color: '#0F628B', cursor: 'pointer', textAlign: 'left', fontSize: 12 }}>
+                                                                        {r.item.name}
+                                                                    </button>
+                                                                    <span style={{ fontSize: 10.5, fontWeight: 600, color: '#1D4ED8', background: '#EFF6FF', borderRadius: 999, padding: '1px 6px', flexShrink: 0 }}>
+                                                                        {r.relationLabel}
+                                                                    </span>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })() : (
+                                <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.muted }}>Select a row to inspect its risk chain.</p>
+                            )}
+                        </aside>
+                    </div>
+                )}
+            </PageFrame>
+        </div>
+    );
+}
