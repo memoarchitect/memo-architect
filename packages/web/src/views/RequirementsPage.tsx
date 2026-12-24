@@ -706,17 +706,25 @@ export function RequirementsPage() {
                                                 )}
 
                                                 {detailTab === 'relations' && (() => {
-                                                    const relGroups: { key: string; label: string; items: MemoElement[]; emptyWarning?: string }[] = [
-                                                        { key: 'derived-from', label: 'Derived from', items: parents },
-                                                        { key: 'refined-by', label: 'Refined by', items: children },
-                                                        { key: 'satisfied-by', label: 'Satisfied by', items: sat },
-                                                        { key: 'verified-by', label: 'Verified by', items: ver, emptyWarning: 'No test' },
-                                                        ...[...extraRelGroups.entries()].map(([rawLabel, items]) => ({
-                                                            key: `extra:${rawLabel}`,
-                                                            label: rawLabel.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()),
-                                                            items,
-                                                        })),
-                                                    ];
+                                                    type RelRow = { key: string; item: MemoElement; relationLabel: string };
+                                                    const byType = new Map<string, { kind: string; label: string; rows: RelRow[] }>();
+                                                    const addRelRow = (item: MemoElement, relationLabel: string) => {
+                                                        const kind = item.kind || 'Other';
+                                                        const label = ontologyLabel(model.registries, kind);
+                                                        const entry = byType.get(label) ?? { kind, label, rows: [] };
+                                                        const key = `${item.id}|${relationLabel}`;
+                                                        if (!entry.rows.some(r => r.key === key)) entry.rows.push({ key, item, relationLabel });
+                                                        byType.set(label, entry);
+                                                    };
+                                                    for (const p of parents) addRelRow(p, 'Derived from');
+                                                    for (const c of children) addRelRow(c, 'Refined by');
+                                                    for (const s of sat) addRelRow(s, 'Satisfied by');
+                                                    for (const v of ver) addRelRow(v, 'Verified by');
+                                                    for (const [rawLabel, items] of extraRelGroups.entries()) {
+                                                        const nice = rawLabel.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
+                                                        for (const item of items) addRelRow(item, nice);
+                                                    }
+                                                    const typeGroups = [...byType.values()].sort((a, b) => a.label.localeCompare(b.label));
                                                     const toggleRelGroup = (key: string) => {
                                                         setCollapsedRelGroups(prev => {
                                                             const next = new Set(prev);
@@ -726,12 +734,19 @@ export function RequirementsPage() {
                                                     };
                                                     return (
                                                         <div style={{ display: 'grid', gap: 8 }}>
-                                                            {relGroups.map(group => {
-                                                                const isEmpty = group.items.length === 0;
-                                                                const collapsed = isEmpty || collapsedRelGroups.has(group.key);
+                                                            {ver.length === 0 && (
+                                                                <div style={{ fontSize: 12, color: '#B42318', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '6px 10px', fontWeight: 500 }}>
+                                                                    No verification test linked yet.
+                                                                </div>
+                                                            )}
+                                                            {typeGroups.length === 0 ? (
+                                                                <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.muted, fontStyle: 'italic' }}>No relationships yet.</p>
+                                                            ) : typeGroups.map(group => {
+                                                                const collapsed = collapsedRelGroups.has(group.label);
+                                                                const color = elementColor({ kind: group.kind }, model);
                                                                 return (
                                                                     <div
-                                                                        key={group.key}
+                                                                        key={group.label}
                                                                         style={{
                                                                             border: `1px solid ${COLOR.borderLight}`,
                                                                             borderRadius: 8,
@@ -741,8 +756,7 @@ export function RequirementsPage() {
                                                                     >
                                                                         <button
                                                                             type="button"
-                                                                            disabled={isEmpty}
-                                                                            onClick={() => toggleRelGroup(group.key)}
+                                                                            onClick={() => toggleRelGroup(group.label)}
                                                                             aria-expanded={!collapsed}
                                                                             style={{
                                                                                 display: 'flex',
@@ -751,8 +765,8 @@ export function RequirementsPage() {
                                                                                 width: '100%',
                                                                                 padding: '7px 10px',
                                                                                 border: 0,
-                                                                                background: COLOR.surfaceAlt,
-                                                                                cursor: isEmpty ? 'default' : 'pointer',
+                                                                                background: `linear-gradient(90deg, ${color}12, ${COLOR.surfaceAlt} 70%)`,
+                                                                                cursor: 'pointer',
                                                                                 textAlign: 'left',
                                                                                 fontSize: 12.5,
                                                                                 fontWeight: 600,
@@ -760,49 +774,46 @@ export function RequirementsPage() {
                                                                             }}
                                                                         >
                                                                             <span style={{ fontSize: 10, color: COLOR.muted, width: 10, textAlign: 'center' }}>
-                                                                                {isEmpty ? '·' : (collapsed ? '▸' : '▾')}
+                                                                                {collapsed ? '▸' : '▾'}
                                                                             </span>
+                                                                            <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0 }} />
                                                                             <span style={{ flex: 1 }}>{group.label}</span>
-                                                                            {isEmpty && group.emptyWarning ? (
-                                                                                <span style={{ fontSize: 11, color: '#B42318', fontWeight: 600 }}>{group.emptyWarning}</span>
-                                                                            ) : (
-                                                                                <span style={{
-                                                                                    fontSize: 11,
-                                                                                    fontWeight: 600,
-                                                                                    color: COLOR.muted,
-                                                                                    padding: '1px 7px',
-                                                                                    borderRadius: 999,
-                                                                                    background: '#E8EEF3',
-                                                                                }}>
-                                                                                    {group.items.length}
-                                                                                </span>
-                                                                            )}
+                                                                            <span style={{
+                                                                                fontSize: 11,
+                                                                                fontWeight: 600,
+                                                                                color: COLOR.muted,
+                                                                                padding: '1px 7px',
+                                                                                borderRadius: 999,
+                                                                                background: '#E8EEF3',
+                                                                            }}>
+                                                                                {group.rows.length}
+                                                                            </span>
                                                                         </button>
                                                                         {!collapsed && (
                                                                             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                                                                                 <thead>
                                                                                     <tr style={{ borderTop: `1px solid ${COLOR.borderLight}`, borderBottom: `1px solid ${COLOR.borderLight}`, background: '#FAFBFD' }}>
-                                                                                        <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 110 }}>ID</th>
+                                                                                        <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 115 }}>ID</th>
                                                                                         <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Name</th>
-                                                                                        <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 150 }}>Type</th>
+                                                                                        <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 145 }}>Relation</th>
                                                                                     </tr>
                                                                                 </thead>
                                                                                 <tbody>
-                                                                                    {group.items.map((item, idx) => (
+                                                                                    {group.rows.map((row, idx) => (
                                                                                         <tr
-                                                                                            key={item.id}
+                                                                                            key={row.key}
                                                                                             style={{
                                                                                                 borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`,
                                                                                                 background: idx % 2 === 0 ? COLOR.surface : '#FAFBFD',
                                                                                             }}
                                                                                         >
                                                                                             <td style={{ padding: '5px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
-                                                                                                {item.shortId ?? String(item.attributes?.providedId ?? '—')}
+                                                                                                {row.item.shortId ?? String(row.item.attributes?.providedId ?? '—')}
                                                                                             </td>
                                                                                             <td style={{ padding: '5px 10px' }}>
                                                                                                 <button
                                                                                                     type="button"
-                                                                                                    onClick={() => openProfile(item)}
+                                                                                                    onClick={() => openProfile(row.item)}
                                                                                                     style={{
                                                                                                         border: 0,
                                                                                                         padding: 0,
@@ -815,11 +826,22 @@ export function RequirementsPage() {
                                                                                                         lineHeight: 1.35,
                                                                                                     }}
                                                                                                 >
-                                                                                                    {item.name}
+                                                                                                    {row.item.name}
                                                                                                 </button>
                                                                                             </td>
-                                                                                            <td style={{ padding: '5px 10px', fontSize: 11.5, color: COLOR.muted }}>
-                                                                                                {ontologyLabel(model.registries, item.kind)}
+                                                                                            <td style={{ padding: '5px 10px' }}>
+                                                                                                <span style={{
+                                                                                                    display: 'inline-block',
+                                                                                                    fontSize: 11,
+                                                                                                    fontWeight: 600,
+                                                                                                    color: '#1D4ED8',
+                                                                                                    background: '#EFF6FF',
+                                                                                                    borderRadius: 999,
+                                                                                                    padding: '2px 8px',
+                                                                                                    whiteSpace: 'nowrap',
+                                                                                                }}>
+                                                                                                    {row.relationLabel}
+                                                                                                </span>
                                                                                             </td>
                                                                                         </tr>
                                                                                     ))}

@@ -42,8 +42,12 @@ const DENSITY = 'page' as const;
 
 /** The tabs of an element's page, the same for every kind. */
 const ELEMENT_TABS = [
-    { id: 'attributes', label: 'Attributes' }, { id: 'relations', label: 'Relations' }, { id: 'violations', label: 'Violations' },
-    { id: 'views', label: 'Views' }, { id: 'sysml', label: 'SysML' },
+    { id: 'description', label: 'Description' },
+    { id: 'properties', label: 'Properties' },
+    { id: 'relations', label: 'Relations' },
+    { id: 'violations', label: 'Violations' },
+    { id: 'views', label: 'Views' },
+    { id: 'sysml', label: 'SysML' },
 ] as const;
 type ElementTab = typeof ELEMENT_TABS[number]['id'];
 
@@ -194,10 +198,12 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
     const openLevel = useOpenLevel();
     const page = useMemo(() => element && model ? pageOf(model, element) : undefined, [element, model]);
     const [params, setParams] = useSearchParams();
-    const tab = (ELEMENT_TABS.find(entry => entry.id === params.get('tab'))?.id ?? 'attributes') as ElementTab;
+    const rawTab = params.get('tab');
+    const normalizedTab = rawTab === 'attributes' ? 'properties' : rawTab;
+    const tab = (ELEMENT_TABS.find(entry => entry.id === normalizedTab)?.id ?? 'description') as ElementTab;
     const chooseTab = (id: ElementTab) => setParams(current => {
         const next = new URLSearchParams(current);
-        if (id === 'attributes') next.delete('tab'); else next.set('tab', id);
+        if (id === 'description') next.delete('tab'); else next.set('tab', id);
         return next;
     }, { replace: true });
     const diagrams = useMemo(() => model?.diagrams ?? [], [model?.diagrams]);
@@ -309,7 +315,18 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                         }}>{violations.length}</span>}</button>)}
                 </nav>
 
-                {tab === 'attributes' && <>
+                {tab === 'description' && <>
+                    {/* ── Short description (when present) ── */}
+                    {(() => {
+                        const shortDesc = String(element.attributes?.shortDescription ?? element.attributes?.summary ?? '').trim();
+                        if (!shortDesc) return null;
+                        return (
+                            <ProfileSection title="Short description" density={DENSITY} collapsible={false}>
+                                <p style={{ margin: 0, fontSize: FONT.sm, lineHeight: 1.55, color: COLOR.secondary }}>{shortDesc}</p>
+                            </ProfileSection>
+                        );
+                    })()}
+
                     {/* ── Description / Flow ── */}
                     <ProfileSection
                         title={isScenario ? 'Flow' : 'Description'}
@@ -333,6 +350,28 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                             />
                         )}
                     </ProfileSection>
+
+                    {/* ── Rationale (when applicable) ── */}
+                    {(() => {
+                        const rationale = String(
+                            element.attributes?.rationale
+                            ?? element.attributes?.rationaleText
+                            ?? element.attributes?.assumptionSummary
+                            ?? '',
+                        ).trim();
+                        const rationaleApplicable = Boolean(rationale)
+                            || /(Requirement|Need|Risk|Control|Decision|Mitigation|Assumption|Hazard)/i.test(element.kind);
+                        if (!rationaleApplicable) return null;
+                        return (
+                            <ProfileSection title="Rationale" density={DENSITY} collapsible={false}>
+                                {rationale ? (
+                                    <p style={{ margin: 0, fontSize: FONT.sm, lineHeight: 1.6, color: COLOR.secondary, whiteSpace: 'pre-line' }}>{rationale}</p>
+                                ) : (
+                                    <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.faint, fontStyle: 'italic' }}>No rationale recorded.</p>
+                                )}
+                            </ProfileSection>
+                        );
+                    })()}
 
                     {(() => {
                         const parentId = element.parentAction ?? element.owner;
@@ -379,10 +418,6 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                         );
                     })()}
 
-                    <ProfileSection title="Attributes" density={DENSITY} collapsible={false}>
-                        <ElementAttributes element={element} model={model!} writable={writable} violations={violations} />
-                    </ProfileSection>
-
                     {/* Comments, rationales, and notes are model content, so the
                         full element profile must offer the same authoring surface
                         as the diagram-side Properties panel. */}
@@ -390,6 +425,12 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                         <AnnotationPanel subject={element} flush />
                     </div>
                 </>}
+
+                {tab === 'properties' && (
+                    <ProfileSection title="Properties" density={DENSITY} collapsible={false}>
+                        <ElementAttributes element={element} model={model!} writable={writable} violations={violations} />
+                    </ProfileSection>
+                )}
 
                 {tab === 'relations' && <>
                     {/* The same block as the Properties panel: links by the type of item at the other end. */}
