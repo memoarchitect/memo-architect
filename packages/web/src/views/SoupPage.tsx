@@ -12,15 +12,17 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSystemScopedElements } from '../hooks/useSystemScopedElements';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { useNavigation } from '../navigation/use-navigation';
 import { readReleaseDhf, requestReleaseDhf } from '../store/ws-client';
 import { ShownSystem } from '../components/ShownSystem';
 import { SearchField, Segmented } from '../components/ui/Controls';
-import { Table, TableLink, TileList, ViewSwitch } from '../components/TileViews';
+import { TileList, ViewSwitch } from '../components/TileViews';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
 import { GLYPHS } from '../components/ui/Cards';
+import { DataSheet, FilterToolbar, type SheetColumn } from '../components/ui-core';
 import { DocumentSheetReader, type SheetDocumentMeta } from './DocumentSheetReader';
 import { attributeLabel } from '../lib/ontology-labels';
 import type { DocumentRow, DocumentState, ReleaseDhf } from '../lib/design-history-view';
@@ -98,6 +100,12 @@ export function SoupPage({
     /** The new-SOUP form is open: the one form every "+ <kind>" opens, held to the ontology's SOUP kind. */
     const [adding, setAdding] = useState(false);
 
+    const systemScope = useSystemScopedElements({
+        scope: 'concrete-system',
+        systemId: systemId ?? undefined,
+        onSystem: id => { setSystemId(id); setReleaseId(null); setFocusedSoupId(null); },
+    });
+
     useEffect(() => {
         if (initialSystem) {
             setSystemId(initialSystem);
@@ -116,11 +124,18 @@ export function SoupPage({
 
     if (!model || !data) return <div style={{ padding: 40, color: COLOR.muted }}>Loading the model…</div>;
 
+    const concreteIds = new Set(systemScope.choices.map(c => c.value));
+    const scopedSystems = concreteIds.size > 0
+        ? data.systems.filter(s => concreteIds.has(s.id))
+        : data.systems;
+    const effectiveSystems = scopedSystems.length > 0 ? scopedSystems : data.systems;
+    const scopedData: SoupPageData = effectiveSystems === data.systems ? data : { ...data, systems: effectiveSystems };
+
     const activeSystemId =
-        data.systems.find(s => s.id === systemId)?.id
-        ?? data.systems.find(s => s.id === workspace)?.id
-        ?? data.systems.find(s => s.releases.length > 0)?.id
-        ?? data.systems[0]?.id
+        effectiveSystems.find(s => s.id === systemId)?.id
+        ?? effectiveSystems.find(s => s.id === systemScope.systemId)?.id
+        ?? effectiveSystems.find(s => s.releases.length > 0)?.id
+        ?? effectiveSystems[0]?.id
         ?? null;
 
     const openInSystem = (targetSystemId: string, soupId: string) => {
@@ -180,12 +195,12 @@ export function SoupPage({
                 />
             ) : (
                 <SoupSystemPane
-                    data={data}
+                    data={scopedData}
                     systemId={activeSystemId}
                     releaseId={releaseId}
                     section={section}
                     focusedSoupId={focusedSoupId}
-                    onSystemChange={next => { setSystemId(next); setReleaseId(null); setFocusedSoupId(null); }}
+                    onSystemChange={next => { systemScope.setSystem(next); }}
                     onReleaseChange={next => setReleaseId(next)}
                     onSectionChange={setSection}
                     onOpenDoc={setOpenDoc}
@@ -236,22 +251,35 @@ function SoupLibraryPane({
         })),
     })), [filtered]);
 
+    const libraryColumns = useMemo<SheetColumn<SoupEntry>[]>(() => [
+        { id: 'name', label: 'SOUP', value: entry => entry.name },
+        { id: 'ref', label: 'ID', value: entry => entry.ref ?? '—' },
+        { id: 'versions', label: 'Versions', value: entry => entry.versions.map(v => v.revision).join(', ') || 'None' },
+        { id: 'shipped', label: 'Shipped', align: 'right', value: entry => entry.versions.filter(v => v.shipped).length },
+        { id: 'systems', label: 'Used by systems', value: entry => entry.systems.map(s => s.name).join(', ') || 'Unused' },
+    ], []);
+
     return (
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }} data-testid="soup-library">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '10px 18px', borderBottom: '1px solid var(--color-border, #e2e8f0)', background: 'var(--color-surface, #fff)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                    <SearchField value={search} onChange={setSearch} placeholder="Find SOUP, version, supplier…" />
-                    <span className="soup-list-count" style={{ margin: 0 }}>
-                        {filtered.length === entries.length
-                            ? `${entries.length} SOUP item${entries.length === 1 ? '' : 's'}`
-                            : `${filtered.length} of ${entries.length} SOUP items`}
-                    </span>
-                </div>
-                <ViewSwitch
-                    views={['tiles', 'table', 'explorer', 'diagram'] as const}
-                    labels={{ tiles: 'Tiles', table: 'Table', explorer: 'Detailed', diagram: 'Tree' }}
-                    value={viewMode}
-                    onChange={setViewMode}
+            <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--color-border, #e2e8f0)', background: 'var(--color-surface, #fff)' }}>
+                <FilterToolbar
+                    label="SOUP library filters"
+                    search={{ value: search, onChange: setSearch, placeholder: 'Find SOUP, version, supplier…' }}
+                    end={
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                            <span className="soup-list-count" style={{ margin: 0 }}>
+                                {filtered.length === entries.length
+                                    ? `${entries.length} SOUP item${entries.length === 1 ? '' : 's'}`
+                                    : `${filtered.length} of ${entries.length} SOUP items`}
+                            </span>
+                            <ViewSwitch
+                                views={['tiles', 'table', 'explorer', 'diagram'] as const}
+                                labels={{ tiles: 'Tiles', table: 'Table', explorer: 'Detailed', diagram: 'Tree' }}
+                                value={viewMode}
+                                onChange={setViewMode}
+                            />
+                        </div>
+                    }
                 />
             </div>
 
@@ -325,18 +353,13 @@ function SoupLibraryPane({
                             })}
                         />
                     ) : viewMode === 'table' ? (
-                        <Table
-                            columns={['SOUP', 'ID', 'Versions', 'Shipped', 'Used by systems']}
-                            rows={filtered.map(entry => ({
-                                id: entry.id,
-                                cells: [
-                                    <TableLink key="n" onOpen={() => openDetail(entry.id)}>{entry.name}</TableLink>,
-                                    entry.ref ?? '—',
-                                    entry.versions.map(v => v.revision).join(', ') || 'None',
-                                    String(entry.versions.filter(v => v.shipped).length),
-                                    entry.systems.map(s => s.name).join(', ') || 'Unused',
-                                ],
-                            }))}
+                        <DataSheet
+                            label="SOUP library"
+                            columns={libraryColumns}
+                            rows={filtered}
+                            rowId={entry => entry.id}
+                            onOpen={entry => openDetail(entry.id)}
+                            exportName="soup-library"
                         />
                     ) : (
                         <DecompositionTree
@@ -535,6 +558,9 @@ function SoupSystemPane({
     const connected = useModelStore(s => s.connected);
     const [dhf, setDhf] = useState<ReleaseDhf | undefined>();
     const [search, setSearch] = useState('');
+    const [viewMode, setViewMode] = useState<'tiles' | 'table' | 'explorer' | 'diagram'>('table');
+    const [addingKind, setAddingKind] = useState<{ label: string; kinds: string[] } | null>(null);
+    const navigate = useNavigate();
 
     const activeSystem = data.systems.find(s => s.id === systemId) ?? data.systems[0];
     const activeRelease = activeSystem
@@ -573,12 +599,9 @@ function SoupSystemPane({
     const unverifiedReqs = summary.requirementsTotal - summary.requirementsWithEvidence;
     const unevaluatedDefects = summary.defectsTotal - summary.defectsEvaluated;
     const missingDocs = summary.documentsTotal - summary.documentsWithRevision;
-    const [viewMode, setViewMode] = useState<'tiles' | 'table' | 'explorer' | 'diagram'>('table');
-    const [addingKind, setAddingKind] = useState<{ label: string; kinds: string[] } | null>(null);
     const activeViewMode = section === 'by-soup'
         ? viewMode
         : (viewMode === 'tiles' ? 'tiles' : 'table');
-    const navigate = useNavigate();
 
     const contextualAdd: { label: string; kinds: string[] } | null =
         section === 'by-soup' ? { label: 'Add SOUP', kinds: [SOUP_KIND, 'OTSSoftwareModule'] }
@@ -889,24 +912,28 @@ function SystemBySoup({
                 </div>
             ) : mode === 'table' ? (
                 <div data-testid="soup-by-soup-table">
-                    <Table
-                        columns={['SOUP', 'Ref', 'Library', 'Shipped version', 'Used by', 'Requirements', 'Defects', 'Failure modes']}
-                        rows={shown.map(item => ({
-                            id: item.entry.id,
-                            onOpen: () => openElement(item.entry.id),
-                            cells: [
-                                <TableLink onOpen={() => openElement(item.entry.id)}>{item.entry.name}</TableLink>,
-                                item.entry.ref ?? '',
-                                item.entry.libraryName ?? '',
-                                item.shippedVersions.length > 0
+                    <DataSheet
+                        label="SOUP in system"
+                        columns={[
+                            { id: 'name', label: 'SOUP', value: (item: SoupSystemItem) => item.entry.name },
+                            { id: 'ref', label: 'Ref', value: (item: SoupSystemItem) => item.entry.ref ?? '' },
+                            { id: 'library', label: 'Library', value: (item: SoupSystemItem) => item.entry.libraryName ?? '' },
+                            {
+                                id: 'version',
+                                label: 'Shipped version',
+                                value: (item: SoupSystemItem) => item.shippedVersions.length > 0
                                     ? item.shippedVersions.map(v => `v${v.revision}`).join(', ')
                                     : (view.release ? 'No version' : 'No release yet'),
-                                item.software.map(s => s.name).join(', '),
-                                String(item.requirements.length),
-                                String(item.defects.length),
-                                String(item.failureModes.length),
-                            ],
-                        }))}
+                            },
+                            { id: 'software', label: 'Used by', value: (item: SoupSystemItem) => item.software.map(s => s.name).join(', ') },
+                            { id: 'requirements', label: 'Requirements', align: 'right', value: (item: SoupSystemItem) => item.requirements.length },
+                            { id: 'defects', label: 'Defects', align: 'right', value: (item: SoupSystemItem) => item.defects.length },
+                            { id: 'failureModes', label: 'Failure modes', align: 'right', value: (item: SoupSystemItem) => item.failureModes.length },
+                        ]}
+                        rows={shown}
+                        rowId={item => item.entry.id}
+                        onOpen={item => openElement(item.entry.id)}
+                        exportName={`soup-${view.system.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
                     />
                 </div>
             ) : (

@@ -1,36 +1,38 @@
 // ─── Standalone Requirements viewer (/requirements) ──────────────────────────
 //
-// Dedicated Requirements page decoupled from Guided Pathways:
-//   - System selector (Whole model or a specific system; SoS rolls up children)
-//   - Separate Requirement Type tabs (All, User needs, System, Software, Hardware, IFU)
-//   - Separate Filters row (No test, Not allocated, Kind)
-//   - Tiles, Table, Side Explorer, and Tree (derivation / composition) views
-//   - Contextual + Add need / + Add requirement authoring
+// Dedicated Requirements page composed over Layer 2 widgets:
+//   - Concrete-system scoping via useSystemScopedElements (with shared SOUP)
+//   - Requirement type buckets (All, User needs, System, Software, SOUP, Hardware, ...)
+//   - FilterWorkbenchBar (System picker, coverage gap filters, ViewSwitch, + Add need / + Add requirement)
+//   - Explorer (packageNodes + wrapping uc-tree + tabbed inspector), ModelSheetTable, Tiles, and Tree views
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { indexKinds, kindConformsTo, relationshipsOfType, type MemoElement } from '@engine/browser';
 import { useModelStore, getRegistries } from '../store/model-store';
-import { Table, TableLink, TileList, ViewSwitch, type TileItem } from '../components/TileViews';
+import { useSystemScopedElements } from '../hooks/useSystemScopedElements';
+import { FilterWorkbenchBar, filtered, type ElementFilter } from '../components/widgets/FilterWorkbenchBar';
+import { packageNodes } from '../components/widgets/ModelExplorerList';
+import { describe as describeElement } from '../components/widgets/ElementInspector';
+import { ModelSheetTable, type ModelColumn } from '../components/widgets/ModelSheetTable';
+import { FoldingSections, PropertyGrid, type FoldingSection, type Property, type TreeNode } from '../components/ui-core';
+import { TileList, type TileItem } from '../components/TileViews';
 import { SearchField, Segmented, ToolButton } from '../components/ui/Controls';
-import { SystemSelect } from '../components/ui/SystemSelect';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
 import { GLYPHS } from '../components/ui/Cards';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
-import { NewElementForm } from './NewElementForm';
 import { ExplorerFolderRow, FolderIcon } from '../components/ExplorerFolderRow';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { elementColor } from '../lib/element-colors';
 import { ontologyKindOf } from '../lib/element-presentation';
 import { ontologyLabel } from '../lib/ontology-labels';
-import { buildPackageForest, type ForestNode } from '../lib/explorer-package-forest';
+import { isSoupRequirement } from '../lib/system-scope';
 import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
 
 type ReqLayout = 'tiles' | 'table' | 'explorer' | 'diagram';
-type GapFilter = 'all' | 'unverified' | 'unsatisfied';
 type DetailTab = 'description' | 'properties' | 'relations';
 type ReqBucket =
     | 'all'
@@ -48,17 +50,6 @@ type ReqBucket =
     | 'other';
 
 const REQ_ROOT_KINDS = ['Requirement', 'Need', 'NotificationSpec', 'SystemConstant'] as const;
-
-function isSoupRequirement(el: MemoElement): boolean {
-    const rawType = String(el.attributes?.requirementType ?? '').split('::').pop()?.toLowerCase();
-    if (rawType === 'soup') return true;
-    if (el.kind.toLowerCase().includes('soup')) return true;
-    const file = (el.file ?? '').replace(/\\/g, '/').toLowerCase();
-    if (file.includes('/soup/')) return true;
-    const id = String(el.shortId ?? el.attributes?.providedId ?? el.name ?? '').toUpperCase();
-    if (id.startsWith('SOUP-REQ') || id.startsWith('SOUPREQ')) return true;
-    return false;
-}
 
 function reqBucketOf(el: MemoElement, registry: ReturnType<typeof indexKinds>): Exclude<ReqBucket, 'all'> {
     if (kindConformsTo(el.kind, 'Need', registry) || kindConformsTo(el.kind, 'MemoNeed', registry)) return 'user-needs';
@@ -110,108 +101,34 @@ function firstLine(text?: string): string {
     return line.length > 140 ? `${line.slice(0, 137)}…` : line;
 }
 
-interface ReqForestNode extends ForestNode {
-    element?: MemoElement;
-    children: ReqForestNode[];
-}
-
-function countForestItems(node: ReqForestNode): number {
-    if (node.type === 'element') return 1;
-    return node.children.reduce((sum, child) => sum + countForestItems(child), 0);
-}
-
-function buildReqPackageForest(items: readonly MemoElement[], activeSystemId: string, home: Record<string, string>): ReqForestNode[] {
-    const leaves: ReqForestNode[] = items.map(el => ({
-        id: el.id,
-        name: el.name,
-        type: 'element',
-        element: el,
-        children: [],
-    }));
-    const roots = buildPackageForest<ReqForestNode>(leaves, {
-        packageFolders: true,
-        packageOf: node => node.element?.package ?? node.element?.attributes?.elementPackage,
-        kindOf: node => node.element?.kind ?? '',
-        kindRank: () => 0,
-        kindLabel: (kind, count) => `${kind} (${count})`,
-        folder: (id, name, children) => ({ id, name, type: 'folder', children }),
-        folderPathOf: node => {
-            const raw = String(node.element?.attributes?.sourceFolder ?? '').trim();
-            if (!raw) return undefined;
-            const parts = raw.split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean);
-            return parts.length > 0 ? parts : undefined;
-        },
-    });
-    // Put packages owned directly by the active system ahead of shared (e.g. SOUP) packages.
-    const ownsAny = (node: ReqForestNode): boolean =>
-        node.type === 'element'
-            ? Boolean(node.element && home[node.element.id] === activeSystemId)
-            : node.children.some(ownsAny);
-    return [...roots].sort((a, b) => {
-        const aOwn = ownsAny(a) ? 0 : 1;
-        const bOwn = ownsAny(b) ? 0 : 1;
-        return aOwn - bOwn || a.name.localeCompare(b.name, undefined, { numeric: true });
-    });
-}
+const countTreeItems = (nodes: readonly TreeNode<MemoElement>[] = []): number =>
+    nodes.reduce((sum, node) => sum + (node.item === undefined ? 0 : 1) + countTreeItems(node.children), 0);
 
 export function RequirementsPage() {
     const model = useModelStore(s => s.model);
-    const storeWorkspace = useModelStore(s => s.workspace);
-    const connected = useModelStore(s => s.connected);
-    const pinned = useModelStore(s => s.pinned);
     const navigate = useNavigate();
 
-    const [selectedSystem, setSelectedSystem] = useState<string>('');
+    const scope = useSystemScopedElements({
+        scope: 'concrete-system',
+        kinds: REQ_ROOT_KINDS,
+        includeSharedSoup: true,
+        defaultToMostPopulated: true,
+    });
+
     const [bucketFilter, setBucketFilter] = useState<ReqBucket>('all');
-    const [gapFilter, setGapFilter] = useState<GapFilter>('all');
+    const [gapFilter, setGapFilter] = useState<string | undefined>(undefined);
     const [search, setSearch] = useState('');
     const [layout, setLayout] = useState<ReqLayout>('explorer');
     const [detailTab, setDetailTab] = useState<DetailTab>('description');
     const [groupByFolder, setGroupByFolder] = useState(false);
     const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set());
-    const [collapsedRelGroups, setCollapsedRelGroups] = useState<Set<string>>(() => new Set());
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [addingKind, setAddingKind] = useState<string | null>(null);
 
-    const writable = connected && !pinned;
+    const allReqs = scope.elements;
 
-    // Assurance is always tied to a concrete system (never System of Systems or virtual groups).
-    const realSystems = useMemo(() => {
-        const ws = model?.workspaceMembership?.workspaces ?? [];
-        const systems = ws
-            .filter(w => w.scope === 'system' && Boolean(model?.elements[w.root]))
-            .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
-        if (systems.length > 0) return systems;
-        return ws
-            .filter(w => Boolean(model?.elements[w.root]))
-            .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
-    }, [model]);
-
-    const defaultSystemId = useMemo(() => {
-        if (storeWorkspace && realSystems.some(w => w.root === storeWorkspace)) return storeWorkspace;
-        if (!model || realSystems.length === 0) return '';
-        const home = model.workspaceMembership?.home ?? {};
-        const registry = indexKinds(model.registries?.kinds ?? []);
-        const counts = new Map<string, number>();
-        for (const el of Object.values(model.elements)) {
-            if (el.isDefinition) continue;
-            if (!REQ_ROOT_KINDS.some(base => kindConformsTo(el.kind, base, registry))) continue;
-            const h = home[el.id];
-            if (h) counts.set(h, (counts.get(h) ?? 0) + 1);
-        }
-        const best = realSystems.reduce((top, w) => ((counts.get(w.root) ?? 0) > (counts.get(top.root) ?? 0) ? w : top), realSystems[0]);
-        return best.root;
-    }, [model, realSystems, storeWorkspace]);
-
-    const activeSystemId = selectedSystem && realSystems.some(w => w.root === selectedSystem)
-        ? selectedSystem
-        : defaultSystemId;
-    const activeSystem = realSystems.find(w => w.root === activeSystemId);
-
-    const { allReqs, bucketById, verifiedBy, satisfiedBy, derivedFrom, derivedChildren } = useMemo(() => {
+    const { bucketById, verifiedBy, satisfiedBy, derivedFrom, derivedChildren } = useMemo(() => {
         if (!model) {
             return {
-                allReqs: [] as MemoElement[],
                 bucketById: new Map<string, Exclude<ReqBucket, 'all'>>(),
                 verifiedBy: new Map<string, MemoElement[]>(),
                 satisfiedBy: new Map<string, MemoElement[]>(),
@@ -220,33 +137,10 @@ export function RequirementsPage() {
             };
         }
         const registry = indexKinds(model.registries?.kinds ?? []);
-        const membership = model.workspaceMembership?.membership ?? {};
-        const home = model.workspaceMembership?.home ?? {};
-        const concreteSystemIds = new Set(realSystems.map(w => w.root));
-
-        const reqs = Object.values(model.elements)
-            .filter(el => {
-                if (el.isDefinition) return false;
-                const isReq = REQ_ROOT_KINDS.some(base => kindConformsTo(el.kind, base, registry));
-                if (!isReq) return false;
-                if (!activeSystemId) return true;
-                const elHome = home[el.id];
-                // Directly owned by this system.
-                if (elHome === activeSystemId) return true;
-                // Owned by a different concrete system — never leak across systems.
-                if (elHome && concreteSystemIds.has(elHome)) return false;
-                // Shared catalog (e.g. SOUP with SoS home) or unhomed: include only if this system uses it.
-                const holders = membership[el.id] ?? [];
-                if (!holders.includes(activeSystemId)) return false;
-                if (elHome) return isSoupRequirement(el);
-                return true;
-            })
-            .sort((a, b) => (a.shortId ?? a.name).localeCompare(b.shortId ?? b.name, undefined, { numeric: true }));
-
         const buckets = new Map<string, Exclude<ReqBucket, 'all'>>();
-        for (const r of reqs) buckets.set(r.id, reqBucketOf(r, registry));
+        for (const r of allReqs) buckets.set(r.id, reqBucketOf(r, registry));
 
-        const byId = new Map(reqs.map(r => [r.id, r]));
+        const byId = new Map(allReqs.map(r => [r.id, r]));
         const addTo = (map: Map<string, MemoElement[]>, key: string, el: MemoElement) => {
             const list = map.get(key) ?? [];
             if (!list.some(x => x.id === el.id)) list.push(el);
@@ -275,8 +169,8 @@ export function RequirementsPage() {
         for (const rel of relationshipsOfType(model, 'derivesFrom', 'composes')) addParent(byId.get(rel.targetId), byId.get(rel.sourceId));
         for (const rel of relationshipsOfType(model, 'realizes')) addParent(byId.get(rel.sourceId), byId.get(rel.targetId));
 
-        return { allReqs: reqs, bucketById: buckets, verifiedBy: ver, satisfiedBy: sat, derivedFrom: par, derivedChildren: kids };
-    }, [model, activeSystemId, realSystems]);
+        return { bucketById: buckets, verifiedBy: ver, satisfiedBy: sat, derivedFrom: par, derivedChildren: kids };
+    }, [model, allReqs]);
 
     const bucketCounts = useMemo(() => {
         const counts: Record<Exclude<ReqBucket, 'all'>, number> = {
@@ -287,15 +181,22 @@ export function RequirementsPage() {
         return counts;
     }, [allReqs, bucketById]);
 
+    const inBucket = useMemo(
+        () => (bucketFilter === 'all' ? allReqs : allReqs.filter(r => bucketById.get(r.id) === bucketFilter)),
+        [allReqs, bucketFilter, bucketById],
+    );
+
+    const gapFilters: ElementFilter[] = useMemo(() => [
+        { id: 'unverified', label: 'No test', test: el => (verifiedBy.get(el.id)?.length ?? 0) === 0 },
+        { id: 'unsatisfied', label: 'Not allocated', test: el => (satisfiedBy.get(el.id)?.length ?? 0) === 0 },
+    ], [verifiedBy, satisfiedBy]);
+
     const term = search.trim().toLowerCase();
-    const shown = useMemo(() => allReqs.filter(el => {
-        if (bucketFilter !== 'all' && bucketById.get(el.id) !== bucketFilter) return false;
-        if (gapFilter === 'unverified' && (verifiedBy.get(el.id)?.length ?? 0) > 0) return false;
-        if (gapFilter === 'unsatisfied' && (satisfiedBy.get(el.id)?.length ?? 0) > 0) return false;
+    const shown = useMemo(() => filtered(inBucket, gapFilters, gapFilter).filter(el => {
         if (!term) return true;
         return [el.shortId, el.attributes?.providedId, el.name, el.kind, el.doc, el.attributes?.text, el.attributes?.sourceFolder]
             .some(v => v && String(v).toLowerCase().includes(term));
-    }), [allReqs, bucketFilter, bucketById, gapFilter, term, verifiedBy, satisfiedBy]);
+    }), [inBucket, gapFilters, gapFilter, term]);
 
     const treeBranches: DecompositionNode[] = useMemo(() => {
         if (!model || layout !== 'diagram') return [];
@@ -324,13 +225,19 @@ export function RequirementsPage() {
         return roots.map(el => toNode(el, new Set()));
     }, [model, layout, shown, derivedChildren, derivedFrom, verifiedBy, satisfiedBy]);
 
-    const homeMap = model?.workspaceMembership?.home;
-    const folderTree = useMemo(
-        () => (groupByFolder ? buildReqPackageForest(shown, activeSystemId, homeMap ?? {}) : []),
-        [groupByFolder, shown, activeSystemId, homeMap],
-    );
+    const selectedEl = shown.find(el => el.id === selectedId) ?? shown[0] ?? null;
 
-    if (!model) return <p role="status" style={{ padding: 24 }}>Loading requirements…</p>;
+    const folderNodes = useMemo(() => {
+        if (!model || !groupByFolder) return [];
+        const leaf = (el: MemoElement): TreeNode<MemoElement> => ({
+            id: el.id,
+            label: el.name,
+            item: el,
+            color: elementColor(el, model),
+            render: <ExplorerElementIdentity element={el} selected={selectedEl?.id === el.id} fontSize={FONT.explorer.item} />,
+        });
+        return packageNodes(model, shown, leaf, scope.systemId);
+    }, [model, groupByFolder, shown, scope.systemId, selectedEl?.id]);
 
     const openProfile = (el: MemoElement) => {
         useModelStore.getState().selectElement(el.id);
@@ -339,9 +246,58 @@ export function RequirementsPage() {
         navigate(elementUrl(el));
     };
 
-    const inBucket = bucketFilter === 'all' ? allReqs : allReqs.filter(r => bucketById.get(r.id) === bucketFilter);
-    const unverifiedCount = inBucket.filter(r => !(verifiedBy.get(r.id)?.length)).length;
-    const unsatisfiedCount = inBucket.filter(r => !(satisfiedBy.get(r.id)?.length)).length;
+    const sheetColumns: ModelColumn[] = useMemo(() => [
+        { field: 'id', label: 'ID', width: 100 },
+        {
+            id: 'name',
+            label: 'Requirement',
+            value: el => el.name,
+            render: el => {
+                const text = firstLine(el.doc || (el.attributes?.text as string | undefined));
+                return (
+                    <div>
+                        <button type="button" className="uc-link" onClick={() => openProfile(el)}>{el.name}</button>
+                        {text && <div style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 2 }}>{text}</div>}
+                    </div>
+                );
+            },
+        },
+        {
+            id: 'bucket',
+            label: 'Type',
+            value: el => {
+                const bucket = bucketById.get(el.id) ?? 'other';
+                return bucket === 'other' && model ? ontologyLabel(model.registries, el.kind) : BUCKET_LABELS[bucket];
+            },
+        },
+        {
+            id: 'derivedFrom',
+            label: 'Derived from',
+            value: el => (derivedFrom.get(el.id) ?? []).map(p => p.shortId ?? p.name).join(', ') || '—',
+        },
+        {
+            id: 'satisfiedBy',
+            label: 'Satisfied by',
+            value: el => (satisfiedBy.get(el.id) ?? []).map(s => s.name).join(', ') || '—',
+        },
+        {
+            id: 'verifiedBy',
+            label: 'Verified by',
+            value: el => {
+                const ver = verifiedBy.get(el.id) ?? [];
+                return ver.length ? ver.map(v => v.shortId ?? v.name).join(', ') : 'No test';
+            },
+            render: el => {
+                const ver = verifiedBy.get(el.id) ?? [];
+                return ver.length
+                    ? ver.map(v => v.shortId ?? v.name).join(', ')
+                    : <span style={{ color: '#B42318', fontSize: FONT.xs, fontWeight: 600 }}>No test</span>;
+            },
+        },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    ], [bucketById, derivedFrom, satisfiedBy, verifiedBy, model]);
+
+    if (!model) return <p role="status" style={{ padding: 24 }}>Loading requirements…</p>;
 
     const visibleBuckets: ReqBucket[] = [
         'all', 'user-needs', 'system', 'software', 'soup', 'hardware',
@@ -360,7 +316,44 @@ export function RequirementsPage() {
         });
     };
 
-    const selectedEl = shown.find(el => el.id === selectedId) ?? shown[0] ?? null;
+    const renderTreeNode = (node: TreeNode<MemoElement>, depth: number): ReactNode => {
+        const children = node.children ?? [];
+        if (node.item === undefined) {
+            const expanded = expandedFolders.has(node.id);
+            return (
+                <div key={node.id} role="none">
+                    <ExplorerFolderRow
+                        id={node.id}
+                        pkg={node.pkg}
+                        heading={depth === 0}
+                        label={node.render ?? node.label}
+                        ariaLabel={node.label}
+                        count={countTreeItems(children)}
+                        expanded={expanded}
+                        depth={depth}
+                        onToggle={() => toggleFolder(node.id)}
+                    />
+                    {expanded && children.length > 0 && <div role="group">{children.map(child => renderTreeNode(child, depth + 1))}</div>}
+                </div>
+            );
+        }
+        const el = node.item;
+        const active = selectedEl?.id === el.id;
+        return (
+            <ExplorerTreeRow
+                key={el.id}
+                id={el.id}
+                depth={depth}
+                hasChildren={false}
+                expanded={false}
+                selected={active}
+                color={node.color}
+                label={node.render ?? node.label}
+                labelStyle={{ fontSize: FONT.explorer.item }}
+                onClick={() => setSelectedId(el.id)}
+            />
+        );
+    };
 
     return (
         <div data-testid="requirements-page" style={{ display: 'contents' }}>
@@ -371,76 +364,38 @@ export function RequirementsPage() {
                 about="User needs, system requirements, software and hardware specifications across the model, with derivation tree, satisfaction, and verification coverage."
                 tools={
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }}>
-                        {/* Row 1: Requirement type tabs (primary) + View switch & Add actions */}
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                            <Segmented
-                                label="Requirement type"
-                                wrap
-                                options={bucketOptions}
-                                value={bucketFilter}
-                                onChange={next => { setBucketFilter(next); }}
-                            />
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                                <ViewSwitch
-                                    views={['tiles', 'table', 'explorer', 'diagram'] as const}
-                                    labels={{ tiles: 'Tiles', table: 'Table', explorer: 'Explorer', diagram: 'Tree' }}
-                                    value={layout}
-                                    onChange={setLayout}
-                                />
-                                {writable && (
-                                    <>
-                                        <button type="button" className="ui-pill" onClick={() => setAddingKind('Need')}>+ Add need</button>
-                                        <button type="button" className="ui-pill" onClick={() => setAddingKind('Requirement')}>+ Add requirement</button>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* Row 2: Filters (System, Search, Coverage gaps, Kind) — separate from Requirement types */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 12px', borderRadius: 10, background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}` }}>
-                            <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Filters</span>
-                            {realSystems.length > 0 && (
-                                <SystemSelect
-                                    label="System"
-                                    choices={realSystems.map(w => ({
-                                        key: w.root,
-                                        value: w.root,
-                                        label: w.name,
-                                        depth: 0,
-                                    }))}
-                                    value={activeSystemId}
-                                    onChange={setSelectedSystem}
-                                />
-                            )}
-                            {layout !== 'explorer' && (
-                                <SearchField value={search} onChange={setSearch} placeholder="Find by ID, name, or text…" />
-                            )}
-                            <button type="button" className="op-pill" aria-pressed={gapFilter === 'unverified'} onClick={() => setGapFilter(gapFilter === 'unverified' ? 'all' : 'unverified')}>
-                                No test <small>{unverifiedCount}</small>
-                            </button>
-                            <button type="button" className="op-pill" aria-pressed={gapFilter === 'unsatisfied'} onClick={() => setGapFilter(gapFilter === 'unsatisfied' ? 'all' : 'unsatisfied')}>
-                                Not allocated <small>{unsatisfiedCount}</small>
-                            </button>
-                        </div>
+                        <Segmented
+                            label="Requirement type"
+                            wrap
+                            options={bucketOptions}
+                            value={bucketFilter}
+                            onChange={setBucketFilter}
+                        />
+                        <FilterWorkbenchBar
+                            label="Requirements filters"
+                            scope={{ ...scope, elements: inBucket }}
+                            search={{ value: search, onChange: setSearch, placeholder: 'Find by ID, name, or text…' }}
+                            filters={gapFilters}
+                            filter={gapFilter}
+                            onFilter={setGapFilter}
+                            view={{
+                                value: layout,
+                                onChange: v => setLayout(v as ReqLayout),
+                                views: ['tiles', 'table', 'explorer', 'diagram'] as const,
+                                labels: { tiles: 'Tiles', table: 'Table', explorer: 'Explorer', diagram: 'Tree' },
+                            }}
+                            add={[
+                                { label: '+ Add need', kinds: ['Need'] },
+                                { label: '+ Add requirement', kinds: ['Requirement'] },
+                            ]}
+                            onAdded={id => setSelectedId(id)}
+                        />
                     </div>
                 }
             >
-                {addingKind && (
-                    <div style={{ marginBottom: 16 }}>
-                        <NewElementForm
-                            model={model}
-                            kinds={[addingKind]}
-                            addLabel={`Add ${addingKind.toLowerCase()}`}
-                            initiallyOpen
-                            onCreated={() => setAddingKind(null)}
-                            onCancel={() => setAddingKind(null)}
-                        />
-                    </div>
-                )}
-
                 {allReqs.length === 0 ? (
                     <PageEmpty
-                        title={activeSystem ? `No requirements in ${activeSystem.name} yet` : 'No requirements yet'}
+                        title={scope.system ? `No requirements in ${scope.system.name} yet` : 'No requirements yet'}
                         text="Add a Need or Requirement to start tracking specifications and verification."
                     />
                 ) : shown.length === 0 && layout !== 'explorer' ? (
@@ -452,136 +407,51 @@ export function RequirementsPage() {
                     >
                         {layout === 'explorer' ? (
                             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 440px) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
-                                <style>{`
-                                    .req-explorer-tree .ex-row { align-items: flex-start; padding-top: 2px; padding-bottom: 2px; }
-                                    .req-explorer-tree .ex-row-chevron { margin-top: 4px; }
-                                    .req-explorer-tree .ex-row-main { align-items: flex-start; }
-                                    .req-explorer-tree .ex-row-main > svg { margin-top: 2px; }
-                                    .req-explorer-tree .ex-row-label,
-                                    .req-explorer-tree .ex-row-label .truncate {
-                                        white-space: normal !important;
-                                        overflow: visible !important;
-                                        text-overflow: unset !important;
-                                        overflow-wrap: anywhere;
-                                        line-height: 1.35;
-                                    }
-                                `}</style>
-                                <aside
-                                    aria-label="Requirements explorer"
-                                    className="req-explorer-tree"
-                                    style={{
-                                        border: `1px solid ${COLOR.border}`,
-                                        borderRadius: 12,
-                                        background: COLOR.surface,
-                                        maxHeight: '72vh',
-                                        overflowY: 'auto',
-                                        overflowX: 'hidden',
-                                    }}
-                                >
-                                    <div style={{
-                                        position: 'sticky', top: 0, zIndex: 2,
-                                        display: 'flex', alignItems: 'center', gap: 6,
-                                        padding: '8px 10px',
-                                        background: COLOR.surfaceAlt,
-                                        borderBottom: `1px solid ${COLOR.border}`,
-                                    }}>
-                                        <div style={{ flex: 1, minWidth: 0 }}>
-                                            <SearchField value={search} onChange={setSearch} placeholder="Find by ID, name, or text…" />
-                                        </div>
+                                <section className="uc-tree" aria-label="Requirements explorer">
+                                    <div className="uc-tree-tools">
+                                        <SearchField value={search} onChange={setSearch} placeholder="Find by ID, name, or text…" />
                                         <ToolButton
                                             label="Show packages as folders"
                                             pressed={groupByFolder}
                                             onClick={() => setGroupByFolder(v => !v)}
                                             title={groupByFolder ? 'Packages are folders. Click to show a flat list.' : 'Flat list. Click to show packages as folders.'}
                                         >
-                                            <FolderIcon open={false} pkg color={COLOR.secondary} />
+                                            <FolderIcon open={false} pkg />
                                         </ToolButton>
                                     </div>
-                                    <div style={{ padding: '4px 8px 4px 4px' }}>
-                                        {shown.length === 0 ? (
-                                            <p style={{ margin: 12, fontSize: FONT.sm, color: COLOR.muted }}>No requirements match the current filters.</p>
-                                        ) : groupByFolder ? (
-                                            (() => {
-                                                const renderNode = (node: ReqForestNode, depth: number): React.ReactNode => {
-                                                    if (node.type === 'folder') {
-                                                        const expanded = expandedFolders.has(node.id);
-                                                        const total = countForestItems(node);
-                                                        return (
-                                                            <div key={node.id}>
-                                                                <ExplorerFolderRow
-                                                                    id={node.id}
-                                                                    pkg
-                                                                    heading={depth === 0}
-                                                                    label={<span style={{ fontSize: 15, fontWeight: depth === 0 ? 600 : 500 }}>{node.name}</span>}
-                                                                    ariaLabel={node.name}
-                                                                    count={total}
-                                                                    expanded={expanded}
-                                                                    depth={depth}
-                                                                    onToggle={() => toggleFolder(node.id)}
-                                                                />
-                                                                {expanded && node.children.map(child => renderNode(child, depth + 1))}
-                                                            </div>
-                                                        );
-                                                    }
-                                                    const el = node.element!;
-                                                    const active = selectedEl?.id === el.id;
-                                                    return (
-                                                        <ExplorerTreeRow
-                                                            key={el.id}
-                                                            id={el.id}
-                                                            depth={depth}
-                                                            hasChildren={false}
-                                                            expanded={false}
-                                                            selected={active}
-                                                            color={elementColor(el, model)}
-                                                            label={<ExplorerElementIdentity element={el} selected={active} fontSize="14px" />}
-                                                            onClick={() => setSelectedId(el.id)}
-                                                        />
-                                                    );
-                                                };
-                                                return folderTree.map(root => renderNode(root, 0));
-                                            })()
-                                        ) : shown.map(el => {
-                                            const active = selectedEl?.id === el.id;
-                                            return (
-                                                <ExplorerTreeRow
-                                                    key={el.id}
-                                                    id={el.id}
-                                                    depth={0}
-                                                    hasChildren={false}
-                                                    expanded={false}
-                                                    selected={active}
-                                                    color={elementColor(el, model)}
-                                                    label={<ExplorerElementIdentity element={el} selected={active} fontSize="14px" />}
-                                                    onClick={() => setSelectedId(el.id)}
-                                                />
-                                            );
-                                        })}
+                                    <div className="uc-tree-list" role="tree" aria-label="Requirements explorer">
+                                        {groupByFolder
+                                            ? folderNodes.map(root => renderTreeNode(root, 0))
+                                            : shown.map(el => {
+                                                const active = selectedEl?.id === el.id;
+                                                return (
+                                                    <ExplorerTreeRow
+                                                        key={el.id}
+                                                        id={el.id}
+                                                        depth={0}
+                                                        hasChildren={false}
+                                                        expanded={false}
+                                                        selected={active}
+                                                        color={elementColor(el, model)}
+                                                        label={<ExplorerElementIdentity element={el} selected={active} fontSize={FONT.explorer.item} />}
+                                                        labelStyle={{ fontSize: FONT.explorer.item }}
+                                                        onClick={() => setSelectedId(el.id)}
+                                                    />
+                                                );
+                                            })}
                                     </div>
-                                </aside>
+                                    {shown.length === 0 && <p className="uc-empty" role="status">No requirements match the current filters.</p>}
+                                </section>
 
-                                <section
-                                    aria-label="Requirement detail"
-                                    style={{
-                                        border: `1px solid ${COLOR.border}`,
-                                        borderRadius: 12,
-                                        background: COLOR.surface,
-                                        padding: 20,
-                                    }}
-                                >
+                                <aside className="uc-inspector" aria-label="Requirement detail">
                                     {selectedEl ? (() => {
                                         const bucket = bucketById.get(selectedEl.id) ?? 'other';
                                         const parents = derivedFrom.get(selectedEl.id) ?? [];
                                         const children = derivedChildren.get(selectedEl.id) ?? [];
                                         const sat = satisfiedBy.get(selectedEl.id) ?? [];
                                         const ver = verifiedBy.get(selectedEl.id) ?? [];
-                                        const body = selectedEl.doc || (selectedEl.attributes?.text as string | undefined) || '';
-                                        const rationale = String(
-                                            selectedEl.attributes?.rationale
-                                            ?? selectedEl.attributes?.rationaleText
-                                            ?? selectedEl.attributes?.assumptionSummary
-                                            ?? '',
-                                        ).trim();
+                                        const { short, long: body, rationale } = describeElement(selectedEl);
+
                                         const allRels = model.relationships.filter(r => r.sourceId === selectedEl.id || r.targetId === selectedEl.id);
                                         const extraRelGroups = new Map<string, MemoElement[]>();
                                         const coveredTypes = new Set(['derivesFrom', 'composes', 'realizes', 'satisfiedBy', 'allocatedTo', 'implements', 'verifiedBy', 'verifiedByCase']);
@@ -595,318 +465,185 @@ export function RequirementsPage() {
                                             if (!list.some(x => x.id === other.id)) list.push(other);
                                             extraRelGroups.set(dirLabel, list);
                                         }
-                                        const propRows: { key: string; value: string }[] = [
-                                            { key: 'ID', value: selectedEl.shortId ?? String(selectedEl.attributes?.providedId ?? '—') },
-                                            { key: 'Kind', value: ontologyLabel(model.registries, selectedEl.kind) },
-                                            { key: 'Category', value: BUCKET_LABELS[bucket] },
-                                            ...(selectedEl.package ? [{ key: 'Package', value: selectedEl.package }] : []),
-                                            ...(selectedEl.file ? [{ key: 'Source file', value: selectedEl.file }] : []),
+
+                                        const properties: Property[] = [
+                                            { label: 'ID', value: selectedEl.shortId ?? String(selectedEl.attributes?.providedId ?? '—') },
+                                            { label: 'Kind', value: ontologyLabel(model.registries, selectedEl.kind) },
+                                            { label: 'Category', value: BUCKET_LABELS[bucket] },
+                                            ...(selectedEl.package ? [{ label: 'Package', value: selectedEl.package }] : []),
+                                            ...(selectedEl.file ? [{ label: 'Source file', value: selectedEl.file }] : []),
                                             ...Object.entries(selectedEl.attributes ?? {})
                                                 .filter(([k, v]) => v !== undefined && v !== null && String(v).trim() !== '' && k !== 'text' && k !== 'providedId')
                                                 .map(([k, v]) => ({
-                                                    key: k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()),
+                                                    label: k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()),
                                                     value: typeof v === 'string' ? v.replace(/^.*::/, '') : JSON.stringify(v),
                                                 })),
                                         ];
+
                                         const totalRelCount = parents.length + children.length + sat.length + ver.length
                                             + [...extraRelGroups.values()].reduce((s, l) => s + l.length, 0);
 
+                                        const registries = getRegistries(model);
+                                        type RelRow = { key: string; item: MemoElement; relationLabel: string };
+                                        const byType = new Map<string, { kind: string; label: string; rows: RelRow[] }>();
+                                        const addRelRow = (item: MemoElement, relationLabel: string) => {
+                                            const rawKind = item.kind || 'Other';
+                                            const kind = ontologyKindOf(model, registries, rawKind) || rawKind;
+                                            const label = ontologyLabel(model.registries, kind);
+                                            const entry = byType.get(label) ?? { kind, label, rows: [] };
+                                            const key = `${item.id}|${relationLabel}`;
+                                            if (!entry.rows.some(r => r.key === key)) entry.rows.push({ key, item, relationLabel });
+                                            byType.set(label, entry);
+                                        };
+                                        for (const p of parents) addRelRow(p, 'Derived from');
+                                        for (const c of children) addRelRow(c, 'Refined by');
+                                        for (const s of sat) addRelRow(s, 'Satisfied by');
+                                        for (const v of ver) addRelRow(v, 'Verified by');
+                                        for (const [rawLabel, items] of extraRelGroups.entries()) {
+                                            const nice = rawLabel.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
+                                            for (const item of items) addRelRow(item, nice);
+                                        }
+                                        const relSections: FoldingSection[] = [...byType.values()]
+                                            .sort((a, b) => a.label.localeCompare(b.label))
+                                            .map(group => ({
+                                                id: group.label,
+                                                label: group.label,
+                                                count: group.rows.length,
+                                                content: (
+                                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                                                        <thead>
+                                                            <tr style={{ borderBottom: `1px solid ${COLOR.borderLight}`, background: '#FAFBFD' }}>
+                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 115 }}>ID</th>
+                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Name</th>
+                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 145 }}>Relation</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {group.rows.map((row, idx) => (
+                                                                <tr
+                                                                    key={row.key}
+                                                                    style={{
+                                                                        borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`,
+                                                                        background: idx % 2 === 0 ? COLOR.surface : '#FAFBFD',
+                                                                    }}
+                                                                >
+                                                                    <td style={{ padding: '5px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
+                                                                        {row.item.shortId ?? String(row.item.attributes?.providedId ?? '—')}
+                                                                    </td>
+                                                                    <td style={{ padding: '5px 10px' }}>
+                                                                        <button type="button" className="uc-link" onClick={() => openProfile(row.item)}>
+                                                                            {row.item.name}
+                                                                        </button>
+                                                                    </td>
+                                                                    <td style={{ padding: '5px 10px' }}>
+                                                                        <span style={{
+                                                                            display: 'inline-block', fontSize: 11, fontWeight: 600,
+                                                                            color: '#1D4ED8', background: '#EFF6FF', borderRadius: 999,
+                                                                            padding: '2px 8px', whiteSpace: 'nowrap',
+                                                                        }}>
+                                                                            {row.relationLabel}
+                                                                        </span>
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                ),
+                                            }));
+
                                         return (
-                                            <div style={{ display: 'grid', gap: 14 }}>
-                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                                            <>
+                                                <header>
                                                     <div>
-                                                        <div style={{ fontSize: FONT.xs, color: COLOR.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                                                        <span className="uc-badge" style={{ background: `color-mix(in srgb, ${elementColor(selectedEl, model)} 14%, transparent)`, color: COLOR.primary }}>
                                                             {BUCKET_LABELS[bucket]} · {ontologyLabel(model.registries, selectedEl.kind)}
-                                                            {selectedEl.shortId ? ` · ${selectedEl.shortId}` : ''}
-                                                        </div>
-                                                        <h3 style={{ margin: '4px 0 0', fontSize: 18, color: COLOR.primary }}>{selectedEl.name}</h3>
+                                                        </span>
+                                                        <h2>{selectedEl.name}</h2>
+                                                        {selectedEl.shortId && <p>{selectedEl.shortId}</p>}
                                                     </div>
-                                                    <button type="button" className="ui-pill" onClick={() => openProfile(selectedEl)}>
-                                                        Open profile
-                                                    </button>
-                                                </div>
-
-                                                <div style={{ borderBottom: `1px solid ${COLOR.borderLight}`, paddingBottom: 10 }}>
-                                                    <Segmented
-                                                        label="Requirement profile tabs"
-                                                        options={[
-                                                            { value: 'description' as DetailTab, label: 'Description' },
-                                                            { value: 'properties' as DetailTab, label: `Properties (${propRows.length})` },
-                                                            { value: 'relations' as DetailTab, label: `Relations (${totalRelCount})` },
-                                                        ]}
-                                                        value={detailTab}
-                                                        onChange={setDetailTab}
-                                                    />
-                                                </div>
-
-                                                {detailTab === 'description' && (
-                                                    <div style={{ display: 'grid', gap: 16 }}>
-                                                        <div>
-                                                            <div style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.muted, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
-                                                                Statement
-                                                            </div>
-                                                            {body ? (
-                                                                <p style={{ margin: 0, fontSize: FONT.md, lineHeight: 1.6, color: COLOR.secondary, whiteSpace: 'pre-line' }}>{body}</p>
-                                                            ) : (
-                                                                <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.muted, fontStyle: 'italic' }}>No statement text yet.</p>
-                                                            )}
-                                                        </div>
-
-                                                        <div style={{ paddingTop: 12, borderTop: `1px solid ${COLOR.borderLight}` }}>
-                                                            <div style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.muted, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>
-                                                                Rationale
-                                                            </div>
-                                                            {rationale ? (
-                                                                <p style={{ margin: 0, fontSize: FONT.md, lineHeight: 1.6, color: COLOR.secondary, whiteSpace: 'pre-line' }}>{rationale}</p>
-                                                            ) : (
-                                                                <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.muted, fontStyle: 'italic' }}>No rationale recorded.</p>
-                                                            )}
-                                                        </div>
-
-                                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 10, borderTop: `1px solid ${COLOR.borderLight}` }}>
-                                                            <span style={{ fontSize: FONT.xs, padding: '3px 8px', borderRadius: 999, background: COLOR.surfaceAlt, color: COLOR.secondary }}>
-                                                                Derived from: {parents.length}
-                                                            </span>
-                                                            <span style={{ fontSize: FONT.xs, padding: '3px 8px', borderRadius: 999, background: COLOR.surfaceAlt, color: COLOR.secondary }}>
-                                                                Refined by: {children.length}
-                                                            </span>
-                                                            <span style={{ fontSize: FONT.xs, padding: '3px 8px', borderRadius: 999, background: COLOR.surfaceAlt, color: COLOR.secondary }}>
-                                                                Satisfied by: {sat.length}
-                                                            </span>
-                                                            <span style={{
-                                                                fontSize: FONT.xs, padding: '3px 8px', borderRadius: 999,
-                                                                background: ver.length ? COLOR.surfaceAlt : '#FEF2F2',
-                                                                color: ver.length ? COLOR.secondary : '#B42318',
-                                                                fontWeight: ver.length ? 400 : 600,
-                                                            }}>
-                                                                {ver.length ? `Verified by: ${ver.length}` : 'No test'}
-                                                            </span>
-                                                        </div>
+                                                    <div className="uc-inspector-actions">
+                                                        <button type="button" className="ui-pill" onClick={() => openProfile(selectedEl)}>
+                                                            Open profile
+                                                        </button>
                                                     </div>
-                                                )}
+                                                </header>
 
-                                                {detailTab === 'properties' && (
-                                                    <div style={{ display: 'grid', gap: 0, border: `1px solid ${COLOR.borderLight}`, borderRadius: 8, overflow: 'hidden' }}>
-                                                        {propRows.map((row, i) => (
-                                                            <div
-                                                                key={row.key}
-                                                                style={{
-                                                                    display: 'grid',
-                                                                    gridTemplateColumns: 'minmax(130px, 180px) minmax(0, 1fr)',
-                                                                    gap: 12,
-                                                                    padding: '8px 12px',
-                                                                    background: i % 2 === 0 ? COLOR.surface : COLOR.surfaceAlt,
-                                                                    borderTop: i === 0 ? 0 : `1px solid ${COLOR.borderLight}`,
-                                                                    fontSize: FONT.sm,
-                                                                }}
-                                                            >
-                                                                <span style={{ fontWeight: 600, color: COLOR.muted }}>{row.key}</span>
-                                                                <span style={{ color: COLOR.primary, overflowWrap: 'anywhere' }}>{row.value}</span>
+                                                <Segmented
+                                                    label="Requirement profile tabs"
+                                                    wrap
+                                                    options={[
+                                                        { value: 'description' as DetailTab, label: 'Description' },
+                                                        { value: 'properties' as DetailTab, label: `Properties (${properties.length})` },
+                                                        { value: 'relations' as DetailTab, label: `Relations (${totalRelCount})` },
+                                                    ]}
+                                                    value={detailTab}
+                                                    onChange={setDetailTab}
+                                                />
+
+                                                <div className="uc-inspector-body">
+                                                    {detailTab === 'description' && (
+                                                        <div className="mw-description">
+                                                            {short && <section aria-label="Short description"><h3>Short description</h3><p>{short}</p></section>}
+                                                            <section aria-label="Statement">
+                                                                <h3>Statement</h3>
+                                                                {body ? <p style={{ whiteSpace: 'pre-line' }}>{body}</p> : <p className="mw-none">No statement text yet.</p>}
+                                                            </section>
+                                                            <section aria-label="Rationale">
+                                                                <h3>Rationale</h3>
+                                                                {rationale ? <p style={{ whiteSpace: 'pre-line' }}>{rationale}</p> : <p className="mw-none">No rationale recorded.</p>}
+                                                            </section>
+                                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 10, borderTop: `1px solid ${COLOR.borderLight}` }}>
+                                                                <span style={{ fontSize: FONT.xs, padding: '3px 8px', borderRadius: 999, background: COLOR.surfaceAlt, color: COLOR.secondary }}>
+                                                                    Derived from: {parents.length}
+                                                                </span>
+                                                                <span style={{ fontSize: FONT.xs, padding: '3px 8px', borderRadius: 999, background: COLOR.surfaceAlt, color: COLOR.secondary }}>
+                                                                    Refined by: {children.length}
+                                                                </span>
+                                                                <span style={{ fontSize: FONT.xs, padding: '3px 8px', borderRadius: 999, background: COLOR.surfaceAlt, color: COLOR.secondary }}>
+                                                                    Satisfied by: {sat.length}
+                                                                </span>
+                                                                <span style={{
+                                                                    fontSize: FONT.xs, padding: '3px 8px', borderRadius: 999,
+                                                                    background: ver.length ? COLOR.surfaceAlt : '#FEF2F2',
+                                                                    color: ver.length ? COLOR.secondary : '#B42318',
+                                                                    fontWeight: ver.length ? 400 : 600,
+                                                                }}>
+                                                                    {ver.length ? `Verified by: ${ver.length}` : 'No test'}
+                                                                </span>
                                                             </div>
-                                                        ))}
-                                                    </div>
-                                                )}
+                                                        </div>
+                                                    )}
 
-                                                {detailTab === 'relations' && (() => {
-                                                    type RelRow = { key: string; item: MemoElement; relationLabel: string };
-                                                    const registries = getRegistries(model);
-                                                    const byType = new Map<string, { kind: string; label: string; rows: RelRow[] }>();
-                                                    const addRelRow = (item: MemoElement, relationLabel: string) => {
-                                                        const rawKind = item.kind || 'Other';
-                                                        const kind = ontologyKindOf(model, registries, rawKind) || rawKind;
-                                                        const label = ontologyLabel(model.registries, kind);
-                                                        const entry = byType.get(label) ?? { kind, label, rows: [] };
-                                                        const key = `${item.id}|${relationLabel}`;
-                                                        if (!entry.rows.some(r => r.key === key)) entry.rows.push({ key, item, relationLabel });
-                                                        byType.set(label, entry);
-                                                    };
-                                                    for (const p of parents) addRelRow(p, 'Derived from');
-                                                    for (const c of children) addRelRow(c, 'Refined by');
-                                                    for (const s of sat) addRelRow(s, 'Satisfied by');
-                                                    for (const v of ver) addRelRow(v, 'Verified by');
-                                                    for (const [rawLabel, items] of extraRelGroups.entries()) {
-                                                        const nice = rawLabel.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
-                                                        for (const item of items) addRelRow(item, nice);
-                                                    }
-                                                    const typeGroups = [...byType.values()].sort((a, b) => a.label.localeCompare(b.label));
-                                                    const toggleRelGroup = (key: string) => {
-                                                        setCollapsedRelGroups(prev => {
-                                                            const next = new Set(prev);
-                                                            if (next.has(key)) next.delete(key); else next.add(key);
-                                                            return next;
-                                                        });
-                                                    };
-                                                    return (
+                                                    {detailTab === 'properties' && <PropertyGrid properties={properties} />}
+
+                                                    {detailTab === 'relations' && (
                                                         <div style={{ display: 'grid', gap: 8 }}>
                                                             {ver.length === 0 && (
                                                                 <div style={{ fontSize: 12, color: '#B42318', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '6px 10px', fontWeight: 500 }}>
                                                                     No verification test linked yet.
                                                                 </div>
                                                             )}
-                                                            {typeGroups.length === 0 ? (
-                                                                <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.muted, fontStyle: 'italic' }}>No relationships yet.</p>
-                                                            ) : typeGroups.map(group => {
-                                                                const collapsed = collapsedRelGroups.has(group.label);
-                                                                const color = elementColor({ kind: group.kind }, model);
-                                                                return (
-                                                                    <div
-                                                                        key={group.label}
-                                                                        style={{
-                                                                            border: `1px solid ${COLOR.borderLight}`,
-                                                                            borderRadius: 8,
-                                                                            overflow: 'hidden',
-                                                                            background: COLOR.surface,
-                                                                        }}
-                                                                    >
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => toggleRelGroup(group.label)}
-                                                                            aria-expanded={!collapsed}
-                                                                            style={{
-                                                                                display: 'flex',
-                                                                                alignItems: 'center',
-                                                                                gap: 8,
-                                                                                width: '100%',
-                                                                                padding: '7px 10px',
-                                                                                border: 0,
-                                                                                background: `linear-gradient(90deg, ${color}12, ${COLOR.surfaceAlt} 70%)`,
-                                                                                cursor: 'pointer',
-                                                                                textAlign: 'left',
-                                                                                fontSize: 12.5,
-                                                                                fontWeight: 600,
-                                                                                color: COLOR.primary,
-                                                                            }}
-                                                                        >
-                                                                            <svg
-                                                                                width="14"
-                                                                                height="14"
-                                                                                viewBox="0 0 16 16"
-                                                                                fill="none"
-                                                                                stroke="currentColor"
-                                                                                strokeWidth="2"
-                                                                                strokeLinecap="round"
-                                                                                strokeLinejoin="round"
-                                                                                aria-hidden="true"
-                                                                                style={{
-                                                                                    color: COLOR.secondary,
-                                                                                    flexShrink: 0,
-                                                                                    transform: collapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
-                                                                                    transition: 'transform 120ms ease',
-                                                                                }}
-                                                                            >
-                                                                                <path d="M4 6l4 4 4-4" />
-                                                                            </svg>
-                                                                            <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0 }} />
-                                                                            <span style={{ flex: 1 }}>{group.label}</span>
-                                                                            <span style={{
-                                                                                fontSize: 11,
-                                                                                fontWeight: 600,
-                                                                                color: COLOR.muted,
-                                                                                padding: '1px 7px',
-                                                                                borderRadius: 999,
-                                                                                background: '#E8EEF3',
-                                                                            }}>
-                                                                                {group.rows.length}
-                                                                            </span>
-                                                                        </button>
-                                                                        {!collapsed && (
-                                                                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                                                                                <thead>
-                                                                                    <tr style={{ borderTop: `1px solid ${COLOR.borderLight}`, borderBottom: `1px solid ${COLOR.borderLight}`, background: '#FAFBFD' }}>
-                                                                                        <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 115 }}>ID</th>
-                                                                                        <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Name</th>
-                                                                                        <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 145 }}>Relation</th>
-                                                                                    </tr>
-                                                                                </thead>
-                                                                                <tbody>
-                                                                                    {group.rows.map((row, idx) => (
-                                                                                        <tr
-                                                                                            key={row.key}
-                                                                                            style={{
-                                                                                                borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`,
-                                                                                                background: idx % 2 === 0 ? COLOR.surface : '#FAFBFD',
-                                                                                            }}
-                                                                                        >
-                                                                                            <td style={{ padding: '5px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
-                                                                                                {row.item.shortId ?? String(row.item.attributes?.providedId ?? '—')}
-                                                                                            </td>
-                                                                                            <td style={{ padding: '5px 10px' }}>
-                                                                                                <button
-                                                                                                    type="button"
-                                                                                                    onClick={() => openProfile(row.item)}
-                                                                                                    style={{
-                                                                                                        border: 0,
-                                                                                                        padding: 0,
-                                                                                                        background: 'none',
-                                                                                                        color: '#0F628B',
-                                                                                                        cursor: 'pointer',
-                                                                                                        textAlign: 'left',
-                                                                                                        fontSize: 12.5,
-                                                                                                        fontWeight: 500,
-                                                                                                        lineHeight: 1.35,
-                                                                                                    }}
-                                                                                                >
-                                                                                                    {row.item.name}
-                                                                                                </button>
-                                                                                            </td>
-                                                                                            <td style={{ padding: '5px 10px' }}>
-                                                                                                <span style={{
-                                                                                                    display: 'inline-block',
-                                                                                                    fontSize: 11,
-                                                                                                    fontWeight: 600,
-                                                                                                    color: '#1D4ED8',
-                                                                                                    background: '#EFF6FF',
-                                                                                                    borderRadius: 999,
-                                                                                                    padding: '2px 8px',
-                                                                                                    whiteSpace: 'nowrap',
-                                                                                                }}>
-                                                                                                    {row.relationLabel}
-                                                                                                </span>
-                                                                                            </td>
-                                                                                        </tr>
-                                                                                    ))}
-                                                                                </tbody>
-                                                                            </table>
-                                                                        )}
-                                                                    </div>
-                                                                );
-                                                            })}
+                                                            <FoldingSections sections={relSections} empty="No relationships yet." />
                                                         </div>
-                                                    );
-                                                })()}
-                                            </div>
+                                                    )}
+                                                </div>
+                                            </>
                                         );
                                     })() : (
-                                        <p style={{ margin: 0, color: COLOR.muted }}>Select a requirement on the left.</p>
+                                        <p className="uc-empty">Select a requirement on the left.</p>
                                     )}
-                                </section>
+                                </aside>
                             </div>
                         ) : layout === 'table' ? (
-                            <Table
-                                columns={['ID', 'Requirement', 'Type', 'Derived from', 'Satisfied by', 'Verified by']}
-                                rows={shown.map(el => {
-                                    const parents = derivedFrom.get(el.id) ?? [];
-                                    const sat = satisfiedBy.get(el.id) ?? [];
-                                    const ver = verifiedBy.get(el.id) ?? [];
-                                    const text = firstLine(el.doc || (el.attributes?.text as string | undefined));
-                                    const bucket = bucketById.get(el.id) ?? 'other';
-                                    const levelText = bucket === 'other' ? ontologyLabel(model.registries, el.kind) : BUCKET_LABELS[bucket];
-                                    return {
-                                        id: el.id,
-                                        onOpen: () => openProfile(el),
-                                        cells: [
-                                            el.shortId ?? '—',
-                                            <div key="n">
-                                                <TableLink onOpen={() => openProfile(el)}>{el.name}</TableLink>
-                                                {text && <div style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 2 }}>{text}</div>}
-                                            </div>,
-                                            levelText,
-                                            parents.map(p => p.shortId ?? p.name).join(', ') || '—',
-                                            sat.map(s => s.name).join(', ') || '—',
-                                            ver.length ? ver.map(v => v.shortId ?? v.name).join(', ') : <span style={{ color: '#B42318', fontSize: FONT.xs, fontWeight: 600 }}>No test</span>,
-                                        ],
-                                    };
-                                })}
+                            <ModelSheetTable
+                                label="Requirements sheet"
+                                elements={shown}
+                                columns={sheetColumns}
+                                selectedId={selectedEl?.id}
+                                onOpen={openProfile}
+                                onOpenLinked={openProfile}
+                                exportName="requirements"
+                                empty="No requirements match the current filters."
                             />
                         ) : layout === 'tiles' ? (
                             <TileList
@@ -935,7 +672,7 @@ export function RequirementsPage() {
                         ) : (
                             <DecompositionTree
                                 fit
-                                rootLabel={activeSystem ? `${activeSystem.name} requirements` : 'Requirements'}
+                                rootLabel={scope.system ? `${scope.system.name} requirements` : 'Requirements'}
                                 branches={treeBranches}
                                 onSelect={id => {
                                     const el = model.elements[id];

@@ -2,23 +2,25 @@
 //
 // The screens read the way the viewpoint book reads, and with its parts: contents on the left (the software heading
 // its screens, a screen as a chapter, its regions as sections), the page in the middle, previous and next at the
-// foot. A page shows its picture — the whole capture for a screen, the region cropped out of it for a region — with
-// the regions below it numbered on the picture, and the summary and description the model holds.
+// foot (`BookTurn`). Aggregated child-region relations use Layer 1 `FoldingSections` + `DataSheet`, and screen
+// navigation linking uses Layer 2 `linkOpensScreen` from `ElementInspector`.
 //
-// Nothing is written here. "Edit screen" hands over to the screen editor at the same place.
+// Nothing is written here except optional `NavigatesTo` links. "Edit screen" hands over to the screen editor.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { isStaticViewer } from '../config/feature-flags';
 import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
 import { ElementRelationships } from '../components/element-profile/ElementRelationships';
+import { BookTurn } from '../components/ui/BookFrame';
 import { DisclosureButton } from '../components/ui/DisclosureButton';
 import { SearchField, Segmented } from '../components/ui/Controls';
 import { SystemSelect } from '../components/ui/SystemSelect';
+import { DataSheet, FoldingSections, type SheetColumn } from '../components/ui-core';
+import { describe, linkOpensScreen } from '../components/widgets/ElementInspector';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { renderDashboardHtml } from '../dhf/document-renderer';
 import { documentThemeCss } from '../dhf/document-theme';
-import { elementColor } from '../lib/element-colors';
 import { ontologyKindOf } from '../lib/element-presentation';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { elementUrl } from '../router';
@@ -106,6 +108,13 @@ interface UiScreensBookProps {
     onAddScreen?: () => void;
 }
 
+interface AggregatedRelationRow {
+    key: string;
+    target: MemoElement;
+    relationLabel: string;
+    viaSection: ScreenSection;
+}
+
 const bookColors = { '--ink': COLOR.accentDark, '--sub': COLOR.secondary, '--muted': COLOR.muted,
     '--line': COLOR.borderLight, '--spot': COLOR.accent, '--paper': COLOR.surface } as CSSProperties;
 
@@ -130,7 +139,6 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
     const [expanded, setExpanded] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<'description' | 'relations'>('description');
-    const [collapsedAggGroups, setCollapsedAggGroups] = useState<Set<string>>(() => new Set());
     const [linkingScreen, setLinkingScreen] = useState(false);
     const [linkBusy, setLinkBusy] = useState(false);
     const [linkStatus, setLinkStatus] = useState<string | null>(null);
@@ -169,6 +177,7 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
             incoming: all.filter(r => r.targetId === element.id),
         };
     }, [model, element.id]);
+
     const descendantSections = useMemo(() => {
         if (!section) return chapter.sections;
         const byId = new Map(chapter.sections.map(s => [s.element.id, s]));
@@ -191,11 +200,7 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
         if (descendantSections.length === 0) return [];
         const registries = getRegistries(model);
         const scopeIds = new Set([element.id, ...descendantSections.map(s => s.element.id)]);
-        const byType = new Map<string, {
-            kind: string;
-            label: string;
-            rows: { key: string; target: MemoElement; relationLabel: string; viaSection: ScreenSection }[];
-        }>();
+        const byType = new Map<string, { kind: string; label: string; rows: AggregatedRelationRow[] }>();
         for (const childSec of descendantSections) {
             const rels = getRelationshipsForElement(model, childSec.element.id);
             for (const rel of rels) {
@@ -233,7 +238,6 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
     }, [allChapters]);
 
     const navigation = useMemo(() => relationshipsOfType(model, 'navigatesTo'), [model]);
-    // Outgoing `navigatesTo` links (activating this region/screen opens another screen/window).
     const opensScreens = useMemo(() => {
         const seen = new Set<string>();
         const out: ScreenChapter[] = [];
@@ -248,7 +252,6 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
         return out;
     }, [navigation, element.id, screenById]);
 
-    // Incoming `navigatesTo` links (which regions/screens open this screen).
     const openedFrom = useMemo(() => {
         const out: { id: string; label: string; screenId: string; regionId?: string }[] = [];
         const seen = new Set<string>();
@@ -274,19 +277,19 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
     }, [navigation, element.id, sectionOwnerById, screenById]);
 
     const writable = connected && !pinned && !isStaticViewer();
-    const linkableScreens = useMemo(() => {
+    const linkAction = useMemo(() => {
         const already = new Set([chapter.screen.id, ...opensScreens.map(c => c.screen.id)]);
-        return allChapters.filter(c => !already.has(c.screen.id));
+        return linkOpensScreen(allChapters.filter(c => !already.has(c.screen.id)).map(c => c.screen));
     }, [allChapters, chapter.screen.id, opensScreens]);
 
     const handleLinkScreen = async (targetScreenId: string) => {
         setLinkBusy(true);
         setLinkStatus(null);
         const outcome = await createRelationship({
-            type: 'NavigatesTo',
+            type: linkAction.type,
             sourceId: element.id,
             targetId: targetScreenId,
-            direction: 'outgoing',
+            direction: linkAction.direction,
             selectedElementId: element.id,
         });
         setLinkBusy(false);
@@ -299,13 +302,55 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
     };
 
     const openTargetProfile = (target: MemoElement) => {
-        useModelStore.getState().selectElement(target.id);
-        useModelStore.getState().setActiveMode('catalog');
-        useModelStore.getState().setActiveView({ type: 'element-detail', elementId: target.id });
+        const store = useModelStore.getState();
+        store.selectElement(target.id);
+        store.setActiveMode('catalog');
+        store.setActiveView({ type: 'element-detail', elementId: target.id });
         navigate(elementUrl(target));
     };
-    const summary = element.attributes?.['shortDescription']?.trim() ?? '';
-    const description = element.doc?.trim() ?? '';
+
+    const aggColumns = useMemo<SheetColumn<AggregatedRelationRow>[]>(() => [
+        {
+            id: 'id',
+            label: 'ID',
+            width: 110,
+            value: row => row.target.shortId ?? String(row.target.attributes?.providedId ?? '—'),
+        },
+        {
+            id: 'name',
+            label: 'Name',
+            value: row => row.target.name,
+            render: row => (
+                <button type="button" className="uc-link" onClick={() => openTargetProfile(row.target)}>
+                    {row.target.name}
+                </button>
+            ),
+        },
+        {
+            id: 'relation',
+            label: 'Relation',
+            width: 145,
+            value: row => row.relationLabel,
+            render: row => (
+                <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, color: '#1D4ED8', background: '#EFF6FF', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>
+                    {row.relationLabel}
+                </span>
+            ),
+        },
+        {
+            id: 'fromRegion',
+            label: 'From region',
+            width: 180,
+            value: row => `${row.viaSection.number} ${titleOf(row.viaSection.element)}`,
+            render: row => (
+                <button type="button" className="uc-link" onClick={() => read(chapter.screen.id, row.viaSection.element.id)}>
+                    {row.viaSection.number} {titleOf(row.viaSection.element)}
+                </button>
+            ),
+        },
+    ], [chapter.screen.id]);
+
+    const { short: summary, long: description } = describe(element);
     const labelText = element.attributes?.['labelText']?.trim();
     const figure = section ? section.figure : chapter.figure;
     const childIds = section ? section.childIds : chapter.childIds;
@@ -314,6 +359,16 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
     const heading = section ? section.number : String(chapter.number);
     const matches = (s: ScreenSection) => !query || [titleOf(s.element), s.number, citedId(s.element),
         s.element.attributes?.['shortDescription'], s.element.doc].join(' ').toLowerCase().includes(query);
+
+    const turnTarget = (at: number) => {
+        const page = pages[at];
+        if (!page) return undefined;
+        const target = page.section?.element ?? page.chapter.screen;
+        return {
+            title: `${page.section?.number ?? page.chapter.number} ${titleOf(target)}`,
+            onOpen: () => read(page.chapter.screen.id, page.section?.element.id),
+        };
+    };
 
     return <div className="book-reader" style={bookColors} data-open={open}>
         <style>{theme}{'.ui-screens-toolbar{display:none}@media (max-width:760px){.book-reader .ui-screens-toolbar{display:flex}}'}</style>
@@ -456,9 +511,9 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
                             <section aria-label="Screen navigation" style={{ marginTop: 20, paddingTop: 14, borderTop: `1px solid ${COLOR.borderLight}`, display: 'grid', gap: 10 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                                     <h3 style={{ fontSize: 14, fontWeight: 650, margin: 0, color: COLOR.primary }}>Screen / window navigation</h3>
-                                    {writable && linkableScreens.length > 0 && (
+                                    {writable && linkAction.candidates.length > 0 && (
                                         <button type="button" className="ui-pill" style={{ fontSize: 12 }} onClick={() => setLinkingScreen(v => !v)}>
-                                            {linkingScreen ? 'Cancel' : '+ Link opens screen'}
+                                            {linkingScreen ? 'Cancel' : linkAction.label}
                                         </button>
                                     )}
                                 </div>
@@ -466,15 +521,15 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 8, background: COLOR.surfaceAlt, border: `1px solid ${COLOR.borderLight}` }}>
                                         <span style={{ fontSize: 12, color: COLOR.muted }}>Clicking this opens:</span>
                                         <select
-                                            aria-label="Target screen to open"
+                                            aria-label={linkAction.prompt}
                                             disabled={linkBusy}
                                             defaultValue=""
                                             onChange={e => { if (e.target.value) void handleLinkScreen(e.target.value); }}
                                             style={{ fontSize: 12.5, padding: '4px 8px', borderRadius: 6, border: `1px solid ${COLOR.border}`, background: '#FFFFFF' }}
                                         >
                                             <option value="" disabled>Choose a screen…</option>
-                                            {linkableScreens.map(c => (
-                                                <option key={c.screen.id} value={c.screen.id}>{titleOf(c.screen)}</option>
+                                            {linkAction.candidates.map(candidate => (
+                                                <option key={candidate.id} value={candidate.id}>{titleOf(candidate)}</option>
                                             ))}
                                         </select>
                                     </div>
@@ -553,88 +608,28 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
                                         <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.faint, fontStyle: 'italic' }}>
                                             No relationships linked on child regions yet.
                                         </p>
-                                    ) : aggregatedChildRelations.map(group => {
-                                        const collapsed = collapsedAggGroups.has(group.label);
-                                        const color = elementColor({ kind: group.kind }, model);
-                                        return (
-                                            <div key={group.label} style={{ border: `1px solid ${COLOR.borderLight}`, borderRadius: 10, overflow: 'hidden', background: COLOR.surface }}>
-                                                <button
-                                                    type="button"
-                                                    aria-expanded={!collapsed}
-                                                    onClick={() => setCollapsedAggGroups(prev => {
-                                                        const next = new Set(prev);
-                                                        if (next.has(group.label)) next.delete(group.label); else next.add(group.label);
-                                                        return next;
-                                                    })}
-                                                    style={{
-                                                        display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '8px 12px',
-                                                        border: 0, background: `linear-gradient(90deg, ${color}12, ${COLOR.surfaceAlt} 70%)`,
-                                                        cursor: 'pointer', textAlign: 'left', fontSize: 13, fontWeight: 650, color: COLOR.primary,
-                                                    }}
-                                                >
-                                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                                                        style={{ color: COLOR.secondary, flexShrink: 0, transform: collapsed ? 'rotate(-90deg)' : 'rotate(0deg)', transition: 'transform 120ms ease' }}>
-                                                        <path d="M4 6l4 4 4-4" />
-                                                    </svg>
-                                                    <span style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0 }} />
-                                                    <span style={{ flex: 1 }}>{group.label}</span>
-                                                    <span style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, background: '#E8EEF3', borderRadius: 999, padding: '1px 8px' }}>
-                                                        {group.rows.length}
-                                                    </span>
-                                                </button>
-                                                {!collapsed && (
-                                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                                                        <thead>
-                                                            <tr style={{ borderTop: `1px solid ${COLOR.borderLight}`, borderBottom: `1px solid ${COLOR.borderLight}`, background: '#FAFBFD' }}>
-                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 110 }}>ID</th>
-                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Name</th>
-                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 145 }}>Relation</th>
-                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 180 }}>From region</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            {group.rows.map((row, idx) => (
-                                                                <tr key={row.key} style={{ borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`, background: idx % 2 === 0 ? COLOR.surface : '#FAFBFD' }}>
-                                                                    <td style={{ padding: '5px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
-                                                                        {row.target.shortId ?? String(row.target.attributes?.providedId ?? '—')}
-                                                                    </td>
-                                                                    <td style={{ padding: '5px 10px' }}>
-                                                                        <button type="button" onClick={() => openTargetProfile(row.target)}
-                                                                            style={{ border: 0, padding: 0, background: 'none', color: '#0F628B', cursor: 'pointer', textAlign: 'left', fontSize: 12.5, fontWeight: 500 }}>
-                                                                            {row.target.name}
-                                                                        </button>
-                                                                    </td>
-                                                                    <td style={{ padding: '5px 10px' }}>
-                                                                        <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, color: '#1D4ED8', background: '#EFF6FF', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>
-                                                                            {row.relationLabel}
-                                                                        </span>
-                                                                    </td>
-                                                                    <td style={{ padding: '5px 10px', fontSize: 12 }}>
-                                                                        <button type="button" onClick={() => read(chapter.screen.id, row.viaSection.element.id)}
-                                                                            style={{ border: 0, padding: 0, background: 'none', color: COLOR.secondary, cursor: 'pointer', textAlign: 'left', fontSize: 12 }}>
-                                                                            {row.viaSection.number} {titleOf(row.viaSection.element)}
-                                                                        </button>
-                                                                    </td>
-                                                                </tr>
-                                                            ))}
-                                                        </tbody>
-                                                    </table>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
+                                    ) : (
+                                        <FoldingSections
+                                            sections={aggregatedChildRelations.map(group => ({
+                                                id: group.label,
+                                                label: group.label,
+                                                count: group.rows.length,
+                                                content: (
+                                                    <DataSheet
+                                                        label={`${group.label} child region relations`}
+                                                        columns={aggColumns}
+                                                        rows={group.rows}
+                                                        rowId={row => row.key}
+                                                    />
+                                                ),
+                                            }))}
+                                        />
+                                    )}
                                 </section>
                             )}
                         </div>
                     )}
-                    <footer>{[-1, 1].map(delta => {
-                        const page = pages[index + delta];
-                        if (!page) return null;
-                        const target = page.section?.element ?? page.chapter.screen;
-                        return <button data-next={delta > 0} key={delta} onClick={() => read(page.chapter.screen.id, page.section?.element.id)}>
-                            <small>{delta < 0 ? '← Previous' : 'Next →'}</small>{page.section?.number ?? page.chapter.number} {titleOf(target)}
-                        </button>;
-                    })}</footer>
+                    <BookTurn previous={turnTarget(index - 1)} next={turnTarget(index + 1)} />
                 </div>
             </article>
         </div>

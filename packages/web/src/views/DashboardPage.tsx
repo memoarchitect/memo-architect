@@ -25,9 +25,14 @@ import { useScopedModel } from '../store/scoped-model';
 import { saveDashboard, deleteDashboard, moveDashboard } from '../store/ws-client';
 import { renderDashboardHtml } from '../dhf/document-renderer';
 import { documentThemeCss } from '../dhf/document-theme';
-import { MemoMarkdownView, type SectionFolds, type WidgetRegistry } from '../components/memo-markdown/MemoMarkdownView';
+import { extractFrontmatterScalar } from '../dhf/template-utils';
+import { MemoMarkdownView, preprocessMemoWidgetFences, type SectionFolds, type WidgetRegistry } from '../components/memo-markdown/MemoMarkdownView';
 import { Sheet, SheetList, SheetRow, Switch } from '../components/ui/Sheet';
+import { SystemSelect, type SystemSelectLine } from '../components/ui/SystemSelect';
 import { ToolButton } from '../components/ui/Controls';
+import { useSystemScopedElements, type ElementScope } from '../hooks/useSystemScopedElements';
+import { modelWidgetRegistry } from '../dashboard/model-widgets';
+import { WidgetInsertDialog } from '../dashboard/WidgetInsertDialog';
 import { DashboardSidebar } from './DashboardSidebar';
 import {
     HOME_DASHBOARD_ID, SCOPE_HINT, SCOPE_LABEL, arrangedHomeSections, builtinDashboards, homeSectionRef, resolveDashboard, viewFor,
@@ -126,7 +131,33 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
     useEffect(() => { setEditing(false); setError(null); }, [dashboardId, scope]);
 
     const content = editing ? draft : resolved?.content ?? '';
-    const html = useMemo(() => renderDashboardHtml(content, model, dhfSettings), [content, model, dhfSettings]);
+
+    // Optional page-level `systemSelector: concrete | all | sos-and-system | software` frontmatter
+    const systemSelectorMode = useMemo(
+        () => extractFrontmatterScalar(content, 'systemSelector')?.toLowerCase(),
+        [content],
+    );
+    const showSystemSelector = Boolean(systemSelectorMode && systemSelectorMode !== 'none' && systemSelectorMode !== 'false');
+    const selectorScope: ElementScope = systemSelectorMode === 'software'
+        ? 'software'
+        : (systemSelectorMode === 'sos' || systemSelectorMode === 'sos-and-system')
+            ? 'sos-and-system'
+            : 'concrete-system';
+    const scopedSystems = useSystemScopedElements({ scope: selectorScope });
+    const [allSystemsSelected, setAllSystemsSelected] = useState(false);
+    const activeSystemId = showSystemSelector
+        ? (systemSelectorMode === 'all' && allSystemsSelected ? undefined : scopedSystems.systemId)
+        : undefined;
+
+    const mergedWidgets = useMemo<WidgetRegistry>(
+        () => ({ ...modelWidgetRegistry(model, activeSystemId), ...widgets }),
+        [model, activeSystemId, widgets],
+    );
+
+    const html = useMemo(
+        () => renderDashboardHtml(preprocessMemoWidgetFences(content), model, dhfSettings),
+        [content, model, dhfSettings],
+    );
     const css = useMemo(() => documentThemeCss(dhfSettings) + DASHBOARD_CSS, [dhfSettings]);
     const exportDoc = useMemo<DhfDoc>(() => dashboardToDhfDoc({
         id: resolved?.id ?? dashboardId,
@@ -200,6 +231,15 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
                 exportDoc={exportDoc}
                 model={model}
                 dhfSettings={dhfSettings}
+                systemSelector={showSystemSelector && scopedSystems.choices.length > 0 ? {
+                    choices: scopedSystems.choices,
+                    value: systemSelectorMode === 'all' && allSystemsSelected ? '__all__' : (scopedSystems.systemId ?? ''),
+                    allowAll: systemSelectorMode === 'all',
+                    onChange: val => {
+                        if (val === '__all__') { setAllSystemsSelected(true); }
+                        else { setAllSystemsSelected(false); scopedSystems.setSystem(val); }
+                    },
+                } : undefined}
                 onSave={save}
                 onCancel={() => { setEditing(false); setError(null); }}
                 onAll={() => setActiveView({ type: 'dashboards' })}
@@ -231,11 +271,11 @@ export function DashboardPage({ dashboardId, scope, widgets }: {
 
             <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
                 {editing && (
-                    <MarkdownEditor value={draft} onChange={setDraft} onSave={save} />
+                    <MarkdownEditor value={draft} onChange={setDraft} onSave={save} systemId={activeSystemId} />
                 )}
                 <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '28px 40px' }}>
                     <style>{css}</style>
-                    <MemoMarkdownView className="memo-doc memo-dashboard hd" html={html} model={model} widgets={widgets} sections={folds} />
+                    <MemoMarkdownView className="memo-doc memo-dashboard hd" html={html} model={model} widgets={mergedWidgets} sections={folds} />
                 </div>
             </div>
             {arranging && <ArrangeHomeSheet onClose={closeArrange} onEdit={() => { setArranging(false); startEdit(); }} />}
@@ -299,7 +339,7 @@ function CenteredNote({ children }: { children: React.ReactNode }) {
 
 function DashboardToolbar({
     resolved, editing, busy, targetScope, onTargetScope,
-    onEdit, onArrange, onCreateDoc, exportDoc, model, dhfSettings, onSave, onCancel, onAll, onMove, onDelete,
+    onEdit, onArrange, onCreateDoc, exportDoc, model, dhfSettings, systemSelector, onSave, onCancel, onAll, onMove, onDelete,
 }: {
     resolved: ResolvedDashboard;
     editing: boolean;
@@ -313,6 +353,12 @@ function DashboardToolbar({
     exportDoc: DhfDoc;
     model: MemoModelDTO | null;
     dhfSettings: DhfSettings;
+    systemSelector?: {
+        choices: readonly SystemSelectLine[];
+        value: string;
+        allowAll: boolean;
+        onChange: (value: string) => void;
+    };
     onSave: () => void;
     onCancel: () => void;
     onAll: () => void;
@@ -347,6 +393,16 @@ function DashboardToolbar({
             )}
 
             <div style={{ flex: 1 }} />
+
+            {systemSelector && (
+                <SystemSelect
+                    label="Dashboard system scope"
+                    choices={systemSelector.choices}
+                    value={systemSelector.value}
+                    leading={systemSelector.allowAll ? [{ value: '__all__', label: 'All systems' }] : []}
+                    onChange={systemSelector.onChange}
+                />
+            )}
 
             <DocumentExportButton doc={exportDoc} model={model} settings={dhfSettings} />
             <ToolbarButton onClick={onCreateDoc} disabled={busy} title="Create a DHF document from this dashboard's markdown">
@@ -397,13 +453,15 @@ function DashboardToolbar({
 
 // ─── Markdown editor ─────────────────────────────────────────────────────────
 
-function MarkdownEditor({ value, onChange, onSave }: {
+function MarkdownEditor({ value, onChange, onSave, systemId }: {
     value: string;
     onChange: (value: string) => void;
     onSave: () => void;
+    systemId?: string;
 }) {
     const model = useScopedModel();
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const [showAddWidget, setShowAddWidget] = useState(false);
     const diagrams = useMemo(
         () => [...(model?.diagrams ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
         [model?.diagrams],
@@ -429,12 +487,30 @@ function MarkdownEditor({ value, onChange, onSave }: {
             width: '44%', minWidth: 340, maxWidth: 720, display: 'flex', flexDirection: 'column',
             borderRight: '1px solid #E2E8F0', background: '#FFFFFF',
         }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: '1px solid #EEF2F6', background: '#F8FAFC' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: '1px solid #EEF2F6', background: '#F8FAFC', flexWrap: 'wrap' }}>
+                <button
+                    type="button"
+                    onClick={() => setShowAddWidget(true)}
+                    title="Build and insert a live memo-widget block"
+                    style={{
+                        padding: '4px 10px',
+                        borderRadius: 6,
+                        border: 'none',
+                        background: '#0E8F6E',
+                        color: '#FFFFFF',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                    }}
+                >
+                    + Add widget
+                </button>
                 <select
                     aria-label="Insert diagram"
                     value=""
                     onChange={e => { if (e.target.value) insertBlock(`{{diagram:${e.target.value}}}`); }}
-                    style={{ fontSize: '12px', padding: '4px 6px', borderRadius: 6, border: '1px solid #D8E0E4', background: '#FFFFFF', maxWidth: 260 }}
+                    style={{ fontSize: '12px', padding: '4px 6px', borderRadius: 6, border: '1px solid #D8E0E4', background: '#FFFFFF', maxWidth: 220 }}
                 >
                     <option value="">Insert diagram…</option>
                     {diagrams.map(d => (
@@ -447,7 +523,7 @@ function MarkdownEditor({ value, onChange, onSave }: {
                     onChange={e => { if (e.target.value) insertBlock(`{{widget:${e.target.value}}}`); }}
                     style={{ fontSize: '12px', padding: '4px 6px', borderRadius: 6, border: '1px solid #D8E0E4', background: '#FFFFFF' }}
                 >
-                    <option value="">Insert widget…</option>
+                    <option value="">Insert built-in…</option>
                     {['title', 'header', 'stats', 'health', 'coverage', 'next-action', 'jump-back-in', 'favorites', 'recent-views', 'recent-elements', 'viewpoint-dashboards', 'feature-dashboards', 'dashboards', 'diagrams'].map(w => <option key={w} value={w}>{w}</option>)}
                 </select>
                 <span style={{ flex: 1 }} />
@@ -468,6 +544,14 @@ function MarkdownEditor({ value, onChange, onSave }: {
                     color: '#1E293B', background: '#FFFFFF',
                 }}
             />
+            {showAddWidget && (
+                <WidgetInsertDialog
+                    model={model}
+                    systemId={systemId}
+                    onInsert={block => insertBlock(block)}
+                    onClose={() => setShowAddWidget(false)}
+                />
+            )}
         </div>
     );
 }

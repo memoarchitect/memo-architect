@@ -11,19 +11,21 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { relationshipsOfType, type MemoModelDTO } from '@engine/browser';
+import { useSystemScopedElements } from '../hooks/useSystemScopedElements';
 import { useModelStore } from '../store/model-store';
 import { requestSbomImport } from '../store/ws-client';
 import { hardwareBill, type BillRow } from '../lib/hierarchy-explore';
 import { layerMember } from '../lib/layer-read-view';
 import { attributeLabel } from '../lib/ontology-labels';
-import type { PartFamily } from '../lib/part-families';
+import { inSystem } from '../lib/system-scope';
 import { generateSbomSysml, parseCycloneDxJson, type ParsedCycloneDxSbom } from '../lib/cyclonedx';
-import { Table, TableLink, TileList, ViewSwitch, type TileItem } from '../components/TileViews';
-import { SearchField } from '../components/ui/Controls';
+import { TileList, ViewSwitch, type TileItem } from '../components/TileViews';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
 import { GLYPHS } from '../components/ui/Cards';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
+import { DataSheet, FilterToolbar, type SheetColumn } from '../components/ui-core';
+import { ModelSheetTable, type ModelColumn } from '../components/widgets/ModelSheetTable';
 import { COLOR, FONT } from '../styles/tokens';
 
 const BILLS: Record<'software' | 'hardware', { title: string; about: string; part: string; columns: string[]; none: string }> = {
@@ -43,7 +45,30 @@ const BILLS: Record<'software' | 'hardware', { title: string; about: string; par
     },
 };
 
-const SBOM_ENTRY_COLUMNS = ['componentName', 'version', 'supplier', 'licenseExpression', 'packageUrl', 'checksum'];
+const SBOM_ENTRY_COLUMNS = ['componentName', 'version', 'supplier', 'licenseExpression', 'packageUrl', 'checksum'] as const;
+
+const SBOM_MODEL_COLUMNS: readonly ModelColumn[] = [
+    {
+        id: 'componentName',
+        label: attributeLabel('componentName'),
+        value: entry => entry.attributes?.componentName || entry.name,
+    },
+    { attribute: 'version' },
+    { attribute: 'supplier' },
+    { attribute: 'licenseExpression' },
+    { attribute: 'packageUrl' },
+    { attribute: 'checksum' },
+];
+
+type PreviewEntry = ParsedCycloneDxSbom['entries'][number];
+const PREVIEW_COLUMNS: readonly SheetColumn<PreviewEntry>[] = [
+    { id: 'componentName', label: attributeLabel('componentName'), value: e => e.componentName },
+    { id: 'version', label: attributeLabel('version'), value: e => e.version },
+    { id: 'supplier', label: attributeLabel('supplier'), value: e => e.supplier },
+    { id: 'licenseExpression', label: attributeLabel('licenseExpression'), value: e => e.licenseExpression },
+    { id: 'packageUrl', label: attributeLabel('packageUrl'), value: e => e.packageUrl },
+    { id: 'checksum', label: attributeLabel('checksum'), value: e => e.checksum },
+];
 
 /** The software bills of materials the model declares, each with its entries. */
 function declaredBills(model: MemoModelDTO) {
@@ -64,8 +89,10 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     const pinned = useModelStore(s => s.pinned);
     const headerWorkspace = useModelStore(s => s.workspace);
     const navigate = useNavigate();
+
+    const systemScope = useSystemScopedElements({ scope: 'sos-and-system', defaultToMostPopulated: false });
+    const [selectedSystem, setSelectedSystem] = useState<string | null>(null);
     const [search, setSearch] = useState('');
-    const [selectedSystem, setSelectedSystem] = useState<string>('');
     const [hwView, setHwView] = useState<'table' | 'tiles' | 'diagram'>('table');
     const [draft, setDraft] = useState<{ parsed: ParsedCycloneDxSbom } | null>(null);
     const [importError, setImportError] = useState<string | null>(null);
@@ -76,15 +103,10 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     const bill = BILLS[family];
     const writable = connected && !pinned;
 
-    const realSystems = useMemo(() => {
-        const ws = model?.workspaceMembership?.workspaces ?? [];
-        return ws
-            .filter(w => w.scope !== 'virtual' && Boolean(model?.elements[w.root]))
-            .sort((x, y) => Number(y.scope === 'sos') - Number(x.scope === 'sos') || x.name.localeCompare(y.name, undefined, { numeric: true }));
-    }, [model]);
-
-    const activeSystemId = selectedSystem || (headerWorkspace && realSystems.some(w => w.root === headerWorkspace) ? headerWorkspace : '');
-    const activeSystem = realSystems.find(w => w.root === activeSystemId);
+    const activeSystemId = selectedSystem !== null
+        ? selectedSystem
+        : (headerWorkspace && systemScope.choices.some(c => c.value === headerWorkspace) ? headerWorkspace : '');
+    const activeSystemChoice = systemScope.choices.find(c => c.value === activeSystemId);
 
     const hwRows = useMemo<BillRow[]>(() => {
         if (!model || family !== 'hardware') return [];
@@ -116,11 +138,11 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     };
 
     const generated = draft
-        ? generateSbomSysml(draft.parsed, activeSystem ? { id: activeSystem.root, name: activeSystem.name } : undefined)
+        ? generateSbomSysml(draft.parsed, activeSystemChoice ? { id: activeSystemChoice.value, name: activeSystemChoice.label } : undefined)
         : null;
 
     const saveCycloneDx = async () => {
-        if (!draft || !generated || !writable || saving || !activeSystem) return;
+        if (!draft || !generated || !writable || saving || !activeSystemChoice) return;
         setSaving(true);
         setImportError(null);
         setImportStatus(null);
@@ -129,7 +151,7 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
             if (res.error) {
                 setImportError(res.error);
             } else {
-                setImportStatus(`Saved ${draft.parsed.entries.length} SBOM entries for ${activeSystem.name} to ${res.path ?? generated.fileName}. Rebuilding model…`);
+                setImportStatus(`Saved ${draft.parsed.entries.length} SBOM entries for ${activeSystemChoice.label} to ${res.path ?? generated.fileName}. Rebuilding model…`);
                 setDraft(null);
             }
         } catch (err) {
@@ -140,13 +162,14 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     };
 
     const term = search.trim().toLowerCase();
+    const belongsToActive = activeSystemId ? inSystem(model, activeSystemId, { includeShared: true }) : null;
 
     if (family === 'software') {
         const membership = model.workspaceMembership?.membership ?? {};
         const scopedDeclared = activeSystemId
             ? declared.filter(({ bill: doc }) => {
                 const holders = membership[doc.id] ?? [];
-                return holders.includes(activeSystemId) || holders.length === 0;
+                return belongsToActive!(doc) || holders.length === 0;
             })
             : declared;
 
@@ -169,18 +192,7 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                     title={bill.title}
                     about={bill.about}
                     tools={
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                            <SystemSelect
-                                tree
-                                label="System"
-                                leading={[{ value: '', label: 'All systems' }]}
-                                choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
-                                value={activeSystemId}
-                                onChange={setSelectedSystem}
-                            />
-                            {totalEntries > 0 && (
-                                <SearchField value={search} onChange={setSearch} placeholder="Find an SBOM component, supplier, purl…" />
-                            )}
+                        <>
                             <input
                                 ref={fileInputRef}
                                 type="file"
@@ -191,32 +203,33 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                                     e.target.value = '';
                                 }}
                             />
-                            <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                style={{
-                                    padding: '7px 14px', borderRadius: 8, border: `1px solid ${COLOR.accent}`,
-                                    background: COLOR.accent, color: '#fff', fontSize: FONT.xs, fontWeight: 600, cursor: 'pointer',
-                                }}
-                            >
-                                Import CycloneDX SBOM
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    const state = useModelStore.getState();
-                                    state.setActiveMode('dashboard');
-                                    state.setActiveView({ type: 'soup' });
-                                    navigate('/soup');
-                                }}
-                                style={{
-                                    padding: '7px 12px', borderRadius: 8, border: `1px solid ${COLOR.border}`,
-                                    background: COLOR.surface, color: COLOR.primary, fontSize: FONT.xs, fontWeight: 600, cursor: 'pointer',
-                                }}
-                            >
-                                Open SOUP (direct dependencies)
-                            </button>
-                        </div>
+                            <FilterToolbar
+                                label="SBOM filters"
+                                picker={
+                                    <SystemSelect
+                                        tree
+                                        label="System"
+                                        leading={[{ value: '', label: 'All systems' }]}
+                                        choices={systemScope.choices}
+                                        value={activeSystemId}
+                                        onChange={next => setSelectedSystem(next)}
+                                    />
+                                }
+                                search={totalEntries > 0 ? { value: search, onChange: setSearch, placeholder: 'Find an SBOM component, supplier, purl…' } : undefined}
+                                actions={[
+                                    { label: 'Import CycloneDX SBOM', onClick: () => fileInputRef.current?.click() },
+                                    {
+                                        label: 'Open SOUP (direct dependencies)',
+                                        onClick: () => {
+                                            const state = useModelStore.getState();
+                                            state.setActiveMode('dashboard');
+                                            state.setActiveView({ type: 'soup' });
+                                            navigate('/soup');
+                                        },
+                                    },
+                                ]}
+                            />
+                        </>
                     }
                 >
                     {importError && <p role="alert" style={{ fontSize: FONT.sm, color: '#B42318', margin: '0 0 12px' }}>{importError}</p>}
@@ -225,20 +238,20 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                     {draft && generated && (
                         <PageSection
                             title={`CycloneDX import preview · ${draft.parsed.title}`}
-                            note={`CycloneDX ${draft.parsed.specVersion} · ${draft.parsed.entries.length} ${draft.parsed.entries.length === 1 ? 'component' : 'components'}${activeSystem ? ` · System: ${activeSystem.name}` : ''}`}
+                            note={`CycloneDX ${draft.parsed.specVersion} · ${draft.parsed.entries.length} ${draft.parsed.entries.length === 1 ? 'component' : 'components'}${activeSystemChoice ? ` · System: ${activeSystemChoice.label}` : ''}`}
                         >
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
                                 <button
                                     type="button"
-                                    disabled={!writable || saving || !activeSystem}
+                                    disabled={!writable || saving || !activeSystemChoice}
                                     onClick={() => void saveCycloneDx()}
                                     style={{
                                         padding: '7px 14px', borderRadius: 8, border: 0,
-                                        background: writable && activeSystem ? COLOR.accent : COLOR.border, color: '#fff',
-                                        fontSize: FONT.xs, fontWeight: 600, cursor: writable && !saving && activeSystem ? 'pointer' : 'not-allowed',
+                                        background: writable && activeSystemChoice ? COLOR.accent : COLOR.border, color: '#fff',
+                                        fontSize: FONT.xs, fontWeight: 600, cursor: writable && !saving && activeSystemChoice ? 'pointer' : 'not-allowed',
                                     }}
                                 >
-                                    {saving ? 'Saving…' : activeSystem ? `Save for ${activeSystem.name} (model/sbom/${generated.fileName})` : 'Select a System above to save'}
+                                    {saving ? 'Saving…' : activeSystemChoice ? `Save for ${activeSystemChoice.label} (model/sbom/${generated.fileName})` : 'Select a System above to save'}
                                 </button>
                                 <button
                                     type="button"
@@ -250,15 +263,14 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                                 >
                                     Cancel
                                 </button>
-                                {!activeSystem && <span style={{ fontSize: FONT.xs, color: COLOR.muted }}>Choose a System above first so the SBOM is associated with that system.</span>}
+                                {!activeSystemChoice && <span style={{ fontSize: FONT.xs, color: COLOR.muted }}>Choose a System above first so the SBOM is associated with that system.</span>}
                                 {!writable && <span style={{ fontSize: FONT.xs, color: COLOR.muted }}>Connect to a writable project to save into the model.</span>}
                             </div>
-                            <Table
-                                columns={SBOM_ENTRY_COLUMNS.map(attributeLabel)}
-                                rows={draft.parsed.entries.slice(0, 50).map((entry, idx) => ({
-                                    id: `${entry.bomReference || entry.componentName}-${idx}`,
-                                    cells: [entry.componentName, entry.version, entry.supplier, entry.licenseExpression, entry.packageUrl, entry.checksum],
-                                }))}
+                            <DataSheet
+                                label="CycloneDX import preview"
+                                columns={PREVIEW_COLUMNS}
+                                rows={draft.parsed.entries.slice(0, 50)}
+                                rowId={entry => `${entry.bomReference || entry.componentName}:${entry.version}:${entry.packageUrl}`}
                             />
                             {draft.parsed.entries.length > 50 && (
                                 <p style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 8 }}>
@@ -279,17 +291,12 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                                 title={document.name}
                                 note={`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}${document.attributes?.specVersion ? ` · CycloneDX ${document.attributes.specVersion}` : ''}`}
                             >
-                                <Table
-                                    columns={SBOM_ENTRY_COLUMNS.map(attributeLabel)}
-                                    rows={entries.map(entry => ({
-                                        id: entry.id,
-                                        onOpen: () => open(entry.id),
-                                        cells: SBOM_ENTRY_COLUMNS.map((column, index) =>
-                                            index
-                                                ? entry.attributes?.[column]
-                                                : <TableLink onOpen={() => open(entry.id)}>{entry.attributes?.[column] || entry.name}</TableLink>,
-                                        ),
-                                    }))}
+                                <ModelSheetTable
+                                    label={`${document.name} entries`}
+                                    elements={entries}
+                                    columns={SBOM_MODEL_COLUMNS}
+                                    onOpen={entry => open(entry.id)}
+                                    exportName={document.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}
                                 />
                             </PageSection>
                         ))
@@ -300,11 +307,10 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     }
 
     // Hardware Bill of Materials (BOM)
-    const membership = model.workspaceMembership?.membership ?? {};
     const scopedHwRows = activeSystemId
         ? hwRows.filter(row => {
-            const holders = membership[row.targetId] ?? membership[row.id] ?? [];
-            return holders.includes(activeSystemId) || row.targetId === activeSystemId;
+            const target = model.elements[row.targetId] ?? model.elements[row.id];
+            return row.targetId === activeSystemId || (target ? belongsToActive!(target) : false);
         })
         : hwRows;
     const value = (row: BillRow, column: string) => (column === 'version' ? row.version ?? '' : row.attributes[column] ?? '');
@@ -313,6 +319,19 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     const shown = term
         ? scopedHwRows.filter(row => [row.name, row.kindLabel, row.shortId, row.parentName, ...columns.map(column => value(row, column))].some(text => text?.toLowerCase().includes(term)))
         : scopedHwRows;
+
+    const hwSheetColumns: SheetColumn<BillRow>[] = [
+        { id: 'name', label: bill.part, value: row => row.name },
+        { id: 'kind', label: 'Kind', value: row => row.kindLabel },
+        ...(counted ? [{ id: 'qty', label: 'Usages', align: 'right' as const, value: (row: BillRow) => row.qty }] : []),
+        ...columns.map((column): SheetColumn<BillRow> => ({
+            id: column,
+            label: attributeLabel(column),
+            value: row => value(row, column),
+        })),
+        { id: 'parent', label: 'Part of', value: row => row.parentName },
+        { id: 'doc', label: 'Description', value: row => row.doc },
+    ];
 
     const hwTreeBranches: DecompositionNode[] = hwView !== 'diagram' ? [] : (() => {
         const byId = new Map(shown.map(r => [r.targetId, r]));
@@ -358,23 +377,20 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                 title={bill.title}
                 about={bill.about}
                 tools={
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', width: '100%', justifyContent: 'space-between' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                            {realSystems.length > 0 && (
-                                <SystemSelect
-                                    tree
-                                    label="System"
-                                    leading={[{ value: '', label: 'Whole model' }]}
-                                    choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
-                                    value={activeSystemId}
-                                    onChange={setSelectedSystem}
-                                />
-                            )}
-                            {scopedHwRows.length > 0 && (
-                                <SearchField value={search} onChange={setSearch} placeholder="Find a part, part number, kind…" />
-                            )}
-                        </div>
-                        {scopedHwRows.length > 0 && (
+                    <FilterToolbar
+                        label="BOM filters"
+                        picker={systemScope.choices.length > 0 && (
+                            <SystemSelect
+                                tree
+                                label="System"
+                                leading={[{ value: '', label: 'Whole model' }]}
+                                choices={systemScope.choices}
+                                value={activeSystemId}
+                                onChange={next => setSelectedSystem(next)}
+                            />
+                        )}
+                        search={scopedHwRows.length > 0 ? { value: search, onChange: setSearch, placeholder: 'Find a part, part number, kind…' } : undefined}
+                        end={scopedHwRows.length > 0 && (
                             <ViewSwitch
                                 views={['table', 'tiles', 'diagram'] as const}
                                 labels={{ table: 'Table', tiles: 'Tiles', diagram: 'Tree' }}
@@ -382,23 +398,23 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                                 onChange={setHwView}
                             />
                         )}
-                    </div>
+                    />
                 }
             >
                 {!scopedHwRows.length ? (
-                    <PageEmpty title={activeSystem ? `No hardware parts in ${activeSystem.name}.` : bill.none} />
+                    <PageEmpty title={activeSystemChoice ? `No hardware parts in ${activeSystemChoice.label}.` : bill.none} />
                 ) : !shown.length ? (
                     <PageEmpty title="Nothing matches that search." />
                 ) : (
                     <PageSection title="Parts" note={shown.length === scopedHwRows.length ? String(scopedHwRows.length) : `${shown.length} of ${scopedHwRows.length}`}>
                         {hwView === 'table' ? (
-                            <Table
-                                columns={[bill.part, 'Kind', ...(counted ? ['Usages'] : []), ...columns.map(attributeLabel), 'Part of', 'Description']}
-                                rows={shown.map(row => ({
-                                    id: row.id,
-                                    onOpen: () => open(row.targetId),
-                                    cells: [<TableLink onOpen={() => open(row.targetId)}>{row.name}</TableLink>, row.kindLabel, ...(counted ? [row.qty] : []), ...columns.map(column => value(row, column)), row.parentName, row.doc],
-                                }))}
+                            <DataSheet
+                                label="Hardware bill of materials"
+                                columns={hwSheetColumns}
+                                rows={shown}
+                                rowId={row => row.id}
+                                onOpen={row => open(row.targetId)}
+                                exportName="hardware-bom"
                             />
                         ) : hwView === 'tiles' ? (
                             <TileList
@@ -418,7 +434,7 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                         ) : (
                             <DecompositionTree
                                 fit
-                                rootLabel={activeSystem ? `${activeSystem.name} BOM` : 'Hardware BOM'}
+                                rootLabel={activeSystemChoice ? `${activeSystemChoice.label} BOM` : 'Hardware BOM'}
                                 branches={hwTreeBranches}
                                 onSelect={open}
                             />

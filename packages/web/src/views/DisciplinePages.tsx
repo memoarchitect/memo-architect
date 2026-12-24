@@ -1,6 +1,7 @@
 // ─── Standalone Assurance & Functions pages ──────────────────────────────────
 //
-// Dedicated pages decoupled from Guided Pathways (/method):
+// Dedicated pages composed over Layer 2 widgets (useSystemScopedElements,
+// FilterWorkbenchBar, ModelExplorerList, ElementInspector, ModelSheetTable):
 //   - /risk           (RiskPage — ISO 14971 Risk Analysis)
 //   - /human-factors  (HumanFactorsPage — IEC 62366-1 Human Factors & Use Errors)
 //   - /cybersecurity  (CybersecurityPage — the cybersecurity layer, STRIDE categories and the attack surface)
@@ -12,7 +13,12 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { functionalStructure, indexKinds, kindConformsTo, relationshipsOfType, type MemoElement } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
-import { Table, TableLink, TileList, ViewSwitch, type TileItem } from '../components/TileViews';
+import { useSystemScopedElements } from '../hooks/useSystemScopedElements';
+import { FilterWorkbenchBar, filtered, type ElementFilter } from '../components/widgets/FilterWorkbenchBar';
+import { ModelExplorerList } from '../components/widgets/ModelExplorerList';
+import { ElementInspector } from '../components/widgets/ElementInspector';
+import { ModelSheetTable, type ModelColumn } from '../components/widgets/ModelSheetTable';
+import { TileList, type TileItem } from '../components/TileViews';
 import { SearchField, Segmented } from '../components/ui/Controls';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
@@ -26,6 +32,7 @@ import { AttackTechniquesView, TriageView, VulnerabilitiesView, WeaknessesView }
 import { useNavigation } from '../navigation/use-navigation';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
 import { ontologyLabel } from '../lib/ontology-labels';
+import { byShortId } from '../lib/system-scope';
 import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
 
@@ -33,26 +40,12 @@ const HF_KINDS = ['UseError', 'UIElement', 'UserInterface'];
 const CYBER_KINDS = ['CybersecurityAsset', 'Threat', 'Vulnerability', 'CyberMitigation', 'SecurityRequirement'];
 const VV_KINDS = ['VerificationCase', 'ValidationCase', 'TestRun', 'TestStep', 'ClinicalEvaluation'];
 
+type CatalogLayout = 'explorer' | 'table' | 'tiles' | 'diagram';
+
 function firstLine(text?: string): string {
     if (!text) return '';
     const line = text.trim().split(/\r?\n/)[0]?.trim() ?? '';
     return line.length > 140 ? `${line.slice(0, 137)}…` : line;
-}
-
-/** `concrete`: only systems, not the system of systems. Assurance is one system's, so nothing of it is listed there. */
-function useRealSystems(concrete = false) {
-    const model = useModelStore(s => s.model);
-    const headerWorkspace = useModelStore(s => s.workspace);
-    const [selectedSystem, setSelectedSystem] = useState<string>('');
-    const realSystems = useMemo(() => {
-        const ws = model?.workspaceMembership?.workspaces ?? [];
-        return ws
-            .filter(w => w.scope !== 'virtual' && !(concrete && w.scope === 'sos') && Boolean(model?.elements[w.root]))
-            .sort((x, y) => Number(y.scope === 'sos') - Number(x.scope === 'sos') || x.name.localeCompare(y.name, undefined, { numeric: true }));
-    }, [model, concrete]);
-    const activeSystemId = selectedSystem || (headerWorkspace && realSystems.some(w => w.root === headerWorkspace) ? headerWorkspace : '');
-    const activeSystem = realSystems.find(w => w.root === activeSystemId);
-    return { realSystems, activeSystemId, activeSystem, selectedSystem, setSelectedSystem };
 }
 
 function useOpenElementProfile() {
@@ -88,7 +81,7 @@ function DisciplineCatalogPage({
     extraViews = [],
     reading = '',
     onReading = () => {},
-    concreteSystems = false,
+    allowWholeModel = false,
 }: {
     testId: string;
     title: string;
@@ -101,48 +94,70 @@ function DisciplineCatalogPage({
     /** Which of `extraViews` is shown; none is the list of elements. */
     reading?: string;
     onReading?: (id: string) => void;
-    /** Offer systems only, and not the system of systems. */
-    concreteSystems?: boolean;
+    /** Allow viewing the whole model when no concrete system is chosen (used by cross-system triage views). */
+    allowWholeModel?: boolean;
 }) {
     const model = useModelStore(s => s.model);
     const guide = useModelStore(s => s.guide);
+    const storeWorkspace = useModelStore(s => s.workspace);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
-    const { realSystems, activeSystemId, activeSystem, setSelectedSystem } = useRealSystems(concreteSystems);
     // The layer's kinds come from the method, which is read once asked for.
     useGuideEvaluation();
     const openProfile = useOpenElementProfile();
 
-    const [kindFilter, setKindFilter] = useState<string>('all');
+    const baseKinds = guide?.layers.find(l => l.name === layerName)?.elementKinds ?? fallbackKinds;
+
+    const [wholeModelChoice, setWholeModelChoice] = useState<string | undefined>(undefined);
+    const [kindFilter, setKindFilter] = useState<string | undefined>(undefined);
     const [search, setSearch] = useState('');
-    const [layout, setLayout] = useState<'table' | 'tiles' | 'diagram'>('table');
+    const [layout, setLayout] = useState<CatalogLayout>('table');
+    const [selectedId, setSelectedId] = useState<string | null>(null);
     const [addingKind, setAddingKind] = useState<string | null>(null);
+
+    const scoped = useSystemScopedElements({
+        scope: 'concrete-system',
+        kinds: baseKinds,
+        defaultToMostPopulated: !allowWholeModel,
+        systemId: allowWholeModel && wholeModelChoice ? wholeModelChoice : undefined,
+    });
+
+    // When `allowWholeModel` is set (e.g. Cybersecurity triage), exclude SoS roots and allow `''` (Whole model).
+    const concreteChoices = useMemo(() => {
+        if (!allowWholeModel) return scoped.choices;
+        const sosRoots = new Set((model?.workspaceMembership?.workspaces ?? []).filter(w => w.scope === 'sos').map(w => w.root));
+        return scoped.choices.filter(c => !sosRoots.has(c.value));
+    }, [allowWholeModel, scoped.choices, model]);
+
+    const activeSystemId = allowWholeModel
+        ? (wholeModelChoice !== undefined
+            ? wholeModelChoice
+            : (storeWorkspace && concreteChoices.some(c => c.value === storeWorkspace) ? storeWorkspace : ''))
+        : (scoped.systemId ?? '');
+    const activeSystem = activeSystemId ? model?.elements[activeSystemId] : undefined;
 
     const extra = extraViews.find(view => view.id === reading);
     const writable = connected && !pinned;
-    const baseKinds = guide?.layers.find(l => l.name === layerName)?.elementKinds ?? fallbackKinds;
 
-    const { items, linkedMap, childrenMap, hasParent } = useMemo(() => {
+    // Whole-model elements when `allowWholeModel` is active and no concrete system is chosen; otherwise `scoped.elements`.
+    const items = useMemo(() => {
+        if (!model) return [] as MemoElement[];
+        if (!allowWholeModel || activeSystemId) return scoped.elements;
+        const registry = indexKinds(model.registries?.kinds ?? []);
+        return Object.values(model.elements)
+            .filter(el => !el.isDefinition && baseKinds.some(k => kindConformsTo(el.kind, k, registry)))
+            .sort(byShortId);
+    }, [model, allowWholeModel, activeSystemId, scoped.elements, baseKinds]);
+
+    const { linkedMap, childrenMap, hasParent } = useMemo(() => {
         if (!model) {
             return {
-                items: [] as MemoElement[],
                 linkedMap: new Map<string, MemoElement[]>(),
                 childrenMap: new Map<string, MemoElement[]>(),
                 hasParent: new Set<string>(),
             };
         }
-        const registry = indexKinds(model.registries?.kinds ?? []);
-        const membership = model.workspaceMembership?.membership ?? {};
-        const matched = Object.values(model.elements)
-            .filter(el => {
-                if (el.isDefinition) return false;
-                if (!baseKinds.some(k => kindConformsTo(el.kind, k, registry))) return false;
-                if (!activeSystemId) return true;
-                return (membership[el.id] ?? []).includes(activeSystemId);
-            })
-            .sort((a, b) => (a.shortId ?? a.name).localeCompare(b.shortId ?? b.name, undefined, { numeric: true }));
-
-        const byId = new Map(matched.map(m => [m.id, m]));
+        const byId = new Map(items.map(m => [m.id, m]));
         const linked = new Map<string, MemoElement[]>();
         const kids = new Map<string, MemoElement[]>();
         const parented = new Set<string>();
@@ -169,21 +184,27 @@ function DisciplineCatalogPage({
                 parented.add(c.id);
             }
         }
-        return { items: matched, linkedMap: linked, childrenMap: kids, hasParent: parented };
-    }, [model, baseKinds, activeSystemId]);
+        return { linkedMap: linked, childrenMap: kids, hasParent: parented };
+    }, [model, items]);
 
-    const kindCounts = useMemo(() => {
+    const kindFilters: ElementFilter[] = useMemo(() => {
+        if (!model) return [];
         const map = new Map<string, number>();
         for (const el of items) map.set(el.kind, (map.get(el.kind) ?? 0) + 1);
-        return [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    }, [items]);
+        const sorted = [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+        if (sorted.length <= 1) return [];
+        return sorted.map(([kind]) => ({
+            id: kind,
+            label: ontologyLabel(model.registries, kind),
+            test: (el: MemoElement) => el.kind === kind,
+        }));
+    }, [model, items]);
 
     const term = search.trim().toLowerCase();
-    const shown = useMemo(() => items.filter(el => {
-        if (kindFilter !== 'all' && el.kind !== kindFilter) return false;
+    const shown = useMemo(() => filtered(items, kindFilters, kindFilter).filter(el => {
         if (!term) return true;
         return [el.shortId, el.name, el.kind, el.doc].some(v => v && String(v).toLowerCase().includes(term));
-    }), [items, kindFilter, term]);
+    }), [items, kindFilters, kindFilter, term]);
 
     const treeBranches: DecompositionNode[] = useMemo(() => {
         if (!model || layout !== 'diagram') return [];
@@ -202,7 +223,37 @@ function DisciplineCatalogPage({
         return shown.filter(el => !hasParent.has(el.id)).map(el => toNode(el, new Set()));
     }, [model, layout, shown, childrenMap, linkedMap, hasParent]);
 
+    const sheetColumns: ModelColumn[] = useMemo(() => [
+        { field: 'id', label: 'ID', width: 100 },
+        {
+            id: 'name',
+            label: 'Name',
+            value: el => el.name,
+            render: el => {
+                const text = firstLine(el.doc);
+                return (
+                    <div>
+                        <button type="button" className="uc-link" onClick={() => openProfile(el)}>{el.name}</button>
+                        {text && <div style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 2 }}>{text}</div>}
+                    </div>
+                );
+            },
+        },
+        { field: 'kind', label: 'Kind' },
+        {
+            id: 'links',
+            label: 'Linked elements',
+            value: el => {
+                const links = linkedMap.get(el.id) ?? [];
+                return links.slice(0, 4).map(l => l.shortId ?? l.name).join(', ') + (links.length > 4 ? ` +${links.length - 4}` : '') || '—';
+            },
+        },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    ], [linkedMap]);
+
     if (!model) return <p role="status" style={{ padding: 24 }}>Loading {title.toLowerCase()}…</p>;
+
+    const selectedEl = shown.find(el => el.id === selectedId) ?? shown[0];
 
     return (
         <div data-testid={testId} style={{ display: 'contents' }}>
@@ -213,54 +264,82 @@ function DisciplineCatalogPage({
                 about={about}
                 tools={
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                                {realSystems.length > 0 && (
-                                    <SystemSelect
-                                        tree
-                                        label="System"
-                                        leading={[{ value: '', label: 'Whole model' }]}
-                                        choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
-                                        value={activeSystemId}
-                                        onChange={setSelectedSystem}
-                                    />
-                                )}
-                                <SearchField value={search} onChange={setSearch} placeholder={`Find in ${title.toLowerCase()}…`} />
+                        {extraViews.length > 0 && (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                                <Segmented
+                                    label="Read as"
+                                    value={reading}
+                                    onChange={onReading}
+                                    wrap
+                                    options={[{ value: '', label: 'Elements' }, ...extraViews.map(view => ({ value: view.id, label: view.label }))]}
+                                />
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                                {extraViews.length > 0 && (
-                                    <Segmented
-                                        label="Read as"
-                                        value={reading}
-                                        onChange={onReading}
-                                        wrap
-                                        options={[{ value: '', label: 'Elements' }, ...extraViews.map(view => ({ value: view.id, label: view.label }))]}
-                                    />
-                                )}
-                                {!extra && (
-                                    <ViewSwitch
-                                        views={['table', 'tiles', 'diagram'] as const}
-                                        labels={{ table: 'Table', tiles: 'Tiles', diagram: 'Tree' }}
-                                        value={layout}
-                                        onChange={setLayout}
-                                    />
-                                )}
-                                {writable && addButtons.map(btn => (
-                                    <button key={btn.kind} type="button" className="ui-pill" onClick={() => setAddingKind(btn.kind)}>+ {btn.label}</button>
-                                ))}
+                        )}
+                        {allowWholeModel || extra ? (
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                    {concreteChoices.length > 0 && (
+                                        <SystemSelect
+                                            tree
+                                            label="System"
+                                            leading={allowWholeModel ? [{ value: '', label: 'Whole model' }] : undefined}
+                                            choices={concreteChoices}
+                                            value={activeSystemId}
+                                            onChange={id => {
+                                                if (allowWholeModel) setWholeModelChoice(id);
+                                                if (id) scoped.setSystem(id);
+                                                setSelectedId(null);
+                                            }}
+                                        />
+                                    )}
+                                    {(extra || layout !== 'explorer') && (
+                                        <SearchField value={search} onChange={setSearch} placeholder={`Find in ${title.toLowerCase()}…`} />
+                                    )}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                    {!extra && (
+                                        <FilterWorkbenchBar
+                                            label={`${title} views`}
+                                            scope={{ choices: [], systemId: activeSystemId, setSystem: scoped.setSystem, elements: items }}
+                                            filters={kindFilters}
+                                            filter={kindFilter}
+                                            onFilter={setKindFilter}
+                                            view={{
+                                                value: layout,
+                                                onChange: v => setLayout(v as CatalogLayout),
+                                                views: ['explorer', 'table', 'tiles', 'diagram'] as const,
+                                                labels: { explorer: 'Explorer', table: 'Table', tiles: 'Tiles', diagram: 'Tree' },
+                                            }}
+                                            add={addButtons.map(btn => ({ label: `+ ${btn.label}`, kinds: [btn.kind] }))}
+                                            onAdded={id => setSelectedId(id)}
+                                        />
+                                    )}
+                                    {extra && writable && addButtons.map(btn => (
+                                        <button key={btn.kind} type="button" className="ui-pill" onClick={() => setAddingKind(btn.kind)}>+ {btn.label}</button>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                        {!extra && kindCounts.length > 1 && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                <button type="button" className="op-pill" aria-pressed={kindFilter === 'all'} onClick={() => setKindFilter('all')}>
-                                    All <small>{items.length}</small>
-                                </button>
-                                {kindCounts.map(([kind, count]) => (
-                                    <button key={kind} type="button" className="op-pill" aria-pressed={kindFilter === kind} onClick={() => setKindFilter(kind)}>
-                                        {ontologyLabel(model.registries, kind)} <small>{count}</small>
-                                    </button>
-                                ))}
-                            </div>
+                        ) : (
+                            <FilterWorkbenchBar
+                                label={`${title} filters`}
+                                scope={{
+                                    ...scoped,
+                                    elements: items,
+                                    setSystem: id => { scoped.setSystem(id); setSelectedId(null); },
+                                }}
+                                search={{ value: search, onChange: setSearch, placeholder: `Find in ${title.toLowerCase()}…` }}
+                                filters={kindFilters}
+                                filter={kindFilter}
+                                onFilter={setKindFilter}
+                                view={{
+                                    value: layout,
+                                    onChange: v => setLayout(v as CatalogLayout),
+                                    views: ['explorer', 'table', 'tiles', 'diagram'] as const,
+                                    labels: { explorer: 'Explorer', table: 'Table', tiles: 'Tiles', diagram: 'Tree' },
+                                }}
+                                add={addButtons.map(btn => ({ label: `+ ${btn.label}`, kinds: [btn.kind] }))}
+                                onAdded={id => setSelectedId(id)}
+                            />
                         )}
                     </div>
                 }
@@ -281,30 +360,36 @@ function DisciplineCatalogPage({
 
                 {extra ? extra.render({ items, systemId: activeSystemId, term, onOpen: id => openProfile(model.elements[id]) }) : items.length === 0 ? (
                     <PageEmpty title={activeSystem ? `No ${title.toLowerCase()} in ${activeSystem.name} yet` : `No ${title.toLowerCase()} yet`} text={emptyText} />
-                ) : shown.length === 0 ? (
+                ) : shown.length === 0 && layout !== 'explorer' ? (
                     <PageEmpty title="Nothing matches the current filters." />
                 ) : (
                     <PageSection title={title} note={shown.length === items.length ? String(items.length) : `${shown.length} of ${items.length}`}>
-                        {layout === 'table' ? (
-                            <Table
-                                columns={['ID', 'Name', 'Kind', 'Linked elements']}
-                                rows={shown.map(el => {
-                                    const links = linkedMap.get(el.id) ?? [];
-                                    const text = firstLine(el.doc);
-                                    return {
-                                        id: el.id,
-                                        onOpen: () => openProfile(el),
-                                        cells: [
-                                            el.shortId ?? '—',
-                                            <div key="n">
-                                                <TableLink onOpen={() => openProfile(el)}>{el.name}</TableLink>
-                                                {text && <div style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 2 }}>{text}</div>}
-                                            </div>,
-                                            ontologyLabel(model.registries, el.kind),
-                                            links.slice(0, 4).map(l => l.shortId ?? l.name).join(', ') + (links.length > 4 ? ` +${links.length - 4}` : '') || '—',
-                                        ],
-                                    };
-                                })}
+                        {layout === 'explorer' ? (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 440px) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
+                                <ModelExplorerList
+                                    label={`${title} explorer`}
+                                    elements={shown}
+                                    selectedId={selectedEl?.id}
+                                    onSelect={el => setSelectedId(el.id)}
+                                    systemId={activeSystemId || undefined}
+                                    startFolders={false}
+                                    searchPlaceholder={`Find in ${title.toLowerCase()}…`}
+                                    empty="Nothing matches the current filters."
+                                />
+                                <ElementInspector
+                                    elementId={selectedEl?.id}
+                                    label={`${title} detail`}
+                                />
+                            </div>
+                        ) : layout === 'table' ? (
+                            <ModelSheetTable
+                                label={`${title} table`}
+                                elements={shown}
+                                columns={sheetColumns}
+                                selectedId={selectedEl?.id}
+                                onOpen={openProfile}
+                                exportName={testId}
+                                empty="Nothing matches the current filters."
                             />
                         ) : layout === 'tiles' ? (
                             <TileList
@@ -364,7 +449,7 @@ export function CybersecurityPage({ view }: { view?: string }) {
             fallbackKinds={CYBER_KINDS}
             addButtons={[{ kind: 'CybersecurityAsset', label: 'Add asset' }, { kind: 'Threat', label: 'Add threat' }]}
             emptyText="Add a cybersecurity asset or a threat to start the analysis."
-            concreteSystems
+            allowWholeModel
             reading={view}
             onReading={id => show({ type: 'cybersecurity', ...(id ? { view: id } : {}) })}
             extraViews={[
@@ -401,23 +486,27 @@ export function FunctionsPage() {
     const guide = useModelStore(s => s.guide);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
-    const { realSystems, activeSystemId, setSelectedSystem, selectedSystem } = useRealSystems();
     const openProfile = useOpenElementProfile();
+    const [pickedSystem, setPickedSystem] = useState<string | undefined>(undefined);
     const [page, setPage] = useState<string | undefined>(undefined);
     const [artifactId, setArtifactId] = useState<string | undefined>(undefined);
 
-    const systemsOnly = useMemo(
-        () => realSystems.filter(w => w.scope === 'system'),
-        [realSystems],
-    );
+    const scope = useSystemScopedElements({
+        scope: 'sos-and-system',
+        defaultToMostPopulated: false,
+        systemId: pickedSystem,
+    });
+
     const defaultSystem = useMemo(() => {
         if (!model) return '';
-        const withTree = systemsOnly.find(w => Boolean(functionalStructure(model, w.root).root));
-        if (withTree) return withTree.root;
-        const anyWithTree = realSystems.find(w => Boolean(functionalStructure(model, w.root).root));
-        if (anyWithTree) return anyWithTree.root;
-        return systemsOnly[0]?.root ?? realSystems[0]?.root ?? '';
-    }, [model, systemsOnly, realSystems]);
+        const workspaces = model.workspaceMembership?.workspaces ?? [];
+        const systemsOnly = scope.choices.filter(c => workspaces.find(w => w.root === c.value)?.scope === 'system');
+        const withTree = systemsOnly.find(c => Boolean(functionalStructure(model, c.value).root));
+        if (withTree) return withTree.value;
+        const anyWithTree = scope.choices.find(c => Boolean(functionalStructure(model, c.value).root));
+        if (anyWithTree) return anyWithTree.value;
+        return systemsOnly[0]?.value ?? scope.choices[0]?.value ?? '';
+    }, [model, scope.choices]);
 
     if (!model) return <p role="status" style={{ padding: 24 }}>Loading functions…</p>;
     const row = guide?.layers.find(l => l.workbench === 'functional') ?? {
@@ -432,8 +521,8 @@ export function FunctionsPage() {
         importable: false,
         methodology: '',
     };
-    const effectiveWorkspace = (activeSystemId && realSystems.some(w => w.root === activeSystemId) && (selectedSystem || Boolean(functionalStructure(model, activeSystemId).root)))
-        ? activeSystemId
+    const effectiveWorkspace = (scope.systemId && (pickedSystem || Boolean(functionalStructure(model, scope.systemId).root)))
+        ? scope.systemId
         : (defaultSystem || null);
 
     return (
@@ -448,13 +537,13 @@ export function FunctionsPage() {
                         System function hierarchy, functional flows, and allocation to system components.
                     </p>
                 </div>
-                {realSystems.length > 0 && (
+                {scope.choices.length > 0 && (
                     <SystemSelect
                         tree
                         label="System"
-                        choices={realSystems.map(w => ({ key: w.root, value: w.root, label: w.name, depth: w.scope === 'sos' ? 0 : 1 }))}
+                        choices={scope.choices}
                         value={effectiveWorkspace ?? ''}
-                        onChange={id => { setSelectedSystem(id); setArtifactId(undefined); }}
+                        onChange={id => { setPickedSystem(id); scope.setSystem(id); setArtifactId(undefined); }}
                         style={{ maxWidth: 320 }}
                     />
                 )}

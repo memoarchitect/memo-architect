@@ -27,8 +27,45 @@ export interface SectionFolds {
     toggle: (key: string) => void;
 }
 
-/** A widget by name; `options` are the `key=value` words after its name (`{{widget:viewpoint-dashboards category=featureCategory}}`). */
+/** A widget by name; `options` are the `key=value` words after its name (`{{widget:viewpoint-dashboards category=featureCategory}}`), or `{ block }` for fenced `memo-widget` code blocks. */
 export type WidgetRegistry = Record<string, (options: Record<string, string>) => ReactNode>;
+
+const MEMO_WIDGET_FENCE_RE = /```memo-widget[ \t]*\r?\n([\s\S]*?)```/g;
+const MEMO_WIDGET_CODE_HTML_RE = /<pre><code class="language-memo-widget">([\s\S]*?)<\/code><\/pre>/g;
+
+function escapeAttr(s: string): string {
+    return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function unescapeHtmlEntities(s: string): string {
+    return s.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+/**
+ * Convert fenced ```` ```memo-widget ... ``` ```` blocks in markdown into
+ * `.memo-doc-embed` markers before passing through the markdown renderer,
+ * skipping any blocks parked inside HTML comments.
+ */
+export function preprocessMemoWidgetFences(markdown: string): string {
+    if (!markdown.includes('```memo-widget')) return markdown;
+    const commentRanges: Array<[number, number]> = [];
+    for (const c of markdown.matchAll(/<!--[\s\S]*?-->/g)) {
+        commentRanges.push([c.index!, c.index! + c[0].length]);
+    }
+    return markdown.replace(MEMO_WIDGET_FENCE_RE, (match, body: string, offset: number) => {
+        if (commentRanges.some(([s, e]) => offset >= s && offset < e)) return match;
+        const encoded = encodeURIComponent(body.trim());
+        return `\n\n<div class="memo-doc-embed" data-embed="memo-widget:${escapeAttr(encoded)}"></div>\n\n`;
+    });
+}
+
+function normalizeMemoWidgetHtml(html: string): string {
+    if (!html.includes('language-memo-widget')) return html;
+    return html.replace(MEMO_WIDGET_CODE_HTML_RE, (_m, code: string) => {
+        const encoded = encodeURIComponent(unescapeHtmlEntities(code).trim());
+        return `<div class="memo-doc-embed" data-embed="memo-widget:${escapeAttr(encoded)}"></div>`;
+    });
+}
 
 export function MemoMarkdownView({ html, model, widgets = {}, className, sections }: {
     html: string;
@@ -50,7 +87,10 @@ export function MemoMarkdownView({ html, model, widgets = {}, className, section
     };
 
     // split() with one capture group alternates [html, spec, html, spec, …]
-    const segments = useMemo(() => html.split(new RegExp(EMBED_MARKER_RE, 'g')), [html]);
+    const segments = useMemo(
+        () => normalizeMemoWidgetHtml(html).split(new RegExp(EMBED_MARKER_RE, 'g')),
+        [html],
+    );
 
     const grouped = useMemo(() => sections ? pageSections(segments) : null, [segments, !!sections]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -60,6 +100,16 @@ export function MemoMarkdownView({ html, model, widgets = {}, className, section
                 // biome-ignore lint/security/noDangerouslySetInnerHtml: renderer output, escaped at the directive layer
                 ? <div key={key} dangerouslySetInnerHTML={{ __html: item.html }} />
                 : <Fragment key={key} />;
+        }
+        const rawEmbed = unescapeHtmlEntities(item.embed);
+        if (rawEmbed.startsWith('memo-widget:')) {
+            const encoded = rawEmbed.slice('memo-widget:'.length);
+            let block = encoded;
+            try { block = decodeURIComponent(encoded); } catch { /* keep raw if not URI-encoded */ }
+            const render = widgets['memo-widget'];
+            return render
+                ? <Fragment key={key}>{render({ block })}</Fragment>
+                : <span key={key} className="directive-placeholder">[Unknown widget: memo-widget]</span>;
         }
         const spec = parseEmbedSpec(item.embed);
         if (spec?.kind === 'diagram') {
