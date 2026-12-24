@@ -30,6 +30,7 @@ import { DiagramKind } from '@engine/browser';
 import { actionMembers } from './operational-presentation';
 import { allocationIndex } from './functional-allocation';
 import { ontologyLabel } from './ontology-labels';
+import { securityItems } from './security-items';
 import { actionDrillSource, childrenOf, definitionSubtree, drillTarget } from './system-navigator';
 import { workspaceOptions, workspaceTree, type WorkspaceNode } from './workspace-scope';
 import type { DhfDoc } from '../store/model-store';
@@ -1590,19 +1591,9 @@ export function exploreSoftwareOverview(model: MemoModelDTO, nodeId: string): Ex
 
     const sbomRows = softwareBill(model, subtreeIds.filter(id => id !== nodeId && id !== defId));
 
-    // 6. Cybersecurity items: every kind the ontology declares under cybersecurity, and what specializes one.
-    const cyberKinds = (model.registries?.kinds ?? []).filter(kind => kind.namespace?.includes('cybersecurity')).map(kind => kind.name);
-    const cybersecurityItems: MemoElement[] = [];
-    const seenCyber = new Set<string>();
-    for (const id of subtreeIds) {
-        const c = model.elements[id];
-        if (!c || seenCyber.has(c.id)) continue;
-        if (conformsAny(c.kind, cyberKinds, model)) {
-            seenCyber.add(c.id);
-            cybersecurityItems.push(c);
-        }
-    }
-    cybersecurityItems.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
+    // 6. Cybersecurity items: inside this software, or about something of it.
+    const cybersecurityItems = securityItems(model, new Set([...scopeIds, ...subtreeIds]))
+        .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
 
     // 7. HW deployment (software → hardware allocations, execution environments, running tasks)
     const swIdSet = new Set<string>(swElements.map(c => c.id));

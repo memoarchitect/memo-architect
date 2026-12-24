@@ -4,6 +4,7 @@
 // they are joined to, and who takes part in its context. This reads that, for a system or for a
 // `SecurityAssessmentScope`, and writes nothing: a computed entry point is a finding to look at. An
 // `AttackSurface` element is what the team has confirmed, and it says which entry point it is with `exposedElement`.
+// An `AttackSurfaceExclusion` is what the team dismissed, with its reason; a confirmation outweighs it.
 //
 // The boundary:
 //   - inside is what the model's workspace membership gives the system: its logical parts, its hardware and its
@@ -47,6 +48,8 @@ export interface EntryPoint {
     interfaces: InterfaceBetween[];
     /** The `AttackSurface` elements that say they are this entry point. */
     confirmedBy: string[];
+    /** The `AttackSurfaceExclusion` elements that dismiss it. */
+    dismissedBy: string[];
 }
 
 export interface AttackSurfaceResult {
@@ -115,11 +118,18 @@ export function attackSurface(model: MemoModelDTO, subjectId: string): AttackSur
     const unitOf = (id: string) => containers(id).find(at => units.has(at));
 
     // ── What the team has confirmed ──────────────────────────────────────────
-    const confirmed = new Map<string, string[]>();
-    for (const element of Object.values(elements)) {
-        if (element.isDefinition || !conforms(element, 'AttackSurface')) continue;
-        for (const id of references(element, 'exposedElement')) confirmed.set(id, [...(confirmed.get(id) ?? []), element.id]);
-    }
+    const reviewed = (kind: string, attribute: string) => {
+        const by = new Map<string, string[]>();
+        for (const element of Object.values(elements)) {
+            if (element.isDefinition || !conforms(element, kind)) continue;
+            for (const id of references(element, attribute)) by.set(id, [...(by.get(id) ?? []), element.id]);
+        }
+        return by;
+    };
+    const confirmed = reviewed('AttackSurface', 'exposedElement'), dismissed = reviewed('AttackSurfaceExclusion', 'excludedElement');
+    const review = (ids: readonly string[]) => ({
+        confirmedBy: [...new Set(ids.flatMap(id => confirmed.get(id) ?? []))], dismissedBy: [...new Set(ids.flatMap(id => dismissed.get(id) ?? []))],
+    });
 
     // ── Ports joined to something outside ────────────────────────────────────
     const read = portReader(model);
@@ -178,7 +188,7 @@ export function attackSurface(model: MemoModelDTO, subjectId: string): AttackSur
         outside: outermostParts(links.map(link => partOf((link.reversed ? link.from : link.to).portId))),
         carries: [...new Set(links.flatMap(link => link.carries.map(carried => carried.item).filter((item): item is string => !!item)))],
         interfaces: links,
-        confirmedBy: [...new Set([...ports, ...links.map(link => link.id)].flatMap(at => confirmed.get(at) ?? []))],
+        ...review([...ports, ...links.map(link => link.id)]),
     });
     const entryPoints = [...connected].map(([port, { links, ports }]) => entryAtPort('connected', port, partOf(port), links, ports));
 
@@ -213,7 +223,7 @@ export function attackSurface(model: MemoModelDTO, subjectId: string): AttackSur
         entryPoints.push({
             group: 'participant', id: participant.id, partId: relation.targetId, layer: participant.layer, outside: [participant.id],
             carries: relation.attributes?.interactionLabel ? [relation.attributes.interactionLabel] : [], interfaces: [],
-            confirmedBy: confirmed.get(participant.id) ?? [],
+            ...review([participant.id]),
         });
     }
     return { systems, entryPoints, unknownSide, unresolved };

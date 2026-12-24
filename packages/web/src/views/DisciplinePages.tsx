@@ -11,7 +11,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { functionalStructure, indexKinds, kindConformsTo, relationshipsOfType, type MemoElement } from '@engine/browser';
+import { functionalStructure, indexKinds, kindConformsTo, relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useSystemScopedElements } from '../hooks/useSystemScopedElements';
 import { FilterWorkbenchBar, filtered, type ElementFilter } from '../components/widgets/FilterWorkbenchBar';
@@ -32,6 +32,7 @@ import { AttackTechniquesView, TriageView, VulnerabilitiesView, WeaknessesView }
 import { useNavigation } from '../navigation/use-navigation';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
 import { ontologyLabel } from '../lib/ontology-labels';
+import { securityItemsOfSystem } from '../lib/security-items';
 import { byShortId } from '../lib/system-scope';
 import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
@@ -82,6 +83,7 @@ function DisciplineCatalogPage({
     reading = '',
     onReading = () => {},
     allowWholeModel = false,
+    itemsOf,
 }: {
     testId: string;
     title: string;
@@ -96,6 +98,8 @@ function DisciplineCatalogPage({
     onReading?: (id: string) => void;
     /** Allow viewing the whole model when no concrete system is chosen (used by cross-system triage views). */
     allowWholeModel?: boolean;
+    /** What the discipline has of one system beyond what is at home in it. */
+    itemsOf?: (model: MemoModelDTO, systemId: string) => MemoElement[];
 }) {
     const model = useModelStore(s => s.model);
     const guide = useModelStore(s => s.guide);
@@ -142,12 +146,12 @@ function DisciplineCatalogPage({
     // Whole-model elements when `allowWholeModel` is active and no concrete system is chosen; otherwise `scoped.elements`.
     const items = useMemo(() => {
         if (!model) return [] as MemoElement[];
-        if (!allowWholeModel || activeSystemId) return scoped.elements;
         const registry = indexKinds(model.registries?.kinds ?? []);
-        return Object.values(model.elements)
-            .filter(el => !el.isDefinition && baseKinds.some(k => kindConformsTo(el.kind, k, registry)))
-            .sort(byShortId);
-    }, [model, allowWholeModel, activeSystemId, scoped.elements, baseKinds]);
+        const wanted = (list: MemoElement[]) => list.filter(el => !el.isDefinition && baseKinds.some(k => kindConformsTo(el.kind, k, registry)));
+        if (allowWholeModel && !activeSystemId) return wanted(Object.values(model.elements)).sort(byShortId);
+        if (!itemsOf || !activeSystemId) return scoped.elements;
+        return [...new Map([...scoped.elements, ...wanted(itemsOf(model, activeSystemId))].map(el => [el.id, el])).values()].sort(byShortId);
+    }, [model, allowWholeModel, activeSystemId, scoped.elements, baseKinds, itemsOf]);
 
     const { linkedMap, childrenMap, hasParent } = useMemo(() => {
         if (!model) {
@@ -450,6 +454,7 @@ export function CybersecurityPage({ view }: { view?: string }) {
             addButtons={[{ kind: 'CybersecurityAsset', label: 'Add asset' }, { kind: 'Threat', label: 'Add threat' }]}
             emptyText="Add a cybersecurity asset or a threat to start the analysis."
             allowWholeModel
+            itemsOf={securityItemsOfSystem}
             reading={view}
             onReading={id => show({ type: 'cybersecurity', ...(id ? { view: id } : {}) })}
             extraViews={[

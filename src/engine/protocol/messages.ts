@@ -563,7 +563,10 @@ export interface VulnerabilityInput {
     affectedIds: string[];
 }
 
-/** Vulnerabilities to add or to extend, or one decision about one. `homeId` is the element it is written beside. */
+/** An entry point as it is written: `partId` is the part it is on, which leads to a port its definition declares. */
+export interface EntryPointInput { id: string; name: string; partId?: string }
+
+/** Vulnerabilities to add or to extend, one decision about one, or a decision about entry points of the attack surface. `homeId` is the element it is written beside. */
 export type TriageWriteContext = { homeId: string } & (
     | {
         operation: 'add'; vulnerabilities: VulnerabilityInput[];
@@ -576,6 +579,8 @@ export type TriageWriteContext = { homeId: string } & (
         /** The decision this one replaces. */
         earlierId?: string;
     }
+    | { operation: 'confirm'; entryPoints: EntryPointInput[]; systemId?: string; interfaceKind?: string; reachableFrom?: string; note?: string }
+    | { operation: 'dismiss'; entryPoints: EntryPointInput[]; systemId?: string; reason: string; assessor?: string; date?: string }
 );
 
 /** Client requests a new element creation in SysML */

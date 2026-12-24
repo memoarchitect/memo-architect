@@ -45,7 +45,7 @@ function model(extra: MemoElement[] = [], links: MemoRelationship[] = []): MemoM
                 { name: 'MemoElement', construct: 'part def' }, { name: 'MemoPort', construct: 'port def', superType: 'MemoElement' },
                 { name: 'PhysicalPort', construct: 'port def', superType: 'MemoPort' }, { name: 'UsbPort', construct: 'port def', superType: 'PhysicalPort' },
                 { name: 'NetworkPort', construct: 'port def', superType: 'MemoPort' },
-                { name: 'AttackSurface', construct: 'part def' }, { name: 'SecurityAssessmentScope', construct: 'part def' },
+                { name: 'AttackSurface', construct: 'part def' }, { name: 'AttackSurfaceExclusion', construct: 'part def' }, { name: 'SecurityAssessmentScope', construct: 'part def' },
             ],
         },
         workspaceMembership: {
@@ -82,6 +82,11 @@ describe('attackSurface', () => {
         expect(result.entryPoints.find(e => e.id === 'box::service')?.confirmedBy).toEqual(['usb']);
         expect(result.entryPoints.find(e => e.id === 'app::net')?.confirmedBy).toEqual([]);
         expect(result.unresolved).toEqual([{ elementId: 'usb', attribute: 'exposedElement', name: 'box.gone' }]);
+    });
+    it('marks what an exclusion dismisses, several ports at once', () => {
+        const sealed = element('sealed', 'part', 'AttackSurfaceExclusion', { attributes: { excludedElement: 'box.service, box::board::debug' } });
+        const open = attackSurface(model([sealed]), 'Monitor').entryPoints.filter(e => e.group === 'open');
+        expect(open.map(e => [e.id, e.dismissedBy, e.confirmedBy])).toEqual(expect.arrayContaining([['box::service', ['sealed'], []], ['box::board::debug', ['sealed'], []]]));
     });
     it('follows a scope: its units, and what it puts outside', () => {
         const scope = element('scope', 'part', 'SecurityAssessmentScope', { attributes: { assessedSystem: 'monitor', assessedUnit: 'box, node', outsideElement: 'store' } });

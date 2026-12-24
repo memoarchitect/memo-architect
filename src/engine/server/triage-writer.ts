@@ -20,7 +20,8 @@ const STATUSES = ['underInvestigation', 'notAffected', 'affected', 'fixed'];
  * What triage writes, in one checked edit: vulnerabilities, typed in or read from an imported file, beside `homeId`,
  * with software added to the ones the model has, where they are declared; or one decision about a vulnerability with
  * its links to the vulnerability, the software and the system. A decision is always a new assessment: the previous one
- * is named in it and stays as it was made.
+ * is named in it and stays as it was made. An entry point of the attack surface is confirmed by an element of its own,
+ * or dismissed with a reason, several at once.
  */
 export async function writeTriage(
     projectRoot: string, model: MemoModelDTO, context: TriageWriteContext, outlines: OutlineSource, expectedFile: string,
@@ -49,8 +50,27 @@ export async function writeTriage(
         };
         const ref = (id: string, declaring?: string) => referenceName(model, id, { at, source, declaring }, 'feature');
         const text = (key: string, value: string | undefined) => value?.trim() ? `    attribute :>> ${key} = ${JSON.stringify(value.trim())};` : '';
+        const doc = (value: string | undefined) => value?.trim() ? `    doc /* ${value.trim().replace(/\*\//g, '* /')} */` : '';
         const block = (head: string, ...lines: string[]) => `${head} {\n${lines.filter(Boolean).join('\n')}\n}`;
         const identity = (label: string) => `    @memo_core_common::MemoIdentity { :>> label = ${JSON.stringify(label)}; }`;
+        // A system is scoped to by where it is used; its definition is never the end of a link.
+        const systemUsage = (id: string | undefined) => {
+            const usages = Object.entries(model.workspaceMembership?.definitionOf ?? {}).filter(([, definition]) => definition === id).map(([usage]) => usage);
+            return id && (usages.find(usage => !model.elements[usage]?.owner) ?? usages[0] ?? (model.elements[id]?.isDefinition ? undefined : id));
+        };
+        // A feature of a definition is named through a usage of it (`cable.end`): the definition's own is no element of the product.
+        const usedAt = (id: string, declaring: string, partId?: string, seen: string[] = []): string => {
+            const names: string[] = [];
+            let at: string | undefined = id;
+            for (; at && !model.elements[at]?.isDefinition; at = model.elements[at]?.owner) names.unshift(model.elements[at]?.shortName ?? at.split('::').pop()!);
+            if (!at || seen.includes(at)) return ref(id, declaring);
+            const holder = partId && !model.elements[partId]?.isDefinition ? partId : systemUsage(at);
+            return holder ? [usedAt(holder, declaring, undefined, [...seen, at]), ...names].join('.') : ref(id, declaring);
+        };
+        const system = context.operation === 'add' ? undefined : systemUsage(context.systemId);
+        if (context.operation !== 'add' && context.systemId && !system) return fail('This system is defined but not used anywhere, so a decision cannot be scoped to it yet.');
+        const scopedTo = (declared: string) => system ? [`connection : memo_core_relationships::ScopedTo connect ${declared} to ${ref(system)};`] : [];
+        const list = (values: string[]) => values.length > 1 ? `(${values.join(', ')})` : values[0];
         const members: string[] = [];
         let first: string | undefined;
 
@@ -65,9 +85,8 @@ export async function writeTriage(
                 if (unknown) return fail(`${unknown} is no longer in the model.`);
                 first ??= declared;
                 const cwes = item.cwes.map(cwe => JSON.stringify(cwe.trim())), affected = item.affectedIds.map(id => ref(id, 'affectedElement'));
-                const list = (values: string[]) => values.length > 1 ? `(${values.join(', ')})` : values[0];
                 members.push(block(`item ${declared} : ${PACKAGE}::Vulnerability`, identity(item.title.trim() || item.cve!.trim()),
-                    item.description?.trim() ? `    doc /* ${item.description.trim().replace(/\*\//g, '* /')} */` : '',
+                    doc(item.description),
                     text('cveReference', item.cve), cwes.length ? `    attribute :>> cweReference = ${list(cwes)};` : '',
                     item.score !== undefined ? `    attribute :>> cvssBaseScore = ${item.score.toFixed(1)};` : '', text('cvssVector', item.vector),
                     affected.length ? `    ref :>> affectedElement = ${list(affected)};` : ''));
@@ -93,6 +112,31 @@ export async function writeTriage(
                 const values = [value.replace(/^\(([\s\S]*)\)$/, '$1').trim(), ...more.map(id => referenceName(model, id, { at: vulnerabilityId, source: place.source, declaring: 'affectedElement' }, 'feature'))].filter(Boolean);
                 place.edits.push(...memberEdits(place.source, node, [{ key: 'affectedElement', text: `ref :>> affectedElement = ${values.length > 1 ? `(${values.join(', ')})` : values[0]};` }]));
             }
+        } else if (context.operation === 'confirm' || context.operation === 'dismiss') {
+            if (!context.entryPoints.length) return fail('Choose an entry point.');
+            const unknown = context.entryPoints.find(({ id }) => !model.elements[id]);
+            if (unknown) return fail(`${unknown.name} is no longer in the model.`);
+            if (context.operation === 'dismiss') {
+                if (!context.reason.trim()) return fail('Say why this is not a way in.');
+                const [{ name }, ...others] = context.entryPoints, label = `${name}${others.length ? ` and ${others.length} more` : ''} excluded`;
+                const declared = declare(label);
+                if (!declared) return fail('The decision could not be named.');
+                first = declared;
+                members.push(block(`part ${declared} : ${PACKAGE}::AttackSurfaceExclusion`, identity(label), text('exclusionReason', context.reason),
+                    text('assessor', context.assessor), text('assessmentDate', context.date),
+                    `    ref :>> excludedElement = ${list(context.entryPoints.map(({ id, partId }) => usedAt(id, 'excludedElement', partId)))};`), ...scopedTo(declared));
+            } else {
+                const kinds = model.enumerations?.find(entry => entry.name === 'InterfaceKind')?.literals;
+                if (context.interfaceKind && (!/^\w+$/.test(context.interfaceKind) || kinds && !kinds.includes(context.interfaceKind))) return fail('Choose one of the listed kinds.');
+                for (const { id, name, partId } of context.entryPoints) {
+                    const declared = declare(name);
+                    if (!declared) return fail('Give the entry point a name.');
+                    first ??= declared;
+                    members.push(block(`part ${declared} : ${PACKAGE}::AttackSurface`, identity(name.trim()), doc(context.note),
+                        context.interfaceKind ? `    attribute :>> entryPointKind = memo_core_enumerations::InterfaceKind::${context.interfaceKind};` : '',
+                        text('reachableFrom', context.reachableFrom), `    ref :>> exposedElement = ${usedAt(id, 'exposedElement', partId)};`), ...scopedTo(declared));
+                }
+            }
         } else {
             if (!isA(context.vulnerabilityId, 'Vulnerability')) return fail('Choose the vulnerability to decide on.');
             if (!STATUSES.includes(context.status)) return fail('Choose a status.');
@@ -103,10 +147,6 @@ export async function writeTriage(
             if (context.reason && (!/^\w+$/.test(context.reason) || reasons && !reasons.includes(context.reason))) return fail('Choose one of the listed reasons.');
             if (context.softwareId && !model.elements[context.softwareId]) return fail('The software is no longer in the model.');
             if (context.earlierId && !isA(context.earlierId, 'VulnerabilityAssessment')) return fail('The earlier decision is no longer in the model.');
-            // A system is scoped to by where it is used; its definition is never the end of a link.
-            const usages = Object.entries(model.workspaceMembership?.definitionOf ?? {}).filter(([, definition]) => definition === context.systemId).map(([usage]) => usage);
-            const system = context.systemId && (usages.find(id => !model.elements[id]?.owner) ?? usages[0] ?? (model.elements[context.systemId]?.isDefinition ? undefined : context.systemId));
-            if (context.systemId && !system) return fail('This system is defined but not used anywhere, so a decision cannot be scoped to it yet.');
             const vulnerability = model.elements[context.vulnerabilityId];
             const subject = [vulnerability.attributes?.cveReference || vulnerability.name, context.softwareId && model.elements[context.softwareId].name].filter(Boolean).join(' in ');
             const declared = declare(`Assessment of ${subject}`);
@@ -120,7 +160,7 @@ export async function writeTriage(
                 context.earlierId ? `    ref :>> earlierAssessment = ${ref(context.earlierId, 'earlierAssessment')};` : ''),
             `connection : ${PACKAGE}::AssessesVulnerability connect ${declared} to ${ref(vulnerability.id)};`,
             ...(context.softwareId ? [`connection : ${PACKAGE}::AssessesSoftware connect ${declared} to ${ref(context.softwareId)};`] : []),
-            ...(system ? [`connection : memo_core_relationships::ScopedTo connect ${declared} to ${ref(system)};`] : []));
+            ...scopedTo(declared));
         }
 
         const written = ontologyNamesShortened(source, members.join('\n'), projectDefinitionNames(model));
