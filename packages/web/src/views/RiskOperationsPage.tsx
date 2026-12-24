@@ -33,7 +33,7 @@ import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
 
 type RiskTab = 'sha' | 'hw-dfmea' | 'sw-dfmea' | 'pfmea' | 'ufmea' | 'clinical' | 'libraries' | 'matrix';
-type LibrarySubTab = 'hazards' | 'situations' | 'harms' | 'controls';
+type LibrarySubTab = 'hazards' | 'situations' | 'harms' | 'controls' | 'failure-modes' | 'items-units';
 type RiskLayout = 'explorer' | 'table';
 type RiskStatusFilter = 'all' | 'unmitigated' | 'elevated' | 'benefit-risk';
 type InspectorTab = 'chain' | 'properties' | 'relations';
@@ -222,6 +222,8 @@ export function RiskOperationsPage() {
                 situations: [] as MemoElement[],
                 harms: [] as MemoElement[],
                 controls: [] as MemoElement[],
+                allFailureModes: [] as MemoElement[],
+                analyzedItems: [] as MemoElement[],
                 matrices: [] as MemoElement[],
                 linkedById: new Map<string, { relType: string; dir: 'out' | 'in'; el: MemoElement }[]>(),
                 mitigationsById: new Map<string, MemoElement[]>(),
@@ -303,6 +305,8 @@ export function RiskOperationsPage() {
         const situations: MemoElement[] = [];
         const harms: MemoElement[] = [];
         const controls: MemoElement[] = [];
+        const allFailureModes: MemoElement[] = [];
+        const analyzedItemsMap = new Map<string, MemoElement>();
         const matrices: MemoElement[] = [];
 
         for (const el of allRiskElements) {
@@ -321,7 +325,13 @@ export function RiskOperationsPage() {
                 continue;
             }
             if (kindConformsTo(el.kind, 'FailureMode', registry) || /FailureMode|FmeaItem/i.test(el.kind)) {
+                allFailureModes.push(el);
                 const linked = (linkedById.get(el.id) ?? []).map(x => x.el);
+                for (const target of linked) {
+                    if (/(Software|Hardware|Physical|Soup|Ots|Function|Component|Module|Unit|Assembly|Subsystem)/i.test(target.kind)) {
+                        analyzedItemsMap.set(target.id, target);
+                    }
+                }
                 const bucket = classifyFailureMode(el, linked);
                 if (bucket === 'hw-dfmea') hwFmea.push(el);
                 else if (bucket === 'sw-dfmea') swFmea.push(el);
@@ -337,9 +347,12 @@ export function RiskOperationsPage() {
             }
         }
 
+        const analyzedItems = [...analyzedItemsMap.values()]
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
         return {
             allRiskElements, shaRisks, hwFmea, swFmea, pFmea, uFmea, clinicalItems,
-            hazards, situations, harms, controls, matrices, linkedById, mitigationsById, hazardsById, harmsById,
+            hazards, situations, harms, controls, allFailureModes, analyzedItems, matrices, linkedById, mitigationsById, hazardsById, harmsById,
         };
     }, [model, activeSystemId, realSystems]);
 
@@ -479,7 +492,7 @@ export function RiskOperationsPage() {
                                     { value: 'pfmea' as RiskTab, label: `pFMEA (${data.pFmea.length})` },
                                     { value: 'ufmea' as RiskTab, label: `Use / UEIP (${data.uFmea.length})` },
                                     { value: 'clinical' as RiskTab, label: `Clinical / Harms (${data.clinicalItems.length})` },
-                                    { value: 'libraries' as RiskTab, label: `Libraries (${data.hazards.length + data.situations.length + data.harms.length + data.controls.length})` },
+                                    { value: 'libraries' as RiskTab, label: `Libraries (${data.hazards.length + data.situations.length + data.harms.length + data.controls.length + data.allFailureModes.length})` },
                                     { value: 'matrix' as RiskTab, label: `Risk Matrix` },
                                 ]}
                                 value={activeTab}
@@ -571,7 +584,9 @@ export function RiskOperationsPage() {
                         librarySubTab === 'hazards' ? filterLib(data.hazards) :
                         librarySubTab === 'situations' ? filterLib(data.situations) :
                         librarySubTab === 'harms' ? filterLib(data.harms) :
-                        filterLib(data.controls);
+                        librarySubTab === 'controls' ? filterLib(data.controls) :
+                        librarySubTab === 'failure-modes' ? filterLib(data.allFailureModes) :
+                        filterLib(data.analyzedItems);
                     return (
                         <PageSection
                             title="ISO 14971 Shared Risk Libraries"
@@ -581,26 +596,30 @@ export function RiskOperationsPage() {
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                                     <Segmented
                                         label="Library table"
+                                        wrap
                                         options={[
                                             { value: 'hazards' as LibrarySubTab, label: `All Hazards (${data.hazards.length})` },
-                                            { value: 'situations' as LibrarySubTab, label: `All Hazardous Situations (${data.situations.length})` },
+                                            { value: 'situations' as LibrarySubTab, label: `Hazardous Situations (${data.situations.length})` },
                                             { value: 'harms' as LibrarySubTab, label: `All Harms (${data.harms.length})` },
-                                            { value: 'controls' as LibrarySubTab, label: `All Risk Controls (${data.controls.length})` },
+                                            { value: 'controls' as LibrarySubTab, label: `Risk Controls (${data.controls.length})` },
+                                            { value: 'failure-modes' as LibrarySubTab, label: `Failure Modes (${data.allFailureModes.length})` },
+                                            { value: 'items-units' as LibrarySubTab, label: `Items, Units & Functions (${data.analyzedItems.length})` },
                                         ]}
                                         value={librarySubTab}
                                         onChange={setLibrarySubTab}
                                     />
-                                    {writable && (
+                                    {writable && librarySubTab !== 'items-units' && (
                                         <button
                                             type="button"
                                             className="ui-pill"
                                             onClick={() => setAddingKind(
                                                 librarySubTab === 'hazards' ? 'Hazard' :
                                                 librarySubTab === 'situations' ? 'HazardousSituation' :
-                                                librarySubTab === 'harms' ? 'Harm' : 'RiskControl',
+                                                librarySubTab === 'harms' ? 'Harm' :
+                                                librarySubTab === 'failure-modes' ? 'FailureMode' : 'RiskControl',
                                             )}
                                         >
-                                            + Add {librarySubTab === 'hazards' ? 'hazard' : librarySubTab === 'situations' ? 'hazardous situation' : librarySubTab === 'harms' ? 'harm' : 'risk control'}
+                                            + Add {librarySubTab === 'hazards' ? 'hazard' : librarySubTab === 'situations' ? 'hazardous situation' : librarySubTab === 'harms' ? 'harm' : librarySubTab === 'failure-modes' ? 'failure mode' : 'risk control'}
                                         </button>
                                     )}
                                 </div>
@@ -616,7 +635,9 @@ export function RiskOperationsPage() {
                                                         <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>
                                                             {librarySubTab === 'hazards' ? 'Hazard' :
                                                              librarySubTab === 'situations' ? 'Hazardous Situation / Scenario' :
-                                                             librarySubTab === 'harms' ? 'Harm' : 'Risk Control'}
+                                                             librarySubTab === 'harms' ? 'Harm' :
+                                                             librarySubTab === 'failure-modes' ? 'Failure Mode' :
+                                                             librarySubTab === 'items-units' ? 'Item / Unit / Functionality' : 'Risk Control'}
                                                         </th>
                                                         {librarySubTab === 'harms' && (
                                                             <>
@@ -633,6 +654,18 @@ export function RiskOperationsPage() {
                                                         {librarySubTab === 'controls' && (
                                                             <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Control Type / Description</th>
                                                         )}
+                                                        {librarySubTab === 'failure-modes' && (
+                                                            <>
+                                                                <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Failure Effect</th>
+                                                                <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 90 }}>RBM → RAM</th>
+                                                            </>
+                                                        )}
+                                                        {librarySubTab === 'items-units' && (
+                                                            <>
+                                                                <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 150 }}>Type</th>
+                                                                <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 110 }}>Safety Class</th>
+                                                            </>
+                                                        )}
                                                         <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 95 }}>Links</th>
                                                     </tr>
                                                 </thead>
@@ -642,6 +675,7 @@ export function RiskOperationsPage() {
                                                         const links = data.linkedById.get(el.id) ?? [];
                                                         const mits = data.mitigationsById.get(el.id) ?? [];
                                                         const hm = data.harmsById.get(el.id) ?? [];
+                                                        const ok = ontologyKindOf(model, registries, el.kind) || el.kind;
                                                         return (
                                                             <tr key={el.id} style={{ borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`, background: idx % 2 === 0 ? COLOR.surface : '#FAFBFD' }}>
                                                                 <td style={{ padding: '7px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
@@ -670,6 +704,22 @@ export function RiskOperationsPage() {
                                                                     <td style={{ padding: '7px 10px', fontSize: 12, color: COLOR.secondary }}>
                                                                         {niceEnum(el.attributes?.controlType ?? el.attributes?.controlMeasureKind)} {el.doc ? `· ${el.doc}` : ''}
                                                                     </td>
+                                                                )}
+                                                                {librarySubTab === 'failure-modes' && (
+                                                                    <>
+                                                                        <td style={{ padding: '7px 10px', fontSize: 12, color: COLOR.secondary }}>{String(el.attributes?.effect ?? el.doc ?? '—')}</td>
+                                                                        <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
+                                                                            {el.attributes?.rbm ? String(el.attributes.rbm) : '—'} → {el.attributes?.ram ? String(el.attributes.ram) : '—'}
+                                                                        </td>
+                                                                    </>
+                                                                )}
+                                                                {librarySubTab === 'items-units' && (
+                                                                    <>
+                                                                        <td style={{ padding: '7px 10px', fontSize: 12, color: COLOR.secondary }}>{ontologyLabel(model.registries, ok)}</td>
+                                                                        <td style={{ padding: '7px 8px', textAlign: 'center', fontSize: 11.5, fontWeight: 600, color: COLOR.secondary }}>
+                                                                            {niceEnum(el.attributes?.safetyClass ?? el.attributes?.softwareSafetyClass)}
+                                                                        </td>
+                                                                    </>
                                                                 )}
                                                                 <td style={{ padding: '7px 8px', textAlign: 'center', fontSize: 12, color: COLOR.muted }}>
                                                                     {links.length}
@@ -1066,9 +1116,11 @@ export function RiskOperationsPage() {
                                             </th>
                                             {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
                                                 <>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Effect</th>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 145 }}>Item / Unit</th>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Failure Effect</th>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 120 }}>Controls</th>
                                                     <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 90 }}>RBM → RAM</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 70 }}>RPN</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 65 }}>RPN</th>
                                                 </>
                                             ) : activeTab === 'clinical' ? (
                                                 <>
@@ -1077,9 +1129,11 @@ export function RiskOperationsPage() {
                                                 </>
                                             ) : (
                                                 <>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 170 }}>Hazard</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 90 }}>RBM → RAM</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 110 }}>Acceptability</th>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 155 }}>Hazard</th>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 165 }}>Harm</th>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 105 }}>Controls</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 85 }}>RBM → RAM</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 105 }}>Acceptability</th>
                                                 </>
                                             )}
                                         </tr>
@@ -1091,6 +1145,14 @@ export function RiskOperationsPage() {
                                             const rbm = el.attributes?.rbm ? String(el.attributes.rbm) : '—';
                                             const ram = el.attributes?.ram ? String(el.attributes.ram) : '—';
                                             const hzList = data.hazardsById.get(el.id) ?? [];
+                                            const hmList = data.harmsById.get(el.id) ?? [];
+                                            const mits = [
+                                                ...(data.mitigationsById.get(el.id) ?? []),
+                                                ...hzList.flatMap(h => data.mitigationsById.get(h.id) ?? []),
+                                            ].filter((v, i, arr) => arr.findIndex(x => x.id === v.id) === i);
+                                            const linkedItem = (data.linkedById.get(el.id) ?? [])
+                                                .map(x => x.el)
+                                                .find(x => /(Software|Hardware|Physical|Soup|Ots|Function|Component|Module|Unit|Assembly|Subsystem)/i.test(x.kind));
                                             return (
                                                 <tr
                                                     key={el.id}
@@ -1108,7 +1170,13 @@ export function RiskOperationsPage() {
                                                     {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
                                                         <>
                                                             <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
+                                                                {linkedItem?.name ?? '—'}
+                                                            </td>
+                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
                                                                 {String(el.attributes?.effect ?? el.doc ?? '—')}
+                                                            </td>
+                                                            <td style={{ padding: '7px 10px', fontSize: 12, fontWeight: 600, color: mits.length ? '#047857' : '#B42318' }}>
+                                                                {mits.length ? `${mits.length} control${mits.length === 1 ? '' : 's'}` : 'None'}
                                                             </td>
                                                             <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
                                                                 {rbm} → {ram}
@@ -1130,6 +1198,12 @@ export function RiskOperationsPage() {
                                                         <>
                                                             <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
                                                                 {hzList[0]?.name ?? '—'}
+                                                            </td>
+                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
+                                                                {hmList[0] ? String(hmList[0].attributes?.clinicalImpact ?? hmList[0].name) : '—'}
+                                                            </td>
+                                                            <td style={{ padding: '7px 10px', fontSize: 12, fontWeight: 600, color: mits.length ? '#047857' : '#B42318' }}>
+                                                                {mits.length ? `${mits.length} control${mits.length === 1 ? '' : 's'}` : 'None'}
                                                             </td>
                                                             <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
                                                                 {rbm} → {ram}
