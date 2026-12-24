@@ -1,6 +1,6 @@
 // What the triage pages show, worked out from the triage rows. Nothing here is saved.
 
-import { indexKinds, kindConformsTo, usagesOf, vulnerabilityFacts, vulnerabilityTriage, type MemoElement, type MemoModelDTO, type TriageRow, type TriageState } from '@engine/browser';
+import { usagesOf, vulnerabilityTriage, type MemoElement, type MemoModelDTO, type TriageRow, type TriageState } from '@engine/browser';
 
 export const STATES: { state: TriageState; label: string }[] = [
     { state: 'new', label: 'New' },
@@ -32,18 +32,15 @@ export function triageQueue(model: MemoModelDTO, systemId: string): TriageRow[] 
 
 export interface Weakness { cwe: string; vulnerabilities: TriageRow['vulnerability'][]; findings: MemoElement[] }
 
-/** Each weakness the given elements refer to, with the vulnerabilities and the findings that do. */
-export function weaknesses(items: readonly MemoElement[], model: MemoModelDTO): { listed: Weakness[]; without: TriageRow['vulnerability'][] } {
-    const registry = indexKinds(model.registries?.kinds ?? []);
+/** Each weakness that the vulnerabilities triaged in a system refer to, or a static analysis finding among `items` does. */
+export function weaknesses(model: MemoModelDTO, systemId: string, items: readonly MemoElement[]): { listed: Weakness[]; without: TriageRow['vulnerability'][] } {
     const byCwe = new Map<string, Weakness>(), without: TriageRow['vulnerability'][] = [];
     const of = (cwe: string) => byCwe.get(cwe) ?? byCwe.set(cwe, { cwe, vulnerabilities: [], findings: [] }).get(cwe)!;
-    for (const item of items) {
-        if (kindConformsTo(item.kind, 'Vulnerability', registry)) {
-            const facts = vulnerabilityFacts(item);
-            if (!facts.cwes.length) without.push(facts);
-            for (const cwe of facts.cwes) of(cwe).vulnerabilities.push(facts);
-        } else if (item.attributes?.weaknessReference) of(item.attributes.weaknessReference).findings.push(item);
+    for (const facts of new Map(triageQueue(model, systemId).map(row => [row.vulnerability.id, row.vulnerability])).values()) {
+        if (!facts.cwes.length) without.push(facts);
+        for (const cwe of facts.cwes) of(cwe).vulnerabilities.push(facts);
     }
+    for (const item of items) if (item.attributes?.weaknessReference) of(item.attributes.weaknessReference).findings.push(item);
     const count = (entry: Weakness) => entry.vulnerabilities.length + entry.findings.length;
     return { listed: [...byCwe.values()].sort((x, y) => count(y) - count(x) || x.cwe.localeCompare(y.cwe, undefined, { numeric: true })), without };
 }
@@ -65,12 +62,15 @@ export function softwareName(model: MemoModelDTO, id: string | undefined): strin
 
 /**
  * The element new triage records are written beside: the first of `beside` the project can write to, else a
- * cybersecurity element of the system, else the system's own definition.
+ * cybersecurity element of the system, else the system's own definition. The software itself comes last: a project
+ * may generate the files its SOUP is listed in, and would lose what was added to them.
  */
-export function triageHome(model: MemoModelDTO, items: readonly MemoElement[], systemId: string | undefined, ...beside: (string | undefined)[]): MemoElement | undefined {
-    const writable = (element: MemoElement | undefined): element is MemoElement =>
-        !!element?.package && element.file.endsWith('.sysml') && !!model.sourceHashes?.[element.file] && element.provenance?.declaration.writable !== false;
-    const registry = indexKinds(model.registries?.kinds ?? []);
-    const first = (kind: string) => items.filter(item => kindConformsTo(item.kind, kind, registry));
-    return [...beside.map(id => id && model.elements[id] || undefined), ...first('Vulnerability'), ...first('Threat'), ...first('CybersecurityAsset'), systemId ? model.elements[systemId] : undefined].find(writable);
+export function triageHome(model: MemoModelDTO, systemId: string, { beside = [], software = [] }: { beside?: (string | undefined)[]; software?: string[] }): MemoElement | undefined {
+    const membership = model.workspaceMembership?.membership ?? {};
+    const triaged = new Set(triageQueue(model, systemId).map(row => row.vulnerability.id));
+    const cybersecurity = ['Vulnerability', 'Threat', 'CybersecurityAsset'].flatMap(kind => usagesOf(model, kind))
+        .filter(item => !systemId || triaged.has(item.id) || membership[item.id]?.includes(systemId)).map(item => item.id);
+    const systems = systemId ? [systemId] : software.flatMap(id => membership[id] ?? []);
+    return [...beside, ...cybersecurity, ...systems, ...software].map(id => (id ? model.elements[id] : undefined)).find(element =>
+        !!element?.package && element.file.endsWith('.sysml') && !!model.sourceHashes?.[element.file] && element.provenance?.declaration.writable !== false);
 }

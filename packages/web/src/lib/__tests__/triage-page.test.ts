@@ -23,13 +23,18 @@ describe('what the triage pages show', () => {
         expect(names('Other')).toEqual([]);
     });
     it('lists each weakness with what refers to it', () => {
-        const { listed, without } = weaknesses(items, model);
+        const { listed, without } = weaknesses(model, '', items);
         expect(listed.map(entry => [entry.cwe, entry.vulnerabilities.map(item => item.id), entry.findings.map(item => item.id)])).toEqual([['CWE-20', ['low'], ['finding']], ['CWE-295', ['low'], []]]);
         expect(without.map(item => item.id)).toEqual(['high', 'decided']);
+        // A vulnerability is in a system through its software, whatever elements the page lists.
+        expect(weaknesses(model, 'Pump', []).listed.map(entry => entry.cwe)).toEqual(['CWE-20', 'CWE-295']);
     });
     it('names software with its version, and writes only where the project can', () => {
         expect(softwareChoices(model, 'Pump').map(item => softwareName(model, item.id))).toEqual(['tls 1.0.2']);
-        expect(triageHome(model, items, 'Pump', 'high')?.id).toBe('Pump');
-        expect(triageHome(model, items, undefined)).toBeUndefined();
+        expect(triageHome(model, 'Pump', { beside: ['high'], software: ['tls'] })?.id).toBe('Pump');
+        expect(triageHome(model, '', { software: ['tls'] })?.id).toBe('Pump');
+        expect(triageHome(model, '', {})).toBeUndefined();
+        const all = { ...model, sourceHashes: { 'a.sysml': 'x', 'b.sysml': 'x' } } as unknown as MemoModelDTO;
+        expect(triageHome(all, 'Pump', { software: ['tls'] })?.kind).toBe('Vulnerability');
     });
 });
