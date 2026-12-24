@@ -759,7 +759,7 @@ function DiagramPermalinkRoute() {
  * person clicks, and writes the address with `replace` so a choice is not a history step of its own.
  * A saved workspace preference is never cleared by a link that does not name one.
  */
-function ScopeUrlSync() {
+export function ScopeUrlSync() {
     const preferencesLoaded = useModelStore(s => s.preferencesLoaded);
     const domain = useModelStore(s => s.explorerDomain);
     const setDomain = useModelStore(s => s.setExplorerDomain);
@@ -772,6 +772,8 @@ function ScopeUrlSync() {
     const navigationType = useNavigationType();
     const first = useRef(true);
     const lastKey = useRef(location.key);
+    /** The link that was opened. The view sync can rewrite the address, without the slice, before the preferences arrive. */
+    const opened = useRef(location.search);
     /** What the address named on the previous run, to tell a link that names a slice from one that just drops it. */
     const lastUrl = useRef<{ domain: string | null; workspace: string | null }>({ domain: null, workspace: null });
 
@@ -780,11 +782,10 @@ function ScopeUrlSync() {
         // render after a push, and replacing that would undo the push.
         const here = routerAddress();
         if (!preferencesLoaded && !window.__MEMO_DATA__) return;
-        // On the first run the router's location is the link that was opened; the window's address may already
-        // have been rewritten by the view sync, which does not carry query parameters it does not own.
-        const params = new URLSearchParams(first.current ? location.search : here.search);
-        const urlDomain = params.get('domain');
-        const urlWorkspace = workspaceForRoute(here.pathname, params.get('workspace'));
+        const params = new URLSearchParams(here.search);
+        const asked = first.current ? new URLSearchParams(opened.current) : params;
+        const urlDomain = asked.get('domain');
+        const urlWorkspace = workspaceForRoute(here.pathname, asked.get('workspace'));
         // The navigation type keeps its last value (POP, after a page load) until the next navigation, so
         // Back and Forward lead only when the location itself has just changed.
         const moved = location.key !== lastKey.current;
