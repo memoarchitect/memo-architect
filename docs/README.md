@@ -10,7 +10,7 @@ integration with Memo Tools and the MEMO ontology.
 | [architecture/](architecture/README.md) | Platform and repository architecture |
 | [design/](design/README.md) | Runtime, protocol, ontology, and authoring design |
 | [decisions/](decisions/index.md) | Public architecture decision records |
-| [src/](src/index.md) | User and developer documentation used by MkDocs |
+| [src/](src/index.md) | User and developer documentation, built with Zensical |
 | [figures/](figures/build_figures.py) | The generator for the illustrations under `src/images/modeling/` |
 
 ## Source-of-truth rules
