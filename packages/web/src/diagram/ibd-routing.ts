@@ -91,7 +91,7 @@ export function attachedRoute(points: RoutePoint[], type: IbdRoutingType,
         x: p.x + (side === 'right' ? 12 : side === 'left' ? -12 : 0),
         y: p.y + (side === 'bottom' ? 12 : side === 'top' ? -12 : 0),
     });
-    const outward = (anchor:RoutePoint,neighbor:RoutePoint,side?:RouteSide) => !manual && (
+    const outward = (anchor:RoutePoint,neighbor:RoutePoint,side?:RouteSide) => !side || !manual && (
         side==='right' ? Math.abs(anchor.y-neighbor.y)<1e-6 && neighbor.x>anchor.x
         :side==='left' ? Math.abs(anchor.y-neighbor.y)<1e-6 && neighbor.x<anchor.x
         :side==='bottom' ? Math.abs(anchor.x-neighbor.x)<1e-6 && neighbor.y>anchor.y

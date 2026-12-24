@@ -83,7 +83,7 @@ import { routeOrthogonalEdges, routeDirectOrthogonalEdges, placeConnectorLabels,
 import type { OrthogonalRouteRequest, RouteObstacle } from './orthogonal-router';
 import { ConnectorHoverStyles, connectorEndpoints, setConnectorHover } from './connector-hover';
 import {
-    resolveGeneralMode, buildGeneralViewTree,
+    resolveGeneralMode, buildGeneralViewTree, isPackageDiagram, packageIds,
     GENERAL_VIEW_MODES, type GeneralViewMode,
 } from './templates/general-view';
 import {
@@ -1980,9 +1980,9 @@ function DiagramCanvasInner() {
         const wantsUsageLevel = isOutline || hint === 'tree' || hint === 'containment' || hint === 'table';
         const generalTree = model
             ? buildGeneralViewTree(model, viewpointFilter, selectedDiagram?.relationshipTypes,
-                viewElementOf(model, selectedDiagram), wantsUsageLevel)
+                viewElementOf(model, selectedDiagram), wantsUsageLevel, isPackageDiagram(selectedDiagram))
             : undefined;
-        setGeneralMode(isOutline ? decompositionLayout(hint) ?? 'tree' : resolveGeneralMode(
+        setGeneralMode(isPackageDiagram(selectedDiagram) ? 'containment' : isOutline ? decompositionLayout(hint) ?? 'tree' : resolveGeneralMode(
             selectedDiagram?.properties, (generalTree?.childrenMap.size ?? 0) > 0));
         setActionFlowMode(hint === 'table' ? 'table' : 'flow');
         setCollapsedFlowRows(new Set());
@@ -2007,7 +2007,7 @@ function DiagramCanvasInner() {
         const style = selectedDiagram?.properties?.styleHint;
         setExpandedNodes(style?.startsWith('expanded:')
             ? new Set(style.slice('expanded:'.length).split(',').map(id => id.trim()).filter(Boolean))
-            : isOutline && generalTree ? branchIdsToLevel(generalTree, 2) : new Set());
+            : isOutline && generalTree ? branchIdsToLevel(generalTree, 2) : new Set(generalTree && packageIds(generalTree)));
         // collapsedInterconnectionNodes / collapsedStateNodes are seeded by the
         // default-collapsed effect below, which owns them outright — clearing
         // them here too would race it and leave the diagram fully expanded.
@@ -2388,7 +2388,7 @@ function DiagramCanvasInner() {
         if (!model) return undefined;
         const hint = selectedDiagram?.properties?.layoutHint;
         return buildGeneralViewTree(model, viewpointFilter, selectedDiagram?.relationshipTypes, viewElementOf(model, selectedDiagram),
-            isOutline || hint === 'tree' || hint === 'containment' || hint === 'table' || generalMode === 'table');
+            isOutline || hint === 'tree' || hint === 'containment' || hint === 'table' || generalMode === 'table', isPackageDiagram(selectedDiagram));
     }, [model, viewpointFilter, selectedDiagram, isOutline, generalMode]);
 
     const toggleExpand = useCallback((nodeId: string) => {
@@ -3614,6 +3614,7 @@ function DiagramCanvasInner() {
                 general: {
                     mode: generalMode, viewpointFilter, expandedNodes, nodeDirections,
                     viewElement: viewElementOf(model, selectedDiagram),
+                    byPackage: isPackageDiagram(selectedDiagram),
                     callbacks: treeCallbacks,
                     positionCache: positionCacheRef.current,
                     hierarchyRelationshipTypes: selectedDiagram?.relationshipTypes,

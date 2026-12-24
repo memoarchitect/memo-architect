@@ -23,6 +23,7 @@
 // something on a boundary.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { withConstraintBindings } from './parametric';
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
 import type { DiagramLayout, MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 
@@ -1268,7 +1269,8 @@ export async function computeInterconnectionLayout(
     options?: InterconnectionOptions,
 ): Promise<LayoutResult> {
     const all = Object.values(model.elements);
-    const visible = options?.viewpointFilter ? all.filter(options.viewpointFilter) : all;
+    let visible = options?.viewpointFilter ? all.filter(options.viewpointFilter) : all;
+    if (options?.diagramType === 'par') ({ model, shown: visible } = withConstraintBindings(model, visible));
 
     const portEls = new Map<string, MemoElement>();
     const partEls: MemoElement[] = [];

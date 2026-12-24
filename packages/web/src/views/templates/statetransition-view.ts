@@ -79,9 +79,10 @@ export function transitionLabel(el: MemoElement): string {
     const trigger = el.attributes['trigger'] ?? '';
     const guard = el.attributes['guardSummary'] ?? el.attributes['guard'] ?? '';
     const hasGuard = guard && !/^none\b/i.test(guard);
-    const base = trigger || el.name;
+    // A transition written without a name has no short name, and what the model calls it instead is not drawn.
+    const base = trigger || (el.shortName === undefined && /::transition-[0-9a-f]{12}$/.test(el.id) ? '' : el.name);
     const effect = el.attributes['effectSummary'];
-    return clip(hasGuard ? `${base} [${guard}]` : base) + (effect ? ` / ${clip(effect)}` : '');
+    return clip(hasGuard ? `${base} [${guard}]`.trim() : base) + (effect ? ` / ${clip(effect)}` : '');
 }
 
 /**

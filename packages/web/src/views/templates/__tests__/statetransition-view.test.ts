@@ -5,7 +5,7 @@ import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browse
 import {
     classifyStateTransitionElements, resolveTransitions, transitionLabel,
     isTransitionElement, isStateElement,
-    projectStateHierarchy, liftTransitions, stateAncestry,
+    projectStateHierarchy, liftTransitions, stateAncestry, computeStateTransitionLayout,
 } from '../statetransition-view';
 import { buildCompositionTree } from '../composition-tree';
 
@@ -95,6 +95,12 @@ describe('transitionLabel', () => {
         expect(transitionLabel(el('t', {
             attributes: { trigger: 'evStop', guardSummary: 'none — always allowed' },
         }))).toBe('evStop');
+    });
+
+    it('shows the effect, also after a guard that is clipped', () => {
+        expect(transitionLabel(el('t', {
+            attributes: { trigger: 'press', guardSummary: 'x'.repeat(80), effectSummary: 'Start the motor' },
+        }))).toMatch(/^press \[x+… \/ Start the motor$/);
     });
 
     it('clips over-long labels', () => {
@@ -201,6 +207,23 @@ describe('liftTransitions', () => {
         const lifted = liftTransitions(
             [transition('in', 'idle', 'run'), transition('out', 'off', 'idle')], projection);
         expect(lifted.map(t => t.element.id)).toEqual(['in']);
+    });
+});
+
+describe('a transition back to the same state', () => {
+    it('loops beside its state, with its name clear of the state', async () => {
+        const { nodes, edges } = await computeStateTransitionLayout(model([
+            el('closed'), el('open'),
+            el('go', { kind: 'Transition', attributes: { sourceState: 'closed', targetState: 'open' } }),
+            el('hold', { kind: 'Transition', attributes: { sourceState: 'open', targetState: 'open', trigger: 'personInDoorway' } }),
+        ]), {} as never);
+        const open = nodes.find(node => node.id === 'open')!;
+        const right = open.position.x + Number(open.style!.width);
+        const { points, labelPoint } = edges.find(edge => edge.id === 'hold')!.data as { points: { x: number; y: number }[]; labelPoint: { x: number } };
+        expect(points[0].x).toBe(right);
+        expect(points.at(-1)!.x).toBe(right);
+        expect(points.every(point => point.x >= right)).toBe(true);
+        expect(labelPoint.x).toBeGreaterThan(Math.max(...points.map(point => point.x)));
     });
 });
 
