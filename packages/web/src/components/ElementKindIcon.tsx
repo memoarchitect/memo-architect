@@ -2,7 +2,7 @@
 // row icon, shared so every explorer row and tag draws a kind the same way.
 
 import { COLOR } from '../styles/tokens';
-import { inkColor } from '../lib/element-colors';
+import { inkColor } from '../lib/ink-color';
 
 export function ElementKindIcon({ color = COLOR.muted }: { color?: string }) {
     return (

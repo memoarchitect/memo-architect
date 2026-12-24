@@ -26,7 +26,7 @@ import { confirmElementDelete } from './confirm-destructive';
 import { ChevronIcon } from './ui/ChevronIcon';
 import { ElementKindIcon } from './ElementKindIcon';
 import { ExplorerCountBadge } from './ExplorerCountBadge';
-import { inkColor } from '../lib/element-colors';
+import { inkColor } from '../lib/ink-color';
 import { explorerTextClass, useExplorerTextMode } from './ExplorerTextMode';
 import { COLOR, FONT } from '../styles/tokens';
 import './explorer-row.css';

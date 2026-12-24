@@ -1,5 +1,5 @@
 import { FONT } from '../styles/tokens';
-import { inkColor } from '../lib/element-colors';
+import { inkColor } from '../lib/ink-color';
 
 /** Shared count indicator for all explorer hierarchy rows. */
 export function ExplorerCountBadge({ count, color, title }: { count: number; color: string; title?: string }) {

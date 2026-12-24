@@ -1,0 +1,65 @@
+/* The pure diagram pieces (diagram/core). `--node` is the colour a node is given, `--node-ink` its colour for words. */
+.dc-canvas { position: relative; width: 100%; height: 100%; min-height: 240px; background: var(--color-surface); }
+.dc-note { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--color-text-secondary); font-size: 14px; pointer-events: none; }
+.dc-toast { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 8px; background: var(--color-surface); border: 1px solid var(--color-danger); color: var(--color-danger); font-size: 13px; }
+.dc-grip.react-flow__handle { opacity: 0; pointer-events: none; }
+
+.dc-block, .dc-flow { position: relative; box-sizing: border-box; color: var(--color-text); font-size: 13px; line-height: 1.4; }
+.dc-block { background: var(--color-surface); border: 1.5px solid var(--node); border-radius: 4px; }
+.dc-block[data-shape='rounded'] { border-radius: 14px; }
+.dc-block[data-holds='true'] { background: color-mix(in srgb, var(--node) 5%, var(--color-surface)); }
+.dc-block-face { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.dc-block-head { box-sizing: border-box; padding: 10px; text-align: center; background: color-mix(in srgb, var(--node) 12%, var(--color-surface)); }
+.dc-block-head strong, .dc-flow strong { display: block; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.dc-block[data-selected='true'], .dc-flow[data-selected='true'] { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 6px; }
+.dc-block [role='button'], .dc-flow [role='button'] { cursor: pointer; }
+.dc-block [role='button']:hover, .dc-flow [role='button']:hover { filter: brightness(0.98); }
+.dc-block :focus-visible, .dc-flow :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.dc-caption { display: block; font-size: 11.5px; color: var(--node-ink); }
+.dc-glyph { margin-right: 6px; color: var(--node-ink); }
+.dc-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 4px; }
+.dc-badges > span { padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--node) 15%, var(--color-surface)); color: var(--node-ink); font-size: 11.5px; font-weight: 600; }
+.dc-section { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--color-border); text-align: left; font-size: 12px; }
+.dc-section > span { display: block; color: var(--color-text-secondary); font-style: italic; }
+.dc-section > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-open { position: absolute; top: 6px; right: 6px; display: inline-flex; padding: 3px; border: none; border-radius: 6px; background: var(--color-surface); color: var(--node-ink); cursor: pointer; }
+.dc-open:hover { background: color-mix(in srgb, var(--node) 20%, var(--color-surface)); }
+
+.dc-port { position: absolute; display: block; line-height: 0; }
+.dc-port button { padding: 0; border: none; background: none; cursor: pointer; line-height: 0; }
+.dc-port-box { fill: var(--color-surface); stroke: var(--node); stroke-width: 1.5; }
+.dc-port-way { fill: none; stroke: var(--node-ink); stroke-width: 1.5; }
+.dc-port-name { position: absolute; font-size: 11.5px; line-height: 14px; color: var(--color-text-secondary); white-space: nowrap; pointer-events: none; }
+.dc-port[data-side='left'] .dc-port-name { left: calc(100% + 4px); top: 0; }
+.dc-port[data-side='right'] .dc-port-name { right: calc(100% + 4px); top: 0; }
+/* The lines to what a block holds leave its ports inwards: the names stand clear above them. */
+.dc-block[data-holds='true'] > .dc-port:is([data-side='left'], [data-side='right']) .dc-port-name { top: -13px; }
+.dc-port[data-side='top'] .dc-port-name { top: calc(100% + 2px); left: 50%; transform: translateX(-50%); }
+.dc-port[data-side='bottom'] .dc-port-name { bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); }
+
+.dc-flow-face { position: absolute; inset: 0; display: grid; place-items: center; }
+.dc-flow[data-shape='step'] .dc-flow-face { border: 1.5px solid var(--node); border-radius: 14px; background: color-mix(in srgb, var(--node) 8%, var(--color-surface)); }
+.dc-flow[data-shape='bar'] .dc-flow-face { border-radius: 3px; background: var(--node-ink); }
+.dc-flow[data-shape='start'] .dc-flow-face { border-radius: 50%; background: var(--node-ink); }
+.dc-flow[data-shape='end'] .dc-flow-face { border-radius: 50%; border: 2px solid var(--node-ink); background: radial-gradient(circle, var(--node-ink) 0 48%, transparent 52%); }
+.dc-flow-outline { position: absolute; inset: 0; fill: color-mix(in srgb, var(--node) 8%, var(--color-surface)); stroke: var(--node); stroke-width: 1.5; }
+.dc-flow-text { position: relative; padding: 6px 12px; text-align: center; }
+.dc-flow[data-shape='signalIn'] .dc-flow-text { padding-left: 24px; }
+.dc-flow[data-shape='signalOut'] .dc-flow-text { padding-right: 24px; }
+.dc-flow-aside { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none; }
+.dc-flow-aside strong { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
+
+.dc-crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); font-size: 13px; }
+.dc-crumbs > span { color: var(--color-text-muted); }
+.dc-crumbs button { padding: 1px 4px; border: none; border-radius: 4px; background: none; color: var(--color-text-secondary); font: inherit; cursor: pointer; }
+.dc-crumbs button:hover { background: var(--color-surface-alt); color: var(--color-text); }
+.dc-crumbs strong { padding: 1px 4px; font-weight: 600; color: var(--color-text); }
+
+.dc-legend { max-width: 260px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); font-size: 12.5px; }
+.dc-legend-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 2px 0; border: none; background: none; font: inherit; font-weight: 600; color: var(--color-text); cursor: pointer; }
+.dc-legend ul { margin: 4px 0 0; padding: 0; list-style: none; max-height: 200px; overflow: auto; }
+.dc-legend li, .dc-legend li button { display: flex; align-items: center; gap: 7px; }
+.dc-legend li { padding: 2px 0; color: var(--color-text-secondary); }
+.dc-legend li svg { flex-shrink: 0; }
+.dc-legend li button { width: 100%; padding: 1px 4px; border: none; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dc-legend li button:hover, .dc-legend li button[aria-pressed='true'] { background: var(--color-surface-alt); color: var(--color-text); }
