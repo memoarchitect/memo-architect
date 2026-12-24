@@ -89,13 +89,15 @@ export function portReader(model: MemoModelDTO): (elementId: string, end: string
         }
         return definitionIndex;
     };
+    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
     return (elementId, end) => {
         let current = elementId;
         for (const segment of (end ?? '').split('.').filter(Boolean)) {
             const owned = `${current}::${segment}`;
             if (model.elements[owned]) { current = owned; continue; }
             const element = model.elements[current];
-            const definition = element && !element.isDefinition ? definitions().get(element.kind) : undefined;
+            // The definition the model states for the usage, else the one definition of its kind's name.
+            const definition = element && !element.isDefinition ? model.elements[definitionOf[current] ?? ''] ?? definitions().get(element.kind) : undefined;
             const inherited = definition ? `${definition.id}::${segment}` : undefined;
             if (!inherited || !model.elements[inherited]) return undefined;
             current = inherited;
