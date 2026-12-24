@@ -21,6 +21,7 @@ The changes in this section are in the repository and are not yet published to n
 - **Cybersecurity** shows one system or the whole model: threats by STRIDE category, the attack surface worked out from the architecture, stored information and trust boundaries, and the triage of vulnerabilities. It reads vulnerabilities from CycloneDX and writes the decisions as OpenVEX. It also exports draft CSV tables based on SPECTRA, and lists what the model does not state.
 - **Risk** brings the ISO 14971 libraries, the risk estimates, the hardware and software failure modes, the use-related risks and the clinical harms together, as sheets or in the explorer.
 - **Nested System Explorer** opens a system as an internal block diagram and goes down through its logical, hardware and software parts.
+- A nested system view, written in the model as `MemoNestedSystemView`, opens the same drawing from the view list and in books.
 - **BOM** lists the hardware parts of a system, and **SBOM** imports a CycloneDX file.
 - **Capabilities** and **Features** list what systems provide, and which systems realize it.
 - Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes.

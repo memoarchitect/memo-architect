@@ -16,7 +16,10 @@ export default defineConfig({
     // ontology is a link to a checkout beside this repository, its real path is outside the
     // workspace root, and Vite serves only allowed paths.
     resolve: {
-        alias: { '@engine': fileURLToPath(new URL('../../src/engine', import.meta.url)) },
+        alias: {
+            '@': fileURLToPath(new URL('./src', import.meta.url)),
+            '@engine': fileURLToPath(new URL('../../src/engine', import.meta.url)),
+        },
     },
     server: {
         fs: {

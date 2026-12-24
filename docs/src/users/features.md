@@ -87,6 +87,9 @@ order. The flow list starts collapsed. Expand it to select a different diagram.
 parts, one level at a time. Show all layers, or only the logical, hardware or software parts.
 The inspector beside the diagram describes the part you select.
 
+To keep such a drawing in a viewpoint or a book, write it in the model as a
+[nested system view](../modeling/views/interconnection.md#nested-system-view).
+
 ### Dashboards
 
 Open **Dashboards** (at `/dashboards`) to work with live diagrams and commentary. See [Custom Dashboards](dashboards.md).

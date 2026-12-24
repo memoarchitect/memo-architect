@@ -122,6 +122,25 @@ The `infusion-system-ibd` example is a dense IBD to practice on: run
 `memo-architect --example infusion-system-ibd`. More editing details are in
 [Viewpoints and Diagrams](../../users/viewpoints-diagrams.md#editing-an-internal-block-diagram).
 
+## Nested system view
+
+A nested system view opens one system or part level by level, down through the hardware and
+software that realize it. Write it in the model:
+
+```sysml
+view kilnNested : MemoNestedSystemView {
+    ref :>> subjectElement = kiln;
+    ref :>> viewpointDefinition = logicalArchitectureViewpoint;
+}
+```
+
+Add `attribute :>> nestedStructure = NestedStructureKind::hardware;` to show one structure:
+`logical`, `hardware` or `software`.
+
+It opens from the view list, and in a book or a dashboard like any other view. Open a part to
+go down, and select **Up one level** to go back. The drawing is worked out from the model, so it
+has no layout to arrange or save.
+
 ## Related
 
 - [Hardware and physical layer](../layers/hardware-physical.md) — the kinds a
