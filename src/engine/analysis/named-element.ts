@@ -57,13 +57,15 @@ export function resolveName(model: MemoModelDTO, name: string | undefined, from:
 /**
  * The elements a reference attribute names, one entry per name written: a name, or a chain of features from it
  * (`controller.servicePort`). `element` is undefined for a name the model does not hold, or that fits two alike.
+ * An element does not refer to itself, and a chain starts at an element that has the features it goes through.
  */
 export function resolveReferences(model: MemoModelDTO, value: string | undefined, from: string): { name: string; element?: MemoElement }[] {
     const read = portReader(model);
     return (value ?? '').split(',').map(name => name.trim()).filter(Boolean).map(name => {
         const [first, ...rest] = name.split('.');
-        const start = resolveName(model, first, from, () => true);
-        const id = start && (rest.length ? read(start.id, rest.join('.')) : start.id);
+        const end = (el: MemoElement) => rest.length ? read(el.id, rest.join('.')) : el.id;
+        const start = resolveName(model, first, from, el => el.id !== from && end(el) !== undefined);
+        const id = start && end(start);
         return { name, element: id ? model.elements[id] : undefined };
     });
 }

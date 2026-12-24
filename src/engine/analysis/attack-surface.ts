@@ -213,6 +213,8 @@ export function attackSurface(model: MemoModelDTO, subjectId: string): AttackSur
         for (const holder of new Set([part.id, definitionOf[part.id] ?? part.id])) {
             for (const port of portsOf.get(holder) ?? []) {
                 if (linked.has(port) || open.has(port)) continue;
+                // A port the part states again is that one, not a second.
+                if (holder !== part.id && elements[`${part.id}::${port.split('::').pop()}`]) continue;
                 open.add(port);
                 entryPoints.push(entryAtPort('open', port, part.id, [], [port]));
             }

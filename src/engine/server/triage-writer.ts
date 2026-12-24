@@ -129,7 +129,7 @@ export async function writeTriage(
                 const kinds = model.enumerations?.find(entry => entry.name === 'InterfaceKind')?.literals;
                 if (context.interfaceKind && (!/^\w+$/.test(context.interfaceKind) || kinds && !kinds.includes(context.interfaceKind))) return fail('Choose one of the listed kinds.');
                 for (const { id, name, partId } of context.entryPoints) {
-                    const declared = declare(name);
+                    const declared = name.trim() && declare(`${name} entry point`);
                     if (!declared) return fail('Give the entry point a name.');
                     first ??= declared;
                     members.push(block(`part ${declared} : ${PACKAGE}::AttackSurface`, identity(name.trim()), doc(context.note),

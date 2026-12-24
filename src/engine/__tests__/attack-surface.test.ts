@@ -88,6 +88,22 @@ describe('attackSurface', () => {
         const open = attackSurface(model([sealed]), 'Monitor').entryPoints.filter(e => e.group === 'open');
         expect(open.map(e => [e.id, e.dismissedBy, e.confirmedBy])).toEqual(expect.arrayContaining([['box::service', ['sealed'], []], ['box::board::debug', ['sealed'], []]]));
     });
+    it('reads a decision named like what it is about, and a part name two packages use', () => {
+        const named = element('sec::nurse', 'part', 'AttackSurface', { attributes: { exposedElement: 'nurse' } });
+        const cable = element('sec::cable', 'part', 'AttackSurface', { attributes: { exposedElement: 'box.service' } });
+        const other = element('other::box', 'part', 'Assembly');
+        const { entryPoints, unresolved } = attackSurface(model([named, cable, other]), 'Monitor');
+        expect(entryPoints.find(e => e.id === 'nurse')?.confirmedBy).toEqual(['sec::nurse']);
+        expect(entryPoints.find(e => e.id === 'box::service')?.confirmedBy).toEqual(['sec::cable']);
+        expect(unresolved).toEqual([]);
+    });
+    it('lists a port its part states again once, and not as open when it is joined', () => {
+        const again = [element('Lead', 'part', 'Assembly', { isDefinition: true }), element('Lead::end', 'port', 'UsbPort'), element('lead', 'part', 'Lead'), element('lead::end', 'port', 'UsbPort')];
+        const joined = model(again, [rel('plug', 'interface', 'lead::end', 'box::service')]);
+        joined.workspaceMembership!.membership.lead = ['Monitor'];
+        joined.workspaceMembership!.definitionOf.lead = 'Lead';
+        expect(attackSurface(joined, 'Monitor').entryPoints.filter(e => /ead::end$/.test(e.id))).toEqual([]);
+    });
     it('follows a scope: its units, and what it puts outside', () => {
         const scope = element('scope', 'part', 'SecurityAssessmentScope', { attributes: { assessedSystem: 'monitor', assessedUnit: 'box, node', outsideElement: 'store' } });
         const result = attackSurface(model([scope]), 'scope');
