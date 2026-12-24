@@ -52,6 +52,7 @@ describe.runIf(compilerConfigured)('memo-architect export spectra, import spectr
         expect(sysml).toContain('attribute :>> confidentialityNeed = SecurityNeedKind::high;');
         expect(sysml).not.toMatch(/part logger/);
         // Nothing is dropped in silence.
+        expect(report).toContain('What the file says about these is neither compared nor imported');
         expect(report).toContain('Units: logger (station::station::logger)');
         expect(report).toContain('Channels: 1 link reaches a unit the model already has');
         expect(report).toContain('Exchanges: 1 exchange has no link of the file to run over');

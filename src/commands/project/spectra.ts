@@ -84,7 +84,7 @@ function filesAt(path: string): Record<string, Uint8Array> {
 }
 
 const report = ({ left, existing }: SpectraModelText, unknown: readonly string[]) => {
-    listing('Already in the model, and referred to instead of declared again:', existing.map(({ table, name, id }) => ({ table, text: name === id ? name : `${name} (${id})` })));
+    listing('Already in the model, so referred to and not declared again. What the file says about these is neither compared nor imported:', existing.map(({ table, name, id }) => ({ table, text: name === id ? name : `${name} (${id})` })));
     listing('Not imported:', left);
     if (unknown.length) console.log(`\nNot part of the format as MEMO knows it:\n${unknown.map(text => `  ${text}`).join('\n')}`);
 };

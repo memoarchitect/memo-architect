@@ -451,6 +451,7 @@ export function spectraSysml(
         const exposure = cell('EntryPoints', row, 'Exposure'), over = cells('EntryPoints', row, 'Channels').flatMap(name => channels.get(name)?.ports ?? []), on = paths('EntryPoints', cells('EntryPoints', row, 'Units'), unitPaths);
         // The ports of its links say most. A unit without one of them is named itself.
         const about = [...over, ...on.filter(path => !over.some(port => port.startsWith(`${path}.`)))];
+        if (!about.length) leave('EntryPoints', 'nowhere', count => `${count} entry ${count === 1 ? 'point names' : 'points name'} no unit or link, so nothing ties ${count === 1 ? 'it' : 'them'} to the system yet`);
         add('EntryPoints', cell('EntryPoints', row, 'Name'), importedKind('EntryPoints'), [
             doc(cell('EntryPoints', row, 'Purpose')), reference('exposedElement', about), reference('reachableBy', paths('EntryPoints', cells('EntryPoints', row, 'Reached by'), new Map([...unitPaths, ...parties]))),
             exposure && `attribute :>> exposureLevel = ${text(exposure)};`, attribute('wireless', yesNo(cell('EntryPoints', row, 'Wireless'))), attribute('encrypted', yesNo(cell('EntryPoints', row, 'Encrypted'))),

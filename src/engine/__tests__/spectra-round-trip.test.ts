@@ -106,11 +106,15 @@ describe.runIf(compilerConfigured)('SPECTRA files, there and back', () => {
         const promised = spectraMapping(first.kinds).filter(field => !field.blankReason).map(field => `${field.table}.${field.column}`);
         expect(promised.filter(field => !filled.has(field))).toEqual([]);
         expect(spectraProblems(first.made.tables)).toEqual([]);
+        // One of them says nothing but the element it is on.
+        expect(first.made.tables.find(({ name }) => name === 'EntryPoints')!.rows.map(row => row.Name).sort()).toEqual(['socket', 'way']);
     });
 
     it('the SysML it writes compiles, and gives the same tables again', async () => {
         const written = spectraSysml(first.made, first.kinds);
         const again = await compiled(written.sysml);
+        const nowhere = first.made.tables.map(table => table.name === 'EntryPoints' ? { ...table, rows: [{ Name: 'somewhere' }] } : table);
+        expect(spectraSysml({ system: 'plant', tables: nowhere }, first.kinds).left).toContainEqual({ table: 'EntryPoints', text: expect.stringContaining('1 entry point names no unit or link') });
         // The team's decision on a vulnerability is not carried over, and that is said.
         expect(written.left).toEqual([FUNCTIONS, { table: 'Vulnerabilities', text: expect.stringContaining('decisions') }]);
         const decided = (table: string, column: string) => table === 'Vulnerabilities' && column === 'Decisions';
