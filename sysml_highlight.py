@@ -40,4 +40,4 @@ def sysml_fence_format(source, language, class_name, options, md, **kwargs):
         parts.append(f'<span class="{_class_for(token)}">{escape(token)}</span>')
         last = match.end()
     parts.append(escape(source[last:]))
-    return '<div class="highlight sysml-highlight"><pre><code class="language-sysml">{}</code></pre></div>'.format(''.join(parts))
+    return '<div class="highlight sysml-highlight"><pre><code class="language-{}">{}</code></pre></div>'.format(escape(language), ''.join(parts))

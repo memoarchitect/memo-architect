@@ -92,3 +92,6 @@ _site/
 
 # Archived worktrees and other local bulk output
 artifacts/
+
+# Zensical build cache
+.cache/
