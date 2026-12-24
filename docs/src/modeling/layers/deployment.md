@@ -7,7 +7,7 @@ When deciding between Implementation and Realization, ask three questions:
 
 1. **Is it something you write, wire, or put on a bill of materials?** → **Implementation** (hardware parts, ports, interfaces, software modules, processes, threads, subprograms, firmware).
 2. **Is it what software executes in or on?** → **Realization** (`ProcessingNode`, `MemoryDevice`, `RuntimeEnvironment`).
-3. **Is it a packaged build artifact or a binding onto the platform?** → **Realization** (`SoftwareDeploymentUnit`, `BuildsInto`, `DeploysTo`, `DeployedOn`, `MemoryBinding`, `ConnectionBinding`).
+3. **Is it a packaged build artifact or a binding onto the platform?** → **Realization** (`SoftwareDeploymentUnit`, `PackagedIn`, `DeployedOn`, `RunsOn`, `MemoryBinding`, `ConnectionBinding`).
 
 This layer joins software to hardware and design to implementation. It is
 small, but it is where many review questions are answered: which firmware
@@ -21,7 +21,7 @@ whether the logical architecture is fully realized.
    `RuntimeEnvironment` (`:> AADL::VirtualProcessor`), with concrete subtypes:
    `OperatingSystem` (and optional `OperatingSystemKernel`), `RTOSPartition`,
    `Hypervisor`, `ContainerRuntime`, and `Container`.
-2. **Runtime deployment (`DeployedOn`)** — binds an executing software element
+2. **Runtime deployment (`RunsOn`)** — binds an executing software element
    (`SoftwareProcess`, `SoftwareThread`, `FirmwareComponent`, `CloudService`) to
    a `RuntimeEnvironment` or directly to a `ProcessingNode`, and recursively binds
    nested environments — for example `SoftwareThread` inside `SoftwareProcess` →
@@ -29,8 +29,8 @@ whether the logical architecture is fully realized.
    `OperatingSystemKernel`) → `ProcessingNode`, alongside host daemons deployed
    directly on the host OS.
 3. **Packaging and build deployment** — `SoftwareDeploymentUnit` (and
-   `ContainerImage` for OCI images) is a built artifact. Software modules
-   `BuildsInto` it, and it `DeploysTo` a `ProcessingNode` with `deploymentKind`
+   `ContainerImage` for OCI images) is a built artifact. `PackagedIn` links a
+   software module to it, and `DeployedOn` links it to a `ProcessingNode` with `deploymentKind`
    (native, embedded, containerized, partitioned, cloud-hosted).
 4. **Realization** — `RealizedBy` says that a logical element is realized by
    software, hardware or both, so a reviewer can check nothing logical is left
@@ -53,9 +53,9 @@ and `ConnectionBinding` record which resources it uses.
 | `ContainerRuntime`, `Container` | part def | Container engine/orchestrator and running OCI container instance. |
 | `SoftwareDeploymentUnit`, `ContainerImage` | part def | A built, deployable binary, firmware, bitstream, or OCI container image. |
 | `FlowSpecification`, `EndToEndFlow` | part def | A specified end-to-end path and its budget. |
-| `DeployedOn` | allocation def | This runtime component or environment executes on that environment or processor (`:> Actual_Processor_Binding`). |
-| `BuildsInto` | allocation def | This module is built into this deployment unit. |
-| `DeploysTo` | allocation def | This deployment unit is installed on this node. |
+| `RunsOn` | allocation def | This runtime component or environment executes on that environment or processor (`:> Actual_Processor_Binding`). |
+| `PackagedIn` | allocation def | This module is built into this deployment unit. |
+| `DeployedOn` | allocation def | This deployment unit is installed on this node. |
 | `RealizedBy` | allocation def | This design element is realized by that implementation. |
 | `MemoryBinding`, `ConnectionBinding`, `FlowTraversesBinding` | allocation def | Resource bindings for timing and data-path analysis. |
 
@@ -66,21 +66,21 @@ allocation deviceRealizesPump : RealizedBy allocate gpcaPump to gpcaDevice;
 allocation softwareRealizesPump : RealizedBy allocate gpcaPump to gpcaSoftware;
 
 part pumpFirmware : SoftwareDeploymentUnit;
-allocation : BuildsInto allocate gpcaSoftware.infusionMgr to pumpFirmware;
-allocation : DeploysTo allocate pumpFirmware to mainController;
-allocation : DeployedOn allocate rtosPartition to mainController;
-allocation : DeployedOn allocate infusionControlThread to rtosPartition;
+allocation : PackagedIn allocate gpcaSoftware.infusionMgr to pumpFirmware;
+allocation : DeployedOn allocate pumpFirmware to mainController;
+allocation : RunsOn allocate rtosPartition to mainController;
+allocation : RunsOn allocate infusionControlThread to rtosPartition;
 ```
 
 Opt-in middleware packages reuse these relations unchanged. `RosContainerImage`
 and `RosContainerRuntime` specialize `ContainerImage` and `ContainerRuntime`, so
-`BuildsInto`, `DeploysTo` and `DeployedOn` work identically across bare-metal
+`PackagedIn`, `DeployedOn` and `RunsOn` work identically across bare-metal
 firmware, OS processes, and containers. See the [ROS 2 package](../middleware/ros.md).
 
 ## In Architect
 
-- **Sidebar › Realization** renders the placement tree recursively across
-  `HostedBy`, `DeploysTo`, `BuildsInto`, and `DeployedOn`.
+- **Realization** in **Guided Pathways** shows where the software runs: `DeployedOn`,
+  `PackagedIn` and `RunsOn` links, with each processing node inside the part that contains it.
 - An **allocation** grid (`alloc`) shows modules against deployment units, or
   deployment units and runtime components against nodes. See [Grid views](../views/grid.md).
 - A **network topology** view of the physical viewpoint shows the nodes the
@@ -89,7 +89,7 @@ firmware, OS processes, and containers. See the [ROS 2 package](../middleware/ro
 ## Review checklist
 
 - Is every software module built into exactly the deployment units you expect?
-- Is every safety-critical `SoftwareThread` bound via `DeployedOn` to a
+- Is every safety-critical `SoftwareThread` bound via `RunsOn` to a
   `ProcessingNode` (directly or through `RuntimeEnvironment`s)?
-- Does every deployment unit deploy to a node, and is every logical component
+- Is every deployment unit deployed on a node, and is every logical component
   realized by something?

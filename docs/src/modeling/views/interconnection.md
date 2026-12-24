@@ -129,5 +129,5 @@ The `infusion-system-ibd` example is a dense IBD to practice on: run
 - [Logical layer](../layers/logical.md) — the kinds a logical IBD shows.
 - [ROS 2 package](../middleware/ros.md) — nodes, publisher and subscriber
   ports, and topics in an IBD.
-- **Sidebar › Views › Interfaces** — every interface between two chosen parts, as a
+- **Apps & Tools › Interfaces** — every interface between two chosen parts, as a
   list you can save as a page.

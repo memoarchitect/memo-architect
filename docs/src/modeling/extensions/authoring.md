@@ -66,6 +66,6 @@ the project's method-binding package, as for any [shipped extension](index.md).
 - `memo validate .` in a project that imports the extension reports unresolved
   names and rule violations.
 - Kinds you add appear in the Model Explorer, the type picker and
-  **Ontology Explorer** (an experimental page) once Architect restarts.
+  **Apps & Tools › Ontology** once Architect restarts.
 - `memo-architect new kind <Name>` writes a single new kind definition into a
   project's local ontology folder, when a whole extension is more than you need.

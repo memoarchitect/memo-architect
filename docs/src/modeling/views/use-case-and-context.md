@@ -42,4 +42,4 @@ A title containing “context” cannot turn a free-form graph into a context vi
 
 - [Context layer](../layers/context.md) — users, use contexts and intended use.
 - [Operational layer](../layers/operational.md) — use cases, workflows and scenarios.
-- **Sidebar › Views › Use Cases** — every use case with its workflows and scenarios.
+- **Apps & Tools › Clinical Procedures** and **Operational** — the use cases of each level, with their workflows and scenarios.

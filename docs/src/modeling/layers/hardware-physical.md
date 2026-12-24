@@ -24,7 +24,7 @@ together with the compute and storage resources that execute software
    CPU, GPU, microcontroller, SoC, FPGA, DSP, gateway, edge device, cloud server) with
    architecture and safety partitioning; `MemoryDevice` (`:> AADL::Memory`) for
    storage. Operating systems, kernels, hypervisors, RTOS partitions, and
-   containers are separate `RuntimeEnvironment` parts bound via `DeployedOn`.
+   containers are separate `RuntimeEnvironment` parts bound via `RunsOn`.
 4. **Physical ports** — `PhysicalPort`s (`:> AADL::Feature`) on component
    boundaries, with a direction and a `connectorType`.
 5. **Physical interfaces** — a `PhysicalInterface` connects two physical ports and
@@ -43,6 +43,7 @@ together with the compute and storage resources that execute software
 | `MechanicalPart`, `Enclosure` | Mechanical parts. |
 | `FluidicComponent`, `PneumaticComponent`, `OpticalComponent`, `AcousticComponent`, `ThermalComponent` | Other disciplines. |
 | `ProcessingNode`, `MemoryDevice` | Compute and storage. |
+| `AnalogPort`, `DigitalPort`, `DiscretePort`, `PulsePort`, `PowerPort` | A port of one technology. Serial, USB, Ethernet, video and wireless types specialize `DigitalPort`. |
 | `PhysicalPort`, `PhysicalInterface`, `PhysicalTransfer` | Connection points, connections and what flows. |
 
 ## Relationships
@@ -53,7 +54,7 @@ together with the compute and storage resources that execute software
 | `interface … connect … to …` (native) | These two physical ports are joined by this interface. |
 | `flow` (native) | This item flows over the connection. |
 | `RealizedBy` | This logical element is realized by this hardware. |
-| `DeploysTo` | This deployment unit runs on this processing node (see [Deployment](deployment.md)). |
+| `DeployedOn` | This deployment unit is installed on this processing node (see [Deployment](deployment.md)). |
 
 ## Example
 
@@ -82,12 +83,14 @@ interface pumpMotorDrive : PhysicalInterface
 
 ## In Architect
 
+- **Apps & Tools › Hardware** shows each assembly with its parts, and **BOM** lists the hardware
+  parts of a system.
 - A **physical IBD** is the main view of this layer. The
   [Interconnection views](../views/interconnection.md) page explains how to read
   one: parts, ports, connectors and the flows over them.
 - A **bill-of-materials** view (`VIEW-PHY-001`) and a **network topology** view
   (`VIEW-PHY-002`) come with the physical viewpoint.
-- **Sidebar › Views › Interfaces** lists every interface between two parts.
+- **Apps & Tools › Interfaces** lists every interface between two parts.
 
 ## Review checklist
 

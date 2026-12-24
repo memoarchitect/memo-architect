@@ -9,15 +9,14 @@ answers it.
 
 | Area | Where | Use it for |
 |---|---|---|
-| **Tool switcher** | Right end of the top bar | Open System Explorer, Model Explorer, Books or another tool |
-| **Navigation** | Left edge | Use **☰** to toggle the panel |
+| **Apps & Tools** | Top bar | Open any page. **All apps & guide** describes each one |
 | **Books** | Contents panel in a book | Search chapters and sections or switch to Tiles |
 | **Main view** | Centre | Read the selected diagram, table, matrix or document |
 | **Properties** | Right side, when something is selected | Attributes, relationships, the views an element appears in |
-| **Problems bar** | Bottom | Validation and consistency findings |
+| **Problems** | Button in the top bar; the list opens at the bottom | Validation and consistency findings |
 | **Top bar** | Top | Search, project status, branch and active tool |
 
-See the [Feature Tour](features.md) for every page in the navigation.
+See the [Feature Tour](features.md) for every page in the menu.
 
 ## Read a system book
 
@@ -41,7 +40,7 @@ patient-bolus concern.
 3. Open **Books → GPCA Safety and Verification** and choose a requirements
    view to see the design response.
 4. Switch to the risk viewpoint to find the related hazard and its controls.
-5. Open **Sidebar › Views › Traceability Matrix**, choose the quick trace
+5. Open **Apps & Tools › Traceability**, choose the quick trace
    *Requirement → Test case*, and filter to **Missing** to see what has no
    verification yet.
 
@@ -68,13 +67,13 @@ How the explorer's kind folders relate to modeling layers is explained in
 
 ## Find dependencies and gaps
 
-**Sidebar › Advanced › Design Structure Matrix** highlights dependency patterns. Use
+**Apps & Tools › Design Structure Matrix** highlights dependency patterns. Use
 it to prepare a technical discussion, then go to the connected elements to
 understand the engineering reason for each dependency.
 
 ![DSM Matrix](../images/screenshots/dsm-matrix.png)
 
-The **Problems** bar reports validation and consistency findings. Treat each
+The **Problems** list reports validation and consistency findings. Treat each
 finding as a review prompt: inspect the affected source and decide whether to
 add missing information, correct a relationship, or record an explicit scope
 boundary.
@@ -83,7 +82,7 @@ boundary.
 
 ## Explore the vocabulary
 
-**Sidebar › Settings › Ontology Explorer** (experimental) shows the element kinds and
+**Apps & Tools › Ontology** shows the element kinds and
 relationships the project's ontology provides. It is a reference, not a second
 place to author project meaning. For a guided description of the same
 vocabulary, read the [Modeling](../modeling/index.md) section.
@@ -92,13 +91,16 @@ vocabulary, read the [Modeling](../modeling/index.md) section.
 
 ## Settings
 
-**Sidebar › Settings** groups settings by what they act on:
+**Apps & Tools › Settings** groups settings by what they act on:
 
-- **Model** — show packages as folders; open **Rules** (which rules apply, by
-  layer) and **Methodology** (the layers and extensions the model uses).
-- **Features** — switch experimental features on for yourself.
+- **Model**, **Methodology** and **Rules** — show packages as folders, the layers and
+  extensions the model uses, and which rules apply, by layer.
+- **Compiler** — the compiler that reads the model.
+- **Explorer** and **Colors** — how elements are listed and colored.
+- **Features** — switch off a feature you do not use.
 - **Documents** and **AI assistant** — document export and LLM provider
   settings.
+- **Jupyter and AI tools** — the programs Architect starts or connects to.
 
 See [Command Line Usage](cli-usage.md) for compiler selection.
 

@@ -3,7 +3,7 @@
 The base MEMO ontology includes AADL execution kinds (`SoftwareProcess`,
 `SoftwareThread`, `ProcessingNode`, `OperatingSystem`, `OperatingSystemKernel`,
 `Container`, `ContainerRuntime`, `ContainerImage`, `CloudService`,
-`CloudDataStore`, `DeployedOn`), as well as opt-in middleware packages for
+`CloudDataStore`, `RunsOn`), as well as opt-in middleware packages for
 [Messaging](../middleware/messaging.md) and [ROS 2](../middleware/ros.md).
 
 When a project needs domain vocabulary outside the core ontology—surgical

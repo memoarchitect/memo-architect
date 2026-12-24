@@ -1,10 +1,10 @@
 # Analysis Tools
 
-Architect includes analysis tools for coverage, dependency management and risk analysis. Open the navigation (☰): the Traceability Matrix is under **Model**, and the Design Structure Matrix, Analysis Notebooks and Suspect Links are under **Advanced**. For what each grid shows, see [Grid views](../modeling/views/grid.md).
+Architect includes analysis tools for coverage, dependency management and risk analysis. Open them from **Apps & Tools**: Traceability, Suspect Links, Design Structure Matrix and Rules are under **Review**, and Jupyter Notebooks is under **Artifacts**. For what each grid shows, see [Grid views](../modeling/views/grid.md).
 
 ## Jupyter notebooks
 
-**Sidebar › Advanced › Analysis Notebooks** opens the project's live JupyterLab workspace. Architect
+**Apps & Tools › Jupyter Notebooks** opens the project's live JupyterLab workspace. Architect
 starts JupyterLab itself the first time you open the view (see
 [Jupyter starts for you](#jupyter-starts-for-you)). New projects created with `memo-architect init` contain an
 `analysis/Samples` folder with seven sample notebooks:
@@ -155,7 +155,7 @@ for *reading* the dependency structure, traceability is for *establishing* it.
 
 ### Usage
 
-1. Open **Sidebar › Views › Traceability Matrix**. The panel on the left lists the
+1. Open **Apps & Tools › Traceability**. The panel on the left lists the
    saved matrices under the system each one traces; those tied to no system are
    under **Whole model**. Select one to open it, or choose **New**; **New** on a
    system's heading starts a matrix for that system.
@@ -206,7 +206,7 @@ when Architect recorded where it is declared; otherwise name it in the source fi
 When a requirements tool, PLM or quality system stays the owner of some records,
 import them as a *source* (Import Model › Sources; in the command line,
 `memo-architect import source`). A link you author to an imported record can note
-the revision it was made against. After a re-import, **Sidebar › Advanced › Suspect Links**
+the revision it was made against. After a re-import, **Apps & Tools › Suspect Links**
 lists the links whose record has moved to another revision or left its source.
 
 - **Mark reviewed** rewrites the revision the link was made against to the record's
@@ -217,7 +217,7 @@ lists the links whose record has moved to another revision or left its source.
 
 The Sources panel previews a re-import before it writes anything: what is new,
 what changed, what left the export, and how many links each change makes suspect.
-Import Model is an experimental feature: start Architect with `--experimental`, or switch it on in **Settings › Features**.
+Open it from **Apps & Tools › Import**.
 
 ## 2. Consistency Analysis
 
@@ -232,7 +232,7 @@ The Consistency Panel provides real-time feedback on logical gaps in your model 
 - **Requirement orphans:** requirements with no driver (`DerivesFrom`) or nothing that satisfies them.
 
 ### Usage
-- The **Problems** panel at the bottom lists consistency violations.
+- The **Problems** button in the top bar opens the list of consistency violations.
 - Click any violation to navigate to the offending element in the **Model Explorer**.
 - Conformance to a standard is the standards report, not this panel: `memo-architect validate --standards` prints it with the clauses the documents claim, and the Documents dashboard shows its checklist.
 

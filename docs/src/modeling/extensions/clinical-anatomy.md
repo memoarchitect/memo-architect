@@ -106,8 +106,7 @@ selectors. In Architect, the element type picker shows anatomy as a hierarchy
   diagram opens it. Most steps need none, and a step without one is complete.
 - An operational flow ([action flow view](../views/action-flow.md)) with a
   swimlane per role shows the procedure.
-- **Sidebar › Views › Use Cases** groups workflows under the use cases they realize,
-  with variants as switchable rows.
+- A flow's variants show as rows you can switch between.
 
 The `gastric-bypass-variants` example in the ontology package models a Roux-en-Y
 gastric bypass with variants, using both extensions.

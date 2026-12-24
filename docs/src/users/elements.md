@@ -29,8 +29,7 @@ layer, with figures and examples.
 requirement reqBolusLimit : Requirement {
     attribute :>> requirementType = RequirementTypeKind::system;
     @MemoIdentity { :>> providedId = "REQ-025"; :>> label = "EnforceBolusLimit"; }
-    attribute :>> statement =
-        "The pump shall reject a bolus request that exceeds the configured limit.";
+    doc /* The pump shall reject a bolus request that exceeds the configured limit. */
 }
 ```
 
@@ -38,7 +37,7 @@ requirement reqBolusLimit : Requirement {
 - `REQ-025` is the lifecycle-stable engineering identifier. Leave
   `providedId` out and MEMO hands out an id from the element's id family.
 - `EnforceBolusLimit` is a concise display name; the explorer shows it.
-- `statement` contains the reviewable obligation.
+- `doc` contains the reviewable obligation.
 
 ## Common distinctions
 

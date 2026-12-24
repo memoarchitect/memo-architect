@@ -9,12 +9,11 @@ Architect is the top of the MEMO product family. The **Ontology** supplies
 meaning and methodology; **Tools** reads and validates the source; **Architect**
 makes that shared model easy to explore, edit and review.
 
-The [0.26 workbench guide](users/release-0.26.md) covers setup, architecture editing,
-validation, interface documents, project templates and review exports.
+The [Feature Tour](users/features.md) describes every page. The
+[release notes](release-notes.md) say what is new, and what the next release changes.
 
 !!! warning "Experimental before 1.0"
-    MEMO Architect, Tools and the ontology may change before version 1.0. The
-    OpenSysML compiler path is newer than SysIDE and has had less use. Use a
+    MEMO Architect, Tools and the ontology may change before version 1.0. Use a
     [tagged release](https://github.com/memoarchitect/memo-architect/releases) and
     an exact npm version (currently 0.30.4) rather than `main` or a floating
     range. See the [release notes](release-notes.md).
@@ -52,7 +51,9 @@ With Node.js 26 or later:
 
 ```bash
 npm install -g @memoarchitect/architect
-memo-architect --example gpca
+git clone https://github.com/memoarchitect/memo-gpca-example.git
+cd memo-gpca-example
+memo-architect dev
 ```
 
 Open `http://localhost:3000` if the browser does not open by itself, then follow
@@ -63,5 +64,5 @@ instead, see [Installation](users/installation.md).
 
 - [MEMO Architect GitHub repository](https://github.com/memoarchitect/memo-architect)
 - [MEMO Ontology documentation](https://memoarchitect.com/memo/) · [GitHub repository](https://github.com/memoarchitect/memo)
-- [MEMO Tools documentation](https://memoarchitect.com/memo-tools/) · [GitHub repository](https://github.com/memoarchitect/memo-tools)
+- [MEMO Tools documentation](https://memoarchitect.com/memo-tools/) · [GitHub repository](https://github.com/memoarchitect/memo/tree/main/packages/tools)
 - [MEMO product website](https://memoarchitect.com/)

@@ -138,6 +138,9 @@ Use allocations and typed interfaces to state the design intent explicitly.
 | Place a processing node on a physical assembly | `HostedBy` |
 | Replace an underspecified implementation connection | **Make precise** |
 
+The next release renames the deployment relations and removes `HostedBy`. See
+[Next release](../release-notes.md#next-release).
+
 The Logical read view can propose connections from functional flows.
 Review the evidence before you accept a proposal.
 **Make precise** asks for the interface and port types, then writes the applicable ports and links.

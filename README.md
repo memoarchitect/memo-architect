@@ -40,7 +40,7 @@
 | Package | Capability | Repository |
 |---|---|---|
 | [`@memoarchitect/ontology`](https://www.npmjs.com/package/@memoarchitect/ontology) | Portable SysML v2 ontology, rules, viewpoints, and templates | [Docs](https://memoarchitect.com/memo/) · [Repository](https://github.com/memoarchitect/memo) |
-| [`@memoarchitect/tools`](https://www.npmjs.com/package/@memoarchitect/tools) | SysML v2 compilation, semantic model, rule validation, and `memo` CLI | [Docs](https://memoarchitect.com/memo-tools/) · [Repository](https://github.com/memoarchitect/memo/tree/main/packages/tools) |
+| [`@memoarchitect/tools`](https://www.npmjs.com/package/@memoarchitect/tools) | SysML v2 compilation, semantic model, rule validation, and `memo` CLI | [Docs](https://memoarchitect.com/memo/) · [Repository](https://github.com/memoarchitect/memo/tree/main/packages/tools) |
 | [`@memoarchitect/architect`](https://www.npmjs.com/package/@memoarchitect/architect) | Interactive workbench, diagram viewer, and `memo-architect` CLI | [Docs](https://memoarchitect.com/memo-architect/) · [Repository](https://github.com/memoarchitect/memo-architect) |
 
 `VERSION` is the sole release-version source for this repository. Run
@@ -77,7 +77,7 @@ interaction; it does not maintain a second engineering model.
 Projects created with `memo-architect init` include seven notebooks under
 `analysis/Samples/`: overview and quality reports, architecture hotspots,
 change-impact exploration, charts, an SVG ownership graph, and an inventory
-table with CSV export. Select **Analysis → Jupyter Notebooks** in Architect: it starts
+table with CSV export. Open **Apps & Tools › Jupyter Notebooks** in Architect: it starts
 JupyterLab for the project itself (on a free port, protected by a token) and stops it when
 Architect exits. `memo-architect jupyter` starts only JupyterLab. JupyterLab must be
 installed (`pip install jupyterlab`); set `MEMO_JUPYTER_BIN` if `jupyter` is not on `PATH`.
@@ -86,7 +86,7 @@ The model notebooks follow the project's compiler setting.
 
 ## Explore and read
 
-Start in **System Explorer** to inspect one system. Open **Books** to choose a book linked to that system. **Tiles** presents the available viewpoints. **Book** opens a searchable reader with one section per selected view. See [reading, editing and exporting books](docs/src/users/viewpoints-diagrams.md).
+Start in **Nested System Explorer** to inspect one system. Open **Books** to choose a book linked to that system. **Tiles** presents the available viewpoints. **Book** opens a searchable reader with one section per selected view. See [reading, editing and exporting books](docs/src/users/viewpoints-diagrams.md).
 
 ## Opening a project
 
@@ -186,8 +186,8 @@ pnpm run build
 pnpm run test
 ```
 
-Local tests use `MEMO_TEST_COMPILER`, then `MEMO_TOOLCHAIN_COMPILER`, then the
-recommended compiler. To match CI, set `MEMO_TEST_COMPILER=sysml-toolkit` and
+Local tests use `MEMO_TEST_COMPILER`, then `MEMO_TOOLCHAIN_COMPILER`, then
+SysIDE. To match CI, set `MEMO_TEST_COMPILER=sysml-toolkit` and
 point `MEMO_SYSML_TOOLKIT_WASM` at the extracted WASM package directory.
 Shared tests run with the selected compiler. Dedicated OpenSysML suites are disabled.
 

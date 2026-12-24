@@ -1,9 +1,9 @@
-# Design History
+# Releases
 
 The design history of a release is its list of documents, and the document the release has for each. It works as a
 bill of materials does: the list says what is expected, and each line says which document this release has.
 
-Open **Sidebar › Views › Design History**, and choose a **system** and a **release**. The page shows the documents of
+Open **Apps & Tools › Releases**, and choose a **system** and a **release**. The page shows the documents of
 that release.
 
 Released versions are shown first, and can only be read. Releases that are not released yet are under **In

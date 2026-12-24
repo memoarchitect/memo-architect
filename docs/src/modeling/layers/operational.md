@@ -120,8 +120,8 @@ other properties when needed.
 
 - An operational use case that refines a clinical one limits its workflows to the procedures
   for that use case. Without that refinement, a workflow shows on every procedure that has the step.
-- **Sidebar › Views › Use Cases** lists use cases grouped by declared level, with each
-  use case's workflows and scenarios. Select a scenario to see it as an
+- **Apps & Tools › Clinical Procedures** and **Operational** list the use cases of each level, with
+  each use case's workflows and scenarios. Select a scenario to see it as an
   operational flow (`ofd`). Variants of a flow show as rows you can switch between.
 - A **use case diagram** (`ucd`) shows actors and use cases. See
   [Use case and context views](../views/use-case-and-context.md).

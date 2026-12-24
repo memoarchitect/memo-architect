@@ -80,4 +80,4 @@ memo-architect config set compiler sysml-toolkit   # sysml-toolkit Rust/WASM (op
 ```
 
 For Windows, macOS, and Linux installation steps, see the
-[MEMO Tools compiler guide](https://memoarchitect.com/memo-tools/start/compilers/).
+[compiler guide](https://memoarchitect.com/memo/how-to/install/compilers/).

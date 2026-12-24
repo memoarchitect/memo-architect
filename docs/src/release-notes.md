@@ -2,6 +2,37 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## Next release
+
+The changes in this section are in the repository and are not yet published to npm. The version number is set when the release is made. The ontology has breaking changes: read [its notes for the next release](https://memoarchitect.com/memo/release-notes/next/) before you update a model.
+
+### Changed
+
+- **Apps & Tools** in the top bar is the one menu, with the pages grouped by what they are about. **All apps & guide** (`/apps`) describes each page.
+- Every feature is on: Ontology, Import, Design Review, Statistics, Model Diff and Next step no longer need `--experimental`. A person can switch one off in **Settings › Features**.
+- Clinical Procedures, Operational and Functional are separate pages with one design. A clinical procedure reads as a book, with its workflow, scenarios and steps.
+- Requirements, risk, Human factors, Verification and validation, Context, Functions, Logical, Software and Hardware have their own pages beside **Guided Pathways**.
+- SOUP and SBOM are separate pages. SOUP has the library, and the SOUP in each system with its requirements, defects, traceability, and risk and segregation.
+- **Design History** is now **Releases**.
+- Architect reads and writes the new relationship names `PackagedIn`, `DeployedOn` and `RunsOn`. The Deployment page offers the part that contains a processing node, in place of `HostedBy`.
+
+### Added
+
+- **Cybersecurity** shows one system or the whole model: threats by STRIDE category, the attack surface worked out from the architecture, stored information and trust boundaries, and the triage of vulnerabilities. It reads vulnerabilities from CycloneDX and writes the decisions as OpenVEX. It also exports draft CSV tables based on SPECTRA, and lists what the model does not state.
+- **Risk** brings the ISO 14971 libraries, the risk estimates, the hardware and software failure modes, the use-related risks and the clinical harms together, as sheets or in the explorer.
+- **Nested System Explorer** opens a system as an internal block diagram and goes down through its logical, hardware and software parts.
+- **BOM** lists the hardware parts of a system, and **SBOM** imports a CycloneDX file.
+- **Capabilities** and **Features** list what systems provide, and which systems realize it.
+- Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes.
+- **Settings › Colors** sets the color of a layer or an element kind. Diagrams have a legend.
+- Documents number their sections, views and tables, and can include a glossary, abbreviations and standards.
+- The `standard-sysml-diagrams` example has a sample of each kind of diagram.
+
+### Fixed
+
+- Lines in a diagram go around the boxes in their way, and names stay clear of lines and of each other.
+- Opening a diagram no longer rewrites its saved layout.
+
 ## 0.30.4
 
 - Offline viewers now show project and ontology source references without local checkout or installation paths. Moving a project to another directory keeps the same content revision. Re-export existing viewers to remove paths from older copies.

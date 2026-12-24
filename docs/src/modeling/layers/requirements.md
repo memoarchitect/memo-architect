@@ -57,13 +57,13 @@ where) or in **SOPHIST** form. Set `notation`, `earsPattern` and `obligation`
 requirement needSafeTherapy : Need {
     attribute :>> needKind = NeedKind::'stakeholder';
     @MemoIdentity { :>> providedId = "NEED-001"; :>> label = "SafePatientControlledTherapy"; }
-    attribute :>> statement = "The device shall support safe patient controlled analgesic infusion therapy.";
+    doc /* The device shall support safe patient controlled analgesic infusion therapy. */
 }
 
 requirement reqCs25 : Requirement {
     attribute :>> requirementType = RequirementTypeKind::system;
     @MemoIdentity { :>> providedId = "REQ-CS-25"; :>> label = "IgnorePatientBolusRequestConditions"; }
-    attribute :>> statement = "While in ACTIVE mode, when a bolus is requested, the system shall ignore the request if the lockout period has not elapsed.";
+    doc /* While in ACTIVE mode, when a bolus is requested, the system shall ignore the request if the lockout period has not elapsed. */
     attribute :>> concernKind = ConcernKind::safety;
 }
 
@@ -80,7 +80,7 @@ satisfy reqCs25 by gpcaSoftware.infusionMgr;
   package declares them.
 - A **requirements diagram** (`req`) is a [general view](../views/general.md)
   of requirements and their derivation.
-- **Sidebar › Views › Traceability Matrix** builds requirement-to-design and
+- **Apps & Tools › Traceability** builds requirement-to-design and
   requirement-to-verification matrices. See [Grid views](../views/grid.md).
 - `memo-architect new requirement` writes a requirement stub from an EARS pattern.
 

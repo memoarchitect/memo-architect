@@ -6,13 +6,14 @@ that fits the work you need to do; each higher layer consumes the one below it.
 | You need… | Use… | What you get |
 |---|---|---|
 | A portable SysML v2 vocabulary and methodology | **MEMO Ontology** | Elements, relationships, rules, viewpoints, templates |
-| Validation, import/export, packaging, and automation | **MEMO Tools** | The `memo` CLI and reusable model engine |
-| Interactive exploration and review | **MEMO Architect** | Web workbench plus the Tools and Ontology capabilities |
+| Compilation, validation and automation in CI | **MEMO Tools** | The `memo` CLI and the semantic model |
+| Exploration, authoring, import and export, packaging, and documents | **MEMO Architect** | The workbench and the `memo-architect` CLI, with Tools and Ontology |
 
 ## Common choices
 
 - A team already using a conformant SysML v2 editor can adopt only the ontology.
-- A CI pipeline or document-generation workflow can use Tools without the UI.
+- A CI pipeline that checks a model can use Tools alone.
+- A pipeline that generates documents uses the `memo-architect` CLI.
 - A cross-functional design review benefits from Architect's diagrams, tables,
   gap views, and document workbench.
 

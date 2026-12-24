@@ -405,8 +405,8 @@ def layer_deployment():
     mem = f.block(880, 140, 100, 60, "flash", "MemoryDevice", cat="physical", name_size=12)
     for m in (mod, mod2):
         f.line([m.right(), (275, m.cy), (275, du.cy), du.left()], color=INK, dash="6 4", end="open")
-    f.pill(275, 230, "BuildsInto", color=INK, size=10.5, italic=True)
-    f.line([du.right(), (node.x, du.cy)], color=INK, dash="6 4", end="open", label="DeploysTo", at=0.5, label_size=10.5, label_italic=True)
+    f.pill(275, 230, "PackagedIn", color=INK, size=10.5, italic=True)
+    f.line([du.right(), (node.x, du.cy)], color=INK, dash="6 4", end="open", label="DeployedOn", at=0.5, label_size=10.5, label_italic=True)
     rel(f, node.bottom(), rte.top(), "ProvidesEnvironment", D)
     f.line([(node.r, 170), mem.left()], color=INK, dash="6 4", end="open")
     f.text(865, 222, "MemoryBinding", size=10.5, color=MUTED, italic=True)

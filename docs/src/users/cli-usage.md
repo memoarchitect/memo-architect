@@ -4,9 +4,9 @@ Two commands are installed with Architect:
 
 - **`memo-architect`** opens a project in the workbench, builds static viewers,
   and owns the project commands: `init`, `import`, `export`, `install`, `dhf`,
-  `rules`, `new` and more.
-- **`memo`** (from MEMO Tools) compiles, validates, evaluates and packages a
-  model. It is what CI runs.
+  `rules`, `evaluate`, `pack`, `new` and more.
+- **`memo`** (from MEMO Tools) compiles and validates a model. It is what CI
+  runs.
 
 Run both from the project root—the directory containing
 `model/methodology/project.sysml`, the project's native entrypoint.
@@ -46,7 +46,7 @@ memo-architect dev
 | `-p, --port <port>` | `3000` | HTTP port for the workbench. |
 | `--no-open` | off | Start the server without opening a browser. |
 | `--keep-alive` | off | Keep running after the last browser tab closes. |
-| `--experimental` | off | Enable every experimental surface (Ontology, Import, Model Tools). |
+| `--experimental` | off | Switch on every feature marked experimental. No feature is marked so today. |
 | `--read-only` | off | Open the working model read-only: everything can be browsed, nothing changed. It still reloads as files change. |
 | `--at <ref>` | — | Open the model as it was at a commit, tag or branch, read-only. |
 | `--release <record>` | — | Open the version a release record names, read-only. |
@@ -229,7 +229,7 @@ memo-architect jupyter
 
 Starts JupyterLab for the project's `analysis` folder without the workbench,
 prints the URL, and stops JupyterLab on Ctrl-C. `memo-architect dev` already
-starts Jupyter when you open **Analysis Notebooks**. `-p, --port` fixes the
+starts Jupyter when you open **Jupyter Notebooks**. `-p, --port` fixes the
 port; set `MEMO_JUPYTER_BIN` to use a `jupyter` that is not on `PATH`. See
 [Analysis Tools](analysis-tools.md#jupyter-starts-for-you).
 
@@ -244,7 +244,7 @@ memo-architect build --output review-viewer --standalone
 |---|---:|---|
 | `-o, --output <dir>` | `dist` | Output directory. |
 | `--standalone` | off | Inline JavaScript and CSS into `index.html`. |
-| `--experimental` | off | Include the experimental surfaces. |
+| `--experimental` | off | Switch on every feature marked experimental. |
 
 Keep the source commit, the lock file and the build command with the review
 record.

@@ -24,12 +24,12 @@ compiler providers (`syside`, `opensysml`, or `sysml-toolkit`), and supports
 `sysand` for SysAnd package exchange. OpenSysML is bundled automatically via
 `@memoarchitect/tools`; SysIDE Pro and `sysml-toolkit` (`@sysml/wasm`) are
 installed separately when selected. See the
-[MEMO Tools compiler guide](https://memoarchitect.com/memo-tools/start/compilers/)
+[compiler guide](https://memoarchitect.com/memo/how-to/install/compilers/)
 for platform-specific setup on macOS, Linux, and Windows:
 
-- [SysIDE Pro](https://memoarchitect.com/memo-tools/start/syside/)
-- [OpenSysML](https://memoarchitect.com/memo-tools/start/opensysml/)
-- [sysml-toolkit (Rust / `@sysml/wasm`)](https://memoarchitect.com/memo-tools/start/sysml-toolkit/)
+- [SysIDE Pro](https://memoarchitect.com/memo/how-to/install/compilers/#install-syside-pro)
+- [OpenSysML](https://memoarchitect.com/memo/how-to/install/compilers/#install-opensysml)
+- [SysML Toolkit](https://memoarchitect.com/memo/how-to/install/compilers/#install-sysml-toolkit)
 
 ## Build or contribute to MEMO Architect
 

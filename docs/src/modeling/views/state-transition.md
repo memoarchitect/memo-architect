@@ -58,5 +58,6 @@ changing the model, so a large mode machine can be reviewed one level at a time.
 
 ## Related
 
-- [Functional layer](../layers/functional.md) — state machines, modes and contracts.
+- [Logical layer](../layers/logical.md) — state machines, modes and behavior trees.
+- [Functional layer](../layers/functional.md) — the functions a state invokes, and contracts.
 - [Sequence views](sequence.md) — the message exchange that drives a transition.

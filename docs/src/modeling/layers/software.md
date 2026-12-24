@@ -7,7 +7,7 @@ When deciding between Implementation and Realization, ask three questions:
 
 1. **Is it something you write, wire, or put on a bill of materials?** → **Implementation**.
 2. **Is it what software executes in or on?** → **Realization** (`ProcessingNode`, `MemoryDevice`, `RuntimeEnvironment`).
-3. **Is it a packaged build artifact or a binding onto the platform?** → **Realization** (`SoftwareDeploymentUnit`, `BuildsInto`, `DeploysTo`, `DeployedOn`).
+3. **Is it a packaged build artifact or a binding onto the platform?** → **Realization** (`SoftwareDeploymentUnit`, `PackagedIn`, `DeployedOn`, `RunsOn`).
 
 The software side of Implementation follows SEI's two separate trees for the
 same code. The **module (structural) view** is the IEC 62304 decomposition into
@@ -52,9 +52,10 @@ The same layer holds data and configuration (`Algorithm`, `DataModel`,
 
 | Kind | Use it for |
 |---|---|
-| `SoftwareSystem` | The IEC 62304 software system. |
+| `SoftwareSystem`, `SoftwareSubsystem` | The IEC 62304 software system, and a part of it with its own boundary. |
 | `SoftwareModule`, `SoftwareSubprogram` | Software items, units (`moduleKind`), and callable subprograms. |
 | `SOUPSoftwareModule`, `OTSSoftwareModule` | Third-party or off-the-shelf code. |
+| `APICall` | A call to the API of a SOUP item. The component function allocated to the item performs it. |
 | `SoftwareBillOfMaterials`, `SBOMEntry` | The SBOM and its entries. |
 | `SoftwareProcess`, `SoftwareThread`, `FirmwareComponent` | Executing runtime components (`SoftwareComponent` subclasses). |
 | `CloudService`, `CloudDataStore` | Networked services and managed data stores (`SoftwareComponent` subclasses). |
@@ -68,10 +69,11 @@ The same layer holds data and configuration (`Algorithm`, `DataModel`,
 |---|---|
 | Part ownership (native) | This module is part of that item or system. |
 | `DependsOnSoup` | This component depends on this SOUP item. |
+| `CallsVersion` | This API call was checked against this version of the SOUP item. |
 | `interface` / `connect` (native) | These software ports are connected. |
 | `satisfy` (native) | This module satisfies this software requirement. |
 | `#refinement dependency` (native) | This runtime component refines this module. |
-| `BuildsInto` | This module is built into that deployment unit (see [Deployment](deployment.md)). |
+| `PackagedIn` | This module is built into that deployment unit (see [Deployment](deployment.md)). |
 
 ## Example
 
@@ -90,13 +92,18 @@ part gpcaSoftware : SoftwareSystem {
 
 ## In Architect
 
+- **Apps & Tools › Software** shows each software system with its parts, and the runtime
+  environments and deployment units that carry it.
+- **Apps & Tools › SOUP** lists the SOUP library and the SOUP in each system, with its requirements,
+  defects, traceability, and risk and segregation. **SBOM** imports a CycloneDX file and shows the
+  entries of a system.
 - A **software architecture view** is either a [general view](../views/general.md)
   of the module tree or an [interconnection view](../views/interconnection.md)
   of runtime components and their ports.
-- **Sidebar › Views › UI Screens** reads each screen and its regions, cut out of the
+- **Apps & Tools › UI Screens** reads each screen and its regions, cut out of the
   capture with their descriptions. **Edit screen** maps screenshots to `UIElement`s:
   detect regions, label and describe them and accept them into the model.
-- **Sidebar › Views › Documents** generates the IEC 62304 software documents from this
+- **Apps & Tools › Documents** generates the IEC 62304 software documents from this
   layer.
 
 ## Review checklist
