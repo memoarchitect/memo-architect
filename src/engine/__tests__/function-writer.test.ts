@@ -231,6 +231,10 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
             const after = readFileSync(join(root, file), 'utf8');
             expect(after).toContain('flow measureToRegulate : FunctionalExchange from step1.flowRateOut to step2.flowRateIn;');
             expect(after).not.toContain('regulateToAssess');
+            // The parameters only that exchange used go with it, in both files; the kept exchange keeps its own.
+            expect(after).not.toContain('doseCommandOut');
+            expect(readFileSync(join(root, monitorFile), 'utf8')).not.toContain('doseCommandIn');
+            expect(after).toContain('in flowRateIn : FlowRate;');
             // Rewritten at the flow's depth, as a person would indent it, with the flow's own package left unnamed.
             expect(after).toMatch(/\n {8}action regulateDelivery : FunctionalFlow \{\n {12}@MemoIdentity[^\n]*\n {12}action nominal\[0\.\.1\] : FunctionalScenario \{\n(?: {16}@MemoIdentity[^\n]*\n| {16}attribute[^\n]*\n)* {16}perform action step1 : SystemFunction :> sharedResponsibility\.measure \{\n {20}@MemoIdentity[^\n]*\n {16}\}/);
             expect(after).toMatch(/\n {16}first step3 then done;\n {16}flow measureToRegulate[^\n]*\n {12}\}/);

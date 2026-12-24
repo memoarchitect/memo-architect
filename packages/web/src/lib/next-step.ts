@@ -27,7 +27,7 @@ import {
     functionalFlowSteps, functionalStructure, operationalCatalog, operationalChildren, operationalConforms, operationalWorkLevel, workflowCases,
     type MemoModelDTO, type OperationalWorkLevel, type Violation,
 } from '@engine/browser';
-import { stepLinks } from './operational-steps';
+import { performersToOffer, stepLinks } from './operational-steps';
 import { scenarioSteps } from './scenario-steps';
 
 /** The layers in the order they are built. */
@@ -545,10 +545,7 @@ export function choicesFor(model: MemoModelDTO, item: NextStepPrompt, workspace:
     const all = Object.values(model.elements);
     switch (item.action.operation) {
         case 'actor': return all.filter(element => operationalConforms(model, element.id, 'OperationalParticipant') && !element.isDefinition && usable(element));
-        case 'performers': {
-            const kinds = ['User', 'OperationalEntity', ...(item.action.level === 'operational' ? ['System', 'SystemOfSystems'] : [])];
-            return all.filter(element => conforms(model, element.id, kinds) && (!element.isDefinition || element.id === workspace) && usable(element));
-        }
+        case 'performers': return performersToOffer(model, item.action.level, workspace);
         case 'refine': return threadRoots(model, workspace ?? '', 'clinical').map(id => model.elements[id]);
         case 'functions': return workspace ? operationalCatalog(model, 'SystemFunction', workspace).filter(usable) : [];
         case 'use-case': return item.action.level === 'clinical' ? operationalCatalog(model, 'OperationalEntity') : [];

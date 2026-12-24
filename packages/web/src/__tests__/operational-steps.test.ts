@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoModelDTO } from '@engine/browser';
-import { groupUseCases, stepLinks, summarizeUseCases } from '../lib/operational-steps';
+import { groupUseCases, performersToOffer, stepLinks, summarizeUseCases } from '../lib/operational-steps';
 
 const kinds = ['OperationalCapability', 'OperationalUseCase', 'OperationalWorkflow', 'Scenario', 'OperativeScenario', 'ScenarioStep', 'OperativeAction', 'User', 'System', 'SystemFunction'];
 const supers: Record<string, string> = { OperationalUseCase: 'UseCase', OperationalWorkflow: 'Workflow', OperativeScenario: 'Scenario', OperativeAction: 'ScenarioStep' };
@@ -29,6 +29,19 @@ describe('who does an operational step', () => {
         expect([before.helped('step'), before.functions('step')]).toEqual([true, []]);
         link('performs', 'activity', 'fn');
         expect(stepLinks(model).functions('step').map(item => item.id)).toEqual(['fn']);
+    });
+});
+
+describe('who a step can be given to', () => {
+    it('offers the system being worked on once, beside the people and the other systems it meets', () => {
+        const { model, add } = build();
+        add('nurse', 'User'); add('Arm', 'System', 'Arm', { isDefinition: true }); add('Cell', 'System', 'Cell', { isDefinition: true });
+        add('Cell::arm', 'System'); add('Cell::feeder', 'System');
+        model.workspaceMembership = { definitionOf: { 'Cell::arm': 'Arm', 'Cell::feeder': 'Feeder' } } as never;
+        const offered = (level: string, workspace: string) => performersToOffer(model, level, workspace).map(item => item.id);
+        expect(offered('operational', 'Arm')).toEqual(['nurse', 'Arm', 'Cell::feeder']);
+        expect(offered('operational', 'Cell')).toEqual(['nurse', 'Cell', 'Cell::arm', 'Cell::feeder']);
+        expect(offered('clinical', 'Arm')).toEqual(['nurse']);
     });
 });
 

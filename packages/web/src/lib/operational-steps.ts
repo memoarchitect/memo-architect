@@ -13,6 +13,18 @@ type Element = MemoModelDTO['elements'][string];
 export const PARTICIPANT_KINDS = ['User', 'MemoActor', 'OperationalEntity'] as const;
 const SYSTEM_KINDS = ['System', 'SystemOfSystems'] as const;
 
+/**
+ * Who a step can be given to: people and outside equipment, and at the operational level the systems. The system being
+ * worked on is offered once, as itself, and not again as each place it is used in a larger system.
+ */
+export function performersToOffer(model: MemoModelDTO, level: string, workspace: string | null): Element[] {
+    const kinds = ['User', 'OperationalEntity', ...(level === 'operational' ? SYSTEM_KINDS : [])];
+    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
+    return Object.values(model.elements).filter(element => kinds.some(kind => operationalConforms(model, element.id, kind))
+        && (element.id === workspace || !element.isDefinition && (!workspace || definitionOf[element.id] !== workspace))
+        && element.provenance?.declaration.writable !== false);
+}
+
 export interface StepLinks {
     /** The functional flows the step calls: how several functions together answer it. */
     flows: (stepId: string) => Element[];

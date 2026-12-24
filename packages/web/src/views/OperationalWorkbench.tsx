@@ -30,7 +30,7 @@ import { AddTile } from '../components/ui/PageTiles';
 import { Shelf } from '../components/ui/Shelf';
 import { relabelElement, saveAttribute } from './templates/rename-element';
 import { awaitModelAfter, awaitRevisionAfter } from '../store/await-element';
-import { groupUseCases, inWorkflow, PARTICIPANT_KINDS, scenariosOf, stepLinks, summarizeUseCases } from '../lib/operational-steps';
+import { groupUseCases, inWorkflow, PARTICIPANT_KINDS, performersToOffer, scenariosOf, stepLinks, summarizeUseCases } from '../lib/operational-steps';
 import { scenarioSteps } from '../lib/scenario-steps';
 import { UseCaseProfile } from './UseCaseProfile';
 import { ElementChip } from '../components/ElementChip';
@@ -570,7 +570,7 @@ export function OperationalWorkbench({ model, row, workspace, canWrite, entry, o
         </div>
     </section>;
     const scenarioDiagram = scenarioPreview;
-    const performerCandidates = () => Object.values(model.elements).filter(element => ['User', 'OperationalEntity', ...(level === 'operational' ? ['System', 'SystemOfSystems'] : [])].some(kind => conforms(element.id, kind)) && (!element.isDefinition || element.id === workspace) && element.provenance?.declaration.writable !== false);
+    const performerCandidates = () => performersToOffer(model, level, workspace);
     const linkClinicalWork = () => begin('refine', 'Link the clinical work it realizes', { sourceId: selected!.id }, operationalCatalog(model, clinicalKind ?? 'UseCase').filter(element => operationalWorkLevel(model, element.id) === 'clinical' && canonicalFunctionId(model, element.id) === element.id));
     const artifactDetails = selected && <>
         {selected.doc && <p style={muted}>{selected.doc}</p>}

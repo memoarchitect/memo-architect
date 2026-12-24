@@ -21,8 +21,8 @@ const RETAINED = '\u0000retained:';
  * A flow owns performances of catalog functions; it never copies their declarations. Each arrow between two steps
  * is a succession, and an arrow that says what passes is also a functional exchange: a named `flow` typed
  * `FunctionalExchange` from the first step's `out` parameter to the second's `in` parameter, which say what it
- * carries by their item type. A missing parameter is added to the function, and a new item is defined beside the
- * flow's tree. Every file the change touches is checked and written together, or none is.
+ * carries by their item type. A missing parameter is added to the function, one that only a dropped exchange used
+ * is taken out of it, and a new item is defined beside the flow's tree. Every file the change touches is checked and written together, or none is.
  */
 export async function writeFunctionalFlow(projectRoot: string, model: MemoModelDTO, context: FunctionalWriteContext, name: string, outlines: OutlineSource, expectedFile: string): Promise<{ success: boolean; elementId?: string; filePath: string; sourceFiles?: string[]; error?: string }> {
     const fail = (error: string) => ({ success: false, filePath: expectedFile, error });
@@ -178,9 +178,35 @@ export async function writeFunctionalFlow(projectRoot: string, model: MemoModelD
                 add(fn.file, id, declaration.replace(` : ${type};`, ` : ${visibleType(type, fn.id, text)};`));
             }
         }
+        // A dropped exchange takes its two parameters with it, unless something else in the project names one.
+        const parameterCuts = new Map<string, { start: number; end: number; text: string }[]>();
+        const dropped = flows.map(member => source.slice(member.start, member.end)).filter(text => !exchanges.includes(text));
+        if (dropped.length) {
+            const files = [...new Set(Object.values(model.elements).filter(element => element.file && element.provenance?.declaration.writable !== false).map(element => element.file))];
+            const texts = files.flatMap(file => { try { return [fileSource(file)]; } catch { return []; } });
+            const namedIn = (list: string[], name: string) => list.reduce((sum, text) => sum + (text.match(new RegExp(`[.:>]\\s*${name}\\b`, 'g'))?.length ?? 0), 0);
+            const functionNamed = new Map((current?.steps ?? []).map(({ step, functionId }) => [stepNodes.get(step.id)?.name, functionId]));
+            for (const text of dropped) {
+                const ends = /\bfrom\s+(\w+)\.(\w+)[\w.]*\s+to\s+(\w+)\.(\w+)/.exec(text)!;
+                for (const [step, name] of [[ends[1], ends[2]], [ends[3], ends[4]]]) {
+                    const fn = model.elements[functionNamed.get(step) ?? ''];
+                    if (!fn || fn.provenance?.declaration.writable === false) continue;
+                    if (namedIn(texts, name) - namedIn(dropped, name) + namedIn(exchanges.filter(exchange => !flows.some(member => source.slice(member.start, member.end) === exchange)), name) > 0) continue;
+                    const before = fileSource(fn.file);
+                    const outlined = fn.file === home.file ? outline : await outlines.outline(fn.file, before);
+                    const owner = [...outlineNodes(outlined)].find(candidate => candidate.key === functionalPath(model, fn.id));
+                    const parameter = owner?.body && bodyMembers(owner).find(member => member.name === name);
+                    // Only a bare `in` or `out` goes: one with a body or a value says more than what the exchange carried.
+                    if (!parameter || !/^\s*(?:in|out)\s+(?:item\s+)?\w+\s*:\s*[\w:']+\s*;\s*$/.test(before.slice(parameter.start, parameter.end))) continue;
+                    const start = before.slice(0, parameter.start).replace(/\n?[ \t]*$/, '').length;
+                    const cuts = parameterCuts.get(fn.file) ?? parameterCuts.set(fn.file, []).get(fn.file)!;
+                    if (!cuts.some(cut => cut.start === start)) cuts.push({ start, end: parameter.end, text: '' });
+                }
+            }
+        }
         const originals = new Map<string, string>([[home.file, source]]);
         const proposals = new Map<string, string>();
-        for (const file of new Set([home.file, ...additions.keys()])) {
+        for (const file of new Set([home.file, ...additions.keys(), ...parameterCuts.keys()])) {
             const before = fileSource(file);
             if (file !== home.file) {
                 const rel = relative(realpathSync(projectRoot), realpathSync(resolve(projectRoot, file)));
@@ -189,7 +215,7 @@ export async function writeFunctionalFlow(projectRoot: string, model: MemoModelD
             }
             const outlined: SourceOutline = file === home.file ? outline : await outlines.outline(file, before);
             const members = new Map([...(additions.get(file) ?? [])].map(([container, text]) => [container, ontologyNamesShortened(before, text, definitions)]));
-            const after = appendMembers(before, outlined, members, file === home.file ? bodyEdits : []);
+            const after = appendMembers(before, outlined, members, [...(parameterCuts.get(file) ?? []), ...(file === home.file ? bodyEdits : [])]);
             if (after === undefined) return fail(file === home.file ? 'The parent function could not be located.' : `A function could not be located in ${file}.`);
             proposals.set(file, after);
         }
