@@ -290,6 +290,14 @@ export function RiskOperationsPage() {
             if (t === 'mitigates' || t === 'reduces' || t === 'controls') {
                 if (tgtIn) pushUnique(mitigationsById, tgt.id, src);
                 if (srcIn) pushUnique(mitigationsById, src.id, tgt);
+            } else if (t === 'derivesfrom') {
+                // Risk / FailureMode -> Requirement (derived safety control requirement)
+                if (srcIn && (kindConformsTo(tgt.kind, 'Requirement', registry) || kindConformsTo(tgt.kind, 'RiskControl', registry))) {
+                    pushUnique(mitigationsById, src.id, tgt);
+                }
+                if (tgtIn && (kindConformsTo(src.kind, 'Requirement', registry) || kindConformsTo(src.kind, 'RiskControl', registry))) {
+                    pushUnique(mitigationsById, tgt.id, src);
+                }
             }
             if (t === 'estimatedfor' || t === 'leadstoharm' || t === 'tracesrisk' || t === 'causes') {
                 if (srcIn && kindConformsTo(tgt.kind, 'Hazard', registry)) pushUnique(hazardsById, src.id, tgt);
@@ -381,8 +389,7 @@ export function RiskOperationsPage() {
         return list.filter(el => {
             if (statusFilter === 'unmitigated') {
                 const directMits = data.mitigationsById.get(el.id)?.length ?? 0;
-                const hazMits = (data.hazardsById.get(el.id) ?? []).reduce((s, h) => s + (data.mitigationsById.get(h.id)?.length ?? 0), 0);
-                if (directMits + hazMits > 0) return false;
+                if (directMits > 0) return false;
             }
             if (statusFilter === 'elevated') {
                 const acc = cleanEnum(el.attributes?.acceptability).toLowerCase();
@@ -439,11 +446,7 @@ export function RiskOperationsPage() {
         activeTab === 'clinical' ? data.clinicalItems :
         data.hazards;
 
-    const unmitigatedCount = tabBaseItems.filter(el => {
-        const directMits = data.mitigationsById.get(el.id)?.length ?? 0;
-        const hazMits = (data.hazardsById.get(el.id) ?? []).reduce((s, h) => s + (data.mitigationsById.get(h.id)?.length ?? 0), 0);
-        return directMits + hazMits === 0;
-    }).length;
+    const unmitigatedCount = tabBaseItems.filter(el => (data.mitigationsById.get(el.id)?.length ?? 0) === 0).length;
     const elevatedCount = tabBaseItems.filter(el => {
         const acc = cleanEnum(el.attributes?.acceptability).toLowerCase();
         const ram = Number(el.attributes?.ram ?? el.attributes?.rpn ?? 0);
@@ -1041,10 +1044,7 @@ export function RiskOperationsPage() {
                                 const acc = acceptabilityTone(inspectedEl.attributes?.acceptability);
                                 const hz = data.hazardsById.get(inspectedEl.id) ?? [];
                                 const hm = data.harmsById.get(inspectedEl.id) ?? [];
-                                const mits = [
-                                    ...(data.mitigationsById.get(inspectedEl.id) ?? []),
-                                    ...hz.flatMap(h => data.mitigationsById.get(h.id) ?? []),
-                                ].filter((v, idx, arr) => arr.findIndex(x => x.id === v.id) === idx);
+                                const mits = data.mitigationsById.get(inspectedEl.id) ?? [];
                                 const linked = data.linkedById.get(inspectedEl.id) ?? [];
                                 const elRels = getRelationshipsForElement(model, inspectedEl.id);
                                 const elOutgoing = elRels.filter(r => r.sourceId === inspectedEl.id);
@@ -1241,10 +1241,7 @@ export function RiskOperationsPage() {
                                             const ram = el.attributes?.ram ? String(el.attributes.ram) : '—';
                                             const hzList = data.hazardsById.get(el.id) ?? [];
                                             const hmList = data.harmsById.get(el.id) ?? [];
-                                            const mits = [
-                                                ...(data.mitigationsById.get(el.id) ?? []),
-                                                ...hzList.flatMap(h => data.mitigationsById.get(h.id) ?? []),
-                                            ].filter((v, i, arr) => arr.findIndex(x => x.id === v.id) === i);
+                                            const mits = data.mitigationsById.get(el.id) ?? [];
                                             const linkedItem = (data.linkedById.get(el.id) ?? [])
                                                 .map(x => x.el)
                                                 .find(x => /(Software|Hardware|Physical|Soup|Ots|Function|Component|Module|Unit|Assembly|Subsystem)/i.test(x.kind));
