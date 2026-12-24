@@ -427,14 +427,14 @@
    "name": "Door modes",
    "kind": "StateMachine",
    "construct": "state",
-   "layer": "functional",
+   "layer": "logical",
    "file": "model/catalog/patrol_cart.sysml",
    "package": "patrol_cart",
    "attributes": {
     "label": "Door modes",
     "usageType": "StateMachine"
    },
-   "typedBy": "memo_architecture_functional_behavior::StateMachine",
+   "typedBy": "memo_architecture_logical_behavior::StateMachine",
    "shortId": "STT-2",
    "uuid": "685ae363-e054-517d-847e-f023c277e85a",
    "idFamily": "STT",
@@ -509,14 +509,14 @@
    "name": "Cart modes",
    "kind": "StateMachine",
    "construct": "state",
-   "layer": "functional",
+   "layer": "logical",
    "file": "model/catalog/patrol_cart.sysml",
    "package": "patrol_cart",
    "attributes": {
     "label": "Cart modes",
     "usageType": "StateMachine"
    },
-   "typedBy": "memo_architecture_functional_behavior::StateMachine",
+   "typedBy": "memo_architecture_logical_behavior::StateMachine",
    "shortId": "STT-1",
    "uuid": "c01f430f-f232-5e3e-8779-ae5a356a21c2",
    "idFamily": "STT",
@@ -655,7 +655,7 @@
    "kind": "BehaviorTreeDecoratorNode",
    "construct": "action",
    "isDefinition": true,
-   "layer": "functional",
+   "layer": "logical",
    "file": "model/catalog/patrol_cart.sysml",
    "package": "patrol_cart",
    "attributes": {
@@ -663,7 +663,7 @@
     "behaviorKind": "action"
    },
    "specializes": [
-    "memo_architecture_functional_behavior::BehaviorTreeDecoratorNode"
+    "memo_architecture_logical_behavior::BehaviorTreeDecoratorNode"
    ],
    "shortId": "BHV-6",
    "uuid": "b0686d9b-74ef-5537-a3d8-5747cc5e6907",
@@ -676,7 +676,7 @@
    "name": "Dock tree",
    "kind": "BehaviorTree",
    "construct": "action",
-   "layer": "functional",
+   "layer": "logical",
    "file": "model/catalog/patrol_cart.sysml",
    "package": "patrol_cart",
    "attributes": {
@@ -687,7 +687,7 @@
     "usageType": "BehaviorTree"
    },
    "parameters": [],
-   "typedBy": "memo_architecture_functional_behavior::BehaviorTree",
+   "typedBy": "memo_architecture_logical_behavior::BehaviorTree",
    "shortId": "BHV-1",
    "uuid": "1e612f0e-1ab9-5fd5-9723-df2bc4a8fea4",
    "idFamily": "BHV",
@@ -699,7 +699,7 @@
    "name": "Choose a way to dock",
    "kind": "BehaviorTreeControlNode",
    "construct": "action",
-   "layer": "functional",
+   "layer": "logical",
    "file": "model/catalog/patrol_cart.sysml",
    "package": "patrol_cart",
    "attributes": {
@@ -712,7 +712,7 @@
    },
    "parentAction": "patrol_cart::dockTree",
    "parameters": [],
-   "typedBy": "memo_architecture_functional_behavior::BehaviorTreeControlNode",
+   "typedBy": "memo_architecture_logical_behavior::BehaviorTreeControlNode",
    "shortId": "BHV-2",
    "uuid": "9edf92f4-2b7c-584e-a149-01f515d340f5",
    "idFamily": "BHV",
@@ -724,7 +724,7 @@
    "name": "Is docked",
    "kind": "BehaviorTreeConditionNode",
    "construct": "action",
-   "layer": "functional",
+   "layer": "logical",
    "file": "model/catalog/patrol_cart.sysml",
    "package": "patrol_cart",
    "attributes": {
@@ -737,7 +737,7 @@
    },
    "parentAction": "patrol_cart::dockTree::chooseWay",
    "parameters": [],
-   "typedBy": "memo_architecture_functional_behavior::BehaviorTreeConditionNode",
+   "typedBy": "memo_architecture_logical_behavior::BehaviorTreeConditionNode",
    "shortId": "BHV-4",
    "uuid": "46755b5b-95b8-5be2-ba92-9316d5931fea",
    "idFamily": "BHV",
@@ -775,7 +775,7 @@
    "name": "Approach the dock",
    "kind": "BehaviorTreeActionNode",
    "construct": "action",
-   "layer": "functional",
+   "layer": "logical",
    "file": "model/catalog/patrol_cart.sysml",
    "package": "patrol_cart",
    "attributes": {
@@ -787,7 +787,7 @@
    },
    "parentAction": "patrol_cart::dockTree::chooseWay::tryAgain",
    "parameters": [],
-   "typedBy": "memo_architecture_functional_behavior::BehaviorTreeActionNode",
+   "typedBy": "memo_architecture_logical_behavior::BehaviorTreeActionNode",
    "shortId": "BHV-5",
    "uuid": "4c7a5231-e7ab-50c9-83e8-c7b4c999591a",
    "idFamily": "BHV",
@@ -799,7 +799,7 @@
    "name": "Ask for help",
    "kind": "BehaviorTreeSubTree",
    "construct": "action",
-   "layer": "functional",
+   "layer": "logical",
    "file": "model/catalog/patrol_cart.sysml",
    "package": "patrol_cart",
    "attributes": {
@@ -812,7 +812,7 @@
    },
    "parentAction": "patrol_cart::dockTree::chooseWay",
    "parameters": [],
-   "typedBy": "memo_architecture_functional_behavior::BehaviorTreeSubTree",
+   "typedBy": "memo_architecture_logical_behavior::BehaviorTreeSubTree",
    "shortId": "BHV-3",
    "uuid": "52b6e27f-5a92-5057-93c4-1fef9be6d9bb",
    "idFamily": "BHV",
@@ -1318,49 +1318,49 @@
     "label": "Behavior tree",
     "color": "#1565C0",
     "superType": "MemoAction",
-    "layer": "functional"
+    "layer": "logical"
    },
    {
     "name": "BehaviorTreeActionNode",
     "label": "BT action node",
     "color": "#1565C0",
     "superType": "BehaviorTreeNode",
-    "layer": "functional"
+    "layer": "logical"
    },
    {
     "name": "BehaviorTreeConditionNode",
     "label": "BT condition node",
     "color": "#1565C0",
     "superType": "BehaviorTreeNode",
-    "layer": "functional"
+    "layer": "logical"
    },
    {
     "name": "BehaviorTreeControlNode",
     "label": "BT control node",
     "color": "#1565C0",
     "superType": "BehaviorTreeNode",
-    "layer": "functional"
+    "layer": "logical"
    },
    {
     "name": "BehaviorTreeDecoratorNode",
     "label": "BT decorator node",
     "color": "#1565C0",
     "superType": "BehaviorTreeNode",
-    "layer": "functional"
+    "layer": "logical"
    },
    {
     "name": "BehaviorTreeNode",
     "label": "Behavior tree node",
     "color": "#1565C0",
     "superType": "MemoAction",
-    "layer": "functional"
+    "layer": "logical"
    },
    {
     "name": "BehaviorTreeSubTree",
     "label": "BT subtree",
     "color": "#1565C0",
     "superType": "BehaviorTreeNode",
-    "layer": "functional"
+    "layer": "logical"
    },
    {
     "name": "Harm",
@@ -1475,7 +1475,7 @@
     "label": "State machine",
     "color": "#1565C0",
     "superType": "MemoState",
-    "layer": "functional"
+    "layer": "logical"
    },
    {
     "name": "SystemFunction",
