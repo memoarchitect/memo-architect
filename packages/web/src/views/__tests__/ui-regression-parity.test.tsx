@@ -332,6 +332,14 @@ describe('RiskOperationsPage', () => {
         expect(text(inspector())).not.toContain('Shared hazard control');
     });
 
+    it('lists the risk controls in the libraries', async () => {
+        show(<RiskOperationsPage />);
+        await press(/^Libraries/);
+        await press(/^Risk Controls \(2\)$/);
+        expect(text(document.querySelector('table'))).toContain('Free-flow clamp');
+        expect(text(document.querySelector('table'))).toContain('Shared hazard control');
+    });
+
     it('assigns a failure mode to a component as the component having it, and a risk as scoped to it', async () => {
         show(<RiskOperationsPage />);
         await press('+ Assign to component');

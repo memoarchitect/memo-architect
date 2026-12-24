@@ -29,10 +29,9 @@ import { ontologyLabel } from '../lib/ontology-labels';
 import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
 
-const RISK_KINDS = ['Hazard', 'HazardousSituation', 'Harm', 'RiskControl', 'FailureMode', 'Cause', 'SequenceOfEvents', 'RiskAnalysisRecord'];
-const HF_KINDS = ['UseError', 'UseRelatedHazard', 'UseScenario', 'UIElement', 'UserInterface'];
+const HF_KINDS = ['UseError', 'UIElement', 'UserInterface'];
 const CYBER_KINDS = ['CybersecurityAsset', 'Threat', 'Vulnerability', 'CyberMitigation', 'SecurityRequirement'];
-const VV_KINDS = ['VerificationCase', 'ValidationCase', 'TestRun', 'TestStep', 'ClinicalEvaluation', 'TestEvidence', 'VerificationEvidence'];
+const VV_KINDS = ['VerificationCase', 'ValidationCase', 'TestRun', 'TestStep', 'ClinicalEvaluation'];
 
 function firstLine(text?: string): string {
     if (!text) return '';

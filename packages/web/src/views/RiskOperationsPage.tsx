@@ -73,11 +73,11 @@ function buildRiskPackageForest(items: readonly MemoElement[]): RiskForestNode[]
 }
 
 const RISK_ROOT_KINDS = [
-    'Risk', 'Hazard', 'Harm', 'HazardousSituation', 'SequenceOfEvents', 'RiskControl',
-    'RiskMatrix', 'ResidualRisk', 'OverallResidualRiskEvaluation', 'BenefitRiskAnalysis',
-    'FailureMode', 'FailureCause', 'FailureEffect', 'FmeaItem', 'FaultTreeNode',
-    'UseError', 'UseRelatedRisk', 'ForeseeableMisuse', 'CriticalTask', 'SafetyCharacteristic',
-    'AdverseEvent', 'PostMarketSignal', 'ClinicalBenefit',
+    'Risk', 'Hazard', 'Harm', 'HazardousSituation', 'SequenceOfEvents', 'RiskControlMeasure',
+    'RiskMatrix', 'ResidualRisk', 'OverallResidualRiskEvaluation', 'Benefit',
+    'FailureMode', 'FailureCause', 'FailureEffect', 'FaultTreeNode',
+    'UseError', 'ReasonablyForeseeableMisuse', 'SafetyRelatedCharacteristic',
+    'PostMarketSurveillance', 'RiskAnalysisAdverseEvent', 'RiskAnalysisClinicalStudyHazard',
 ] as const;
 
 const SEVERITY_ORDER = ['negligible', 'minor', 'serious', 'critical', 'catastrophic'] as const;
@@ -133,8 +133,7 @@ function classifyFailureMode(el: MemoElement, linkedElements: MemoElement[]): 'h
 function isUseRelatedRisk(el: MemoElement, registry: ReturnType<typeof indexKinds>): boolean {
     if (
         kindConformsTo(el.kind, 'UseError', registry)
-        || kindConformsTo(el.kind, 'ForeseeableMisuse', registry)
-        || kindConformsTo(el.kind, 'CriticalTask', registry)
+        || kindConformsTo(el.kind, 'ReasonablyForeseeableMisuse', registry)
         || /UseError|UseRelated|Usability|Misuse|CriticalTask/i.test(el.kind)
     ) return true;
     const text = `${el.attributes?.sourceReference ?? ''} ${el.name} ${el.doc ?? ''}`.toLowerCase();
@@ -144,10 +143,10 @@ function isUseRelatedRisk(el: MemoElement, registry: ReturnType<typeof indexKind
 function isClinicalItem(el: MemoElement, registry: ReturnType<typeof indexKinds>): boolean {
     return (
         kindConformsTo(el.kind, 'Harm', registry)
-        || kindConformsTo(el.kind, 'AdverseEvent', registry)
-        || kindConformsTo(el.kind, 'PostMarketSignal', registry)
-        || kindConformsTo(el.kind, 'ClinicalBenefit', registry)
-        || kindConformsTo(el.kind, 'BenefitRiskAnalysis', registry)
+        || kindConformsTo(el.kind, 'RiskAnalysisAdverseEvent', registry)
+        || kindConformsTo(el.kind, 'PostMarketSurveillance', registry)
+        || kindConformsTo(el.kind, 'Benefit', registry)
+        || kindConformsTo(el.kind, 'RiskAnalysisClinicalStudyHazard', registry)
         || kindConformsTo(el.kind, 'OverallResidualRiskEvaluation', registry)
         || /Harm|AdverseEvent|PostMarket|BenefitRisk|ClinicalBenefit|OverallResidual/i.test(el.kind)
     );
@@ -292,10 +291,10 @@ export function RiskOperationsPage() {
                 if (srcIn) pushUnique(mitigationsById, src.id, tgt);
             } else if (t === 'derivesfrom') {
                 // Risk / FailureMode -> Requirement (derived safety control requirement)
-                if (srcIn && (kindConformsTo(tgt.kind, 'Requirement', registry) || kindConformsTo(tgt.kind, 'RiskControl', registry))) {
+                if (srcIn && (kindConformsTo(tgt.kind, 'Requirement', registry) || kindConformsTo(tgt.kind, 'RiskControlMeasure', registry))) {
                     pushUnique(mitigationsById, src.id, tgt);
                 }
-                if (tgtIn && (kindConformsTo(src.kind, 'Requirement', registry) || kindConformsTo(src.kind, 'RiskControl', registry))) {
+                if (tgtIn && (kindConformsTo(src.kind, 'Requirement', registry) || kindConformsTo(src.kind, 'RiskControlMeasure', registry))) {
                     pushUnique(mitigationsById, tgt.id, src);
                 }
             }
@@ -329,7 +328,7 @@ export function RiskOperationsPage() {
             if (kindConformsTo(el.kind, 'Hazard', registry)) hazards.push(el);
             if (kindConformsTo(el.kind, 'HazardousSituation', registry) || kindConformsTo(el.kind, 'SequenceOfEvents', registry)) situations.push(el);
             if (kindConformsTo(el.kind, 'Harm', registry)) harms.push(el);
-            if (kindConformsTo(el.kind, 'RiskControl', registry)) controls.push(el);
+            if (kindConformsTo(el.kind, 'RiskControlMeasure', registry)) controls.push(el);
 
             if (kindConformsTo(el.kind, 'Risk', registry) || kindConformsTo(el.kind, 'HazardousSituation', registry)) {
                 shaRisks.push(el);
@@ -662,7 +661,7 @@ export function RiskOperationsPage() {
                                                 librarySubTab === 'hazards' ? 'Hazard' :
                                                 librarySubTab === 'situations' ? 'HazardousSituation' :
                                                 librarySubTab === 'harms' ? 'Harm' :
-                                                librarySubTab === 'failure-modes' ? 'FailureMode' : 'RiskControl',
+                                                librarySubTab === 'failure-modes' ? 'FailureMode' : 'RiskControlMeasure',
                                             )}
                                         >
                                             + Add {librarySubTab === 'hazards' ? 'hazard' : librarySubTab === 'situations' ? 'hazardous situation' : librarySubTab === 'harms' ? 'harm' : librarySubTab === 'failure-modes' ? 'failure mode' : 'risk control'}

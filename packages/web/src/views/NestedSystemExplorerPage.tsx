@@ -42,7 +42,7 @@ type InspectorTab = 'description' | 'properties' | 'relations';
 
 const NON_STRUCTURAL_KINDS = new Set([
     'Port', 'ItemFlow', 'Flow', 'Requirement', 'Need', 'VerificationCase', 'TestStep',
-    'Hazard', 'Harm', 'HazardousSituation', 'Risk', 'RiskControl', 'FailureMode',
+    'Hazard', 'Harm', 'HazardousSituation', 'Risk', 'RiskControlMeasure', 'FailureMode',
     'Threat', 'Vulnerability', 'UseCase', 'Scenario', 'Workflow', 'Function',
     'SystemFunction', 'LogicalFunction', 'SoftwareFunction', 'HardwareFunction',
     'OperationalActivity', 'ClinicalActivity', 'State', 'StateMachine', 'BehaviorTree',
