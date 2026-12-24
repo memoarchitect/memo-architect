@@ -23,14 +23,14 @@ const model = {
         link('composes', 'Pump', 'Pump::control'), link('composes', 'Software', 'Software::alarm'),
         link('realizedBy', 'pump', 'software'), link('realizedBy', 'pump', 'board'), link('realizedBy', 'Pump::control', 'software'),
         link('allocatedTo', 'run', 'pump'), link('allocatedTo', 'run', 'Pump::control'),
-        link('buildsInto', 'Software::alarm', 'image'), link('deploysTo', 'image', 'cpu'),
+        link('packagedIn', 'Software::alarm', 'image'), link('deployedOn', 'image', 'cpu'),
     ],
-    registries: { kinds, relationships: [relation('buildsInto', 'SoftwareElement', 'SoftwareDeploymentUnit'), relation('deploysTo', 'SoftwareDeploymentUnit', 'ProcessingNode'), relation('hostedBy', 'MemoPart', 'MemoPart')] },
+    registries: { kinds, relationships: [relation('packagedIn', 'SoftwareElement', 'SoftwareDeploymentUnit'), relation('deployedOn', 'SoftwareDeploymentUnit', 'ProcessingNode'), relation('hostedBy', 'MemoPart', 'MemoPart')] },
     workspaceMembership: { workspaces: [{ root: 'Pump' }], definitionOf: { pump: 'Pump', software: 'Software' }, membership: { 'Pump::control': ['Pump'] }, unassigned: [] },
 } as unknown as MemoModelDTO;
 const logicalLayer = { label: 'Logical', kinds: ['LogicalComponent'] };
 const builtLayer = { label: 'Implementation', treeKinds: ['PhysicalElement', 'SoftwareElement'], kinds: ['PhysicalElement', 'SoftwareElement'] };
-const placedBy = ['hostedBy', 'deploysTo', 'buildsInto']; const placedKinds = ['SoftwareDeploymentUnit', 'ProcessingNode'];
+const placedBy = ['hostedBy', 'deployedOn', 'packagedIn']; const placedKinds = ['SoftwareDeploymentUnit', 'ProcessingNode'];
 
 describe('the parts a layer page shows', () => {
     it('starts from a definition but links to its usage', () => {
@@ -58,7 +58,7 @@ describe('the parts a layer page shows', () => {
     it('takes the relation from the ends the ontology names, and a relation open to any part only where those stop', () => {
         const { gives, relationFor } = placementRule(model, placedBy, placedKinds, undefined);
         const between = (source: string, target: string) => relationFor(model.elements[source], model.elements[target])?.name;
-        expect([between('Software::alarm', 'image'), between('image', 'cpu'), between('cpu', 'board')]).toEqual(['buildsInto', 'deploysTo', 'hostedBy']);
+        expect([between('Software::alarm', 'image'), between('image', 'cpu'), between('cpu', 'board')]).toEqual(['packagedIn', 'deployedOn', 'hostedBy']);
         // Legal by the open ends alone, but not what the chain means.
         expect([between('image', 'board'), between('Software::alarm', 'cpu'), between('board', 'cpu'), between('cpu', 'image')]).toEqual([undefined, undefined, undefined, undefined]);
         expect(['SoftwareElement', 'SoftwareDeploymentUnit', 'ProcessingNode', 'PhysicalElement'].map(gives)).toEqual([true, true, true, false]);

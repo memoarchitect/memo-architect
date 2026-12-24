@@ -786,8 +786,12 @@ export function exploreNodeInfo(model: MemoModelDTO, nodeId: string, summaryLimi
             if (!target) continue;
             if (rel.type === 'allocatedTo') addLink(`Allocated to ${displayNameOf(target)}`, target.id, 'allocatedTo');
             else if (rel.type === 'realizedBy') addLink(`Realized by ${displayNameOf(target)}`, target.id, 'realizedBy');
-            else if (rel.type === 'deployedOn' || rel.type === 'deploysTo') {
+            else if (rel.type === 'deployedOn') {
                 addLink(`Deployed on ${displayNameOf(target)}`, target.id, rel.type);
+            } else if (rel.type === 'runsOn') {
+                addLink(`Runs on ${displayNameOf(target)}`, target.id, rel.type);
+            } else if (rel.type === 'packagedIn') {
+                addLink(`Packaged in ${displayNameOf(target)}`, target.id, rel.type);
             }
             else if (rel.type === 'contains' || rel.type === 'containsPart') {
                 addLink(`Contains ${displayNameOf(target)}`, target.id, rel.type);

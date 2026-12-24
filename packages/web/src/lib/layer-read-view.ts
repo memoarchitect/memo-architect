@@ -150,7 +150,7 @@ export function layerTrees(model: MemoModelDTO, layer: { label: string; treeKind
 /** An element a layer places by allocation, with what it holds: a node holds the units deployed to it. */
 export interface PlacementNode {
     element: MemoElement;
-    /** The relationship that places it under its parent (`deploysTo`); none for a root. */
+    /** The relationship that places it under its parent (`deployedOn`); none for a root. */
     relationship?: string;
     children: PlacementNode[];
 }

@@ -14,8 +14,8 @@ const model = {
     elements: Object.fromEntries(['board', 'mcu', 'image', 'module', 'radio'].map(id => [id, part(id)])),
     relationships: [
         { id: 'host', type: 'hostedBy', sourceId: 'mcu', targetId: 'board', file: 't.sysml' },
-        { id: 'deploy', type: 'deploysTo', sourceId: 'image', targetId: 'mcu', file: 't.sysml' },
-        { id: 'build', type: 'buildsInto', sourceId: 'module', targetId: 'image', file: 't.sysml' },
+        { id: 'deploy', type: 'deployedOn', sourceId: 'image', targetId: 'mcu', file: 't.sysml' },
+        { id: 'build', type: 'packagedIn', sourceId: 'module', targetId: 'image', file: 't.sysml' },
         { id: 'talk', type: 'connect', sourceId: 'mcu', targetId: 'radio', file: 't.sysml' },
     ],
     errors: [],
