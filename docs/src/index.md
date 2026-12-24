@@ -12,6 +12,10 @@ makes that shared model easy to explore, edit and review.
 The [Feature Tour](users/features.md) describes every page. The
 [release notes](release-notes.md) say what is new, and what the next release changes.
 
+!!! note "These pages describe the next release"
+    The published 0.30 packages differ in page names, relationship names and some features.
+    [Next release](release-notes.md#next-release) says what changes.
+
 !!! warning "Experimental before 1.0"
     MEMO Architect, Tools and the ontology may change before version 1.0. Use a
     [tagged release](https://github.com/memoarchitect/memo-architect/releases) and

@@ -5,6 +5,10 @@ explains what each feature is for, where to find it, and where to read more.
 Diagrams, tables, documents and notebooks never create a separate copy of the
 engineering model.
 
+!!! note "This page describes the next release"
+    The published 0.30 packages differ in page names, relationship names and some features.
+    [Next release](../release-notes.md#next-release) says what changes.
+
 ## Finding your way
 
 Open **Apps & Tools** in the top bar to change pages. **All apps & guide** in that menu describes each page.
@@ -29,7 +33,7 @@ matrix.
 | Structural | Systems, Logical, Interfaces |
 | Software | Software, UI Screens, SOUP, Cybersecurity, SBOM |
 | Hardware | Hardware, BOM |
-| Assurance | Requirements, risk, Human factors, Verification and validation |
+| Assurance | Requirements, Safety and risk, Human factors, Verification and validation |
 | Review | Traceability, Design Review, Suspect Links, Rules, Model Diff, Design Structure Matrix, Statistics |
 | Artifacts | Documents, Releases, Jupyter Notebooks |
 | Tools & workspace | Variability, Projects and Impact, AI Tools, Launcher, Import, Ontology, Settings |
@@ -161,7 +165,7 @@ instructions for use. Filters show those with no test, or not allocated.
 
 **Purpose:** work through the ISO 14971 risk file of a system.
 
-The risk page has the shared libraries of hazards, hazardous situations, harms and controls, the
+**Apps & Tools › Safety and risk** has the shared libraries of hazards, hazardous situations, harms and controls, the
 risk estimates, the hardware and software failure modes, the use-related risks and the clinical
 harms. Read each as a sheet or in the explorer. See the [Risk layer](../modeling/layers/risk.md).
 

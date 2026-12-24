@@ -74,7 +74,7 @@ connection : Mitigates connect control ::> lockoutControl to mitigatedElement ::
 
 ## In Architect
 
-- The risk page, in the **Assurance** group of **Apps & Tools**, shows the hazard libraries, the risk estimates,
+- **Apps & Tools › Safety and risk** shows the hazard libraries, the risk estimates,
   the hardware and software failure modes, the use-related risks and the clinical harms, each as a sheet
   or in the explorer.
 - A **risk chain** diagram (`risk`) is a [general view](../views/general.md)
