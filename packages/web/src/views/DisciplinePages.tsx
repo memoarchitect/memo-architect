@@ -21,6 +21,7 @@ import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { NewElementForm } from './NewElementForm';
 import { RiskOperationsPage } from './RiskOperationsPage';
 import { AttackSurfaceView, ThreatCategoriesView } from './CybersecurityViews';
+import { useGuideEvaluation } from '../lib/use-guide';
 import { AttackTechniquesView, TriageView, VulnerabilitiesView, WeaknessesView } from './VulnerabilityViews';
 import { useNavigation } from '../navigation/use-navigation';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
@@ -109,6 +110,8 @@ function DisciplineCatalogPage({
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
     const { realSystems, activeSystemId, activeSystem, setSelectedSystem } = useRealSystems(concreteSystems);
+    // The layer's kinds come from the method, which is read once asked for.
+    useGuideEvaluation();
     const openProfile = useOpenElementProfile();
 
     const [kindFilter, setKindFilter] = useState<string>('all');

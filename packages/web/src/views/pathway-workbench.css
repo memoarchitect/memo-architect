@@ -732,7 +732,7 @@
     font-size: 13px;
 }
 
-.pathway-context-link-form input:is([type="text"], [type="number"], [type="date"]),
+.pathway-context-link-form input:is([type="text"], [type="number"], [type="date"]):not(.ss-input),
 .pathway-context-link-form textarea,
 .pathway-context-link-form select {
     min-width: 0;
