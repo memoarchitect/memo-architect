@@ -4,7 +4,8 @@
 // What is exported is read from the model for a system or a `SecurityAssessmentScope`: the units it treats as
 // whole, what joins them, the information that moves and is stored, who takes part, and the controls.
 //
-//   - The literals of a column come from the ontology (`ExchangeTerm`); none is listed here.
+//   - The tables and columns, and what states each one, come from the ontology (`ExchangeField`), and so do the literals
+//     of a column (`ExchangeTerm`); none is listed here. A row with a field the mapping leaves blank is an error.
 //   - A value the model does not state is left blank, and what is missing is listed in `gaps`. In this format a blank
 //     yes/no column reads as "no", so a row whose value is not known says so in its Notes.
 //   - The flags the format uses to check itself (`isBoundary`, `isInput`, `isStored`, …) are worked out from the rows.
@@ -14,56 +15,100 @@
 // The tables on missions, tasks and threads have only their headers: that viewpoint is optional.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools';
+import type { KindDefinitionDTO, MemoElement, MemoModelDTO } from '@memoarchitect/tools';
 import { contextRelationTypes, indexKinds, relationshipsOfType } from '@memoarchitect/tools/browser';
 import { assessmentBoundary } from './attack-surface.js';
 import { interfacesAmong, portBindings, type InterfaceBetween } from './interfaces-between.js';
 import { resolveName, resolveReferences } from './named-element.js';
 import { referenceFeatures, securityItems } from './security-items.js';
+import { vulnerabilityFacts, vulnerabilityTriage } from './vulnerability-triage.js';
 
 const FORMAT = 'SPECTRA CSV 1.0 beta 1';
 
-const COLUMNS = {
-    Sections: 'Name,Purpose,isInternal,Notes',
-    Subsystems: 'Name,Purpose,isInternal,Notes',
-    Units: 'Name,Purpose,Replication,Section,Subsystem,isInternal,isBoundary,isRedundant,Parent,Domain,Characteristics,Traits,Notes',
-    Assemblies: 'Name,Purpose,Category,isInternal,Domain,Characteristics,Nodes unique,Nodes shared,Notes',
-    Artifacts: 'Name,Purpose,Category,Unit,Supplier,CPE,isVirtualized,Host',
-    Datatypes: 'Name,Purpose,Category,Domain,Characteristics,Traits,Inverse,Datatypes,Classification,Confidentiality,Integrity,Availability,Privacy,Safety,isInput,isOutput,isProcessed,isStored,Notes',
-    Datastores: 'Name,Purpose,Unit,Datatype,isInternal,isEncrypted,Notes',
-    Channels: 'Name,Purpose,Category,Domain,Characteristics,isBoundary,isWireless,Units,Transport,Network,Network Interface,Notes,Protocol',
-    Exchanges: 'From,To,Datatype,Channel,Purpose,Domain,Characteristics,isInternal,isBoundary,isInput,isEncrypted,Notes',
-    Capabilities: 'Name,Purpose,Parent,DependsOn,Functions,Confidentiality,Integrity,Availability,Privacy,Safety,Notes',
-    Threads: 'Name,Purpose,Domain,Notes',
-    Flows: 'Thread,Seq,From,Sender,To,Receiver,Datatype,Authentication,AccessControl,isProcessed,isStored,Notes',
-    Functions: 'Name,Purpose,Domain,Characteristics,Parent,isSystem,isCollaborative,Notes',
-    Missions: 'Name,Purpose,Domain,Capability,Notes',
-    MissionPhases: 'Name,Purpose,Successors,Nodes,Tasks,Notes',
-    Tasks: 'Name,Purpose,Parent,Functions,Notes',
-    Agents: 'Name,Purpose,Category,Domain,Notes',
-    Attackers: 'Name,Purpose,Category,Accesses,Performs,Impersonates,MitigatedBy,Notes',
-    Mitigations: 'MitigationOption,Control Name,Kind,Mitigated Element,Notes',
-} as const;
-export type SpectraTableName = keyof typeof COLUMNS;
+/** One field of the format, and what in MEMO states it: an `ExchangeField` of the ontology. */
+export type SpectraField = NonNullable<KindDefinitionDTO['exchangeFields']>[number];
+/** The mapping between MEMO and this format, in the order the format has its tables and columns. */
+export const spectraMapping = (kinds: readonly KindDefinitionDTO[]): SpectraField[] =>
+    (kinds.find(kind => kind.name === 'ExchangeField')?.exchangeFields ?? []).filter(field => field.format === FORMAT);
+/** The words of one column, by the kind that has them. */
+export const spectraTerms = (kind: KindDefinitionDTO, column: string) => (kind.exchangeTerms ?? []).filter(term => term.format === FORMAT && term.column === column);
 
-export interface SpectraTable { name: SpectraTableName; title: string; columns: string[]; rows: Record<string, string>[] }
+export type SpectraTableName = string;
+
+export interface SpectraTable {
+    name: SpectraTableName;
+    title: string;
+    columns: string[];
+    rows: Record<string, string>[];
+    /** Not one of the format's own tables: only a file that says so carries it. */
+    added?: boolean;
+}
+
+/** One item one unit sends another over a link, with what the model states about how it is protected on the way. */
+export interface SpectraExchange {
+    /** The flow's name, or the item and the link where no flow is drawn. */
+    name: string;
+    /** The flows that carry it. Empty where the ports of the link say what moves. */
+    flowIds: string[];
+    linkId: string;
+    linkName: string;
+    fromId: string;
+    toId: string;
+    itemId: string;
+    itemName: string;
+    protocol?: string;
+    crossesBoundary: boolean;
+    /** Unset where the model does not say. */
+    encrypted?: boolean;
+    authenticated?: boolean;
+    classification?: string;
+}
+/** A cybersecurity asset, with what the rest of the model says about it. */
+export interface AssetFacts {
+    element: MemoElement;
+    /** The kinds of the elements that hold the asset and of the information it is. */
+    kinds: string[];
+    holderIds: string[];
+    itemIds: string[];
+    /** The trust boundaries that enclose a holder, or something the holder is part of. */
+    boundaryIds: string[];
+}
+
 export interface SpectraExport {
+    /** The name of the system the tables are about. */
+    system: string;
     tables: SpectraTable[];
+    /** The same exchanges and assets as in the tables, by element, for a page that links to them. */
+    exchanges: SpectraExchange[];
+    assets: AssetFacts[];
+    /** The fields the mapping leaves blank, with the reason. */
+    blank: SpectraField[];
     /** What the model does not state, or states in a way the format cannot take. */
     gaps: { table: SpectraTableName; text: string }[];
 }
 
 const yes = (value: boolean) => value ? 'true' : 'false';
 const list = (values: Iterable<string>) => [...new Set(values)].join('; ');
+const truth = (value: string | undefined) => value === 'true' ? true : value === 'false' ? false : undefined;
 
 export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraExport {
     const { elements } = model;
     const { systems, units: assessed, references, conforms, parts, isSubject, containers, sideOf, unitOf } = assessmentBoundary(model, subjectId);
     const definitionOf = model.workspaceMembership?.definitionOf ?? {};
     const usages = Object.values(elements).filter(element => !element.isDefinition);
-    const rows = Object.fromEntries(Object.keys(COLUMNS).map(name => [name, []])) as unknown as Record<SpectraTableName, Record<string, string>[]>;
+    const mapping = spectraMapping(model.registries?.kinds ?? []);
+    const filled = new Set(mapping.filter(field => !field.blankReason).map(field => `${field.table}.${field.column}`));
+    const rows: Record<SpectraTableName, Record<string, string>[]> = Object.fromEntries(mapping.map(field => [field.table, []]));
+    const add = (table: SpectraTableName, row: Record<string, string>) => {
+        const unmapped = Object.keys(row).find(column => !filled.has(`${table}.${column}`));
+        if (unmapped) throw new Error(`The ontology's SPECTRA mapping does not say where ${table}.${unmapped} comes from.`);
+        rows[table].push(row);
+    };
     const gaps: SpectraExport['gaps'] = [];
     const gap = (table: SpectraTableName, count: number, one: string, many: string) => { if (count) gaps.push({ table, text: count === 1 ? `1 ${one}` : `${count} ${many}` }); };
+
+    const subject = elements[systems[0]]?.name ?? '';
+    if (!mapping.length) return { system: subject, gaps: [{ table: 'Units', text: 'The ontology this project uses has no SPECTRA mapping. Update it to export.' }], tables: [], exchanges: [], assets: [], blank: [] };
 
     // ── The format's own words, from the ontology ────────────────────────────
     const kinds = indexKinds(model.registries?.kinds ?? []);
@@ -72,7 +117,7 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
         const found: string[] = [];
         let general: string | undefined;
         for (let kind = kinds.get(element.kind); kind; kind = kind.superType ? kinds.get(kind.superType) : undefined) {
-            const own = (kind.exchangeTerms ?? []).filter(term => term.format === FORMAT && term.column === column);
+            const own = spectraTerms(kind, column);
             found.push(...own.filter(term => term.when && stated.includes(term.when)).map(term => term.value));
             general ??= own.find(term => !term.when)?.value;
         }
@@ -92,6 +137,12 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
         return name;
     };
     const nameOf = (id: string): string => unique(id, elements[id]?.name ?? id.split('::').pop()!, elements[elements[id]?.owner ?? '']?.name ?? elements[id]?.shortId);
+    /** The nearest kind of the ontology: a kind the project declares means nothing in another tool. */
+    const kindOf = (id: string) => {
+        let kind = kinds.get(elements[id]?.kind ?? '');
+        while (kind?.origin === 'project') kind = kinds.get(kind.superType ?? '');
+        return kind?.name ?? '';
+    };
     const purpose = (id: string) => (elements[id]?.doc ?? elements[id]?.attributes?.shortDescription ?? '').trim();
 
     // ── Units ────────────────────────────────────────────────────────────────
@@ -153,7 +204,7 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
         return named.length ? named : parameters.map(parameter => ({ item: itemNamed(parameter.type, port), way: turned(parameter.direction ?? portSpec?.direction) }));
     };
     /** The items an interface carries: by the flows over it, else by one of its ports. `ways` is empty where nothing says who sends. */
-    const itemsOf = (link: InterfaceBetween): { item: string; ways: ('forward' | 'back')[] }[] => {
+    const itemsOf = (link: InterfaceBetween): { item: string; ways: ('forward' | 'back')[]; flowId?: string }[] => {
         const ends = [link.from, link.to].map(end => [end.viaPortId, end.portId].filter((id): id is string => !!id && elements[id]?.construct === 'port'));
         const portWay = ends.flatMap((ports, end) => ports.map(port => ({ end, way: elements[port].portSpec?.direction })));
         const ways = (stated: { end: number; way?: string }[]): ('forward' | 'back')[] => {
@@ -165,7 +216,7 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
             if (!item) return [];
             const sender = allocated ? undefined : unit(flows.get(flowId)?.sourceId ?? '');
             const way = sender === link.from.ownerId ? ['forward' as const] : sender === link.to.ownerId ? ['back' as const] : ways(portWay);
-            return [{ item: itemNamed(item, link.id), ways: way }];
+            return [{ item: itemNamed(item, link.id), ways: way, flowId }];
         });
         if (flowing.length) return flowing;
         for (const [end, ports] of ends.entries()) for (const port of ports) {
@@ -174,7 +225,9 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
         }
         return [];
     };
+    const exchanges: SpectraExchange[] = [];
     let unknownSide = 0, noItem = 0, noWireless = 0, noEncryption = 0, overNetwork = 0, noSender = 0;
+    const channels: { name: string; ports: string[] }[] = [];
     const boundary = new Set<string>(), networks = new Map<string, Set<string>>();
     for (const link of interfacesAmong(model, groupOf)) {
         const from = link.from.ownerId, to = link.to.ownerId;
@@ -190,31 +243,47 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
         members.add(from).add(to);
         const crosses = inside(from) !== inside(to);
         if (crosses) boundary.add(from).add(to);
-        const wireless = stated(link, 'wireless'), encrypted = stated(link, 'encrypted');
+        const wireless = stated(link, 'wireless') ?? ([link.from.portId, link.to.portId, link.from.viaPortId, link.to.viaPortId].some(id => id && elements[id] && conforms(elements[id], 'WirelessPort')) ? 'true' : undefined);
         if (!wireless) noWireless++;
         const channel = unique(link.id, link.name.split('::').pop()!, `${nameOf(from)} to ${nameOf(to)}`);
-        rows.Channels.push({
+        channels.push({ name: channel, ports: [link.id, link.from.portId, link.to.portId, link.from.viaPortId, link.to.viaPortId].filter(id => id !== undefined) });
+        add('Channels', {
             Name: channel, Purpose: link.attributes.shortDescription ?? '', Category: 'Link', isBoundary: yes(crosses), isWireless: wireless ?? '', Units: list([nameOf(from), nameOf(to)]),
             Notes: wireless ? '' : 'Wireless or not: not stated in the model.', Protocol: link.attributes.protocol ?? '',
         });
         const items = itemsOf(link);
         if (!items.length) noItem++;
-        const sent = new Set<string>();
-        for (const { item, ways } of items) {
+        const sent = new Map<string, SpectraExchange>();
+        for (const { item, ways, flowId } of items) {
             const entry = datum(item);
             if (!ways.length) noSender++;
+            // What a flow says about itself holds for what it carries; its link speaks for everything over it.
+            const fact = (attribute: string) => (flowId ? flows.get(flowId)?.attributes?.[attribute] : undefined) ?? link.attributes[attribute];
+            const encrypted = truth(fact('encryptedInTransit')) ?? truth(stated(link, 'encrypted')), authenticated = truth(fact('authenticated'));
+            const classification = fact('dataClassification')?.split('::').pop();
             for (const way of ways) {
                 const [sender, receiver] = way === 'forward' ? [from, to] : [to, from];
-                if (sent.has(`${item} ${way}`)) continue;
-                sent.add(`${item} ${way}`);
+                const facts = [item, way, encrypted, authenticated, classification].join('|'), same = sent.get(facts);
+                if (same) { if (flowId) same.flowIds.push(flowId); continue; }
+                const exchange: SpectraExchange = {
+                    name: entry.name, flowIds: flowId ? [flowId] : [], linkId: link.id, linkName: channel, fromId: sender, toId: receiver, itemId: item, itemName: entry.name,
+                    protocol: link.attributes.protocol || undefined, crossesBoundary: crosses, encrypted, authenticated, classification,
+                };
+                sent.set(facts, exchange); exchanges.push(exchange);
+                if (encrypted === undefined) noEncryption++;
                 if (crosses) entry[inside(receiver) ? 'input' : 'output'] = true;
-                if (!encrypted) noEncryption++;
-                rows.Exchanges.push({
-                    From: nameOf(sender), To: nameOf(receiver), Datatype: entry.name, Channel: channel, isInternal: yes(inside(from) && inside(to)), isBoundary: yes(crosses),
-                    isInput: yes(crosses && inside(receiver)), isEncrypted: encrypted ?? '', Notes: encrypted ? '' : 'Encrypted or not: not stated in the model.',
-                });
             }
         }
+    }
+    for (const exchange of exchanges) {
+        const { fromId, toId, encrypted, authenticated, crossesBoundary } = exchange;
+        const drawn = list(exchange.flowIds.flatMap(id => { const flow = flows.get(id); return (flow?.attributes?.label ?? flow?.shortName ?? '').replace(/;/g, ',') || []; }));
+        exchange.name = drawn || `${exchange.itemName} over ${exchange.linkName}`;
+        add('Exchanges', {
+            From: nameOf(fromId), To: nameOf(toId), Datatype: exchange.itemName, Channel: exchange.linkName, isInternal: yes(!crossesBoundary), isBoundary: yes(crossesBoundary),
+            isInput: yes(crossesBoundary && inside(toId)), isEncrypted: encrypted === undefined ? '' : yes(encrypted), Notes: encrypted === undefined ? 'Encrypted or not: not stated in the model.' : '',
+            isAuthenticated: authenticated === undefined ? '' : yes(authenticated), 'Data classification': exchange.classification ?? '', Flow: drawn,
+        });
     }
     /** Links that stop at the system or a grouping as a whole: nothing says which unit they reach. */
     const portOf = (id: string, end: string | undefined) => readPort(id, end) ?? id;
@@ -227,7 +296,7 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
         const crosses = new Set([...on].map(inside)).size > 1;
         members.delete(medium);
         if (crosses) for (const id of on) boundary.add(id);
-        rows.Channels.push({
+        add('Channels', {
             Name: nameOf(medium), Purpose: purpose(medium), Category: terms(elements[medium], 'Channels.Category')[0], isBoundary: yes(crosses), isWireless: '', Units: list([...on].map(nameOf)),
             Notes: 'Wireless or not: not stated in the model.', Protocol: elements[medium].attributes?.protocol ?? '',
         });
@@ -245,7 +314,7 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
         if (!participant || !takesPart.has(relation.type.split('::').pop()!.toLowerCase()) || !isSubject(relation.targetId)) continue;
         const [category] = terms(participant, 'Agents.Category');
         if (!category) { const at = unit(participant.id); if (at && at !== system) members.add(at); continue; }
-        if (!rows.Agents.some(row => row.Name === nameOf(participant.id))) rows.Agents.push({ Name: nameOf(participant.id), Purpose: purpose(participant.id), Category: category });
+        if (!rows.Agents.some(row => row.Name === nameOf(participant.id))) add('Agents', { Name: nameOf(participant.id), Purpose: purpose(participant.id), Category: category });
     }
     const sources = (type: string, target: string) => relationshipsOfType(model, type).filter(link => link.targetId === target).map(link => link.sourceId);
     const attackers = security.filter(element => terms(element, 'Attackers.Category').length);
@@ -260,7 +329,7 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
             members.add(place);
             const entry = datum(item);
             entry.stored = true;
-            rows.Datastores.push({
+            add('Datastores', {
                 Name: unique(`${store.id} ${place} ${item}`, store.name, `${entry.name} in ${nameOf(place)}`), Purpose: purpose(store.id), Unit: nameOf(place), Datatype: entry.name,
                 isInternal: 'true', isEncrypted: encrypted ?? '', Notes: encrypted ? '' : 'Encrypted or not: not stated in the model.',
             });
@@ -279,14 +348,14 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
         const covered = [...new Set(references(control, 'protectedElement').map(memberOf).filter((id): id is string => !!id))];
         if (!covered.length) { noTarget++; continue; }
         const catalog = listed(control.attributes?.controlReference);
-        for (const at of covered) for (const name of catalog.length ? catalog : [control.name]) rows.Mitigations.push({
+        for (const at of covered) for (const name of catalog.length ? catalog : [control.name]) add('Mitigations', {
             MitigationOption: control.name, 'Control Name': name, Kind: 'Unit', 'Mitigated Element': nameOf(at), Notes: catalog.length ? control.attributes?.controlCatalog ?? '' : 'No catalog control stated in the model.',
         });
     }
     for (const actor of attackers) {
         const reached = surfaces.filter(({ by }) => by.includes(actor.id)).flatMap(({ about }) => [...about].map(memberOf)).filter((id): id is string => !!id);
         const threats = sources('attributedToThreatActor', actor.id);
-        rows.Attackers.push({
+        add('Attackers', {
             Name: nameOf(actor.id), Purpose: purpose(actor.id), Category: terms(actor, 'Attackers.Category')[0], Accesses: list(reached.map(nameOf)),
             MitigatedBy: list(threats.flatMap(threat => sources('mitigates', threat)).filter(id => elements[id]).map(id => elements[id].name.replace(/;/g, ','))),
         });
@@ -301,13 +370,13 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
         const section = everything ? holderOf(id, 'System') : undefined, subsystem = holderOf(id, 'Subsystem');
         if (section) sections.add(section);
         if (subsystem) subsystems.add(subsystem);
-        rows.Units.push({
+        add('Units', {
             Name: nameOf(id), Purpose: purpose(id), Section: section ? unique(`section ${section}`, elements[section].name) : '', Subsystem: subsystem ? unique(`subsystem ${subsystem}`, elements[subsystem].name) : '',
-            isInternal: yes(inside(id)), isBoundary: yes(boundary.has(id)), Traits: list([...(elements[id] ? terms(elements[id], 'Units.Traits') : []), ...(traits.get(id) ?? [])]),
+            isInternal: yes(inside(id)), isBoundary: yes(boundary.has(id)), Traits: list([...(elements[id] ? terms(elements[id], 'Units.Traits') : []), ...(traits.get(id) ?? [])]), 'MEMO kind': kindOf(id),
         });
     }
-    for (const id of sections) rows.Sections.push({ Name: unique(`section ${id}`, elements[id].name), Purpose: purpose(id), isInternal: yes(inside(id)) });
-    for (const id of subsystems) rows.Subsystems.push({ Name: unique(`subsystem ${id}`, elements[id].name), Purpose: purpose(id), isInternal: yes(inside(id)) });
+    for (const id of sections) add('Sections', { Name: unique(`section ${id}`, elements[id].name), Purpose: purpose(id), isInternal: yes(inside(id)) });
+    for (const id of subsystems) add('Subsystems', { Name: unique(`subsystem ${id}`, elements[id].name), Purpose: purpose(id), isInternal: yes(inside(id)) });
     const exported = new Set(rows.Units.map(row => row.Name));
 
     // ── Groups of units under the same controls ──────────────────────────────
@@ -316,23 +385,26 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
     }));
     gap('Assemblies', enclosed.filter(({ units }) => !units.length).length, 'trust boundary encloses no exported unit', 'trust boundaries enclose no exported unit');
     const shared = (id: string) => enclosed.filter(({ units }) => units.includes(id)).length > 1;
-    for (const { element, units } of enclosed) if (units.length) rows.Assemblies.push({
+    for (const { element, units } of enclosed) if (units.length) add('Assemblies', {
         Name: nameOf(element.id), Purpose: purpose(element.id), Category: terms(element, 'Assemblies.Category')[0] ?? '', isInternal: yes(units.every(inside)),
         'Nodes unique': list(units.filter(id => !shared(id)).map(nameOf)), 'Nodes shared': list(units.filter(shared).map(nameOf)), Notes: element.attributes?.boundaryType ?? '',
     });
 
     // ── What the units are made of ───────────────────────────────────────────
     const inventory = new Map(usages.filter(element => conforms(element, 'SBOMEntry')).flatMap(entry => references(entry, 'inventoriedElement').map(id => [id, entry] as const)));
+    const partNames = new Map<string, string>();
     const artifact = (element: MemoElement, at: string) => {
         const [category] = terms(element, 'Artifacts.Category');
         if (!category || !exported.has(nameOf(at))) return;
         const entry = inventory.get(element.id), supplier = entry?.attributes?.supplier || element.attributes?.supplier || '';
-        if (supplier && !rows.Agents.some(row => row.Name === unique(`supplier ${supplier}`, supplier))) rows.Agents.push({ Name: unique(`supplier ${supplier}`, supplier), Category: 'Supplier' });
+        if (supplier && !rows.Agents.some(row => row.Name === unique(`supplier ${supplier}`, supplier))) add('Agents', { Name: unique(`supplier ${supplier}`, supplier), Category: 'Supplier' });
         const key = `artifact ${element.id} ${at}`;
         if (names.has(key)) return;
-        rows.Artifacts.push({
-            Name: unique(key, element.name, element.id === at ? category : nameOf(at)), Purpose: purpose(element.id), Category: category, Unit: nameOf(at),
-            Supplier: supplier ? unique(`supplier ${supplier}`, supplier) : '', CPE: entry?.attributes?.cpe ?? '',
+        const partName = unique(key, element.name, element.id === at ? category : nameOf(at));
+        partNames.set(element.id, partName);
+        add('Artifacts', {
+            Name: partName, Purpose: purpose(element.id), Category: category, Unit: nameOf(at),
+            Supplier: supplier ? unique(`supplier ${supplier}`, supplier) : '', CPE: entry?.attributes?.cpe ?? '', 'MEMO kind': kindOf(element.id),
         });
     };
     for (const element of usages) if (element.construct === 'part' && sideOf(element.id) === 'inside') { const at = memberOf(element.id); if (at) artifact(element, at); }
@@ -345,11 +417,11 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
         if (isInside.has(link.sourceId) && performed && conforms(performed, 'MemoFunction')) functions.add(performed.id);
     }
     for (const id of functions) {
-        const parent = elements[id].owner;
-        rows.Functions.push({ Name: nameOf(id), Purpose: purpose(id), Parent: parent && functions.has(parent) ? nameOf(parent) : '', isSystem: yes(conforms(elements[id], 'SystemFunction')) });
+        const parent = containers(id)[1];
+        add('Functions', { Name: nameOf(id), Purpose: purpose(id), Parent: parent && functions.has(parent) ? nameOf(parent) : '', isSystem: yes(conforms(elements[id], 'SystemFunction')), 'MEMO kind': kindOf(id) });
     }
     const capabilities = usages.filter(element => conforms(element, 'OperationalCapability'));
-    for (const { id } of capabilities) if (isInside.has(id)) rows.Capabilities.push({ Name: nameOf(id), Purpose: purpose(id) });
+    for (const { id } of capabilities) if (isInside.has(id)) add('Capabilities', { Name: nameOf(id), Purpose: purpose(id) });
     gap('Capabilities', capabilities.length - rows.Capabilities.length, 'capability is not stated for this system, and is left out', 'capabilities are not stated for this system, and are left out');
 
     // ── Information, with how much its loss would matter ─────────────────────
@@ -373,10 +445,54 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
             Name: name, Purpose: purpose(id), Category: element ? terms(element, 'Datatypes.Category')[0] ?? '' : '', Domain: domains.length === 1 ? domains[0] : '',
             Traits: list([...(element ? terms(element, 'Datatypes.Traits') : []), ...about.flatMap(asset => terms(asset, 'Datatypes.Traits'))]),
             Confidentiality: need('confidentialityNeed', 'confidentiality'), Integrity: need('integrityNeed', 'integrity'), Availability: need('availabilityNeed', 'availability'),
-            Privacy: need(undefined, 'privacy'), Safety: need(undefined, 'safety'), isInput: yes(input), isOutput: yes(output), isStored: yes(stored), Notes: 'Whether it is processed: not stated in the export.',
+            Privacy: need(undefined, 'privacy'), Safety: need(undefined, 'safety'), isInput: yes(input), isOutput: yes(output), isStored: yes(stored), Notes: 'Whether it is processed: not stated in the export.', 'MEMO kind': kindOf(id),
         };
         if (!row.Confidentiality && !row.Integrity && !row.Availability) noNeeds++;
-        rows.Datatypes.push(row);
+        add('Datatypes', row);
+    }
+
+    // ── What this format has no table for ────────────────────────────────────
+    const word = (value: string | undefined) => value?.split('::').pop()?.replace(/'/g, '') ?? '';
+    const nameIn = (id: string) => names.get(id) ?? elements[id]?.name.replace(/;/g, ',') ?? [];
+    const known = (ids: Iterable<string>) => list([...ids].flatMap(nameIn));
+    const own = new Map<string, Set<string>>();
+    /** Unique within its own table: nothing else names these rows. */
+    const title = (table: SpectraTableName, id: string) => {
+        const used = own.get(table) ?? new Set<string>(), base = elements[id].name.replace(/\s*;\s*/g, ', ').replace(/\s+/g, ' ').trim();
+        let name = base;
+        for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} ${n}`;
+        own.set(table, used.add(name.toLowerCase()));
+        return name;
+    };
+    const facts: AssetFacts[] = assets.map(({ element, items: itemIds }) => {
+        const holderIds = [...new Set(references(element, 'holder'))], around = holderIds.flatMap(containers);
+        return {
+            element, holderIds, itemIds: [...new Set(itemIds)], kinds: [...new Set([...holderIds, ...itemIds].map(kindOf).filter(Boolean))],
+            boundaryIds: enclosed.filter(({ element: boundary }) => references(boundary, 'enclosedElement').some(id => around.includes(id))).map(({ element: boundary }) => boundary.id),
+        };
+    });
+    const assetNames = new Map(facts.map(({ element: { id } }) => [id, title('Assets', id)]));
+    for (const { element: { id, attributes }, holderIds, itemIds, kinds: about, boundaryIds } of facts) add('Assets', {
+        Name: assetNames.get(id)!, Purpose: purpose(id), 'Asset kind': word(attributes?.assetKind), Information: known(itemIds), 'Held by': known(holderIds.map(holder => memberOf(holder) ?? holder)),
+        'Component kind': list(about), 'Trust zone': known(boundaryIds), Domain: word(attributes?.informationDomain),
+        Confidentiality: word(attributes?.confidentialityNeed), Integrity: word(attributes?.integrityNeed), Availability: word(attributes?.availabilityNeed),
+    });
+    for (const { element: { id, attributes }, about, by } of surfaces.filter(({ element }) => security.includes(element))) add('EntryPoints', {
+        Name: title('EntryPoints', id), Purpose: purpose(id), Units: list([...about].flatMap(at => memberOf(at) ?? []).map(nameOf)), Channels: list(channels.filter(({ ports }) => ports.some(port => about.has(port))).map(({ name }) => name)),
+        Exposure: attributes?.exposureLevel ?? '', 'Reached by': known(by), Wireless: attributes?.wireless ?? '', Encrypted: attributes?.encrypted ?? '',
+    });
+    for (const { id, attributes } of security.filter(element => conforms(element, 'Threat'))) add('Threats', {
+        Name: title('Threats', id), Purpose: purpose(id), Categories: list(listed(attributes?.threatCategory).map(word)), Threatens: list(sources('threatenedBy', id).flatMap(asset => assetNames.get(asset) ?? [])),
+        Attacker: known(relationshipsOfType(model, 'attributedToThreatActor').filter(link => link.sourceId === id).map(link => link.targetId)), 'Mitigated by': known(sources('mitigates', id)),
+    });
+    const decisions = vulnerabilityTriage(model);
+    for (const element of security.filter(element => conforms(element, 'Vulnerability'))) {
+        const { cve, cwes, score, vector } = vulnerabilityFacts(element);
+        add('Vulnerabilities', {
+            Name: title('Vulnerabilities', element.id), Purpose: purpose(element.id), CVE: cve ?? '', CWE: list(cwes), 'CVSS score': score === undefined ? '' : String(score), 'CVSS vector': vector ?? '',
+            Affects: list(references(element, 'affectedElement').flatMap(id => partNames.get(id) ?? nameIn(memberOf(id) ?? id))),
+            Decisions: list(decisions.flatMap(({ vulnerability, softwareId, current }) => vulnerability.id === element.id && current ? [`${(softwareId && elements[softwareId]?.name) ?? 'Not said for which software'}: ${current.status}`.replace(/;/g, ',')] : [])),
+        });
     }
 
     // ── What could not be said ───────────────────────────────────────────────
@@ -395,10 +511,14 @@ export function spectraTables(model: MemoModelDTO, subjectId: string): SpectraEx
     gap('Exchanges', overNetwork, 'link goes over a shared network, which does not say who sends to whom', 'links go over a shared network, which does not say who sends to whom');
     gap('Exchanges', noEncryption, 'exchange does not say whether it is encrypted', 'exchanges do not say whether they are encrypted');
     gap('Mitigations', noTarget, 'mitigation protects no exported unit', 'mitigations protect no exported unit');
-    gaps.push({ table: 'Threads', text: 'Threads, flows, missions, phases and tasks are not exported.' });
-
-    const subject = system ? elements[system]?.name ?? '' : '';
-    return { gaps, tables: (Object.keys(COLUMNS) as SpectraTableName[]).map(name => ({ name, title: `SPECTRA ${name} for system ${subject}`, columns: COLUMNS[name].split(','), rows: rows[name] })) };
+    const tables: SpectraTable[] = Object.keys(rows).map(name => {
+        const fields = mapping.filter(field => field.table === name);
+        return { name, title: `SPECTRA ${name} for system ${subject}`, columns: fields.map(field => field.column), rows: rows[name], ...(fields.every(field => field.added) ? { added: true } : {}) };
+    });
+    const empty = tables.filter(({ name }) => ![...filled].some(field => field.startsWith(`${name}.`)));
+    if (empty.length) gaps.push({ table: empty[0].name, text: `Not exported at all: ${empty.map(({ name }) => name).join(', ')}.` });
+    return { system: subject, gaps, tables, exchanges, assets: facts, blank: mapping.filter(field => field.blankReason) };
 }
 
-const listed = (value: string | undefined) => (value ?? '').replace(/^\((.*)\)$/, '$1').split(',').map(item => item.trim().replace(/^"|"$/g, '')).filter(Boolean);
+/** The values of an attribute that can hold several: `(a, b)`. */
+export const listed = (value: string | undefined) => (value ?? '').replace(/^\((.*)\)$/, '$1').split(',').map(item => item.trim().replace(/^"|"$/g, '')).filter(Boolean);

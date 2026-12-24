@@ -33,6 +33,7 @@ import { importCsvCommand, importRelCsvCommand, importTemplateCommand, importDif
 import { importEaCommand, importCameoCommand } from './import-ea.js';
 import { importSysandCommand } from './import-sysand.js';
 import { importOwlCommand } from './import-owl.js';
+import { exportSpectraCommand, importSpectraCommand, type SpectraExportOptions, type SpectraImportOptions } from './spectra.js';
 import { lockCommand } from './lock.js';
 import { upgradeCommand } from './upgrade.js';
 import { installCommand } from './install.js';
@@ -227,6 +228,16 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         await exportJsonCommand(options);
     });
 
+    withToolchainOptions(
+        exportCmd
+            .command('spectra')
+            .description('Export a system for a security assessment, as a draft based on SPECTRA 1.0 beta 1')
+            .option('--of <name>', 'The security assessment scope or system to export; needed when the model has several')
+            .option('-f, --format <format>', 'csv (one ZIP of tables), json or sysml', 'csv')
+            .option('-o, --output <file>', 'Output file; a file that is there is never overwritten')
+            .option('-C, --dir <dir>', 'Model directory', '.'),
+    ).action(async (options: SpectraExportOptions) => { await exportSpectraCommand(options); });
+
     exportCmd
         .command('dhf')
         .description('Export DHF documents (HTML, Markdown, DOCX, PDF)')
@@ -355,6 +366,17 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         .action(async (file: string, options: { output?: string; package?: string; dryRun?: boolean }) => {
             await importCsvCommand(file, options);
         });
+
+    withToolchainOptions(
+        importCmd
+            .command('spectra')
+            .description('Import SPECTRA 1.0 beta 1 tables (a folder or ZIP of CSV files, or a JSON file MEMO wrote) as a new SysML file')
+            .argument('<path>', 'Folder, ZIP or JSON file')
+            .option('-o, --output <file>', 'Output .sysml file; a file that is there is never overwritten')
+            .option('-p, --package <name>', 'Package name in the generated file')
+            .option('--dry-run', 'Print the SysML and the report without writing')
+            .option('-C, --dir <dir>', 'Model directory', '.'),
+    ).action(async (path: string, options: SpectraImportOptions) => { await importSpectraCommand(path, options); });
 
     importCmd
         .command('source')

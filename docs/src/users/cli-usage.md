@@ -198,7 +198,13 @@ memo-architect export dhf --format docx          # every document: docx, pdf, ht
 memo-architect export doc DOC-ICD-001 -f pdf    # one document by its id: docx, pdf, html or md
 memo-architect export dhf --release relPumpD -f md   # the design history of one release
 memo-architect dhf review-packet
+memo-architect export spectra --of assessmentScope     # draft SPECTRA tables of one scope or system: csv, json or sysml
+memo-architect import spectra tables.zip -o model/imported.sysml   # SPECTRA tables as a new SysML file
 ```
+
+`import spectra` writes one new file, only when it compiles with the project, and never changes a file that is there.
+`--dry-run` shows the result first. [Mapping to SPECTRA](https://memoarchitect.com/memo/ontology/spectra-mapping/) says
+which MEMO element fills each column, and what does not come back.
 
 See [Import Existing Data](importing-data.md) and [DHF Workbench](dhf-workbench.md).
 

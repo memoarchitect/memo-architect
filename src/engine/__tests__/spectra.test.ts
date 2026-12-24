@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { attackSurface } from '../analysis/attack-surface.js';
 import { spectraTables, type SpectraTableName } from '../analysis/spectra.js';
-import { brokenConstraints } from './spectra-constraints.js';
+import { exchangeFieldKind } from './spectra-fields.js';
+import { spectraProblems } from '../analysis/spectra-check.js';
 import type { MemoElement, MemoModelDTO, MemoRelationship } from '../index.js';
 
 const FORMAT = 'SPECTRA CSV 1.0 beta 1';
@@ -39,6 +40,7 @@ function model(extra: MemoElement[] = [], links: MemoRelationship[] = []): MemoM
         registries: {
             relationships: [],
             kinds: [
+                exchangeFieldKind(),
                 kind('MemoElement', 'part def'), kind('System', 'part def', 'MemoElement'), kind('Software', 'part def', 'MemoElement', [['Artifacts.Category', 'Software']]),
                 kind('NetPort', 'port def'), kind('Reading', 'item def', undefined, [['Datatypes.Category', 'Information']]),
                 kind('User', 'part def', 'MemoElement', [['Agents.Category', 'Operator']]),
@@ -60,8 +62,8 @@ const rows = (name: SpectraTableName, of = made()) => of.tables.find(table => ta
 describe('spectraTables', () => {
     it('keeps the constraints the document states, and titles every table', () => {
         const result = made();
-        expect(brokenConstraints(result)).toEqual([]);
-        expect(result.tables).toHaveLength(19);
+        expect(spectraProblems(result.tables)).toEqual([]);
+        expect(result.tables.filter(table => !table.added)).toHaveLength(19);
         expect(result.tables[1].title).toBe('SPECTRA Subsystems for system Monitor');
     });
 
@@ -109,7 +111,7 @@ describe('spectraTables', () => {
         ]);
         Object.assign(grouped.workspaceMembership!.membership, { ours: ['Monitor'], far: ['Server'], all: ['Whole'] });
         const result = made(grouped, 'scope'), exported = rows('Units', result).map(row => row.Name);
-        expect(brokenConstraints(result)).toEqual([]);
+        expect(spectraProblems(result.tables)).toEqual([]);
         expect(exported).toEqual(expect.arrayContaining(['app', 'store', 'far']));
         expect(exported).not.toEqual(expect.arrayContaining(['ours']));
         expect(exported).not.toEqual(expect.arrayContaining(['all']));
@@ -133,7 +135,7 @@ describe('spectraTables', () => {
         expect(over('subscribes')).toEqual(['server app true']);
         expect(over('unsaid')).toEqual([]);
         expect(result.gaps).toContainEqual({ table: 'Exchanges', text: '1 item has no stated sender, and its exchange is left out' });
-        expect(brokenConstraints(result)).toEqual([]);
+        expect(spectraProblems(result.tables)).toEqual([]);
     });
 
     it('leaves out what is about another system', () => {
@@ -153,7 +155,7 @@ describe('spectraTables', () => {
             element('box', 'part', 'Software', {}, { name: 'store' }), element('box::p', 'port', 'NetPort'), element('app::p', 'port', 'NetPort'),
             element('odd', 'part', 'Server', {}, { name: 'a; b' }), element('odd::p', 'port', 'NetPort'),
         ], [rel('x', 'interface', 'app::p', 'box::p'), rel('y', 'interface', 'app::p', 'odd::p')]));
-        expect(brokenConstraints(twin)).toEqual([]);
+        expect(spectraProblems(twin.tables)).toEqual([]);
         expect(rows('Units', twin).filter(row => row.Name.startsWith('store')).length).toBe(2);
         expect(rows('Units', twin).some(row => row.Name.includes(';'))).toBe(false);
     });

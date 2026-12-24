@@ -84,9 +84,11 @@ connection : DerivesCyberRequirement
 **Apps & Tools › Cybersecurity** shows one system or the whole model:
 
 - **STRIDE** sorts the threats by category.
+- **SPECTRA** lists the information that crosses each link of a system, and its
+  assets, with what the model states about how each is protected.
 - **Attack surface** works out the entry points of a system from its ports and
   context. Confirm an entry point, or dismiss it with a reason. **Export SPECTRA
-  tables** writes a draft set of CSV files, based on SPECTRA, and lists what the
+  tables** writes a draft set of tables as CSV, JSON or SysML, based on SPECTRA, and lists what the
   model does not state.
 - **Storage and boundaries** lists stored information and trust boundaries.
 - **Triage** records the assessment of each vulnerability.

@@ -1,26 +1,26 @@
 // The constraints SPECTRA's CSV volume states for its tables, as a check: there is no public tool to read a file with.
 // It shows that the tables agree with each other. That they agree with the model is for the tests to compare.
 
-import type { SpectraExport, SpectraTableName } from '../analysis/spectra.js';
+import type { SpectraTable, SpectraTableName } from './spectra.js';
 
-/** Every broken constraint, in words. Empty when the tables hold together. */
-export function brokenConstraints({ tables }: SpectraExport): string[] {
-    const broken: string[] = [];
-    const rows = (name: SpectraTableName) => tables.find(table => table.name === name)!.rows;
+/** Every broken constraint, by table. Empty when the tables hold together. */
+export function spectraProblems(tables: readonly SpectraTable[]): { table: string; text: string }[] {
+    const broken: { table: string; text: string }[] = [];
+    const rows = (name: SpectraTableName) => tables.find(table => table.name === name)?.rows ?? [];
     const names = (...of: SpectraTableName[]) => of.flatMap(name => rows(name).map(row => row.Name));
     const parts = (value: string | undefined) => (value ?? '').split(';').map(item => item.trim()).filter(Boolean);
     for (const { name, columns, rows: own } of tables) {
         if (columns.includes('Name')) {
             const seen = own.map(row => row.Name.toLowerCase());
-            for (const value of seen) if (!value || seen.filter(other => other === value).length > 1) broken.push(`${name}: the name "${value}" is not unique`);
+            for (const value of seen) if (!value || seen.filter(other => other === value).length > 1) broken.push({ table: name, text: `the name "${value}" is not unique` });
         }
-        for (const row of own) for (const column of Object.keys(row)) if (!columns.includes(column)) broken.push(`${name}: no column ${column}`);
+        for (const row of own) for (const column of Object.keys(row)) if (!columns.includes(column)) broken.push({ table: name, text: `no column ${column}` });
     }
     const refer = (name: SpectraTableName, column: string, ...targets: SpectraTableName[]) => {
         const known = names(...targets);
         for (const row of rows(name)) for (const value of parts(row[column])) {
             const count = known.filter(other => other === value).length;
-            if (count !== 1) broken.push(`${name}.${column}: "${value}" matches ${count} rows`);
+            if (count !== 1) broken.push({ table: name, text: `${column}: "${value}" matches ${count} rows` });
         }
     };
     refer('Units', 'Section', 'Sections'); refer('Units', 'Subsystem', 'Subsystems'); refer('Units', 'Parent', 'Units');
@@ -34,7 +34,7 @@ export function brokenConstraints({ tables }: SpectraExport): string[] {
 
     const internal = new Map(rows('Units').map(row => [row.Name, row.isInternal === 'true']));
     const flag = (name: SpectraTableName, row: Record<string, string>, column: string, value: boolean) => {
-        if ((row[column] === 'true') !== value) broken.push(`${name}.${column}: "${row.Name ?? `${row.From} to ${row.To}`}" should be ${value}`);
+        if ((row[column] === 'true') !== value) broken.push({ table: name, text: `${column}: "${row.Name ?? `${row.From} to ${row.To}`}" should be ${value}` });
     };
     const exchanges = rows('Exchanges');
     for (const row of exchanges) {
