@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DiagramLayout } from '../protocol/messages.js';
 import { edgeAttachment } from '../index.js';
 import {
-    layoutBlindRevision, layoutFromStatements, layoutToStatements, readFileLayouts,
+    layoutBlindRevision, layoutFromStatements, layoutRangeShift, layoutToStatements, readFileLayouts,
     replaceViewLayout, scanViewLayouts, stripLayout,
 } from '../model/view-layout-block.js';
 
@@ -103,9 +103,41 @@ describe('layout statements in a view', () => {
     it('touches only its own view, and strips back to the original text', () => {
         const written = replaceViewLayout(SOURCE, 'outer::inner::overview', layout)!;
         expect(written).not.toBe(SOURCE);
-        expect(stripLayout(written)).toBe(IMPORTED);
+        expect(stripLayout(written)).toBe(SOURCE);
         expect(readFileLayouts(written)['outer::inner::later::overview']).toBeUndefined();
-        expect(layoutBlindRevision(written)).toBe(layoutBlindRevision(IMPORTED));
+        expect(layoutBlindRevision(written)).toBe(layoutBlindRevision(SOURCE));
+    });
+
+    describe('where a source range is after a layout save', () => {
+        // A two-byte letter before the ranges: a compiler counts bytes.
+        const model = SOURCE.replace('part def Pump', 'part def Größe;\n    part def Pump');
+        const rangeOf = (text: string, declaration: string) => {
+            const at = text.indexOf(declaration);
+            return { offset: Buffer.byteLength(text.slice(0, at)), length: Buffer.byteLength(declaration) };
+        };
+        const declarations = ['part def Größe;', 'part pump : Pump;', 'part after : Pump;', 'expose pump::**;'];
+        const first = replaceViewLayout(model, 'outer::inner::overview', layout)!;
+        const second = replaceViewLayout(first, 'outer::inner::later::overview', { nodes: { größe: { x: 1, y: 2 } }, edges: {} })!;
+        const removed = replaceViewLayout(second, 'outer::inner::overview', null)!;
+
+        it.each([['the first save', model, first], ['a second view', first, second], ['both at once', model, second], ['a layout removed', second, removed], ['nothing', first, first]])(
+            'follows %s', (_, before, after) => {
+                const move = layoutRangeShift(before, after)!;
+                for (const declaration of declarations) expect(move(rangeOf(before, declaration)), declaration).toEqual(rangeOf(after, declaration));
+            });
+
+        it('gives no answer when more than layout changed', () => {
+            expect(layoutRangeShift(model, first.replace('part after', 'part later'))).toBeUndefined();
+        });
+
+        it('puts layout inserted where a declaration starts or ends outside of it', () => {
+            const view = (inside: string) => `package p { view v : V {${inside}} part b; }`;
+            const statement = '@MemoLayoutNode { :>> element = "a"; :>> x = 1; :>> y = 2; }';
+            const [before, after] = [view('expose a;'), view(`expose a;${statement}`)];
+            const move = layoutRangeShift(before, after)!;
+            expect(move(rangeOf(before, 'expose a;'))).toEqual(rangeOf(after, 'expose a;'));
+            expect(move(rangeOf(before, 'part b;'))).toEqual(rangeOf(after, 'part b;'));
+        });
     });
 
     it('replaces rather than appends, and removes cleanly', () => {

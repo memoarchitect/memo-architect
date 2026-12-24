@@ -94,6 +94,8 @@ export interface DevServerOptions {
     pinned?: import('../protocol/messages.js').PinnedInfo;
     /** The model the last accepted build made, which the query engines read. */
     memoModel?: () => import('@memoarchitect/tools').MemoModel | undefined;
+    /** Whether the last accepted build read the package layout statements are typed by, so an import of it resolves. */
+    layoutPackageLoaded?: () => boolean;
     /** The scope of one workspace (a system or the system of systems), or undefined when it is not one. */
     workspaceScope?: (root: string) => Pick<import('@memoarchitect/tools').WorkspaceScope, 'subjects' | 'foreign'> | undefined;
     /** Where the person's role and workspace are read from: the working project, for a pinned one. */
@@ -159,6 +161,8 @@ export interface DevServer {
      * an editor).
      */
     refreshLayouts(files: readonly string[]): void;
+    /** Move the source ranges the published model holds for one file, after its layout statements moved the text. */
+    moveSourceRanges(file: string, move: (range: { offset: number; length: number }) => { offset: number; length: number }): void;
     /** Reject every model mutation until a clean runtime is relaunched. */
     lockMutations(message: RestartRequiredMessage): void;
     /**
@@ -2197,7 +2201,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                     // diagram, and nowhere else. A diagram that is not a declared
                     // view keeps its layout for the session only.
                     const saved = diagram
-                        ? await saveViewLayout(options.projectRoot, diagram, layout, (await authoringContext()).outlines, portKeyCodec(currentModel()))
+                        ? await saveViewLayout(options.projectRoot, diagram, layout, (await authoringContext()).outlines, portKeyCodec(currentModel()), options.layoutPackageLoaded?.())
                         : { success: false, reason: `no view "${diagramId}" is declared` } as const;
                     if (!saved.success) {
                         if (requestId) ws.send(JSON.stringify({ type: 'diagram:layout:saved', payload: { diagramId, requestId, error: saved.reason } }));
@@ -3314,6 +3318,14 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
             if (Object.keys(layouts).length === 0) return;
             const message = JSON.stringify({ type: 'diagram:layout', payload: { layouts } });
             for (const client of clients) if (client.readyState === 1) client.send(message);
+        },
+        moveSourceRanges(file, move) {
+            const model = currentModel();
+            if (!model) return;
+            // New objects: the compiler may give the same relationships to the next build of the text it read.
+            model.relationships = model.relationships.map(relationship =>
+                relationship.sourceRange && relationship.file.replaceAll('\\', '/') === file
+                    ? { ...relationship, sourceRange: move(relationship.sourceRange) } : relationship);
         },
         consumeWriteTransactions(files: readonly string[]) {
             const matched: Record<string, string> = {};

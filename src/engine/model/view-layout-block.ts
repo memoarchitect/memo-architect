@@ -59,6 +59,10 @@ export interface ScannedView {
 }
 
 const LAYOUT_PREFIX = 'MemoLayout';
+/** The ontology package the statements' metadata definitions are in. */
+export const LAYOUT_PACKAGE = 'memo_viewpoints_definitions_layout';
+/** A line that imports the whole of it. */
+const LAYOUT_IMPORT = new RegExp(`^[ \\t]*((?:private[ \\t]+)?import[ \\t]+${LAYOUT_PACKAGE}::\\*[ \\t]*;)`, 'gm');
 const DECLARATION_PREFIXES = /^(?:(?:#[\w:]+|@[\w:]+)\s+)*(?:(?:private|protected|public|abstract|standard|library|variation|individual|ref|in|out|inout|readonly|derived|end|constant)\s+)*/;
 const DECLARATION = /^([A-Za-z]+)\s+(?:def\s+)?(?:<[^>]*>\s*)?('(?:[^'\\]|\\.)*'|[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*)/;
 
@@ -548,29 +552,76 @@ export function layoutToStatements(layout: DiagramLayout, indent: string, portKe
 
 // ─── editing a source file ───────────────────────────────────────────────────
 
-/** Remove every layout statement, with the line it sits on when it is alone there. */
-function removeStatements(text: string, statements: readonly LayoutStatement[]): string {
-    let out = text;
-    for (const st of [...statements].sort((a, z) => z.start - a.start)) {
-        let from = st.start;
-        let to = st.end;
-        const lineStart = out.lastIndexOf('\n', from - 1) + 1;
-        const lineEnd = out.indexOf('\n', to);
-        const before = out.slice(lineStart, from);
-        const after = out.slice(to, lineEnd < 0 ? out.length : lineEnd);
-        if (/^[ \t]*$/.test(before) && /^[ \t\r]*$/.test(after)) {
-            from = lineStart;
-            to = lineEnd < 0 ? out.length : lineEnd + 1;
-        }
-        out = out.slice(0, from) + out.slice(to);
+/** The parts of `text` its layout statements take: each statement, or the whole line when only layout is on it. */
+function layoutRanges(text: string, statements: readonly { start: number; end: number }[]): { start: number; end: number }[] {
+    const ranges: { start: number; end: number }[] = [];
+    const sorted = [...statements].sort((a, z) => a.start - z.start);
+    for (let first = 0; first < sorted.length;) {
+        // Statements that share a line go together.
+        let last = first;
+        while (last + 1 < sorted.length && !text.slice(sorted[last].end, sorted[last + 1].start).includes('\n')) last++;
+        const group = sorted.slice(first, last + 1);
+        const start = group[0].start, end = group[group.length - 1].end;
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+        const newline = text.indexOf('\n', end);
+        const lineEnd = newline < 0 ? text.length : newline + 1;
+        const around = [text.slice(lineStart, start), ...group.slice(1).map((st, i) => text.slice(group[i].end, st.start)), text.slice(end, lineEnd)];
+        if (around.every(part => /^\s*$/.test(part))) ranges.push({ start: lineStart, end: lineEnd });
+        else for (const { start: from, end: to } of group) ranges.push({ start: from, end: to });
+        first = last + 1;
     }
-    return out;
+    return ranges;
 }
 
-/** The text with every view's layout statements removed; the text itself when there are none. */
+/** Remove every layout statement, with the line it sits on when it is alone there. */
+function removeStatements(text: string, statements: readonly { start: number; end: number }[]): string {
+    let out = '';
+    let at = 0;
+    for (const range of layoutRanges(text, statements)) {
+        out += text.slice(at, range.start);
+        at = range.end;
+    }
+    return out + text.slice(at);
+}
+
+/**
+ * Where a source range of `before` is in `after`, when the two texts differ only in layout statements. Ranges are in
+ * bytes, as a compiler states them. Undefined when anything else differs: such a file has to be compiled again.
+ */
+export function layoutRangeShift(
+    before: string, after: string,
+): ((range: { offset: number; length: number }) => { offset: number; length: number }) | undefined {
+    if (stripLayout(before) !== stripLayout(after)) return undefined;
+    const cuts = (text: string) => layoutRanges(text, everyLayoutPart(text)).map(range => ({
+        start: Buffer.byteLength(text.slice(0, range.start)), size: Buffer.byteLength(text.slice(range.start, range.end)),
+    }));
+    const [from, to] = [cuts(before), cuts(after)];
+    /** `open` for a position where a range starts: layout inserted right there goes before it, not into it. */
+    const move = (position: number, open: boolean) => {
+        let moved = position;
+        for (const cut of from) if (cut.start + cut.size <= position) moved -= cut.size;
+        for (const cut of to) if (open ? cut.start <= moved : cut.start < moved) moved += cut.size;
+        return moved;
+    };
+    return ({ offset, length }) => {
+        const start = move(offset, true);
+        return { offset: start, length: move(offset + length, false) - start };
+    };
+}
+
+/** Every view's layout statements, and the import of the package they are typed by, which the first save adds. */
+function everyLayoutPart(text: string): { start: number; end: number }[] {
+    const statements = text.includes('@MemoLayout') ? scanViewLayouts(text).flatMap(view => view.statements) : [];
+    const imports = [...text.matchAll(LAYOUT_IMPORT)].map(found => {
+        const start = found.index + found[0].length - found[1].length;
+        return { start, end: start + found[1].length };
+    });
+    return [...imports, ...statements];
+}
+
+/** The text without layout: no view's layout statements, nor the import they need. The text itself when it has none. */
 export function stripLayout(text: string): string {
-    if (!text.includes('@MemoLayout')) return text;
-    const statements = scanViewLayouts(text).flatMap(view => view.statements);
+    const statements = everyLayoutPart(text);
     return statements.length === 0 ? text : removeStatements(text, statements);
 }
 
@@ -620,7 +671,6 @@ export function replaceViewLayout(text: string, viewId: string, layout: DiagramL
     return withLayoutImport(inserted);
 }
 
-const LAYOUT_PACKAGE = 'memo_viewpoints_definitions_layout';
 
 /**
  * The statements are typed by metadata definitions in the ontology's layout
