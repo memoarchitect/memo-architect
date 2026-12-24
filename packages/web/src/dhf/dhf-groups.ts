@@ -50,6 +50,7 @@ const CATEGORY_ORDER: readonly string[] = [
     'Architecture & Design',
     'Risk & Safety',
     'Verification & Validation',
+    'Reports & Studies',
     'Cybersecurity & Post-Market',
     'Regulatory & Compliance',
 ];
