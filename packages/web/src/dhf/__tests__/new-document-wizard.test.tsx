@@ -82,7 +82,7 @@ describe('NewDocumentWizard', () => {
         expect(folderNodes.every(el => el.getAttribute('aria-expanded') === 'false')).toBe(true);
         const folderLabels = folderNodes.map(el => el.getAttribute('aria-label') ?? el.textContent ?? '');
         expect(folderLabels).not.toContain('21 CFR Part 820');
-        expect(folderLabels).not.toContain('FDA Cybersecurity Guidance 2023');
+        expect(folderLabels).not.toContain('FDA Cybersecurity Guidance');
     });
 
     it('supports tree expand/collapse, single selection, and toggling MEMO templates off', async () => {
