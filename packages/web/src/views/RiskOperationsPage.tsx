@@ -32,7 +32,8 @@ import { ontologyLabel } from '../lib/ontology-labels';
 import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
 
-type RiskTab = 'sha' | 'hw-dfmea' | 'sw-dfmea' | 'pfmea' | 'ufmea' | 'clinical' | 'matrix';
+type RiskTab = 'sha' | 'hw-dfmea' | 'sw-dfmea' | 'pfmea' | 'ufmea' | 'clinical' | 'libraries' | 'matrix';
+type LibrarySubTab = 'hazards' | 'situations' | 'harms' | 'controls';
 type RiskLayout = 'explorer' | 'table';
 type RiskStatusFilter = 'all' | 'unmitigated' | 'elevated' | 'benefit-risk';
 type InspectorTab = 'chain' | 'properties' | 'relations';
@@ -161,6 +162,7 @@ export function RiskOperationsPage() {
 
     const [selectedSystem, setSelectedSystem] = useState<string>('');
     const [activeTab, setActiveTab] = useState<RiskTab>('sha');
+    const [librarySubTab, setLibrarySubTab] = useState<LibrarySubTab>('hazards');
     const [layout, setLayout] = useState<RiskLayout>('explorer');
     const [groupByFolder, setGroupByFolder] = useState(false);
     const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set());
@@ -217,6 +219,7 @@ export function RiskOperationsPage() {
                 uFmea: [] as MemoElement[],
                 clinicalItems: [] as MemoElement[],
                 hazards: [] as MemoElement[],
+                situations: [] as MemoElement[],
                 harms: [] as MemoElement[],
                 controls: [] as MemoElement[],
                 matrices: [] as MemoElement[],
@@ -297,6 +300,7 @@ export function RiskOperationsPage() {
         const uFmea: MemoElement[] = [];
         const clinicalItems: MemoElement[] = [];
         const hazards: MemoElement[] = [];
+        const situations: MemoElement[] = [];
         const harms: MemoElement[] = [];
         const controls: MemoElement[] = [];
         const matrices: MemoElement[] = [];
@@ -307,6 +311,7 @@ export function RiskOperationsPage() {
                 continue;
             }
             if (kindConformsTo(el.kind, 'Hazard', registry)) hazards.push(el);
+            if (kindConformsTo(el.kind, 'HazardousSituation', registry) || kindConformsTo(el.kind, 'SequenceOfEvents', registry)) situations.push(el);
             if (kindConformsTo(el.kind, 'Harm', registry)) harms.push(el);
             if (kindConformsTo(el.kind, 'RiskControl', registry)) controls.push(el);
 
@@ -334,7 +339,7 @@ export function RiskOperationsPage() {
 
         return {
             allRiskElements, shaRisks, hwFmea, swFmea, pFmea, uFmea, clinicalItems,
-            hazards, harms, controls, matrices, linkedById, mitigationsById, hazardsById, harmsById,
+            hazards, situations, harms, controls, matrices, linkedById, mitigationsById, hazardsById, harmsById,
         };
     }, [model, activeSystemId, realSystems]);
 
@@ -474,13 +479,14 @@ export function RiskOperationsPage() {
                                     { value: 'pfmea' as RiskTab, label: `pFMEA (${data.pFmea.length})` },
                                     { value: 'ufmea' as RiskTab, label: `Use / UEIP (${data.uFmea.length})` },
                                     { value: 'clinical' as RiskTab, label: `Clinical / Harms (${data.clinicalItems.length})` },
-                                    { value: 'matrix' as RiskTab, label: `Risk Matrix & Controls` },
+                                    { value: 'libraries' as RiskTab, label: `Libraries (${data.hazards.length + data.situations.length + data.harms.length + data.controls.length})` },
+                                    { value: 'matrix' as RiskTab, label: `Risk Matrix` },
                                 ]}
                                 value={activeTab}
                                 onChange={next => { setActiveTab(next); setSelectedId(null); }}
                             />
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                                {activeTab !== 'matrix' && (
+                                {activeTab !== 'matrix' && activeTab !== 'libraries' && (
                                     <ViewSwitch
                                         views={['explorer', 'table'] as const}
                                         labels={{ explorer: 'Explorer', table: 'Table' }}
@@ -512,7 +518,7 @@ export function RiskOperationsPage() {
                                     onChange={next => { setSelectedSystem(next); setSelectedId(null); }}
                                 />
                             )}
-                            {(layout !== 'explorer' || activeTab === 'matrix') && (
+                            {(layout !== 'explorer' || activeTab === 'matrix' || activeTab === 'libraries') && (
                                 <SearchField value={search} onChange={setSearch} placeholder="Filter by ID, hazard, failure mode, harm, effect…" />
                             )}
                             <button type="button" className="op-pill" aria-pressed={statusFilter === 'unmitigated'} onClick={() => setStatusFilter(statusFilter === 'unmitigated' ? 'all' : 'unmitigated')}>
@@ -555,7 +561,131 @@ export function RiskOperationsPage() {
                     </div>
                 )}
 
-                {activeTab === 'matrix' ? (
+                {activeTab === 'libraries' ? (() => {
+                    const q = search.trim().toLowerCase();
+                    const filterLib = (list: MemoElement[]) => !q ? list : list.filter(el =>
+                        [el.shortId, el.attributes?.providedId, el.name, el.doc, el.attributes?.clinicalImpact, el.attributes?.severity]
+                            .filter(Boolean).join(' ').toLowerCase().includes(q),
+                    );
+                    const libRows =
+                        librarySubTab === 'hazards' ? filterLib(data.hazards) :
+                        librarySubTab === 'situations' ? filterLib(data.situations) :
+                        librarySubTab === 'harms' ? filterLib(data.harms) :
+                        filterLib(data.controls);
+                    return (
+                        <PageSection
+                            title="ISO 14971 Shared Risk Libraries"
+                            note={`${libRows.length} items`}
+                        >
+                            <div style={{ display: 'grid', gap: 14 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                                    <Segmented
+                                        label="Library table"
+                                        options={[
+                                            { value: 'hazards' as LibrarySubTab, label: `All Hazards (${data.hazards.length})` },
+                                            { value: 'situations' as LibrarySubTab, label: `All Hazardous Situations (${data.situations.length})` },
+                                            { value: 'harms' as LibrarySubTab, label: `All Harms (${data.harms.length})` },
+                                            { value: 'controls' as LibrarySubTab, label: `All Risk Controls (${data.controls.length})` },
+                                        ]}
+                                        value={librarySubTab}
+                                        onChange={setLibrarySubTab}
+                                    />
+                                    {writable && (
+                                        <button
+                                            type="button"
+                                            className="ui-pill"
+                                            onClick={() => setAddingKind(
+                                                librarySubTab === 'hazards' ? 'Hazard' :
+                                                librarySubTab === 'situations' ? 'HazardousSituation' :
+                                                librarySubTab === 'harms' ? 'Harm' : 'RiskControl',
+                                            )}
+                                        >
+                                            + Add {librarySubTab === 'hazards' ? 'hazard' : librarySubTab === 'situations' ? 'hazardous situation' : librarySubTab === 'harms' ? 'harm' : 'risk control'}
+                                        </button>
+                                    )}
+                                </div>
+                                {libRows.length === 0 ? (
+                                    <PageEmpty title="No items in this library yet." text="Add elements or clear your search filter." />
+                                ) : (
+                                    <div style={{ border: `1px solid ${COLOR.border}`, borderRadius: 12, background: COLOR.surface, overflow: 'hidden' }}>
+                                        <div style={{ maxHeight: '70vh', overflow: 'auto' }}>
+                                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                                                <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+                                                    <tr style={{ background: COLOR.surfaceAlt, borderBottom: `1px solid ${COLOR.border}` }}>
+                                                        <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 105 }}>ID</th>
+                                                        <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>
+                                                            {librarySubTab === 'hazards' ? 'Hazard' :
+                                                             librarySubTab === 'situations' ? 'Hazardous Situation / Scenario' :
+                                                             librarySubTab === 'harms' ? 'Harm' : 'Risk Control'}
+                                                        </th>
+                                                        {librarySubTab === 'harms' && (
+                                                            <>
+                                                                <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Clinical Impact</th>
+                                                                <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 110 }}>Severity</th>
+                                                            </>
+                                                        )}
+                                                        {librarySubTab === 'hazards' && (
+                                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 150 }}>Mitigations</th>
+                                                        )}
+                                                        {librarySubTab === 'situations' && (
+                                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Linked Harms / Risks</th>
+                                                        )}
+                                                        {librarySubTab === 'controls' && (
+                                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Control Type / Description</th>
+                                                        )}
+                                                        <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 95 }}>Links</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {libRows.map((el, idx) => {
+                                                        const idText = String(el.attributes?.providedId ?? el.shortId ?? '—');
+                                                        const links = data.linkedById.get(el.id) ?? [];
+                                                        const mits = data.mitigationsById.get(el.id) ?? [];
+                                                        const hm = data.harmsById.get(el.id) ?? [];
+                                                        return (
+                                                            <tr key={el.id} style={{ borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`, background: idx % 2 === 0 ? COLOR.surface : '#FAFBFD' }}>
+                                                                <td style={{ padding: '7px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
+                                                                    {idText}
+                                                                </td>
+                                                                <td style={{ padding: '7px 10px' }}>
+                                                                    <TableLink onOpen={() => openProfile(el)}>{el.name}</TableLink>
+                                                                </td>
+                                                                {librarySubTab === 'harms' && (
+                                                                    <>
+                                                                        <td style={{ padding: '7px 10px', fontSize: 12, color: COLOR.secondary }}>{String(el.attributes?.clinicalImpact ?? el.doc ?? '—')}</td>
+                                                                        <td style={{ padding: '7px 8px', textAlign: 'center', fontSize: 11.5, fontWeight: 600, color: COLOR.secondary }}>{niceEnum(el.attributes?.severity)}</td>
+                                                                    </>
+                                                                )}
+                                                                {librarySubTab === 'hazards' && (
+                                                                    <td style={{ padding: '7px 10px', fontSize: 12, fontWeight: 600, color: mits.length ? '#047857' : '#B42318' }}>
+                                                                        {mits.length ? `${mits.length} control${mits.length === 1 ? '' : 's'}` : 'Unmitigated'}
+                                                                    </td>
+                                                                )}
+                                                                {librarySubTab === 'situations' && (
+                                                                    <td style={{ padding: '7px 10px', fontSize: 12, color: COLOR.secondary }}>
+                                                                        {hm.length ? hm.map(h => String(h.attributes?.clinicalImpact ?? h.name)).join('; ') : (el.doc || '—')}
+                                                                    </td>
+                                                                )}
+                                                                {librarySubTab === 'controls' && (
+                                                                    <td style={{ padding: '7px 10px', fontSize: 12, color: COLOR.secondary }}>
+                                                                        {niceEnum(el.attributes?.controlType ?? el.attributes?.controlMeasureKind)} {el.doc ? `· ${el.doc}` : ''}
+                                                                    </td>
+                                                                )}
+                                                                <td style={{ padding: '7px 8px', textAlign: 'center', fontSize: 12, color: COLOR.muted }}>
+                                                                    {links.length}
+                                                                </td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </PageSection>
+                    );
+                })() : activeTab === 'matrix' ? (
                     <div style={{ display: 'grid', gap: 18 }}>
                         <div style={{ border: `1px solid ${COLOR.border}`, borderRadius: 12, background: COLOR.surface, padding: 18 }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
