@@ -82,6 +82,7 @@ interface HierarchyIndex {
 function buildHierarchyIndex(model: MemoModelDTO, discipline: DisciplineFilter): HierarchyIndex {
     const registries = getRegistries(model);
     const defOf = model.workspaceMembership?.definitionOf ?? {};
+    const home = model.workspaceMembership?.home ?? {};
     const ontologyKindById = new Map<string, string>();
     const rawChildren = new Map<string, Set<string>>();
 
@@ -108,7 +109,7 @@ function buildHierarchyIndex(model: MemoModelDTO, discipline: DisciplineFilter):
 
     for (const rel of model.relationships) {
         const t = rel.type.toLowerCase();
-        if (t === 'composes' || t === 'contains' || t === 'containspart') {
+        if (t === 'composes' || t === 'contains' || t === 'containspart' || t === 'realizedby' || t === 'realizedbyrosnodegroup') {
             addEdge(rel.sourceId, rel.targetId);
         } else if (t === 'deployedon') {
             addEdge(rel.targetId, rel.sourceId);
@@ -117,7 +118,52 @@ function buildHierarchyIndex(model: MemoModelDTO, discipline: DisciplineFilter):
         }
     }
 
-    // Resolve effective children (falling through from a usage to its definition when the usage owns no sub-parts directly).
+    // Bridge System / SystemOfSystems definitions to their primary structural usage (where constituent parts live)
+    // and attach top-level HardwareSystem / SoftwareSystem roots belonging to each workspace.
+    const usagesByDef = new Map<string, string[]>();
+    for (const el of Object.values(model.elements)) {
+        const d = defOf[el.id] ?? el.typedBy;
+        if (d && d !== el.id && model.elements[d]) {
+            const list = usagesByDef.get(d) ?? [];
+            list.push(el.id);
+            usagesByDef.set(d, list);
+        }
+    }
+    const wsRoots = new Set((model.workspaceMembership?.workspaces ?? []).map(w => w.root));
+    for (const rootId of wsRoots) {
+        const usages = usagesByDef.get(rootId) ?? [];
+        if (usages.length > 0 && (rawChildren.get(rootId)?.size ?? 0) === 0) {
+            // Pull children from the richest usage (most owned/composed sub-parts) onto the workspace root.
+            const sorted = [...usages].sort((a, b) => (rawChildren.get(b)?.size ?? 0) - (rawChildren.get(a)?.size ?? 0));
+            for (const u of sorted) {
+                for (const kid of rawChildren.get(u) ?? []) {
+                    addEdge(rootId, kid);
+                }
+            }
+        }
+    }
+
+    // Attach top-level HardwareSystem / SoftwareSystem roots to their home workspace so HW/SW drill-down
+    // is always reachable directly under each System and System of Systems.
+    const hasStructuralParent = new Set<string>();
+    for (const kids of rawChildren.values()) {
+        for (const k of kids) hasStructuralParent.add(k);
+    }
+    for (const el of Object.values(model.elements)) {
+        const ok = ontologyKindById.get(el.id) ?? el.kind;
+        if (ok !== 'HardwareSystem' && ok !== 'SoftwareSystem') continue;
+        const h = home[el.id];
+        if (!h || !wsRoots.has(h) || h === el.id) continue;
+        if (!hasStructuralParent.has(el.id)) {
+            addEdge(h, el.id);
+        } else {
+            // Also attach under its home system if its only parent is in another workspace (e.g. SoS SoftwareSystem).
+            const parentInSameHome = [...rawChildren.entries()].some(([p, kids]) => kids.has(el.id) && (p === h || home[p] === h));
+            if (!parentInSameHome) addEdge(h, el.id);
+        }
+    }
+
+    // Resolve effective children (falling through from a usage to its definition, or from a definition to its richest usage).
     const effectiveChildrenIds = (id: string, seen = new Set<string>()): string[] => {
         if (seen.has(id)) return [];
         seen.add(id);
@@ -125,7 +171,13 @@ function buildHierarchyIndex(model: MemoModelDTO, discipline: DisciplineFilter):
         if (direct.length > 0) return direct;
         const defId = defOf[id] ?? model.elements[id]?.typedBy;
         if (defId && defId !== id && model.elements[defId]) {
-            return effectiveChildrenIds(defId, seen);
+            const defKids = effectiveChildrenIds(defId, seen);
+            if (defKids.length > 0) return defKids;
+        }
+        const usages = usagesByDef.get(id) ?? [];
+        if (usages.length > 0) {
+            const best = [...usages].sort((a, b) => (rawChildren.get(b)?.size ?? 0) - (rawChildren.get(a)?.size ?? 0))[0];
+            if (best && !seen.has(best)) return effectiveChildrenIds(best, seen);
         }
         return [];
     };
