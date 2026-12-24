@@ -472,6 +472,7 @@ export function RequirementsPage() {
                                         background: COLOR.surface,
                                         maxHeight: '72vh',
                                         overflowY: 'auto',
+                                        overflowX: 'hidden',
                                     }}
                                 >
                                     <div style={{
@@ -493,7 +494,7 @@ export function RequirementsPage() {
                                             <FolderIcon open={false} pkg color={COLOR.secondary} />
                                         </ToolButton>
                                     </div>
-                                    <div style={{ padding: '4px 4px' }}>
+                                    <div style={{ padding: '4px 8px 4px 4px' }}>
                                         {shown.length === 0 ? (
                                             <p style={{ margin: 12, fontSize: FONT.sm, color: COLOR.muted }}>No requirements match the current filters.</p>
                                         ) : groupByFolder ? (
@@ -507,7 +508,8 @@ export function RequirementsPage() {
                                                                 <ExplorerFolderRow
                                                                     id={node.id}
                                                                     pkg
-                                                                    label={<span style={{ fontSize: 14 }}>{node.name}</span>}
+                                                                    heading={depth === 0}
+                                                                    label={<span style={{ fontSize: 15, fontWeight: depth === 0 ? 600 : 500 }}>{node.name}</span>}
                                                                     ariaLabel={node.name}
                                                                     count={total}
                                                                     expanded={expanded}
