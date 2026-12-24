@@ -4,6 +4,7 @@
 import type { MemoModelDTO } from '@engine/browser';
 import { describe, expect, it } from 'vitest';
 import type { CoreGraph } from '../../core/graph';
+import { absoluteBoxes, routeEdges } from '../../core/EdgeRouter';
 import { layoutGraph } from '../../core/LayoutEngine';
 import { activityGraph, bddGraph, behaviorTreeGraph, contextGraph, ibdGraph, riskGraph, stateMachineGraph } from '../index';
 import cartJson from './fixtures/patrol-cart.json';
@@ -79,6 +80,17 @@ describe('activityGraph', () => {
         const laned = activityGraph(cart, { action: at('patrol') });
         const laneOf = (path: string) => laned.nodes.find(({ id }) => id === node(laned, path).parentId)?.label;
         expect([laneOf('patrol::plan'), laneOf('patrol::clear'), laneOf('patrol::move'), laneOf('patrol::wait')]).toEqual(['Patrol cart', 'Patrol cart', 'Drive unit', 'Unallocated']);
+    });
+    it('takes what passes between steps round the decision between them', async () => {
+        for (const drawn of [graph, activityGraph(cart, { action: at('patrol') })]) {
+            const layout = await layoutGraph(drawn), { x, y, width, height } = absoluteBoxes(drawn, layout).get(at('patrol::clear'))!;
+            const points = routeEdges(drawn, layout).get(drawn.edges.find(({ line }) => line === 'dashed')!.id)!;
+            const through = points.slice(1).some((point, index) => {
+                const from = points[index];
+                return Math.max(from.x, point.x) > x && Math.min(from.x, point.x) < x + width && Math.max(from.y, point.y) > y && Math.min(from.y, point.y) < y + height;
+            });
+            expect(through).toBe(false);
+        }
     });
     it('draws nothing for an action without steps', () => {
         expect(activityGraph(cart, { action: at('patrol::wait') })).toMatchObject({ nodes: [], edges: [] });

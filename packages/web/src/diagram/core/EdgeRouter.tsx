@@ -1,17 +1,17 @@
 // How the lines of a placed graph run, and the line itself. Each line leaves its port or wall square on and turns at
-// right angles (`views/orthogonal-router.ts`). The tidy route goes round the boxes; it is slower, so it is asked for
-// and never run while something moves.
+// right angles (`views/orthogonal-router.ts`), and one that would run through a box it does not join goes round it. The
+// tidy route plans every line against the others; it is slower, so it is asked for.
 
 import { BaseEdge, type EdgeProps } from '@xyflow/react';
 import { COLOR, EDGE } from '../../styles/tokens';
 import {
-    routeDirectOrthogonalEdges, routeOrthogonalEdges, type OrthogonalRouteRequest, type RoutePoint,
+    routeDirectOrthogonalEdges, routeOrthogonalEdges, segmentIntersectsRect, type OrthogonalRouteRequest, type RouteObstacle, type RoutePoint,
 } from '../../views/orthogonal-router';
 import { placePorts } from './block-metrics';
 import { ancestorsOf, parentsOf, type CoreBox, type CoreEdge, type CoreEndMark, type CoreGraph, type CoreLayout, type CoreLine, type CoreSide } from './graph';
 
 export type { RoutePoint } from '../../views/orthogonal-router';
-export interface RouteOptions { /** Go round the boxes. */ tidy?: boolean }
+export interface RouteOptions { /** Plan every line against the others, not only those with a box in their way. */ tidy?: boolean }
 
 const OPPOSITE: Record<CoreSide, CoreSide> = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
 
@@ -84,10 +84,30 @@ export function routeEdges(graph: CoreGraph, layout: CoreLayout, { tidy = false 
         sourceAncestorIds: ancestorsOf(source!.node, parents), targetAncestorIds: ancestorsOf(target!.node, parents),
         sourceSide: source!.side, targetSide: target!.side,
     }));
-    const routes = tidy
-        ? routeOrthogonalEdges(requests, [...boxes].map(([id, box]) => ({ id, ...box })))
-        : routeDirectOrthogonalEdges(requests);
+    const obstacles = [...boxes].map(([id, box]) => ({ id, ...box }));
+    const routes = tidy ? routeOrthogonalEdges(requests, obstacles) : clearRoutes(requests, obstacles);
     for (const edge of edges.filter(looped)) routes.set(edge.id, loopRoute(boxes.get(edge.source)!));
+    return routes;
+}
+
+/** How many lines are taken round boxes in one drawing; past it the rest run straight, so a crowded drawing still opens at once. */
+const DETOURS = 40;
+
+/** Each line straight to where it goes, and round the boxes where one it does not join is in the way. */
+function clearRoutes(requests: OrthogonalRouteRequest[], obstacles: RouteObstacle[]): Map<string, RoutePoint[]> {
+    const routes = routeDirectOrthogonalEdges(requests);
+    const blocked = (request: OrthogonalRouteRequest, points: readonly RoutePoint[]) => {
+        const joined = new Set([request.sourceNodeId, request.targetNodeId, ...request.sourceAncestorIds ?? [], ...request.targetAncestorIds ?? []]);
+        return obstacles.some(box => !joined.has(box.id) && points.slice(1).some((point, at) => segmentIntersectsRect(points[at], point, box, -1)));
+    };
+    const detours = requests.filter(request => blocked(request, routes.get(request.id)!)).slice(0, DETOURS);
+    if (detours.length === 0) return routes;
+    const moving = new Set(detours.map(({ id }) => id));
+    const planned = routeOrthogonalEdges(requests, obstacles, undefined, undefined, { fixedRoutes: new Map([...routes].filter(([id]) => !moving.has(id))) });
+    for (const request of detours) {
+        const round = planned.get(request.id);
+        if (round && !blocked(request, round)) routes.set(request.id, round);
+    }
     return routes;
 }
 

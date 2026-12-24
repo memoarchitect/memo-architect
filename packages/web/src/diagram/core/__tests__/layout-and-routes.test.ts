@@ -129,14 +129,14 @@ describe('routeEdges', () => {
         expect([points[0].y, points.at(-1)!.y]).toEqual([60, 200]);
     });
 
-    it('goes round a box in the way when asked to be tidy', () => {
+    it('goes round a box in the way, asked to be tidy or not', () => {
         const graph: CoreGraph = { nodes: ['a', 'wall', 'b'].map(id => node(id)), edges: [edge('a', 'b')] };
         const places: [string, CoreBox][] = [['a', box(0, 100)], ['wall', box(200, 60, 100, 140)], ['b', box(400, 100)]];
         const through = (points: RoutePoint[]) => points.slice(1).some((point, at) => {
             const from = points[at];
             return Math.max(point.x, from.x) > 200 && Math.min(point.x, from.x) < 300 && Math.max(point.y, from.y) > 60 && Math.min(point.y, from.y) < 200;
         });
-        expect(through(route(graph, places).get('a-b')!)).toBe(true);
+        expect(through(route(graph, places).get('a-b')!)).toBe(false);
         expect(through(route(graph, places, true).get('a-b')!)).toBe(false);
     });
 
