@@ -11,7 +11,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { indexKinds, kindConformsTo, relationshipsOfType, type MemoElement } from '@engine/browser';
-import { useModelStore } from '../store/model-store';
+import { useModelStore, getRegistries } from '../store/model-store';
 import { Table, TableLink, TileList, ViewSwitch, type TileItem } from '../components/TileViews';
 import { SearchField, Segmented, ToolButton } from '../components/ui/Controls';
 import { SystemSelect } from '../components/ui/SystemSelect';
@@ -23,6 +23,7 @@ import { ExplorerFolderRow, FolderIcon } from '../components/ExplorerFolderRow';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { elementColor } from '../lib/element-colors';
+import { ontologyKindOf } from '../lib/element-presentation';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { buildPackageForest, type ForestNode } from '../lib/explorer-package-forest';
 import { elementUrl } from '../router';
@@ -707,9 +708,11 @@ export function RequirementsPage() {
 
                                                 {detailTab === 'relations' && (() => {
                                                     type RelRow = { key: string; item: MemoElement; relationLabel: string };
+                                                    const registries = getRegistries(model);
                                                     const byType = new Map<string, { kind: string; label: string; rows: RelRow[] }>();
                                                     const addRelRow = (item: MemoElement, relationLabel: string) => {
-                                                        const kind = item.kind || 'Other';
+                                                        const rawKind = item.kind || 'Other';
+                                                        const kind = ontologyKindOf(model, registries, rawKind) || rawKind;
                                                         const label = ontologyLabel(model.registries, kind);
                                                         const entry = byType.get(label) ?? { kind, label, rows: [] };
                                                         const key = `${item.id}|${relationLabel}`;
@@ -773,9 +776,25 @@ export function RequirementsPage() {
                                                                                 color: COLOR.primary,
                                                                             }}
                                                                         >
-                                                                            <span style={{ fontSize: 10, color: COLOR.muted, width: 10, textAlign: 'center' }}>
-                                                                                {collapsed ? '▸' : '▾'}
-                                                                            </span>
+                                                                            <svg
+                                                                                width="14"
+                                                                                height="14"
+                                                                                viewBox="0 0 16 16"
+                                                                                fill="none"
+                                                                                stroke="currentColor"
+                                                                                strokeWidth="2"
+                                                                                strokeLinecap="round"
+                                                                                strokeLinejoin="round"
+                                                                                aria-hidden="true"
+                                                                                style={{
+                                                                                    color: COLOR.secondary,
+                                                                                    flexShrink: 0,
+                                                                                    transform: collapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
+                                                                                    transition: 'transform 120ms ease',
+                                                                                }}
+                                                                            >
+                                                                                <path d="M4 6l4 4 4-4" />
+                                                                            </svg>
                                                                             <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0 }} />
                                                                             <span style={{ flex: 1 }}>{group.label}</span>
                                                                             <span style={{

@@ -285,9 +285,25 @@ function KindCard({ kind, rows, model, open, onNavigate, onRemove, busy }: {
                     cursor: 'pointer', textAlign: 'left',
                 }}
             >
-                <span aria-hidden style={{ fontSize: 10, color: COLOR.muted, width: 10, textAlign: 'center', flexShrink: 0 }}>
-                    {isCollapsed ? '▸' : '▾'}
-                </span>
+                <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    style={{
+                        color: COLOR.secondary,
+                        flexShrink: 0,
+                        transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
+                        transition: 'transform 120ms ease',
+                    }}
+                >
+                    <path d="M4 6l4 4 4-4" />
+                </svg>
                 <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0 }} />
                 <span style={{ fontSize: FONT.sm, fontWeight: 650, color: COLOR.primary, flex: 1, minWidth: 0 }} className="truncate">
                     {label}
