@@ -87,6 +87,29 @@ describe('declaring a view in a new file', () => {
         expect(text).not.toContain('providedId');
     });
 
+    it('leaves a view declared inside another as it is, and what it shows to it', async () => {
+        const { root, model } = project();
+        const file = 'model/views/outer.sysml', viewId = 'plant_views::outer';
+        const inner = '        view detail : MemoDiagramView {\n            expose plant::selected;\n        }\n';
+        writeFileSync(join(root, file), `package plant_views {\n    view outer : MemoDiagramView {\n        expose plant::host;\n${inner}    }\n}\n`);
+        model.elements[viewId] = { id: viewId, file, package: 'plant_views', attributes: { autoPopulate: 'false' } };
+        for (const name of ['host', 'selected', 'third']) model.elements[`plant::${name}`] = { id: `plant::${name}`, name, kind: 'LogicalComponent', package: 'plant', attributes: {} };
+        const outlines: OutlineSource = {
+            async outline(at, text) {
+                const span = (from: string, to: string) => ({ start: text.indexOf(from), end: text.indexOf(to, text.indexOf(from)) + to.length, fields: [], role: 'declaration' as const, metaclass: 'ViewUsage' });
+                return { file: at, text, roots: [{ key: viewId, ...span('view outer', '\n    }'), members: [{ key: `${viewId}::detail`, ...span('view detail', '\n        }'), members: [] }] }] };
+            },
+            async verify() { return undefined; },
+        };
+        const diagram = { id: 'outer', elementId: viewId, elementIds: ['plant::host', 'plant::selected'], containedElementIds: ['plant::selected'] } as any;
+        expect((await updateViewExpose(root, model, diagram, ['plant::host', 'plant::selected', 'plant::third'], outlines)).success).toBe(true);
+        const written = readFileSync(join(root, file), 'utf8');
+        expect(written).toContain(inner);
+        expect(written.match(/expose plant::\w+/g)).toEqual(['expose plant::host', 'expose plant::third', 'expose plant::selected']);
+        expect(await updateViewExpose(root, model, diagram, ['plant::host'], outlines))
+            .toEqual({ success: false, reason: '"selected" is shown by a view inside this one; change that view' });
+    });
+
     it('keeps manual membership exact when adding and removing elements', async () => {
         const { root, model } = project();
         const file = 'model/views/manual.sysml';

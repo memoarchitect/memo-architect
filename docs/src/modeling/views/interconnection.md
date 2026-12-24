@@ -141,6 +141,12 @@ It opens from the view list, and in a book or a dashboard like any other view. O
 go down, and select **Up one level** to go back. The drawing is worked out from the model, so it
 has no layout to arrange or save.
 
+## A view inside a bigger view
+
+A diagram can reuse a smaller one, written in the model as `ref view controlDetail :> firingControlIBD;`.
+It then shows the parts of the smaller diagram too. The two keep separate layouts. To add or
+remove what the smaller diagram shows, change the smaller diagram.
+
 ## Related
 
 - [Hardware and physical layer](../layers/hardware-physical.md) — the kinds a
