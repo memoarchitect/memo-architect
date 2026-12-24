@@ -14,10 +14,13 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO } from '@engine/browser';
-import { useModelStore, getRegistries } from '../store/model-store';
-import { PageEmpty, PageFrame } from '../components/ui/PageFrame';
+import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
+import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
 import { SearchField, Segmented } from '../components/ui/Controls';
 import { SystemSelect } from '../components/ui/SystemSelect';
+import { TableLink } from '../components/TileViews';
+import { ElementRelationships } from '../components/element-profile/ElementRelationships';
+import { ElementAttributes } from './ElementAttributes';
 import { NewElementForm } from './NewElementForm';
 import { elementColor } from '../lib/element-colors';
 import { ontologyKindOf } from '../lib/element-presentation';
@@ -125,7 +128,6 @@ export function RiskOperationsPage() {
     const [inspectorTab, setInspectorTab] = useState<InspectorTab>('chain');
     const [matrixMode, setMatrixMode] = useState<'initial' | 'residual'>('residual');
     const [addingKind, setAddingKind] = useState<string | null>(null);
-    const [collapsedRelGroups, setCollapsedRelGroups] = useState<Set<string>>(() => new Set());
 
     const writable = connected && !pinned;
 
@@ -589,7 +591,18 @@ export function RiskOperationsPage() {
                         text="Switch tabs above, clear filters, or add a new risk element to start populating this analysis."
                     />
                 ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(300px, 380px)', gap: 16, alignItems: 'start' }}>
+                    <PageSection
+                        title={
+                            activeTab === 'sha' ? 'System Hazard Analysis (ISO 14971)' :
+                            activeTab === 'hw-dfmea' ? 'Hardware Design FMEA' :
+                            activeTab === 'sw-dfmea' ? 'Software & SOUP Design FMEA' :
+                            activeTab === 'pfmea' ? 'Process FMEA (pFMEA)' :
+                            activeTab === 'ufmea' ? 'Use-Related Risk Analysis (UEIP / uFMEA)' :
+                            'Clinical Risk & Harms'
+                        }
+                        note={String(currentItems.length)}
+                    >
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(320px, 400px)', gap: 16, alignItems: 'start' }}>
                         {/* Left/Main: Segregated compact risk table */}
                         <div style={{ border: `1px solid ${COLOR.border}`, borderRadius: 12, background: COLOR.surface, overflow: 'hidden' }}>
                             <div style={{ maxHeight: '68vh', overflow: 'auto' }}>
@@ -718,24 +731,9 @@ export function RiskOperationsPage() {
                                     ...hz.flatMap(h => data.mitigationsById.get(h.id) ?? []),
                                 ].filter((v, idx, arr) => arr.findIndex(x => x.id === v.id) === idx);
                                 const linked = data.linkedById.get(inspectedEl.id) ?? [];
-                                const byType = new Map<string, { kind: string; label: string; rows: { key: string; item: MemoElement; relationLabel: string }[] }>();
-                                for (const link of linked) {
-                                    const lk = ontologyKindOf(model, registries, link.el.kind) || link.el.kind;
-                                    const label = ontologyLabel(model.registries, lk);
-                                    const dir = link.dir === 'out' ? '→' : '←';
-                                    const relLabel = `${link.relType.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())} ${dir}`;
-                                    const entry = byType.get(label) ?? { kind: lk, label, rows: [] };
-                                    const key = `${link.el.id}|${relLabel}`;
-                                    if (!entry.rows.some(r => r.key === key)) entry.rows.push({ key, item: link.el, relationLabel: relLabel });
-                                    byType.set(label, entry);
-                                }
-                                const relGroups = [...byType.values()].sort((a, b) => a.label.localeCompare(b.label));
-                                const propRows = Object.entries(inspectedEl.attributes ?? {})
-                                    .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
-                                    .map(([k, v]) => ({
-                                        key: k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()),
-                                        value: typeof v === 'string' ? v.replace(/^.*::/, '') : JSON.stringify(v),
-                                    }));
+                                const elRels = getRelationshipsForElement(model, inspectedEl.id);
+                                const elOutgoing = elRels.filter(r => r.sourceId === inspectedEl.id);
+                                const elIncoming = elRels.filter(r => r.targetId === inspectedEl.id);
 
                                 return (
                                     <div style={{ display: 'grid', gap: 12 }}>
@@ -748,14 +746,14 @@ export function RiskOperationsPage() {
                                                 </div>
                                                 <h3 style={{ margin: '4px 0 0', fontSize: 16, color: COLOR.primary, overflowWrap: 'anywhere' }}>{inspectedEl.name}</h3>
                                             </div>
-                                            <button type="button" className="ui-pill" onClick={() => openProfile(inspectedEl)}>Profile</button>
+                                            <button type="button" className="ui-pill" onClick={() => openProfile(inspectedEl)}>Open profile</button>
                                         </div>
 
                                         <Segmented
                                             label="Risk inspector tabs"
                                             options={[
                                                 { value: 'chain' as InspectorTab, label: 'Risk Chain' },
-                                                { value: 'properties' as InspectorTab, label: `Properties (${propRows.length})` },
+                                                { value: 'properties' as InspectorTab, label: 'Properties' },
                                                 { value: 'relations' as InspectorTab, label: `Relations (${linked.length})` },
                                             ]}
                                             value={inspectorTab}
@@ -794,19 +792,19 @@ export function RiskOperationsPage() {
                                                     <div>
                                                         <div style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, marginBottom: 3 }}>Hazard ({hz.length})</div>
                                                         {hz.length ? hz.map(h => (
-                                                            <div key={h.id}><button type="button" onClick={() => openProfile(h)} style={{ border: 0, padding: 0, background: 'none', color: '#0F628B', cursor: 'pointer', fontSize: 12.5 }}>{h.name}</button></div>
+                                                            <div key={h.id}><TableLink onOpen={() => openProfile(h)}>{h.name}</TableLink></div>
                                                         )) : <span style={{ color: COLOR.faint }}>—</span>}
                                                     </div>
                                                     <div>
                                                         <div style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, marginBottom: 3 }}>Harm ({hm.length})</div>
                                                         {hm.length ? hm.map(h => (
-                                                            <div key={h.id}><button type="button" onClick={() => openProfile(h)} style={{ border: 0, padding: 0, background: 'none', color: '#0F628B', cursor: 'pointer', fontSize: 12.5 }}>{String(h.attributes?.clinicalImpact ?? h.name)}</button></div>
+                                                            <div key={h.id}><TableLink onOpen={() => openProfile(h)}>{String(h.attributes?.clinicalImpact ?? h.name)}</TableLink></div>
                                                         )) : <span style={{ color: COLOR.faint }}>—</span>}
                                                     </div>
                                                     <div>
                                                         <div style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, marginBottom: 3 }}>Mitigations & Controls ({mits.length})</div>
                                                         {mits.length ? mits.map(m => (
-                                                            <div key={m.id}><button type="button" onClick={() => openProfile(m)} style={{ border: 0, padding: 0, background: 'none', color: '#0F628B', cursor: 'pointer', fontSize: 12.5, textAlign: 'left' }}>{m.shortId ? `${m.shortId} · ${m.name}` : m.name}</button></div>
+                                                            <div key={m.id}><TableLink onOpen={() => openProfile(m)}>{m.shortId ? `${m.shortId} · ${m.name}` : m.name}</TableLink></div>
                                                         )) : <span style={{ color: '#B42318', fontWeight: 600, fontSize: 12 }}>No control linked</span>}
                                                     </div>
                                                 </div>
@@ -814,61 +812,16 @@ export function RiskOperationsPage() {
                                         )}
 
                                         {inspectorTab === 'properties' && (
-                                            <div style={{ border: `1px solid ${COLOR.borderLight}`, borderRadius: 8, overflow: 'hidden' }}>
-                                                {propRows.map((row, idx) => (
-                                                    <div key={row.key} style={{
-                                                        display: 'grid', gridTemplateColumns: '115px minmax(0, 1fr)', gap: 8,
-                                                        padding: '6px 10px', fontSize: 12,
-                                                        background: idx % 2 === 0 ? COLOR.surface : COLOR.surfaceAlt,
-                                                        borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`,
-                                                    }}>
-                                                        <span style={{ fontWeight: 600, color: COLOR.muted }}>{row.key}</span>
-                                                        <span style={{ color: COLOR.primary, overflowWrap: 'anywhere' }}>{row.value}</span>
-                                                    </div>
-                                                ))}
-                                            </div>
+                                            <ElementAttributes element={inspectedEl} model={model} writable={writable} violations={[]} />
                                         )}
 
                                         {inspectorTab === 'relations' && (
-                                            <div style={{ display: 'grid', gap: 8 }}>
-                                                {relGroups.length === 0 ? (
-                                                    <p style={{ margin: 0, fontSize: 12.5, color: COLOR.faint, fontStyle: 'italic' }}>No relationships yet.</p>
-                                                ) : relGroups.map(group => {
-                                                    const collapsed = collapsedRelGroups.has(group.label);
-                                                    const gColor = elementColor({ kind: group.kind }, model);
-                                                    return (
-                                                        <div key={group.label} style={{ border: `1px solid ${COLOR.borderLight}`, borderRadius: 8, overflow: 'hidden' }}>
-                                                            <button type="button" onClick={() => setCollapsedRelGroups(prev => {
-                                                                const next = new Set(prev);
-                                                                if (next.has(group.label)) next.delete(group.label); else next.add(group.label);
-                                                                return next;
-                                                            })} style={{
-                                                                display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '6px 9px',
-                                                                border: 0, background: `linear-gradient(90deg, ${gColor}12, ${COLOR.surfaceAlt} 70%)`,
-                                                                cursor: 'pointer', textAlign: 'left', fontSize: 12, fontWeight: 600, color: COLOR.primary,
-                                                            }}>
-                                                                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                                                                    style={{ color: COLOR.secondary, flexShrink: 0, transform: collapsed ? 'rotate(-90deg)' : 'rotate(0deg)', transition: 'transform 120ms ease' }}>
-                                                                    <path d="M4 6l4 4 4-4" />
-                                                                </svg>
-                                                                <span style={{ width: 7, height: 7, borderRadius: 999, background: gColor, flexShrink: 0 }} />
-                                                                <span style={{ flex: 1 }}>{group.label}</span>
-                                                                <span style={{ fontSize: 11, color: COLOR.muted }}>{group.rows.length}</span>
-                                                            </button>
-                                                            {!collapsed && group.rows.map(r => (
-                                                                <div key={r.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, padding: '5px 9px', borderTop: `1px solid ${COLOR.borderLight}`, fontSize: 12 }}>
-                                                                    <button type="button" onClick={() => openProfile(r.item)} style={{ border: 0, padding: 0, background: 'none', color: '#0F628B', cursor: 'pointer', textAlign: 'left', fontSize: 12 }}>
-                                                                        {r.item.name}
-                                                                    </button>
-                                                                    <span style={{ fontSize: 10.5, fontWeight: 600, color: '#1D4ED8', background: '#EFF6FF', borderRadius: 999, padding: '1px 6px', flexShrink: 0 }}>
-                                                                        {r.relationLabel}
-                                                                    </span>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
+                                            <ElementRelationships
+                                                element={inspectedEl}
+                                                outgoing={elOutgoing}
+                                                incoming={elIncoming}
+                                                density="panel"
+                                            />
                                         )}
                                     </div>
                                 );
@@ -877,6 +830,7 @@ export function RiskOperationsPage() {
                             )}
                         </aside>
                     </div>
+                    </PageSection>
                 )}
             </PageFrame>
         </div>
