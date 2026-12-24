@@ -901,7 +901,8 @@ export function UiScreensWorkspace() {
         const elementById = (id?: string) => (id ? Object.values(model.elements).find(element => element.id === id) : undefined);
         return <UiScreensBook model={model} groups={bookGroups} chapterId={readChapter?.screen.id} sectionId={readRegion?.id}
             onRead={(screenId, regionId) => goTo({ screen: elementById(screenId), region: elementById(regionId) })}
-            onEdit={(chapter, section) => goTo({ edit: true, screen: chapter.screen, region: section?.element })} />;
+            onEdit={(chapter, section) => goTo({ edit: true, screen: chapter.screen, region: section?.element })}
+            onAddScreen={() => { setCreateScreenOpen(true); goTo({ edit: true }); }} />;
     }
     /** The chapter of the screen being edited: its regions, numbered as the reader numbers them. */
     const editChapter = screen ? bookChapters.find(chapter => chapter.screen.id === screen.id) : undefined;

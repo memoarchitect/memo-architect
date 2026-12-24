@@ -14,6 +14,7 @@ import { useModelStore, getRegistries, getRelationshipsForElement } from '../sto
 import { ElementRelationships } from '../components/element-profile/ElementRelationships';
 import { DisclosureButton } from '../components/ui/DisclosureButton';
 import { SearchField, Segmented } from '../components/ui/Controls';
+import { SystemSelect } from '../components/ui/SystemSelect';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { renderDashboardHtml } from '../dhf/document-renderer';
 import { documentThemeCss } from '../dhf/document-theme';
@@ -93,7 +94,7 @@ export function ScreenFigureView({ figure, callouts = [], label, onCallout, maxH
     </figure>;
 }
 
-export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onEdit }: {
+export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onEdit, onAddScreen }: {
     model: MemoModelDTO;
     groups: ScreenBookGroup[];
     /** The screen being read, by element id; the first screen when absent. */
@@ -102,21 +103,43 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
     sectionId?: string;
     onRead: (screenId: string, regionId?: string) => void;
     onEdit: (chapter: ScreenChapter, section?: ScreenSection) => void;
+    onAddScreen?: () => void;
 }) {
     const settings = useModelStore(s => s.dhfSettings);
+    const connected = useModelStore(s => s.connected);
+    const pinned = useModelStore(s => s.pinned);
+    const createRelationship = useModelStore(s => s.createRelationship);
     const theme = useMemo(() => documentThemeCss(settings), [settings]);
     const navigate = useNavigate();
+    const [selectedGroupKey, setSelectedGroupKey] = useState<string>('');
     const [search, setSearch] = useState('');
     const [expanded, setExpanded] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<'description' | 'relations'>('description');
     const [collapsedAggGroups, setCollapsedAggGroups] = useState<Set<string>>(() => new Set());
+    const [linkingScreen, setLinkingScreen] = useState(false);
+    const [linkBusy, setLinkBusy] = useState(false);
+    const [linkStatus, setLinkStatus] = useState<string | null>(null);
     const toc = useRef<HTMLElement>(null);
-    const chapters = useMemo(() => groups.flatMap(group => group.chapters), [groups]);
+
+    const allChapters = useMemo(() => groups.flatMap(group => group.chapters), [groups]);
+    const activeGroup = useMemo(() => {
+        if (selectedGroupKey) {
+            const found = groups.find(g => g.key === selectedGroupKey);
+            if (found) return found;
+        }
+        if (chapterId) {
+            const byChapter = groups.find(g => g.chapters.some(c => c.screen.id === chapterId));
+            if (byChapter) return byChapter;
+        }
+        return groups[0];
+    }, [groups, selectedGroupKey, chapterId]);
+
+    const chapters = useMemo(() => activeGroup?.chapters ?? [], [activeGroup]);
     const chapter = chapters.find(c => c.screen.id === chapterId) ?? chapters[0];
     const section = chapter?.sections.find(s => s.element.id === sectionId);
     const query = search.trim().toLowerCase();
-    useEffect(() => setExpanded(null), [chapter?.screen.id]);
+    useEffect(() => { setExpanded(null); setLinkingScreen(false); setLinkStatus(null); }, [chapter?.screen.id, section?.element.id]);
     useEffect(() => {
         if (!query) toc.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
     }, [chapter, section, query]);
@@ -192,6 +215,81 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
     const aggRelCount = aggregatedChildRelations.reduce((sum, g) => sum + g.rows.length, 0);
     const totalRelCount = directRelCount + aggRelCount;
 
+    const screenById = useMemo(() => new Map(allChapters.map(c => [c.screen.id, c])), [allChapters]);
+    const sectionOwnerById = useMemo(() => {
+        const map = new Map<string, { chapter: ScreenChapter; section: ScreenSection }>();
+        for (const c of allChapters) {
+            for (const s of c.sections) map.set(s.element.id, { chapter: c, section: s });
+        }
+        return map;
+    }, [allChapters]);
+
+    // Outgoing `navigatesTo` links (activating this region/screen opens another screen/window).
+    const opensScreens = useMemo(() => {
+        const seen = new Set<string>();
+        const out: ScreenChapter[] = [];
+        for (const rel of relationships.outgoing) {
+            if (rel.type.toLowerCase() !== 'navigatesto') continue;
+            const target = screenById.get(rel.targetId);
+            if (target && !seen.has(target.screen.id)) {
+                seen.add(target.screen.id);
+                out.push(target);
+            }
+        }
+        return out;
+    }, [relationships.outgoing, screenById]);
+
+    // Incoming `navigatesTo` links (which regions/screens open this screen).
+    const openedFrom = useMemo(() => {
+        const out: { id: string; label: string; screenId: string; regionId?: string }[] = [];
+        const seen = new Set<string>();
+        for (const rel of relationships.incoming) {
+            if (rel.type.toLowerCase() !== 'navigatesto') continue;
+            if (seen.has(rel.sourceId)) continue;
+            seen.add(rel.sourceId);
+            const sec = sectionOwnerById.get(rel.sourceId);
+            if (sec) {
+                out.push({
+                    id: rel.sourceId,
+                    label: `${titleOf(sec.chapter.screen)} › ${sec.section.number} ${titleOf(sec.section.element)}`,
+                    screenId: sec.chapter.screen.id,
+                    regionId: sec.section.element.id,
+                });
+            } else {
+                const srcScreen = screenById.get(rel.sourceId);
+                if (srcScreen) {
+                    out.push({ id: rel.sourceId, label: titleOf(srcScreen.screen), screenId: srcScreen.screen.id });
+                }
+            }
+        }
+        return out;
+    }, [relationships.incoming, sectionOwnerById, screenById]);
+
+    const writable = connected && !pinned && !isStaticViewer();
+    const linkableScreens = useMemo(() => {
+        const already = new Set([chapter.screen.id, ...opensScreens.map(c => c.screen.id)]);
+        return allChapters.filter(c => !already.has(c.screen.id));
+    }, [allChapters, chapter.screen.id, opensScreens]);
+
+    const handleLinkScreen = async (targetScreenId: string) => {
+        setLinkBusy(true);
+        setLinkStatus(null);
+        const outcome = await createRelationship({
+            type: 'NavigatesTo',
+            sourceId: element.id,
+            targetId: targetScreenId,
+            direction: 'outgoing',
+            selectedElementId: element.id,
+        });
+        setLinkBusy(false);
+        if (outcome.success) {
+            setLinkingScreen(false);
+            setLinkStatus('Linked navigation target.');
+        } else {
+            setLinkStatus(outcome.error ?? 'Could not link screen.');
+        }
+    };
+
     const openTargetProfile = (target: MemoElement) => {
         useModelStore.getState().selectElement(target.id);
         useModelStore.getState().setActiveMode('catalog');
@@ -217,24 +315,51 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
         </header>
         <div className="book-body">
             <aside className="book-index">
-                <h2>Screens</h2>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                    <h2 style={{ margin: 0 }}>Screens</h2>
+                    {onAddScreen && !isStaticViewer() && (
+                        <button type="button" className="ui-pill" style={{ fontSize: 11.5, padding: '3px 9px' }} onClick={onAddScreen}>
+                            + Add screen
+                        </button>
+                    )}
+                </div>
+                {groups.length > 0 && (
+                    <div style={{ marginBottom: 8 }}>
+                        <SystemSelect
+                            label="Software system"
+                            choices={groups.map(g => ({
+                                key: g.key,
+                                value: g.key,
+                                label: g.heading,
+                                depth: 0,
+                            }))}
+                            value={activeGroup?.key ?? ''}
+                            onChange={nextKey => {
+                                setSelectedGroupKey(nextKey);
+                                const nextGroup = groups.find(g => g.key === nextKey);
+                                if (nextGroup?.chapters[0]) read(nextGroup.chapters[0].screen.id);
+                            }}
+                            style={{ width: '100%' }}
+                        />
+                    </div>
+                )}
                 <SearchField value={search} onChange={setSearch} placeholder="Search screens and regions" />
                 <nav ref={toc} aria-label="Screens and regions">
-                    {groups.map(group => {
-                        const shown = group.chapters.filter(c => !query
+                    {activeGroup && (() => {
+                        const shown = activeGroup.chapters.filter(c => !query
                             || [titleOf(c.screen), citedId(c.screen), c.screen.attributes?.['shortDescription']].join(' ').toLowerCase().includes(query)
                             || c.sections.some(matches));
                         if (!shown.length) return null;
-                        return <div key={group.key}>
-                            <h3>{group.heading}</h3>
-                            {shown.map(c => {
+                        return <div key={activeGroup.key}>
+                            <h3>{activeGroup.heading}</h3>
+                            {shown.map((c, idx) => {
                                 const active = c === chapter;
                                 const unfolded = !!query || (expanded ?? chapter.screen.id) === c.screen.id;
                                 return <div key={c.screen.id}>
                                     <DisclosureButton className="book-chapter" data-active={active} expanded={unfolded}
                                         aria-current={active && !section ? 'page' : undefined}
                                         onClick={() => { if (!active || section) read(c.screen.id); setExpanded(unfolded && active && !section ? '' : c.screen.id); }}>
-                                        <span>{c.number}.</span>{titleOf(c.screen)}
+                                        <span>{idx + 1}.</span>{titleOf(c.screen)}
                                     </DisclosureButton>
                                     {unfolded && c.sections.filter(matches).map(s =>
                                         <button key={s.element.id} className="book-section" style={{ paddingLeft: 24 + (s.depth - 1) * 14 }}
@@ -245,7 +370,7 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
                                 </div>;
                             })}
                         </div>;
-                    })}
+                    })()}
                     {query && <p className="book-empty">No matching screens or regions</p>}
                 </nav>
             </aside>
@@ -287,21 +412,114 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
                             : <p className="book-meta">{section && !section.rect && chapter.figure
                                 ? 'This region has no bounds yet, so it cannot be cut out of the capture. Draw it in Edit screen.'
                                 : 'No screen capture is attached to this screen.'}</p>}
-                        {children.length > 0 && <section>
-                            <h3 style={{ fontSize: 15, fontWeight: 650, margin: '8px 0 10px' }}>{section ? 'Parts of this region' : 'Regions of this screen'}</h3>
-                            <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
-                                {children.map(child => <li key={child.element.id} style={{ display: 'flex', gap: 12 }}>
-                                    <span style={{ color: 'var(--teal)', fontVariantNumeric: 'tabular-nums', minWidth: 44 }}>{child.number}</span>
-                                    <div>
-                                        <button style={{ background: 'none', border: 0, padding: 0, font: 'inherit', fontWeight: 600, color: 'var(--ink)', cursor: 'pointer', textAlign: 'left' }}
-                                            onClick={() => read(chapter.screen.id, child.element.id)}>{titleOf(child.element)}</button>
-                                        <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.5 }}>
-                                            {child.element.attributes?.['shortDescription']?.trim() || <em style={{ color: 'var(--muted)' }}>No description yet.</em>}
+                        <section style={{ marginTop: 12 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, margin: '8px 0 10px' }}>
+                                <h3 style={{ fontSize: 15, fontWeight: 650, margin: 0 }}>
+                                    {section ? 'Parts of this region' : 'Regions of this screen'} ({children.length})
+                                </h3>
+                                {!isStaticViewer() && (
+                                    <button type="button" className="ui-pill" style={{ fontSize: 12 }} onClick={() => onEdit(chapter, section)}>
+                                        + Define child region
+                                    </button>
+                                )}
+                            </div>
+                            {children.length > 0 ? (
+                                <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
+                                    {children.map(child => <li key={child.element.id} style={{ display: 'flex', gap: 12 }}>
+                                        <span style={{ color: 'var(--teal)', fontVariantNumeric: 'tabular-nums', minWidth: 44 }}>{child.number}</span>
+                                        <div>
+                                            <button style={{ background: 'none', border: 0, padding: 0, font: 'inherit', fontWeight: 600, color: 'var(--ink)', cursor: 'pointer', textAlign: 'left' }}
+                                                onClick={() => read(chapter.screen.id, child.element.id)}>{titleOf(child.element)}</button>
+                                            <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.5 }}>
+                                                {child.element.attributes?.['shortDescription']?.trim() || <em style={{ color: 'var(--muted)' }}>No description yet.</em>}
+                                            </div>
                                         </div>
+                                    </li>)}
+                                </ol>
+                            ) : (
+                                <p style={{ margin: 0, fontSize: 13, color: COLOR.faint, fontStyle: 'italic' }}>
+                                    No child regions defined yet.
+                                </p>
+                            )}
+                        </section>
+
+                        {/* Screen / window navigation (`NavigatesTo`): clicking a region or menu item opens another screen */}
+                        {(opensScreens.length > 0 || openedFrom.length > 0 || writable) && (
+                            <section aria-label="Screen navigation" style={{ marginTop: 20, paddingTop: 14, borderTop: `1px solid ${COLOR.borderLight}`, display: 'grid', gap: 10 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                                    <h3 style={{ fontSize: 14, fontWeight: 650, margin: 0, color: COLOR.primary }}>Screen / window navigation</h3>
+                                    {writable && linkableScreens.length > 0 && (
+                                        <button type="button" className="ui-pill" style={{ fontSize: 12 }} onClick={() => setLinkingScreen(v => !v)}>
+                                            {linkingScreen ? 'Cancel' : '+ Link opens screen'}
+                                        </button>
+                                    )}
+                                </div>
+                                {linkingScreen && (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 8, background: COLOR.surfaceAlt, border: `1px solid ${COLOR.borderLight}` }}>
+                                        <span style={{ fontSize: 12, color: COLOR.muted }}>Clicking this opens:</span>
+                                        <select
+                                            aria-label="Target screen to open"
+                                            disabled={linkBusy}
+                                            defaultValue=""
+                                            onChange={e => { if (e.target.value) void handleLinkScreen(e.target.value); }}
+                                            style={{ fontSize: 12.5, padding: '4px 8px', borderRadius: 6, border: `1px solid ${COLOR.border}`, background: '#FFFFFF' }}
+                                        >
+                                            <option value="" disabled>Choose a screen…</option>
+                                            {linkableScreens.map(c => (
+                                                <option key={c.screen.id} value={c.screen.id}>{titleOf(c.screen)}</option>
+                                            ))}
+                                        </select>
                                     </div>
-                                </li>)}
-                            </ol>
-                        </section>}
+                                )}
+                                {linkStatus && <div style={{ fontSize: 12, color: COLOR.muted }}>{linkStatus}</div>}
+                                {opensScreens.length > 0 && (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                        {opensScreens.map(target => (
+                                            <button
+                                                key={target.screen.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    const ownerGroup = groups.find(g => g.chapters.some(c => c.screen.id === target.screen.id));
+                                                    if (ownerGroup) setSelectedGroupKey(ownerGroup.key);
+                                                    read(target.screen.id);
+                                                }}
+                                                style={{
+                                                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                                                    padding: '6px 12px', borderRadius: 8,
+                                                    border: `1px solid ${COLOR.border}`, background: '#EFF6FF',
+                                                    color: '#0F628B', fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
+                                                }}
+                                            >
+                                                <span>Opens → {titleOf(target.screen)}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                                {openedFrom.length > 0 && (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 12, color: COLOR.muted }}>
+                                        <span>Opened from:</span>
+                                        {openedFrom.map(src => (
+                                            <button
+                                                key={src.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    const ownerGroup = groups.find(g => g.chapters.some(c => c.screen.id === src.screenId));
+                                                    if (ownerGroup) setSelectedGroupKey(ownerGroup.key);
+                                                    read(src.screenId, src.regionId);
+                                                }}
+                                                style={{
+                                                    border: `1px solid ${COLOR.borderLight}`, background: COLOR.surfaceAlt,
+                                                    borderRadius: 999, padding: '2px 9px', color: COLOR.secondary,
+                                                    fontSize: 12, cursor: 'pointer',
+                                                }}
+                                            >
+                                                ← {src.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </section>
+                        )}
                     </>}
                     {activeTab === 'relations' && (
                         <div style={{ display: 'grid', gap: 20 }}>
