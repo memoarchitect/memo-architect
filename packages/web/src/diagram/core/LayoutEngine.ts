@@ -16,6 +16,8 @@ export interface LayoutOptions {
 }
 
 const GAP = 40;
+/** The width of one letter of a line's label, and the most room a long label is given. */
+const LABEL_CHAR = 7, LABEL_ROOM = 220;
 /** Room between a node's walls and what it holds: more where it has ports, whose names are written there. */
 const insetOf = (node: CoreNode) => node.ports?.length ? 76 : 36;
 
@@ -64,11 +66,14 @@ async function layeredLayout(graph: CoreGraph, { providerId = DEFAULT_LAYOUT_PRO
         && !inside(edge.source, edge.target) && !inside(edge.target, edge.source));
     // ELK 0.9.3 throws when it is to keep the listed order and a line crosses the wall of a block.
     const listed = edges.every(edge => parents.get(edge.source) === parents.get(edge.target));
+    // Between columns a label is written along the line, so the gap has room for the longest and a stretch of line either side.
+    const longest = graph.direction === 'down' ? 0 : Math.max(0, ...edges.map(edge => edge.label?.length ?? 0));
+    const between = Math.max(GAP * 2, Math.min(longest * LABEL_CHAR, LABEL_ROOM) + GAP * 1.5);
     const rules: Record<string, string> = {
         'elk.algorithm': 'layered',
         'elk.direction': graph.direction === 'down' ? 'DOWN' : 'RIGHT',
         'elk.spacing.nodeNode': String(GAP),
-        'elk.layered.spacing.nodeNodeBetweenLayers': String(GAP * 2),
+        'elk.layered.spacing.nodeNodeBetweenLayers': String(between),
         ...(listed ? { 'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES' } : {}),
         ...(listed && graph.ordered ? { 'elk.layered.crossingMinimization.forceNodeModelOrder': 'true' } : {}),
     };

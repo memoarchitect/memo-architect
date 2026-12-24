@@ -1,0 +1,1558 @@
+{
+ "elements": {
+  "patrol_cart::Tyre": {
+   "id": "patrol_cart::Tyre",
+   "shortName": "Tyre",
+   "name": "Rubber tyre",
+   "kind": "LogicalComponent",
+   "construct": "part",
+   "layer": "logical",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Rubber tyre"
+   },
+   "isDefinition": true,
+   "specializes": [
+    "memo_architecture_logical_structure::LogicalComponent"
+   ],
+   "shortId": "LGC-7",
+   "uuid": "d6b56ab9-eb8a-5dcb-b4b7-9d4db39e5bc2",
+   "idFamily": "LGC",
+   "displayId": "LGC-7"
+  },
+  "patrol_cart::WheelSet": {
+   "id": "patrol_cart::WheelSet",
+   "shortName": "WheelSet",
+   "name": "Wheel set",
+   "kind": "LogicalComponent",
+   "construct": "part",
+   "layer": "logical",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Wheel set"
+   },
+   "isDefinition": true,
+   "specializes": [
+    "memo_architecture_logical_structure::LogicalComponent"
+   ],
+   "shortId": "LGC-8",
+   "uuid": "473fedf1-af76-5f59-abf8-68500494f76f",
+   "idFamily": "LGC",
+   "displayId": "LGC-8"
+  },
+  "patrol_cart::WheelSet::tyre": {
+   "id": "patrol_cart::WheelSet::tyre",
+   "shortName": "tyre",
+   "name": "Tyre",
+   "kind": "LogicalComponent",
+   "construct": "part",
+   "layer": "logical",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Tyre",
+    "usageType": "Tyre"
+   },
+   "owner": "patrol_cart::WheelSet",
+   "typedBy": "patrol_cart::Tyre",
+   "shortId": "LGC-7:1",
+   "uuid": "683e9ed0-3649-5bfa-b4ab-d115f78ab73c",
+   "idFamily": "LGC",
+   "displayId": "LGC-7:1"
+  },
+  "patrol_cart::spareWheels": {
+   "id": "patrol_cart::spareWheels",
+   "shortName": "spareWheels",
+   "name": "Spare wheels",
+   "kind": "LogicalComponent",
+   "construct": "part",
+   "layer": "logical",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Spare wheels",
+    "usageType": "WheelSet"
+   },
+   "typedBy": "patrol_cart::WheelSet",
+   "shortId": "LGC-8:1",
+   "uuid": "53e8860a-2542-55bc-baab-f39339a38306",
+   "idFamily": "LGC",
+   "displayId": "LGC-8:1"
+  },
+  "patrol_cart::cart": {
+   "id": "patrol_cart::cart",
+   "shortName": "cart",
+   "name": "Patrol cart",
+   "kind": "LogicalComponent",
+   "construct": "part",
+   "layer": "logical",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Patrol cart",
+    "usageType": "LogicalComponent"
+   },
+   "typedBy": "memo_architecture_logical_structure::LogicalComponent",
+   "ownedPorts": [
+    "patrol_cart::cart::chargeIn"
+   ],
+   "shortId": "LGC-3",
+   "uuid": "f748c133-75a1-529e-9929-9079b71edd8f",
+   "idFamily": "LGC",
+   "displayId": "LGC-3"
+  },
+  "patrol_cart::cart::battery": {
+   "id": "patrol_cart::cart::battery",
+   "shortName": "battery",
+   "name": "Battery pack",
+   "kind": "LogicalComponent",
+   "construct": "part",
+   "layer": "logical",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Battery pack",
+    "usageType": "LogicalComponent"
+   },
+   "owner": "patrol_cart::cart",
+   "typedBy": "memo_architecture_logical_structure::LogicalComponent",
+   "ownedPorts": [
+    "patrol_cart::cart::battery::cellIn",
+    "patrol_cart::cart::battery::powerOut"
+   ],
+   "shortId": "LGC-4",
+   "uuid": "f321ec46-cd4c-5436-92d4-3d1eb27028f3",
+   "idFamily": "LGC",
+   "displayId": "LGC-4"
+  },
+  "patrol_cart::cart::battery::cellIn": {
+   "id": "patrol_cart::cart::battery::cellIn",
+   "shortName": "cellIn",
+   "name": "cellIn",
+   "kind": "SoftwareDataPort",
+   "construct": "port",
+   "layer": "implementation",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "usageType": "SoftwareDataPort",
+    "isReference": "true"
+   },
+   "owner": "patrol_cart::cart::battery",
+   "portSpec": {
+    "type": "SoftwareDataPort",
+    "direction": "in",
+    "isConjugated": false
+   },
+   "parameters": [
+    {
+     "name": "payload",
+     "direction": "in",
+     "type": "MemoItem"
+    }
+   ],
+   "typedBy": "memo_architecture_implementation_software_interfaces::SoftwareDataPort",
+   "shortId": "SFT-1",
+   "uuid": "4b44be96-ebe5-52c8-8d78-2858c0bb32eb",
+   "idFamily": "SFT",
+   "displayId": "SFT-1"
+  },
+  "patrol_cart::cart::battery::powerOut": {
+   "id": "patrol_cart::cart::battery::powerOut",
+   "shortName": "powerOut",
+   "name": "powerOut",
+   "kind": "SoftwareDataPort",
+   "construct": "port",
+   "layer": "implementation",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "usageType": "SoftwareDataPort",
+    "isReference": "true"
+   },
+   "owner": "patrol_cart::cart::battery",
+   "portSpec": {
+    "type": "SoftwareDataPort",
+    "direction": "out",
+    "isConjugated": false
+   },
+   "parameters": [
+    {
+     "name": "payload",
+     "direction": "out",
+     "type": "MemoItem"
+    }
+   ],
+   "typedBy": "memo_architecture_implementation_software_interfaces::SoftwareDataPort",
+   "shortId": "SFT-2",
+   "uuid": "c4e4c160-6520-52e7-92c7-585a2d7dee29",
+   "idFamily": "SFT",
+   "displayId": "SFT-2"
+  },
+  "patrol_cart::cart::drive": {
+   "id": "patrol_cart::cart::drive",
+   "shortName": "drive",
+   "name": "Drive unit",
+   "kind": "LogicalComponent",
+   "construct": "part",
+   "layer": "logical",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Drive unit",
+    "usageType": "LogicalComponent"
+   },
+   "owner": "patrol_cart::cart",
+   "typedBy": "memo_architecture_logical_structure::LogicalComponent",
+   "ownedPorts": [
+    "patrol_cart::cart::drive::powerIn"
+   ],
+   "shortId": "LGC-5",
+   "uuid": "2b577189-88dd-5de3-9323-a3c9fb339a74",
+   "idFamily": "LGC",
+   "displayId": "LGC-5"
+  },
+  "patrol_cart::cart::drive::motor": {
+   "id": "patrol_cart::cart::drive::motor",
+   "shortName": "motor",
+   "name": "Motor",
+   "kind": "LogicalComponent",
+   "construct": "part",
+   "layer": "logical",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Motor",
+    "usageType": "LogicalComponent"
+   },
+   "owner": "patrol_cart::cart::drive",
+   "typedBy": "memo_architecture_logical_structure::LogicalComponent",
+   "shortId": "LGC-6",
+   "uuid": "e7f771fd-5aa3-5125-b52b-6bf838b17722",
+   "idFamily": "LGC",
+   "displayId": "LGC-6"
+  },
+  "patrol_cart::cart::drive::powerIn": {
+   "id": "patrol_cart::cart::drive::powerIn",
+   "shortName": "powerIn",
+   "name": "powerIn",
+   "kind": "SoftwareDataPort",
+   "construct": "port",
+   "layer": "implementation",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "usageType": "SoftwareDataPort",
+    "isReference": "true"
+   },
+   "owner": "patrol_cart::cart::drive",
+   "portSpec": {
+    "type": "SoftwareDataPort",
+    "direction": "in",
+    "isConjugated": false
+   },
+   "parameters": [
+    {
+     "name": "payload",
+     "direction": "in",
+     "type": "MemoItem"
+    }
+   ],
+   "typedBy": "memo_architecture_implementation_software_interfaces::SoftwareDataPort",
+   "shortId": "SFT-4",
+   "uuid": "cea8396d-4d1a-5906-9b83-45cecb1a0bcc",
+   "idFamily": "SFT",
+   "displayId": "SFT-4"
+  },
+  "patrol_cart::cart::chargeIn": {
+   "id": "patrol_cart::cart::chargeIn",
+   "shortName": "chargeIn",
+   "name": "chargeIn",
+   "kind": "SoftwareDataPort",
+   "construct": "port",
+   "layer": "implementation",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "usageType": "SoftwareDataPort",
+    "isReference": "true"
+   },
+   "owner": "patrol_cart::cart",
+   "portSpec": {
+    "type": "SoftwareDataPort",
+    "direction": "in",
+    "isConjugated": false
+   },
+   "parameters": [
+    {
+     "name": "payload",
+     "direction": "in",
+     "type": "MemoItem"
+    }
+   ],
+   "typedBy": "memo_architecture_implementation_software_interfaces::SoftwareDataPort",
+   "shortId": "SFT-3",
+   "uuid": "e8092151-2976-52b7-b2ce-c7d0d57d6605",
+   "idFamily": "SFT",
+   "displayId": "SFT-3"
+  },
+  "patrol_cart::patrol": {
+   "id": "patrol_cart::patrol",
+   "shortName": "patrol",
+   "name": "Patrol",
+   "kind": "SystemFunction",
+   "construct": "action",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Patrol",
+    "behaviorKind": "action",
+    "actionType": "SystemFunction",
+    "usageType": "SystemFunction"
+   },
+   "parameters": [],
+   "typedBy": "memo_architecture_functional_functions::SystemFunction",
+   "shortId": "SYS-3",
+   "uuid": "dcfce636-ff43-593f-98ae-0568c99e02f2",
+   "idFamily": "SYS",
+   "displayId": "SYS-3"
+  },
+  "patrol_cart::patrol::plan": {
+   "id": "patrol_cart::patrol::plan",
+   "shortName": "plan",
+   "name": "Plan route",
+   "kind": "SystemFunction",
+   "construct": "action",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Plan route",
+    "behaviorKind": "action",
+    "actionType": "SystemFunction",
+    "usageType": "SystemFunction"
+   },
+   "parentAction": "patrol_cart::patrol",
+   "parameters": [
+    {
+     "name": "route",
+     "direction": "out",
+     "type": "MemoItem"
+    }
+   ],
+   "typedBy": "memo_architecture_functional_functions::SystemFunction",
+   "allocatedTo": "patrol_cart::cart",
+   "shortId": "SYS-5",
+   "uuid": "cffb5f56-d05d-5fe4-a979-65979818f361",
+   "idFamily": "SYS",
+   "displayId": "SYS-5"
+  },
+  "patrol_cart::patrol::clear": {
+   "id": "patrol_cart::patrol::clear",
+   "shortName": "clear",
+   "name": "clear",
+   "kind": "DecisionNode",
+   "construct": "action",
+   "layer": "unknown",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "controlKind": "decide"
+   },
+   "parentAction": "patrol_cart::patrol",
+   "shortId": "DCS-1",
+   "uuid": "9ef14a27-c17d-50cf-8c5a-3273cb588ad5",
+   "idFamily": "DCS",
+   "displayId": "DCS-1"
+  },
+  "patrol_cart::patrol::move": {
+   "id": "patrol_cart::patrol::move",
+   "shortName": "move",
+   "name": "Move",
+   "kind": "SystemFunction",
+   "construct": "action",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Move",
+    "behaviorKind": "action",
+    "actionType": "SystemFunction",
+    "usageType": "SystemFunction"
+   },
+   "parentAction": "patrol_cart::patrol",
+   "parameters": [
+    {
+     "name": "route",
+     "direction": "in",
+     "type": "MemoItem"
+    }
+   ],
+   "typedBy": "memo_architecture_functional_functions::SystemFunction",
+   "allocatedTo": "patrol_cart::cart::drive",
+   "shortId": "SYS-4",
+   "uuid": "17de1b3a-a497-59db-b34d-dd81ebbe8476",
+   "idFamily": "SYS",
+   "displayId": "SYS-4"
+  },
+  "patrol_cart::patrol::wait": {
+   "id": "patrol_cart::patrol::wait",
+   "shortName": "wait",
+   "name": "Wait",
+   "kind": "SystemFunction",
+   "construct": "action",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Wait",
+    "behaviorKind": "action",
+    "actionType": "SystemFunction",
+    "usageType": "SystemFunction"
+   },
+   "parentAction": "patrol_cart::patrol",
+   "parameters": [],
+   "typedBy": "memo_architecture_functional_functions::SystemFunction",
+   "shortId": "SYS-6",
+   "uuid": "2208e8df-5f49-52c4-b480-a4017d1ca1f7",
+   "idFamily": "SYS",
+   "displayId": "SYS-6"
+  },
+  "patrol_cart::doorModes": {
+   "id": "patrol_cart::doorModes",
+   "shortName": "doorModes",
+   "name": "Door modes",
+   "kind": "StateMachine",
+   "construct": "state",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Door modes",
+    "usageType": "StateMachine"
+   },
+   "typedBy": "memo_architecture_functional_behavior::StateMachine",
+   "shortId": "STT-2",
+   "uuid": "685ae363-e054-517d-847e-f023c277e85a",
+   "idFamily": "STT",
+   "displayId": "STT-2"
+  },
+  "patrol_cart::doorModes::docked": {
+   "id": "patrol_cart::doorModes::docked",
+   "shortName": "docked",
+   "name": "Door latched",
+   "kind": "MemoState",
+   "construct": "state",
+   "layer": "core",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "stateKind": "StateKind::mode",
+    "label": "Door latched",
+    "usageType": "MemoState"
+   },
+   "owner": "patrol_cart::doorModes",
+   "typedBy": "memo_core_common::MemoState",
+   "shortId": "MMX-9",
+   "uuid": "1dc294c3-3f5f-5c6e-8bf1-57300ab81192",
+   "idFamily": "MMX",
+   "displayId": "MMX-9"
+  },
+  "patrol_cart::doorModes::open": {
+   "id": "patrol_cart::doorModes::open",
+   "shortName": "open",
+   "name": "Door open",
+   "kind": "MemoState",
+   "construct": "state",
+   "layer": "core",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "stateKind": "StateKind::mode",
+    "label": "Door open",
+    "usageType": "MemoState"
+   },
+   "owner": "patrol_cart::doorModes",
+   "typedBy": "memo_core_common::MemoState",
+   "shortId": "MMX-10",
+   "uuid": "8ae3436d-0eda-5c2f-8663-f052d27b9b50",
+   "idFamily": "MMX",
+   "displayId": "MMX-10"
+  },
+  "patrol_cart::doorModes::tOpen": {
+   "id": "patrol_cart::doorModes::tOpen",
+   "shortName": "tOpen",
+   "name": "tOpen",
+   "kind": "Unknown",
+   "construct": "transition",
+   "layer": "unknown",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "open",
+    "trigger": "handlePulled",
+    "sourceState": "docked",
+    "targetState": "open"
+   },
+   "owner": "patrol_cart::doorModes",
+   "shortId": "UNK-3",
+   "uuid": "7b291317-1bc1-5a7b-a462-f171f4f1ea11",
+   "idFamily": "UNK",
+   "displayId": "UNK-3"
+  },
+  "patrol_cart::cartModes": {
+   "id": "patrol_cart::cartModes",
+   "shortName": "cartModes",
+   "name": "Cart modes",
+   "kind": "StateMachine",
+   "construct": "state",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Cart modes",
+    "usageType": "StateMachine"
+   },
+   "typedBy": "memo_architecture_functional_behavior::StateMachine",
+   "shortId": "STT-1",
+   "uuid": "c01f430f-f232-5e3e-8779-ae5a356a21c2",
+   "idFamily": "STT",
+   "displayId": "STT-1"
+  },
+  "patrol_cart::cartModes::docked": {
+   "id": "patrol_cart::cartModes::docked",
+   "shortName": "docked",
+   "name": "Docked",
+   "kind": "MemoState",
+   "construct": "state",
+   "layer": "core",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "stateKind": "StateKind::mode",
+    "label": "Docked",
+    "usageType": "MemoState"
+   },
+   "owner": "patrol_cart::cartModes",
+   "typedBy": "memo_core_common::MemoState",
+   "shortId": "MMX-8",
+   "uuid": "bf607404-47c5-59cc-984f-b78a281ee106",
+   "idFamily": "MMX",
+   "displayId": "MMX-8"
+  },
+  "patrol_cart::cartModes::active": {
+   "id": "patrol_cart::cartModes::active",
+   "shortName": "active",
+   "name": "Active",
+   "kind": "MemoState",
+   "construct": "state",
+   "layer": "core",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "stateKind": "StateKind::mode",
+    "label": "Active",
+    "usageType": "MemoState"
+   },
+   "owner": "patrol_cart::cartModes",
+   "typedBy": "memo_core_common::MemoState",
+   "shortId": "MMX-5",
+   "uuid": "437a2d60-0959-5a2c-9a18-cc3d68685c4e",
+   "idFamily": "MMX",
+   "displayId": "MMX-5"
+  },
+  "patrol_cart::cartModes::active::driving": {
+   "id": "patrol_cart::cartModes::active::driving",
+   "shortName": "driving",
+   "name": "Driving",
+   "kind": "MemoState",
+   "construct": "state",
+   "layer": "core",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "stateKind": "StateKind::mode",
+    "label": "Driving",
+    "usageType": "MemoState"
+   },
+   "owner": "patrol_cart::cartModes::active",
+   "typedBy": "memo_core_common::MemoState",
+   "shortId": "MMX-6",
+   "uuid": "3a3af58f-4839-5035-af15-68548da2d616",
+   "idFamily": "MMX",
+   "displayId": "MMX-6"
+  },
+  "patrol_cart::cartModes::active::holding": {
+   "id": "patrol_cart::cartModes::active::holding",
+   "shortName": "holding",
+   "name": "Holding",
+   "kind": "MemoState",
+   "construct": "state",
+   "layer": "core",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "stateKind": "StateKind::mode",
+    "label": "Holding",
+    "usageType": "MemoState"
+   },
+   "owner": "patrol_cart::cartModes::active",
+   "typedBy": "memo_core_common::MemoState",
+   "shortId": "MMX-7",
+   "uuid": "ed2ffac5-30d7-5f9a-be12-48619e341557",
+   "idFamily": "MMX",
+   "displayId": "MMX-7"
+  },
+  "patrol_cart::cartModes::active::tHold": {
+   "id": "patrol_cart::cartModes::active::tHold",
+   "shortName": "tHold",
+   "name": "tHold",
+   "kind": "Unknown",
+   "construct": "transition",
+   "layer": "unknown",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "hold",
+    "trigger": "obstacleSeen",
+    "sourceState": "driving",
+    "targetState": "holding"
+   },
+   "owner": "patrol_cart::cartModes::active",
+   "shortId": "UNK-1",
+   "uuid": "30adeed8-2cf5-5df4-b684-e84e1efc87bc",
+   "idFamily": "UNK",
+   "displayId": "UNK-1"
+  },
+  "patrol_cart::cartModes::tLeave": {
+   "id": "patrol_cart::cartModes::tLeave",
+   "shortName": "tLeave",
+   "name": "tLeave",
+   "kind": "Unknown",
+   "construct": "transition",
+   "layer": "unknown",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "leave",
+    "trigger": "patrolDue",
+    "sourceState": "docked",
+    "targetState": "active"
+   },
+   "owner": "patrol_cart::cartModes",
+   "shortId": "UNK-2",
+   "uuid": "369d1b83-5eb0-5414-854b-153428eabf97",
+   "idFamily": "UNK",
+   "displayId": "UNK-2"
+  },
+  "patrol_cart::RetryNode": {
+   "id": "patrol_cart::RetryNode",
+   "shortName": "RetryNode",
+   "name": "Retry node",
+   "kind": "BehaviorTreeDecoratorNode",
+   "construct": "action",
+   "isDefinition": true,
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Retry node",
+    "behaviorKind": "action"
+   },
+   "specializes": [
+    "memo_architecture_functional_behavior::BehaviorTreeDecoratorNode"
+   ],
+   "shortId": "BHV-6",
+   "uuid": "b0686d9b-74ef-5537-a3d8-5747cc5e6907",
+   "idFamily": "BHV",
+   "displayId": "BHV-6"
+  },
+  "patrol_cart::dockTree": {
+   "id": "patrol_cart::dockTree",
+   "shortName": "dockTree",
+   "name": "Dock tree",
+   "kind": "BehaviorTree",
+   "construct": "action",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "treeId": "Dock",
+    "label": "Dock tree",
+    "behaviorKind": "action",
+    "actionType": "BehaviorTree",
+    "usageType": "BehaviorTree"
+   },
+   "parameters": [],
+   "typedBy": "memo_architecture_functional_behavior::BehaviorTree",
+   "shortId": "BHV-1",
+   "uuid": "1e612f0e-1ab9-5fd5-9723-df2bc4a8fea4",
+   "idFamily": "BHV",
+   "displayId": "BHV-1"
+  },
+  "patrol_cart::dockTree::chooseWay": {
+   "id": "patrol_cart::dockTree::chooseWay",
+   "shortName": "chooseWay",
+   "name": "Choose a way to dock",
+   "kind": "BehaviorTreeControlNode",
+   "construct": "action",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "registrationName": "ChooseWay",
+    "controlKind": "BehaviorTreeControlKind::fallback",
+    "label": "Choose a way to dock",
+    "behaviorKind": "action",
+    "actionType": "BehaviorTreeControlNode",
+    "usageType": "BehaviorTreeControlNode"
+   },
+   "parentAction": "patrol_cart::dockTree",
+   "parameters": [],
+   "typedBy": "memo_architecture_functional_behavior::BehaviorTreeControlNode",
+   "shortId": "BHV-2",
+   "uuid": "9edf92f4-2b7c-584e-a149-01f515d340f5",
+   "idFamily": "BHV",
+   "displayId": "BHV-2"
+  },
+  "patrol_cart::dockTree::chooseWay::isDocked": {
+   "id": "patrol_cart::dockTree::chooseWay::isDocked",
+   "shortName": "isDocked",
+   "name": "Is docked",
+   "kind": "BehaviorTreeConditionNode",
+   "construct": "action",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "registrationName": "IsDocked",
+    "conditionExpression": "docked",
+    "label": "Is docked",
+    "behaviorKind": "action",
+    "actionType": "BehaviorTreeConditionNode",
+    "usageType": "BehaviorTreeConditionNode"
+   },
+   "parentAction": "patrol_cart::dockTree::chooseWay",
+   "parameters": [],
+   "typedBy": "memo_architecture_functional_behavior::BehaviorTreeConditionNode",
+   "shortId": "BHV-4",
+   "uuid": "46755b5b-95b8-5be2-ba92-9316d5931fea",
+   "idFamily": "BHV",
+   "displayId": "BHV-4"
+  },
+  "patrol_cart::dockTree::chooseWay::tryAgain": {
+   "id": "patrol_cart::dockTree::chooseWay::tryAgain",
+   "shortName": "tryAgain",
+   "name": "Try again",
+   "kind": "ActionUsage",
+   "construct": "action",
+   "layer": "unknown",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "registrationName": "RetryUntilSuccessful",
+    "decoratorKind": "BehaviorTreeDecoratorKind::retryUntilSuccessful",
+    "numAttempts": "3",
+    "label": "Try again",
+    "behaviorKind": "action",
+    "actionType": "RetryNode",
+    "usageType": "RetryNode"
+   },
+   "parentAction": "patrol_cart::dockTree::chooseWay",
+   "parameters": [],
+   "typedBy": "patrol_cart::RetryNode",
+   "shortId": "BHV-6:1",
+   "uuid": "ddf20258-7327-5036-ade6-d972c27fda43",
+   "idFamily": "BHV",
+   "displayId": "BHV-6:1"
+  },
+  "patrol_cart::dockTree::chooseWay::tryAgain::approach": {
+   "id": "patrol_cart::dockTree::chooseWay::tryAgain::approach",
+   "shortName": "approach",
+   "name": "Approach the dock",
+   "kind": "BehaviorTreeActionNode",
+   "construct": "action",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "registrationName": "ApproachDock",
+    "label": "Approach the dock",
+    "behaviorKind": "action",
+    "actionType": "BehaviorTreeActionNode",
+    "usageType": "BehaviorTreeActionNode"
+   },
+   "parentAction": "patrol_cart::dockTree::chooseWay::tryAgain",
+   "parameters": [],
+   "typedBy": "memo_architecture_functional_behavior::BehaviorTreeActionNode",
+   "shortId": "BHV-5",
+   "uuid": "4c7a5231-e7ab-50c9-83e8-c7b4c999591a",
+   "idFamily": "BHV",
+   "displayId": "BHV-5"
+  },
+  "patrol_cart::dockTree::chooseWay::askForHelp": {
+   "id": "patrol_cart::dockTree::chooseWay::askForHelp",
+   "shortName": "askForHelp",
+   "name": "Ask for help",
+   "kind": "BehaviorTreeSubTree",
+   "construct": "action",
+   "layer": "functional",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "registrationName": "SubTree",
+    "subTreeId": "Help",
+    "label": "Ask for help",
+    "behaviorKind": "action",
+    "actionType": "BehaviorTreeSubTree",
+    "usageType": "BehaviorTreeSubTree"
+   },
+   "parentAction": "patrol_cart::dockTree::chooseWay",
+   "parameters": [],
+   "typedBy": "memo_architecture_functional_behavior::BehaviorTreeSubTree",
+   "shortId": "BHV-3",
+   "uuid": "52b6e27f-5a92-5057-93c4-1fef9be6d9bb",
+   "idFamily": "BHV",
+   "displayId": "BHV-3"
+  },
+  "patrol_cart::cartSystem": {
+   "id": "patrol_cart::cartSystem",
+   "shortName": "cartSystem",
+   "name": "Patrol cart system",
+   "kind": "OperationalEntity",
+   "construct": "part",
+   "layer": "operational",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "entityKind": "OperationalEntityKind::device",
+    "label": "Patrol cart system",
+    "usageType": "OperationalEntity"
+   },
+   "typedBy": "memo_architecture_operational_structure::OperationalEntity",
+   "shortId": "OPR-4",
+   "uuid": "56d2bf44-0bab-52d9-a143-3c025d04fa9f",
+   "idFamily": "OPR",
+   "displayId": "OPR-4"
+  },
+  "patrol_cart::guard": {
+   "id": "patrol_cart::guard",
+   "shortName": "guard",
+   "name": "Guard",
+   "kind": "User",
+   "construct": "part",
+   "layer": "operational",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Guard",
+    "usageType": "User"
+   },
+   "typedBy": "memo_architecture_operational_context_actors::User",
+   "shortId": "USR-3",
+   "uuid": "86bbf735-5adc-5c5c-91d7-eeda6ec4b219",
+   "idFamily": "USR",
+   "displayId": "USR-3"
+  },
+  "patrol_cart::gateway": {
+   "id": "patrol_cart::gateway",
+   "shortName": "gateway",
+   "name": "Site gateway",
+   "kind": "OperationalEntity",
+   "construct": "part",
+   "layer": "operational",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "entityKind": "OperationalEntityKind::externalSystem",
+    "label": "Site gateway",
+    "usageType": "OperationalEntity"
+   },
+   "typedBy": "memo_architecture_operational_structure::OperationalEntity",
+   "shortId": "OPR-5",
+   "uuid": "a52bc5f0-9aaf-5411-9ed5-00ec3578ccdb",
+   "idFamily": "OPR",
+   "displayId": "OPR-5"
+  },
+  "patrol_cart::hzRunaway": {
+   "id": "patrol_cart::hzRunaway",
+   "shortName": "hzRunaway",
+   "name": "Cart does not stop",
+   "kind": "Hazard",
+   "construct": "item",
+   "layer": "safety_risk",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Cart does not stop",
+    "usageType": "Hazard"
+   },
+   "typedBy": "memo_assurance_safety_risk::Hazard",
+   "shortId": "HZD-4",
+   "uuid": "fae254c5-ccb1-5ec1-a83f-e45389075c60",
+   "idFamily": "HZD",
+   "displayId": "HZD-4"
+  },
+  "patrol_cart::hsCrowd": {
+   "id": "patrol_cart::hsCrowd",
+   "shortName": "hsCrowd",
+   "name": "Cart moves among people",
+   "kind": "HazardousSituation",
+   "construct": "item",
+   "layer": "safety_risk",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Cart moves among people",
+    "usageType": "HazardousSituation"
+   },
+   "typedBy": "memo_assurance_safety_risk::HazardousSituation",
+   "shortId": "HZD-3",
+   "uuid": "954caa01-d51f-50cc-b013-58a3d952e8db",
+   "idFamily": "HZD",
+   "displayId": "HZD-3"
+  },
+  "patrol_cart::hmImpact": {
+   "id": "patrol_cart::hmImpact",
+   "shortName": "hmImpact",
+   "name": "Impact injury",
+   "kind": "Harm",
+   "construct": "item",
+   "layer": "safety_risk",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Impact injury",
+    "usageType": "Harm"
+   },
+   "typedBy": "memo_assurance_safety_risk::Harm",
+   "shortId": "HRM-2",
+   "uuid": "cc7c89d9-bebf-5a3e-aae9-7e4f6f9d46eb",
+   "idFamily": "HRM",
+   "displayId": "HRM-2"
+  },
+  "patrol_cart::rcBrake": {
+   "id": "patrol_cart::rcBrake",
+   "shortName": "rcBrake",
+   "name": "Spring brake",
+   "kind": "RiskControlMeasure",
+   "construct": "part",
+   "layer": "safety_risk",
+   "file": "model/catalog/patrol_cart.sysml",
+   "package": "patrol_cart",
+   "attributes": {
+    "label": "Spring brake",
+    "usageType": "RiskControlMeasure"
+   },
+   "typedBy": "memo_assurance_safety_risk::RiskControlMeasure",
+   "shortId": "RSK-2",
+   "uuid": "265aa465-6da8-57cf-9932-80e4a4d6fefe",
+   "idFamily": "RSK",
+   "displayId": "RSK-2"
+  }
+ },
+ "relationships": [
+  {
+   "id": "patrol_cart::batteryToDrive",
+   "shortName": "batteryToDrive",
+   "type": "flow",
+   "sourceId": "patrol_cart::cart::battery::powerOut",
+   "sourceEnd": "",
+   "targetId": "patrol_cart::cart::drive::powerIn",
+   "targetEnd": "",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": true,
+   "attributes": {}
+  },
+  {
+   "id": "patrol_cart::patrol::routeFlow",
+   "shortName": "routeFlow",
+   "type": "flow",
+   "sourceId": "patrol_cart::patrol::plan",
+   "sourceEnd": "route",
+   "targetId": "patrol_cart::patrol::move",
+   "targetEnd": "route",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": true,
+   "attributes": {},
+   "flowItem": "MemoItem"
+  },
+  {
+   "id": "rel-b5740e3f4cd4",
+   "type": "bind",
+   "sourceId": "patrol_cart::cart::chargeIn",
+   "sourceEnd": "",
+   "targetId": "patrol_cart::cart::battery::cellIn",
+   "targetEnd": "",
+   "file": "model/catalog/patrol_cart.sysml"
+  },
+  {
+   "id": "rel-701a32b390fb",
+   "type": "invokesFunction",
+   "sourceId": "patrol_cart::dockTree::chooseWay::tryAgain::approach",
+   "sourceEnd": "invokingBehavior",
+   "targetId": "patrol_cart::patrol::move",
+   "targetEnd": "invokedFunction",
+   "file": "model/catalog/patrol_cart.sysml",
+   "attributes": {}
+  },
+  {
+   "id": "patrol_cart::guardToCart",
+   "shortName": "guardToCart",
+   "type": "interactsInContext",
+   "sourceId": "patrol_cart::guard",
+   "sourceEnd": "contextParticipant",
+   "targetId": "patrol_cart::cartSystem",
+   "targetEnd": "systemOfInterest",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": true,
+   "attributes": {
+    "interactionLabel": "Sets the patrol"
+   }
+  },
+  {
+   "id": "patrol_cart::gatewayToCart",
+   "shortName": "gatewayToCart",
+   "type": "interactsInContext",
+   "sourceId": "patrol_cart::gateway",
+   "sourceEnd": "contextParticipant",
+   "targetId": "patrol_cart::cartSystem",
+   "targetEnd": "systemOfInterest",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": true,
+   "attributes": {
+    "interactionLabel": "Opens doors"
+   }
+  },
+  {
+   "id": "rel-0b11242279c3",
+   "type": "tracesRisk",
+   "sourceId": "patrol_cart::hzRunaway",
+   "sourceEnd": "sourceRiskElement",
+   "targetId": "patrol_cart::hsCrowd",
+   "targetEnd": "targetRiskElement",
+   "file": "model/catalog/patrol_cart.sysml",
+   "attributes": {}
+  },
+  {
+   "id": "rel-ab3c28c19abb",
+   "type": "leadsToHarm",
+   "sourceId": "patrol_cart::hsCrowd",
+   "sourceEnd": "hazardousSituation",
+   "targetId": "patrol_cart::hmImpact",
+   "targetEnd": "resultingHarm",
+   "file": "model/catalog/patrol_cart.sysml",
+   "attributes": {}
+  },
+  {
+   "id": "rel-07b4f5b40e85",
+   "type": "mitigates",
+   "sourceId": "patrol_cart::rcBrake",
+   "sourceEnd": "control",
+   "targetId": "patrol_cart::hzRunaway",
+   "targetEnd": "mitigatedElement",
+   "file": "model/catalog/patrol_cart.sysml",
+   "attributes": {}
+  },
+  {
+   "id": "rel-700bcfc14fff",
+   "type": "succession",
+   "sourceId": "patrol_cart::patrol__start",
+   "sourceEnd": "",
+   "targetId": "patrol_cart::patrol::plan",
+   "targetEnd": "",
+   "file": "model/catalog/patrol_cart.sysml"
+  },
+  {
+   "id": "rel-9d97686c649e",
+   "type": "succession",
+   "sourceId": "patrol_cart::patrol::plan",
+   "sourceEnd": "",
+   "targetId": "patrol_cart::patrol::clear",
+   "targetEnd": "",
+   "file": "model/catalog/patrol_cart.sysml"
+  },
+  {
+   "id": "rel-d821d11cedc8",
+   "type": "succession",
+   "sourceId": "patrol_cart::patrol::move",
+   "sourceEnd": "",
+   "targetId": "patrol_cart::patrol__done",
+   "targetEnd": "",
+   "file": "model/catalog/patrol_cart.sysml"
+  },
+  {
+   "id": "rel-5b247f8091e8",
+   "type": "succession",
+   "sourceId": "patrol_cart::patrol::clear",
+   "sourceEnd": "[true]",
+   "targetId": "patrol_cart::patrol::move",
+   "targetEnd": "",
+   "file": "model/catalog/patrol_cart.sysml"
+  },
+  {
+   "id": "rel-223a01e3f14f",
+   "type": "succession",
+   "sourceId": "patrol_cart::patrol::clear",
+   "sourceEnd": "[false]",
+   "targetId": "patrol_cart::patrol::wait",
+   "targetEnd": "",
+   "file": "model/catalog/patrol_cart.sysml"
+  },
+  {
+   "id": "rel-ccb5bf977efe",
+   "type": "allocatedTo",
+   "sourceId": "patrol_cart::patrol::plan",
+   "sourceEnd": "function",
+   "targetId": "patrol_cart::cart",
+   "targetEnd": "allocatedElement",
+   "file": "model/catalog/patrol_cart.sysml"
+  },
+  {
+   "id": "rel-f9d0bcd5e09a",
+   "type": "allocatedTo",
+   "sourceId": "patrol_cart::patrol::move",
+   "sourceEnd": "function",
+   "targetId": "patrol_cart::cart::drive",
+   "targetEnd": "allocatedElement",
+   "file": "model/catalog/patrol_cart.sysml"
+  },
+  {
+   "id": "rel-378400f8ebee",
+   "type": "composes",
+   "sourceId": "patrol_cart::WheelSet",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::WheelSet::tyre",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-b1de6960e804",
+   "type": "composes",
+   "sourceId": "patrol_cart::cart",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::cart::battery",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-f48186cd8006",
+   "type": "composes",
+   "sourceId": "patrol_cart::cart",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::cart::drive",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-6fbee5f8369a",
+   "type": "composes",
+   "sourceId": "patrol_cart::cart::drive",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::cart::drive::motor",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-f25deb8ccbb7",
+   "type": "composes",
+   "sourceId": "patrol_cart::doorModes",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::doorModes::docked",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-ae0d7192809d",
+   "type": "composes",
+   "sourceId": "patrol_cart::doorModes",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::doorModes::open",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-b69fbbfefe8e",
+   "type": "composes",
+   "sourceId": "patrol_cart::cartModes",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::cartModes::docked",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-346d25548526",
+   "type": "composes",
+   "sourceId": "patrol_cart::cartModes",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::cartModes::active",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-2b3817bce0ce",
+   "type": "composes",
+   "sourceId": "patrol_cart::cartModes::active",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::cartModes::active::driving",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-b49f77dc0a36",
+   "type": "composes",
+   "sourceId": "patrol_cart::cartModes::active",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::cartModes::active::holding",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-5a6b80708a88",
+   "type": "composes",
+   "sourceId": "patrol_cart::patrol",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::patrol::plan",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-052d6f0c755d",
+   "type": "composes",
+   "sourceId": "patrol_cart::patrol",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::patrol::clear",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-669549b0e111",
+   "type": "composes",
+   "sourceId": "patrol_cart::patrol",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::patrol::move",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-34eb657539db",
+   "type": "composes",
+   "sourceId": "patrol_cart::patrol",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::patrol::wait",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-21051a45349f",
+   "type": "composes",
+   "sourceId": "patrol_cart::dockTree",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::dockTree::chooseWay",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-49a7f1bb0e73",
+   "type": "composes",
+   "sourceId": "patrol_cart::dockTree::chooseWay",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::dockTree::chooseWay::isDocked",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-dd8b4ed9f279",
+   "type": "composes",
+   "sourceId": "patrol_cart::dockTree::chooseWay",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::dockTree::chooseWay::tryAgain",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-da1d70daba86",
+   "type": "composes",
+   "sourceId": "patrol_cart::dockTree::chooseWay::tryAgain",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::dockTree::chooseWay::tryAgain::approach",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  },
+  {
+   "id": "rel-3e21f780001c",
+   "type": "composes",
+   "sourceId": "patrol_cart::dockTree::chooseWay",
+   "sourceEnd": "parent",
+   "targetId": "patrol_cart::dockTree::chooseWay::askForHelp",
+   "targetEnd": "child",
+   "file": "model/catalog/patrol_cart.sysml",
+   "named": false
+  }
+ ],
+ "registries": {
+  "kinds": [
+   {
+    "name": "BehaviorTree",
+    "label": "Behavior tree",
+    "color": "#1565C0",
+    "superType": "MemoAction",
+    "layer": "functional"
+   },
+   {
+    "name": "BehaviorTreeActionNode",
+    "label": "BT action node",
+    "color": "#1565C0",
+    "superType": "BehaviorTreeNode",
+    "layer": "functional"
+   },
+   {
+    "name": "BehaviorTreeConditionNode",
+    "label": "BT condition node",
+    "color": "#1565C0",
+    "superType": "BehaviorTreeNode",
+    "layer": "functional"
+   },
+   {
+    "name": "BehaviorTreeControlNode",
+    "label": "BT control node",
+    "color": "#1565C0",
+    "superType": "BehaviorTreeNode",
+    "layer": "functional"
+   },
+   {
+    "name": "BehaviorTreeDecoratorNode",
+    "label": "BT decorator node",
+    "color": "#1565C0",
+    "superType": "BehaviorTreeNode",
+    "layer": "functional"
+   },
+   {
+    "name": "BehaviorTreeNode",
+    "label": "Behavior tree node",
+    "color": "#1565C0",
+    "superType": "MemoAction",
+    "layer": "functional"
+   },
+   {
+    "name": "BehaviorTreeSubTree",
+    "label": "BT subtree",
+    "color": "#1565C0",
+    "superType": "BehaviorTreeNode",
+    "layer": "functional"
+   },
+   {
+    "name": "Harm",
+    "label": "Harm",
+    "color": "#DC3335",
+    "superType": "RiskItem",
+    "layer": "safety_risk"
+   },
+   {
+    "name": "Hazard",
+    "label": "Hazard",
+    "color": "#DC3335",
+    "superType": "RiskItem",
+    "layer": "safety_risk"
+   },
+   {
+    "name": "HazardousSituation",
+    "label": "Hazardous situation",
+    "color": "#DC3335",
+    "superType": "RiskItem",
+    "layer": "safety_risk"
+   },
+   {
+    "name": "LogicalComponent",
+    "label": "Logical component",
+    "color": "#00897B",
+    "superType": "MemoPart",
+    "layer": "logical"
+   },
+   {
+    "name": "MemoAction",
+    "label": "Action",
+    "superType": "MemoElement",
+    "layer": "core"
+   },
+   {
+    "name": "MemoFunction",
+    "label": "Function",
+    "color": "#1E72CE",
+    "superType": "MemoAction",
+    "layer": "functional"
+   },
+   {
+    "name": "MemoItem",
+    "label": "Item",
+    "superType": "MemoElement",
+    "layer": "core"
+   },
+   {
+    "name": "MemoPart",
+    "label": "Part",
+    "superType": "MemoElement",
+    "layer": "core"
+   },
+   {
+    "name": "MemoPort",
+    "label": "Port",
+    "color": "#00695C",
+    "superType": "MemoElement",
+    "layer": "core"
+   },
+   {
+    "name": "MemoState",
+    "label": "State",
+    "superType": "MemoElement",
+    "layer": "core"
+   },
+   {
+    "name": "OperationalEntity",
+    "label": "Operational entity",
+    "color": "#1565C0",
+    "superType": "MemoPart",
+    "layer": "operational"
+   },
+   {
+    "name": "OperationalParticipant",
+    "label": "Operational participant",
+    "color": "#1565C0",
+    "superType": "MemoPart",
+    "layer": "operational"
+   },
+   {
+    "name": "RiskControlMeasure",
+    "label": "Risk control measure",
+    "color": "#D1262C",
+    "superType": "VerifiableElement",
+    "layer": "safety_risk"
+   },
+   {
+    "name": "RiskItem",
+    "label": "Risk item",
+    "color": "#DC3335",
+    "superType": "MemoItem",
+    "layer": "safety_risk"
+   },
+   {
+    "name": "SoftwareDataPort",
+    "label": "Data port",
+    "color": "#00695C",
+    "superType": "SoftwarePort",
+    "layer": "implementation"
+   },
+   {
+    "name": "SoftwarePort",
+    "label": "Software port",
+    "color": "#00695C",
+    "superType": "MemoPort",
+    "layer": "implementation"
+   },
+   {
+    "name": "StateMachine",
+    "label": "State machine",
+    "color": "#1565C0",
+    "superType": "MemoState",
+    "layer": "functional"
+   },
+   {
+    "name": "SystemFunction",
+    "label": "System function",
+    "color": "#1E72CE",
+    "superType": "MemoFunction",
+    "layer": "functional"
+   },
+   {
+    "name": "User",
+    "label": "User",
+    "color": "#1565C0",
+    "superType": "OperationalParticipant",
+    "layer": "operational"
+   },
+   {
+    "name": "VerifiableElement",
+    "label": "Verifiable element",
+    "superType": "MemoPart",
+    "layer": "core"
+   }
+  ],
+  "relationships": [
+   {
+    "name": "invokesFunction",
+    "label": "Invokes function",
+    "sysmlName": "InvokesFunction",
+    "superType": "MemoRelationship"
+   },
+   {
+    "name": "interactsInContext",
+    "label": "Interacts in context",
+    "sysmlName": "InteractsInContext",
+    "superType": "MemoRelationship"
+   },
+   {
+    "name": "tracesRisk",
+    "label": "Traces risk",
+    "sysmlName": "TracesRisk",
+    "superType": "MemoRelationship"
+   },
+   {
+    "name": "leadsToHarm",
+    "label": "Leads to harm",
+    "sysmlName": "LeadsToHarm",
+    "superType": "MemoRelationship"
+   },
+   {
+    "name": "mitigates",
+    "label": "Mitigates",
+    "sysmlName": "Mitigates",
+    "superType": "MemoRelationship"
+   },
+   {
+    "name": "allocatedTo",
+    "label": "Allocated to",
+    "sysmlName": "AllocatedTo",
+    "nativeKeyword": "allocate"
+   },
+   {
+    "name": "composes",
+    "label": "Composes",
+    "sysmlName": "Composes",
+    "nativeKeyword": "nesting"
+   },
+   {
+    "name": "succession",
+    "label": "Succession",
+    "sysmlName": "Succession",
+    "nativeKeyword": "succession"
+   },
+   {
+    "name": "bind",
+    "label": "Binding",
+    "sysmlName": "BindingConnector",
+    "nativeKeyword": "bind"
+   }
+  ]
+ }
+}

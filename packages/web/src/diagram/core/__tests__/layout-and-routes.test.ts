@@ -160,3 +160,12 @@ describe('the line itself', () => {
         expect(markPath('none', { x: 0, y: 0 }, { x: 1, y: 0 })).toBe('');
     });
 });
+
+describe('a label along a line', () => {
+    it('has room between the two nodes it joins', async () => {
+        const label = 'Leads to serious harm';
+        const boxes = await layoutGraph({ nodes: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], edges: [{ id: 'e', source: 'a', target: 'b', label }], direction: 'right' });
+        const a = boxes.get('a')!, b = boxes.get('b')!;
+        expect(b.x - a.x - a.width).toBeGreaterThanOrEqual(label.length * 7 + 40);
+    });
+});
