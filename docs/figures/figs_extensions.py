@@ -89,11 +89,11 @@ def ros():
     D = "deployment"
     img1 = f.block(60, 420, 230, 64, "imageRuntime", "RosContainerImage", cat=D)
     img2 = f.block(320, 420, 230, 64, "imageSafety", "RosContainerImage", cat=D)
-    node = f.block(620, 400, 190, 100, "nodeComputeUnit", "ProcessingNode", cat="physical")
-    rt = f.block(830, 410, 145, 64, "rosRuntime", "RosContainerRuntime", cat=D, name_size=12)
+    node = f.block(660, 400, 150, 100, "nodeComputeUnit", "ProcessingNode", cat="physical")
+    rt = f.block(840, 418, 140, 64, "rosRuntime", "RosContainerRuntime", cat=D, name_size=12)
     f.line([img2.right(), (node.x, img2.cy)], color=INK, dash="6 4", end="open", label="DeployedOn", at=0.5, label_size=10.5, label_italic=True)
     f.line([(img1.cx, img1.b), (img1.cx, 512), (node.cx - 30, 512), (node.cx - 30, node.b)], color=INK, dash="6 4", end="open")
-    f.line([node.right(), rt.left()], color=INK, dash="6 4", end="open")
+    f.line([rt.left(), node.right()], color=INK, dash="6 4", end="open")
     f.callout(60, 130, 1)
     f.callout(p_scan[0], p_scan[1] + 26, 2)
     f.callout(292, p_scan[1] - 42, 3)
@@ -192,8 +192,8 @@ def cloud_container():
     mod = f.block(40, 330, 180, 64, "readingApi", "SoftwareModule", cat=S)
     img = f.block(330, 330, 230, 80, "readingImage", "ContainerImage", cat=D,
                   attrs=["digest = sha256:…"])
-    rt = f.block(700, 330, 260, 80, "k8sCluster", "ContainerRuntime", cat=D,
-                 attrs=["orchestrationPlatform = Kubernetes"])
+    rt = f.block(700, 330, 260, 80, "cloudHost", "ProcessingNode", cat="physical",
+                 attrs=["nodeKind = cloudServer"])
     f.line([mod.right(), img.left(0.4)], color=INK, dash="6 4", end="open", label="PackagedIn", at=0.5, label_size=10.5, label_italic=True)
     f.line([img.right(0.4), rt.left(0.4)], color=INK, dash="6 4", end="open", label="DeployedOn", at=0.5, label_size=10.5, label_italic=True)
     f.callout(370, 130, 1)

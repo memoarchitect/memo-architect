@@ -393,7 +393,7 @@ def layer_physical():
 @fig("layer-deployment")
 def layer_deployment():
     f = Fig(1000, 470, "Deployment and realization — what runs where",
-            "Code builds into deployment units, units deploy to processing nodes, and designs are realized by implementations")
+            "Code is packaged in deployment units, units are deployed on processing nodes, and designs are realized by implementations")
     D = "deployment"
     C = PALETTE[D][0]
     mod = f.block(40, 110, 190, 60, "infusionMgr", "SoftwareModule", cat="software")
@@ -407,19 +407,19 @@ def layer_deployment():
         f.line([m.right(), (275, m.cy), (275, du.cy), du.left()], color=INK, dash="6 4", end="open")
     f.pill(275, 230, "PackagedIn", color=INK, size=10.5, italic=True)
     f.line([du.right(), (node.x, du.cy)], color=INK, dash="6 4", end="open", label="DeployedOn", at=0.5, label_size=10.5, label_italic=True)
-    rel(f, node.bottom(), rte.top(), "ProvidesEnvironment", D)
+    rel(f, rte.top(), node.bottom(), "RunsOn", D)
     f.line([(node.r, 170), mem.left()], color=INK, dash="6 4", end="open")
-    f.text(865, 222, "MemoryBinding", size=10.5, color=MUTED, italic=True)
+    f.text(918, 222, "MemoryBinding", size=10.5, color=MUTED, italic=True)
     # realization band
     f.rect(40, 390, 920, 56, fill=PALETTE["logical"][2], stroke=PALETTE["logical"][0], sw=1, rx=8)
-    lg = f.chip(60, 418, "logical: gpcaPump", cat="logical", size=11)
-    sw = f.chip(420, 418, "software: gpcaSoftware", cat="software", size=11)
+    sw = f.chip(60, 418, "software: gpcaSoftware", cat="software", size=11)
+    lg = f.chip(420, 418, "logical: gpcaPump", cat="logical", size=11)
     hw = f.chip(760, 418, "hardware: gpcaDevice", cat="physical", size=11)
-    f.line([(lg.r, 418), (sw.x, 418)], color=INK, dash="6 4", end="open", label="RealizedBy", at=0.5, label_size=10.5, label_italic=True)
-    f.line([(sw.r, 418), (hw.x, 418)], color=INK, dash="6 4", end="open", label="RealizedBy", at=0.5, label_size=10.5, label_italic=True)
-    f.callout(320, 150, 1)
-    f.callout(580, 160, 2)
-    f.callout(640, 300, 3)
+    f.line([(lg.x, 418), (sw.r, 418)], color=INK, dash="6 4", end="open", label="RealizedBy", at=0.5, label_size=10.5, label_italic=True)
+    f.line([(lg.r, 418), (hw.x, 418)], color=INK, dash="6 4", end="open", label="RealizedBy", at=0.5, label_size=10.5, label_italic=True)
+    f.callout(640, 120, 1)
+    f.callout(640, 300, 2)
+    f.callout(320, 150, 3)
     f.callout(40, 390, 4)
     return f
 
