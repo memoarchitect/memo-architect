@@ -212,15 +212,15 @@ export function DhfWorkbench() {
         return missing;
     }, [dhfSettings, doc?.systemId]);
 
-    // ── Arena / Greenlight Guru-style DHF Directory (21 CFR 820.30 categories) ──
+    // ── Arena / Greenlight Guru-style DHF Directory (ISO 13485 clause 7.3 categories) ──
     const DHF_CATEGORIES = useMemo(() => [
-        { key: 'planning', label: 'Design & Development Planning', ref: '21 CFR 820.30(b)' },
-        { key: 'inputs', label: 'User Needs & Design Inputs', ref: '21 CFR 820.30(c)' },
-        { key: 'outputs', label: 'Design Outputs & Architecture', ref: '21 CFR 820.30(d)' },
+        { key: 'planning', label: 'Design & Development Planning', ref: 'ISO 13485 §7.3.2' },
+        { key: 'inputs', label: 'User Needs & Design Inputs', ref: 'ISO 13485 §7.3.3' },
+        { key: 'outputs', label: 'Design Outputs & Architecture', ref: 'ISO 13485 §7.3.4' },
         { key: 'risk', label: 'Risk Management', ref: 'ISO 14971' },
-        { key: 'verification', label: 'Design Verification', ref: '21 CFR 820.30(f)' },
-        { key: 'validation', label: 'Design Validation & Usability', ref: '21 CFR 820.30(g)' },
-        { key: 'transfer', label: 'Reviews, Transfer & Changes', ref: '21 CFR 820.30(e)(h)(i)' },
+        { key: 'verification', label: 'Design Verification', ref: 'ISO 13485 §7.3.6' },
+        { key: 'validation', label: 'Design Validation & Usability', ref: 'ISO 13485 §7.3.7' },
+        { key: 'transfer', label: 'Reviews, Transfer & Changes', ref: 'ISO 13485 §7.3.5, §7.3.8, §7.3.9' },
     ] as const, []);
 
     const classifyDhfCategory = useCallback((group: string, title: string, templateId: string, kind: string): string => {

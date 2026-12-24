@@ -236,7 +236,7 @@ function resolveDirectives(
             '| IEC 62304:2006+AMD1:2015 | Medical device software life cycle |',
             '| IEC 62366-1:2015+AMD1:2020 | Usability engineering for medical devices |',
             '| ISO 13485:2016 | Quality management systems for medical devices |',
-            '| 21 CFR Part 820 | Quality System Regulation |',
+            '| 21 CFR Part 820 | Quality Management System Regulation |',
             '| IEC 81001-5-1:2021 | Health software and health IT systems security |',
         ].join('\n'),
     );

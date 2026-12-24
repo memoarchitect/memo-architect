@@ -105,7 +105,7 @@ alias Torque for ISQ::TorqueValue;
 requirement def <'1'> VehicleMassLimitationRequirement :> MassLimitationRequirement { … }
 ```
 And cascades: `<'UR1.1'>`, `<'URI1.2.1'>` in `HSUVRequirements.sysml`.
-**MEMO rule:** every requirement, hazard, mitigation, document section uses `<'<KIND>-<DOMAIN>-<NNN>'>` (e.g. `<'HAZ-INF-001'>`, `<'REQ-PUMP-014'>`, `<'CFR-820.30-c-001'>`). MEMO id format is decided once; lint enforces the regex.
+**MEMO rule:** every requirement, hazard, mitigation, document section uses `<'<KIND>-<DOMAIN>-<NNN>'>` (e.g. `<'HAZ-INF-001'>`, `<'REQ-PUMP-014'>`, `<'CFR-820.10-c-001'>`). MEMO id format is decided once; lint enforces the regex.
 **Lint:** N3.
 
 ### N4 · Single source of truth for `id` — angle-bracket form preferred over a separate `attribute id`.

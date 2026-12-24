@@ -87,7 +87,7 @@ empty: "none"
         expect(euTable).toContain('ISO 13485:2016');
         expect(euTable).not.toContain('21 CFR');
         expect(fdaTable).toContain('21 CFR');
-        expect(fdaTable).not.toContain('ISO 13485:2016');
+        expect(fdaTable).toContain('ISO 13485:2016');
     });
 
     it('selects documents by the jurisdiction their templates are required for', async () => {
