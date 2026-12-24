@@ -31,7 +31,9 @@ import {
     filterSoupLibrary,
     soupForSystem,
     soupLibrary,
+    type SoupCall,
     type SoupEntry,
+    type SoupFunction,
     type SoupPageData,
     type SoupRequirement,
     type SoupSystemItem,
@@ -447,13 +449,16 @@ function SoupLibraryDetail({
                                 const defectLabel = version.defects.length === 0
                                     ? 'No defects'
                                     : `${version.defects.length} defect${version.defects.length === 1 ? '' : 's'}`;
+                                const callLabel = version.calls.length === 0
+                                    ? undefined
+                                    : `${version.calls.length} API call${version.calls.length === 1 ? '' : 's'}`;
                                 const releaseLabel = version.releases.length === 0
                                     ? undefined
                                     : version.releases.map(r => r.name).join(', ');
                                 return {
                                     id: version.id,
                                     title: version.revision,
-                                    meta: [statusLabel, defectLabel, releaseLabel].filter(Boolean).join(' · '),
+                                    meta: [statusLabel, defectLabel, callLabel, releaseLabel].filter(Boolean).join(' · '),
                                     onOpen: () => show({ type: 'element-detail', elementId: version.id }),
                                 };
                             })}
@@ -517,7 +522,7 @@ function SoupLibraryDetail({
                                             {fn.description && <div className="soup-muted">{fn.description}</div>}
                                         </td>
                                         <td>
-                                            <Lines of={fn.apiFunctions.map(api => <Open key={api.id} to={api} />)} none="—" />
+                                            <Lines of={fn.apiFunctions.map(api => <ApiCall key={api.id} call={api} />)} none="—" />
                                         </td>
                                     </tr>
                                 ))}
@@ -862,7 +867,7 @@ function SystemBySoup({
             id: fn.id,
             label: fn.name,
             meta: fn.apiFunctions.length > 0 ? [`${fn.apiFunctions.length} API`] : ['Function'],
-            children: fn.apiFunctions.map(api => ({ id: api.id, label: api.name, meta: ['SOUP API'] })),
+            children: fn.apiFunctions.map(api => ({ id: api.id, label: api.name, meta: ['SOUP API', ...api.versions.map(revision => `v${revision}`)] })),
         }));
         return {
             id: item.entry.id,
@@ -1351,6 +1356,22 @@ function SystemDhfDocuments({
 
 // ─── Shared helpers ──────────────────────────────────────────────────────────
 
+/** An API call with the versions it was checked against, and a warning when a release ships another one. */
+function ApiCall({ call, shipped = [] }: { call: SoupCall; shipped?: readonly string[] }) {
+    const missing = shipped.filter(revision => !call.versions.includes(revision));
+    return (
+        <>
+            <Open to={call} />{' '}
+            <span className="soup-muted">
+                {call.versions.length > 0 ? call.versions.map(revision => `v${revision}`).join(', ') : 'No version stated'}
+            </span>
+            {call.versions.length > 0 && missing.length > 0 && (
+                <> <span className="soup-badge soup-badge--gap">Not checked against {missing.map(revision => `v${revision}`).join(', ')}</span></>
+            )}
+        </>
+    );
+}
+
 function Open({ to, strong }: { to: SoupLink; strong?: boolean }) {
     const inspect = useModelStore(s => s.inspectElement);
     return (
@@ -1517,7 +1538,7 @@ function SystemSoupTraceability({ view, search, mode }: { view: SoupSystemView; 
     const term = search.trim().toLowerCase();
     const rows = view.items.flatMap(item => {
         const components = item.entry.components.length > 0 ? item.entry.components : [item.entry];
-        const apiFunctions = item.entry.functions.flatMap(fn =>
+        const apiFunctions = item.entry.functions.flatMap((fn): (SoupCall | SoupFunction)[] =>
             fn.apiFunctions.length > 0 ? fn.apiFunctions : [fn],
         );
         const shippedRevs = item.shippedVersions.map(v => v.revision);
@@ -1587,7 +1608,7 @@ function SystemSoupTraceability({ view, search, mode }: { view: SoupSystemView; 
                                         <span className="soup-badge soup-badge--gap">No API / function</span>
                                     ) : (
                                         apiFunctions.map(fn => (
-                                            <div key={fn.id}><Open to={fn} /></div>
+                                            <div key={fn.id}>{'versions' in fn ? <ApiCall call={fn} shipped={shippedRevs} /> : <Open to={fn} />}</div>
                                         ))
                                     )}
                                 </td>
