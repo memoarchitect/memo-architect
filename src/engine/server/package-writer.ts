@@ -70,6 +70,19 @@ export interface PackageWriteResult {
 /** Names MEMO will write into source. Anything else is refused, not escaped. */
 const PACKAGE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+/** One file of an edit: the text the edit was made from (absent for a file that did not exist), and the text it becomes. */
+interface FileEdit { file: string; before: string | undefined; after: string }
+
+/**
+ * Write every file of an edit, or none. Each is checked against the text the edit was made from: outlining a file
+ * waits for the compiler, and a save made meanwhile must not be overwritten.
+ */
+function commitEdit(cwd: string, outlines: OutlineSource, [first, ...others]: [FileEdit, ...FileEdit[]]): Promise<{ success: boolean; error?: string }> {
+    return commitSource(resolve(cwd, first.file), first.file, first.after, outlines,
+        others.length ? new Map(others.map(edit => [resolve(cwd, edit.file), edit.after] as const)) : undefined, cwd,
+        new Map([first, ...others].map(edit => [resolve(cwd, edit.file), edit.before] as const)));
+}
+
 /**
  * Declare a new package.
  *
@@ -92,7 +105,8 @@ export async function createPackage(
     const qualifiedName = parent ? `${parent}::${name}` : name;
 
     const absolute = resolve(cwd, file);
-    const source = existsSync(absolute) ? readFileSync(absolute, 'utf8') : '';
+    const before = existsSync(absolute) ? readFileSync(absolute, 'utf8') : undefined;
+    const source = before ?? '';
 
     // Containers, not only packages: a grouping package is declared inside a
     // usage body, so the parent named here may be the part being grouped.
@@ -115,7 +129,7 @@ export async function createPackage(
         updated = `${source}${separator}package ${name} {\n}\n`;
     }
 
-    const committed = await commitSource(absolute, file, updated, outlines);
+    const committed = await commitEdit(cwd, outlines, [{ file, before, after: updated }]);
     if (!committed.success) return { success: false, filePaths: [], error: committed.error };
     return { success: true, filePaths: [file], qualifiedName };
 }
@@ -164,7 +178,7 @@ export async function renamePackage(
     const nameStart = target.start + match.index + match[1].length;
     const updated = source.slice(0, nameStart) + name + source.slice(nameStart + target.name.length);
 
-    const committed = await commitSource(absolute, file, updated, outlines);
+    const committed = await commitEdit(cwd, outlines, [{ file, before: source, after: updated }]);
     if (!committed.success) return { success: false, filePaths: [], error: committed.error };
     return {
         success: true, filePaths: [file], qualifiedName: renamed,
@@ -242,21 +256,15 @@ export async function movePackage(
 
     const warnings = [{ code: 'package-edit-is-text-only' as const, message: PACKAGE_EDIT_IS_TEXT_ONLY }];
     if (sameFile) {
-        const committed = await commitSource(absolute, file, updatedTarget, outlines);
+        const committed = await commitEdit(cwd, outlines, [{ file, before: source, after: updatedTarget }]);
         if (!committed.success) return { success: false, filePaths: [], error: committed.error };
         return { success: true, filePaths: [file], qualifiedName: renamed, warnings };
     }
 
-    const committedTarget = await commitSource(targetAbsolute, targetFile, updatedTarget, outlines);
-    if (!committedTarget.success) return { success: false, filePaths: [], error: committedTarget.error };
-    const committedSource = await commitSource(absolute, file, withoutPackage, outlines);
-    if (!committedSource.success) {
-        return {
-            success: false, filePaths: [targetFile],
-            error: `${committedSource.error} "${qualifiedName}" is now declared in both ${file} and ${targetFile}; `
-                + 'remove the one you do not want.',
-        };
-    }
+    const committed = await commitEdit(cwd, outlines, [
+        { file: targetFile, before: targetSource, after: updatedTarget }, { file, before: source, after: withoutPackage },
+    ]);
+    if (!committed.success) return { success: false, filePaths: [], error: committed.error };
     return { success: true, filePaths: [targetFile, file], qualifiedName: renamed, warnings };
 }
 
@@ -299,7 +307,7 @@ export async function deletePackage(
         ? spliceIndented(source, target.start, target.end, lifted)
         : removeLine(source, target.start, target.end);
 
-    const committed = await commitSource(absolute, file, updated, outlines);
+    const committed = await commitEdit(cwd, outlines, [{ file, before: source, after: updated }]);
     if (!committed.success) return { success: false, filePaths: [], error: committed.error };
     return {
         success: true, filePaths: [file], qualifiedName,
@@ -338,7 +346,7 @@ export async function deletePackageWithContents(
         return { success: false, filePaths: [], error: `${file} does not declare package "${qualifiedName}".` };
     }
 
-    const committed = await commitSource(absolute, file, removeLine(source, target.start, target.end), outlines);
+    const committed = await commitEdit(cwd, outlines, [{ file, before: source, after: removeLine(source, target.start, target.end) }]);
     if (!committed.success) return { success: false, filePaths: [], error: committed.error };
     return {
         success: true, filePaths: [file], qualifiedName,
@@ -402,7 +410,7 @@ export async function moveIntoGroupingPackage(
     }
     const updated = insertIntoBody(withoutElement, relocated, `${declaration}\n`);
 
-    const committed = await commitSource(absolute, file, updated, outlines);
+    const committed = await commitEdit(cwd, outlines, [{ file, before: source, after: updated }]);
     if (!committed.success) return { success: false, filePaths: [], error: committed.error };
     return { success: true, filePaths: [file], qualifiedName: targetPackage };
 }
@@ -472,24 +480,15 @@ export async function moveElementToPackage(
     }
 
     if (sameFile) {
-        const committed = await commitSource(targetAbsolute, targetFile, updatedTarget, outlines);
+        const committed = await commitEdit(cwd, outlines, [{ file: targetFile, before: source, after: updatedTarget }]);
         if (!committed.success) return { success: false, filePaths: [], error: committed.error };
         return { success: true, filePaths: [targetFile], qualifiedName: targetPackage };
     }
 
-    // Across files, the destination is written first: if it fails, the source
-    // file still holds the only copy of the declaration. The reverse order can
-    // lose it outright.
-    const committedTarget = await commitSource(targetAbsolute, targetFile, updatedTarget, outlines);
-    if (!committedTarget.success) return { success: false, filePaths: [], error: committedTarget.error };
-    const committedSource = await commitSource(sourceAbsolute, sourceFile, withoutElement, outlines);
-    if (!committedSource.success) {
-        return {
-            success: false, filePaths: [targetFile],
-            error: `${committedSource.error} "${elementId}" is now declared in both ${sourceFile} and ${targetFile}; `
-                + 'remove the one you do not want.',
-        };
-    }
+    const committed = await commitEdit(cwd, outlines, [
+        { file: targetFile, before: targetSource, after: updatedTarget }, { file: sourceFile, before: source, after: withoutElement },
+    ]);
+    if (!committed.success) return { success: false, filePaths: [], error: committed.error };
     return { success: true, filePaths: [targetFile, sourceFile], qualifiedName: targetPackage };
 }
 
@@ -659,9 +658,9 @@ export async function moveElementIntoPart(
         }
     }
 
-    const others = new Map([...updated].filter(([file]) => file !== targetFile).map(([file, text]) => [resolve(cwd, file), text] as const));
-    const expected = new Map([...updated.keys()].map(file => [resolve(cwd, file), original.get(file)] as const));
-    const committed = await commitSource(targetAbsolute, targetFile, updated.get(targetFile)!, outlines, others, cwd, expected);
+    const edit = (file: string): FileEdit => ({ file, before: original.get(file), after: updated.get(file)! });
+    const committed = await commitEdit(cwd, outlines,
+        [edit(targetFile), ...[...updated.keys()].filter(file => file !== targetFile).map(edit)]);
     if (!committed.success) return { success: false, filePaths: [], error: committed.error };
     return { success: true, filePaths: [...updated.keys()], qualifiedName: targetPart };
 }
