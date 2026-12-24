@@ -3854,6 +3854,8 @@ function DiagramCanvasInner() {
                 redoLastDiagramEdit();
             }
             if (e.key === 'Escape') {
+                setExportMenuOpen(false);
+                useModelStore.setState({ canvasPortSelection: null });
                 dismissSelectionTools();
             }
             if (e.key === 'g' && (e.metaKey || e.ctrlKey) && e.shiftKey) {
@@ -5036,6 +5038,7 @@ function DiagramCanvasInner() {
                         </span>
                     </div>
                     {selectedDiagram && !isCanvasFullscreen && (
+                        <div className="memo-diagram-tools-scroll">
                         <div
                             className="memo-diagram-tools memo-diagram-tools--left m-3 grid content-start items-stretch justify-items-stretch rounded-lg text-xs"
                             style={{
@@ -5044,6 +5047,7 @@ function DiagramCanvasInner() {
                             }}
                         >
                             {toolbarBody}
+                        </div>
                         </div>
                     )}
                 </aside>}
@@ -5272,7 +5276,8 @@ function DiagramCanvasInner() {
                     <div
                         aria-label="Diagram legend"
                         style={{
-                            position: 'absolute', right: 12, bottom: 12, zIndex: 15,
+                            // Beside the zoom strip in the corner, so no button is under it.
+                            position: 'absolute', right: 56, bottom: 12, zIndex: 15,
                             background: 'rgba(255,255,255,0.96)', border: '1px solid #CBD5E1', borderRadius: 8,
                             padding: activeLegend || legendPanelOpen ? '8px 10px' : '4px 8px',
                             boxShadow: '0 2px 8px rgba(15,23,42,0.10)',
@@ -5680,7 +5685,8 @@ function DiagramCanvasInner() {
                         const port = ((owner?.data.ports ?? []) as PortInfo[]).find(port => port.id === canvasPortSelection);
                         if (!owner || !port) return null;
                         return <div className="nodrag nopan nowheel" style={{
-                            position: 'absolute', left: '50%', transform: 'translateX(-50%)', top: 12, zIndex: 10000,
+                            // Below the canvas search, which has the top centre.
+                            position: 'absolute', left: '50%', transform: 'translateX(-50%)', top: 56, zIndex: 10000,
                             display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px',
                             background: 'rgba(255,255,255,0.98)', border: '1px solid #CBD5E1', borderRadius: 999,
                             boxShadow: '0 4px 12px rgba(15,23,42,0.12)', fontSize: FONT.xs,
