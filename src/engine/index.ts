@@ -19,6 +19,7 @@ export * from './analysis/interface-parts.js';
 export * from './analysis/port-counts.js';
 export * from './analysis/link-speeds.js';
 export * from './analysis/behavior-tree.js';
+export * from './analysis/behavior-tree-xml.js';
 export * from './analysis/spectra.js';
 export * from './analysis/spectra-files.js';
 export * from './analysis/spectra-document.js';

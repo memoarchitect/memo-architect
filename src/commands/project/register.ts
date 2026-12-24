@@ -34,6 +34,7 @@ import { importEaCommand, importCameoCommand } from './import-ea.js';
 import { importSysandCommand } from './import-sysand.js';
 import { importOwlCommand } from './import-owl.js';
 import { exportSpectraCommand, importSpectraCommand, type SpectraExportOptions, type SpectraImportOptions } from './spectra.js';
+import { exportBehaviorTreeCommand, type BehaviorTreeExportOptions } from './behavior-tree.js';
 import { lockCommand } from './lock.js';
 import { upgradeCommand } from './upgrade.js';
 import { installCommand } from './install.js';
@@ -245,6 +246,15 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
             .option('-o, --output <file>', 'Output file; a file that is there is never overwritten')
             .option('-C, --dir <dir>', 'Model directory', '.'),
     ).action(async (options: SpectraExportOptions) => { await orExplain(exportSpectraCommand(options)); });
+
+    withToolchainOptions(
+        exportCmd
+            .command('behavior-tree')
+            .description('Export a behavior tree (and its referenced subtrees) as BehaviorTree.CPP 4.11 XML')
+            .option('--tree <name>', 'The behavior tree to export (id, treeId, or name); needed when the model has several')
+            .option('-o, --output <file>', 'Output .xml file; a file that is there is never overwritten')
+            .option('-C, --dir <dir>', 'Model directory', '.'),
+    ).action(async (options: BehaviorTreeExportOptions) => { await orExplain(exportBehaviorTreeCommand(options)); });
 
     exportCmd
         .command('dhf')
