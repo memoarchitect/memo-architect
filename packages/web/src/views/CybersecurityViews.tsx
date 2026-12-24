@@ -60,7 +60,8 @@ export function AttackSurfaceView({ items, systemId, term, onOpen }: ViewContext
         const registry = indexKinds(model.registries?.kinds ?? []);
         return items.filter(item => kindConformsTo(item.kind, 'SecurityAssessmentScope', registry));
     }, [model, items]);
-    const scope = scopes.find(item => item.id === chosen);
+    // With no system chosen, the only boundary the model draws is the one to show.
+    const scope = scopes.find(item => item.id === chosen) ?? (!systemId && scopes.length === 1 ? scopes[0] : undefined);
     const subject = scope?.id ?? systemId;
     const result = useMemo(() => (subject ? attackSurface(model, subject) : undefined), [model, subject]);
     const name = (id: string) => model.elements[id]?.name ?? id.split('::').pop()!;
