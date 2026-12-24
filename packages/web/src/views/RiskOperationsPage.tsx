@@ -915,7 +915,17 @@ export function RiskOperationsPage() {
                             activeTab === 'ufmea' ? 'Use-Related Risk Analysis (UEIP / uFMEA)' :
                             'Clinical Risk & Harms'
                         }
-                        note={currentItems.length === tabBaseItems.length ? String(tabBaseItems.length) : `${currentItems.length} of ${tabBaseItems.length}`}
+                        note={
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                                <span>{currentItems.length === tabBaseItems.length ? String(tabBaseItems.length) : `${currentItems.length} of ${tabBaseItems.length}`}</span>
+                                <ViewSwitch
+                                    views={['explorer', 'table'] as const}
+                                    labels={{ explorer: 'Explorer', table: 'Sheet' }}
+                                    value={layout}
+                                    onChange={setLayout}
+                                />
+                            </span>
+                        }
                     >
                     {layout === 'explorer' ? (
                     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 440px) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
@@ -1198,40 +1208,62 @@ export function RiskOperationsPage() {
                         </aside>
                     </div>
                     ) : (
-                        <div style={{ border: `1px solid ${COLOR.border}`, borderRadius: 12, background: COLOR.surface, overflow: 'hidden' }}>
+                        <div style={{ border: `1px solid ${COLOR.border}`, borderRadius: 10, background: COLOR.surface, overflow: 'hidden' }}>
                             <div style={{ maxHeight: '72vh', overflow: 'auto' }}>
-                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                                    <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
-                                        <tr style={{ background: COLOR.surfaceAlt, borderBottom: `1px solid ${COLOR.border}` }}>
-                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 100 }}>ID</th>
-                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>
-                                                {activeTab === 'sha' ? 'Risk / Hazardous Situation' :
-                                                 activeTab === 'clinical' ? 'Harm / Clinical Event' :
-                                                 activeTab === 'ufmea' ? 'Use Error / Risk' : 'Failure Mode'}
-                                            </th>
-                                            {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
-                                                <>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 145 }}>Item / Unit</th>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Failure Effect</th>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 120 }}>Controls</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 90 }}>RBM → RAM</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 65 }}>RPN</th>
-                                                </>
-                                            ) : activeTab === 'clinical' ? (
-                                                <>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Clinical Impact</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 105 }}>Severity</th>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 155 }}>Hazard</th>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 165 }}>Harm</th>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 105 }}>Controls</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 85 }}>RBM → RAM</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 105 }}>Acceptability</th>
-                                                </>
-                                            )}
-                                        </tr>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, minWidth: activeTab === 'clinical' ? 700 : 1180 }}>
+                                    <thead style={{ position: 'sticky', top: 0, zIndex: 2 }}>
+                                        {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
+                                            <>
+                                                <tr style={{ background: '#EDF2F7' }}>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 92 }}>ID</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 135 }}>Item / Unit</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 190 }}>Failure Mode</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 190 }}>Failure Effect</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 140 }}>Hazard</th>
+                                                    <th colSpan={3} style={{ textAlign: 'center', padding: '4px 6px', fontSize: 11, fontWeight: 700, color: '#1E3A8A', background: '#DBEAFE', border: `1px solid ${COLOR.border}` }}>Initial</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 210 }}>Risk Control Measures</th>
+                                                    <th colSpan={3} style={{ textAlign: 'center', padding: '4px 6px', fontSize: 11, fontWeight: 700, color: '#065F46', background: '#D1FAE5', border: `1px solid ${COLOR.border}` }}>Residual</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'center', padding: '6px 6px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 55 }}>RPN</th>
+                                                </tr>
+                                                <tr style={{ background: '#F8FAFC' }}>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 600, color: '#1E3A8A', background: '#EFF6FF', border: `1px solid ${COLOR.border}`, width: 52 }}>Sev</th>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 600, color: '#1E3A8A', background: '#EFF6FF', border: `1px solid ${COLOR.border}`, width: 52 }}>Occ</th>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 700, color: '#1E3A8A', background: '#DBEAFE', border: `1px solid ${COLOR.border}`, width: 48 }}>RBM</th>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 600, color: '#065F46', background: '#ECFDF5', border: `1px solid ${COLOR.border}`, width: 52 }}>Sev</th>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 600, color: '#065F46', background: '#ECFDF5', border: `1px solid ${COLOR.border}`, width: 52 }}>Occ</th>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 700, color: '#065F46', background: '#D1FAE5', border: `1px solid ${COLOR.border}`, width: 48 }}>RAM</th>
+                                                </tr>
+                                            </>
+                                        ) : activeTab === 'clinical' ? (
+                                            <tr style={{ background: '#EDF2F7' }}>
+                                                <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 100 }}>ID</th>
+                                                <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}` }}>Harm / Clinical Event</th>
+                                                <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}` }}>Clinical Impact</th>
+                                                <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 110 }}>Severity</th>
+                                            </tr>
+                                        ) : (
+                                            <>
+                                                <tr style={{ background: '#EDF2F7' }}>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 92 }}>Risk ID</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 140 }}>Hazard</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 200 }}>Hazardous Situation / Risk</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 165 }}>Harm</th>
+                                                    <th colSpan={3} style={{ textAlign: 'center', padding: '4px 6px', fontSize: 11, fontWeight: 700, color: '#1E3A8A', background: '#DBEAFE', border: `1px solid ${COLOR.border}` }}>Initial</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 215 }}>Risk Controls / Mitigations</th>
+                                                    <th colSpan={3} style={{ textAlign: 'center', padding: '4px 6px', fontSize: 11, fontWeight: 700, color: '#065F46', background: '#D1FAE5', border: `1px solid ${COLOR.border}` }}>Residual</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'center', padding: '6px 6px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 98 }}>Acceptability</th>
+                                                    <th rowSpan={2} style={{ textAlign: 'left', padding: '6px 8px', fontSize: 11, fontWeight: 700, color: COLOR.primary, border: `1px solid ${COLOR.border}`, width: 200 }}>AFAP / Benefit-Risk</th>
+                                                </tr>
+                                                <tr style={{ background: '#F8FAFC' }}>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 600, color: '#1E3A8A', background: '#EFF6FF', border: `1px solid ${COLOR.border}`, width: 62 }}>Sev</th>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 600, color: '#1E3A8A', background: '#EFF6FF', border: `1px solid ${COLOR.border}`, width: 66 }}>Prob</th>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 700, color: '#1E3A8A', background: '#DBEAFE', border: `1px solid ${COLOR.border}`, width: 46 }}>RBM</th>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 600, color: '#065F46', background: '#ECFDF5', border: `1px solid ${COLOR.border}`, width: 62 }}>Sev</th>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 600, color: '#065F46', background: '#ECFDF5', border: `1px solid ${COLOR.border}`, width: 66 }}>Prob</th>
+                                                    <th style={{ textAlign: 'center', padding: '4px 6px', fontSize: 10.5, fontWeight: 700, color: '#065F46', background: '#D1FAE5', border: `1px solid ${COLOR.border}`, width: 46 }}>RAM</th>
+                                                </tr>
+                                            </>
+                                        )}
                                     </thead>
                                     <tbody>
                                         {currentItems.map((el, idx) => {
@@ -1245,69 +1277,95 @@ export function RiskOperationsPage() {
                                             const linkedItem = (data.linkedById.get(el.id) ?? [])
                                                 .map(x => x.el)
                                                 .find(x => /(Software|Hardware|Physical|Soup|Ots|Function|Component|Module|Unit|Assembly|Subsystem)/i.test(x.kind));
+                                            const cellBorder = `1px solid ${COLOR.borderLight}`;
+                                            const rowBg = idx % 2 === 0 ? COLOR.surface : '#FAFBFD';
                                             return (
-                                                <tr
-                                                    key={el.id}
-                                                    style={{
-                                                        borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`,
-                                                        background: idx % 2 === 0 ? COLOR.surface : '#FAFBFD',
-                                                    }}
-                                                >
-                                                    <td style={{ padding: '7px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
+                                                <tr key={el.id} style={{ background: rowBg, verticalAlign: 'top' }}>
+                                                    <td style={{ padding: '6px 8px', border: cellBorder, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
                                                         {idText}
-                                                    </td>
-                                                    <td style={{ padding: '7px 10px' }}>
-                                                        <TableLink onOpen={() => { setSelectedId(el.id); setLayout('explorer'); }}>{el.name}</TableLink>
                                                     </td>
                                                     {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
                                                         <>
-                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
-                                                                {linkedItem?.name ?? '—'}
+                                                            <td style={{ padding: '6px 8px', border: cellBorder, color: COLOR.secondary }}>
+                                                                {linkedItem ? <TableLink onOpen={() => openProfile(linkedItem)}>{linkedItem.name}</TableLink> : '—'}
                                                             </td>
-                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
+                                                            <td style={{ padding: '6px 8px', border: cellBorder }}>
+                                                                <TableLink onOpen={() => { setSelectedId(el.id); setLayout('explorer'); }}>{el.name}</TableLink>
+                                                            </td>
+                                                            <td style={{ padding: '6px 8px', border: cellBorder, color: COLOR.secondary }}>
                                                                 {String(el.attributes?.effect ?? el.doc ?? '—')}
                                                             </td>
-                                                            <td style={{ padding: '7px 10px', fontSize: 12, fontWeight: 600, color: mits.length ? '#047857' : '#B42318' }}>
-                                                                {mits.length ? `${mits.length} control${mits.length === 1 ? '' : 's'}` : 'None'}
+                                                            <td style={{ padding: '6px 8px', border: cellBorder, color: COLOR.secondary }}>
+                                                                {hzList[0]?.name ?? '—'}
                                                             </td>
-                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
-                                                                {rbm} → {ram}
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', background: '#F8FAFF' }}>{niceEnum(el.attributes?.severityRating ?? el.attributes?.severityEstimate)}</td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', background: '#F8FAFF' }}>{niceEnum(el.attributes?.occurrenceRating ?? el.attributes?.probability)}</td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', fontFamily: 'monospace', fontWeight: 700, background: '#EFF6FF' }}>{rbm}</td>
+                                                            <td style={{ padding: '6px 8px', border: cellBorder, fontSize: 11.5 }}>
+                                                                {mits.length ? (
+                                                                    <div style={{ display: 'grid', gap: 2 }}>
+                                                                        {mits.slice(0, 4).map(m => (
+                                                                            <div key={m.id}><TableLink onOpen={() => openProfile(m)}>{String(m.attributes?.providedId ?? m.shortId ?? '')} {m.name}</TableLink></div>
+                                                                        ))}
+                                                                        {mits.length > 4 && <span style={{ color: COLOR.muted }}>+{mits.length - 4} more</span>}
+                                                                    </div>
+                                                                ) : <span style={{ color: '#B42318', fontWeight: 600 }}>None</span>}
                                                             </td>
-                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, color: COLOR.muted }}>
-                                                                {el.attributes?.rpn ? String(el.attributes.rpn) : '—'}
-                                                            </td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', background: '#F6FEF9' }}>{niceEnum(el.attributes?.residualSeverityRating ?? el.attributes?.residualSeverityEstimate)}</td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', background: '#F6FEF9' }}>{niceEnum(el.attributes?.residualOccurrenceRating ?? el.attributes?.residualProbabilityEstimate)}</td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', fontFamily: 'monospace', fontWeight: 700, background: '#ECFDF5' }}>{ram}</td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', fontFamily: 'monospace', color: COLOR.muted }}>{el.attributes?.rpn ? String(el.attributes.rpn) : '—'}</td>
                                                         </>
                                                     ) : activeTab === 'clinical' ? (
                                                         <>
-                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
+                                                            <td style={{ padding: '6px 8px', border: cellBorder }}>
+                                                                <TableLink onOpen={() => { setSelectedId(el.id); setLayout('explorer'); }}>{el.name}</TableLink>
+                                                            </td>
+                                                            <td style={{ padding: '6px 8px', border: cellBorder, color: COLOR.secondary }}>
                                                                 {String(el.attributes?.clinicalImpact ?? el.doc ?? '—')}
                                                             </td>
-                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontSize: 11.5, fontWeight: 600, color: COLOR.secondary }}>
+                                                            <td style={{ padding: '6px 8px', border: cellBorder, textAlign: 'center', fontWeight: 600, color: COLOR.secondary }}>
                                                                 {niceEnum(el.attributes?.severity ?? el.attributes?.severityEstimate)}
                                                             </td>
                                                         </>
                                                     ) : (
                                                         <>
-                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
-                                                                {hzList[0]?.name ?? '—'}
+                                                            <td style={{ padding: '6px 8px', border: cellBorder, color: COLOR.secondary }}>
+                                                                {hzList[0] ? <TableLink onOpen={() => openProfile(hzList[0])}>{hzList[0].name}</TableLink> : '—'}
                                                             </td>
-                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
+                                                            <td style={{ padding: '6px 8px', border: cellBorder }}>
+                                                                <TableLink onOpen={() => { setSelectedId(el.id); setLayout('explorer'); }}>{el.name}</TableLink>
+                                                            </td>
+                                                            <td style={{ padding: '6px 8px', border: cellBorder, color: COLOR.secondary }}>
                                                                 {hmList[0] ? String(hmList[0].attributes?.clinicalImpact ?? hmList[0].name) : '—'}
                                                             </td>
-                                                            <td style={{ padding: '7px 10px', fontSize: 12, fontWeight: 600, color: mits.length ? '#047857' : '#B42318' }}>
-                                                                {mits.length ? `${mits.length} control${mits.length === 1 ? '' : 's'}` : 'None'}
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', background: '#F8FAFF', fontSize: 11.5 }}>{niceEnum(el.attributes?.severityEstimate)}</td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', background: '#F8FAFF', fontSize: 11.5 }}>{niceEnum(el.attributes?.probabilityEstimate)}</td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', fontFamily: 'monospace', fontWeight: 700, background: '#EFF6FF' }}>{rbm}</td>
+                                                            <td style={{ padding: '6px 8px', border: cellBorder, fontSize: 11.5 }}>
+                                                                {mits.length ? (
+                                                                    <div style={{ display: 'grid', gap: 2 }}>
+                                                                        {mits.slice(0, 4).map(m => (
+                                                                            <div key={m.id}><TableLink onOpen={() => openProfile(m)}>{String(m.attributes?.providedId ?? m.shortId ?? '')} {m.name}</TableLink></div>
+                                                                        ))}
+                                                                        {mits.length > 4 && <span style={{ color: COLOR.muted }}>+{mits.length - 4} more</span>}
+                                                                    </div>
+                                                                ) : <span style={{ color: '#B42318', fontWeight: 600 }}>None</span>}
                                                             </td>
-                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
-                                                                {rbm} → {ram}
-                                                            </td>
-                                                            <td style={{ padding: '7px 8px', textAlign: 'center' }}>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', background: '#F6FEF9', fontSize: 11.5 }}>{niceEnum(el.attributes?.residualSeverityEstimate)}</td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', background: '#F6FEF9', fontSize: 11.5 }}>{niceEnum(el.attributes?.residualProbabilityEstimate)}</td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center', fontFamily: 'monospace', fontWeight: 700, background: '#ECFDF5' }}>{ram}</td>
+                                                            <td style={{ padding: '6px 6px', border: cellBorder, textAlign: 'center' }}>
                                                                 <span style={{
-                                                                    display: 'inline-block', padding: '2px 8px', borderRadius: 999,
+                                                                    display: 'inline-block', padding: '2px 7px', borderRadius: 999,
                                                                     fontSize: 11, fontWeight: 600,
                                                                     background: acc.bg, color: acc.fg, border: `1px solid ${acc.border}`,
                                                                 }}>
                                                                     {acc.label}
                                                                 </span>
+                                                            </td>
+                                                            <td style={{ padding: '6px 8px', border: cellBorder, fontSize: 11.5, color: COLOR.secondary }}>
+                                                                {el.attributes?.estimationBasis ? String(el.attributes.estimationBasis).slice(0, 140) : '—'}
                                                             </td>
                                                         </>
                                                     )}
