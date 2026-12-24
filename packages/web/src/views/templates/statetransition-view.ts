@@ -14,7 +14,7 @@ import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../
 import type { DiagramLayout, MemoElement, MemoModelDTO } from '@engine/browser';
 import { EDGE, FONT } from '../../styles/tokens';
 import {
-    elk, finishConnectorRoutes,
+    elk, finishConnectorRoutes, selfLoopRoom,
     type LayoutResult, type RouteObstacle,
 } from '../layout';
 import { buildCompositionTree, type CompositionTree } from './composition-tree';
@@ -74,13 +74,14 @@ function clip(text: string): string {
     return text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 1)}…` : text;
 }
 
-/** UML-style compact label: trigger [guard] — prose guards are clipped. */
+/** The label a transition is drawn with: `trigger [guard] / effect`. Prose is clipped, the effect on its own. */
 export function transitionLabel(el: MemoElement): string {
     const trigger = el.attributes['trigger'] ?? '';
     const guard = el.attributes['guardSummary'] ?? el.attributes['guard'] ?? '';
     const hasGuard = guard && !/^none\b/i.test(guard);
     const base = trigger || el.name;
-    return clip(hasGuard ? `${base} [${guard}]` : base);
+    const effect = el.attributes['effectSummary'];
+    return clip(hasGuard ? `${base} [${guard}]` : base) + (effect ? ` / ${clip(effect)}` : '');
 }
 
 /**
@@ -281,6 +282,14 @@ export async function computeStateTransitionLayout(
         height: (tree.childrenMap.get(el.id) ?? []).some(cid => tree.elements.has(cid)) ? 74 : 54,
     });
 
+    // A transition back to the same state is drawn beside it. The room is kept on both sides, so that the state stays in
+    // line with those above and below it.
+    const loopRoom = new Map<string, number>();
+    for (const t of resolved) {
+        if (t.sourceId === t.targetId) loopRoom.set(t.sourceId, Math.max(loopRoom.get(t.sourceId) ?? 0, selfLoopRoom(t.label)));
+    }
+    const isLeaf = (id: string) => !(tree.childrenMap.get(id) ?? []).some(cid => projection.visible.has(cid));
+
     const buildElkNode = (id: string): ElkNode => {
         const el = tree.elements.get(id)!;
         const children = (tree.childrenMap.get(id) ?? []).filter(cid => projection.visible.has(cid));
@@ -332,11 +341,11 @@ export async function computeStateTransitionLayout(
         // Annotations are laid out manually below the machine (a grid),
         // keeping ELK focused on the connected state graph
         children: projection.roots.map(buildElkNode),
-        edges: resolved.map((t, i) => ({
+        edges: resolved.flatMap((t, i) => t.sourceId === t.targetId ? [] : [{
             id: `st-${i}`,
             sources: [t.sourceId],
             targets: [t.targetId],
-        })),
+        }]),
     };
 
     // A machine whose every state the view saved, in the frame it is drawn in, is drawn as saved: nothing is laid out.
@@ -348,9 +357,14 @@ export async function computeStateTransitionLayout(
     for (const root of elkGraph.children ?? []) visit(root);
     const asSaved = savedBoxes(drawn, options?.saved?.nodes);
     const placeSaved = (node: ElkNode): ElkNode => ({ ...node, ...asSaved!.get(node.id), children: node.children?.map(placeSaved) });
+    const roomed = (sign: 1 | -1) => function each<T extends ElkNode>(node: T): T {
+        const room = isLeaf(node.id) ? sign * (loopRoom.get(node.id) ?? 0) : 0;
+        return { ...node, ...(room ? { x: (node.x ?? 0) - room, width: node.width! + 2 * room } : {}), children: node.children?.map(each) };
+    };
+    const withRoom = roomed(1), withoutRoom = roomed(-1);
     const layouted = asSaved
         ? { ...elkGraph, children: elkGraph.children?.map(placeSaved) }
-        : await elk.layout(elkGraph, { providerId: options?.layoutProviderId }) as ElkNode;
+        : withoutRoom(await elk.layout(withRoom(elkGraph), { providerId: options?.layoutProviderId }) as ElkNode);
 
     // ── Flatten to ReactFlow nodes ──
     const nodes: Node[] = [];

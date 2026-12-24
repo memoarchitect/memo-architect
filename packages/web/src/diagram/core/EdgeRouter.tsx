@@ -8,7 +8,7 @@ import {
     routeDirectOrthogonalEdges, routeOrthogonalEdges, segmentIntersectsRect, type OrthogonalRouteRequest, type RouteObstacle, type RoutePoint,
 } from '../../views/orthogonal-router';
 import { placePorts } from './block-metrics';
-import { ancestorsOf, parentsOf, type CoreBox, type CoreEdge, type CoreEndMark, type CoreGraph, type CoreLayout, type CoreLine, type CoreSide } from './graph';
+import { ancestorsOf, dashOf, parentsOf, type CoreBox, type CoreEdge, type CoreEndMark, type CoreGraph, type CoreLayout, type CoreSide } from './graph';
 
 export type { RoutePoint } from '../../views/orthogonal-router';
 export interface RouteOptions { /** Plan every line against the others, not only those with a box in their way. */ tidy?: boolean }
@@ -162,9 +162,6 @@ export function markPath(mark: CoreEndMark, tip: RoutePoint, from: RoutePoint): 
     return `M${at(10, 5)} L${at(0, 0)} L${at(10, -5)}${mark === 'arrow' ? ' Z' : ''}`;
 }
 const round = (value: number) => Math.round(value * 100) / 100;
-
-const DASH: Record<CoreLine, string | undefined> = { solid: undefined, dashed: '7 5', dotted: '2 4' };
-export const dashOf = (line: CoreLine = 'solid') => DASH[line];
 
 export interface EdgeLineProps { edge: CoreEdge; points: readonly RoutePoint[]; /** Where its name goes; the middle of its longest stretch when left out. */ labelAt?: RoutePoint; selected?: boolean }
 

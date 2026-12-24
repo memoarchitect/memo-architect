@@ -1059,9 +1059,9 @@ describe('bypassBindingDelegates (IBD toggle for binding/delegate nodes)', () =>
         const withLegend = await computeInterconnectionLayout(model, {
             viewpointFilter: el => el.kind !== 'ColorStyle',
             connectionDisplay: 'all',
-            legendColorOfRelationship: () => '#0F766E',
+            legendSwatchOfRelationship: () => ({ color: '#0F766E', lineStyle: 'dotted' as const }),
         });
-        expect(withLegend.edges[0].style?.stroke).toBe('#0F766E');
+        expect(withLegend.edges[0].style).toMatchObject({ stroke: '#0F766E', strokeDasharray: '2 4' });
     });
 
     it('enforces zero sibling part overlap (resolveSiblingOverlaps & multi-container IBD)', async () => {

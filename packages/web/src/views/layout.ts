@@ -253,6 +253,31 @@ export const CONNECTOR_LABEL_HEIGHT = 20;
 /** Estimated pill width for the interconnectionEdge label (12px, 600). */
 export const connectorLabelWidth = (label: string): number => label.length * 6.4 + 12;
 
+/** How far a connector that comes back to the box it left stands clear of the box's right side. */
+const SELF_LOOP_REACH = 32;
+/** The width such a connector and its label take beside the box. */
+export const selfLoopRoom = (label: string): number => SELF_LOOP_REACH + 8 + connectorLabelWidth(label);
+
+/** Connectors from a box to itself: loops down its right side, one below the other, each with its label beside it. */
+function selfLoops(connectors: readonly Connector[], rects: ReadonlyMap<string, ConnectorRect>): Map<string, FinishedConnector> {
+    const byBox = new Map<string, Connector[]>();
+    for (const c of connectors) if (c.sourceId === c.targetId) byBox.set(c.sourceId, [...(byBox.get(c.sourceId) ?? []), c]);
+    const loops = new Map<string, FinishedConnector>();
+    for (const [id, own] of byBox) {
+        const box = rects.get(id);
+        if (!box) continue;
+        const right = box.x + box.width, slot = box.height * 0.7 / own.length;
+        own.forEach((c, index) => {
+            const top = box.y + box.height * 0.15 + slot * (index + 0.1), bottom = top + slot * 0.8, out = right + SELF_LOOP_REACH;
+            loops.set(c.id, {
+                points: [{ x: right, y: top }, { x: out, y: top }, { x: out, y: bottom }, { x: right, y: bottom }],
+                ...(c.label ? { labelPoint: { x: out + 8 + connectorLabelWidth(c.label) / 2, y: (top + bottom) / 2 } } : {}),
+            });
+        });
+    }
+    return loops;
+}
+
 export function finishConnectorRoutes(options: {
     connectors: Connector[];
     /** Absolute node rectangles; edges route between facing side centres. */
@@ -262,8 +287,14 @@ export function finishConnectorRoutes(options: {
     channelGap?: number;
 }): Map<string, FinishedConnector> {
     const { connectors, rects } = options;
-    const obstacles = options.obstacles
-        ?? [...rects.entries()].map(([id, r]) => ({ id, ...r }));
+    const loops = selfLoops(connectors, rects);
+    const labelOf = new Map(connectors.map(c => [c.id, c.label ?? '']));
+    const obstacles = [...(options.obstacles
+        ?? [...rects.entries()].map(([id, r]) => ({ id, ...r }))),
+    ...[...loops].flatMap(([id, { labelPoint }]) => {
+        const width = connectorLabelWidth(labelOf.get(id)!);
+        return labelPoint ? [{ id, x: labelPoint.x - width / 2, y: labelPoint.y - CONNECTOR_LABEL_HEIGHT / 2, width, height: CONNECTOR_LABEL_HEIGHT }] : [];
+    })];
 
     type Face = NonNullable<OrthogonalRouteRequest['sourceSide']>;
     interface Endpoint { connectorId: string; nodeId: string; side: Face; otherCentre: RoutePoint }
@@ -341,7 +372,7 @@ export function finishConnectorRoutes(options: {
         obstacles,
     );
 
-    const result = new Map<string, FinishedConnector>();
+    const result = new Map(loops);
     for (const [id, points] of routes) {
         result.set(id, { points, labelPoint: labelPoints.get(id) });
     }

@@ -7,6 +7,10 @@
 
 export type CoreSide = 'left' | 'right' | 'top' | 'bottom';
 export type CoreLine = 'solid' | 'dashed' | 'dotted';
+
+const DASH: Record<CoreLine, string | undefined> = { solid: undefined, dashed: '7 5', dotted: '2 4' };
+/** The dash pattern a line style is drawn with, on every diagram and in its key. */
+export const dashOf = (line: CoreLine = 'solid') => DASH[line];
 /** What an end of a line carries: a filled arrowhead, an open one, a filled diamond (a whole and its part), or nothing. */
 export type CoreEndMark = 'none' | 'arrow' | 'open' | 'diamond';
 

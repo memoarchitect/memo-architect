@@ -68,6 +68,7 @@ import type { MemoElement, MemoModelDTO, DiagramLayout, ViewKind } from '@engine
 import { computeImpact } from '@engine/browser';
 import { useModelStore, getDiagram, getRegistries, type SelectionStylePatch } from '../store/model-store';
 import { DiagramLabelStyleContext, labelStylesOf } from './label-style';
+import { lineOf, withSavedLine, type DrawnLine, type SavedLine } from './line-style';
 import { requestRelationshipUpdate, saveViewDisplay, sendElementCreate, sendDiagramLayoutUpdate as sendDiagramLayoutUpdateToServer, sendElementUpdate } from '../store/ws-client';
 import { useDiagramEmbed } from '../diagram/diagram-embed-context';
 import { REL_COLORS, DIAGRAM_TYPE_META } from '../constants';
@@ -125,7 +126,7 @@ import { ScreenLayoutView } from './ScreenLayoutView';
 import { DiagramInteractiveNode, type DiagramInteractiveNodeData } from './DiagramInteractiveNode';
 import { DiagramPalette, MEMO_KIND_MIME, PaletteKindsContext } from './DiagramPalette';
 import { RelationshipPicker, type RelationshipChoice } from './RelationshipPicker';
-import { NodeContextMenu, EdgeContextMenu, type EdgeLineStyle } from './DiagramContextMenus';
+import { NodeContextMenu, EdgeContextMenu } from './DiagramContextMenus';
 import { DecisionNode, ForkNode, StartEndNode } from './WorkflowNodes';
 import { Icon } from './DiagramToolbarControls';
 import { BddTableView } from './BddTableView';
@@ -3347,7 +3348,7 @@ function DiagramCanvasInner() {
                 const restored = !ownsPoints && Boolean(savedPoints?.length) && savedEdge?.attachment !== undefined;
                 if (restored) restoredIds.add(edge.id);
                 return {
-                    ...edge,
+                    ...withSavedLine(edge, savedEdge),
                     // React Flow's endpoint handles are safe only for one exact
                     // source declaration. Bundles have no single source range;
                     // named and anonymous relationships compiled with a range
@@ -3355,6 +3356,7 @@ function DiagramCanvasInner() {
                     reconnectable: Boolean(semanticRelationship?.sourceRange),
                     data: {
                         ...edge.data,
+                        unstyledLine: lineOf(edge),
                         routingOverride: override,
                         routingType: override ?? (ownsPoints ? savedRouting?.routingType ?? routingRef.current.type : routingRef.current.type),
                         manualRoute: ownsPoints ? savedRouting?.manualRoute ?? true : routingRef.current.mode === 'manual',
@@ -3532,6 +3534,7 @@ function DiagramCanvasInner() {
                 },
                 interconnection: {
                     viewpointFilter,
+                    diagramType: selectedDiagram?.diagramType,
                     relationshipTypes: selectedDiagram?.relationshipTypes,
                     nesting: embed?.nesting,
                     collapsedNodes: collapsedInterconnectionNodes,
@@ -3559,7 +3562,7 @@ function DiagramCanvasInner() {
                     // boxes sit — and left the SysML legend drawing a key that
                     // coloured nothing.
                     legendColorOf: (element: MemoElement) => activeLegend?.colorFor(element),
-                    legendColorOfRelationship: relationship => activeLegend?.colorForRelationship(relationship),
+                    legendSwatchOfRelationship: relationship => activeLegend?.swatchForRelationship(relationship),
                     onPortMove: readOnly ? undefined : moveInterconnectionPort,
                     onPortCommit: readOnly ? undefined : commitInterconnectionPort,
                     onPortCancel: readOnly ? undefined : cancelInterconnectionPort,
@@ -4823,21 +4826,18 @@ function DiagramCanvasInner() {
 
     // ─── Edge context menu actions ─────────────────────────────────────────────
 
-    const handleEdgeStyleChange = useCallback((edgeId: string, style: EdgeLineStyle) => {
-        const strokeDasharray = style === 'dashed' ? '6 3' : style === 'dotted' ? '2 3' : undefined;
+    /** What a person chose for a connector goes in the view's layout, and the line is redrawn from it. */
+    const styleEdge = useCallback((edgeId: string, chosen: Partial<SavedLine>) => {
+        if (!selectedDiagramId) return;
+        const layouts = useModelStore.getState().diagramLayouts[selectedDiagramId] ?? { nodes: {}, edges: {} };
+        const saved = { ...layouts.edges?.[edgeId], ...chosen };
+        mergeDiagramLayouts({ [selectedDiagramId]: { ...layouts, edges: { ...layouts.edges, [edgeId]: saved } } });
         setEdges(prev => prev.map(e => e.id === edgeId
-            ? { ...e, style: { ...e.style, strokeDasharray } } : e));
-    }, [setEdges]);
+            ? withSavedLine({ ...e, ...(e.data?.unstyledLine as DrawnLine | undefined) }, saved) : e));
+        setLayoutEditVersion(version => version + 1);
+    }, [mergeDiagramLayouts, selectedDiagramId, setEdges]);
 
-    const handleEdgeColorChange = useCallback((edgeId: string, color: string) => {
-        setEdges(prev => prev.map(e => e.id === edgeId
-            ? { ...e, style: { ...e.style, stroke: color || (REL_COLORS[String(e.label ?? '')] ?? '#6B7280') } } : e));
-    }, [setEdges]);
-
-    const handleEdgeLabelToggle = useCallback((edgeId: string) => {
-        setEdges(prev => prev.map(e => e.id === edgeId
-            ? { ...e, label: e.label ? '' : edgeId.split('_')[3] ?? '' } : e));
-    }, [setEdges]);
+    const parentView = parentViewId ? model?.diagrams?.find(diagram => diagram.id === parentViewId) : undefined;
 
     // ─── Non-canvas view kinds (KK-7 Grid, KK-8 Browser, KK-9 Geometry) ───────
 
@@ -5073,6 +5073,16 @@ function DiagramCanvasInner() {
                         {toolbarCtx.ibdRoutingControls}
                     </div>
                 )}
+                {/* A row of its own, so it covers neither a table's first row nor a diagram's frame. */}
+                {parentView && !readOnly && (
+                    <div className="memo-diagram-strip shrink-0 border-b bg-white px-3 py-1.5">
+                        <button type="button" onClick={() => navigateToView(parentView.id)} title={`Back to ${parentView.name}`}
+                            className="flex items-center gap-1.5 text-xs" style={{ color: '#1B3A4B', cursor: 'pointer', fontWeight: 600 }}>
+                            <span style={{ fontSize: 14, lineHeight: 1 }}>←</span>
+                            <span>{parentView.name}</span>
+                        </button>
+                    </div>
+                )}
                 {/* ── Drawing surface ── */}
                 {/* Palette drop and double-click-to-create author model
                     elements, so they answer to the same rule as drawing a
@@ -5120,23 +5130,6 @@ function DiagramCanvasInner() {
                             Exit Focus
                         </button>
                     </div>
-                )}
-
-                {/* Parent-view breadcrumb: child action-flow views show a
-                    floating bar to navigate back to the parent diagram. */}
-                {parentViewId && !readOnly && (
-                    <button
-                        className="absolute top-3 left-3 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs"
-                        style={{
-                            background: '#FFFFFF', color: '#1B3A4B', border: '1px solid #D1D5DB',
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.10)', cursor: 'pointer', fontWeight: 600,
-                        }}
-                        onClick={() => navigateToView(parentViewId)}
-                        title={`Back to ${model?.diagrams?.find(d => d.id === parentViewId)?.name ?? 'parent diagram'}`}
-                    >
-                        <span style={{ fontSize: 14, lineHeight: 1 }}>←</span>
-                        <span>{model?.diagrams?.find(d => d.id === parentViewId)?.name ?? 'Parent view'}</span>
-                    </button>
                 )}
 
                 {/* Drill-in breadcrumb: always visible when focused on
@@ -5942,9 +5935,13 @@ function DiagramCanvasInner() {
                     relType={edgeCtx.relType}
                     onClose={() => setEdgeCtx(null)}
                     onShowProperties={model?.relationships.some(relationship => relationship.id === edgeCtx.edgeId) ? () => inspectRelationship(edgeCtx.edgeId) : undefined}
-                    onChangeStyle={(s) => handleEdgeStyleChange(edgeCtx.edgeId, s)}
-                    onChangeColor={(c) => handleEdgeColorChange(edgeCtx.edgeId, c)}
-                    onToggleLabel={() => handleEdgeLabelToggle(edgeCtx.edgeId)}
+                    onChangeStyle={style => styleEdge(edgeCtx.edgeId, { style })}
+                    onChangeColor={color => styleEdge(edgeCtx.edgeId, { color: color || undefined })}
+                    onToggleLabel={() => {
+                        const saved = selectedDiagramId ? useModelStore.getState().diagramLayouts[selectedDiagramId]?.edges?.[edgeCtx.edgeId] : undefined;
+                        const shown = saved?.labelVisible ?? edges.find(edge => edge.id === edgeCtx.edgeId)?.data?.showLabel !== false;
+                        styleEdge(edgeCtx.edgeId, { labelVisible: !shown });
+                    }}
                     onDelete={() => setEdges(prev => prev.filter(e => e.id !== edgeCtx.edgeId))}
                     onDeleteFromModel={!readOnly && model?.relationships.some(relationship => relationship.id === edgeCtx.edgeId)
                         ? () => { void deleteConnectorsFromModel([edgeCtx.edgeId]); } : undefined}

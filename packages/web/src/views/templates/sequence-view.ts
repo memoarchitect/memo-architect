@@ -255,12 +255,17 @@ export function buildSequenceModel(
 const LANE_WIDTH = 240;
 const HEADER_HEIGHT = 52;
 const ROW_HEIGHT = 68;
-const SECTION_HEADER_HEIGHT = 40;
+/** The chain's title, and below it the name of its first step. */
+const SECTION_HEADER_HEIGHT = 60;
 const SECTION_GAP = 24;
 const ANCHOR_SIZE = 14;
 const FRAGMENT_PAD_X = 20;
-const FRAGMENT_PAD_TOP = 32;
-const FRAGMENT_PAD_BOTTOM = 16;
+/** The fragment's guard, and below it the name of its first step. */
+const FRAGMENT_PAD_TOP = 54;
+const FRAGMENT_PAD_BOTTOM = 28;
+/** What a row moves down by when a fragment or an operand begins at it, and when a fragment ended above it. */
+const FRAGMENT_OPEN_ROOM = 40;
+const FRAGMENT_CLOSE_ROOM = 20;
 
 export interface SequenceViewOptions {
     viewpointFilter?: (el: MemoElement) => boolean;
@@ -284,7 +289,14 @@ export function computeSequenceLayout(
     for (const section of seq.sections) {
         const top = y;
         y += SECTION_HEADER_HEIGHT;
-        const placed: PlacedOccurrence[] = section.occurrences.map(o => {
+        const rowOf = new Map(section.occurrences.map((o, row) => [o.step.id, row]));
+        const rowsOf = (steps: ReadonlySet<string>) => [...steps].flatMap(id => rowOf.get(id) ?? []);
+        const opens = new Set(section.fragments.flatMap(fragment =>
+            [fragment.stepIds, ...(fragment.operands ?? []).map(operand => operand.stepIds)].map(steps => Math.min(...rowsOf(steps)))));
+        const closes = new Set(section.fragments.map(fragment => Math.max(...rowsOf(fragment.stepIds))));
+        const placed: PlacedOccurrence[] = section.occurrences.map((o, index) => {
+            if (opens.has(index)) y += FRAGMENT_OPEN_ROOM;
+            if (closes.has(index - 1)) y += FRAGMENT_CLOSE_ROOM;
             const row = { ...o, y };
             y += ROW_HEIGHT;
             return row;
@@ -380,7 +392,7 @@ export function computeSequenceLayout(
             const maxLane = Math.max(...lanes);
 
             const fragY = firstOcc.y - FRAGMENT_PAD_TOP;
-            const fragH = (lastOcc.y - firstOcc.y) + ROW_HEIGHT / 2 + FRAGMENT_PAD_TOP + FRAGMENT_PAD_BOTTOM;
+            const fragH = (lastOcc.y - firstOcc.y) + FRAGMENT_PAD_TOP + FRAGMENT_PAD_BOTTOM;
             const fragX = minLane * LANE_WIDTH - FRAGMENT_PAD_X;
             const fragW = (maxLane - minLane + 1) * LANE_WIDTH + 2 * FRAGMENT_PAD_X;
 
@@ -390,12 +402,9 @@ export function computeSequenceLayout(
                 separators = [];
                 opGuards = frag.operands.map(op => op.guard);
                 for (let opIdx = 0; opIdx < frag.operands.length - 1; opIdx++) {
-                    const opStepIds = frag.operands[opIdx].stepIds;
-                    const opIndices = fragIndices.filter(i => opStepIds.has(placed[i].step.id));
-                    if (opIndices.length > 0) {
-                        const lastOpY = placed[opIndices[opIndices.length - 1]].y;
-                        separators.push(lastOpY + ROW_HEIGHT / 2 - fragY);
-                    }
+                    const next = frag.operands[opIdx + 1].stepIds;
+                    const first = fragIndices.find(i => next.has(placed[i].step.id));
+                    if (first !== undefined) separators.push(placed[first].y - FRAGMENT_PAD_TOP - fragY);
                 }
             }
 

@@ -49,8 +49,8 @@ export interface ResolvedLegend {
      * only the layout knows — the root is 0.
      */
     colorFor(element: MemoElement, context?: { depth?: number }): string | undefined;
-    /** The colour for a connector/relationship, or undefined when the legend says nothing. */
-    colorForRelationship(relationship: MemoRelationship): string | undefined;
+    /** The entry a connector is drawn by, or undefined when the legend says nothing. */
+    swatchForRelationship(relationship: MemoRelationship): LegendSwatch | undefined;
 }
 
 /** An enum value is written `EnumName::value`; a plain value has no prefix. */
@@ -103,6 +103,7 @@ export function resolveLegendElement(
             .filter(Boolean)
             .map(scope => CONSTRUCT_OF_SCOPE[scope] ?? scope));
     const byValue = new Map(swatches.map(entry => [entry.value, entry.color]));
+    const swatchOf = new Map(swatches.map(entry => [entry.value, entry]));
 
     return {
         id: legend.id,
@@ -137,20 +138,20 @@ export function resolveLegendElement(
             }
             return undefined;
         },
-        colorForRelationship(relationship) {
+        swatchForRelationship(relationship) {
             if (appliesTo.size > 0 && !appliesTo.has('connection')) return undefined;
             if (derivedFrom === 'elementKind') {
-                return byValue.get(relationship.kind ?? relationship.type) ?? byValue.get(relationship.type);
+                return swatchOf.get(relationship.kind ?? relationship.type) ?? swatchOf.get(relationship.type);
             }
             if (attributeName) {
                 const raw = relationship.attributes?.[attributeName];
-                return raw ? byValue.get(unqualified(raw)) : undefined;
+                return raw ? swatchOf.get(unqualified(raw)) : undefined;
             }
             if (enumerationName) {
                 const prefix = `${enumerationName}::`;
                 for (const raw of Object.values(relationship.attributes ?? {})) {
                     if (!raw.includes(prefix)) continue;
-                    const hit = byValue.get(unqualified(raw));
+                    const hit = swatchOf.get(unqualified(raw));
                     if (hit) return hit;
                 }
             }
@@ -188,7 +189,7 @@ export function builtInLegends(): ResolvedLegend[] {
         attributeNames: readonly string[],
         swatches: readonly LegendSwatch[],
     ): ResolvedLegend => {
-        const byValue = new Map(swatches.map(s => [s.value.toLowerCase(), s.color]));
+        const byValue = new Map(swatches.map(s => [s.value.toLowerCase(), s]));
         return {
             id,
             name,
@@ -202,11 +203,11 @@ export function builtInLegends(): ResolvedLegend[] {
                     const raw = element.attributes?.[attr];
                     if (!raw) continue;
                     const hit = byValue.get(unqualified(raw).toLowerCase());
-                    if (hit) return hit;
+                    if (hit) return hit.color;
                 }
                 return undefined;
             },
-            colorForRelationship(rel) {
+            swatchForRelationship(rel) {
                 for (const attr of attributeNames) {
                     const raw = rel.attributes?.[attr];
                     if (!raw) continue;
@@ -244,7 +245,7 @@ export function builtInLegends(): ResolvedLegend[] {
         appliesTo: new Set(),
         swatches: layerSwatches,
         colorFor: (element) => layerByKey.get((element.layer ?? '').toLowerCase()),
-        colorForRelationship: () => undefined,
+        swatchForRelationship: () => undefined,
     };
 
     const safetyClassLegend = makeAttrLegend(

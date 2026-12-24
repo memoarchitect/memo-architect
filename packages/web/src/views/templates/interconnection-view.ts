@@ -36,6 +36,8 @@ import { answerOfAsync } from '../../diagram/layout-answers';
 import { planOffThread } from '../../diagram/route-off-thread';
 import { buildCompositionTree, COMPOSITION_REL_TYPES, nestedTree } from './composition-tree';
 import { edgeAttachment, toModelType } from '@engine/browser';
+import { dashOf } from '../../diagram/core/graph';
+import type { LegendSwatch } from './legend';
 import * as elementColors from '../../lib/element-colors';
 import { flowPayloads } from '../../lib/flow-payload';
 import { typeLabel } from '../../lib/ontology-labels';
@@ -870,7 +872,7 @@ export interface InterconnectionOptions {
      */
     legendColorOf?: (element: MemoElement) => string | undefined;
     /** The colour a SysML legend gives a connector/relationship, or undefined when it says nothing. */
-    legendColorOfRelationship?: (relationship: MemoRelationship) => string | undefined;
+    legendSwatchOfRelationship?: (relationship: MemoRelationship) => Pick<LegendSwatch, 'color' | 'lineStyle'> | undefined;
     /** Interactive per-diagram port repositioning. */
     onPortMove?: (ownerId: string, portId: string, y: number, side?: PortSide) => void;
     onPortResize?: (ownerId: string, portId: string, size: number, axis: 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw') => void;
@@ -2312,7 +2314,9 @@ export async function computeInterconnectionLayout(
         // Colour precedence: SysML view legend → linked @MemoStyle ColorStyle → default flow-category palette.
         const relMemoStyle = resolveMemoStyle(rel.attributes, model);
         const flowKind = classifyIbdFlow(rel.flowItem, rel.type);
-        const flowColor = options?.legendColorOfRelationship?.(rel)
+        const swatch = options?.legendSwatchOfRelationship?.(rel);
+        const lineStyle = swatch?.lineStyle ?? relMemoStyle.lineStyle ?? (toModelType(rel.type) === 'bind' ? 'dashed' : 'solid');
+        const flowColor = swatch?.color
             || relMemoStyle.lineColor
             || IBD_FLOW_COLORS[flowKind];
         // `ibdEdgeLabel` falls back to the flow's TYPE REFERENCE, printed
@@ -2389,7 +2393,7 @@ export async function computeInterconnectionLayout(
             style: {
                 stroke: flowColor,
                 strokeWidth: Math.max(2, EDGE.defaultWidth),
-                ...(isBindEdge ? { strokeDasharray: '5 4' } : {}),
+                strokeDasharray: dashOf(lineStyle),
             },
             labelStyle: { fontSize: FONT.badge, fill: '#4B5563', fontWeight: 600 },
             labelBgPadding: EDGE.labelBgPadding,

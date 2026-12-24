@@ -3,7 +3,7 @@
 
 import { DisclosureButton } from '../../components/ui/DisclosureButton';
 import { useState } from 'react';
-import { dashOf } from './EdgeRouter';
+import { dashOf } from './graph';
 import type { CoreLegend, CoreLegendEntry } from './graph';
 import './diagram-core.css';
 
