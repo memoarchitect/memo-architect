@@ -16,12 +16,16 @@ import { useNavigate } from 'react-router-dom';
 import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
-import { SearchField, Segmented } from '../components/ui/Controls';
+import { SearchField, Segmented, ToolButton } from '../components/ui/Controls';
 import { SystemSelect } from '../components/ui/SystemSelect';
-import { TableLink } from '../components/TileViews';
+import { TableLink, ViewSwitch } from '../components/TileViews';
+import { ExplorerFolderRow, FolderIcon } from '../components/ExplorerFolderRow';
+import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { ElementRelationships } from '../components/element-profile/ElementRelationships';
 import { ElementAttributes } from './ElementAttributes';
 import { NewElementForm } from './NewElementForm';
+import { buildPackageForest, type ForestNode } from '../lib/explorer-package-forest';
 import { elementColor } from '../lib/element-colors';
 import { ontologyKindOf } from '../lib/element-presentation';
 import { ontologyLabel } from '../lib/ontology-labels';
@@ -29,8 +33,43 @@ import { elementUrl } from '../router';
 import { COLOR, FONT } from '../styles/tokens';
 
 type RiskTab = 'sha' | 'hw-dfmea' | 'sw-dfmea' | 'pfmea' | 'ufmea' | 'clinical' | 'matrix';
+type RiskLayout = 'explorer' | 'table';
 type RiskStatusFilter = 'all' | 'unmitigated' | 'elevated' | 'benefit-risk';
 type InspectorTab = 'chain' | 'properties' | 'relations';
+
+interface RiskForestNode extends ForestNode {
+    element?: MemoElement;
+    children: RiskForestNode[];
+}
+
+function countRiskForestItems(node: RiskForestNode): number {
+    if (node.type === 'element') return 1;
+    return node.children.reduce((sum, child) => sum + countRiskForestItems(child), 0);
+}
+
+function buildRiskPackageForest(items: readonly MemoElement[]): RiskForestNode[] {
+    const leaves: RiskForestNode[] = items.map(el => ({
+        id: el.id,
+        name: el.name,
+        type: 'element',
+        element: el,
+        children: [],
+    }));
+    return buildPackageForest<RiskForestNode>(leaves, {
+        packageFolders: true,
+        packageOf: node => node.element?.package ?? node.element?.attributes?.elementPackage,
+        kindOf: node => node.element?.kind ?? '',
+        kindRank: () => 0,
+        kindLabel: (kind, count) => `${kind} (${count})`,
+        folder: (id, name, children) => ({ id, name, type: 'folder', children }),
+        folderPathOf: node => {
+            const raw = String(node.element?.attributes?.sourceFolder ?? node.element?.attributes?.sourceReference ?? '').trim();
+            if (!raw || !raw.includes('|')) return undefined;
+            const parts = raw.split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean);
+            return parts.length > 0 ? parts : undefined;
+        },
+    });
+}
 
 const RISK_ROOT_KINDS = [
     'Risk', 'Hazard', 'Harm', 'HazardousSituation', 'SequenceOfEvents', 'RiskControl',
@@ -122,6 +161,9 @@ export function RiskOperationsPage() {
 
     const [selectedSystem, setSelectedSystem] = useState<string>('');
     const [activeTab, setActiveTab] = useState<RiskTab>('sha');
+    const [layout, setLayout] = useState<RiskLayout>('explorer');
+    const [groupByFolder, setGroupByFolder] = useState(false);
+    const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => new Set());
     const [statusFilter, setStatusFilter] = useState<RiskStatusFilter>('all');
     const [search, setSearch] = useState('');
     const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -354,6 +396,39 @@ export function RiskOperationsPage() {
         return grid;
     }, [data.shaRisks, matrixMode]);
 
+    const folderTree = useMemo(
+        () => (groupByFolder ? buildRiskPackageForest(currentItems) : []),
+        [groupByFolder, currentItems],
+    );
+    const toggleFolder = (path: string) => {
+        setExpandedFolders(prev => {
+            const next = new Set(prev);
+            if (next.has(path)) next.delete(path); else next.add(path);
+            return next;
+        });
+    };
+
+    const tabBaseItems =
+        activeTab === 'sha' ? data.shaRisks :
+        activeTab === 'hw-dfmea' ? data.hwFmea :
+        activeTab === 'sw-dfmea' ? data.swFmea :
+        activeTab === 'pfmea' ? data.pFmea :
+        activeTab === 'ufmea' ? data.uFmea :
+        activeTab === 'clinical' ? data.clinicalItems :
+        data.hazards;
+
+    const unmitigatedCount = tabBaseItems.filter(el => {
+        const directMits = data.mitigationsById.get(el.id)?.length ?? 0;
+        const hazMits = (data.hazardsById.get(el.id) ?? []).reduce((s, h) => s + (data.mitigationsById.get(h.id)?.length ?? 0), 0);
+        return directMits + hazMits === 0;
+    }).length;
+    const elevatedCount = tabBaseItems.filter(el => {
+        const acc = cleanEnum(el.attributes?.acceptability).toLowerCase();
+        const ram = Number(el.attributes?.ram ?? el.attributes?.rpn ?? 0);
+        return acc.includes('unacceptable') || acc.includes('alarp') || ram >= 6;
+    }).length;
+    const benefitRiskCount = tabBaseItems.filter(el => String(el.attributes?.residualBenefitRiskRequired ?? '').toLowerCase() === 'true').length;
+
     if (!model) return <p role="status" style={{ padding: 24 }}>Loading risk operations…</p>;
 
     const inspectedEl = currentItems.find(e => e.id === selectedId)
@@ -404,16 +479,26 @@ export function RiskOperationsPage() {
                                 value={activeTab}
                                 onChange={next => { setActiveTab(next); setSelectedId(null); }}
                             />
-                            {writable && (
-                                <button type="button" className="ui-pill" onClick={() => setAddingKind(addKindForTab)}>
-                                    + Add {addKindForTab.replace(/([A-Z])/g, ' $1').trim().toLowerCase()}
-                                </button>
-                            )}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                {activeTab !== 'matrix' && (
+                                    <ViewSwitch
+                                        views={['explorer', 'table'] as const}
+                                        labels={{ explorer: 'Explorer', table: 'Table' }}
+                                        value={layout}
+                                        onChange={setLayout}
+                                    />
+                                )}
+                                {writable && (
+                                    <button type="button" className="ui-pill" onClick={() => setAddingKind(addKindForTab)}>
+                                        + Add {addKindForTab.replace(/([A-Z])/g, ' $1').trim().toLowerCase()}
+                                    </button>
+                                )}
+                            </div>
                         </div>
 
-                        {/* Row 2: Concrete System selector + Search + Risk filters */}
+                        {/* Row 2: Concrete System selector + Search (in Table/Matrix mode) + Risk filters */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 12px', borderRadius: 10, background: COLOR.surfaceAlt, border: `1px solid ${COLOR.border}` }}>
-                            <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>System</span>
+                            <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Filters</span>
                             {realSystems.length > 0 && (
                                 <SystemSelect
                                     label="System"
@@ -427,15 +512,17 @@ export function RiskOperationsPage() {
                                     onChange={next => { setSelectedSystem(next); setSelectedId(null); }}
                                 />
                             )}
-                            <SearchField value={search} onChange={setSearch} placeholder="Filter by ID, hazard, failure mode, harm, effect…" />
+                            {(layout !== 'explorer' || activeTab === 'matrix') && (
+                                <SearchField value={search} onChange={setSearch} placeholder="Filter by ID, hazard, failure mode, harm, effect…" />
+                            )}
                             <button type="button" className="op-pill" aria-pressed={statusFilter === 'unmitigated'} onClick={() => setStatusFilter(statusFilter === 'unmitigated' ? 'all' : 'unmitigated')}>
-                                Unmitigated
+                                Unmitigated <small>{unmitigatedCount}</small>
                             </button>
                             <button type="button" className="op-pill" aria-pressed={statusFilter === 'elevated'} onClick={() => setStatusFilter(statusFilter === 'elevated' ? 'all' : 'elevated')}>
-                                ALARP / Unacceptable
+                                ALARP / Unacceptable <small>{elevatedCount}</small>
                             </button>
                             <button type="button" className="op-pill" aria-pressed={statusFilter === 'benefit-risk'} onClick={() => setStatusFilter(statusFilter === 'benefit-risk' ? 'all' : 'benefit-risk')}>
-                                Benefit-Risk Req.
+                                Benefit-Risk Req. <small>{benefitRiskCount}</small>
                             </button>
                         </div>
 
@@ -585,11 +672,13 @@ export function RiskOperationsPage() {
                             </table>
                         </div>
                     </div>
-                ) : currentItems.length === 0 ? (
+                ) : tabBaseItems.length === 0 ? (
                     <PageEmpty
                         title={`No items in this analysis for ${activeSystem?.name ?? 'this system'} yet`}
                         text="Switch tabs above, clear filters, or add a new risk element to start populating this analysis."
                     />
+                ) : currentItems.length === 0 && layout !== 'explorer' ? (
+                    <PageEmpty title="No risk items match the current filters." />
                 ) : (
                     <PageSection
                         title={
@@ -600,112 +689,117 @@ export function RiskOperationsPage() {
                             activeTab === 'ufmea' ? 'Use-Related Risk Analysis (UEIP / uFMEA)' :
                             'Clinical Risk & Harms'
                         }
-                        note={String(currentItems.length)}
+                        note={currentItems.length === tabBaseItems.length ? String(tabBaseItems.length) : `${currentItems.length} of ${tabBaseItems.length}`}
                     >
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(320px, 400px)', gap: 16, alignItems: 'start' }}>
-                        {/* Left/Main: Segregated compact risk table */}
-                        <div style={{ border: `1px solid ${COLOR.border}`, borderRadius: 12, background: COLOR.surface, overflow: 'hidden' }}>
-                            <div style={{ maxHeight: '68vh', overflow: 'auto' }}>
-                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                                    <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
-                                        <tr style={{ background: COLOR.surfaceAlt, borderBottom: `1px solid ${COLOR.border}` }}>
-                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 95 }}>ID</th>
-                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>
-                                                {activeTab === 'sha' ? 'Risk / Hazardous Situation' :
-                                                 activeTab === 'clinical' ? 'Harm / Clinical Event' :
-                                                 activeTab === 'ufmea' ? 'Use Error / Risk' : 'Failure Mode'}
-                                            </th>
-                                            {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
-                                                <>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Effect</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 85 }}>RBM → RAM</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 65 }}>RPN</th>
-                                                </>
-                                            ) : activeTab === 'clinical' ? (
-                                                <>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Clinical Impact</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 100 }}>Severity</th>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 150 }}>Hazard</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 85 }}>RBM → RAM</th>
-                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 105 }}>Acceptability</th>
-                                                </>
-                                            )}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {currentItems.map((el, idx) => {
-                                            const active = inspectedEl?.id === el.id;
-                                            const idText = String(el.attributes?.providedId ?? el.shortId ?? '—');
-                                            const acc = acceptabilityTone(el.attributes?.acceptability);
-                                            const rbm = el.attributes?.rbm ? String(el.attributes.rbm) : '—';
-                                            const ram = el.attributes?.ram ? String(el.attributes.ram) : '—';
-                                            const hzList = data.hazardsById.get(el.id) ?? [];
-                                            return (
-                                                <tr
-                                                    key={el.id}
-                                                    onClick={() => setSelectedId(el.id)}
-                                                    style={{
-                                                        cursor: 'pointer',
-                                                        borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`,
-                                                        background: active ? '#EFF6FF' : (idx % 2 === 0 ? COLOR.surface : '#FAFBFD'),
-                                                    }}
-                                                >
-                                                    <td style={{ padding: '7px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
-                                                        {idText}
-                                                    </td>
-                                                    <td style={{ padding: '7px 10px', fontWeight: active ? 650 : 500, color: COLOR.primary, lineHeight: 1.35 }}>
-                                                        {el.name}
-                                                    </td>
-                                                    {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
-                                                        <>
-                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12, maxWidth: 260 }}>
-                                                                {String(el.attributes?.effect ?? el.doc ?? '—')}
-                                                            </td>
-                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
-                                                                {rbm} → {ram}
-                                                            </td>
-                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, color: COLOR.muted }}>
-                                                                {el.attributes?.rpn ? String(el.attributes.rpn) : '—'}
-                                                            </td>
-                                                        </>
-                                                    ) : activeTab === 'clinical' ? (
-                                                        <>
-                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
-                                                                {String(el.attributes?.clinicalImpact ?? el.doc ?? '—')}
-                                                            </td>
-                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontSize: 11.5, fontWeight: 600, color: COLOR.secondary }}>
-                                                                {niceEnum(el.attributes?.severity ?? el.attributes?.severityEstimate)}
-                                                            </td>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
-                                                                {hzList[0]?.name ?? '—'}
-                                                            </td>
-                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
-                                                                {rbm} → {ram}
-                                                            </td>
-                                                            <td style={{ padding: '7px 8px', textAlign: 'center' }}>
-                                                                <span style={{
-                                                                    display: 'inline-block', padding: '2px 8px', borderRadius: 999,
-                                                                    fontSize: 11, fontWeight: 600,
-                                                                    background: acc.bg, color: acc.fg, border: `1px solid ${acc.border}`,
-                                                                }}>
-                                                                    {acc.label}
-                                                                </span>
-                                                            </td>
-                                                        </>
-                                                    )}
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
+                    {layout === 'explorer' ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 440px) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
+                        <style>{`
+                            .risk-explorer-tree .ex-row { align-items: flex-start; padding-top: 2px; padding-bottom: 2px; }
+                            .risk-explorer-tree .ex-row-chevron { margin-top: 4px; }
+                            .risk-explorer-tree .ex-row-main { align-items: flex-start; }
+                            .risk-explorer-tree .ex-row-main > svg { margin-top: 2px; }
+                            .risk-explorer-tree .ex-row-label,
+                            .risk-explorer-tree .ex-row-label .truncate {
+                                white-space: normal !important;
+                                overflow: visible !important;
+                                text-overflow: unset !important;
+                                overflow-wrap: anywhere;
+                                line-height: 1.35;
+                            }
+                        `}</style>
+                        <aside
+                            aria-label="Risk items explorer"
+                            className="risk-explorer-tree"
+                            style={{
+                                border: `1px solid ${COLOR.border}`,
+                                borderRadius: 12,
+                                background: COLOR.surface,
+                                maxHeight: '72vh',
+                                overflowY: 'auto',
+                                overflowX: 'hidden',
+                            }}
+                        >
+                            <div style={{
+                                position: 'sticky', top: 0, zIndex: 2,
+                                display: 'flex', alignItems: 'center', gap: 6,
+                                padding: '8px 10px',
+                                background: COLOR.surfaceAlt,
+                                borderBottom: `1px solid ${COLOR.border}`,
+                            }}>
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                    <SearchField value={search} onChange={setSearch} placeholder="Find by ID, hazard, mode, effect…" />
+                                </div>
+                                <ToolButton
+                                    label="Show packages as folders"
+                                    pressed={groupByFolder}
+                                    onClick={() => setGroupByFolder(v => !v)}
+                                    title={groupByFolder ? 'Packages are folders. Click to show a flat list.' : 'Flat list. Click to show packages as folders.'}
+                                >
+                                    <FolderIcon open={false} pkg color={COLOR.secondary} />
+                                </ToolButton>
                             </div>
-                        </div>
+                            <div style={{ padding: '4px 8px 4px 4px' }}>
+                                {currentItems.length === 0 ? (
+                                    <p style={{ margin: 12, fontSize: FONT.sm, color: COLOR.muted }}>No risk items match the current filters.</p>
+                                ) : groupByFolder ? (
+                                    (() => {
+                                        const renderNode = (node: RiskForestNode, depth: number): React.ReactNode => {
+                                            if (node.type === 'folder') {
+                                                const expanded = expandedFolders.has(node.id);
+                                                const total = countRiskForestItems(node);
+                                                return (
+                                                    <div key={node.id}>
+                                                        <ExplorerFolderRow
+                                                            id={node.id}
+                                                            pkg
+                                                            heading={depth === 0}
+                                                            label={<span style={{ fontSize: 15, fontWeight: depth === 0 ? 600 : 500 }}>{node.name}</span>}
+                                                            ariaLabel={node.name}
+                                                            count={total}
+                                                            expanded={expanded}
+                                                            depth={depth}
+                                                            onToggle={() => toggleFolder(node.id)}
+                                                        />
+                                                        {expanded && node.children.map(child => renderNode(child, depth + 1))}
+                                                    </div>
+                                                );
+                                            }
+                                            const el = node.element!;
+                                            const active = inspectedEl?.id === el.id;
+                                            return (
+                                                <ExplorerTreeRow
+                                                    key={el.id}
+                                                    id={el.id}
+                                                    depth={depth}
+                                                    hasChildren={false}
+                                                    expanded={false}
+                                                    selected={active}
+                                                    color={elementColor(el, model)}
+                                                    label={<ExplorerElementIdentity element={el} selected={active} fontSize="14px" />}
+                                                    onClick={() => setSelectedId(el.id)}
+                                                />
+                                            );
+                                        };
+                                        return folderTree.map(root => renderNode(root, 0));
+                                    })()
+                                ) : currentItems.map(el => {
+                                    const active = inspectedEl?.id === el.id;
+                                    return (
+                                        <ExplorerTreeRow
+                                            key={el.id}
+                                            id={el.id}
+                                            depth={0}
+                                            hasChildren={false}
+                                            expanded={false}
+                                            selected={active}
+                                            color={elementColor(el, model)}
+                                            label={<ExplorerElementIdentity element={el} selected={active} fontSize="14px" />}
+                                            onClick={() => setSelectedId(el.id)}
+                                        />
+                                    );
+                                })}
+                            </div>
+                        </aside>
 
                         {/* Right: Tabbed Risk Inspector */}
                         <aside
@@ -714,9 +808,7 @@ export function RiskOperationsPage() {
                                 border: `1px solid ${COLOR.border}`,
                                 borderRadius: 12,
                                 background: COLOR.surface,
-                                maxHeight: '68vh',
-                                overflowY: 'auto',
-                                padding: 16,
+                                padding: 20,
                             }}
                         >
                             {inspectedEl ? (() => {
@@ -820,16 +912,117 @@ export function RiskOperationsPage() {
                                                 element={inspectedEl}
                                                 outgoing={elOutgoing}
                                                 incoming={elIncoming}
-                                                density="panel"
+                                                density="page"
                                             />
                                         )}
                                     </div>
                                 );
                             })() : (
-                                <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.muted }}>Select a row to inspect its risk chain.</p>
+                                <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.muted }}>Select a risk item on the left.</p>
                             )}
                         </aside>
                     </div>
+                    ) : (
+                        <div style={{ border: `1px solid ${COLOR.border}`, borderRadius: 12, background: COLOR.surface, overflow: 'hidden' }}>
+                            <div style={{ maxHeight: '72vh', overflow: 'auto' }}>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                                    <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+                                        <tr style={{ background: COLOR.surfaceAlt, borderBottom: `1px solid ${COLOR.border}` }}>
+                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 100 }}>ID</th>
+                                            <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>
+                                                {activeTab === 'sha' ? 'Risk / Hazardous Situation' :
+                                                 activeTab === 'clinical' ? 'Harm / Clinical Event' :
+                                                 activeTab === 'ufmea' ? 'Use Error / Risk' : 'Failure Mode'}
+                                            </th>
+                                            {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
+                                                <>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Effect</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 90 }}>RBM → RAM</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 70 }}>RPN</th>
+                                                </>
+                                            ) : activeTab === 'clinical' ? (
+                                                <>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Clinical Impact</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 105 }}>Severity</th>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <th style={{ textAlign: 'left', padding: '7px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 170 }}>Hazard</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 90 }}>RBM → RAM</th>
+                                                    <th style={{ textAlign: 'center', padding: '7px 8px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 110 }}>Acceptability</th>
+                                                </>
+                                            )}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {currentItems.map((el, idx) => {
+                                            const idText = String(el.attributes?.providedId ?? el.shortId ?? '—');
+                                            const acc = acceptabilityTone(el.attributes?.acceptability);
+                                            const rbm = el.attributes?.rbm ? String(el.attributes.rbm) : '—';
+                                            const ram = el.attributes?.ram ? String(el.attributes.ram) : '—';
+                                            const hzList = data.hazardsById.get(el.id) ?? [];
+                                            return (
+                                                <tr
+                                                    key={el.id}
+                                                    style={{
+                                                        borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`,
+                                                        background: idx % 2 === 0 ? COLOR.surface : '#FAFBFD',
+                                                    }}
+                                                >
+                                                    <td style={{ padding: '7px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
+                                                        {idText}
+                                                    </td>
+                                                    <td style={{ padding: '7px 10px' }}>
+                                                        <TableLink onOpen={() => { setSelectedId(el.id); setLayout('explorer'); }}>{el.name}</TableLink>
+                                                    </td>
+                                                    {(activeTab === 'hw-dfmea' || activeTab === 'sw-dfmea' || activeTab === 'pfmea') ? (
+                                                        <>
+                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
+                                                                {String(el.attributes?.effect ?? el.doc ?? '—')}
+                                                            </td>
+                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
+                                                                {rbm} → {ram}
+                                                            </td>
+                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, color: COLOR.muted }}>
+                                                                {el.attributes?.rpn ? String(el.attributes.rpn) : '—'}
+                                                            </td>
+                                                        </>
+                                                    ) : activeTab === 'clinical' ? (
+                                                        <>
+                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
+                                                                {String(el.attributes?.clinicalImpact ?? el.doc ?? '—')}
+                                                            </td>
+                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontSize: 11.5, fontWeight: 600, color: COLOR.secondary }}>
+                                                                {niceEnum(el.attributes?.severity ?? el.attributes?.severityEstimate)}
+                                                            </td>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <td style={{ padding: '7px 10px', color: COLOR.secondary, fontSize: 12 }}>
+                                                                {hzList[0]?.name ?? '—'}
+                                                            </td>
+                                                            <td style={{ padding: '7px 8px', textAlign: 'center', fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
+                                                                {rbm} → {ram}
+                                                            </td>
+                                                            <td style={{ padding: '7px 8px', textAlign: 'center' }}>
+                                                                <span style={{
+                                                                    display: 'inline-block', padding: '2px 8px', borderRadius: 999,
+                                                                    fontSize: 11, fontWeight: 600,
+                                                                    background: acc.bg, color: acc.fg, border: `1px solid ${acc.border}`,
+                                                                }}>
+                                                                    {acc.label}
+                                                                </span>
+                                                            </td>
+                                                        </>
+                                                    )}
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
                     </PageSection>
                 )}
             </PageFrame>
