@@ -25,7 +25,7 @@ import { DiagramPictures, type DiagramRenderer } from './diagram-images.js';
 import { listBuiltinTemplates, loadTemplate } from './template-resolver.js';
 import { designHistory, documentInRelease, type ReleaseScope, type DesignHistoryEntry } from './design-history.js';
 import { loadDhfDocs } from '../server/dhf-doc-store.js';
-import { documentModelView, viewerModel } from '../operations/project-snapshot.js';
+import { documentModelView } from '../operations/project-snapshot.js';
 import { projectStandardsReport } from './document-clauses.js';
 import type { BuilderRegistries, MEMOConfig, MemoModelDTO, MemoModel, ProjectModel } from '@memoarchitect/tools';
 import {
@@ -252,7 +252,7 @@ export async function compileReleaseDhf(options: ReleaseDhfOptions): Promise<Rel
     // One set of pictures per release: the cache is by view name, and a view differs between commits.
     const pictures = options.diagramRenderer
         ? new DiagramPictures(options.diagramRenderer, join(releaseDir, 'diagrams'), {
-            projectRoot: projectDir, model: viewerModel(kept, pinned.registries?.kindRegistry), validation, completeness,
+            projectRoot: projectDir, model: ctx.modelView(), validation, completeness,
         })
         : undefined;
     // The project's templates are found from the project, wherever the command runs.

@@ -140,8 +140,27 @@ export async function captureSvgDataUrl(
         },
     });
     // Every element arrives with its whole computed style; keep only what changes how it draws.
-    const svg = pruneStylesInBlankFrame(svgOfDataUrl(dataUrl), width, height);
+    const svg = pruneStylesInBlankFrame(withShapePaint(svgOfDataUrl(dataUrl), viewport), width, height);
     return { dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, width, height };
+}
+
+const SHAPES = 'path, rect, circle, ellipse, line, polygon, polyline, text';
+const PAINT = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity'];
+
+/**
+ * The capture with the paint of its shapes. html-to-image copies the computed style of an inline `svg`, not of the
+ * shapes in it, so one a style sheet paints (a port, a control node) comes out black. The shapes of the capture are
+ * those of `live`, in the same order; when they are not, the capture is left as it is.
+ */
+export function withShapePaint(svg: string, live: Element): string {
+    const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const drawn = [...live.querySelectorAll(SHAPES)], captured = [...parsed.querySelectorAll<SVGElement>(SHAPES)];
+    if (drawn.length !== captured.length || drawn.some((shape, i) => shape.localName !== captured[i].localName)) return svg;
+    drawn.forEach((shape, i) => {
+        const paint = getComputedStyle(shape);
+        for (const name of PAINT) if (paint.getPropertyValue(name)) captured[i].style.setProperty(name, paint.getPropertyValue(name));
+    });
+    return new XMLSerializer().serializeToString(parsed);
 }
 
 /** The SVG text inside a data URL, whichever way it was encoded. */

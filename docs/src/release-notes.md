@@ -23,6 +23,7 @@ The changes in this section are in the repository and are not yet published to n
 - **Nested System Explorer** opens a system as an internal block diagram and goes down through its logical, hardware and software parts.
 - A nested system view, written in the model as `MemoNestedSystemView`, opens the same drawing from the view list and in books.
 - A view can reuse a smaller view, or declare one in its body, and shows its parts too.
+- An exported diagram keeps the colours of its ports. They came out black.
 - **BOM** lists the hardware parts of a system, and **SBOM** imports a CycloneDX file.
 - **Capabilities** and **Features** list what systems provide, and which systems realize it.
 - Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes.

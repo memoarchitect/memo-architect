@@ -17,7 +17,7 @@
 // way ReactFlow lays one out.
 
 import { describe, it, expect } from 'vitest';
-import { exportFileName, withLegend, __testing } from '../export-diagram';
+import { exportFileName, withLegend, withShapePaint, __testing } from '../export-diagram';
 import { changeMarkLegend } from '../../views/templates/interconnection-view';
 
 function viewportWith(nodes: { x: number; y: number; w: number; h: number }[]): HTMLElement {
@@ -128,5 +128,23 @@ describe('the legend under an exported drawing', () => {
 
     it('adds nothing when there is nothing to say', () => {
         expect(withLegend(drawing, 200, 100, { entries: [], notes: [] })).toEqual({ svg: drawing, width: 200, height: 100 });
+    });
+});
+
+describe('the paint of shapes a style sheet draws', () => {
+    const live = document.createElement('div');
+    live.innerHTML = '<style>.port { fill: rgb(255, 255, 255); stroke: rgb(0, 120, 100); }</style><svg><rect class="port"/><path/></svg>';
+    document.body.appendChild(live);
+
+    it('is written on the captured shape', () => {
+        const out = withShapePaint('<svg xmlns="http://www.w3.org/2000/svg"><svg><rect class="port"/><path/></svg></svg>', live);
+        const rect = new DOMParser().parseFromString(out, 'image/svg+xml').querySelector('rect')!;
+        expect(rect.getAttribute('style')).toContain('fill: rgb(255, 255, 255)');
+        expect(rect.getAttribute('style')).toContain('stroke: rgb(0, 120, 100)');
+    });
+
+    it('is left alone when the capture holds other shapes', () => {
+        const other = '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>';
+        expect(withShapePaint(other, live)).toBe(other);
     });
 });

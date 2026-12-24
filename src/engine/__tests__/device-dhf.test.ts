@@ -163,6 +163,8 @@ required_for: ["MDR"]
         expect(seen).toHaveLength(1);
         // The pinned worktree, not the working project; the model excludes the variant the release does not build.
         expect(seen[0].root).not.toBe(repo.root);
+        // The canvas reads what holds what from the ontology's kinds.
+        expect((seen[0].model as { registries?: { kinds: unknown[] } }).registries?.kinds.length).toBeGreaterThan(0);
         const names = Object.values((seen[0].model as unknown as { elements: Record<string, { shortName?: string }> }).elements).map(e => e.shortName);
         expect(names).toContain('euOutput');
         expect(names).not.toContain('usOutput');
