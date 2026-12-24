@@ -26,6 +26,15 @@
   font-family: ui-sans-serif, system-ui, sans-serif;
 }
 
+/* The bar is dark in both colour schemes, and Zensical's default text is dark in the light one. */
+.md-header,
+.md-header__title,
+.md-header__button,
+.md-source,
+.md-search__button,
+.md-tabs { color: rgba(255, 255, 255, 0.87); }
+.md-search__button { background: rgba(255, 255, 255, 0.10); }
+
 .md-header__title {
   font-family: ui-sans-serif, system-ui, sans-serif;
   font-weight: 700;
