@@ -56,6 +56,21 @@ describe('contentBounds', () => {
         expect(__testing.contentBounds(viewport)).toEqual({ x: -60, y: -20, width: 360, height: 160 });
     });
 
+    it('covers a line and its name that run outside every node, whatever the pan and zoom', () => {
+        const viewport = viewportWith([{ x: 0, y: 0, w: 100, h: 40 }]);
+        viewport.style.transform = 'translate(30px, 10px) scale(0.5)';
+        const at = (left: number, top: number, right: number, bottom: number) => () => ({ left, top, right, bottom, width: right - left, height: bottom - top }) as DOMRect;
+        viewport.getBoundingClientRect = at(30, 10, 80, 30);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        line.setAttribute('class', 'react-flow__edge-path');
+        line.getBoundingClientRect = at(60, 20, 130, 20);
+        const names = document.createElement('div'), name = document.createElement('span');
+        names.className = 'react-flow__edgelabel-renderer';
+        name.getBoundingClientRect = at(110, 0, 150, 12);
+        names.append(name); viewport.append(line, names);
+        expect(__testing.contentBounds(viewport)).toEqual({ x: 0, y: -20, width: 240, height: 60 });
+    });
+
     it('falls back to the viewport box when nothing is drawn', () => {
         const viewport = viewportWith([]);
         const bounds = __testing.contentBounds(viewport);

@@ -80,6 +80,18 @@ function contentBounds(viewport: HTMLElement): DiagramContentBounds {
         maxX = Math.max(maxX, x + node.offsetWidth);
         maxY = Math.max(maxY, y + node.offsetHeight);
     }
+    // A line can run outside every node, and its name with it. Their place on screen is read back through the pan and
+    // zoom: a line has no size of its own to read, and a name carries more than one transform.
+    const origin = viewport.getBoundingClientRect();
+    const zoom = Number(/scale\(\s*([\d.]+)/.exec(viewport.style.transform)?.[1] ?? 1) || 1;
+    for (const drawn of viewport.querySelectorAll('.react-flow__edge-path, .react-flow__edgelabel-renderer *, .react-flow__edge-textwrapper')) {
+        const box = drawn.getBoundingClientRect();
+        if (!box.width && !box.height) continue;
+        minX = Math.min(minX, (box.left - origin.left) / zoom);
+        minY = Math.min(minY, (box.top - origin.top) / zoom);
+        maxX = Math.max(maxX, (box.right - origin.left) / zoom);
+        maxY = Math.max(maxY, (box.bottom - origin.top) / zoom);
+    }
     if (!Number.isFinite(minX)) {
         return { x: 0, y: 0, width: viewport.scrollWidth || 1, height: viewport.scrollHeight || 1 };
     }
