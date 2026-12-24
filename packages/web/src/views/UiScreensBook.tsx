@@ -7,16 +7,21 @@
 //
 // Nothing is written here. "Edit screen" hands over to the screen editor at the same place.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
 import { isStaticViewer } from '../config/feature-flags';
-import { useModelStore, getRelationshipsForElement } from '../store/model-store';
+import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
 import { ElementRelationships } from '../components/element-profile/ElementRelationships';
 import { DisclosureButton } from '../components/ui/DisclosureButton';
-import { SearchField } from '../components/ui/Controls';
+import { SearchField, Segmented } from '../components/ui/Controls';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { renderDashboardHtml } from '../dhf/document-renderer';
 import { documentThemeCss } from '../dhf/document-theme';
-import { COLOR } from '../styles/tokens';
+import { elementColor } from '../lib/element-colors';
+import { ontologyKindOf } from '../lib/element-presentation';
+import { ontologyLabel } from '../lib/ontology-labels';
+import { elementUrl } from '../router';
+import { COLOR, FONT } from '../styles/tokens';
 import { citedId, figureCallouts, screenPages, type FigureCallout, type ScreenChapter, type ScreenFigure, type ScreenSection } from '../lib/ui-screen-book';
 import './viewpoint-book.css';
 
@@ -100,9 +105,12 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
 }) {
     const settings = useModelStore(s => s.dhfSettings);
     const theme = useMemo(() => documentThemeCss(settings), [settings]);
+    const navigate = useNavigate();
     const [search, setSearch] = useState('');
     const [expanded, setExpanded] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
+    const [activeTab, setActiveTab] = useState<'description' | 'relations'>('description');
+    const [collapsedAggGroups, setCollapsedAggGroups] = useState<Set<string>>(() => new Set());
     const toc = useRef<HTMLElement>(null);
     const chapters = useMemo(() => groups.flatMap(group => group.chapters), [groups]);
     const chapter = chapters.find(c => c.screen.id === chapterId) ?? chapters[0];
@@ -130,6 +138,66 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
             incoming: all.filter(r => r.targetId === element.id),
         };
     }, [model, element.id]);
+    const descendantSections = useMemo(() => {
+        if (!section) return chapter.sections;
+        const byId = new Map(chapter.sections.map(s => [s.element.id, s]));
+        const out: ScreenSection[] = [];
+        const walk = (ids: readonly string[], seen: Set<string>) => {
+            for (const id of ids) {
+                if (seen.has(id)) continue;
+                seen.add(id);
+                const s = byId.get(id);
+                if (!s) continue;
+                out.push(s);
+                walk(s.childIds, seen);
+            }
+        };
+        walk(section.childIds, new Set([section.element.id]));
+        return out;
+    }, [chapter.sections, section]);
+
+    const aggregatedChildRelations = useMemo(() => {
+        if (descendantSections.length === 0) return [];
+        const registries = getRegistries(model);
+        const scopeIds = new Set([element.id, ...descendantSections.map(s => s.element.id)]);
+        const byType = new Map<string, {
+            kind: string;
+            label: string;
+            rows: { key: string; target: MemoElement; relationLabel: string; viaSection: ScreenSection }[];
+        }>();
+        for (const childSec of descendantSections) {
+            const rels = getRelationshipsForElement(model, childSec.element.id);
+            for (const rel of rels) {
+                const isOut = rel.sourceId === childSec.element.id;
+                const otherId = isOut ? rel.targetId : rel.sourceId;
+                if (scopeIds.has(otherId)) continue;
+                const other = model.elements[otherId];
+                if (!other) continue;
+                const kind = ontologyKindOf(model, registries, other.kind) || other.kind;
+                const label = ontologyLabel(model.registries, kind);
+                const dir = isOut ? '→' : '←';
+                const relationLabel = `${rel.type.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())} ${dir}`;
+                const entry = byType.get(label) ?? { kind, label, rows: [] };
+                const key = `${other.id}|${relationLabel}|${childSec.element.id}`;
+                if (!entry.rows.some(r => r.key === key)) {
+                    entry.rows.push({ key, target: other, relationLabel, viaSection: childSec });
+                }
+                byType.set(label, entry);
+            }
+        }
+        return [...byType.values()].sort((a, b) => a.label.localeCompare(b.label));
+    }, [model, element.id, descendantSections]);
+
+    const directRelCount = relationships.outgoing.length + relationships.incoming.length;
+    const aggRelCount = aggregatedChildRelations.reduce((sum, g) => sum + g.rows.length, 0);
+    const totalRelCount = directRelCount + aggRelCount;
+
+    const openTargetProfile = (target: MemoElement) => {
+        useModelStore.getState().selectElement(target.id);
+        useModelStore.getState().setActiveMode('catalog');
+        useModelStore.getState().setActiveView({ type: 'element-detail', elementId: target.id });
+        navigate(elementUrl(target));
+    };
     const summary = element.attributes?.['shortDescription']?.trim() ?? '';
     const description = element.doc?.trim() ?? '';
     const labelText = element.attributes?.['labelText']?.trim();
@@ -196,40 +264,143 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
                         </button>}
                     </div>
                     <div className="book-meta">{[citedId(element), formLabel(element), labelText && `Label “${labelText}”`].filter(Boolean).join(' · ')}</div>
-                    {summary && <Prose text={summary} model={model} />}
-                    {description && description.replace(/\s+/g, ' ') !== summary.replace(/\s+/g, ' ') && <Prose text={description} model={model} />}
-                    {!summary && !description && <p className="book-intro" style={{ fontStyle: 'italic' }}>
-                        No description yet.{!isStaticViewer() && ' Add one with Edit screen.'}</p>}
-                    {section?.visibilityNote && <p role="note" style={{ fontSize: 13, color: COLOR.warning, margin: '0 0 14px' }}>{section.visibilityNote}</p>}
-                    {figure
-                        ? <ScreenFigureView figure={figure} callouts={callouts} label={`${heading} ${titleOf(element)}`}
-                            onCallout={id => read(chapter.screen.id, id)} />
-                        : <p className="book-meta">{section && !section.rect && chapter.figure
-                            ? 'This region has no bounds yet, so it cannot be cut out of the capture. Draw it in Edit screen.'
-                            : 'No screen capture is attached to this screen.'}</p>}
-                    {children.length > 0 && <section>
-                        <h3 style={{ fontSize: 15, fontWeight: 650, margin: '8px 0 10px' }}>{section ? 'Parts of this region' : 'Regions of this screen'}</h3>
-                        <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
-                            {children.map(child => <li key={child.element.id} style={{ display: 'flex', gap: 12 }}>
-                                <span style={{ color: 'var(--teal)', fontVariantNumeric: 'tabular-nums', minWidth: 44 }}>{child.number}</span>
-                                <div>
-                                    <button style={{ background: 'none', border: 0, padding: 0, font: 'inherit', fontWeight: 600, color: 'var(--ink)', cursor: 'pointer', textAlign: 'left' }}
-                                        onClick={() => read(chapter.screen.id, child.element.id)}>{titleOf(child.element)}</button>
-                                    <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.5 }}>
-                                        {child.element.attributes?.['shortDescription']?.trim() || <em style={{ color: 'var(--muted)' }}>No description yet.</em>}
-                                    </div>
-                                </div>
-                            </li>)}
-                        </ol>
-                    </section>}
-                    <section aria-label="Traceability and relations" style={{ marginTop: 24 }}>
-                        <ElementRelationships
-                            element={element}
-                            outgoing={relationships.outgoing}
-                            incoming={relationships.incoming}
-                            density="page"
+                    <div style={{ margin: '12px 0 18px', paddingBottom: 10, borderBottom: `1px solid ${COLOR.borderLight}` }}>
+                        <Segmented
+                            label="Screen tabs"
+                            options={[
+                                { value: 'description' as const, label: 'Description' },
+                                { value: 'relations' as const, label: `Relations (${totalRelCount})` },
+                            ]}
+                            value={activeTab}
+                            onChange={setActiveTab}
                         />
-                    </section>
+                    </div>
+                    {activeTab === 'description' && <>
+                        {summary && <Prose text={summary} model={model} />}
+                        {description && description.replace(/\s+/g, ' ') !== summary.replace(/\s+/g, ' ') && <Prose text={description} model={model} />}
+                        {!summary && !description && <p className="book-intro" style={{ fontStyle: 'italic' }}>
+                            No description yet.{!isStaticViewer() && ' Add one with Edit screen.'}</p>}
+                        {section?.visibilityNote && <p role="note" style={{ fontSize: 13, color: COLOR.warning, margin: '0 0 14px' }}>{section.visibilityNote}</p>}
+                        {figure
+                            ? <ScreenFigureView figure={figure} callouts={callouts} label={`${heading} ${titleOf(element)}`}
+                                onCallout={id => read(chapter.screen.id, id)} />
+                            : <p className="book-meta">{section && !section.rect && chapter.figure
+                                ? 'This region has no bounds yet, so it cannot be cut out of the capture. Draw it in Edit screen.'
+                                : 'No screen capture is attached to this screen.'}</p>}
+                        {children.length > 0 && <section>
+                            <h3 style={{ fontSize: 15, fontWeight: 650, margin: '8px 0 10px' }}>{section ? 'Parts of this region' : 'Regions of this screen'}</h3>
+                            <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
+                                {children.map(child => <li key={child.element.id} style={{ display: 'flex', gap: 12 }}>
+                                    <span style={{ color: 'var(--teal)', fontVariantNumeric: 'tabular-nums', minWidth: 44 }}>{child.number}</span>
+                                    <div>
+                                        <button style={{ background: 'none', border: 0, padding: 0, font: 'inherit', fontWeight: 600, color: 'var(--ink)', cursor: 'pointer', textAlign: 'left' }}
+                                            onClick={() => read(chapter.screen.id, child.element.id)}>{titleOf(child.element)}</button>
+                                        <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.5 }}>
+                                            {child.element.attributes?.['shortDescription']?.trim() || <em style={{ color: 'var(--muted)' }}>No description yet.</em>}
+                                        </div>
+                                    </div>
+                                </li>)}
+                            </ol>
+                        </section>}
+                    </>}
+                    {activeTab === 'relations' && (
+                        <div style={{ display: 'grid', gap: 20 }}>
+                            <section aria-label="Direct relations">
+                                <ElementRelationships
+                                    element={element}
+                                    outgoing={relationships.outgoing}
+                                    incoming={relationships.incoming}
+                                    density="page"
+                                />
+                            </section>
+                            {descendantSections.length > 0 && (
+                                <section aria-label="Aggregated child region relations" style={{ display: 'grid', gap: 8 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 650, color: COLOR.primary }}>
+                                            From child regions ({aggRelCount})
+                                        </h3>
+                                        <span style={{ fontSize: 12, color: COLOR.muted }}>
+                                            Aggregated across {descendantSections.length} child region{descendantSections.length === 1 ? '' : 's'}
+                                        </span>
+                                    </div>
+                                    {aggregatedChildRelations.length === 0 ? (
+                                        <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.faint, fontStyle: 'italic' }}>
+                                            No relationships linked on child regions yet.
+                                        </p>
+                                    ) : aggregatedChildRelations.map(group => {
+                                        const collapsed = collapsedAggGroups.has(group.label);
+                                        const color = elementColor({ kind: group.kind }, model);
+                                        return (
+                                            <div key={group.label} style={{ border: `1px solid ${COLOR.borderLight}`, borderRadius: 10, overflow: 'hidden', background: COLOR.surface }}>
+                                                <button
+                                                    type="button"
+                                                    aria-expanded={!collapsed}
+                                                    onClick={() => setCollapsedAggGroups(prev => {
+                                                        const next = new Set(prev);
+                                                        if (next.has(group.label)) next.delete(group.label); else next.add(group.label);
+                                                        return next;
+                                                    })}
+                                                    style={{
+                                                        display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '8px 12px',
+                                                        border: 0, background: `linear-gradient(90deg, ${color}12, ${COLOR.surfaceAlt} 70%)`,
+                                                        cursor: 'pointer', textAlign: 'left', fontSize: 13, fontWeight: 650, color: COLOR.primary,
+                                                    }}
+                                                >
+                                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                                                        style={{ color: COLOR.secondary, flexShrink: 0, transform: collapsed ? 'rotate(-90deg)' : 'rotate(0deg)', transition: 'transform 120ms ease' }}>
+                                                        <path d="M4 6l4 4 4-4" />
+                                                    </svg>
+                                                    <span style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0 }} />
+                                                    <span style={{ flex: 1 }}>{group.label}</span>
+                                                    <span style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, background: '#E8EEF3', borderRadius: 999, padding: '1px 8px' }}>
+                                                        {group.rows.length}
+                                                    </span>
+                                                </button>
+                                                {!collapsed && (
+                                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                                                        <thead>
+                                                            <tr style={{ borderTop: `1px solid ${COLOR.borderLight}`, borderBottom: `1px solid ${COLOR.borderLight}`, background: '#FAFBFD' }}>
+                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 110 }}>ID</th>
+                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted }}>Name</th>
+                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 145 }}>Relation</th>
+                                                                <th style={{ textAlign: 'left', padding: '5px 10px', fontSize: 11, fontWeight: 600, color: COLOR.muted, width: 180 }}>From region</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {group.rows.map((row, idx) => (
+                                                                <tr key={row.key} style={{ borderTop: idx === 0 ? 0 : `1px solid ${COLOR.borderLight}`, background: idx % 2 === 0 ? COLOR.surface : '#FAFBFD' }}>
+                                                                    <td style={{ padding: '5px 10px', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 11.5, color: COLOR.muted, whiteSpace: 'nowrap' }}>
+                                                                        {row.target.shortId ?? String(row.target.attributes?.providedId ?? '—')}
+                                                                    </td>
+                                                                    <td style={{ padding: '5px 10px' }}>
+                                                                        <button type="button" onClick={() => openTargetProfile(row.target)}
+                                                                            style={{ border: 0, padding: 0, background: 'none', color: '#0F628B', cursor: 'pointer', textAlign: 'left', fontSize: 12.5, fontWeight: 500 }}>
+                                                                            {row.target.name}
+                                                                        </button>
+                                                                    </td>
+                                                                    <td style={{ padding: '5px 10px' }}>
+                                                                        <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, color: '#1D4ED8', background: '#EFF6FF', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>
+                                                                            {row.relationLabel}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td style={{ padding: '5px 10px', fontSize: 12 }}>
+                                                                        <button type="button" onClick={() => read(chapter.screen.id, row.viaSection.element.id)}
+                                                                            style={{ border: 0, padding: 0, background: 'none', color: COLOR.secondary, cursor: 'pointer', textAlign: 'left', fontSize: 12 }}>
+                                                                            {row.viaSection.number} {titleOf(row.viaSection.element)}
+                                                                        </button>
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </section>
+                            )}
+                        </div>
+                    )}
                     <footer>{[-1, 1].map(delta => {
                         const page = pages[index + delta];
                         if (!page) return null;
