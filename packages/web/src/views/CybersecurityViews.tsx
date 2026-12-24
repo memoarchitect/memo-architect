@@ -160,7 +160,7 @@ function SpectraSheet({ subjectId, onClose }: { subjectId: string; onClose: () =
     return (
         <Sheet title="Export SPECTRA tables" note={name} onClose={onClose}>
             <p style={NOTE}>A draft based on SPECTRA 1.0 beta 1 (CSV): the units, links, information and controls an assessment starts from. It is made here and sent nowhere.</p>
-            <Table columns={['Table', 'Rows']} rows={filled.map(table => ({ id: table.name, cells: [table.name.replace(/([a-z])([A-Z])/g, '$1 $2'), String(table.rows.length)] }))} />
+            <div style={{ flexShrink: 0 }}><Table columns={['Table', 'Rows']} rows={filled.map(table => ({ id: table.name, cells: [table.name.replace(/([a-z])([A-Z])/g, '$1 $2'), String(table.rows.length)] }))} /></div>
             <h3 style={{ fontSize: FONT.md, margin: '16px 0 6px' }}>Not stated</h3>
             <ul style={{ ...NOTE, paddingLeft: 18 }}>{made.gaps.map(gap => <li key={gap.table + gap.text}>{gap.table}: {gap.text}</li>)}</ul>
             <button type="button" className="pathway-button pathway-button--primary" disabled={!filled.length} onClick={download}>Download</button>
@@ -221,11 +221,13 @@ export function AttackSurfaceView({ items, systemId, term, onOpen }: ViewContext
 
     return (
         <>
-            {subject && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}><button type="button" className="ui-pill" onClick={() => setExporting(true)}>Export SPECTRA tables…</button></div>}
-            {scopes.length > 0 && (
-                <div role="group" aria-label="Boundary" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-                    {systemId && <button type="button" className="op-pill" aria-pressed={!scope} onClick={() => setChosen('')}>Whole system</button>}
-                    {scopes.map(item => <button key={item.id} type="button" className="op-pill" aria-pressed={scope?.id === item.id} onClick={() => setChosen(item.id)}>{item.name}</button>)}
+            {(subject || scopes.length > 0) && (
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                    <div role="group" aria-label="Boundary" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {scopes.length > 0 && systemId && <button type="button" className="op-pill" aria-pressed={!scope} onClick={() => setChosen('')}>Whole system</button>}
+                        {scopes.map(item => <button key={item.id} type="button" className="op-pill" aria-pressed={scope?.id === item.id} onClick={() => setChosen(item.id)}>{item.name}</button>)}
+                    </div>
+                    {subject && <button type="button" className="ui-pill" onClick={() => setExporting(true)}>Export SPECTRA tables…</button>}
                 </div>
             )}
             {known.length > 0 && (
