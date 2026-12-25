@@ -1,27 +1,48 @@
 # Behavioral
 
-The **Behavioral** group captures *why* the device exists, *how* clinicians and operators use it, *what* functions it must perform, and *which* capabilities and product features it delivers.
+The **Behavioral** tools let you define and review the device boundary, clinical/operational workflows, system functions, operational capabilities, and product features.
 
-## Apps in Behavioral
+---
 
-| App | Route | What it does |
-|---|---|---|
-| **Context** | `/context` | System context diagrams showing external actors, neighboring systems, care settings, and boundary exchanges. |
-| **Clinical Procedures** | `/clinical` | Clinical workflows, patient/clinician scenarios, and anatomical targets spanning the System of Systems. |
-| **Operational** | `/operational` | Operational use cases, actors, operational steps, and exchanges across operational entities. |
-| **Functional** | `/functional` | Functional decomposition, action flows, data flows, and allocation of functions to systems and components. |
-| **Functions** | `/functions` | Focused hierarchical view of `SystemFunction` trees, inputs/outputs, and system allocations. |
-| **Capabilities** | `/capabilities` | Operational capabilities (`OperationalCapability`), required by `IntendedUse` (`RequiresCapability`), enabling `UseCase`s (`EnablesUseCase`), and realized by systems (`#RealizesCapability`). |
-| **Features** | `/features` | Product features (`ProductFeature`) with value proposition, target users, success measures, and links to realizing systems/variants (`#RealizesFeature`), release selections (`#SelectsFeature`), and curated views (`#ShowsView`). |
+## 1. System Context (`/context`)
 
-## Linking Capabilities & Features to Systems
+**What it is:** Interactive system boundary view showing external actors, neighboring systems, and care settings around a chosen system.
 
-In SysML v2, capabilities and features connect directly to systems and components via typed dependencies:
+![System Context](../images/screenshots/behavioral-context.png)
+
+**Step-by-step:**
+1. Pick the target **System** from the top-right dropdown.
+2. Switch between **Tiles**, **Table**, and **Diagram** views using the toolbar buttons.
+3. Click **Save a context diagram** to persist a `SystemContext` view in SysML v2 so it can be embedded in Viewpoint Books and DHF documents.
+
+---
+
+## 2. Functions & Functional Workbench (`/functions`, `/functional`)
+
+**What it is:** Hierarchical `SystemFunction` tree manager, functional flow viewer, and function-to-system allocation workbench.
+
+![Functions Workbench](../images/screenshots/behavioral-functions.png)
+
+**Step-by-step:**
+1. Open **Behavioral → Functions** (`/functions`) and select your **System**.
+2. Use the **Tree**, **Traces**, **List**, and **Visual** toggles to inspect function breakdowns, inputs/outputs, and coverage.
+3. Allocate loose function trees directly to a system or subsystem—MEMO writes the native `allocate` relation into SysML without copying elements.
+
+---
+
+## 3. Clinical Procedures & Operational (`/clinical`, `/operational`)
+
+- **Clinical Procedures (`/clinical`):** Lists procedures grouped by specialization (`:>`), showing performers, instruments, target anatomy, steps, and clinical scenarios.
+- **Operational (`/operational`):** Walks through `OperationalUseCase`s, workflows, scenarios, and actor exchanges.
+
+---
+
+## 4. Capabilities & Features (`/capabilities`, `/features`)
+
+- **Capabilities (`/capabilities`):** Shows `OperationalCapability` elements required by `IntendedUse` (`RequiresCapability`), enabling `UseCase`s (`EnablesUseCase`), and realized by systems (`#RealizesCapability`).
+- **Features (`/features`):** Shows `ProductFeature` cards (value proposition, target users, success measures) linked to realizing systems/variants (`#RealizesFeature`), releases (`#SelectsFeature`), and curated views (`#ShowsView`).
 
 ```sysml
 #RealizesCapability dependency from mySystem to myOperationalCapability;
 #RealizesFeature dependency from mySystem::variantA to myProductFeature;
-#SelectsFeature dependency from myRelease to myProductFeature;
 ```
-
-See [Modeling › Operational](../modeling/layers/operational.md), [Functional](../modeling/layers/functional.md), and [Variability](../modeling/layers/variability.md) for full SysML v2 syntax.

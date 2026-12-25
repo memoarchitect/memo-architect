@@ -163,3 +163,9 @@ nav:
       - SysIDE Configuration: developers/syside-configuration.md
       - Contributing: developers/development/contributing.md
   - Release Notes: release-notes.md
+  - Community:
+      - Product Website: https://memoarchitect.com/
+      - Engineering Blog: https://memoarchitect.com/blog/
+      - Community & Discussions: https://memoarchitect.com/community/
+      - MEMO Ontology Docs: https://memoarchitect.com/memo/
+      - GitHub Repository: https://github.com/memoarchitect/memo-architect

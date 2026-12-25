@@ -1,23 +1,43 @@
 # Artifacts
 
-The **Artifacts** group produces deliverable regulatory documentation, release records, and engineering analysis notebooks directly from the live SysML v2 model.
+The **Artifacts** tools turn your live SysML v2 model into audit-ready Design History File (DHF) documents, versioned system releases, and Jupyter engineering notebooks.
 
-## Apps in Artifacts
+---
 
-| App | Route | What it does |
-|---|---|---|
-| **DHF Workbench** | `/documents` | Per-system Design History File documents grouped by discipline and V-cycle phase, combining narrative write-ups with live `memo-query` tables, charts, graphs, and diagrams, with Word/PDF/HTML/Markdown export. |
-| **Releases** | `/releases` | System release records, feature selections (`#SelectsFeature`), pinned SOUP versions, DHF document revisions, and time-travel inspection (`--release`). |
-| **Analysis (Jupyter)** | `/analysis` | Built-in JupyterLab integration for `analysis/` notebooks, `calc def` engineering trade studies, and `MemoAnalysisCase` verification. |
+## 1. Design History File Workbench (`/documents`)
 
-## DHF Workbench (`/documents`)
+**What it is:** Per-system DHF document directory and template manager organized by ISO 13485 & ISO 14971 sections (`Design & Development Planning`, `User Needs & Design Inputs`, `Design Outputs & Architecture`, `Risk Management`, `Design Verification`, `Design Validation & Usability`, `Reviews, Transfer & Changes`).
 
-![DHF Workbench](../images/screenshots/dhf-workbench.png)
+![Design History File Workbench](../images/screenshots/dhf-workbench.png)
 
-Export any DHF document or complete release packet from the UI or CLI:
+**Step-by-step:**
+1. Select the target **System** and **Release** (or `Latest (working model)`).
+2. Switch between **Directory** (written/buildable documents) and **Templates** (shipped MEMO regulatory templates).
+3. Click **+ Add document** to scaffold a new document from a template; live `memo-query` blocks pull tables, diagrams, and charts straight from the compiled model.
+4. Click **DHF Settings** to configure document numbering prefixes and export styling, or export to **Word (`.docx`)**, **PDF**, **HTML**, or **Markdown**.
 
+**CLI equivalent:**
 ```bash
 memo-architect export dhf --format docx
 memo-architect export doc DOC-ICD-001 -f pdf
 memo-architect dhf review-packet
 ```
+
+---
+
+## 2. Releases (`/releases`)
+
+**What it is:** System release register tracking released and in-preparation revisions, pinned SOUP versions, selected product features (`#SelectsFeature`), and DHF document revisions.
+
+![Releases Workbench](../images/screenshots/artifacts-releases.png)
+
+**Step-by-step:**
+1. Choose your **System** and toggle between **Released** and **In preparation**.
+2. Click **Create a release** to author a new `ReleaseRecord` in SysML v2.
+3. Open any historical release read-only from the CLI with `memo-architect dev --release <record>`.
+
+---
+
+## 3. Analysis — Jupyter Notebooks (`/analysis`)
+
+Launch JupyterLab directly against your project's `analysis/` directory (or run `memo-architect jupyter`) to perform quantitative trade studies alongside SysML v2 `calc def` and `MemoAnalysisCase` elements.

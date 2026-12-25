@@ -47,9 +47,14 @@ Instead of forcing reviewers to hunt through raw diagrams, a Book organizes chap
 
 ## Model Explorer (`/catalog`)
 
-**What it is:** The complete element catalog of the compiled model, filterable by **layer** (Architecture, Assurance, Vocabulary, Selector), **ontology kind**, **technology**, and free-text search.
+**What it is:** The complete element catalog of the compiled model, grouped by layer and kind with live element counts.
 
-**When to use it:** When you want to audit every element of a given kind (e.g. all `Requirement`s, `Hazard`s, `LogicalComponent`s, or `AnatomyEntity` items) or jump directly to any element's profile and relationships.
+**How to use it:**
+1. Open **Explore → Model Explorer** (`/catalog`).
+2. Filter by **All**, **Architecture**, **Assurance**, **Vocabulary**, or **Selector**, or type in the search box.
+3. Click **Open** on any kind card (e.g. `Requirement`, `Need`, `Logical component`, `Anatomy entity`) to list all elements of that kind and inspect their properties and relations.
+
+![Model Explorer](../images/screenshots/explore-model-explorer.png)
 
 ---
 
