@@ -13,12 +13,19 @@ import { useNavigate } from 'react-router-dom';
 import { relationshipsOfType, type MemoModelDTO } from '@engine/browser';
 import { useSystemScopedElements } from '../hooks/useSystemScopedElements';
 import { useModelStore } from '../store/model-store';
-import { requestSbomImport } from '../store/ws-client';
+import { requestBomImport, requestSbomImport } from '../store/ws-client';
 import { hardwareBill, type BillRow } from '../lib/hierarchy-explore';
 import { layerMember } from '../lib/layer-read-view';
 import { attributeLabel } from '../lib/ontology-labels';
 import { inSystem } from '../lib/system-scope';
 import { generateSbomSysml, parseCycloneDxJson, type ParsedCycloneDxSbom } from '../lib/cyclonedx';
+import {
+    flattenHardwareBom,
+    generateHardwareBomSysml,
+    parseHardwareBomJson,
+    type FlatHardwareBomItem,
+    type ParsedHardwareBom,
+} from '../lib/hardware-bom';
 import { TileList, ViewSwitch, type TileItem } from '../components/TileViews';
 import { SystemSelect } from '../components/ui/SystemSelect';
 import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
@@ -70,6 +77,16 @@ const PREVIEW_COLUMNS: readonly SheetColumn<PreviewEntry>[] = [
     { id: 'checksum', label: attributeLabel('checksum'), value: e => e.checksum },
 ];
 
+const HW_PREVIEW_COLUMNS: readonly SheetColumn<FlatHardwareBomItem>[] = [
+    { id: 'name', label: 'Part', value: e => (e.depth > 0 ? `${'  '.repeat(e.depth)}↳ ${e.name}` : e.name) },
+    { id: 'kind', label: 'Kind', value: e => e.kind },
+    { id: 'partNumber', label: attributeLabel('partNumber'), value: e => e.partNumber },
+    { id: 'revision', label: 'Rev', value: e => e.revision },
+    { id: 'quantity', label: 'Qty', align: 'right', value: e => e.quantity },
+    { id: 'supplier', label: attributeLabel('supplier'), value: e => e.supplier },
+    { id: 'parent', label: 'Parent', value: e => e.parentName },
+];
+
 /** The software bills of materials the model declares, each with its entries. */
 function declaredBills(model: MemoModelDTO) {
     const isBill = layerMember(model, ['SoftwareBillOfMaterials']), isEntry = layerMember(model, ['SBOMEntry']);
@@ -95,10 +112,12 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     const [search, setSearch] = useState('');
     const [hwView, setHwView] = useState<'table' | 'tiles' | 'diagram'>('table');
     const [draft, setDraft] = useState<{ parsed: ParsedCycloneDxSbom } | null>(null);
+    const [hwDraft, setHwDraft] = useState<{ parsed: ParsedHardwareBom; flat: FlatHardwareBomItem[] } | null>(null);
     const [importError, setImportError] = useState<string | null>(null);
     const [importStatus, setImportStatus] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const hwFileInputRef = useRef<HTMLInputElement>(null);
 
     const bill = BILLS[family];
     const writable = connected && !pinned;
@@ -153,6 +172,45 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
             } else {
                 setImportStatus(`Saved ${draft.parsed.entries.length} SBOM entries for ${activeSystemChoice.label} to ${res.path ?? generated.fileName}. Rebuilding model…`);
                 setDraft(null);
+            }
+        } catch (err) {
+            setImportError(err instanceof Error ? err.message : String(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const onPickHardwareBom = async (file: File | undefined) => {
+        if (!file) return;
+        setImportError(null);
+        setImportStatus(null);
+        try {
+            const text = await file.text();
+            const parsed = parseHardwareBomJson(text, file.name);
+            setHwDraft({ parsed, flat: flattenHardwareBom(parsed.items) });
+        } catch (err) {
+            setHwDraft(null);
+            setImportError(err instanceof Error ? err.message : String(err));
+        }
+    };
+
+    const generatedHw = hwDraft
+        ? generateHardwareBomSysml(hwDraft.parsed, activeSystemChoice ? { id: activeSystemChoice.value, name: activeSystemChoice.label } : undefined)
+        : null;
+
+    const saveHardwareBom = async () => {
+        if (!hwDraft || !generatedHw || !writable || saving) return;
+        setSaving(true);
+        setImportError(null);
+        setImportStatus(null);
+        try {
+            const res = await requestBomImport(generatedHw.fileName, generatedHw.sysml);
+            if (res.error) {
+                setImportError(res.error);
+            } else {
+                const scopeNote = activeSystemChoice ? ` for ${activeSystemChoice.label}` : '';
+                setImportStatus(`Saved ${hwDraft.parsed.totalCount} BOM part${hwDraft.parsed.totalCount === 1 ? '' : 's'}${scopeNote} to ${res.path ?? generatedHw.fileName}. Rebuilding model…`);
+                setHwDraft(null);
             }
         } catch (err) {
             setImportError(err instanceof Error ? err.message : String(err));
@@ -377,31 +435,93 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                 title={bill.title}
                 about={bill.about}
                 tools={
-                    <FilterToolbar
-                        label="BOM filters"
-                        picker={systemScope.choices.length > 0 && (
-                            <SystemSelect
-                                tree
-                                label="System"
-                                leading={[{ value: '', label: 'Whole model' }]}
-                                choices={systemScope.choices}
-                                value={activeSystemId}
-                                onChange={next => setSelectedSystem(next)}
-                            />
-                        )}
-                        search={scopedHwRows.length > 0 ? { value: search, onChange: setSearch, placeholder: 'Find a part, part number, kind…' } : undefined}
-                        end={scopedHwRows.length > 0 && (
-                            <ViewSwitch
-                                views={['table', 'tiles', 'diagram'] as const}
-                                labels={{ table: 'Table', tiles: 'Tiles', diagram: 'Tree' }}
-                                value={hwView}
-                                onChange={setHwView}
-                            />
-                        )}
-                    />
+                    <>
+                        <input
+                            ref={hwFileInputRef}
+                            type="file"
+                            accept=".json,.bom.json,.cdx.json,application/json"
+                            style={{ display: 'none' }}
+                            onChange={e => {
+                                void onPickHardwareBom(e.target.files?.[0]);
+                                e.target.value = '';
+                            }}
+                        />
+                        <FilterToolbar
+                            label="BOM filters"
+                            picker={systemScope.choices.length > 0 && (
+                                <SystemSelect
+                                    tree
+                                    label="System"
+                                    leading={[{ value: '', label: 'Whole model' }]}
+                                    choices={systemScope.choices}
+                                    value={activeSystemId}
+                                    onChange={next => setSelectedSystem(next)}
+                                />
+                            )}
+                            search={scopedHwRows.length > 0 ? { value: search, onChange: setSearch, placeholder: 'Find a part, part number, kind…' } : undefined}
+                            actions={[
+                                { label: 'Import BOM JSON', onClick: () => hwFileInputRef.current?.click() },
+                            ]}
+                            end={scopedHwRows.length > 0 && (
+                                <ViewSwitch
+                                    views={['table', 'tiles', 'diagram'] as const}
+                                    labels={{ table: 'Table', tiles: 'Tiles', diagram: 'Tree' }}
+                                    value={hwView}
+                                    onChange={setHwView}
+                                />
+                            )}
+                        />
+                    </>
                 }
             >
-                {!scopedHwRows.length ? (
+                {importError && <p role="alert" style={{ fontSize: FONT.sm, color: '#B42318', margin: '0 0 12px' }}>{importError}</p>}
+                {importStatus && <p role="status" style={{ fontSize: FONT.sm, color: '#1B7F4B', margin: '0 0 12px' }}>{importStatus}</p>}
+
+                {hwDraft && generatedHw && (
+                    <PageSection
+                        title={`Hardware BOM JSON preview · ${hwDraft.parsed.title}`}
+                        note={`${hwDraft.parsed.format === 'cyclonedx' ? 'CycloneDX' : 'JSON'} · ${hwDraft.parsed.totalCount} ${hwDraft.parsed.totalCount === 1 ? 'part' : 'parts'}${activeSystemChoice ? ` · System: ${activeSystemChoice.label}` : ''}`}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+                            <button
+                                type="button"
+                                disabled={!writable || saving}
+                                onClick={() => void saveHardwareBom()}
+                                style={{
+                                    padding: '7px 14px', borderRadius: 8, border: 0,
+                                    background: writable ? COLOR.accent : COLOR.border, color: '#fff',
+                                    fontSize: FONT.xs, fontWeight: 600, cursor: writable && !saving ? 'pointer' : 'not-allowed',
+                                }}
+                            >
+                                {saving ? 'Saving…' : activeSystemChoice ? `Save for ${activeSystemChoice.label} (model/bom/${generatedHw.fileName})` : `Save to model/bom/${generatedHw.fileName}`}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setHwDraft(null)}
+                                style={{
+                                    padding: '7px 12px', borderRadius: 8, border: `1px solid ${COLOR.border}`,
+                                    background: COLOR.surface, color: COLOR.secondary, fontSize: FONT.xs, cursor: 'pointer',
+                                }}
+                            >
+                                Cancel
+                            </button>
+                            {!writable && <span style={{ fontSize: FONT.xs, color: COLOR.muted }}>Connect to a writable project to save into the model.</span>}
+                        </div>
+                        <DataSheet
+                            label="Hardware BOM JSON preview"
+                            columns={HW_PREVIEW_COLUMNS}
+                            rows={hwDraft.flat.slice(0, 50)}
+                            rowId={entry => entry.path}
+                        />
+                        {hwDraft.flat.length > 50 && (
+                            <p style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 8 }}>
+                                Showing first 50 of {hwDraft.flat.length} parts. All {hwDraft.flat.length} will be saved.
+                            </p>
+                        )}
+                    </PageSection>
+                )}
+
+                {!scopedHwRows.length && !hwDraft ? (
                     <PageEmpty title={activeSystemChoice ? `No hardware parts in ${activeSystemChoice.label}.` : bill.none} />
                 ) : !shown.length ? (
                     <PageEmpty title="Nothing matches that search." />

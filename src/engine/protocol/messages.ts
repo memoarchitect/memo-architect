@@ -58,6 +58,7 @@ export type ServerMessage =
     | ImportResultMessage
     | SourceImportResultMessage
     | SbomImportResultMessage
+    | BomImportResultMessage
     | SuspectReviewResultMessage
     | DiagramParseResultMessage
     | DiagramSourceResultMessage
@@ -443,6 +444,7 @@ export type ClientMessage =
     | CsvImportMessage
     | SourceImportMessage
     | SbomImportMessage
+    | BomImportMessage
     | SuspectReviewMessage
     | DiagramCreateMessage
     | QueryRunMessage
@@ -1828,6 +1830,16 @@ export interface SbomImportMessage {
 
 export interface SbomImportResultMessage {
     type: 'sbom:import:result';
+    payload: { requestId?: string; path?: string; error?: string };
+}
+
+export interface BomImportMessage {
+    type: 'bom:import';
+    payload: { requestId?: string; fileName: string; sysml: string };
+}
+
+export interface BomImportResultMessage {
+    type: 'bom:import:result';
     payload: { requestId?: string; path?: string; error?: string };
 }
 

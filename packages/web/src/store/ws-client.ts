@@ -132,6 +132,7 @@ const ruleCreateRequests = new Map<string, PendingRequest<RuleCreateResultMessag
 const screenCaptureUploadRequests = new Map<string, PendingRequest<ScreenCaptureUploadResultMessage['payload']>>();
 const sourceImportRequests = new Map<string, PendingRequest<SourceImportResultMessage['payload']>>();
 const sbomImportRequests = new Map<string, PendingRequest<{ requestId: string; path?: string; error?: string }>>();
+const bomImportRequests = new Map<string, PendingRequest<{ requestId: string; path?: string; error?: string }>>();
 const suspectReviewRequests = new Map<string, PendingRequest<SuspectReviewResultMessage['payload']>>();
 const releaseCreateRequests = new Map<string, PendingRequest<ReleaseCreateResultMessage['payload'] & { requestId: string }>>();
 const documentAddRequests = new Map<string, PendingRequest<DocumentAddResultMessage['payload'] & { requestId: string }>>();
@@ -182,7 +183,7 @@ const WRITE_REQUEST_TIMEOUT_MS = 300_000;
 
 /** Fail every in-flight mutation, so no pending row is left waiting forever. */
 function rejectRelationshipRequests(message: string): void {
-    for (const map of [definitionHistoryRequests, elementSourceRequests, relationshipCreateRequests, relationshipDeleteRequests, relationshipUpdateRequests, elementDeleteRequests, screenCaptureUploadRequests, packageMutationRequests, sourceImportRequests, sbomImportRequests, suspectReviewRequests, releaseCreateRequests, documentAddRequests, releaseDiffRequests, deviceDhfRequests, releaseDhfRequests, guideRequests, impactRequests, diagramRequests, queryRequests] as Map<string, PendingRequest<any>>[]) {
+    for (const map of [definitionHistoryRequests, elementSourceRequests, relationshipCreateRequests, relationshipDeleteRequests, relationshipUpdateRequests, elementDeleteRequests, screenCaptureUploadRequests, packageMutationRequests, sourceImportRequests, sbomImportRequests, bomImportRequests, suspectReviewRequests, releaseCreateRequests, documentAddRequests, releaseDiffRequests, deviceDhfRequests, releaseDhfRequests, guideRequests, impactRequests, diagramRequests, queryRequests] as Map<string, PendingRequest<any>>[]) {
         for (const pending of map.values()) {
             clearTimeout(pending.timer);
             pending.reject(new Error(message));
@@ -215,7 +216,7 @@ function rejectRelationshipRequests(message: string): void {
 
 function sendRelationshipRequest<T extends { requestId: string }>(
     type: 'relationship:create' | 'relationship:delete' | 'relationship:update' | 'element:delete'
-        | 'import:preview' | 'import:apply' | 'sbom:import' | 'suspect:review' | 'release:create' | 'dhf:document:add' | 'release:diff' | 'definition:history' | 'dhf:device:generate' | 'dhf:release:generate' | 'dhf:release:read' | 'guide:evaluate' | 'impact:compute'
+        | 'import:preview' | 'import:apply' | 'sbom:import' | 'bom:import' | 'suspect:review' | 'release:create' | 'dhf:document:add' | 'release:diff' | 'definition:history' | 'dhf:device:generate' | 'dhf:release:generate' | 'dhf:release:read' | 'guide:evaluate' | 'impact:compute'
         | 'diagram:create' | 'diagram:update' | 'query:run' | 'element:source:request' | 'element:source:save',
     request: Record<string, unknown>,
     pending: Map<string, PendingRequest<T>>,
@@ -467,6 +468,9 @@ function handleMessage(msg: ExtendedServerMessage): void {
             break;
         case 'sbom:import:result':
             settleRelationshipRequest(msg.payload as { requestId: string; path?: string; error?: string }, sbomImportRequests);
+            break;
+        case 'bom:import:result':
+            settleRelationshipRequest(msg.payload as { requestId: string; path?: string; error?: string }, bomImportRequests);
             break;
         case 'suspect:review:result':
             settleRelationshipRequest(msg.payload, suspectReviewRequests);
@@ -982,6 +986,10 @@ export function requestSourceImport(
 
 export function requestSbomImport(fileName: string, sysml: string): Promise<{ requestId?: string; path?: string; error?: string }> {
     return sendRelationshipRequest('sbom:import', { fileName, sysml }, sbomImportRequests);
+}
+
+export function requestBomImport(fileName: string, sysml: string): Promise<{ requestId?: string; path?: string; error?: string }> {
+    return sendRelationshipRequest('bom:import', { fileName, sysml }, bomImportRequests);
 }
 
 /** What the page sends to create a release record; the file it is written to is named by the page. */

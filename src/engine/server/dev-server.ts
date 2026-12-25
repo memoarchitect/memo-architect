@@ -3306,6 +3306,22 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'sbom:import:result', payload: { requestId, error: e?.message ?? String(e) } }));
                     }
+                } else if (msg.type === 'bom:import') {
+                    const { requestId, fileName, sysml } = msg.payload ?? {};
+                    try {
+                        const base = String(fileName ?? '').replace(/[^A-Za-z0-9._-]/g, '_');
+                        if (!base || !base.endsWith('.sysml') || base.includes('..')) {
+                            throw new Error('Invalid BOM file name.');
+                        }
+                        const { mkdirSync, writeFileSync } = await import('node:fs');
+                        const bomDir = resolve(options.projectRoot, 'model', 'bom');
+                        mkdirSync(bomDir, { recursive: true });
+                        const target = resolve(bomDir, base);
+                        writeFileSync(target, String(sysml ?? ''), 'utf-8');
+                        ws.send(JSON.stringify({ type: 'bom:import:result', payload: { requestId, path: `model/bom/${base}` } }));
+                    } catch (e: any) {
+                        ws.send(JSON.stringify({ type: 'bom:import:result', payload: { requestId, error: e?.message ?? String(e) } }));
+                    }
                 } else if (msg.type === 'ontology:remove') {
                     // Remove an installed ontology package
                     const { projectRoot } = options;
