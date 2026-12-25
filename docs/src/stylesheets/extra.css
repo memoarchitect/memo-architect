@@ -202,19 +202,27 @@
 /* ── Links — light mode: darker teal for contrast on white ──────────────── */
 [data-md-color-scheme="default"] .md-typeset a {
   color: #0A7A6A;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 0.15em;
 }
 
 [data-md-color-scheme="default"] .md-typeset a:hover {
-  color: #1B3A4B;
+  color: #082744;
+  text-decoration: underline;
 }
 
 /* ── Links — dark mode: bright teal on dark bg ──────────────────────────── */
 [data-md-color-scheme="slate"] .md-typeset a {
   color: #2DD4A8;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 0.15em;
 }
 
 [data-md-color-scheme="slate"] .md-typeset a:hover {
   color: #50e8c0;
+  text-decoration: underline;
 }
 
 /* ── Tables ─────────────────────────────────────────────────────────────── */

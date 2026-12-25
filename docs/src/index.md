@@ -91,6 +91,5 @@ Open `http://localhost:3000` in your browser, then continue to the [5-Minute Qui
 
 ## The MEMO 1.0 Ecosystem & Community
 
-- [Product Website](https://memoarchitect.com/) · [Engineering Blog](https://memoarchitect.com/blog/) · [Community & Discussions](https://memoarchitect.com/community/)
-- [MEMO Ontology Documentation](https://memoarchitect.com/memo/) · [GitHub (`memo` + `packages/tools`)](https://github.com/memoarchitect/memo)
-- [MEMO Architect GitHub Repository](https://github.com/memoarchitect/memo-architect)
+- [Product Website](https://memoarchitect.com/) · [Engineering Blog](https://memoarchitect.com/blog/) · [Community & Discussions](https://memoarchitect.com/community/) · [Announcements](https://github.com/memoarchitect/community/discussions/categories/announcements)
+- [MEMO Ontology Documentation](https://memoarchitect.com/memo/) · [MEMO Ontology & Tools on GitHub](https://github.com/memoarchitect/memo) · [MEMO Architect on GitHub](https://github.com/memoarchitect/memo-architect)
