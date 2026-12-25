@@ -11,12 +11,23 @@ import { PageFrame, PageSection } from '../components/ui/PageFrame';
 import { GLYPHS, ListRow } from '../components/ui/Cards';
 
 export function DhfStart({ onSettings }: { onSettings: () => void }) {
-    const documents = useModelStore(s => s.dhfDocuments);
+    const model = useModelStore(s => s.model);
+    const workspace = useModelStore(s => s.workspace);
+    const allDocuments = useModelStore(s => s.dhfDocuments);
     const addDhfDocument = useModelStore(s => s.addDhfDocument);
     const setActiveView = useModelStore(s => s.setActiveView);
     const settings = useModelStore(s => s.dhfSettings);
     const connected = useModelStore(s => s.connected);
     const [wizard, setWizard] = useState<{ groupId?: string } | null>(null);
+
+    const documents = useMemo(() => {
+        if (!workspace || !model) return allDocuments;
+        const definition = model.workspaceMembership?.definitionOf?.[workspace] ?? workspace;
+        const isSos = model.workspaceMembership?.workspaces.find(w => w.root === workspace)?.scope === 'sos';
+        return allDocuments.filter(doc =>
+            doc.systemId === workspace || doc.systemId === definition || (isSos && !doc.systemId),
+        );
+    }, [allDocuments, model, workspace]);
 
     const byTemplate = useMemo(() => {
         const found = new Map<string, string[]>();
@@ -27,7 +38,7 @@ export function DhfStart({ onSettings }: { onSettings: () => void }) {
     const written = DHF_GROUPS.flatMap(group => group.templates).filter(template => byTemplate.has(template.id)).length;
 
     const create = (specs: NewDocSpec[]) => {
-        const created = createWorkbenchDocuments(documents, settings.documentNumberingPrefix || 'DOC', specs);
+        const created = createWorkbenchDocuments(allDocuments, settings.documentNumberingPrefix || 'DOC', specs);
         created.forEach(addDhfDocument);
         if (created.length) setActiveView({ type: 'dhf-document', docId: created[0].id });
         setWizard(null);
@@ -36,10 +47,11 @@ export function DhfStart({ onSettings }: { onSettings: () => void }) {
         const ids = byTemplate.get(template.id);
         return [ids ? `Written: ${ids.join(', ')}` : 'Not started', template.standard].filter(Boolean).join(' · ');
     };
+    const workspaceName = workspace && model ? (model.elements[workspace]?.name ?? workspace) : undefined;
 
     return (
         <PageFrame title="Documents" tone={1}
-            about={`The documents a design history file is expected to hold, and where each stands: ${written} of ${expected} written. A document is written from its template and fills its tables from the model.`}
+            about={`${workspaceName ? `${workspaceName}: ` : ''}The documents a design history file is expected to hold, and where each stands: ${written} of ${expected} written. A document is written from its template and fills its tables from the model.`}
             tools={<>
                 <button type="button" className="ui-pill" disabled={!connected} onClick={() => setWizard({})}>New document</button>
                 <button type="button" className="ui-pill" onClick={onSettings}>Document settings</button>
@@ -54,7 +66,7 @@ export function DhfStart({ onSettings }: { onSettings: () => void }) {
                 </PageSection>
             ))}
             {wizard && (
-                <NewDocumentWizard initialGroupId={wizard.groupId} existingDocs={documents}
+                <NewDocumentWizard initialGroupId={wizard.groupId} initialSystemId={workspace ?? undefined} existingDocs={allDocuments}
                     numberingPrefix={settings.documentNumberingPrefix || 'DOC'} onCreate={create} onClose={() => setWizard(null)} />
             )}
         </PageFrame>

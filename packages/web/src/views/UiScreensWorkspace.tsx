@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { alertDialog, askConfirm, askText } from '../components/AppDialogs';
 import type { MemoElement } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
+import { useWorkspaceModel } from '../store/scoped-model';
 import { requestScreenCaptureUpload } from '../store/ws-client';
 import { ScreenLayoutView } from './ScreenLayoutView';
 import { captureForScreen, captureForSelectionContext, computeScreenLayout, listCaptures, type Rect } from './templates/geometry-view';
@@ -195,7 +196,7 @@ const hasRelationship = (type: string, sourceId: string, targetId: string) =>
 /** Dedicated screen-layout authoring and traceability surface. */
 export function UiScreensWorkspace() {
     const place = usePlaceName('UI Screens');
-    const model = useModelStore(s => s.model);
+    const model = useWorkspaceModel();
     const createModelElement = useModelStore(s => s.createModelElement);
     const persistElementAttributes = useModelStore(s => s.persistElementAttributes);
     const createRelationship = useModelStore(s => s.createRelationship);
