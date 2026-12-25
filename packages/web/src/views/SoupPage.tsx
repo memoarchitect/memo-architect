@@ -104,7 +104,7 @@ export function SoupPage({
     const [addingVersion, setAddingVersion] = useState(false);
 
     const systemScope = useSystemScopedElements({
-        scope: 'concrete-system',
+        scope: 'sos-and-system',
         systemId: systemId ?? undefined,
         onSystem: id => { setSystemId(id); setReleaseId(null); setFocusedSoupId(null); },
     });
@@ -136,7 +136,9 @@ export function SoupPage({
 
     const activeSystemId =
         effectiveSystems.find(s => s.id === systemId)?.id
-        ?? effectiveSystems.find(s => s.id === systemScope.systemId)?.id
+        ?? effectiveSystems.find(s => s.id === systemScope.systemId && (s.soupCount > 0 || s.releases.length > 0))?.id
+        ?? effectiveSystems.find(s => s.soupCount > 0 && s.releases.length > 0)?.id
+        ?? effectiveSystems.find(s => s.soupCount > 0)?.id
         ?? effectiveSystems.find(s => s.releases.length > 0)?.id
         ?? effectiveSystems[0]?.id
         ?? null;
@@ -637,15 +639,23 @@ function SoupSystemPane({
                     <label>
                         <span>System</span>
                         <SystemSelect
+                            tree
                             label="System"
                             searchable
-                            choices={data.systems.map(sys => ({
-                                key: sys.id,
-                                value: sys.id,
-                                label: sys.name,
-                                depth: 0,
-                                tag: sys.releases.length === 0 ? 'no release' : undefined,
-                            }))}
+                            choices={data.systems.map(sys => {
+                                const hasSos = data.systems.some(s => s.scope === 'sos');
+                                const tags = [
+                                    sys.soupCount === 0 ? '0 SOUP' : `${sys.soupCount} SOUP`,
+                                    ...(sys.releases.length === 0 ? ['no release'] : []),
+                                ];
+                                return {
+                                    key: sys.id,
+                                    value: sys.id,
+                                    label: sys.name,
+                                    depth: hasSos && sys.scope !== 'sos' ? 1 : 0,
+                                    tag: tags.join(' · '),
+                                };
+                            })}
                             value={view.system.id}
                             onChange={onSystemChange}
                         />

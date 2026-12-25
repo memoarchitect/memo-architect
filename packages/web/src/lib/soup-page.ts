@@ -125,6 +125,7 @@ export interface SoupSystemSummary {
 export interface SoupSystemChoice {
     id: string;
     name: string;
+    scope?: 'sos' | 'system';
     releases: ReleaseRecordRow[];
     soupCount: number;
 }
@@ -233,11 +234,18 @@ export function soupLibrary(model: MemoModelDTO): SoupPageData {
     const sysReleasesById = new Map(sysReleases.map(s => [s.systemId, s]));
 
     const systemNames = new Map<string, string>();
+    const systemScopes = new Map<string, 'sos' | 'system'>();
     for (const w of model.workspaceMembership?.workspaces ?? []) {
-        if (w.scope === 'system') systemNames.set(w.root, w.name);
+        if (w.scope === 'sos' || w.scope === 'system') {
+            systemNames.set(w.root, w.name);
+            systemScopes.set(w.root, w.scope);
+        }
     }
     for (const s of sysReleases) {
-        if (s.systemId && !systemNames.has(s.systemId)) systemNames.set(s.systemId, s.systemName);
+        if (s.systemId && !systemNames.has(s.systemId)) {
+            systemNames.set(s.systemId, s.systemName);
+            systemScopes.set(s.systemId, 'system');
+        }
     }
 
     const requirementCache = new Map<string, SoupRequirement>();
@@ -370,6 +378,7 @@ export function soupLibrary(model: MemoModelDTO): SoupPageData {
     }
 
     const choiceIds = new Set<string>([
+        ...systemNames.keys(),
         ...soupCountBySystem.keys(),
         ...sysReleases.map(s => s.systemId).filter(Boolean),
     ]);
@@ -381,11 +390,12 @@ export function soupLibrary(model: MemoModelDTO): SoupPageData {
             return {
                 id,
                 name: systemNames.get(id)!,
+                scope: systemScopes.get(id) ?? 'system',
                 releases,
                 soupCount: soupCountBySystem.get(id) ?? 0,
             };
         })
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .sort((a, b) => Number(b.scope === 'sos') - Number(a.scope === 'sos') || a.name.localeCompare(b.name, undefined, { numeric: true }));
 
     return { entries, systems };
 }
