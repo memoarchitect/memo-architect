@@ -257,11 +257,11 @@ describe('making a connection precise', () => {
         expect(roughConnections(source, tree(source))).toEqual([]);
     });
 
-    it('offers the interfaces the ontology allows between a new port on each part, most specific first, the conjugated end conjugated', () => {
+    it('offers the interfaces the ontology allows between a new port on each part, most specific first, with the target end conjugated uniformly', () => {
         const source = connected();
         const options = interfaceOptions(source, 'p::PumpSystem::safety', 'p::PumpSystem::delivery');
         expect(options.map(o => [o.definition.name, o.sourcePort.kind.name, o.sourcePort.conjugated, o.targetPort.kind.name, o.targetPort.conjugated]))
-            .toEqual([['logicalInterface', 'LogicalPort', false, 'LogicalPort', true], ['componentExchange', 'LogicalPort', false, 'LogicalPort', false]]);
+            .toEqual([['logicalInterface', 'LogicalPort', false, 'LogicalPort', true], ['componentExchange', 'LogicalPort', false, 'LogicalPort', true]]);
     });
 
     it('reaches inside a part only to a part it declares itself', () => {

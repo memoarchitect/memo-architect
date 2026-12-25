@@ -427,7 +427,18 @@ export function connectionsAcrossLevels(model: MemoModelDTO, tree: LayerTree, pa
 /** The kinds a box of a read view can be given a part of: what the ontology lets it hold, within the layer's kinds. */
 export function addableKinds(model: MemoModelDTO, parent: MemoElement, kinds: readonly string[]): KindDefinitionDTO[] {
     const registry = indexKinds(model.registries?.kinds ?? []);
-    return childKinds(model, parent, 'part', kind => kinds.some(layerKind => kindConformsTo(kind.name, layerKind, registry)));
+    const parentIsSoftware = kindConformsTo(parent.kind, 'SoftwareElement', registry);
+    const parentIsLogical = kindConformsTo(parent.kind, 'LogicalComponent', registry)
+        && !kindConformsTo(parent.kind, 'System', registry)
+        && !kindConformsTo(parent.kind, 'SystemOfSystems', registry);
+    return childKinds(model, parent, 'part', kind => {
+        if (!kinds.some(layerKind => kindConformsTo(kind.name, layerKind, registry))) return false;
+        // CR-ONT-121: a System or SystemOfSystems is never held by a LogicalComponent.
+        if (parentIsLogical && (kindConformsTo(kind.name, 'System', registry) || kindConformsTo(kind.name, 'SystemOfSystems', registry))) return false;
+        // CR-ONT-122: a UIElement is never held by a SoftwareElement tree.
+        if (parentIsSoftware && kindConformsTo(kind.name, 'UIElement', registry)) return false;
+        return true;
+    });
 }
 
 /** The relationship types that allocate, from the registry: written `allocate`, or declared an `allocation def`. */
@@ -613,10 +624,15 @@ export function interfaceOptions(model: MemoModelDTO, sourceId: string, targetId
         ).some(option => option.direction === 'outgoing' && option.definition.name === definition.name);
         if (!legal) continue;
         preferredSource ??= sourceKind; preferredTarget ??= targetKind;
+        // Unify physical and logical Make precise: when both ends use the same port kind and neither
+        // explicitly sets conjugation on the interface definition, conjugate the target end (`~`).
+        const unifyConjugation = sourceKind.name === targetKind.name
+            && definition.sourceEnd.conjugated !== true
+            && definition.targetEnd.conjugated !== true;
         options.push({
             definition,
             sourcePort: { kind: sourceKind, conjugated: definition.sourceEnd.conjugated === true },
-            targetPort: { kind: targetKind, conjugated: definition.targetEnd.conjugated === true },
+            targetPort: { kind: targetKind, conjugated: definition.targetEnd.conjugated === true || unifyConjugation },
         });
     }
     return options;

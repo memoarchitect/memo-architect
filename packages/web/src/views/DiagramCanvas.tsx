@@ -35,7 +35,7 @@ import { ConnectPortsDialog, type ConnectPortsRequest, type PortChoice } from '.
 import { connectorEnds } from '../diagram/connector-ends';
 import { declareInPart as declareMember } from './templates/declare-in-part';
 import { childKinds } from './templates/table-authoring';
-import { actionDrillSource, childrenOf, definitionSubtree, drillPath, drillTarget, enterLevel } from '../lib/system-navigator';
+import { actionDrillSource, childrenOf, definitionSubtree, drillPath, drillTarget, enterLevel, stateDrillSource } from '../lib/system-navigator';
 import {
     useEffect, useMemo, useState, useCallback, useRef, useContext,
 } from 'react';
@@ -197,7 +197,7 @@ const MINIMAP_STYLE = { background: '#FFFFFF' } as const;
 const RF_PRO_OPTIONS = { hideAttribution: true } as const;
 const SNAP_GRID: [number, number] = [20, 20];
 const UNDO_STACK_DEPTH = 50;
-const LAYOUT_TIMEOUT_MS = 8_000;
+const LAYOUT_TIMEOUT_MS = 20_000;
 // Coalesce rapid diagram switches: only the diagram you land on lays out,
 // instead of queuing an ELK job for every one you skimmed past.
 const LAYOUT_SWITCH_DEBOUNCE_MS = 90;
@@ -2421,10 +2421,12 @@ function DiagramCanvasInner() {
     // Drill-down entry points shared by the node buttons and double-click, so
     // both gestures land in exactly the same state.
     const drillIntoState = useCallback((nodeId: string) => {
-        setFocusedStateId(nodeId);
+        // A state usage typed by a state definition opens that definition's nested states.
+        const target = (model && stateDrillSource(model, nodeId)) ?? nodeId;
+        setFocusedStateId(target);
         setCollapsedStateNodes(new Set());
         inspectElement(null);
-    }, [inspectElement]);
+    }, [inspectElement, model]);
 
     const drillIntoAction = useCallback((nodeId: string) => {
         // An action is made of the steps it owns, else of its definition's: the part rule, for actions.

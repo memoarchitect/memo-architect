@@ -351,7 +351,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     /** The newest layout message seen for each diagram. */
     const latestLayoutMessage = new Map<string, number>();
     const writeTransactions = new Map<string, {
-        id: string; hash: string; createdAt: number; unmatchedWrites: number;
+        id: string; hash: string; priorHashes: Set<string>; createdAt: number; unmatchedWrites: number;
     }>();
     let workspaceRevision = 1;
     let mutationLockout: RestartRequiredMessage | undefined;
@@ -398,9 +398,15 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     function recordWriteTransaction(sourceFile: string, text: string): string {
         const id = randomUUID();
         if (isPreviewing()) return id;
-        writeTransactions.set(sourceFile.replaceAll('\\', '/'), {
+        const key = sourceFile.replaceAll('\\', '/');
+        const existing = writeTransactions.get(key);
+        const priorHashes = new Set<string>(existing?.priorHashes ?? []);
+        if (existing?.hash) priorHashes.add(existing.hash);
+        const compiledHash = currentModel()?.sourceHashes?.[key];
+        if (compiledHash) priorHashes.add(compiledHash);
+        writeTransactions.set(key, {
             // The same revision the watcher's match is made with, which ignores layout.
-            id, hash: fileRevision(text),
+            id, hash: fileRevision(text), priorHashes,
             createdAt: Date.now(), unmatchedWrites: 0,
         });
         return id;
@@ -744,13 +750,26 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const sourcePath = resolve(projectPath, precondition.sourceFile);
         if (!sourcePath.startsWith(`${projectPath}/`)) return 'Mutation source is outside the project.';
         const currentHash = existsSync(sourcePath) ? fileRevision(readFileSync(sourcePath, 'utf8')) : '';
+        // If this session's own pending write produced the current file on disk and
+        // the client's precondition quotes a pre-write hash from before that write's
+        // rebuild landed, accept the follow-up write instead of misclassifying it as
+        // an external edit. Any real external edit changes `currentHash !== pendingTx.hash`.
+        const normalizedFile = precondition.sourceFile.replaceAll('\\', '/');
+        const pendingTx = writeTransactions.get(normalizedFile);
+        const effectiveExpectedHash = (
+            pendingTx
+            && currentHash === pendingTx.hash
+            && pendingTx.priorHashes.has(precondition.expectedSourceHash)
+        )
+            ? currentHash
+            : precondition.expectedSourceHash;
 
         // Section 13.5's two routes. The decision is in `conflict-policy.ts`
         // so it can be tested without driving a live server; this applies it.
         const decision = classifyConflict({
             commandSessionId: precondition.workspaceSessionId,
             currentSessionId: workspaceSessionId,
-            expectedSourceHash: precondition.expectedSourceHash,
+            expectedSourceHash: effectiveExpectedHash,
             currentSourceHash: currentHash,
             origin: originOf(sourcePath),
             // Source incoherence is deliberately NOT folded in here. It is held

@@ -74,6 +74,16 @@ export function actionDrillSource(model: MemoModelDTO, id: string): string | und
     return definition && owns(definition) ? definition : undefined;
 }
 
+/** A state is made of the states it owns, else of its state definition's (the typed-by rule). */
+export function stateDrillSource(model: MemoModelDTO, id: string): string | undefined {
+    const owns = (owner: string) => Object.values(model.elements).some(
+        element => element.owner === owner && (element.kind.endsWith('State') || element.kind.endsWith('Mode') || element.kind.endsWith('Machine')),
+    );
+    if (owns(id)) return id;
+    const definition = model.workspaceMembership?.definitionOf?.[id];
+    return definition && owns(definition) ? definition : undefined;
+}
+
 /**
  * A definition and everything it owns, at any depth: what drilling into a usage typed by it has to be able to
  * draw. A view exposes the elements somebody put in it, and the parts of a definition a usage is typed by are

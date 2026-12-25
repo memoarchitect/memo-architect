@@ -280,8 +280,9 @@ function ElementProperties() {
     const deleteModelElement = useModelStore(s => s.deleteModelElement);
 
     const [attrEditMode, setAttrEditMode] = useState(false);
+    const [pendingAttrKey, setPendingAttrKey] = useState<string>('');
 
-    useEffect(() => { setAttrEditMode(false); }, [selectedElementId]);
+    useEffect(() => { setAttrEditMode(false); setPendingAttrKey(''); }, [selectedElementId]);
 
     useEffect(() => {
         if (!selectedElementId) return;
@@ -334,6 +335,24 @@ function ElementProperties() {
         ...shownAttributes(element).filter(([k]) => k !== 'name' && k !== 'id' && !appearanceKeys.has(k) && k !== 'description' && k !== 'shortDescription' && !(showLifecycleStatus && k === 'status'))
     ];
     const appearanceAttrs = Object.entries(element.attributes).filter(([k]) => appearanceKeys.has(k));
+    const shownKeys = new Set(attrs.map(([k]) => k));
+    const unsetKindAttrs = [...kindSchema.values()]
+        .filter(attr =>
+            !shownKeys.has(attr.name)
+            && !appearanceKeys.has(attr.name)
+            && attr.name !== 'status'
+            && attr.name !== 'name'
+            && attr.name !== 'id'
+            && attr.name !== 'description'
+            && attr.name !== 'shortDescription'
+            && isEditable(attributeEditability(attr.name)),
+        )
+        .sort((a, b) => {
+            const aViolated = violations.some(v => v.description.includes(a.name)) ? 0 : 1;
+            const bViolated = violations.some(v => v.description.includes(b.name)) ? 0 : 1;
+            return aViolated - bViolated || a.name.localeCompare(b.name);
+        });
+    const activePendingAttr = unsetKindAttrs.find(a => a.name === pendingAttrKey);
 
     const handleStatusChange = (nextLiteral: string) => {
         const prefix = rawStatus && rawStatus.includes('::')
@@ -592,6 +611,47 @@ function ElementProperties() {
                                     </div>
                                 );
                             })}
+                            {unsetKindAttrs.length > 0 && (
+                                <div className="pt-1.5 mt-1.5 border-t border-gray-100 space-y-1.5">
+                                    <select
+                                        aria-label="Add kind attribute"
+                                        value={pendingAttrKey}
+                                        onChange={e => setPendingAttrKey(e.target.value)}
+                                        className="w-full text-xs px-1.5 py-1 rounded border border-gray-200 bg-gray-50 text-gray-600"
+                                    >
+                                        <option value="">+ Set kind attribute…</option>
+                                        {unsetKindAttrs.map(attr => (
+                                            <option key={attr.name} value={attr.name}>
+                                                {attr.name}{violations.some(v => v.description.includes(attr.name)) ? ' (needed by rule)' : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {activePendingAttr && (
+                                        <div className="flex text-xs items-start gap-1.5">
+                                            <span className="min-w-[100px] pt-0.5 font-medium" style={{ color: '#374151' }}>{activePendingAttr.name}</span>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                {activePendingAttr.valueKind === 'enum' || activePendingAttr.valueKind === 'boolean' ? (
+                                                    <AttributeField
+                                                        name={activePendingAttr.name}
+                                                        attribute={activePendingAttr}
+                                                        value=""
+                                                        enumerations={model.enumerations}
+                                                        unitTable={model.registries?.unitTable}
+                                                        onChange={next => { void handleAttrSave(activePendingAttr.name, next); setPendingAttrKey(''); }}
+                                                    />
+                                                ) : (
+                                                    <EditableValue
+                                                        value=""
+                                                        onSave={next => { if (next.trim()) { void handleAttrSave(activePendingAttr.name, next); setPendingAttrKey(''); } }}
+                                                        density={PANEL_DENSITY}
+                                                        placeholder={`Set ${activePendingAttr.name}…`}
+                                                    />
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     </Section>
                 )}
