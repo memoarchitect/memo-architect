@@ -23,6 +23,8 @@ Yet most organizations still manage compliance across disconnected Word docs, Vi
 
 **Review in the browser & export DHF in one click.** Leadership, clinical, quality, and regulatory teams explore interactive diagrams, ISO 42010 books, and matrices in a browser — and export ISO 13485 / ISO 14971 Word (`.docx`) and PDF DHF documents directly from the live model.
 
+![Architecture-centric medical device development V-model](images/architecture-centric-development.svg)
+
 ---
 
 ## Why Teams Choose MEMO Architect
