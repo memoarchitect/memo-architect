@@ -668,9 +668,9 @@ function ElementPermalinkRoute() {
 
     useEffect(() => {
         if (!model) return;
-        const element = Object.values(model.elements).find(
-            el => (el.shortId ?? el.id) === shortId
-        );
+        const decoded = decodeURIComponent(shortId);
+        const element = Object.values(model.elements).find(el => el.attributes?.providedId?.trim() === decoded)
+            ?? Object.values(model.elements).find(el => (el.shortId ?? el.id) === decoded);
         if (element) {
             const store = useModelStore.getState();
             store.setActiveMode('catalog');

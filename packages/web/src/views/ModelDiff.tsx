@@ -1,5 +1,7 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useModelStore } from '../store/model-store';
+import { requestImpact } from '../store/ws-client';
+type HeadImpactReport = NonNullable<Awaited<ReturnType<typeof requestImpact>>['report']>;
 
 import { CONTRACT_LIMITS, computeModelDiff, contractChanges, type ModelDiff, type MemoModelDTO, type MemoElement, type MemoRelationship } from '@engine/browser';
 
@@ -23,6 +25,31 @@ export function ModelDiff() {
     const [snapshots, setSnapshots] = useState<{ name: string; model: MemoModelDTO; timestamp: number }[]>([]);
     const [selectedSnapshot, setSelectedSnapshot] = useState<number | null>(null);
     const [diffFilter, setDiffFilter] = useState<'all' | 'added' | 'removed' | 'changed'>('all');
+    const [headImpact, setHeadImpact] = useState<{ report?: HeadImpactReport; error?: string; loading: boolean }>({ loading: false });
+    const connected = useModelStore(s => s.connected);
+
+    // Compare against the last commit (`HEAD`) automatically on open so Model Diff never opens on nothing.
+    useEffect(() => {
+        if (!connected || !model) return;
+        let cancelled = false;
+        setHeadImpact({ loading: true });
+        void requestImpact('HEAD')
+            .then(result => {
+                if (cancelled) return;
+                setHeadImpact({ report: result.report, error: result.error, loading: false });
+            })
+            .catch(err => {
+                if (cancelled) return;
+                setHeadImpact({ error: err instanceof Error ? err.message : String(err), loading: false });
+            });
+        return () => { cancelled = true; };
+    }, [connected, model?.revision]);
+
+    // Auto-capture a session-start baseline snapshot once the model loads.
+    useEffect(() => {
+        if (!model || snapshots.length > 0) return;
+        setSnapshots([{ name: 'Session start', model: JSON.parse(JSON.stringify(model)), timestamp: Date.now() }]);
+    }, [model, snapshots.length]);
 
     // Take snapshot of current model
     const takeSnapshot = useCallback(() => {
@@ -113,14 +140,53 @@ export function ModelDiff() {
             {/* Center: Diff results */}
             <div className="flex-1 overflow-y-auto p-6" style={{ background: '#F7F7F5' }}>
                 {!diff && (
-                    <div className="flex items-center justify-center h-full" style={{ color: '#9CA3AF' }}>
-                        <div className="text-center">
-                            <div style={{ fontSize: '32px', marginBottom: '8px', opacity: 0.5 }}>{'\u2194'}</div>
-                            <div className="text-sm">Take a snapshot, then make changes to see the diff</div>
-                            <div className="text-xs mt-2" style={{ color: '#D1D5DB' }}>
-                                Snapshots capture the current model state for comparison
-                            </div>
+                    <div className="max-w-3xl space-y-4">
+                        <div className="flex items-center justify-between">
+                            <h2 className="text-sm font-semibold" style={{ color: '#374151' }}>
+                                Changes since last commit (HEAD)
+                            </h2>
+                            {headImpact.report?.base?.commit && (
+                                <span className="text-xs font-mono" style={{ color: '#6B7280' }}>
+                                    base {headImpact.report.base.commit.slice(0, 7)}
+                                </span>
+                            )}
                         </div>
+                        {headImpact.loading && (
+                            <div className="text-xs" style={{ color: '#6B7280' }}>Comparing working model against HEAD…</div>
+                        )}
+                        {!headImpact.loading && headImpact.error && (
+                            <div className="text-xs p-3 rounded-lg bg-white border border-gray-200" style={{ color: '#6B7280' }}>
+                                Could not compare with HEAD ({headImpact.error}). Select a snapshot on the left to compare manually.
+                            </div>
+                        )}
+                        {!headImpact.loading && headImpact.report && (
+                            <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 text-xs">
+                                {headImpact.report.changed.elements.length === 0 ? (
+                                    <div style={{ color: '#6B7280' }}>No uncommitted element changes since HEAD.</div>
+                                ) : (
+                                    <>
+                                        <div className="font-medium" style={{ color: '#111827' }}>
+                                            {headImpact.report.changed.elements.length} changed element(s) since HEAD
+                                            {' '}({headImpact.report.changed.added} added, {headImpact.report.changed.changed} modified, {headImpact.report.changed.removed} removed)
+                                        </div>
+                                        <ul className="divide-y divide-gray-100">
+                                            {headImpact.report.changed.elements.map(item => (
+                                                <li key={item.id} className="py-1.5 flex items-center justify-between gap-2">
+                                                    <button
+                                                        type="button"
+                                                        className="text-left text-blue-700 hover:underline font-medium"
+                                                        onClick={() => selectElement(item.id)}
+                                                    >
+                                                        {item.name}
+                                                    </button>
+                                                    <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">{item.kind}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </>
+                                )}
+                            </div>
+                        )}
                     </div>
                 )}
                 {diff && (

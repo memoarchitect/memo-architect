@@ -90,6 +90,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const rules = useMemo(() => layerOpenItems(model, validation, workspace, itemKinds, rulePlacement), [model, validation, workspace, itemKinds, rulePlacement]);
     const family = tab.kind ? tab.label.toLowerCase() : undefined;
     const viewId = `layer-read:${layer.name}:${tab.kind ?? ''}:${workspace}`;
+    const sourceCoherence = useModelStore(s => s.sourceCoherence);
     const [message, setMessage] = useState<{ text: string; error?: boolean }>();
     const [placing, setPlacing] = useState<string>();
     const open = rules.reduce((sum, rule) => sum + rule.items.length, 0);
@@ -487,6 +488,20 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                 </select>
             </label>}
         </div>
+        {sourceCoherence && (
+            <div
+                role="alert"
+                className="layer-read-error"
+                style={{
+                    margin: '0 0 10px', padding: '10px 14px', borderRadius: 8,
+                    background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: 12,
+                }}
+            >
+                <strong>Compile error — showing the last valid model.</strong>{' '}
+                Edits are held until the source compiles cleanly
+                {sourceCoherence.diagnostics[0]?.message ? `: ${sourceCoherence.diagnostics[0].message}` : '.'}
+            </div>
+        )}
         {marked && <p role="status" className="layer-read-notice layer-read-marks">Marked since {since}:{' '}
             {marked.marks.badges.size === 0 && marked.marks.links.size === 0 ? 'nothing drawn here changed or is affected.'
                 : `${marked.marks.badges.size} ${marked.marks.badges.size === 1 ? 'box' : 'boxes'}, ${marked.marks.links.size} ${marked.marks.links.size === 1 ? 'connector' : 'connectors'}.`}

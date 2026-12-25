@@ -14,8 +14,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Build the URL for an element detail page, from the family and id the compiled model carries. */
-export function elementUrl(element: { id: string; shortId?: string; idFamily?: string }): string {
-    return `/catalog/${element.idFamily ?? '_'}/${element.shortId ?? element.id}`;
+export function elementUrl(element: { id: string; shortId?: string; idFamily?: string; attributes?: Record<string, string> }): string {
+    const slug = element.attributes?.providedId?.trim() || element.shortId || element.id;
+    return `/catalog/${element.idFamily ?? '_'}/${encodeURIComponent(slug)}`;
 }
 
 /** Build the URL for a kind-family collection page. */
