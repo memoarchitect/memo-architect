@@ -31,9 +31,11 @@ no new metaclass and no parallel relationship set:
 
 | Extension | Adds | Builds on | Page |
 |---|---|---|---|
-| `clinical` | Clinical procedure workflows with procedure codes and objectives | anatomy | [Clinical and anatomy](clinical-anatomy.md) |
-| `anatomy` | Human anatomy from the Foundational Model of Anatomy, generated into your project | — | [Clinical and anatomy](clinical-anatomy.md) |
-| `template` | The skeleton to copy when writing your own | — | [Write your own](authoring.md) |
+| `clinical` | Clinical procedure workflows, instruments, indications, and endpoints | `anatomy` | [Clinical](clinical.md) |
+| `anatomy` | Human anatomy generated from the Foundational Model of Anatomy (FMA) | — | [Anatomy](anatomy.md) |
+| `messaging` | Publish/subscribe topics, brokers, and message contracts | — | [Messaging](../middleware/messaging.md) |
+| `ros` | ROS 2 nodes, topics, services, actions, and IDL/msg generation | `messaging` | [ROS 2](../middleware/ros.md) |
+| `template` | The skeleton to copy when writing your own extension | — | [Write your own](authoring.md) |
 
 ## Use an extension in a project
 

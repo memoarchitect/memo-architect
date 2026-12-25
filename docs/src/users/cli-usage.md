@@ -218,7 +218,7 @@ See [Import Existing Data](importing-data.md) and [DHF Workbench](dhf-workbench.
 | `memo-architect status get \| set` | Inspect or update element lifecycle status (`proposed`, `inReview`, `reviewed`, `released`). |
 | `memo-architect element identities \| write` | Inspect stable element identities or write element updates programmatically. |
 | `memo-architect interfaces <a> <b>` | List every interface between two elements, of any kind or layer. |
-| `memo-architect anatomy generate` | Generate the anatomy package the project's selectors ask for (see [Clinical and anatomy](../modeling/extensions/clinical-anatomy.md)). |
+| `memo-architect anatomy generate` | Generate the anatomy package the project's selectors ask for (see [Anatomy extension](../modeling/extensions/anatomy.md)). |
 | `memo-architect install [source]` | Install locked MEMO content, or add a package from git, npm or a path. |
 | `memo-architect lock` / `upgrade [version]` | Re-lock the ontology, or move to one release of Architect, Tools and Ontology. |
 | `memo-architect convert` | Convert or migrate project files to the current MEMO layout. |

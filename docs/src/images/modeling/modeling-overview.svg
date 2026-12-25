@@ -10,7 +10,7 @@
 
   <rect x="0.5" y="0.5" width="1009" height="559" rx="14" fill="#ffffff" stroke="#d9e2ec"/>
   <text x="24" y="30" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#0B1E2D">One model, many layers, many views</text>
-  <text x="24" y="50" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12" fill="#52606d">Any view projects any slice of the model; all assurance disciplines cross-cut every layer; extensions specialize base kinds</text>
+  <text x="24" y="50" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" fill="#52606d">Any view projects any slice of the model; all assurance disciplines cross-cut every layer; extensions specialize base kinds</text>
 
   <!-- Group boundaries -->
   <rect x="28" y="92" width="180" height="394" rx="12" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="5 4"/>
@@ -23,57 +23,57 @@
   <line x1="664" y1="281" x2="688" y2="281" stroke="#64748B" stroke-width="1.6" stroke-dasharray="4 3" marker-start="url(#m-open-64748b)" marker-end="url(#m-open-64748b)"/>
 
   <!-- Column headers -->
-  <text x="118" y="78" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#52606d" text-anchor="middle">VIEWS</text>
-  <text x="453" y="78" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#52606d" text-anchor="middle">ARCHITECTURE LAYERS</text>
-  <text x="773" y="78" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#52606d" text-anchor="middle">ASSURANCE (CROSS-CUTTING)</text>
-  <text x="932" y="78" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="700" fill="#52606d" text-anchor="middle">EXTENSIONS</text>
+  <text x="118" y="78" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#52606d" text-anchor="middle">VIEWS</text>
+  <text x="453" y="78" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#52606d" text-anchor="middle">ARCHITECTURE LAYERS</text>
+  <text x="773" y="78" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#52606d" text-anchor="middle">ASSURANCE (CROSS-CUTTING)</text>
+  <text x="932" y="78" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#52606d" text-anchor="middle">EXTENSIONS</text>
 
   <!-- Views -->
   <rect x="42" y="106" width="152" height="36" rx="18" fill="#ffffff" stroke="#0B1E2D" stroke-width="1.3"/>
-  <text x="118" y="128" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">General</text>
+  <text x="118" y="128" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">General</text>
   <rect x="42" y="154" width="152" height="36" rx="18" fill="#ffffff" stroke="#0B1E2D" stroke-width="1.3"/>
-  <text x="118" y="176" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">Interconnection</text>
+  <text x="118" y="176" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">Interconnection</text>
   <rect x="42" y="202" width="152" height="36" rx="18" fill="#ffffff" stroke="#0B1E2D" stroke-width="1.3"/>
-  <text x="118" y="224" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">Action flow</text>
+  <text x="118" y="224" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">Action flow</text>
   <rect x="42" y="250" width="152" height="36" rx="18" fill="#ffffff" stroke="#0B1E2D" stroke-width="1.3"/>
-  <text x="118" y="272" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">State transition</text>
+  <text x="118" y="272" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">State transition</text>
   <rect x="42" y="298" width="152" height="36" rx="18" fill="#ffffff" stroke="#0B1E2D" stroke-width="1.3"/>
-  <text x="118" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">Sequence</text>
+  <text x="118" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">Sequence</text>
   <rect x="42" y="346" width="152" height="36" rx="18" fill="#ffffff" stroke="#0B1E2D" stroke-width="1.3"/>
-  <text x="118" y="368" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">Grid</text>
+  <text x="118" y="368" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">Grid</text>
   <rect x="42" y="394" width="152" height="36" rx="18" fill="#ffffff" stroke="#0B1E2D" stroke-width="1.3"/>
-  <text x="118" y="416" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">Browser</text>
-  <text x="118" y="454" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle" font-style="italic">any view selects</text>
-  <text x="118" y="468" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle" font-style="italic">any slice of the model</text>
+  <text x="118" y="416" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0B1E2D" text-anchor="middle">Browser</text>
+  <text x="118" y="454" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#52606d" text-anchor="middle" font-style="italic">any view selects</text>
+  <text x="118" y="468" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#52606d" text-anchor="middle" font-style="italic">any slice of the model</text>
 
   <!-- Architecture Layers -->
   <rect x="256" y="104" width="394" height="50" rx="8" fill="#cffafe" stroke="#0e7490" stroke-width="1.4"/>
   <text x="453" y="124" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">Context and operational</text>
-  <text x="453" y="142" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#52606d" text-anchor="middle">who, where, what for</text>
+  <text x="453" y="142" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" fill="#52606d" text-anchor="middle">who, where, what for</text>
 
   <rect x="256" y="164" width="394" height="50" rx="8" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.4"/>
   <text x="453" y="184" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">Requirements</text>
-  <text x="453" y="202" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#52606d" text-anchor="middle">needs and shall-statements</text>
+  <text x="453" y="202" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" fill="#52606d" text-anchor="middle">needs and shall-statements</text>
 
   <rect x="256" y="224" width="394" height="50" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.4"/>
   <text x="453" y="244" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">Functional</text>
-  <text x="453" y="262" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#52606d" text-anchor="middle">what the system does</text>
+  <text x="453" y="262" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" fill="#52606d" text-anchor="middle">what the system does</text>
 
   <rect x="256" y="284" width="394" height="50" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
   <text x="453" y="304" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">Logical</text>
-  <text x="453" y="322" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#52606d" text-anchor="middle">implementation-neutral structure</text>
+  <text x="453" y="322" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" fill="#52606d" text-anchor="middle">implementation-neutral structure</text>
 
   <rect x="256" y="344" width="192" height="50" rx="8" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.4"/>
   <text x="352" y="364" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">Software</text>
-  <text x="352" y="382" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#52606d" text-anchor="middle">modules, SOUP, runtime</text>
+  <text x="352" y="382" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" fill="#52606d" text-anchor="middle">modules, SOUP, runtime</text>
 
   <rect x="458" y="344" width="192" height="50" rx="8" fill="#e2e8f0" stroke="#475569" stroke-width="1.4"/>
   <text x="554" y="364" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">Hardware and physical</text>
-  <text x="554" y="382" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#52606d" text-anchor="middle">assemblies, nodes, ports</text>
+  <text x="554" y="382" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" fill="#52606d" text-anchor="middle">assemblies, nodes, ports</text>
 
   <rect x="256" y="404" width="394" height="50" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.4"/>
   <text x="453" y="424" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="700" fill="#1f2933" text-anchor="middle">Deployment and realization</text>
-  <text x="453" y="442" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#52606d" text-anchor="middle">what runs where</text>
+  <text x="453" y="442" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" fill="#52606d" text-anchor="middle">what runs where</text>
 
   <!-- Assurance -->
   <rect x="702" y="104" width="142" height="80" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.4"/>
@@ -91,23 +91,23 @@
 
   <!-- Variability bar spanning layers + assurance -->
   <rect x="246" y="482" width="608" height="36" rx="8" fill="#fae8ff" stroke="#a21caf" stroke-width="1.4"/>
-  <text x="550" y="504" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#1f2933" text-anchor="middle">Variability — features, variation points and variants span every layer</text>
+  <text x="550" y="504" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">Variability — features, variation points and variants span every layer</text>
 
   <!-- Extensions -->
   <rect x="880" y="106" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="128" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0d9488" text-anchor="middle">clinical</text>
+  <text x="932" y="128" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">clinical</text>
   <rect x="880" y="154" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="176" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0d9488" text-anchor="middle">anatomy</text>
+  <text x="932" y="176" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">anatomy</text>
   <rect x="880" y="202" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="224" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0d9488" text-anchor="middle">aadl</text>
+  <text x="932" y="224" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">aadl</text>
   <rect x="880" y="250" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="272" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0d9488" text-anchor="middle">cloud</text>
+  <text x="932" y="272" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">cloud</text>
   <rect x="880" y="298" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0d9488" text-anchor="middle">container</text>
+  <text x="932" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">container</text>
   <rect x="880" y="346" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="368" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0d9488" text-anchor="middle">messaging</text>
+  <text x="932" y="368" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">messaging</text>
   <rect x="880" y="394" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="416" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#0d9488" text-anchor="middle">ros</text>
-  <text x="932" y="454" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle" font-style="italic">specialize base kinds;</text>
-  <text x="932" y="468" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#52606d" text-anchor="middle" font-style="italic">imported by a project</text>
+  <text x="932" y="416" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">ros</text>
+  <text x="932" y="454" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#52606d" text-anchor="middle" font-style="italic">specialize base kinds;</text>
+  <text x="932" y="468" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#52606d" text-anchor="middle" font-style="italic">imported by a project</text>
 </svg>

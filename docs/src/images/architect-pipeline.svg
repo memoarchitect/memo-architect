@@ -10,7 +10,7 @@
 
   <rect x="0.5" y="0.5" width="1039" height="249" rx="16" fill="#F8FAFC" stroke="#DCE5EE"/>
   <text x="28" y="34" font-family="Nunito, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="800" fill="#0B1E2D">Single Source of Truth Pipeline</text>
-  <text x="28" y="53" font-family="Nunito, ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#52606D">SysML v2 files drive every diagram, validation check, viewpoint book, DHF export, and AI tool</text>
+  <text x="28" y="53" font-family="Nunito, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#52606D">SysML v2 files drive every diagram, validation check, viewpoint book, DHF export, and AI tool</text>
 
   <!-- Stage 1 -->
   <g filter="url(#shadow)">
@@ -18,12 +18,12 @@
     <rect x="28" y="76" width="218" height="32" rx="12" fill="#E6FFFA"/>
     <rect x="28" y="96" width="218" height="12" fill="#E6FFFA"/>
     <circle cx="48" cy="92" r="9" fill="#0F766E"/>
-    <text x="48" y="96" font-family="ui-sans-serif, sans-serif" font-size="10.5" font-weight="800" fill="#FFFFFF" text-anchor="middle">1</text>
-    <text x="65" y="96" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" font-weight="800" fill="#0F766E">SysML v2 Source</text>
-    <text x="42" y="132" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" fill="#0B1E2D">model/sos/</text>
-    <text x="42" y="150" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" fill="#0B1E2D">model/systems/&lt;sys&gt;/</text>
-    <text x="42" y="176" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" fill="#52606D">Git-versioned model, viewpoints,</text>
-    <text x="42" y="193" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" fill="#52606D">and CODEOWNERS by team</text>
+    <text x="48" y="96" font-family="ui-sans-serif, sans-serif" font-size="12" font-weight="800" fill="#FFFFFF" text-anchor="middle">1</text>
+    <text x="65" y="96" font-family="Nunito, ui-sans-serif, sans-serif" font-size="13.5" font-weight="800" fill="#0F766E">SysML v2 Source</text>
+    <text x="42" y="132" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12.5" fill="#0B1E2D">model/sos/</text>
+    <text x="42" y="150" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12.5" fill="#0B1E2D">model/systems/&lt;sys&gt;/</text>
+    <text x="42" y="176" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#52606D">Git-versioned model, viewpoints,</text>
+    <text x="42" y="193" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#52606D">and CODEOWNERS by team</text>
   </g>
 
   <line x1="248" y1="147" x2="278" y2="147" stroke="#1B3A4B" stroke-width="1.8" marker-end="url(#arr)"/>
@@ -34,12 +34,12 @@
     <rect x="282" y="76" width="218" height="32" rx="12" fill="#EFF6FF"/>
     <rect x="282" y="96" width="218" height="12" fill="#EFF6FF"/>
     <circle cx="302" cy="92" r="9" fill="#2563EB"/>
-    <text x="302" y="96" font-family="ui-sans-serif, sans-serif" font-size="10.5" font-weight="800" fill="#FFFFFF" text-anchor="middle">2</text>
-    <text x="319" y="96" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" font-weight="800" fill="#1D4ED8">Compile &amp; Validate</text>
-    <text x="296" y="132" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" fill="#0B1E2D">sysml-toolkit / syside</text>
-    <text x="296" y="150" font-family="JetBrains Mono, ui-monospace, monospace" font-size="11" fill="#0B1E2D">@memoarchitect/tools</text>
-    <text x="296" y="176" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" fill="#52606D">Two-stage compile, warm cache,</text>
-    <text x="296" y="193" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" fill="#52606D">and ISO/IEC closure rules</text>
+    <text x="302" y="96" font-family="ui-sans-serif, sans-serif" font-size="12" font-weight="800" fill="#FFFFFF" text-anchor="middle">2</text>
+    <text x="319" y="96" font-family="Nunito, ui-sans-serif, sans-serif" font-size="13.5" font-weight="800" fill="#1D4ED8">Compile &amp; Validate</text>
+    <text x="296" y="132" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12.5" fill="#0B1E2D">sysml-toolkit / syside</text>
+    <text x="296" y="150" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12.5" fill="#0B1E2D">@memoarchitect/tools</text>
+    <text x="296" y="176" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#52606D">Two-stage compile, warm cache,</text>
+    <text x="296" y="193" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#52606D">and ISO/IEC closure rules</text>
   </g>
 
   <line x1="502" y1="147" x2="532" y2="147" stroke="#1B3A4B" stroke-width="1.8" marker-end="url(#arr)"/>
@@ -50,12 +50,12 @@
     <rect x="536" y="76" width="218" height="32" rx="12" fill="#F5F3FF"/>
     <rect x="536" y="96" width="218" height="12" fill="#F5F3FF"/>
     <circle cx="556" cy="92" r="9" fill="#7C3AED"/>
-    <text x="556" y="96" font-family="ui-sans-serif, sans-serif" font-size="10.5" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
-    <text x="573" y="96" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" font-weight="800" fill="#6D28D9">Workbench &amp; Views</text>
-    <text x="550" y="132" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" font-weight="700" fill="#0B1E2D">Nested System Explorer</text>
-    <text x="550" y="150" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" fill="#52606D">Logical · Software · Hardware</text>
-    <text x="550" y="168" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" fill="#52606D">Interfaces · SOUP · BOM / SBOM</text>
-    <text x="550" y="186" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" fill="#52606D">UI Screens · Traceability · DSM</text>
+    <text x="556" y="96" font-family="ui-sans-serif, sans-serif" font-size="12" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
+    <text x="573" y="96" font-family="Nunito, ui-sans-serif, sans-serif" font-size="13.5" font-weight="800" fill="#6D28D9">Workbench &amp; Views</text>
+    <text x="550" y="132" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" font-weight="700" fill="#0B1E2D">Nested System Explorer</text>
+    <text x="550" y="150" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#52606D">Logical · Software · Hardware</text>
+    <text x="550" y="168" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#52606D">Interfaces · SOUP · BOM / SBOM</text>
+    <text x="550" y="186" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#52606D">UI Screens · Traceability · DSM</text>
   </g>
 
   <line x1="756" y1="147" x2="786" y2="147" stroke="#1B3A4B" stroke-width="1.8" marker-end="url(#arr)"/>
@@ -66,11 +66,11 @@
     <rect x="790" y="76" width="222" height="32" rx="12" fill="#FFFBEB"/>
     <rect x="790" y="96" width="222" height="12" fill="#FFFBEB"/>
     <circle cx="810" cy="92" r="9" fill="#D97706"/>
-    <text x="810" y="96" font-family="ui-sans-serif, sans-serif" font-size="10.5" font-weight="800" fill="#FFFFFF" text-anchor="middle">4</text>
-    <text x="827" y="96" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" font-weight="800" fill="#B45309">Books, DHF &amp; AI</text>
-    <text x="804" y="132" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" font-weight="700" fill="#0B1E2D">ISO 42010 Books &amp; Viewer</text>
-    <text x="804" y="150" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" fill="#52606D">Word · PDF · HTML · Markdown</text>
-    <text x="804" y="168" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" fill="#52606D">Per-system DHF &amp; Releases</text>
-    <text x="804" y="186" font-family="Nunito, ui-sans-serif, sans-serif" font-size="11.5" fill="#52606D">MCP Server &amp; CI Gates</text>
+    <text x="810" y="96" font-family="ui-sans-serif, sans-serif" font-size="12" font-weight="800" fill="#FFFFFF" text-anchor="middle">4</text>
+    <text x="827" y="96" font-family="Nunito, ui-sans-serif, sans-serif" font-size="13.5" font-weight="800" fill="#B45309">Books, DHF &amp; AI</text>
+    <text x="804" y="132" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" font-weight="700" fill="#0B1E2D">ISO 42010 Books &amp; Viewer</text>
+    <text x="804" y="150" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#52606D">Word · PDF · HTML · Markdown</text>
+    <text x="804" y="168" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#52606D">Per-system DHF &amp; Releases</text>
+    <text x="804" y="186" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#52606D">MCP Server &amp; CI Gates</text>
   </g>
 </svg>
