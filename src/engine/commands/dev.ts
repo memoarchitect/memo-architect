@@ -57,7 +57,8 @@ import { outlinesFromHandoff } from '../authoring/outline-source.js';
 import { outlineIdentityTable } from '../authoring/outline-identity.js';
 import type { RuleServiceContext } from '../server/rule-service.js';
 import { recordArchitectAddress } from '../mcp/architect-address.js';
-import { assessBuild } from '../operations/model-assessment.js';
+import { assessBuild, type BuildAssessment } from '../operations/model-assessment.js';
+import { computeAssessmentFingerprint, readAssessmentCache, writeAssessmentCache } from '../model/dev-cache.js';
 
 /** Gather git info for model metadata */
 function getGitInfo(cwd: string): Partial<ModelMetadata> {
@@ -184,6 +185,8 @@ export async function devCommand(options: {
         console.error(chalk.red(`\n❌ ${error instanceof Error ? error.message : error}\n`));
         process.exit(1);
     }
+    // Reuse the bootstrap compile on the first buildModel() call instead of running Stage 1 + Stage 2 twice.
+    let bootstrapCompiled: ProjectModel | undefined = compiled;
     console.log(chalk.gray(`Stage 1: ${toolchain.lowering} ${compiled.providerVersion ?? ''}${compiled.cached ? ' (reused .memo/stage1)' : ''}`));
     const nativeResolution = compiled.resolution ?? (() => {
         console.error(chalk.red(`\n❌ ${toolchain.lowering} resolved no project: no entrypoint was compiled.\n`));
@@ -291,7 +294,21 @@ export async function devCommand(options: {
         // that reports errors makes this build incoherent, so a client keeps
         // showing the last good one.
         // The same resolved compile every command runs, reusing `.memo/stage1/`.
-        const stage1 = await compileResolvedProject({ config, projectDir: cwd, cacheDir: stage1CacheDir(cwd) });
+        // On cold bootstrap, consume the already-compiled ProjectModel instead of compiling twice.
+        const stage1 = bootstrapCompiled
+            ? (() => {
+                const reused = bootstrapCompiled!;
+                bootstrapCompiled = undefined;
+                return {
+                    accepted: true,
+                    diagnostics: [] as { severity: string; file?: string; range?: { start: { line: number } }; message: string; code?: string }[],
+                    model: reused.model,
+                    api: reused.api,
+                    registries: reused.registries,
+                    resolution: reused.resolution,
+                };
+            })()
+            : await compileResolvedProject({ config, projectDir: cwd, cacheDir: stage1CacheDir(cwd) });
         // The methodology follows the project's imports, which an edit can
         // change: from the compiled resolution.
         try {
@@ -333,7 +350,16 @@ export async function devCommand(options: {
             : kept?.registries;
         // The effective rule set run as `memo validate` runs it, whole and per workspace, and the completeness
         // that follows: one function, so a past commit's numbers (the Home's history) are the same sum.
-        const assessment = assessBuild({
+        // Cache the assessment + clause facts on disk keyed by project SysML texts + ontology + methodology so
+        // warm launches skip re-running all rules across thousands of elements.
+        const methodologyKey = JSON.stringify(methodologyDescriptor ?? {});
+        const assessmentFp = accepted
+            ? computeAssessmentFingerprint(compiledTexts, ontologyHash, methodologyKey)
+            : undefined;
+        const cachedAssessment = assessmentFp
+            ? readAssessmentCache<{ assessment: BuildAssessment; clauses: ClauseFact[] }>(cwd, assessmentFp)
+            : undefined;
+        const assessment = cachedAssessment?.assessment ?? assessBuild({
             model, registries: stage2Registries, resolution: resolutionOf, methodology: methodologyDescriptor,
             constraints: accepted ? undefined : kept!.constraints, api: accepted ? stage1.api! : undefined,
         });
@@ -342,7 +368,15 @@ export async function devCommand(options: {
         const effectiveRuleSet = assessment.ruleSet;
         // The clauses the model carries, to name and choose what a rule enforces.
         // Only an accepted stage 1 states them; a rejected edit keeps the last.
-        if (accepted) latestClauses = readClauseFacts(stage1.api!);
+        if (accepted) {
+            latestClauses = cachedAssessment?.clauses ?? readClauseFacts(stage1.api!);
+            if (assessmentFp && !cachedAssessment) {
+                writeAssessmentCache(cwd, assessmentFp, { assessment, clauses: latestClauses });
+            }
+        }
+        if (cachedAssessment) {
+            console.log(chalk.gray('  Assessment: reused .memo/dev-assessment-cache.json.gz'));
+        }
         const projectSourceFiles = discoverProjectSources(cwd).projectFiles;
         (effectiveRuleSet as Record<string, unknown>).clauses = latestClauses;
         const activeRuleIds = new Set(effectiveRuleSet.rules.filter(rule => rule.disposition !== 'disabled').map(rule => rule.activeRuleId));
