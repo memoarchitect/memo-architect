@@ -1,25 +1,82 @@
+<div class="memo-hero" markdown>
+
+<p class="memo-kicker">MEMO Architect · Version 1.0.0</p>
+
 # MEMO Architect
 
-**MEMO Architect** is the interactive workbench, diagram studio, and Design History File (DHF) engine for medical-device systems engineering in **SysML v2**.
+The visual workbench, diagram studio, and Design History File (DHF) engine for medical-device systems engineering in **SysML v2**.
 
-Your SysML v2 files remain the single source of truth. Architect compiles the model, validates regulatory closure rules, renders interactive views and books, and exports audit-ready documentation—without creating a separate database.
+**Version: 1.0.0** (currently 1.0.0) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
+
+</div>
+
+Your SysML v2 files remain the single source of truth. Architect compiles your model, runs regulatory closure rules, renders interactive diagrams and ISO 42010 books, and exports audit-ready DHF documentation—without creating a separate database.
+
+```mermaid
+flowchart LR
+    Src["SysML v2 Source<br/>model/sos & model/systems"] --> Comp["Compile & Validate<br/>sysml-toolkit / syside + MEMO rules"]
+    Comp --> WB["MEMO Architect Workbench<br/>Nested Explorer · Interfaces · SOUP · BOM"]
+    Comp --> Books["Viewpoint Books & Viewer<br/>memo-architect view"]
+    Comp --> DHF["Audit-Ready DHF & MCP<br/>Word · PDF · HTML · AI Tools"]
+```
 
 ![MEMO Architect Home Dashboard](images/screenshots/home-dashboard.png)
 
-## The MEMO 1.0 Stack
+## Start With What You Need
 
-| Package | Role |
-|---|---|
-| **`@memoarchitect/ontology`** | The medical-device SysML v2 ontology (operational, requirements, functional, logical, software, hardware, risk, cybersecurity, usability, V&V, and variability). |
-| **`@memoarchitect/tools`** | The `memo` CLI compiler pipeline, closure validator, and query engine used locally and in CI. |
-| **`@memoarchitect/architect`** | The `memo-architect` CLI, interactive web workbench, dedicated read-only Viewer, DHF generator, and MCP server. |
+<div class="memo-card-grid" markdown>
 
-!!! note "MEMO 1.0"
-    This documentation covers MEMO Architect (currently 1.0.0). See [Release Notes](release-notes.md) for what is new in 1.0.
+<div class="memo-card memo-card-teal" markdown>
 
-## Quickstart (5 Minutes)
+### [1. Install & Initialize](getting-started/installation.md)
 
-With **Node.js 26+** and a SysML v2 compiler (`sysml-toolkit` or `syside`):
+Install `@memoarchitect/architect` (which includes `@memoarchitect/tools`), pick a compiler, and scaffold a 1.0 SoS + per-system project.
+
+</div>
+
+<div class="memo-card memo-card-blue" markdown>
+
+### [2. 5-Minute Quickstart](getting-started/quickstart.md)
+
+Clone the public GPCA Infusion Pump model, launch `memo-architect dev`, and tour the core review path.
+
+</div>
+
+<div class="memo-card memo-card-purple" markdown>
+
+### [3. Apps & Tools Guide](workbench/overview.md)
+
+Organized 1-to-1 with the **MEMO Apps & Tools** launcher: Explore, Behavioral, Structural, Software, Hardware, Assurance, Review, and Artifacts.
+
+</div>
+
+<div class="memo-card memo-card-orange" markdown>
+
+### [4. Import Existing Data](cli/import/index.md)
+
+Bring in CSV spreadsheets (requirements, components, cyber), CycloneDX SBOM JSON, Hardware BOM JSON, SPECTRA, and XMI models.
+
+</div>
+
+<div class="memo-card memo-card-green" markdown>
+
+### [5. Modeling Reference](modeling/index.md)
+
+SysML v2 layers, middleware (ROS 2, Messaging), clinical & anatomy extensions, and diagram notations.
+
+</div>
+
+<div class="memo-card memo-card-rose" markdown>
+
+### [6. CLI & Scripts](cli/commands.md)
+
+Every `memo-architect` and `memo` CLI command, CI change-impact gate, and repository build script.
+
+</div>
+
+</div>
+
+## Five-Minute Launch
 
 ```bash
 npm install -g @memoarchitect/architect
@@ -28,21 +85,10 @@ cd memo-gpca-example
 memo-architect dev
 ```
 
-Open `http://localhost:3000` in your browser, then follow the [5-Minute Quickstart](getting-started/quickstart.md).
+Open `http://localhost:3000` in your browser, then continue to the [5-Minute Quickstart](getting-started/quickstart.md).
 
-## Where to Go Next
+## The MEMO 1.0 Ecosystem
 
-| Goal | Guide |
-|---|---|
-| Install Node, a SysML v2 compiler, and Architect | [Prerequisites & Compilers](getting-started/prerequisites.md) · [Installation](getting-started/installation.md) |
-| Understand the 1.0 SoS + per-system project layout | [Project Structure](getting-started/project-structure.md) |
-| Explore the workbench pages and views | [Workbench Overview](workbench/overview.md) |
-| Learn every SysML v2 modeling layer and diagram kind | [Modeling Reference](modeling/index.md) |
-| Run CLI commands, importers, exports, and CI gates | [CLI Reference](cli/commands.md) · [Scripts & Build Gates](developers/scripts.md) |
-
-## MEMO Ecosystem
-
+- [MEMO Ontology Documentation](https://memoarchitect.com/memo/) · [GitHub (`memo` + `packages/tools`)](https://github.com/memoarchitect/memo)
+- [MEMO Architect GitHub Repository](https://github.com/memoarchitect/memo-architect)
 - [MEMO Product Website](https://memoarchitect.com/)
-- [MEMO Ontology Documentation](https://memoarchitect.com/memo/)
-- [MEMO Tools Documentation](https://memoarchitect.com/memo-tools/)
-- [GitHub Repository](https://github.com/memoarchitect/memo-architect)

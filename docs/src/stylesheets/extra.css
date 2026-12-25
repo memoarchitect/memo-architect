@@ -360,3 +360,77 @@
 .md-tabs__link {
   font-size: 0.76rem;
 }
+
+/* ── Visual hero & card grid (EventCatalog / Sparx EA / MEMO Ontology style) */
+.memo-hero {
+  background: linear-gradient(135deg, #0B1E2D 0%, #1B3A4B 100%);
+  color: #F8FAFC;
+  border-radius: 14px;
+  padding: 28px 32px;
+  margin-bottom: 24px;
+  border: 1px solid rgba(45, 212, 168, 0.28);
+}
+
+.memo-hero h1 {
+  color: #FFFFFF !important;
+  margin: 4px 0 10px !important;
+}
+
+.memo-hero p {
+  color: rgba(248, 250, 252, 0.88);
+  margin: 0 0 12px;
+}
+
+.memo-hero a {
+  color: #2DD4A8 !important;
+  font-weight: 600;
+}
+
+.memo-kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #2DD4A8 !important;
+  margin-bottom: 4px !important;
+}
+
+.memo-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin: 16px 0 24px;
+}
+
+.memo-card {
+  border-radius: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--md-default-fg-color--lightest, #E2E8F0);
+  background: var(--md-default-bg-color, #FFFFFF);
+  border-top: 3px solid #2DD4A8;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.memo-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(11, 30, 45, 0.08);
+}
+
+.memo-card h3 {
+  margin-top: 0 !important;
+  margin-bottom: 6px !important;
+  font-size: 0.92rem !important;
+}
+
+.memo-card p {
+  margin: 0 !important;
+  font-size: 0.76rem;
+  color: var(--md-default-fg-color--light, #475569);
+}
+
+.memo-card-teal   { border-top-color: #0F766E; }
+.memo-card-blue   { border-top-color: #2563EB; }
+.memo-card-purple { border-top-color: #7C3AED; }
+.memo-card-orange { border-top-color: #D97706; }
+.memo-card-green  { border-top-color: #16A34A; }
+.memo-card-rose   { border-top-color: #E11D48; }
