@@ -62,6 +62,14 @@ export function NestedSystemExplorerPage() {
     const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
     const [treeSearch, setTreeSearch] = useState('');
     const [expandedTree, setExpandedTree] = useState<Set<string>>(() => new Set());
+    const [focusMode, setFocusMode] = useState(false);
+
+    useEffect(() => {
+        if (!focusMode) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFocusMode(false); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [focusMode]);
 
     const activeRootId = systemScope.systemId ?? '';
     const branch: BreakdownBranch | undefined = discipline === 'all' ? undefined : discipline;
@@ -268,24 +276,42 @@ export function NestedSystemExplorerPage() {
                                 }}
                             />
                         </div>
-                        {validDrillPath.length > 1 && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            {validDrillPath.length > 1 && (
+                                <button
+                                    type="button"
+                                    className="ui-pill"
+                                    onClick={() => setDrillPath(validDrillPath.slice(0, -1))}
+                                >
+                                    ↑ Level up
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 className="ui-pill"
-                                onClick={() => setDrillPath(validDrillPath.slice(0, -1))}
+                                onClick={() => setFocusMode(v => !v)}
+                                title="Hide side panels and drill into children by clicking them directly (Esc to exit)"
+                                style={{
+                                    background: focusMode ? '#0F766E' : undefined,
+                                    color: focusMode ? '#FFFFFF' : undefined,
+                                    borderColor: focusMode ? '#0F766E' : undefined,
+                                }}
                             >
-                                ↑ Level up
+                                {focusMode ? '✕ Exit focus' : '⛶ Focus mode'}
                             </button>
-                        )}
+                        </div>
                     </div>
                 }
             >
                 {!activeRootId ? (
                     <PageEmpty title="No systems found in this model yet." text="Add a System or SystemOfSystems definition to explore nested architecture." />
                 ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 300px) minmax(0, 1fr) minmax(290px, 360px)', gap: 14, alignItems: 'stretch' }}>
-                        {/* Left: Nested hierarchy tree */}
-                        <aside
+                    <div style={focusMode
+                        ? { position: 'fixed', inset: 0, zIndex: 1000, background: '#F8FAFC', display: 'flex', flexDirection: 'column', padding: 12 }
+                        : { display: 'grid', gridTemplateColumns: 'minmax(240px, 300px) minmax(0, 1fr) minmax(290px, 360px)', gap: 14, alignItems: 'stretch' }
+                    }>
+                        {/* Left: Nested hierarchy tree (hidden in Focus Mode) */}
+                        {!focusMode && <aside
                             aria-label="System hierarchy"
                             style={{
                                 border: `1px solid ${COLOR.border}`,
@@ -303,7 +329,7 @@ export function NestedSystemExplorerPage() {
                             <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '6px 6px' }}>
                                 {renderTreeBranch(activeRootId, 0)}
                             </div>
-                        </aside>
+                        </aside>}
 
                         {/* Center: Breadcrumb + Layer 2 ModelDrillDownCanvas */}
                         <section
@@ -312,7 +338,8 @@ export function NestedSystemExplorerPage() {
                                 border: `1px solid ${COLOR.border}`,
                                 borderRadius: 12,
                                 background: '#F8FAFC',
-                                height: '72vh',
+                                height: focusMode ? '100%' : '72vh',
+                                flex: focusMode ? 1 : undefined,
                                 display: 'flex',
                                 flexDirection: 'column',
                                 overflow: 'hidden',
@@ -358,8 +385,25 @@ export function NestedSystemExplorerPage() {
                                         </span>
                                     );
                                 })}
-                                <span style={{ marginLeft: 'auto', fontSize: 11.5, color: COLOR.muted }}>
-                                    {directChildren.length} part{directChildren.length === 1 ? '' : 's'}
+                                <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: COLOR.muted }}>
+                                    <span>{directChildren.length} part{directChildren.length === 1 ? '' : 's'}</span>
+                                    {focusMode && validDrillPath.length > 1 && (
+                                        <button
+                                            type="button"
+                                            className="ui-pill"
+                                            onClick={() => setDrillPath(validDrillPath.slice(0, -1))}
+                                        >
+                                            ↑ Up
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        className="ui-pill"
+                                        onClick={() => setFocusMode(v => !v)}
+                                        style={focusMode ? { background: '#0F766E', color: '#FFFFFF', borderColor: '#0F766E' } : undefined}
+                                    >
+                                        {focusMode ? '✕ Exit focus (Esc)' : '⛶ Focus'}
+                                    </button>
                                 </span>
                             </nav>
 
@@ -370,7 +414,9 @@ export function NestedSystemExplorerPage() {
                                             {focusElement?.name ?? 'This element'} has no nested {discipline === 'all' ? '' : `${discipline} `}sub-parts.
                                         </p>
                                         <p style={{ margin: 0, fontSize: FONT.sm }}>
-                                            Inspect its properties on the right, switch disciplines above, or step back up via the breadcrumb trail.
+                                            {focusMode
+                                                ? 'Step back up via the breadcrumb trail or press Esc to exit Focus Mode.'
+                                                : 'Inspect its properties on the right, switch disciplines above, or step back up via the breadcrumb trail.'}
                                         </p>
                                     </div>
                                 ) : (
@@ -385,14 +431,19 @@ export function NestedSystemExplorerPage() {
                                             setSelectedElementId(updated[updated.length - 1]);
                                         }}
                                         selectedId={selectedElementId ?? undefined}
-                                        onSelect={el => setSelectedElementId(el.id)}
+                                        onSelect={el => {
+                                            setSelectedElementId(el.id);
+                                            if (focusMode && el.id !== focusId && (tree?.childrenOf(el.id).length ?? 0) > 0) {
+                                                setDrillPath([...validDrillPath, el.id]);
+                                            }
+                                        }}
                                     />
                                 )}
                             </div>
                         </section>
 
-                        {/* Right: Inline Properties Inspector */}
-                        <div
+                        {/* Right: Inline Properties Inspector (hidden in Focus Mode) */}
+                        {!focusMode && <div
                             aria-label="Selected element properties"
                             style={{
                                 border: `1px solid ${COLOR.border}`,
@@ -428,7 +479,7 @@ export function NestedSystemExplorerPage() {
                             ) : (
                                 <p style={{ margin: 16, fontSize: FONT.sm, color: COLOR.muted }}>Select a block to inspect its properties.</p>
                             )}
-                        </div>
+                        </div>}
                     </div>
                 )}
             </PageFrame>
