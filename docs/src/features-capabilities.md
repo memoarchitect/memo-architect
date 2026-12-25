@@ -18,6 +18,8 @@ Change one hardware interface, software module, or clinical step, and suddenly n
 
 **Assurance attached to real design elements.** Requirements, ISO 14971 hazards & controls, cybersecurity threats, and V&V tests bind directly to the components and functions that implement them — so change impact is computed from the architecture, not guessed.
 
+**Federated across your existing tools — no rip-and-replace.** MEMO doesn't force every artifact into one monolithic database. Import and link data from PLM/ERP (Hardware BOM JSON, release records, external document URIs), CI & security tools (CycloneDX SBOM, OpenVEX, SPECTRA), ALM/spreadsheets (CSV), bench/HIL test runners (MCAP/Parquet/PlotJuggler telemetry), ROS 2/IDL definitions, and Jupyter notebooks — all unified around the architecture.
+
 **Review in the browser & export DHF in one click.** Leadership, clinical, quality, and regulatory teams explore interactive diagrams, ISO 42010 books, and matrices in a browser — and export ISO 13485 / ISO 14971 Word (`.docx`) and PDF DHF documents directly from the live model.
 
 ---
@@ -30,6 +32,7 @@ Change one hardware interface, software module, or clinical step, and suddenly n
 | **DHF & regulatory submissions** | Weeks of manual copy-paste before every freeze or audit | Fragile custom report templates | **Live DHF generation** — export ISO 13485 / ISO 14971 Word (`.docx`), PDF, HTML, and Markdown straight from the model |
 | **Traceability & change impact** | Brittle Excel VLOOKUPs that break silently | Locked inside a monolithic database | **Continuous closure checks** — automatically flags untested requirements, unmitigated hazards, and broken interfaces on every Git branch |
 | **Team collaboration & CI** | Merge conflicts and emailed file copies | Vendor server and file locking | **Git-native** — branch, pull request, diff, and enforce regulatory gates in CI |
+| **Federation across tools** | Manual exports & copy-paste | Walled garden requiring expensive connectors | **Federated by design** — ingests & links PLM BOMs, CycloneDX SBOMs, CSV/ALM, external doc URIs, bench telemetry, ROS/IDL, and MCP |
 | **Long-term ownership** | Unstructured documents | Vendor lock-in & seat fees | **Open-source (MIT)** built on open text standards |
 
 ---
