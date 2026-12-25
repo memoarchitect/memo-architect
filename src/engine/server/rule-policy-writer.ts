@@ -179,9 +179,10 @@ function policyUsageName(request: RulePolicyRequest): string {
  * Render the `RulePolicy` usage.
  *
  * The target is named by narrowing the reference's TYPE — `ref :>> targetRule :
- * X` — not by binding a value. Session 3 established that binding a value to a
- * `constraint def` is not portable: a SysML v2 compiler rejects it, because a value must be
- * a feature and a definition is not.
+ * X` — not by binding a value. Per SysML v2 (`ValuePart` -> `OwnedExpression`,
+ * BNF 321-330; `KerML.kerml` feature reference referent is `Feature[1..1]`),
+ * a value binding must reference a feature, and a `constraint def` is a
+ * definition rather than a feature.
  */
 export function renderRulePolicy(request: RulePolicyRequest, indent = '        '): string {
     const target = request.targetRuleType
