@@ -1166,6 +1166,21 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             : undefined;
 
         const placement = resolveRelationshipPlacement(payload, model, writerOptions);
+        // When featuring placement targets a different file than the client's
+        // `owningFile` precondition, guard the actual destination file too so an
+        // external edit to the destination is never silently overwritten.
+        if (placement.file && payload.precondition && placement.file !== payload.precondition.sourceFile) {
+            const placementConflict = checkMutationPrecondition(
+                {
+                    ...payload.precondition,
+                    sourceFile: placement.file,
+                    expectedSourceHash: model.sourceHashes?.[placement.file] ?? '',
+                },
+                requestId,
+                payload,
+            );
+            if (placementConflict) return reject(placementConflict);
+        }
         const validation = validateRelationshipMutation(payload, model, registries, {
             viewProfile,
             hasWritableOwner: isWritableRelationshipFile(placement.file, writerOptions),
