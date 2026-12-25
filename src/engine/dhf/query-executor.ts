@@ -44,8 +44,10 @@ import {
     resolveColumns, rowField, selectsDiagram, selectsExchanges, selectsInterfaces, selectsRelationships, validateExchangesSpec, validateInterfacesSpec,
     validateQuerySpec as validateRows, type MemoQuerySpec, type QueryRow, type RowContext,
 } from './query-rows.js';
+import { executeGqlQuery, formatGqlResult, type GqlDisplayFormat } from './gql-engine.js';
 
 export * from './query-rows.js';
+export * from './gql-engine.js';
 
 /** The problems with the units a block's columns name, read against the library's unit table. */
 function unitProblems(spec: MemoQuerySpec): string[] {
@@ -286,6 +288,15 @@ export function processMemoQueryBlocks(
         }
 
         try {
+            if (spec.query && /^\s*MATCH\b/i.test(spec.query)) {
+                const modelView = ctx.modelView?.();
+                const elements = modelView?.elements ?? Object.fromEntries(ctx.allElements().map(e => [e.id, e]));
+                const relationships = modelView?.relationships ?? ctx.allRelationships();
+                const gqlModel = { ...(modelView ?? {}), elements, relationships } as import('@memoarchitect/tools').MemoModelDTO;
+                const result = executeGqlQuery(spec.query, gqlModel);
+                const format = (spec.display && spec.display !== 'metric' ? spec.display : 'table') as GqlDisplayFormat;
+                return formatGqlResult(result, format, { empty: spec.empty, groupBy: spec.group_by, label: spec.label });
+            }
             if (selectsInterfaces(spec)) return renderInterfacesQuery(spec, ctx, where);
             if (selectsExchanges(spec)) return renderExchangesQuery(spec, ctx, where);
             if (selectsDiagram(spec)) return renderDiagramQuery(spec, ctx, where);

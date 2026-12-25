@@ -36,8 +36,14 @@ export interface MemoQuerySpec {
     where?: string;
     /** Traverse relationships: "outgoing|incoming <relType>", further steps after `then` */
     traverse?: string;
+    /** ISO GQL / openCypher graph query (`MATCH ... [WHERE ...] RETURN ...`). */
+    query?: string;
+    /** Standard clause IDs this template section covers (e.g. `STD-IEC-62304-5-3`). */
+    clauses?: string | string[];
+    /** Software/product safety classes this section applies to (e.g. `["B", "C"]`). */
+    safety_classes?: string | string[];
     /** Output display format */
-    display?: 'table' | 'list' | 'matrix' | 'grouped' | 'count' | 'metric';
+    display?: 'table' | 'list' | 'matrix' | 'grouped' | 'cards' | 'count' | 'metric' | 'json' | 'csv';
     /** Columns to include (for table/grouped) */
     columns?: string | string[];
     /** Sort field */
