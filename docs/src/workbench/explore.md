@@ -2,15 +2,7 @@
 
 The **Explore** group is how engineers, reviewers, and new team members navigate a MEMO model—from a high-level project overview down to curated viewpoint books, step-by-step methodology pathways, raw SysML element catalogs, and live nested architecture diagrams.
 
-```mermaid
-flowchart LR
-    Home["Home<br/>Project overview & health"] --> Books["Books<br/>Curated ISO 42010 narratives"]
-    Home --> Pathways["Guided Pathways<br/>Step-by-step method map"]
-    Home --> Nested["Nested System Explorer<br/>Interactive drill-down IBDs"]
-    Books --> Views["View Explorer<br/>All declared SysML views"]
-    Nested --> Catalog["Model Explorer<br/>Every element by kind & layer"]
-    Catalog --> Glossary["Glossary & Acronyms<br/>Domain vocabulary"]
-```
+![How the Explore apps work together](../images/explore-map.svg)
 
 ---
 

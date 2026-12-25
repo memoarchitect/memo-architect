@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 <div class="memo-hero" markdown>
 
 <p class="memo-kicker">MEMO Architect · Version 1.0.0</p>
@@ -12,13 +17,7 @@ The visual workbench, diagram studio, and Design History File (DHF) engine for m
 
 Your SysML v2 files remain the single source of truth. Architect compiles your model, runs regulatory closure rules, renders interactive diagrams and ISO 42010 books, and exports audit-ready DHF documentation—without creating a separate database.
 
-```mermaid
-flowchart LR
-    Src["SysML v2 Source<br/>model/sos & model/systems"] --> Comp["Compile & Validate<br/>sysml-toolkit / syside + MEMO rules"]
-    Comp --> WB["MEMO Architect Workbench<br/>Nested Explorer · Interfaces · SOUP · BOM"]
-    Comp --> Books["Viewpoint Books & Viewer<br/>memo-architect view"]
-    Comp --> DHF["Audit-Ready DHF & MCP<br/>Word · PDF · HTML · AI Tools"]
-```
+![How MEMO Architect works](images/architect-pipeline.svg)
 
 ![MEMO Architect Home Dashboard](images/screenshots/home-dashboard.png)
 
