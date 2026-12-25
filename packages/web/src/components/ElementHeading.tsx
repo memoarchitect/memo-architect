@@ -37,8 +37,14 @@ export function ElementHeading({ name, kind, color, nameColor = '#0F172A', frame
     const presentation = presentElement(useModelStore.getState().model, { name, kind });
     const accent = color ?? presentation.color;
     const textAlign = style?.textAlign ?? 'left';
+    const typedName = presentation.typeName && presentation.typeName !== name ? `${name} : ${presentation.typeName}` : name;
     return (
         <span title={`${name} : ${presentation.typeName}`} style={{ display: 'flex', flexDirection: frame ? 'row' : 'column', alignItems: textAlign === 'right' ? 'flex-end' : textAlign === 'center' ? 'center' : frame ? 'baseline' : 'flex-start', gap: frame ? 6 : 1, minWidth: 0, overflow: 'hidden', flex: 1, textAlign, ...style?.container }}>
+            {!frame && (
+                <span style={{ display: 'block', maxWidth: '100%', fontSize: '9px', lineHeight: 1.15, fontWeight: 650, letterSpacing: '0.055em', color: style?.textColor ?? inkColor(accent), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {`«${presentation.construct}»`}
+                </span>
+            )}
             <span style={{
                 // In a frame the name and type share one row: the name takes only its own width, and when the
                 // row is short the type gives way first, so neither is squeezed to an ellipsis while there is room.
@@ -49,11 +55,13 @@ export function ElementHeading({ name, kind, color, nameColor = '#0F172A', frame
                 textOverflow: 'ellipsis', WebkitBoxOrient: 'vertical', WebkitLineClamp: frame || singleLine ? undefined : 2,
                 overflowWrap: 'anywhere',
             }}>
-                {name}
+                {frame ? name : typedName}
             </span>
-            <span style={{ display: 'block', maxWidth: '100%', minWidth: frame ? 0 : undefined, flex: frame ? '0 100 auto' : undefined, fontSize: '9px', lineHeight: 1.15, fontWeight: 650, letterSpacing: '0.055em', color: style?.textColor ?? inkColor(accent), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {frame ? `: ${presentation.typeName}` : `«${presentation.stereotype}»`}
-            </span>
+            {frame && (
+                <span style={{ display: 'block', maxWidth: '100%', minWidth: 0, flex: '0 100 auto', fontSize: '9px', lineHeight: 1.15, fontWeight: 650, letterSpacing: '0.055em', color: style?.textColor ?? inkColor(accent), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {`: ${presentation.typeName}`}
+                </span>
+            )}
         </span>
     );
 }
