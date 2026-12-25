@@ -123,21 +123,42 @@ export function sharedBookPages(projectRoot: string): DashboardDTO[] {
         (page.id.startsWith('viewpoint-') || page.id === 'model-glossary' || page.id === 'model-references'));
 }
 
+/** Recursively collect markdown files inside any `viewpoints/` folder under `model/`. */
+function collectModelViewpointMarkdowns(projectRoot: string): string[] {
+    const modelDir = resolve(projectRoot, 'model');
+    if (!existsSync(modelDir)) return [];
+    const found: string[] = [];
+    const walk = (dir: string, insideViewpoints: boolean) => {
+        let entries;
+        try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+        for (const entry of entries) {
+            if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+            const full = resolve(dir, entry.name);
+            if (entry.isDirectory()) {
+                walk(full, insideViewpoints || entry.name === 'viewpoints');
+            } else if (insideViewpoints && entry.isFile() && entry.name.endsWith('.md')) {
+                if (!NOT_DASHBOARDS.has(entry.name.toLowerCase())) found.push(full);
+            }
+        }
+    };
+    walk(modelDir, false);
+    return found;
+}
+
 /** Every dashboard in both scopes, shared first, each sorted by title. */
 export function loadDashboards(projectRoot: string): DashboardDTO[] {
     const out: DashboardDTO[] = [];
     for (const scope of DASHBOARD_SCOPES) {
         const dir = dashboardDir(projectRoot, scope);
-        if (!existsSync(dir)) continue;
         const inScope: DashboardDTO[] = [];
-        for (const entry of readdirSync(dir, { withFileTypes: true })) {
-            if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
-            if (NOT_DASHBOARDS.has(entry.name.toLowerCase())) continue;
-            const id = entry.name.slice(0, -3);
-            if (!ID_RE.test(id)) continue;
-            const full = resolve(dir, entry.name);
+        const seenIds = new Set<string>();
+        const pushFile = (full: string, fileName: string) => {
+            if (!fileName.endsWith('.md') || NOT_DASHBOARDS.has(fileName.toLowerCase())) return;
+            const id = fileName.slice(0, -3);
+            if (!ID_RE.test(id) || seenIds.has(id)) return;
             try {
                 const content = readFileSync(full, 'utf8');
+                seenIds.add(id);
                 inScope.push({
                     id,
                     scope,
@@ -147,6 +168,17 @@ export function loadDashboards(projectRoot: string): DashboardDTO[] {
                     updatedAt: statSync(full).mtimeMs,
                 });
             } catch { /* an unreadable file is skipped, not fatal */ }
+        };
+        if (existsSync(dir)) {
+            for (const entry of readdirSync(dir, { withFileTypes: true })) {
+                if (entry.isFile()) pushFile(resolve(dir, entry.name), entry.name);
+            }
+        }
+        if (scope === 'shared') {
+            for (const full of collectModelViewpointMarkdowns(projectRoot)) {
+                const name = full.split(/[\\/]/).pop() ?? '';
+                pushFile(full, name);
+            }
         }
         inScope.sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
         out.push(...inScope);
