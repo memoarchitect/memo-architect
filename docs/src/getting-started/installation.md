@@ -6,25 +6,26 @@ Install MEMO Architect globally to work on any project, or run from a source che
 
 ## Option A: Install from npm (Recommended)
 
-Install both the workbench CLI (`memo-architect`) and the validation CLI (`memo`):
+Install MEMO Architect globally—it automatically pulls in its pinned `@memoarchitect/tools` and `@memoarchitect/ontology` dependencies:
 
 ```bash
-npm install -g @memoarchitect/architect @memoarchitect/tools
+npm install -g @memoarchitect/architect
 ```
 
-Verify both commands are available:
+Verify the installation:
 
 ```bash
 memo-architect --version
-memo --version
 ```
+
+!!! tip "Headless CI only (`memo` CLI without Architect)"
+    If you only need the `memo` validation CLI on a CI runner without the workbench, install `@memoarchitect/tools` directly (`npm install -g @memoarchitect/tools`).
 
 ### Create a New Project
 
 ```bash
 mkdir my-device && cd my-device
 memo-architect init .
-memo validate .
 memo-architect dev
 ```
 
