@@ -2266,6 +2266,56 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                         const answer = await previewMutation(async () => (await handleRelationshipCreate(msg.payload)).payload as unknown as Record<string, unknown>);
                         ws.send(JSON.stringify({ type: 'relationship:create:result', payload: answer }));
                     } else ws.send(JSON.stringify(await handleRelationshipCreate(msg.payload)));
+                } else if (msg.type === 'relationship:create:batch') {
+                    // Batch relationship creation: write every requested link and recompile ONCE at the end
+                    // instead of triggering a full rebuild per allocation.
+                    const batchPayload = msg.payload as {
+                        requestId?: string;
+                        requests?: (RelationshipCreateRequest & { precondition?: ModelMutationPrecondition })[];
+                    };
+                    const batchRequestId = batchPayload?.requestId ?? '';
+                    const batchRequests = Array.isArray(batchPayload?.requests) ? batchPayload.requests : [];
+                    const model = currentModel();
+                    if (!model) {
+                        ws.send(JSON.stringify({ type: 'relationship:create:batch:result', payload: { requestId: batchRequestId, success: false, error: 'The model is not loaded yet.', results: [] } }));
+                    } else {
+                        const registries = serverRegistries();
+                        const writerOptions = await relationshipWriterOptions();
+                        const results: { sourceId: string; targetId: string; success: boolean; relationshipId?: string; sourceFile?: string; error?: string }[] = [];
+                        let wroteAny = false;
+                        for (const req of batchRequests) {
+                            const placement = resolveRelationshipPlacement(req, model, writerOptions);
+                            const validation = validateRelationshipMutation(req, model, registries, {
+                                hasWritableOwner: isWritableRelationshipFile(placement.file, writerOptions),
+                            });
+                            if (!validation.valid || !validation.definition) {
+                                const first = validation.diagnostics.find(d => d.severity === 'error');
+                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: false, error: first?.message ?? 'The relationship is not valid.' });
+                                continue;
+                            }
+                            const outcome = await writeRelationship(req, validation.definition, model, writerOptions);
+                            if (outcome.success) {
+                                wroteAny = true;
+                                if (outcome.sourceFile) {
+                                    recordWriteTransaction(outcome.sourceFile, readFileSync(resolve(options.projectRoot, outcome.sourceFile), 'utf8'));
+                                }
+                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: true, relationshipId: outcome.relationshipId, sourceFile: outcome.sourceFile });
+                            } else {
+                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: false, error: outcome.error ?? 'The relationship could not be written.' });
+                            }
+                        }
+                        if (wroteAny) await recompileAfterWrite();
+                        const allOk = results.every(r => r.success);
+                        ws.send(JSON.stringify({
+                            type: 'relationship:create:batch:result',
+                            payload: {
+                                requestId: batchRequestId,
+                                success: allOk,
+                                writtenCount: results.filter(r => r.success).length,
+                                results,
+                            },
+                        }));
+                    }
                 } else if (msg.type === 'release:create') {
                     ws.send(JSON.stringify(await handleReleaseCreate(msg.payload)));
                 } else if (msg.type === 'dhf:document:add') {
