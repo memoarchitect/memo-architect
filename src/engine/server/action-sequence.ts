@@ -1,5 +1,5 @@
 import type { MemoModelDTO } from '@memoarchitect/tools';
-import { functionalFlowSteps } from '@memoarchitect/tools';
+import { functionalFlowSteps } from '@memoarchitect/tools/browser';
 import { outlineNodes, bodyMembers, type SourceOutline } from '../authoring/source-outline.js';
 import { appendMembers } from './source-members.js';
 

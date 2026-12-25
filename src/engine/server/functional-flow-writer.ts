@@ -1,8 +1,11 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import {
-    definitionNameFor, usageNameFor, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalPath,
-    type FunctionalWriteContext, functionalStructure, indexKinds, kindConformsTo,
+    definitionNameFor, usageNameFor, indexKinds, kindConformsTo,
 } from '@memoarchitect/tools';
+import {
+    functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalPath,
+    type FunctionalWriteContext, functionalStructure,
+} from '@memoarchitect/tools/browser';
 import { resolve, relative, sep } from 'node:path';
 import type { MemoModelDTO } from '@memoarchitect/tools';
 import { ontologyNamesShortened, projectDefinitionNames, projectDefinitionVisible } from './package-source.js';

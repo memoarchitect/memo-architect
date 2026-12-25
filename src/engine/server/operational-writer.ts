@@ -1,10 +1,13 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { ontologyNamesShortened, projectDefinitionNames } from './package-source.js';
 import {
-    usageNameFor, operationalConforms as conforms, operationalWorkLevel, usableByStep, usableKinds, workflowCaseLinks, wouldIncludeCycle,
-    indexKinds, kindConformsTo,
-    type OperationalWriteContext, functionalCatalog, functionalFlowsInScope, functionalFlowSteps,
+    usageNameFor, indexKinds, kindConformsTo,
 } from '@memoarchitect/tools';
+import {
+    operationalConforms as conforms, operationalWorkLevel, usableByStep, usableKinds, workflowCaseLinks, wouldIncludeCycle,
+    functionalCatalog, functionalFlowsInScope, functionalFlowSteps,
+} from '@memoarchitect/tools/browser';
+import type { OperationalWriteContext } from '@memoarchitect/tools';
 import { resolve, relative, sep } from 'node:path';
 import type { MemoModelDTO } from '@memoarchitect/tools';
 import { layoutBlindRevision } from '../model/view-layout-block.js';
