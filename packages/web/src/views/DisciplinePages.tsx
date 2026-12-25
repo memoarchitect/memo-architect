@@ -487,6 +487,7 @@ export function VerificationPage() {
             addButtons={[
                 { kind: 'VerificationCase', label: 'Add verification case' },
                 { kind: 'ValidationCase', label: 'Add validation case' },
+                { kind: 'TestRun', label: 'Add test run' },
             ]}
             emptyText="Add a VerificationCase or ValidationCase to track V&V coverage and evidence."
         />
