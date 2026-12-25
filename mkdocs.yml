@@ -143,6 +143,7 @@ nav:
           - Sequence: modeling/views/sequence.md
           - Grid: modeling/views/grid.md
           - Browser: modeling/views/browser.md
+          - Define a Custom View: modeling/views/custom-views.md
   - CLI & Scripts:
       - CLI Reference: cli/commands.md
       - Importing Data:
