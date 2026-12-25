@@ -501,6 +501,15 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     function serveProjectAsset(req: any, res: any): boolean {
         const requestUrl = req.url ?? '/';
         const pathname = requestUrl.split('?')[0];
+        if (pathname === '/api/health') {
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+            res.end(JSON.stringify({
+                status: 'ok',
+                projectRoot: options.projectRoot,
+                timestamp: new Date().toISOString(),
+            }));
+            return true;
+        }
         if (pathname === '/api/project-assets') {
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
             res.end(JSON.stringify({ assets: listProjectImageAssets() }));
