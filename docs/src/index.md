@@ -9,13 +9,17 @@ hide:
 
 # MEMO Architect
 
-Practical **Model-Based Systems Engineering (MBSE)** and automated **Design History File (DHF)** generation for regulated medical devices.
+**Ship safer medical devices without the DHF fire drill.**
+
+Practical, Git-native **Model-Based Systems Engineering (MBSE)** and automated **Design History File (DHF)** generation — built for every team, not just modeling specialists.
 
 **Version: 1.0.0** · [Features & Capabilities](features-capabilities.md) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
 
 </div>
 
-Medical-device teams spend months reconciling disconnected Word documents, Excel traceability matrices, static Visio/Draw.io diagrams, ISO 14971 risk spreadsheets, and IEC 62304 SOUP lists before every design review or regulatory submission. **MEMO Architect eliminates that drift**: every clinical workflow, architecture view, interface, risk control, test, and DHF document is generated from one Git-versioned engineering model (built on open SysML v2 under the hood) and reviewed in a visual browser workbench—no proprietary database, and no modeling-language expertise required for reviewers.
+**The problem:** Your design changes every day, but Word docs, Excel traceability sheets, Visio diagrams, and ISO 14971 risk tables don't. Teams lose weeks reconciling drift before every design review or regulatory submission.
+
+**The shift:** Keep one open, Git-versioned engineering model (powered by SysML v2 under the hood). MEMO Architect turns it into live browser diagrams, automated ISO/IEC/FDA rule checks, interactive architecture books, and 1-click Word/PDF DHF exports — with zero modeling syntax required for reviewers.
 
 ![How MEMO Architect works](images/architect-pipeline.svg)
 

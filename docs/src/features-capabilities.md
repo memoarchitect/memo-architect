@@ -1,19 +1,23 @@
 # Features & Capabilities
 
-**Practical Model-Based Systems Engineering (MBSE) built for the realities of regulated medical-device development.**
+**Ship safer medical devices without the DHF fire drill.**
 
-## The Problems Medical-Device Teams Face
+## The Story Every Medical-Device Team Knows
 
-Every medical-device program—from infusion pumps and patient monitors to surgical robotics—runs into the same four bottlenecks:
+You update one interface or safety requirement. Overnight, your architecture diagram, Excel ICD, ISO 14971 risk table, SOUP list, and Word DHF quietly fall out of sync.
 
-1. **Document & DHF drift:** User needs, system/software/hardware requirements, Interface Control Documents (ICDs), ISO 14971 hazard analyses, IEC 62304 SOUP lists, BOMs, SBOMs, and test protocols live in separate Word, Excel, and Visio/Draw.io files. The day an interface or requirement changes, half those documents become silently out of date.
-2. **Pre-submission audit fire drills:** Before a design freeze, 510(k)/PMA, or EU MDR audit, teams spend weeks manually reconciling Excel traceability matrices to prove every hazard has a control, every control has a requirement, and every requirement has a passing test.
-3. **Cross-functional silos:** Clinical, human factors, systems, software, hardware, cybersecurity, and RA/QA teams each maintain their own artifacts and terminology, making change-impact analysis guesswork.
-4. **Heavyweight legacy MBSE tools:** Traditional desktop MBSE tools promise a single source of truth, but lock models in proprietary binary databases that require specialist training, expensive per-seat licenses, and painful report scripts—leaving reviewers stuck reading exported PDFs anyway.
+Weeks before a 510(k), PMA, or EU MDR submission, engineering grinds to a halt to rebuild traceability matrices by hand.
 
-## How MEMO Architect Solves Them
+- **Word, Excel & Visio** are easy to start with—until change turns them into a maintenance trap.
+- **Legacy desktop MBSE tools** promise a single source of truth—but lock your model in proprietary binary databases that only a handful of specialists can open.
 
-MEMO Architect brings **lightweight, Git-native MBSE** to the whole organization. Your engineering model lives in plain, diffable text files in Git (using the open SysML v2 standard under the hood), while every discipline works in a **purpose-built browser workbench** that generates live diagrams, traceability matrices, automated ISO/IEC/FDA rule checks, and audit-ready Word/PDF DHF documents directly from that single source of truth.
+## A Better Way: Lightweight, Git-Native MBSE
+
+**Model once in Git.** Your architecture, interfaces, risks, and tests live in clean, diffable text files (using open SysML v2 under the hood) with real branches, pull requests, and CI checks.
+
+**Review in the browser.** Leadership, clinical, quality, and regulatory teams open a clean web workbench—no modeling syntax, no desktop licenses.
+
+**Export audit-ready DHF in one click.** Generate ISO 13485 / ISO 14971 Word (`.docx`), PDF, HTML, and Markdown directly from the live model—always current, always traceable.
 
 ---
 
