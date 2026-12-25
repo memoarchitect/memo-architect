@@ -415,16 +415,16 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
 
             {/* Ports section */}
             {bodyHeight > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '4px 0', minWidth: 0 }}>
                     {/* Input ports (left) */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, flex: '1 1 0' }}>
                         {inPorts.map((port) => (
-                            <div key={`in-${port}`} style={{
+                            <div key={`in-${port}`} title={port} style={{
                                 fontSize: FONT.badge, color: '#6B7280', paddingLeft: '8px',
                                 display: 'flex', alignItems: 'center', height: `${portHeight}px`, gap: '4px',
                                 // The handle is placed against the row, not the card, so a pin can be
                                 // grabbed apart from the control handle that sits mid-edge.
-                                position: 'relative',
+                                position: 'relative', minWidth: 0,
                             }}>
                                 {/* The pin *is* the handle. An item flow addresses
                                     `in:<parameter>`, and React Flow drops any edge
@@ -439,19 +439,19 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
                                     // the arrowhead meets the border, not the text row.
                                     style={HIDDEN_HANDLE}
                                 />
-                                {port}
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{port}</span>
                             </div>
                         ))}
                     </div>
                     {/* Output ports (right) */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', alignItems: 'flex-end' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', alignItems: 'flex-end', minWidth: 0, flex: '1 1 0' }}>
                         {outPorts.map((port) => (
-                            <div key={`out-${port}`} style={{
+                            <div key={`out-${port}`} title={port} style={{
                                 fontSize: FONT.badge, color: '#6B7280', paddingRight: '8px',
-                                display: 'flex', alignItems: 'center', height: `${portHeight}px`, gap: '4px',
-                                position: 'relative',
+                                display: 'flex', alignItems: 'center', justifyContent: 'flex-end', height: `${portHeight}px`, gap: '4px',
+                                position: 'relative', minWidth: 0, maxWidth: '100%',
                             }}>
-                                {port}
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{port}</span>
                                 <Handle
                                     id={`out:${port}`}
                                     type="source"

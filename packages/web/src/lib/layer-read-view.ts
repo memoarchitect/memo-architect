@@ -173,8 +173,16 @@ export function systemParts(model: MemoModelDTO, layers: readonly NestingLayer[]
  */
 export function placementForest(model: MemoModelDTO, seeds: ReadonlySet<string>, relationships: readonly string[], kinds: readonly string[]): PlacementNode[] {
     const member = layerMember(model, kinds);
-    const edges = relationships.flatMap(type => relationshipsOfType(model, type))
+    const placedEdges = relationships.flatMap(type => relationshipsOfType(model, type))
         .filter(edge => model.elements[edge.sourceId] && model.elements[edge.targetId] && edge.sourceId !== edge.targetId);
+    // Containment (`ContainsPart` and nested `composes`) runs container → contained (board → node),
+    // the reverse of allocation (`deployedOn`, `packagedIn`, `runsOn`). Flip containment edges whose
+    // child is a member of this layer so the board or enclosure that holds a node appears above it.
+    const containmentEdges = ['containsPart', 'composes'].flatMap(type => relationshipsOfType(model, type))
+        .filter(edge => model.elements[edge.sourceId] && model.elements[edge.targetId] && edge.sourceId !== edge.targetId
+            && member(model.elements[edge.targetId]))
+        .map(edge => ({ ...edge, sourceId: edge.targetId, targetId: edge.sourceId }));
+    const edges = [...placedEdges, ...containmentEdges];
     const reached = new Set<string>();
     const known = (id: string) => seeds.has(id) || reached.has(id);
     for (let grew = true; grew;) {

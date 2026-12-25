@@ -55,6 +55,19 @@ describe('the parts a layer page shows', () => {
         expect(placed.map.within('cpu').map(row => row.element.id)).toEqual(['cpu', 'image', 'Software::alarm']);
     });
 
+    it('shows the board that contains a processing node via ContainsPart', () => {
+        const withBoard: MemoModelDTO = {
+            ...model,
+            relationships: [
+                ...model.relationships,
+                { id: 'c1', type: 'containsPart', sourceId: 'board', targetId: 'cpu' },
+            ],
+        } as unknown as MemoModelDTO;
+        const placed = placedParts(withBoard, { placedBy: ['deployedOn', 'packagedIn'], kinds: placedKinds }, [logicalLayer, builtLayer], 'Pump');
+        expect(placed.map.areas.map(area => area.id)).toEqual(['board', 'spare']);
+        expect(placed.map.within('board').map(row => row.element.id)).toEqual(['board', 'cpu', 'image', 'Software::alarm']);
+    });
+
     it('takes the relation from the ends the ontology names, and a relation open to any part only where those stop', () => {
         const { gives, relationFor } = placementRule(model, placedBy, placedKinds, undefined);
         const between = (source: string, target: string) => relationFor(model.elements[source], model.elements[target])?.name;
