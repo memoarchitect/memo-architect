@@ -1341,7 +1341,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             type: 'source-import:result', payload: { requestId, mode, success: false, errors },
         });
         const model = currentModel();
-        const registries = options.ontologyRegistries;
+        const registries = options.currentRegistries?.() ?? options.ontologyRegistries;
         if (!model) return fail('The model is not loaded yet.');
         if (!registries?.kindRegistry || !registries.relationshipRegistry) return fail('The ontology is not loaded yet.');
         if (!payload.system?.trim()) return fail('Name the system the export came from.');
