@@ -23,15 +23,10 @@ Your SysML v2 files remain the single source of truth. Architect compiles your m
 
 ## Start With What You Need
 
+!!! tip "New to SysML or evaluating MEMO Architect?"
+    Start with **[Features & Capabilities](features-capabilities.md)** — written in plain engineering language and organized by team (Leadership, Clinical, Systems, Software, Hardware, RA/QA, and V&V).
+
 <div class="memo-card-grid" markdown>
-
-<div class="memo-card memo-card-teal" markdown>
-
-### [Why MEMO Architect?](features-capabilities.md)
-
-New to SysML? See features and capabilities organized by team (Clinical, Systems, Software, Hardware, RA/QA, V&amp;V) and what Architect replaces.
-
-</div>
 
 <div class="memo-card memo-card-teal" markdown>
 
