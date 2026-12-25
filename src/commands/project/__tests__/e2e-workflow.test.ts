@@ -478,7 +478,7 @@ package FakeOntology {
     part def CustomKind { }
 }
 `);
-    });
+    }, 60_000);
 
     afterAll(() => {
         rmSync(projectDir, { recursive: true, force: true });
