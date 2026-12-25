@@ -9,7 +9,7 @@
 
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
 import type { ActivityNodeType, DiagramLayout, MemoElement, MemoModelDTO, MemoRelationship, OntologyRegistriesDTO } from '@engine/browser';
-import { activityNodeType, carriedItem, isControlNode } from '@engine/browser';
+import { activityNodeType, canonicalFunctionId, carriedItem, isControlNode } from '@engine/browser';
 
 import { EDGE, FONT } from '../../styles/tokens';
 import { elk, type LayoutResult } from '../layout';
@@ -375,15 +375,43 @@ export interface LaneInfo {
 
 /** Who or what does each of these actions, in model order: whoever performs it and whatever it is allocated to. A step can be done by a person and a system together. */
 export function allocationTargets(actions: MemoElement[], model: MemoModelDTO): Map<string, string[]> {
-    const targets = new Map(actions.map(el => [el.id, new Set<string>()]));
+    const direct = new Map<string, Set<string>>();
+    const performedActions = new Map<string, string[]>();
+    const addDirect = (actionId: string, targetId: string) => {
+        let set = direct.get(actionId);
+        if (!set) direct.set(actionId, set = new Set());
+        set.add(targetId);
+    };
     for (const edge of model.relationships) {
-        if (edge.type === 'allocatedTo' && model.elements[edge.targetId]) targets.get(edge.sourceId)?.add(edge.targetId);
-        // An action that performs another one reuses it; it is not who does it.
-        if (edge.type === 'performs' && model.elements[edge.sourceId] && model.elements[edge.sourceId].construct !== 'action') targets.get(edge.targetId)?.add(edge.sourceId);
+        if (edge.type === 'allocatedTo' && model.elements[edge.targetId]) addDirect(edge.sourceId, edge.targetId);
+        if (edge.type === 'performs' && model.elements[edge.sourceId]) {
+            if (model.elements[edge.sourceId].construct !== 'action') {
+                addDirect(edge.targetId, edge.sourceId);
+            } else if (model.elements[edge.targetId]?.construct === 'action') {
+                let list = performedActions.get(edge.sourceId);
+                if (!list) performedActions.set(edge.sourceId, list = []);
+                list.push(edge.targetId);
+            }
+        }
     }
     return new Map(actions.map(el => {
-        const found = [...targets.get(el.id)!];
-        return [el.id, found.length > 0 ? found : el.allocatedTo ? [el.allocatedTo] : []];
+        const own = [...(direct.get(el.id) ?? [])];
+        if (own.length > 0) return [el.id, own];
+        if (el.allocatedTo) return [el.id, [el.allocatedTo]];
+        // A step that reuses a canonical activity (`action prescribe { perform oaPrescribe; }`) inherits its
+        // canonical activity's performer/allocation when the usage itself has none.
+        const seen = new Set<string>([el.id]);
+        const inherited = new Set<string>();
+        for (const at of seen) {
+            const canonical = canonicalFunctionId(model, at);
+            if (canonical && canonical !== at) seen.add(canonical);
+            for (const target of performedActions.get(at) ?? []) seen.add(target);
+            if (at === el.id) continue;
+            for (const target of direct.get(at) ?? []) inherited.add(target);
+            const targetEl = model.elements[at];
+            if (!direct.get(at)?.size && targetEl?.allocatedTo) inherited.add(targetEl.allocatedTo);
+        }
+        return [el.id, [...inherited]];
     }));
 }
 

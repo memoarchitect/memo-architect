@@ -5030,9 +5030,9 @@ function DiagramCanvasInner() {
                 {!toolbarCollapsed && !readOnly && toolbarPlacement === 'side' && <aside
                     aria-label="Diagram tools"
                     className="flex shrink-0 flex-col border-r"
-                    style={{ width: 126, background: '#FAFAF8', borderColor: '#E5E5E0' }}
+                    style={{ width: 136, background: '#FAFAF8', borderColor: '#E5E5E0' }}
                 >
-                    <div className="flex items-center justify-between px-3 py-2" style={{ background: '#F0F0ED', borderBottom: '1px solid #E5E5E0' }}>
+                    <div className="flex items-center justify-between px-2 py-2" style={{ background: '#F0F0ED', borderBottom: '1px solid #E5E5E0' }}>
                         <span style={{ fontSize: FONT.xs, fontWeight: 600, color: '#374151' }}>Toolbar</span>
                         <span className="flex items-center gap-1">
                             {placementButton}

@@ -222,7 +222,7 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
                     <p style={{ ...muted, fontSize: 12 }}>An existing step comes from another scenario and stays one step: edit it once, both scenarios change.</p>
                 </div>
             </aside>}
-            <main aria-label={view === 'diagram' ? 'Scenario diagram area' : 'Scenario table'} style={{ ...panel, flex: '999 1 520px', padding: 12, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 'calc(100vh - 230px)' }}>
+            <section aria-label={view === 'diagram' ? 'Scenario diagram area' : 'Scenario table'} style={{ ...panel, flex: '1 1 360px', padding: 12, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 'calc(100vh - 230px)' }}>
                 {selectionBar}
                 {view === 'diagram' ? diagram : <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                     <thead><tr style={{ textAlign: 'left', color: COLOR.muted }}>
@@ -237,7 +237,7 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
                             <ElementChip key={item.id} model={model} element={item} onClick={() => onOpenWork(item.id)} />)}</span> : '—'}</td>}
                     </tr>)}</tbody>
                 </table>}
-            </main>
+            </section>
         </div>
     </section>;
 }

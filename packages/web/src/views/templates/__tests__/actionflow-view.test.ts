@@ -789,3 +789,23 @@ describe('the reading direction', () => {
         expect(size('a').height).toBe(size('b').height);
     });
 });
+
+describe('assignLanes inherited performers', () => {
+    it('inherits performer swimlanes from a performed canonical step while preserving own allocations', () => {
+        const nurse = el('nurse', { name: 'Nurse', construct: 'part', kind: 'User' });
+        const pump = el('pump', { name: 'Infusion Pump', construct: 'part', kind: 'System' });
+        const canonical = el('oaProgram', { name: 'Program prescription', construct: 'action', kind: 'OperativeAction' });
+        const stepInherited = el('s::program', { name: 'program', construct: 'action', kind: 'ActionUsage' });
+        const stepOwn = el('s::programOwn', { name: 'programOwn', construct: 'action', kind: 'ActionUsage' });
+        const m = model([nurse, pump, canonical, stepInherited, stepOwn], [
+            { id: 'r1', type: 'performs', sourceId: 's::program', targetId: 'oaProgram', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r2', type: 'performs', sourceId: 's::programOwn', targetId: 'oaProgram', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r3', type: 'performs', sourceId: 'nurse', targetId: 'oaProgram', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r4', type: 'allocatedTo', sourceId: 's::programOwn', targetId: 'pump', sourceEnd: '', targetEnd: '', file: '' },
+        ]);
+        const { laneOf, lanes } = assignLanes([stepInherited, stepOwn], m);
+        expect(laneOf.get('s::program')).toBe('nurse');
+        expect(laneOf.get('s::programOwn')).toBe('pump');
+        expect(lanes.map(l => l.label)).toEqual(['Nurse', 'Infusion Pump']);
+    });
+});
