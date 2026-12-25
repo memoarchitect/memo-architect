@@ -47,9 +47,10 @@ export function UnifiedTopBar({ problemsOpen, onToggleProblems }: UnifiedTopBarP
             </button>
             {/* The model assistant opens from the header, so nothing floats over a page's own buttons. */}
             {isFeatureEnabled('ai-tools') && (
-                <button type="button" className="us-action" onClick={() => window.dispatchEvent(new Event(OPEN_AI_CHAT))}
-                    title="Ask the model assistant" aria-label="Ask the model assistant">
-                    <ChatSvg />
+                <button type="button" className="us-action us-ai-chat" onClick={() => window.dispatchEvent(new Event(OPEN_AI_CHAT))}
+                    title="Ask the model assistant" aria-label="Ask the model assistant"
+                    style={{ padding: '4px 7px' }}>
+                    <MemoBrainSvg size={22} />
                 </button>
             )}
         </>}>
@@ -76,10 +77,15 @@ function ShieldSvg() {
     );
 }
 
-function ChatSvg() {
+export function MemoBrainSvg({ size = 22 }: { size?: number }) {
+    const height = Math.round((size * 40) / 44);
     return (
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        <svg width={size} height={height} viewBox="0 0 44 40" fill="none" aria-hidden="true">
+            <rect x="3" y="3" width="38" height="26" rx="13" ry="13" fill="#2DD4A8" fillOpacity="0.16" stroke="#2DD4A8" strokeWidth="3" />
+            <path d="M12 29 Q10 37 8 38 Q14 35 18 29" fill="#2DD4A8" fillOpacity="0.16" stroke="#2DD4A8" strokeWidth="3" strokeLinejoin="round" />
+            <circle cx="15" cy="16" r="2.8" fill="#2DD4A8" />
+            <circle cx="22" cy="16" r="2.8" fill="#2DD4A8" />
+            <circle cx="29" cy="16" r="2.8" fill="#2DD4A8" />
         </svg>
     );
 }

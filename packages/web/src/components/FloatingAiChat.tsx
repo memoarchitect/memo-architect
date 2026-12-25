@@ -3,6 +3,7 @@
 // right-hand Model Assistant sidebar without leaving the current page.
 
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { MemoBrainSvg } from './UnifiedTopBar';
 import './floating-ai-chat.css';
 
 const ChatPanel = lazy(() => import('../views/ChatPanel').then(m => ({ default: m.ChatPanel })));
@@ -31,7 +32,7 @@ export function FloatingAiChat() {
                 <aside className="fac-sidebar" aria-label="Model Assistant chat">
                     <div className="fac-head">
                         <div className="fac-title">
-                            <span className="fac-spark" aria-hidden="true">✦</span>
+                            <MemoBrainSvg size={24} />
                             <span>Model Assistant</span>
                         </div>
                         <button
