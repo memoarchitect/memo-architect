@@ -139,7 +139,7 @@ Use allocations and typed interfaces to state the design intent explicitly.
 | Replace an underspecified implementation connection | **Make precise** |
 
 The next release renames the deployment relations and removes `HostedBy`. See
-[Next release](../release-notes.md#next-release).
+[1.0.0](../release-notes.md#100).
 
 The Logical read view can propose connections from functional flows.
 Review the evidence before you accept a proposal.

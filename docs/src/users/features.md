@@ -7,7 +7,7 @@ engineering model.
 
 !!! note "This page describes the next release"
     The published 0.30 packages differ in page names, relationship names and some features.
-    [Next release](../release-notes.md#next-release) says what changes.
+    [1.0.0](../release-notes.md#100) says what changes.
 
 ## Finding your way
 

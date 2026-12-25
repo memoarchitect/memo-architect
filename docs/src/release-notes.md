@@ -2,9 +2,9 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
-## Next release
+## 1.0.0
 
-The changes in this section are in the repository and are not yet published to npm. The version number is set when the release is made. The ontology has breaking changes: read [its notes for the next release](https://memoarchitect.com/memo/release-notes/next/) before you update a model.
+First stable release of MEMO Architect under [Semantic Versioning](https://semver.org/). Includes breaking ontology updates from `0.30.x`: read the [MEMO Ontology 1.0 release notes](https://memoarchitect.com/memo/release-notes/) before migrating an existing model.
 
 ### Changed
 
@@ -19,6 +19,9 @@ The changes in this section are in the repository and are not yet published to n
 
 ### Added
 
+- **Verification & Validation** adds dedicated **Test workflows & scenarios** (`/verification/workflows`) and **Function → Test coverage** (`/verification/function-coverage`) views with `TestCategoryKind` (`software`, `hardware`, `firmware`, `system`, `cybersecurity`, `usability`, …) and `TestLevelKind` (`unit`, `integration`, `subassembly`, `system`) filters, live transitive `Test → Function → Requirement` resolution, and inline `ExercisesFunction` / `VerifiedBy` linking.
+- **Per-system scoping & Focus Mode:** Logical, Software, Hardware, Interfaces (ICDs), UI Screens, SOUP, and DHF all scope cleanly by System of Systems and constituent system; Nested System Explorer adds full-screen **Focus Mode**; **Glossary & Acronyms** (`/glossary`) gets a dedicated page.
+- **Hardware BOM JSON importer:** Import structured Hardware BOM JSON directly into SysML v2 alongside CycloneDX SBOM and CSV importers.
 - **Cybersecurity** shows one system or the whole model: threats by STRIDE category, the attack surface worked out from the architecture, stored information and trust boundaries, and the triage of vulnerabilities. It reads vulnerabilities from CycloneDX and writes the decisions as OpenVEX. It also exports draft tables based on SPECTRA as CSV, JSON or SysML, and lists what the model does not state. `memo-architect export spectra` and `memo-architect import spectra` do the same from the command line, both ways.
 - **Risk** brings the ISO 14971 libraries, the risk estimates, the hardware and software failure modes, the use-related risks and the clinical harms together, as sheets or in the explorer.
 - **Nested System Explorer** opens a system as an internal block diagram and goes down through its logical, hardware and software parts.
