@@ -182,3 +182,79 @@ it('scopes logical architecture by SoS and concrete system without flattening ac
     expect(host.textContent).not.toContain('Valve Controller');
     expect(host.textContent).not.toContain('Alarm Subsystem');
 });
+
+it('scopes software by SoS and concrete system by default when workspace homes exist', () => {
+    const swModel = {
+        elements: Object.fromEntries([
+            el('sos', 'SystemOfSystems', 'Therapy Platform'),
+            el('pump', 'System', 'Infusion Pump System'),
+            el('mon', 'System', 'Patient Monitor System'),
+            el('platformSw', 'SoftwareSystem', 'Platform Software'),
+            el('platformCore', 'SoftwareModule', 'Sync Service'),
+            el('pumpSw', 'SoftwareSystem', 'Pump Firmware'),
+            el('pumpMod', 'SoftwareModule', 'Dose Loop'),
+            el('monSw', 'SoftwareSystem', 'Monitor App'),
+            el('monMod', 'SoftwareModule', 'Alarm Engine'),
+        ].map(item => [item.id, item])),
+        relationships: [
+            link('composes', 'sos', 'pump'),
+            link('composes', 'sos', 'mon'),
+            link('composes', 'platformSw', 'platformCore'),
+            link('composes', 'pumpSw', 'pumpMod'),
+            link('composes', 'monSw', 'monMod'),
+            link('realizedBy', 'sos', 'platformSw'),
+            link('realizedBy', 'pump', 'pumpSw'),
+            link('realizedBy', 'mon', 'monSw'),
+        ],
+        diagrams: [],
+        registries: {
+            kinds: [
+                kind('SystemOfSystems', 'System of systems'),
+                kind('System', 'System'),
+                kind('SoftwareElement', 'Software element'),
+                kind('SoftwareSystem', 'Software system', 'SoftwareElement'),
+                kind('SoftwareModule', 'Software module', 'SoftwareElement'),
+            ],
+            relationships: [],
+        },
+        workspaceMembership: {
+            workspaces: [
+                { root: 'sos', scope: 'sos', name: 'Therapy Platform' },
+                { root: 'pump', scope: 'system', name: 'Infusion Pump System' },
+                { root: 'mon', scope: 'system', name: 'Patient Monitor System' },
+            ],
+            home: {
+                sos: 'sos',
+                platformSw: 'sos',
+                platformCore: 'sos',
+                pump: 'pump',
+                pumpSw: 'pump',
+                pumpMod: 'pump',
+                mon: 'mon',
+                monSw: 'mon',
+                monMod: 'mon',
+            },
+            membership: {},
+            definitionOf: {},
+            unassigned: [],
+        },
+    } as unknown as MemoModelDTO;
+
+    // SoS software scope shows only SoS-level platform software, not constituent systems' software.
+    const sosSw = familyParts(swModel, 'software', [], 'sos');
+    expect(names(sosSw.trees)).toEqual(['Platform Software']);
+    expect(names(sosSw.trees[0].children())).toEqual(['Sync Service']);
+
+    // Concrete system software scope shows only that system's software.
+    const pumpSw = familyParts(swModel, 'software', [], 'pump');
+    expect(names(pumpSw.trees)).toEqual(['Pump Firmware']);
+    expect(names(pumpSw.trees[0].children())).toEqual(['Dose Loop']);
+
+    // PartFamilyHome for software defaults to the active SoS/system scope instead of flattening all systems.
+    useModelStore.setState({ model: swModel });
+    render(<PartFamilyHome family="software" />);
+    expect(host.querySelector('h1')!.textContent).toBe('Software');
+    expect(host.textContent).toContain('Platform Software');
+    expect(host.textContent).not.toContain('Pump Firmware');
+    expect(host.textContent).not.toContain('Monitor App');
+});

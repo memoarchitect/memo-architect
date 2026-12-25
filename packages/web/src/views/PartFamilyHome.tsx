@@ -31,8 +31,8 @@ const VIEWS = ['tiles', 'table', 'explorer', 'diagram'] as const;
 
 const WORDS: Record<PartFamily, { title: string; lead: string; none: string }> = {
     logical: { title: 'Logical', none: 'No logical architecture elements in this system.', lead: 'Logical architecture scoped by System of Systems or constituent system: subsystems, logical components, and decomposition.' },
-    software: { title: 'Software', none: 'The model declares no software.', lead: 'The software of the model: each software system with what it is made of, and the runtime environments and deployment units that carry it. SOUP items and UI screens have their own pages.' },
-    hardware: { title: 'Hardware', none: 'The model declares no hardware.', lead: 'The hardware of the model: each assembly with its parts, and the processing nodes and memory devices with what is deployed on them.' },
+    software: { title: 'Software', none: 'No software elements in this system.', lead: 'Software scoped by System of Systems or constituent system: software systems, modules, and runtime environments. SOUP items and UI screens have their own pages.' },
+    hardware: { title: 'Hardware', none: 'No hardware elements in this system.', lead: 'Hardware scoped by System of Systems or constituent system: assemblies, parts, processing nodes, and memory devices.' },
 };
 
 export function PartFamilyHome({ family }: { family: PartFamily }) {
@@ -40,17 +40,18 @@ export function PartFamilyHome({ family }: { family: PartFamily }) {
     const layers = useModelStore(s => s.guide?.layers);
     const navigate = useNavigate();
     const [view, setView] = useTileView(family, VIEWS, 'diagram');
-    const [familySystemFilter, setFamilySystemFilter] = useState<string>('');
+    // null = follow systemScope (SoS / active workspace); '' = explicitly viewing All systems.
+    const [explicitFilter, setExplicitFilter] = useState<string | null>(null);
     useGuideEvaluation();
     const systemScope = useSystemScopedElements({
         scope: 'sos-and-system',
         defaultToMostPopulated: false,
     });
-    // Logical is always scoped to the selected SoS or concrete system (when the model has workspaces);
-    // Software and Hardware default to "All systems" and let the user narrow to any SoS or system.
-    const activeSystemId = family === 'logical'
-        ? systemScope.systemId
-        : (familySystemFilter || undefined);
+    const hasWorkspaceHomes = Boolean(model?.workspaceMembership?.home && Object.keys(model.workspaceMembership.home).length > 0);
+    // All three families are SoS/system-driven when workspace homes exist (and logical always is).
+    const activeSystemId = explicitFilter !== null
+        ? (explicitFilter || undefined)
+        : (family === 'logical' || hasWorkspaceHomes ? systemScope.systemId : undefined);
     // The layer that nests its families apart is the design of both; the one that places by allocation is where they run.
     const design = layers?.find(layer => layer.treeKinds?.length), service = layers?.find(layer => layer.placedBy?.length);
     const parts = useMemo(() => model && familyParts(model, family, service?.placedBy, activeSystemId), [model, family, service, activeSystemId]);
@@ -103,11 +104,18 @@ export function PartFamilyHome({ family }: { family: PartFamily }) {
                         {systemScope.choices.length > 0 && (
                             <SystemSelect
                                 tree
-                                label={family === 'logical' ? 'System' : 'Filter by system'}
+                                label="System"
                                 choices={systemScope.choices}
                                 leading={family === 'logical' ? [] : [{ value: '', label: 'All systems' }]}
                                 value={activeSystemId ?? ''}
-                                onChange={id => family === 'logical' ? systemScope.setSystem(id) : setFamilySystemFilter(id)}
+                                onChange={id => {
+                                    if (id) {
+                                        setExplicitFilter(null);
+                                        systemScope.setSystem(id);
+                                    } else {
+                                        setExplicitFilter('');
+                                    }
+                                }}
                             />
                         )}
                         <ViewSwitch views={VIEWS} value={view} onChange={setView} />

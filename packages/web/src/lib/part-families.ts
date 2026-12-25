@@ -85,6 +85,17 @@ export function familyParts(model: MemoModelDTO, family: PartFamily, placedBy: r
             }
         }
 
+        // Also include parts that explicitly realize this system (e.g. SoftwareSystem / HardwareSystem
+        // linked to a System via `realizedBy`).
+        const scopeDefId = definitionOf[scopeSystemId];
+        for (const { sourceId, targetId } of relationshipsOfType(model, 'realizedBy')) {
+            if (sourceId !== scopeSystemId && sourceId !== scopeDefId) continue;
+            const target = model.elements[targetId];
+            if (target?.construct === 'part' && (designed(target) || carries(target))) {
+                allowedIds.add(target.id);
+            }
+        }
+
         const directChildren = (id: string) => [
             ...(held.get(id) ?? []),
             ...(definitionOf[id] ? (held.get(definitionOf[id]) ?? []) : []),
@@ -93,15 +104,32 @@ export function familyParts(model: MemoModelDTO, family: PartFamily, placedBy: r
 
         if (scopeEntry?.scope === 'sos') {
             // For a System of Systems, include its direct constituent systems/parts
-            // (even when each constituent system has its own workspace home), but do
-            // not pull in the internal parts of constituent systems.
+            // (even when each constituent system has its own workspace home), and walk
+            // descendants of any non-system SoS-level part (e.g. platform SoftwareSystem),
+            // without pulling in the internal parts of constituent concrete systems.
+            const queue: string[] = [];
             for (const child of directChildren(scopeSystemId)) {
                 allowedIds.add(child.id);
+                if (!concreteSystems.has(child.id)) queue.push(child.id);
+            }
+            for (const id of allowedIds) {
+                if (id !== scopeSystemId && !concreteSystems.has(id)) queue.push(id);
+            }
+            while (queue.length > 0) {
+                const current = queue.pop()!;
+                for (const child of directChildren(current)) {
+                    const childHome = home[child.id];
+                    if (concreteSystems.has(child.id) || (childHome && concreteSystems.has(childHome))) continue;
+                    if (!allowedIds.has(child.id)) {
+                        allowedIds.add(child.id);
+                        queue.push(child.id);
+                    }
+                }
             }
         } else {
-            // For a concrete system, walk its composed/placed descendants that are not
-            // at home in a different concrete system.
-            const queue = [scopeSystemId];
+            // For a concrete system, walk its composed/placed descendants (and descendants of any
+            // software/hardware root realizing it) that are not at home in a different concrete system.
+            const queue = [...allowedIds];
             while (queue.length > 0) {
                 const current = queue.pop()!;
                 for (const child of directChildren(current)) {
@@ -112,6 +140,17 @@ export function familyParts(model: MemoModelDTO, family: PartFamily, placedBy: r
                         queue.push(child.id);
                     }
                 }
+            }
+        }
+
+        // Include any realization host (RuntimeEnvironment, ProcessingNode, etc.) that carries an allowed part.
+        for (const [hostId, hosted] of placed.entries()) {
+            const host = model.elements[hostId];
+            if (!host || !carries(host)) continue;
+            const hostHome = home[hostId];
+            if (hostHome && hostHome !== scopeSystemId && concreteSystems.has(hostHome)) continue;
+            if (hosted.some(part => allowedIds!.has(part.id))) {
+                allowedIds.add(hostId);
             }
         }
     }
