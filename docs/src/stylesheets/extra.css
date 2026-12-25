@@ -498,3 +498,40 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* ── Page header with launcher tile icon and subtle route pill ─────────── */
+.memo-page-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+
+.memo-page-head .memo-tile-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+
+.memo-page-head .memo-tile-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.memo-page-head h1 {
+  margin: 0 !important;
+  line-height: 1.2 !important;
+}
+
+.memo-route-pill {
+  display: inline-block;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(15, 118, 110, 0.1);
+  color: #0F766E;
+  vertical-align: middle;
+  margin-left: 8px;
+}

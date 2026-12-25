@@ -1,32 +1,21 @@
-# Hardware
+<div class="memo-page-head" markdown><span class="memo-tile-icon" style="background:#C2410C"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6zM10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><h1>Hardware &amp; BOM <span class="memo-route-pill">/hardware</span> <span class="memo-route-pill">/bom</span></h1></div>
 
-The **Hardware** tools cover system-scoped physical assemblies, electronics, mechanical enclosures, processing nodes, and the Hardware Bill of Materials (BOM) with JSON import.
+## Hardware Architecture (`/hardware`)
 
----
+Displays your SoS- and system-scoped physical decomposition (`HardwareSystem`, `HardwareAssembly`, `PCB`, `Cable`, `MechanicalEnclosure`) alongside realization nodes (`ProcessingNode`, `MemoryDevice`) showing what software is deployed on each hardware target.
 
-## 1. Hardware Architecture (`/hardware`)
-
-**What it is:** SoS- and system-scoped view of `HardwareSystem`, `HardwareAssembly`, `PCB`, `Cable`, `MechanicalEnclosure`, `ProcessingNode`, and `MemoryDevice` elements.
-
-**Step-by-step:**
-1. Select your **System of Systems** or constituent **System** (or `All systems`) in the header dropdown.
-2. Switch between **Diagram**, **Tiles**, **Table**, and **Explorer** views.
-3. Click any assembly or processing node to inspect its physical ports, deployed software runtimes, and part numbers.
+- Switch between **System of Systems**, any constituent **System**, or **All systems** from the header dropdown.
+- Toggle **Diagram**, **Tiles**, **Table**, and **Explorer** views.
 
 ---
 
-## 2. Hardware Bill of Materials (`/bom`)
-
-**What it is:** Complete hardware parts roll-up across the whole model or a selected system, with built-in **BOM JSON** import and CSV export.
+## Hardware Bill of Materials (`/bom`)
 
 ![Hardware BOM](../images/screenshots/bom-workbench.png)
 
-**Step-by-step:**
-1. Filter by **Whole model**, **System of Systems**, or any constituent **System**, and search by part name, part number, or kind.
-2. Switch between **Table**, **Tiles**, and **Tree** (`DecompositionTree`) views, or click **Export CSV** for procurement and manufacturing handoff.
-3. To import an external hardware BOM:
-   - Click **Import BOM JSON** in the toolbar.
-   - Select a structured BOM JSON (`items`/`parts`/`bom`/`components` with optional nested `children`), flat JSON array, or CycloneDX hardware JSON.
-   - Review the hierarchical preview table and click **Save** to write valid SysML v2 under `model/bom/`.
+### How It Works
 
-See [Hardware BOM JSON Format](../cli/import/bom.md) for all supported fields and `kind` aliases.
+1. **Live roll-up:** Counts physical part usages across the whole model or a selected system, showing kind, part number, supplier, parent assembly, and description in **Table**, **Tiles**, or **Tree** view, with one-click **Export CSV**.
+2. **Import BOM JSON:** Click **Import BOM JSON** to import structured JSON BOMs (including nested sub-assemblies), flat JSON arrays, or CycloneDX hardware BOMs, review the hierarchical preview table, and save directly into `model/bom/`.
+
+See [Hardware BOM (JSON) Format](../cli/import/bom.md) for all supported fields and `kind` aliases.

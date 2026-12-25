@@ -33,6 +33,7 @@ theme:
     # which is what lets Learn the Model, Use the Workbench, and Practical
     # Guides nest. Matches the memo ontology docs.
     - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.indexes
     - navigation.top
     - toc.follow
@@ -100,15 +101,37 @@ nav:
       - 5-Minute Quickstart: getting-started/quickstart.md
   - Apps & Tools:
       - Overview: workbench/overview.md
-      - Explore: workbench/explore.md
-      - Behavioral: workbench/behavioral.md
-      - Structural: workbench/structural.md
-      - Software: workbench/software.md
+      - Explore:
+          - Home & Overview: workbench/explore.md
+          - Books, Pathways & Views: workbench/explore/books.md
+          - Nested System Explorer: workbench/explore/nested-system-explorer.md
+          - Model Explorer & Glossary: workbench/explore/model-explorer-glossary.md
+      - Behavioral:
+          - Context & Clinical Procedures: workbench/behavioral/context-clinical.md
+          - Operational & Functional: workbench/behavioral/functions-operational.md
+          - Capabilities & Features: workbench/behavioral/capabilities-features.md
+      - Structural:
+          - Systems & Logical: workbench/structural/systems-logical.md
+          - Interfaces (ICDs): workbench/structural/interfaces.md
+      - Software:
+          - Software Architecture: workbench/software/architecture.md
+          - UI Screens: workbench/software/ui-screens.md
+          - SOUP (IEC 62304): workbench/software/soup.md
+          - Cybersecurity & SBOM: workbench/software/cyber-sbom.md
       - Hardware: workbench/hardware.md
-      - Assurance: workbench/assurance.md
-      - Review: workbench/review.md
-      - Artifacts: workbench/artifacts.md
-      - Tools & Workspace: workbench/tools-workspace.md
+      - Assurance:
+          - Requirements: workbench/assurance/requirements.md
+          - Risk Analysis (ISO 14971): workbench/assurance/risk.md
+          - Human Factors & V&V: workbench/assurance/verification-hf.md
+      - Review:
+          - Traceability, DSM & Review: workbench/review/traceability-dsm.md
+          - Rules & Statistics: workbench/review/rules-statistics.md
+      - Artifacts:
+          - DHF Workbench: workbench/artifacts/dhf.md
+          - Releases & Jupyter Analysis: workbench/artifacts/releases-analysis.md
+      - Tools & Workspace:
+          - Settings & Ontology Viewer: workbench/tools/settings-ontology.md
+          - Variability, Import, Impact & AI/MCP: workbench/tools/variability-ai-mcp.md
   - Modeling:
       - Overview: modeling/index.md
       - Layers:

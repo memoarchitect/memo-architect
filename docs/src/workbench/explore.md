@@ -1,80 +1,21 @@
-# Explore
+<div class="memo-page-head" markdown><span class="memo-tile-icon" style="background:#64748B"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span><h1>Explore &amp; Home <span class="memo-route-pill">/</span></h1></div>
 
-The **Explore** group is how engineers, reviewers, and new team members navigate a MEMO model—from a high-level project overview down to curated viewpoint books, step-by-step methodology pathways, raw SysML element catalogs, and live nested architecture diagrams.
+The **Explore** group is how engineers, reviewers, and new team members navigate a MEMO model—from the **Home** health dashboard down to curated ISO 42010 viewpoint books, methodology pathways, raw SysML element catalogs, live nested architecture diagrams, and the domain glossary.
 
 ![How the Explore apps work together](../images/explore-map.svg)
 
----
+## Home Dashboard (`/`)
 
-## Home (`/`)
+**Home** is the project landing page and health summary. Start every review session here to inspect:
 
-**What it is:** The project landing page and health summary.
-
-**When to use it:** Start every review session here to see the model's top-level systems, clinical procedures, completeness score, validation warnings, and quick links into the rest of the workbench.
+- **Top-level System of Systems & constituent systems:** Jump straight into a system's workspace scope or open its Books and DHF.
+- **Clinical procedures & operational context:** See the active clinical workflows modeled in the project.
+- **Model completeness & rule health:** Review live completeness scores and open validation findings before drilling into detailed tools.
 
 ![MEMO Architect Home Dashboard](../images/screenshots/home-dashboard.png)
 
----
+## Explore Sub-Apps
 
-## Books (`/viewpoints`)
-
-**What it is:** **Books** are curated, narrative engineering documents built directly from your SysML v2 model—aligned with **ISO/IEC/IEEE 42010** architecture descriptions.
-
-Instead of forcing reviewers to hunt through raw diagrams, a Book organizes chapters in reading order, combining Markdown prose with live embedded diagrams, tables, traceability matrices, and `memo-query` blocks that always stay synchronized with the SysML source.
-
-- **Per-system discovery:** Architect automatically discovers books in `model/sos/viewpoints/**/*.md`, `model/systems/<system>/viewpoints/**/*.md`, and legacy `dashboards/` folders, grouping them under their owning System of Systems or constituent System.
-- **Shareable read-only export:** Run `memo-architect view` to publish all project books into a standalone static reader for design reviews and regulatory audits.
-
-![Viewpoint Book Reader](../images/screenshots/book-reader.png)
-
----
-
-## Guided Pathways (`/method`)
-
-**What it is:** An interactive **methodology map** that walks teams through the medical-device modeling lifecycle in order—from Context and Operational Use through Functional, Logical, Software/Hardware Implementation, Realization, Risk, Usability, Cybersecurity, and V&V.
-
-**When to use it:** Ideal when onboarding a new team, starting a new device model, or checking which method steps still have open gaps for the active system.
-
----
-
-## View Explorer (`/viewpoints`)
-
-**What it is:** The tree browser of every declared SysML v2 `view` and `viewpoint` in the project (BDDs, IBDs, Use Cases, Action Flows, State Machines, Sequences, Grids).
-
-**When to use it:** When you already know the specific diagram or viewpoint you want to open, inspect, or edit directly.
-
----
-
-## Model Explorer (`/catalog`)
-
-**What it is:** The complete element catalog of the compiled model, grouped by layer and kind with live element counts.
-
-**How to use it:**
-1. Open **Explore → Model Explorer** (`/catalog`).
-2. Filter by **All**, **Architecture**, **Assurance**, **Vocabulary**, or **Selector**, or type in the search box.
-3. Click **Open** on any kind card (e.g. `Requirement`, `Need`, `Logical component`, `Anatomy entity`) to list all elements of that kind and inspect their properties and relations.
-
-![Model Explorer](../images/screenshots/explore-model-explorer.png)
-
----
-
-## Nested System Explorer (`/nested-system-explorer`)
-
-**What it is:** An interactive, infinite-depth **architecture drill-down studio**. It pairs a hierarchical part tree on the left, a live interconnection diagram (IBD) in the center, and a tabbed element inspector on the right.
-
-**When to use it:** When reviewing or presenting how a System of Systems decomposes into constituent systems, subsystems, boards, and software modules—and how they connect across internal ports.
-
-- **System & Layer Filters:** Pick the System of Systems or any constituent `System` from the tree dropdown, and filter by `All layers`, `Logical`, `Hardware`, or `Software`.
-- **Focus Mode:** Click **Focus Mode** to hide the side panels and expand the diagram full-screen. Single-click any child box to drill directly into its internal architecture; press `Esc` to exit.
-
-![Nested System Explorer](../images/screenshots/nested-system-explorer.png)
-
----
-
-## Glossary & Acronyms (`/glossary`)
-
-**What it is:** A dedicated, searchable reference of every domain term, acronym, and definition declared in your model (`GlossaryTerm` / vocabulary entries).
-
-**When to use it:** During cross-functional reviews (clinical, regulatory, software, hardware) to ensure every team shares the exact same terminology.
-
-![Glossary & Acronyms](../images/screenshots/glossary.png)
+- **[Books, Pathways & View Explorer](explore/books.md)** — curated ISO/IEC/IEEE 42010 narrative books (`/viewpoints`), Guided Pathways (`/method`), and the raw View Explorer.
+- **[Nested System Explorer](explore/nested-system-explorer.md)** — infinite-depth interactive IBD drill-down studio with Focus Mode (`/nested-system-explorer`).
+- **[Model Explorer & Glossary](explore/model-explorer-glossary.md)** — full compiled element catalog (`/catalog`) and searchable domain glossary & acronyms (`/glossary`).
