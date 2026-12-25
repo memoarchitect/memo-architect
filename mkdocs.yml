@@ -96,17 +96,20 @@ nav:
   - Get Started:
       - Prerequisites & Compilers: getting-started/prerequisites.md
       - Installation: getting-started/installation.md
+      - Initialize & Project Structure: getting-started/project-structure.md
       - 5-Minute Quickstart: getting-started/quickstart.md
-      - Project Structure: getting-started/project-structure.md
-  - Workbench Guide:
-      - Overview & Navigation: workbench/overview.md
-      - Systems & Nested Explorer: workbench/systems-explorer.md
-      - Interfaces, BOM & SOUP: workbench/interfaces-bom-soup.md
-      - UI Screens & Usability: workbench/ui-screens.md
-      - Books, Viewpoints & Diagrams: workbench/books-diagrams.md
-      - Validation, Rules & Traceability: workbench/validation-traceability.md
-      - DHF Workbench & Releases: workbench/dhf-releases.md
-      - Glossary, Analysis & AI (MCP): workbench/glossary-analysis-ai.md
+      - Importing Data: cli/import-export.md
+  - Apps & Tools:
+      - Overview: workbench/overview.md
+      - Explore: workbench/explore.md
+      - Behavioral: workbench/behavioral.md
+      - Structural: workbench/structural.md
+      - Software: workbench/software.md
+      - Hardware: workbench/hardware.md
+      - Assurance: workbench/assurance.md
+      - Review: workbench/review.md
+      - Artifacts: workbench/artifacts.md
+      - Tools & Workspace: workbench/tools-workspace.md
   - Modeling:
       - modeling/index.md
       - Layers:
