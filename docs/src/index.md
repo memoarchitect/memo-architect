@@ -14,8 +14,8 @@ Your SysML v2 files remain the single source of truth. Architect compiles the mo
 | **`@memoarchitect/tools`** | The `memo` CLI compiler pipeline, closure validator, and query engine used locally and in CI. |
 | **`@memoarchitect/architect`** | The `memo-architect` CLI, interactive web workbench, dedicated read-only Viewer, DHF generator, and MCP server. |
 
-!!! note "Version"
-    This documentation tracks MEMO Architect (currently 0.30.4), preparing for the **1.0** release. See [Release Notes](release-notes.md) for what is new.
+!!! note "MEMO 1.0"
+    This documentation covers MEMO Architect (currently 1.0.0). See [Release Notes](release-notes.md) for what is new in 1.0.
 
 ## Quickstart (5 Minutes)
 

@@ -1,6 +1,6 @@
 {
   "name": "@memoarchitect/architect",
-  "version": "0.30.4",
+  "version": "1.0.0",
   "description": "Interactive workbench, diagram viewer, and project CLI for MEMO SysML v2 models",
   "type": "module",
   "bin": {
