@@ -10,6 +10,7 @@ import { relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engin
 import { layerMember } from './layer-read-view';
 import { typeLabel } from './ontology-labels';
 import { SOUP_KIND } from './soup-view';
+import { inSystem } from './system-scope';
 
 export type PartFamily = 'logical' | 'software' | 'hardware';
 
@@ -38,8 +39,9 @@ export interface FamilyParts {
     realization: FamilyPart[];
 }
 
-/** `placedBy`: the relationships the method's Realization layer is read by; none until the method is read. */
-export function familyParts(model: MemoModelDTO, family: PartFamily, placedBy: readonly string[] = []): FamilyParts {
+/** `placedBy`: the relationships the method's Realization layer is read by; none until the method is read.
+ *  `scopeSystemId`: when given, limits the family to that SoS or concrete system so multi-system models are never flattened. */
+export function familyParts(model: MemoModelDTO, family: PartFamily, placedBy: readonly string[] = [], scopeSystemId?: string): FamilyParts {
     const { kinds, realized, system, elsewhere } = FAMILIES[family];
     const designed = layerMember(model, kinds), carries = layerMember(model, realized);
     const isSystem = layerMember(model, system), hasOwnPage = layerMember(model, elsewhere);
@@ -67,7 +69,56 @@ export function familyParts(model: MemoModelDTO, family: PartFamily, placedBy: r
         if (source) (realizes.get(targetId) ?? realizes.set(targetId, new Set()).get(targetId)!).add(`Realizes ${source.name}`);
     }
 
-    const partsOf = (id: string) => [...new Map([...held.get(id) ?? [], ...held.get(definitionOf[id]) ?? [], ...placed.get(id) ?? []].map(part => [part.id, part])).values()];
+    // Build the allowed set when scoped to a specific SoS or concrete system.
+    let allowedIds: Set<string> | undefined;
+    if (scopeSystemId && model.elements[scopeSystemId]) {
+        const wm = model.workspaceMembership;
+        const scopeEntry = wm?.workspaces.find(w => w.root === scopeSystemId);
+        const concreteSystems = new Set((wm?.workspaces ?? []).filter(w => w.scope === 'system').map(w => w.root));
+        const home = wm?.home ?? {};
+        const belongs = inSystem(model, scopeSystemId);
+
+        allowedIds = new Set<string>([scopeSystemId]);
+        for (const el of Object.values(model.elements)) {
+            if (el.construct === 'part' && (designed(el) || carries(el)) && belongs(el)) {
+                allowedIds.add(el.id);
+            }
+        }
+
+        const directChildren = (id: string) => [
+            ...(held.get(id) ?? []),
+            ...(definitionOf[id] ? (held.get(definitionOf[id]) ?? []) : []),
+            ...(placed.get(id) ?? []),
+        ];
+
+        if (scopeEntry?.scope === 'sos') {
+            // For a System of Systems, include its direct constituent systems/parts
+            // (even when each constituent system has its own workspace home), but do
+            // not pull in the internal parts of constituent systems.
+            for (const child of directChildren(scopeSystemId)) {
+                allowedIds.add(child.id);
+            }
+        } else {
+            // For a concrete system, walk its composed/placed descendants that are not
+            // at home in a different concrete system.
+            const queue = [scopeSystemId];
+            while (queue.length > 0) {
+                const current = queue.pop()!;
+                for (const child of directChildren(current)) {
+                    const childHome = home[child.id];
+                    if (childHome && childHome !== scopeSystemId && concreteSystems.has(childHome)) continue;
+                    if (!allowedIds.has(child.id)) {
+                        allowedIds.add(child.id);
+                        queue.push(child.id);
+                    }
+                }
+            }
+        }
+    }
+
+    const partsOf = (id: string) => [...new Map([...held.get(id) ?? [], ...held.get(definitionOf[id]) ?? [], ...placed.get(id) ?? []]
+        .filter(part => !allowedIds || allowedIds.has(part.id))
+        .map(part => [part.id, part])).values()];
     const read = (element: MemoElement, above: ReadonlySet<string>): FamilyPart => ({
         element,
         kind: isSystem(element) ? system[0] : element.kind,
@@ -75,9 +126,16 @@ export function familyParts(model: MemoModelDTO, family: PartFamily, placedBy: r
         children: () => partsOf(element.id).filter(part => !above.has(part.id)).map(part => read(part, new Set([...above, part.id]))).sort(byName),
     });
     const all = Object.values(model.elements).filter(element => element.construct === 'part' && (designed(element) || carries(element))
+        && (!allowedIds || allowedIds.has(element.id))
         // A definition is read through its usages; one that nothing uses stands for itself.
         && !(used.has(element.id) && element.isDefinition));
-    const tops = all.filter(element => !holders.get(element.id)?.some(holder => designed(holder) || carries(holder)));
+    const childIds = new Set<string>();
+    for (const el of all) {
+        for (const child of partsOf(el.id)) {
+            if (child.id !== el.id) childIds.add(child.id);
+        }
+    }
+    const tops = all.filter(element => !childIds.has(element.id));
     const list = (elements: MemoElement[]) => elements.map(element => read(element, new Set([element.id]))).sort(byName);
 
     const design = list(tops.filter(element => !carries(element) && !hasOwnPage(element)));

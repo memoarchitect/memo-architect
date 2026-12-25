@@ -107,3 +107,78 @@ it('shows only declared SoftwareBillOfMaterials entries on SBOM (separate from S
     const listed = [...tables[0].querySelectorAll('tbody tr td:first-child')].map(cell => cell.textContent);
     expect(listed).toEqual(['zlib']);
 });
+
+it('scopes logical architecture by SoS and concrete system without flattening across systems', () => {
+    const sosModel = {
+        elements: Object.fromEntries([
+            el('sos', 'SystemOfSystems', 'Therapy Platform'),
+            el('pump', 'System', 'Infusion Pump System'),
+            el('pumpSub', 'Subsystem', 'Delivery Subsystem'),
+            el('pumpValve', 'LogicalComponent', 'Valve Controller'),
+            el('mon', 'System', 'Patient Monitor System'),
+            el('monSub', 'Subsystem', 'Alarm Subsystem'),
+            el('sosShared', 'LogicalComponent', 'Platform Bus'),
+        ].map(item => [item.id, item])),
+        relationships: [
+            link('composes', 'sos', 'pump'),
+            link('composes', 'sos', 'mon'),
+            link('composes', 'sos', 'sosShared'),
+            link('composes', 'pump', 'pumpSub'),
+            link('composes', 'pumpSub', 'pumpValve'),
+            link('composes', 'mon', 'monSub'),
+        ],
+        diagrams: [],
+        registries: {
+            kinds: [
+                kind('LogicalElement', 'Logical element'),
+                kind('SystemOfSystems', 'System of systems', 'LogicalElement'),
+                kind('System', 'System', 'LogicalElement'),
+                kind('Subsystem', 'Subsystem', 'LogicalElement'),
+                kind('LogicalComponent', 'Logical component', 'LogicalElement'),
+            ],
+            relationships: [],
+        },
+        workspaceMembership: {
+            workspaces: [
+                { root: 'sos', scope: 'sos', name: 'Therapy Platform' },
+                { root: 'pump', scope: 'system', name: 'Infusion Pump System' },
+                { root: 'mon', scope: 'system', name: 'Patient Monitor System' },
+            ],
+            home: {
+                sos: 'sos',
+                sosShared: 'sos',
+                pump: 'pump',
+                pumpSub: 'pump',
+                pumpValve: 'pump',
+                mon: 'mon',
+                monSub: 'mon',
+            },
+            membership: {},
+            definitionOf: {},
+            unassigned: [],
+        },
+    } as unknown as MemoModelDTO;
+
+    // SoS view: shows SoS with its direct constituent systems & SoS-level parts, NOT internal system parts.
+    const sosView = familyParts(sosModel, 'logical', [], 'sos');
+    expect(names(sosView.trees)).toEqual(['Therapy Platform']);
+    expect(names(sosView.trees[0].children())).toEqual(['Infusion Pump System', 'Patient Monitor System', 'Platform Bus']);
+    expect(sosView.trees[0].children().find(c => c.element.id === 'pump')!.children()).toEqual([]);
+    expect(sosView.others).toEqual([]);
+
+    // Concrete System view: shows only that system's logical hierarchy, never other systems or SoS.
+    const pumpView = familyParts(sosModel, 'logical', [], 'pump');
+    expect(names(pumpView.trees)).toEqual(['Infusion Pump System']);
+    expect(names(pumpView.trees[0].children())).toEqual(['Delivery Subsystem']);
+    expect(names(pumpView.trees[0].children()[0].children())).toEqual(['Valve Controller']);
+    expect(pumpView.others).toEqual([]);
+
+    // PartFamilyHome for logical defaults to the SoS scope and renders the SystemSelect picker.
+    useModelStore.setState({ model: sosModel });
+    render(<PartFamilyHome family="logical" />);
+    expect(host.querySelector('h1')!.textContent).toBe('Logical');
+    expect(host.textContent).toContain('Therapy Platform');
+    expect(host.textContent).toContain('Infusion Pump System');
+    expect(host.textContent).not.toContain('Valve Controller');
+    expect(host.textContent).not.toContain('Alarm Subsystem');
+});

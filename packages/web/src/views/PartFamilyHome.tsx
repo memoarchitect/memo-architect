@@ -13,6 +13,7 @@ import { isFeatureEnabled } from '../config/feature-flags';
 import { useModelStore } from '../store/model-store';
 import { familyParts, type FamilyPart, type PartFamily } from '../lib/part-families';
 import { useGuideEvaluation } from '../lib/use-guide';
+import { useSystemScopedElements } from '../hooks/useSystemScopedElements';
 import { kindLabel } from '../lib/work-levels';
 import { useTileView } from '../lib/tile-view';
 import { resolveElementImageUrl } from '../lib/explore-images';
@@ -21,6 +22,7 @@ import { TileList, ViewSwitch, type TileItem } from '../components/TileViews';
 import { GLYPHS } from '../components/ui/Cards';
 import { Shelf } from '../components/ui/Shelf';
 import { DecompositionTree } from '../components/ui/DecompositionTree';
+import { SystemSelect } from '../components/ui/SystemSelect';
 import './explore-landing.css';
 import './operational-pages.css';
 import './work-reader.css';
@@ -28,7 +30,7 @@ import './work-reader.css';
 const VIEWS = ['tiles', 'table', 'explorer', 'diagram'] as const;
 
 const WORDS: Record<PartFamily, { title: string; lead: string; none: string }> = {
-    logical: { title: 'Logical', none: 'The model declares no logical architecture elements.', lead: 'The logical architecture of the model: systems, subsystems, logical components, and component containers with their decomposition.' },
+    logical: { title: 'Logical', none: 'No logical architecture elements in this system.', lead: 'Logical architecture scoped by System of Systems or constituent system: subsystems, logical components, and decomposition.' },
     software: { title: 'Software', none: 'The model declares no software.', lead: 'The software of the model: each software system with what it is made of, and the runtime environments and deployment units that carry it. SOUP items and UI screens have their own pages.' },
     hardware: { title: 'Hardware', none: 'The model declares no hardware.', lead: 'The hardware of the model: each assembly with its parts, and the processing nodes and memory devices with what is deployed on them.' },
 };
@@ -38,10 +40,20 @@ export function PartFamilyHome({ family }: { family: PartFamily }) {
     const layers = useModelStore(s => s.guide?.layers);
     const navigate = useNavigate();
     const [view, setView] = useTileView(family, VIEWS, 'diagram');
+    const [familySystemFilter, setFamilySystemFilter] = useState<string>('');
     useGuideEvaluation();
+    const systemScope = useSystemScopedElements({
+        scope: 'sos-and-system',
+        defaultToMostPopulated: false,
+    });
+    // Logical is always scoped to the selected SoS or concrete system (when the model has workspaces);
+    // Software and Hardware default to "All systems" and let the user narrow to any SoS or system.
+    const activeSystemId = family === 'logical'
+        ? systemScope.systemId
+        : (familySystemFilter || undefined);
     // The layer that nests its families apart is the design of both; the one that places by allocation is where they run.
     const design = layers?.find(layer => layer.treeKinds?.length), service = layers?.find(layer => layer.placedBy?.length);
-    const parts = useMemo(() => model && familyParts(model, family, service?.placedBy), [model, family, service]);
+    const parts = useMemo(() => model && familyParts(model, family, service?.placedBy, activeSystemId), [model, family, service, activeSystemId]);
 
     if (!model || !parts) return <p role="status">Loading {family}…</p>;
     const words = WORDS[family];
@@ -75,20 +87,36 @@ export function PartFamilyHome({ family }: { family: PartFamily }) {
         <Group title={title} count={view === 'diagram' && trees.length ? trees.length : trees.length + others.length}>
             {link(layer)}
             {view !== 'diagram' ? list(title, [...trees, ...others], view)
-                : trees.length ? <PartTree model={model} root={title === words.title ? title : `${words.title} · ${title}`} parts={trees} onOpen={open} /> : list(title, others, 'tiles')}
+                : trees.length ? <PartTree model={model} root={title === words.title ? title : `${words.title} · ${title}`} parts={trees} activeSystemId={activeSystemId} onOpen={open} /> : list(title, others, 'tiles')}
         </Group>
         {view === 'diagram' && trees.length > 0 && others.length > 0 && <Group title={otherTitle} count={others.length}>{list(otherTitle, others, 'tiles')}</Group>}
     </>;
     const hosts = parts.realization.filter(part => part.children().length), idle = parts.realization.filter(part => !part.children().length);
+    const activeSystemName = activeSystemId ? model.elements[activeSystemId]?.name : undefined;
 
     return <div className="el-page op-page"><div className="el-content wr-page">
         <section className="wr-home" aria-label={words.title} data-testid={`${family}-home`}>
             <header className="wr-heading">
-                <div className="wr-heading-row"><h1>{words.title}</h1><ViewSwitch views={VIEWS} value={view} onChange={setView} /></div>
+                <div className="wr-heading-row">
+                    <h1>{words.title}</h1>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        {systemScope.choices.length > 0 && (
+                            <SystemSelect
+                                tree
+                                label={family === 'logical' ? 'System' : 'Filter by system'}
+                                choices={systemScope.choices}
+                                leading={family === 'logical' ? [] : [{ value: '', label: 'All systems' }]}
+                                value={activeSystemId ?? ''}
+                                onChange={id => family === 'logical' ? systemScope.setSystem(id) : setFamilySystemFilter(id)}
+                            />
+                        )}
+                        <ViewSwitch views={VIEWS} value={view} onChange={setView} />
+                    </div>
+                </div>
                 <p className="wr-lead">{words.lead}</p>
             </header>
             {!parts.trees.length && !parts.others.length && !parts.realization.length && <p className="wr-muted">{words.none}</p>}
-            {section(family === 'logical' ? 'Logical architecture' : (design?.label ?? 'Implementation'), parts.trees, parts.others, `Other ${family}`, family === 'logical' ? undefined : design)}
+            {section(family === 'logical' ? (activeSystemName ?? 'Logical architecture') : (design?.label ?? 'Implementation'), parts.trees, parts.others, `Other ${family}`, family === 'logical' ? undefined : design)}
             {family !== 'logical' && section(service?.label ?? 'Realization', hosts, idle, 'Holding nothing yet', service)}
         </section>
     </div></div>;
@@ -100,7 +128,32 @@ function Group({ title, count, children }: { title: string; count: number; child
 }
 
 /** The parts of one layer as the Breakdown draws them, fitted to the page: each with what it is made of. */
-function PartTree({ model, root, parts, onOpen }: { model: MemoModelDTO; root: string; parts: FamilyPart[]; onOpen: (id: string) => void }) {
+function PartTree({ model, root, parts, activeSystemId, onOpen }: { model: MemoModelDTO; root: string; parts: FamilyPart[]; activeSystemId?: string; onOpen: (id: string) => void }) {
+    // When scoped to a single SoS/System root, render that system directly as the tree root
+    // so its constituent systems or subsystems sit cleanly as top-level branches.
+    const singleRoot = activeSystemId && parts.length === 1 && parts[0].element.id === activeSystemId ? parts[0] : null;
+    if (singleRoot) {
+        return <div className="systems-tree" data-testid="part-tree">
+            <DecompositionTree
+                fit
+                rootId={singleRoot.element.id}
+                rootLabel={singleRoot.element.name}
+                rootMeta={kindLabel(model, singleRoot.kind)}
+                parent={null}
+                onSelect={onOpen}
+                branches={singleRoot.children().map(child => ({
+                    id: child.element.id,
+                    label: child.element.name,
+                    meta: [kindLabel(model, child.kind), ...child.notes],
+                    children: child.children().map(grand => ({
+                        id: grand.element.id,
+                        label: grand.element.name,
+                        meta: [kindLabel(model, grand.kind), ...grand.notes],
+                    })),
+                }))}
+            />
+        </div>;
+    }
     return <div className="systems-tree" data-testid="part-tree">
         <DecompositionTree fit rootLabel={root} parent={null} onSelect={onOpen} branches={parts.map(part => ({
             id: part.element.id, label: part.element.name, meta: [kindLabel(model, part.kind), ...part.notes],
