@@ -94,6 +94,7 @@ plugins:
 
 nav:
   - Home: index.md
+  - Features & Capabilities: features-capabilities.md
   - Get Started:
       - Prerequisites & Compilers: getting-started/prerequisites.md
       - Installation: getting-started/installation.md

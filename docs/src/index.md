@@ -11,7 +11,7 @@ hide:
 
 The visual workbench, diagram studio, and Design History File (DHF) engine for medical-device systems engineering in **SysML v2**.
 
-**Version: 1.0.0** (currently 1.0.0) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
+**Version: 1.0.0** (currently 1.0.0) · [Features & Capabilities](features-capabilities.md) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
 
 </div>
 
@@ -24,6 +24,14 @@ Your SysML v2 files remain the single source of truth. Architect compiles your m
 ## Start With What You Need
 
 <div class="memo-card-grid" markdown>
+
+<div class="memo-card memo-card-teal" markdown>
+
+### [Why MEMO Architect?](features-capabilities.md)
+
+New to SysML? See features and capabilities organized by team (Clinical, Systems, Software, Hardware, RA/QA, V&amp;V) and what Architect replaces.
+
+</div>
 
 <div class="memo-card memo-card-teal" markdown>
 
