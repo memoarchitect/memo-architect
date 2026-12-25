@@ -101,6 +101,7 @@ export function SoupPage({
     const connected = useModelStore(s => s.connected);
     /** The new-SOUP form is open: the one form every "+ <kind>" opens, held to the ontology's SOUP kind. */
     const [adding, setAdding] = useState(false);
+    const [addingVersion, setAddingVersion] = useState(false);
 
     const systemScope = useSystemScopedElements({
         scope: 'concrete-system',
@@ -173,13 +174,21 @@ export function SoupPage({
                     value={tab}
                     onChange={next => show({ type: 'soup', ...(next === 'library' ? {} : { tab: next }) })}
                 />
-                <button type="button" className="ui-pill soup-add" disabled={!connected || !model || adding} onClick={() => setAdding(true)}
+                <button type="button" className="ui-pill soup-add" disabled={!connected || !model || adding} onClick={() => { setAdding(true); setAddingVersion(false); }}
                     title={connected ? 'Declare a SOUP item in the model' : 'Connect to the project to add SOUP'}>Add SOUP</button>
+                <button type="button" className="ui-pill soup-add" disabled={!connected || !model || addingVersion} onClick={() => { setAddingVersion(true); setAdding(false); }}
+                    title={connected ? 'Declare a SOUP version record in the model' : 'Connect to the project to add a SOUP version'}>Add SOUP version</button>
             </div>
             {adding && model && (
                 <div className="soup-adding">
                     <NewElementForm model={model} kinds={[SOUP_KIND]} addLabel="Add SOUP" inside={workspace ?? undefined} initiallyOpen
                         onCreated={id => { setAdding(false); setSelectedItemId(id); show({ type: 'soup', item: id }); }} onCancel={() => setAdding(false)} />
+                </div>
+            )}
+            {addingVersion && model && (
+                <div className="soup-adding">
+                    <NewElementForm model={model} kinds={['SOUPVersion']} addLabel="Add SOUP version" inside={workspace ?? undefined} initiallyOpen
+                        onCreated={() => { setAddingVersion(false); }} onCancel={() => setAddingVersion(false)} />
                 </div>
             )}
 

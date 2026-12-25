@@ -8,6 +8,7 @@
 
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { indexKinds, kindConformsTo } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { requestRelationshipCreate, requestRelationshipDelete, sendElementUpdate } from '../store/ws-client';
 import { featurePage } from '../lib/feature-viewpoints';
@@ -24,9 +25,35 @@ const FIELDS: { key: 'valueProposition' | 'targetUsers' | 'successMeasure' | 'as
 export function FeaturePage({ featureId }: { featureId: string }) {
     const model = useModelStore(s => s.model);
     const connected = useModelStore(s => s.connected);
+    const selectElement = useModelStore(s => s.selectElement);
     const setActiveView = useModelStore(s => s.setActiveView);
     const navigate = useNavigate();
     const page = useMemo(() => (model ? featurePage(model, featureId) : null), [model, featureId]);
+    const assuranceTrace = useMemo(() => {
+        if (!model || !page) return { requirements: [] as string[], risks: [] as string[], verification: [] as string[] };
+        const scopeIds = new Set<string>([
+            featureId,
+            ...page.realizedBy,
+            ...page.views.flatMap(v => v.elementIds ?? []),
+        ]);
+        const neighborIds = new Set<string>(scopeIds);
+        for (const rel of model.relationships) {
+            if (scopeIds.has(rel.sourceId)) neighborIds.add(rel.targetId);
+            if (scopeIds.has(rel.targetId)) neighborIds.add(rel.sourceId);
+        }
+        const kinds = indexKinds(model.registries?.kinds ?? []);
+        const requirements: string[] = [];
+        const risks: string[] = [];
+        const verification: string[] = [];
+        for (const id of neighborIds) {
+            const el = model.elements[id];
+            if (!el || id === featureId) continue;
+            if (kindConformsTo(el.kind, 'Requirement', kinds)) requirements.push(id);
+            else if (kindConformsTo(el.kind, 'Hazard', kinds) || kindConformsTo(el.kind, 'RiskControl', kinds)) risks.push(id);
+            else if (kindConformsTo(el.kind, 'VerificationCase', kinds) || kindConformsTo(el.kind, 'TestRun', kinds)) verification.push(id);
+        }
+        return { requirements, risks, verification };
+    }, [model, page, featureId]);
     const [draft, setDraft] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -126,6 +153,31 @@ export function FeaturePage({ featureId }: { featureId: string }) {
                 <button type="button" data-testid="feature-add" style={button} disabled={!adding || !connected || busy}
                     onClick={() => { const target = adding; setAdding(''); void addView(target); }}>Add</button>
             </div>
+
+            <h2 style={section}>Requirements, risks, and verification</h2>
+            <table style={{ borderCollapse: 'collapse', fontSize: FONT.sm, maxWidth: 760 }}>
+                <tbody>
+                    {([
+                        ['Requirements', assuranceTrace.requirements],
+                        ['Risks & controls', assuranceTrace.risks],
+                        ['Verification', assuranceTrace.verification],
+                    ] as const).map(([heading, ids]) => (
+                        <tr key={heading}>
+                            <td style={{ padding: '4px 18px 4px 0', color: COLOR.muted, verticalAlign: 'top' }}>{heading}</td>
+                            <td style={{ padding: '4px 0' }}>
+                                {ids.length === 0 ? '—' : ids.map((id, i) => (
+                                    <span key={id}>
+                                        {i > 0 && ', '}
+                                        <button type="button" style={{ ...button, border: 0, background: 'none', padding: 0, color: COLOR.accent, fontSize: FONT.sm }} onClick={() => selectElement(id)}>
+                                            {label(id)}
+                                        </button>
+                                    </span>
+                                ))}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
 
             <h2 style={section}>Where it sits</h2>
             <table style={{ borderCollapse: 'collapse', fontSize: FONT.sm }}>

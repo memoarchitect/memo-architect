@@ -42,9 +42,13 @@ export function DiagramPalette({
     const fallbackKinds = useContext(PaletteKindsContext);
     const selectedElementId = useModelStore(s => s.selectedElementId);
     const inspectElement = useModelStore(s => s.inspectElement);
+    const activeView = useModelStore(s => s.activeView);
+    const addElementToDiagram = useModelStore(s => s.addElementToDiagram);
+    const activeDiagramId = activeView.type === 'diagram' ? activeView.diagramId : undefined;
     const [search, setSearch] = useState('');
     const [collapsedKinds, setCollapsedKinds] = useState<Set<string>>(new Set());
     const [shapesOpen, setShapesOpen] = useState(true);
+    const [existingOpen, setExistingOpen] = useState(true);
 
     /**
      * The draggable shapes: every eligible kind that can actually be
@@ -98,6 +102,23 @@ export function DiagramPalette({
             }))
             .sort((a, b) => a.kind.localeCompare(b.kind));
     }, [model, elementIds, search]);
+
+    /** Existing model elements of eligible kinds not yet placed on this diagram. */
+    const existingCandidates = useMemo(() => {
+        if (!model || !activeDiagramId || shapes.length === 0) return [];
+        const allowedKinds = new Set(shapes.map(s => s.name));
+        const shown = new Set(elementIds);
+        const query = search.trim().toLowerCase();
+        return Object.values(model.elements)
+            .filter(el =>
+                !el.isDefinition
+                && el.provenance?.declaration.origin !== 'dependency'
+                && !shown.has(el.id)
+                && allowedKinds.has(el.kind)
+                && (!query || el.name.toLowerCase().includes(query) || el.kind.toLowerCase().includes(query)),
+            )
+            .sort((a, b) => a.name.localeCompare(b.name));
+    }, [model, activeDiagramId, shapes, elementIds, search]);
 
     const toggleKind = (kind: string) => setCollapsedKinds(previous => {
         const next = new Set(previous);
@@ -173,6 +194,42 @@ export function DiagramPalette({
                                     );
                                 })}
                             </>
+                        )}
+                    </div>
+                )}
+                {existingCandidates.length > 0 && activeDiagramId && (
+                    <div style={{ borderBottom: '1px solid #E5E5E0', paddingBottom: 4, marginBottom: 4 }}>
+                        <button
+                            onClick={() => setExistingOpen(open => !open)}
+                            className="w-full flex items-center gap-1.5 px-2 py-1"
+                            style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}
+                        >
+                            <span style={{ fontSize: 10, color: '#6B7280' }}>{existingOpen ? '▼' : '▶'}</span>
+                            <span style={{ fontSize: 10, color: '#374151', fontWeight: 700, letterSpacing: '0.04em' }}>
+                                ADD FROM MODEL
+                            </span>
+                            <span style={{ fontSize: 9, color: '#9CA3AF', marginLeft: 'auto' }}>{existingCandidates.length}</span>
+                        </button>
+                        {existingOpen && (
+                            <div className="max-h-40 overflow-y-auto">
+                                {existingCandidates.slice(0, 40).map(el => (
+                                    <div
+                                        key={el.id}
+                                        className="flex items-center gap-1.5 px-3 py-1 hover:bg-gray-100"
+                                        style={{ fontSize: FONT.xs, color: '#374151' }}
+                                    >
+                                        <span className="truncate flex-1" title={`${el.name} (${el.kind})`}>{el.name}</span>
+                                        <button
+                                            type="button"
+                                            title={`Place ${el.name} on this diagram`}
+                                            onClick={() => addElementToDiagram(activeDiagramId, el.id)}
+                                            className="px-1.5 py-0.5 rounded border border-gray-300 bg-white text-[10px] font-semibold text-emerald-700 hover:bg-emerald-50"
+                                        >
+                                            + Place
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
                         )}
                     </div>
                 )}
