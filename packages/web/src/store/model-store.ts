@@ -167,7 +167,7 @@ export type ActiveView =
     | { type: 'risk'; view?: string }     // dedicated Safety & Risk (ISO 14971) page; `view` is one of its parts: FMEA, libraries, documents…
     | { type: 'human-factors' }           // dedicated Human Factors (IEC 62366-1) page
     | { type: 'cybersecurity'; view?: string }   // the cybersecurity layer; `view` is one of its readings: STRIDE, attack surface, triage…
-    | { type: 'verification' }            // dedicated Verification & Validation page
+    | { type: 'verification'; view?: string } // dedicated Verification & Validation page
     | { type: 'functions' }               // dedicated System Functions page
     | { type: 'suspect-links' }       // links to imported records that moved or left their source (A9)
     | { type: 'tabular'; viewpointId?: string; diagramId?: string }  // #14: element spreadsheet

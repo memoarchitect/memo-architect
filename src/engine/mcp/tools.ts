@@ -15,17 +15,19 @@ import { computeChangeImpact } from '../model/impact.js';
 import { architectAddress } from './architect-address.js';
 import type { QueryContext } from '../dhf/query-engine.js';
 import { executeGqlQuery, formatGqlResult, type GqlDisplayFormat } from '../dhf/gql-engine.js';
+import { resolveTransitiveVerification } from '../model/test-trace.js';
 import {
-    resolveTransitiveVerification,
     parseRosIdl,
     emitRosMessagesSysml,
     exportRosMessageToIdl,
     exportRosMessageToMsg,
-    type OntologyView,
-    type WorkspaceScopeKind,
-    type MemoElement,
-    type OntologyRegistriesDTO,
-    type DiagramDTO,
+} from '../model/ros-idl.js';
+import type {
+    OntologyView,
+    WorkspaceScopeKind,
+    MemoElement,
+    OntologyRegistriesDTO,
+    DiagramDTO,
 } from '@memoarchitect/tools';
 import { stageProposal, writeTools } from '../llm/chat-engine.js';
 import type { GuideResult } from '../methodology/guide-service.js';

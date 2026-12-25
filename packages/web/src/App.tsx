@@ -202,7 +202,7 @@ export function UnifiedCanvas() {
             case 'cybersecurity':
                 return <CybersecurityPage view={activeView.view} />;
             case 'verification':
-                return <VerificationPage />;
+                return <VerificationPage view={activeView.view} />;
             case 'functions':
                 return <FunctionsPage />;
             case 'feature':

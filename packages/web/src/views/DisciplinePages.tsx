@@ -32,6 +32,7 @@ import { AttackTechniquesView, TriageView, VulnerabilitiesView, WeaknessesView }
 import { useNavigation } from '../navigation/use-navigation';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
 import { SpectraAssertionsView } from './SpectraAssertionsView';
+import { FunctionTestCoverageView, TestWorkflowsView } from './TestWorkflowsView';
 import { SystemDocuments } from './SystemDocuments';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { securityItemsOfSystem } from '@engine/browser';
@@ -41,7 +42,7 @@ import { COLOR, FONT } from '../styles/tokens';
 
 const HF_KINDS = ['UseError', 'UIElement', 'UserInterface'];
 const CYBER_KINDS = ['CybersecurityAsset', 'Threat', 'Vulnerability', 'CyberMitigation', 'SecurityRequirement'];
-const VV_KINDS = ['VerificationCase', 'ValidationCase', 'TestRun', 'TestStep', 'ClinicalEvaluation'];
+const VV_KINDS = ['TestWorkflow', 'TestScenario', 'VerificationCase', 'ValidationCase', 'TestRun', 'TestStep', 'ClinicalEvaluation'];
 
 type CatalogLayout = 'explorer' | 'table' | 'tiles' | 'diagram';
 
@@ -476,20 +477,29 @@ export function CybersecurityPage({ view }: { view?: string }) {
     );
 }
 
-export function VerificationPage() {
+export function VerificationPage({ view }: { view?: string }) {
+    const { show } = useNavigation();
     return (
         <DisciplineCatalogPage
             testId="verification-page"
             title="Verification & Validation"
-            about="Verification cases, validation cases, test runs, test steps, and clinical evaluations."
+            about="Test workflows, test scenarios, reusable test steps, verification and validation cases, test runs, and clinical evaluations."
             layerName="disciplineVerification"
             fallbackKinds={VV_KINDS}
             addButtons={[
+                { kind: 'TestWorkflow', label: 'Add test workflow' },
+                { kind: 'TestScenario', label: 'Add test scenario' },
                 { kind: 'VerificationCase', label: 'Add verification case' },
                 { kind: 'ValidationCase', label: 'Add validation case' },
                 { kind: 'TestRun', label: 'Add test run' },
             ]}
-            emptyText="Add a VerificationCase or ValidationCase to track V&V coverage and evidence."
+            emptyText="Add a TestWorkflow, TestScenario, VerificationCase, or ValidationCase to track V&V coverage and evidence."
+            reading={view}
+            onReading={id => show({ type: 'verification', ...(id ? { view: id } : {}) })}
+            extraViews={[
+                { id: 'workflows', label: 'Test workflows & scenarios', render: context => <TestWorkflowsView {...context} /> },
+                { id: 'function-coverage', label: 'Function → Test coverage', render: context => <FunctionTestCoverageView {...context} /> },
+            ]}
         />
     );
 }

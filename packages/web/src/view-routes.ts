@@ -186,6 +186,8 @@ export function viewToPath(view: ActiveView): string | null {
             return view.view ? `/risk/${encodeURIComponent(view.view)}` : '/risk';
         case 'cybersecurity':
             return view.view ? `/cybersecurity/${encodeURIComponent(view.view)}` : '/cybersecurity';
+        case 'verification':
+            return view.view ? `/verification/${encodeURIComponent(view.view)}` : '/verification';
         case 'soup':
             return view.tab === 'system' ? '/soup/system' : '/soup';
         case 'ontology-detail':
@@ -304,6 +306,10 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
     // /cybersecurity/:view
     if (segments[0] === 'cybersecurity' && segments.length === 2) {
         return { type: 'cybersecurity', view: decodeURIComponent(segments[1]) };
+    }
+    // /verification/:view
+    if (segments[0] === 'verification' && segments.length === 2) {
+        return { type: 'verification', view: decodeURIComponent(segments[1]) };
     }
 
     // /soup/:tab
