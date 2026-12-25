@@ -46,7 +46,7 @@ export {
 } from './anatomy/anatomy-generator.js';
 export { selectedOutlineSource } from './authoring/outline-source.js';
 export { compileDeviceDhf } from './dhf/device-dhf.js';
-export { lintTemplates, type LintFinding } from './dhf/template-lint.js';
+export { lintTemplates, templateVocabulary, type LintFinding, type TemplateVocabulary } from './dhf/template-lint.js';
 export { SOURCE_FORMATS, prepareSourceImport, type SourceFormat, type SourceImportContext } from './import/source-import.js';
 export { createLockFile } from './lock-writer.js';
 export { computeChangeImpact, type ImpactReport } from './model/impact.js';

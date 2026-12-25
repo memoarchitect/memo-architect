@@ -32,6 +32,8 @@ First stable release of MEMO Architect under [Semantic Versioning](https://semve
 - **Capabilities** and **Features** list what systems provide, and which systems realize it.
 - Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes.
 - **Settings › Colors** sets the color of a layer or an element kind. Diagrams have a legend.
+- **Risk** and **Cybersecurity** each have a **Documents** part. It lists the documents of the chosen system that belong to that page, and the MEMO templates that no document was started from yet. A document that belongs to both, such as the threat model, shows on both pages.
+- `memo-architect dhf lint` reports a template whose `disciplines:` or `document_kind:` names something the ontology does not declare.
 - Documents number their sections, views and tables, and can include a glossary, abbreviations and standards.
 - The document templates have a **Reports & Studies** group and a **Labeling & User Documentation** group.
 - The `standard-sysml-diagrams` example has a sample of each kind of diagram.

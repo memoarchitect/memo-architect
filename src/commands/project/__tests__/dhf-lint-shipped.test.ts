@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { dhfLintCommand } from '../dhf-lint.js';
-import { lintTemplates } from '../../../engine/index.js';
+import { lintTemplates, templateVocabulary } from '../../../engine/index.js';
 import { compilerConfigured, examplesPresent, withExample } from '@memoarchitect/tools/testing';
 
 // ─── The shipped DHF templates agree with the ontology they query ────────────
@@ -17,7 +17,11 @@ describe.runIf(compilerConfigured && examplesPresent)('the shipped DHF templates
     it('name only kinds the ontology declares, and none that is abstract', async () => {
         await withExample({}, project => {
             const registry = project.registries!.kindRegistry!;
+            const vocabulary = templateVocabulary(project.api);
+            expect([...vocabulary.disciplines]).toContain('disciplineCybersecurity');
+            expect([...vocabulary.documentKinds]).toContain('threatModel');
             const report = lintTemplates({
+                vocabulary,
                 kindRegistry: registry, relationshipRegistry: project.registries!.relationshipRegistry ?? undefined,
                 knownLayers: new Set(registry.entries().map(e => e.layer).filter((l): l is string => Boolean(l) && l !== 'unknown')),
             });

@@ -121,6 +121,24 @@ describe('frontmatter rules', () => {
     });
 });
 
+// ─── Names of the ontology in the frontmatter ────────────────────────────────
+
+describe('the discipline and the document kind', () => {
+    const vocabulary = { disciplines: new Set(['disciplineSafetyRisk', 'disciplineCybersecurity']), documentKinds: new Set(['threatModel']) };
+    const named = (...lines: string[]) => GOOD_FRONTMATTER.replace('\n---\n', `\n${lines.join('\n')}\n---\n`);
+
+    it('accepts the names the ontology declares, and a template that has neither', () => {
+        expect(rules(lint(named('disciplines: ["disciplineSafetyRisk", "disciplineCybersecurity"]', 'document_kind: threatModel'), { vocabulary }))).toEqual([]);
+        expect(rules(lint(GOOD_FRONTMATTER, { vocabulary }))).toEqual([]);
+    });
+
+    it('reports a name the ontology does not declare', () => {
+        const findings = lint(named('disciplines: ["disciplineSafetyRisk", "disciplineCyberSecurity"]', 'document_kind: threat-model'), { vocabulary });
+        expect(rules(findings)).toEqual(['frontmatter-disciplines', 'frontmatter-document-kind']);
+        expect(findings[0].message).toContain('disciplineCyberSecurity');
+    });
+});
+
 // ─── Enum values ─────────────────────────────────────────────────────────────
 
 describe('unknown-enum-value', () => {

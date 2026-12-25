@@ -26,7 +26,7 @@ import {
 } from './query-executor.js';
 import { parseMemoStandards, validateStandardsSpec } from './standards-block.js';
 import { parseDiagramDirective } from './diagram-embed.js';
-import type { KindRegistry, RelationshipRegistry } from '@memoarchitect/tools';
+import type { ApiElement, ApiModel, KindRegistry, RelationshipRegistry } from '@memoarchitect/tools';
 import { toModelType } from '@memoarchitect/tools';
 
 export type LintSeverity = 'error' | 'warning';
@@ -54,8 +54,28 @@ export interface LintOptions {
     relationshipRegistry?: RelationshipRegistry;
     /** Layer ids the ontology actually defines. Omit to skip layer checks. */
     knownLayers?: Set<string>;
+    /** The names `disciplines:` and `document_kind:` may use. Omit to skip those checks. */
+    vocabulary?: TemplateVocabulary;
     /** Restrict to templates whose id starts with this prefix. */
     filter?: string;
+}
+
+/** What a template's frontmatter may name in the model. */
+export interface TemplateVocabulary {
+    /** The method's layers, by name: `disciplineSafetyRisk`. */
+    disciplines: ReadonlySet<string>;
+    /** The literals of `ArtifactKind`. */
+    documentKinds: ReadonlySet<string>;
+}
+
+/** The vocabulary the compiled ontology declares. */
+export function templateVocabulary(api: ApiModel): TemplateVocabulary {
+    const names = (elements: readonly ApiElement[]) => new Set(elements.flatMap(element => api.declaredName(element['@id']) ?? []));
+    return {
+        disciplines: names(api.ofType('PartUsage').filter(usage => api.types(usage['@id']).some(type => api.name(type['@id']) === 'MethodLayer'))),
+        documentKinds: names(api.ofType('EnumerationDefinition').filter(definition => api.name(definition['@id']) === 'ArtifactKind')
+            .flatMap(definition => api.ownedMembers(definition['@id'])).filter(member => member['@type'] === 'EnumerationUsage')),
+    };
 }
 
 export interface LintReport {
@@ -163,6 +183,7 @@ function lintFrontmatter(
     file: string,
     frontmatter: Record<string, unknown>,
     findings: LintFinding[],
+    vocabulary?: TemplateVocabulary,
 ): void {
     for (const key of REQUIRED_FRONTMATTER) {
         const value = frontmatter[key];
@@ -176,6 +197,22 @@ function lintFrontmatter(
                 message: `missing frontmatter \`${key}:\``,
             });
         }
+    }
+
+    // The Risk and Cybersecurity pages list documents by these two names. One that names nothing leaves the
+    // document off its page, and nothing else shows that.
+    if (vocabulary) {
+        const check = (key: string, known: ReadonlySet<string>, what: string) => {
+            for (const name of [frontmatter[key] ?? []].flat()) {
+                if (typeof name === 'string' && known.has(name)) continue;
+                findings.push({
+                    severity: 'error', template: templateId, file, rule: `frontmatter-${key.replace('_', '-')}`,
+                    message: `\`${key}: ${String(name)}\` is not ${what}`,
+                });
+            }
+        };
+        check('disciplines', vocabulary.disciplines, 'a layer of the method');
+        check('document_kind', vocabulary.documentKinds, 'a value of `ArtifactKind`');
     }
 
     // Two designations joined by a slash ("IEC 60601 / IEC 62304") is the
@@ -443,7 +480,7 @@ export function lintTemplateContent(
     // `snippets/approval-block` — matching only `shared/` reported all four
     // snippets as missing every required frontmatter key.
     if (!templateId.startsWith('shared/') && !templateId.startsWith('snippets/')) {
-        lintFrontmatter(templateId, file, frontmatter as Record<string, unknown>, findings);
+        lintFrontmatter(templateId, file, frontmatter as Record<string, unknown>, findings, options.vocabulary);
     }
 
     // A block parked inside an HTML comment renders nothing, so it is not a
