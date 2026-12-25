@@ -30,6 +30,7 @@ import './viewpoint-book.css';
 
 export interface ScreenBookGroup {
     key: string;
+    systemId?: string;
     heading: string;
     chapters: ScreenChapter[];
 }
@@ -99,6 +100,8 @@ export function ScreenFigureView({ figure, callouts = [], label, onCallout, maxH
 interface UiScreensBookProps {
     model: MemoModelDTO;
     groups: ScreenBookGroup[];
+    /** Preferred system/software group to open on when no explicit screen or group is chosen yet. */
+    defaultGroupKey?: string;
     /** The screen being read, by element id; the first screen when absent. */
     chapterId?: string;
     /** The region being read, by element id; the screen's own page when absent. */
@@ -127,7 +130,7 @@ export function UiScreensBook(props: UiScreensBookProps) {
 }
 
 /** The reader itself; `groups` has at least one, and each has at least one screen. */
-function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onAddScreen }: UiScreensBookProps) {
+function ScreenReader({ model, groups, defaultGroupKey, chapterId, sectionId, onRead, onEdit, onAddScreen }: UiScreensBookProps) {
     const settings = useModelStore(s => s.dhfSettings);
     const connected = useModelStore(s => s.connected);
     const pinned = useModelStore(s => s.pinned);
@@ -154,8 +157,12 @@ function ScreenReader({ model, groups, chapterId, sectionId, onRead, onEdit, onA
             const byChapter = groups.find(g => g.chapters.some(c => c.screen.id === chapterId));
             if (byChapter) return byChapter;
         }
+        if (defaultGroupKey) {
+            const byDefault = groups.find(g => g.key === defaultGroupKey);
+            if (byDefault) return byDefault;
+        }
         return groups[0];
-    }, [groups, selectedGroupKey, chapterId]);
+    }, [groups, selectedGroupKey, chapterId, defaultGroupKey]);
 
     const chapters = useMemo(() => activeGroup.chapters, [activeGroup]);
     const chapter = chapters.find(c => c.screen.id === chapterId) ?? chapters[0];

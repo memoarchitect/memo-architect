@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { alertDialog, askConfirm, askText } from '../components/AppDialogs';
 import type { MemoElement } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
-import { useWorkspaceModel } from '../store/scoped-model';
 import { requestScreenCaptureUpload } from '../store/ws-client';
 import { ScreenLayoutView } from './ScreenLayoutView';
 import { captureForScreen, captureForSelectionContext, computeScreenLayout, listCaptures, type Rect } from './templates/geometry-view';
@@ -196,7 +195,11 @@ const hasRelationship = (type: string, sourceId: string, targetId: string) =>
 /** Dedicated screen-layout authoring and traceability surface. */
 export function UiScreensWorkspace() {
     const place = usePlaceName('UI Screens');
-    const model = useWorkspaceModel();
+    // Read the full model so UI screens belonging to constituent systems are always visible
+    // even when the header workspace is set to a System of Systems; UiScreensBook provides
+    // its own system/software picker and defaults to the active workspace when it has screens.
+    const model = useModelStore(s => s.model);
+    const activeWorkspace = useModelStore(s => s.workspace);
     const createModelElement = useModelStore(s => s.createModelElement);
     const persistElementAttributes = useModelStore(s => s.persistElementAttributes);
     const createRelationship = useModelStore(s => s.createRelationship);
@@ -294,19 +297,24 @@ export function UiScreensWorkspace() {
         const softwareName = (owner: MemoElement) => owner.attributes?.['label']?.trim() || owner.name;
         const ordered = sections.flatMap(section => section.items.map(group => ({
             key: `software:${group.owner.id}`,
+            systemId: bySystem ? membership?.home?.[group.owner.id] : undefined,
             heading: bySystem ? `${section.label} · ${softwareName(group.owner)}` : softwareName(group.owner),
             rows: group.items,
         })));
         if (allScreenGroups.uncategorized.length) {
-            ordered.push({ key: 'software:__uncategorized__', heading: UNCATEGORIZED, rows: allScreenGroups.uncategorized });
+            ordered.push({ key: 'software:__uncategorized__', systemId: undefined, heading: UNCATEGORIZED, rows: allScreenGroups.uncategorized });
         }
         let next = 1;
         return ordered.map(group => {
             const chapters = screenChapters(model, group.rows, next);
             next += chapters.length;
-            return { key: group.key, heading: group.heading, chapters };
+            return { key: group.key, systemId: group.systemId, heading: group.heading, chapters };
         });
     }, [model, allScreenGroups, bySystem, membership]);
+    const preferredGroupKey = useMemo(() => {
+        if (!activeWorkspace) return undefined;
+        return bookGroups.find(g => g.systemId === activeWorkspace && g.chapters.length > 0)?.key;
+    }, [bookGroups, activeWorkspace]);
     const bookChapters = useMemo(() => bookGroups.flatMap(group => group.chapters), [bookGroups]);
     /** An element named in the address by the id a reader sees, or by its element id. */
     const named = (value: string | null, among: MemoElement[]) =>
@@ -932,7 +940,7 @@ export function UiScreensWorkspace() {
     }
     if (!editing) {
         const elementById = (id?: string) => (id ? Object.values(model.elements).find(element => element.id === id) : undefined);
-        return <UiScreensBook model={model} groups={bookGroups} chapterId={readChapter?.screen.id} sectionId={readRegion?.id}
+        return <UiScreensBook model={model} groups={bookGroups} defaultGroupKey={preferredGroupKey} chapterId={readScreen ? readChapter?.screen.id : undefined} sectionId={readRegion?.id}
             onRead={(screenId, regionId) => goTo({ screen: elementById(screenId), region: elementById(regionId) })}
             onEdit={(chapter, section) => goTo({ edit: true, screen: chapter.screen, region: section?.element })}
             onAddScreen={() => { setCreateScreenOpen(true); goTo({ edit: true }); }} />;
