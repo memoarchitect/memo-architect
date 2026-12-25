@@ -141,3 +141,7 @@ Every capability below maps directly to a dedicated visual tool in MEMO Architec
 1. **Start with a read-only review:** Clone the worked [GPCA Infusion Pump](getting-started/quickstart.md) model and click through the Home dashboard, Nested System Explorer, Traceability, and DHF Workbench in 5 minutes—no SysML editing required.
 2. **Import what you already have:** Use the [CSV, SBOM, and Hardware BOM importers](cli/import/index.md) to seed your first project from existing spreadsheets.
 3. **Let specialists author, while everyone reviews:** Systems and software engineers maintain the clean text files in Git (or through the Architect UI), while clinical, RA/QA, and leadership review live Books, matrices, and exported Word/PDF DHF documents.
+
+---
+
+**In short: it's a compiler for your assurance stack.**
