@@ -218,6 +218,15 @@ export function UiScreensWorkspace() {
     const [screenName, setScreenName] = useState('NewUIScreen');
     const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
     const [proposals, setProposals] = useState<ScreenRegionProposal[]>([]);
+    const proposalsRef = useRef<ScreenRegionProposal[]>([]);
+    proposalsRef.current = proposals;
+    const setProposalsLive = (updater: ScreenRegionProposal[] | ((current: ScreenRegionProposal[]) => ScreenRegionProposal[])) => {
+        setProposals(current => {
+            const next = typeof updater === 'function' ? updater(current) : updater;
+            proposalsRef.current = next;
+            return next;
+        });
+    };
     /**
      * Tracks which tree nodes are EXPANDED, so an empty set opens the tree
      * fully collapsed. A UI screen model is wide and shallow — every screen
@@ -337,7 +346,7 @@ export function UiScreensWorkspace() {
         }
     }, [captureId, linkedCaptures]);
     useEffect(() => {
-        setProposals([]);
+        setProposalsLive([]);
         proposalElementIds.current.clear();
     }, [captureId]);
     /**
@@ -798,7 +807,7 @@ export function UiScreensWorkspace() {
                 status: 'pending',
             }));
             proposalElementIds.current.clear();
-            setProposals(next);
+            setProposalsLive(next);
             setStatus(next.length
                 ? `${next.length} boundary proposal${next.length === 1 ? '' : 's'} found. Accept or reject each box.`
                 : 'No strong rectangular boundaries were detected; draw regions manually.');
@@ -808,7 +817,7 @@ export function UiScreensWorkspace() {
     };
 
     const markProposal = (proposalId: string, status: ScreenRegionProposal['status']) =>
-        setProposals(current => current.map(candidate => (candidate.id === proposalId ? { ...candidate, status } : candidate)));
+        setProposalsLive(current => current.map(candidate => (candidate.id === proposalId ? { ...candidate, status } : candidate)));
 
     const acceptProposal = (proposalId: string, name?: string): Promise<string | undefined> => {
         const running = proposalSaves.current.get(proposalId);
@@ -821,18 +830,22 @@ export function UiScreensWorkspace() {
     const saveProposal = async (proposalId: string, name?: string): Promise<string | undefined> => {
         const existing = proposalElementIds.current.get(proposalId);
         if (existing) return existing;
-        const proposal = proposals.find(candidate => candidate.id === proposalId);
-        if (!proposal || proposal.status === 'rejected') return undefined;
+        const proposal = proposalsRef.current.find(candidate => candidate.id === proposalId);
+        if (!proposal || proposal.status === 'rejected' || proposal.status === 'accepted') return existing;
         markProposal(proposalId, 'saving');
         let parentElementId: string | undefined;
         let authoredBounds = proposal.bounds;
         if (proposal.parentId) {
-            const parent = proposals.find(candidate => candidate.id === proposal.parentId);
+            const parent = proposalsRef.current.find(candidate => candidate.id === proposal.parentId);
             if (parent && parent.status !== 'rejected') {
                 parentElementId = await acceptProposal(parent.id);
                 if (parentElementId) authoredBounds = relativeRect(proposal.bounds, parent.bounds);
             }
         }
+        // Re-check live status in case the user rejected this proposal while its parent was saving.
+        const latest = proposalsRef.current.find(candidate => candidate.id === proposalId);
+        if (!latest || latest.status === 'rejected') return undefined;
+
         const elementId = await createRegion(authoredBounds, {
             parentElementId,
             name: name?.trim() || undefined,
@@ -843,20 +856,39 @@ export function UiScreensWorkspace() {
             proposalElementIds.current.set(proposalId, elementId);
             markProposal(proposalId, 'accepted');
         } else {
-            markProposal(proposalId, 'pending');
+            const after = proposalsRef.current.find(candidate => candidate.id === proposalId);
+            if (after && after.status !== 'rejected') markProposal(proposalId, 'pending');
         }
         return elementId;
     };
 
     // Parents are accepted before their children, which acceptProposal also guarantees.
     const acceptAllProposals = async () => {
-        for (const proposal of proposals.filter(candidate => candidate.status === 'pending')) await acceptProposal(proposal.id);
+        const pendingIds = proposalsRef.current.filter(candidate => candidate.status === 'pending').map(c => c.id);
+        let accepted = 0;
+        let failed = 0;
+        for (const id of pendingIds) {
+            const current = proposalsRef.current.find(c => c.id === id);
+            if (!current || current.status !== 'pending') continue;
+            setStatus(`Accepting region ${accepted + 1} of ${pendingIds.length}…`);
+            const saved = await acceptProposal(id);
+            if (saved) accepted += 1;
+            else failed += 1;
+        }
+        if (accepted > 0 || failed > 0) {
+            setStatus(
+                failed > 0
+                    ? `Accepted ${accepted} region${accepted === 1 ? '' : 's'}; ${failed} failed.`
+                    : `Accepted ${accepted} region${accepted === 1 ? '' : 's'}.`,
+                failed > 0,
+            );
+        }
     };
 
     /** Every pending proposal at once; one already accepted is a region in the model and stays. */
     const rejectAllProposals = () => {
-        const pending = proposals.filter(candidate => candidate.status === 'pending').length;
-        setProposals(current => current.map(proposal => (proposal.status === 'pending' ? { ...proposal, status: 'rejected' } : proposal)));
+        const pending = proposalsRef.current.filter(candidate => candidate.status === 'pending' || candidate.status === 'saving').length;
+        setProposalsLive(current => current.map(proposal => (proposal.status === 'pending' ? { ...proposal, status: 'rejected' } : proposal)));
         setStatus(`Rejected ${pending} proposal${pending === 1 ? '' : 's'}.`);
     };
 
@@ -865,13 +897,13 @@ export function UiScreensWorkspace() {
         let changed = true;
         while (changed) {
             changed = false;
-            for (const proposal of proposals) {
+            for (const proposal of proposalsRef.current) {
                 if (proposal.parentId && rejected.has(proposal.parentId) && !rejected.has(proposal.id)) {
                     rejected.add(proposal.id); changed = true;
                 }
             }
         }
-        setProposals(current => current.map(proposal =>
+        setProposalsLive(current => current.map(proposal =>
             rejected.has(proposal.id) ? { ...proposal, status: 'rejected' } : proposal));
         setStatus(`Rejected ${rejected.size} proposal${rejected.size === 1 ? '' : 's'}.`);
     };
