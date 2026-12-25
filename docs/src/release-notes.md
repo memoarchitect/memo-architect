@@ -15,6 +15,7 @@ The changes in this section are in the repository and are not yet published to n
 - SOUP and SBOM are separate pages. SOUP has the library, and the SOUP in each system with its requirements, defects, traceability, and risk and segregation.
 - **Design History** is now **Releases**.
 - Architect reads and writes the new relationship names `PackagedIn`, `DeployedOn` and `RunsOn`. The Deployment page offers the part that contains a processing node, in place of `HostedBy`.
+- **Breaking:** The `opensysml` compiler provider is removed. Architect supports `sysml-toolkit` and `syside`.
 
 ### Added
 

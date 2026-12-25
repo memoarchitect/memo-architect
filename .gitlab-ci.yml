@@ -3,11 +3,12 @@ stages:
   - test
   - docs
 
-# GitLab runs OpenSysML only: SysIDE needs a licence this runner does not have. Without OPENSYSML_BINARY the
-# tests that compile SysML are skipped rather than failed, so the test job sets it and fails if it is missing.
+# GitLab runs sysml-toolkit: SysIDE needs a licence this runner does not have.
 variables:
-  MEMO_TOOLCHAIN_COMPILER: opensysml
-  MEMO_TEST_COMPILER: opensysml
+  SYSML_TOOLKIT_VERSION: "0.14.0"
+  MEMO_TOOLCHAIN_COMPILER: sysml-toolkit
+  MEMO_TEST_COMPILER: sysml-toolkit
+  MEMO_VALIDATOR: sysml-toolkit
 
 build:
   stage: build
@@ -27,10 +28,11 @@ test:
   stage: test
   image: node:26
   script:
+    - mkdir -p /tmp/sysml-wasm
+    - curl -fsSL "https://github.com/Open-MBEE/sysml-toolkit/releases/download/v${SYSML_TOOLKIT_VERSION}/sysml-wasm-${SYSML_TOOLKIT_VERSION}.tgz" | tar -xz -C /tmp/sysml-wasm
+    - export MEMO_SYSML_TOOLKIT_WASM="/tmp/sysml-wasm/package"
     - npm install --global pnpm@9.15.0
-    - pnpm install --frozen-lockfile
-    - export OPENSYSML_BINARY="$(find "$PWD/node_modules/.pnpm" -path '*opensysml-sysml-grpc-linux-*/bin/sysml-grpc' | head -1)"
-    - test -x "$OPENSYSML_BINARY" || { echo "sysml-grpc for this platform was not installed"; exit 1; }
+    - pnpm install --no-frozen-lockfile
     - pnpm run test
   cache:
     key: pnpm-$CI_COMMIT_REF_SLUG

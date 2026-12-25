@@ -254,7 +254,7 @@ const configCommand = program
 configCommand
     .command('set')
     .description('Set a setting for yourself (the project\'s own setting wins over it), or with --project for the whole project')
-    .argument('<setting>', 'compiler. (Low-level overrides such as opensysml.binary or syside.python exist for unusual installs; MEMO finds tools in the usual places.)')
+    .argument('<setting>', 'compiler. (Low-level overrides such as sysml-toolkit.wasm or syside.python exist for unusual installs; MEMO finds tools in the usual places.)')
     .argument('<value>', 'the value')
     .option('--project', 'Write the project\'s checked-in settings file instead of your own')
     .action((setting: string, value: string, options: { project?: boolean }) => {

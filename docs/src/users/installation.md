@@ -74,9 +74,8 @@ follow [First Workbench Session](first-session.md) or
 Switch your default compiler at any time with `memo-architect config set`:
 
 ```bash
-memo-architect config set compiler syside          # SysIDE Pro (licensed)
-memo-architect config set compiler opensysml       # OpenSysML (bundled open source)
 memo-architect config set compiler sysml-toolkit   # sysml-toolkit Rust/WASM (optional @sysml/wasm)
+memo-architect config set compiler syside          # SysIDE Pro (licensed)
 ```
 
 For Windows, macOS, and Linux installation steps, see the

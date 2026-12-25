@@ -31,8 +31,8 @@ memo-architect init my-device
 `init` always creates a new, empty project; to look at a worked model, open an
 example with `--example` instead. `init` creates `package.json`, `memo.package.yaml`, `memo.lock.yaml`,
 `syside.toml`, the `model/` skeleton and `analysis/Samples`, then installs the
-ontology. `--no-install` skips the install; `--toolchain.compiler sysml-toolkit`, `syside` or
-`opensysml` chooses the compiler. See [Start a New Project](new-project.md).
+ontology. `--no-install` skips the install; `--toolchain.compiler sysml-toolkit` or
+`syside` chooses the compiler. See [Start a New Project](new-project.md).
 
 ## Open a project
 

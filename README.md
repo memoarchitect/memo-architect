@@ -189,7 +189,7 @@ pnpm run test
 Local tests use `MEMO_TEST_COMPILER`, then `MEMO_TOOLCHAIN_COMPILER`, then
 SysIDE. To match CI, set `MEMO_TEST_COMPILER=sysml-toolkit` and
 point `MEMO_SYSML_TOOLKIT_WASM` at the extracted WASM package directory.
-Shared tests run with the selected compiler. Dedicated OpenSysML suites are disabled.
+Shared tests run with the selected compiler.
 
 For coordinated changes across Ontology, Tools, and Architect, use the private
 `memo-meta` workspace. It checks out the product repositories as sibling

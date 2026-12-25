@@ -17,8 +17,6 @@ export default defineConfig({
         include: ['src/**/*.{test,spec}.ts'],
         exclude: [
             'dist/**', 'lib/**', 'node_modules/**',
-            // Shared tests can use OpenSysML, but its dedicated suites stay disabled.
-            '**/opensysml-*.test.ts',
         ],
         // A project command test compiles its model with the selected compiler.
         testTimeout: 60_000,
