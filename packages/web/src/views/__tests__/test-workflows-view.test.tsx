@@ -24,8 +24,8 @@ function el(id: string, name: string, kind: string, extra: Partial<MemoElement> 
 }
 
 function sampleModel(): MemoModelDTO {
-    const wf = el('wf1', 'Infusion Bench Test Workflow', 'TestWorkflow');
-    const sc = el('sc1', 'Bolus Delivery Nominal Scenario', 'TestScenario');
+    const wf = el('wf1', 'Infusion Bench Test Workflow', 'TestWorkflow', { attributes: { testCategory: 'TestCategoryKind::software', testLevel: 'TestLevelKind::unit' } });
+    const sc = el('sc1', 'Bolus Delivery Nominal Scenario', 'TestScenario', { attributes: { testCategory: 'TestCategoryKind::hardware', testLevel: 'TestLevelKind::system' } });
     const fn1 = el('fn1', 'Deliver Bolus Dose', 'SystemFunction', { layer: 'functional' });
     const fn2 = el('fn2', 'Detect Occlusion Alarm', 'SystemFunction', { layer: 'functional' });
     const req1 = el('req1', 'REQ-BOLUS-01', 'Requirement', { layer: 'requirements' });
@@ -33,7 +33,7 @@ function sampleModel(): MemoModelDTO {
         elements: { wf1: wf, sc1: sc, fn1, fn2, req1 },
         relationships: [
             { id: 'r0', type: 'contains', sourceId: 'wf1', targetId: 'sc1' },
-            { id: 'r1', type: 'TestsFunction', sourceId: 'sc1', targetId: 'fn1' },
+            { id: 'r1', type: 'ExercisesFunction', sourceId: 'sc1', targetId: 'fn1' },
             { id: 'r2', type: 'SatisfiedBy', sourceId: 'req1', targetId: 'fn1' },
         ],
     } as unknown as MemoModelDTO;
@@ -105,7 +105,7 @@ describe('TestWorkflowsView and FunctionTestCoverageView', () => {
         await act(async () => { confirmBtn.click(); });
 
         expect(createRel).toHaveBeenCalledWith(expect.objectContaining({
-            type: 'TestsFunction',
+            type: 'ExercisesFunction',
             sourceId: 'wf1',
             targetId: 'fn2',
             direction: 'outgoing',
@@ -144,7 +144,7 @@ describe('TestWorkflowsView and FunctionTestCoverageView', () => {
         await act(async () => { confirmBtn.click(); });
 
         expect(createRel).toHaveBeenCalledWith(expect.objectContaining({
-            type: 'TestsFunction',
+            type: 'ExercisesFunction',
             sourceId: 'sc1',
             targetId: 'fn2',
             direction: 'outgoing',

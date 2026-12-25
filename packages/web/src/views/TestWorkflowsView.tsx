@@ -169,23 +169,49 @@ export function TestWorkflowsView({
     const [activeLinkRow, setActiveLinkRow] = useState<string | null>(null);
     const [linkMode, setLinkMode] = useState<'function' | 'requirement'>('function');
     const [pickedTargetId, setPickedTargetId] = useState<string>('');
+    const [categoryFilter, setCategoryFilter] = useState<string>('all');
+    const [levelFilter, setLevelFilter] = useState<string>('all');
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState<{ rowId: string; ok: boolean; text: string } | null>(null);
 
+    const allRows = useMemo(() => (model ? computeTestCoverageRows(items, model) : []), [items, model]);
+
+    const categoryChoices = useMemo(() => {
+        const set = new Set<string>();
+        for (const r of allRows) {
+            const c = String(r.element.attributes?.testCategory ?? '').replace(/^.*::/, '').trim();
+            if (c) set.add(c);
+        }
+        return Array.from(set).sort();
+    }, [allRows]);
+
+    const levelChoices = useMemo(() => {
+        const set = new Set<string>();
+        for (const r of allRows) {
+            const l = String(r.element.attributes?.testLevel ?? '').replace(/^.*::/, '').trim();
+            if (l) set.add(l);
+        }
+        return Array.from(set).sort();
+    }, [allRows]);
+
     const rows = useMemo(() => {
-        if (!model) return [];
-        const all = computeTestCoverageRows(items, model);
         const q = term.trim().toLowerCase();
-        if (!q) return all;
-        return all.filter(row =>
-            row.element.name.toLowerCase().includes(q)
-            || (row.element.shortName ?? '').toLowerCase().includes(q)
-            || row.element.kind.toLowerCase().includes(q)
-            || row.linkedFunctions.some(f => f.fn.name.toLowerCase().includes(q))
-            || row.directRequirements.some(r => r.req.name.toLowerCase().includes(q))
-            || row.transitiveRequirements.some(r => r.req.name.toLowerCase().includes(q))
-        );
-    }, [items, model, term]);
+        return allRows.filter(row => {
+            const cat = String(row.element.attributes?.testCategory ?? '').replace(/^.*::/, '').trim();
+            const lvl = String(row.element.attributes?.testLevel ?? '').replace(/^.*::/, '').trim();
+            if (categoryFilter !== 'all' && cat !== categoryFilter) return false;
+            if (levelFilter !== 'all' && lvl !== levelFilter) return false;
+            if (!q) return true;
+            return row.element.name.toLowerCase().includes(q)
+                || (row.element.shortName ?? '').toLowerCase().includes(q)
+                || row.element.kind.toLowerCase().includes(q)
+                || cat.toLowerCase().includes(q)
+                || lvl.toLowerCase().includes(q)
+                || row.linkedFunctions.some(f => f.fn.name.toLowerCase().includes(q))
+                || row.directRequirements.some(r => r.req.name.toLowerCase().includes(q))
+                || row.transitiveRequirements.some(r => r.req.name.toLowerCase().includes(q));
+        });
+    }, [allRows, term, categoryFilter, levelFilter]);
 
     const allFunctions = useMemo(() => {
         if (!model) return [];
@@ -210,7 +236,7 @@ export function TestWorkflowsView({
         try {
             const outcome = linkMode === 'function'
                 ? await createRelationship({
-                    type: 'TestsFunction',
+                    type: 'ExercisesFunction',
                     sourceId: testEl.id,
                     targetId: pickedTargetId,
                     direction: 'outgoing',
@@ -224,7 +250,7 @@ export function TestWorkflowsView({
                     selectedElementId: testEl.id,
                 });
             if (outcome.success) {
-                setFeedback({ rowId: testEl.id, ok: true, text: linkMode === 'function' ? 'Linked function (TestsFunction).' : 'Linked requirement (VerifiedBy).' });
+                setFeedback({ rowId: testEl.id, ok: true, text: linkMode === 'function' ? 'Linked function (ExercisesFunction).' : 'Linked requirement (VerifiedBy).' });
                 setPickedTargetId('');
                 setActiveLinkRow(null);
             } else {
@@ -261,6 +287,39 @@ export function TestWorkflowsView({
                 <StatPill label="Tests linked to functions" value={`${linkedFnCount} / ${rows.length}`} />
                 <StatPill label="Transitive reqs covered" value={transitiveCount} accent="#0F766E" />
             </div>
+
+            {(categoryChoices.length > 0 || levelChoices.length > 0) && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', fontSize: 12.5 }}>
+                    {categoryChoices.length > 0 && (
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                            Category:
+                            <select
+                                aria-label="Filter by test category"
+                                value={categoryFilter}
+                                onChange={e => setCategoryFilter(e.target.value)}
+                                style={{ fontSize: 12.5, padding: '3px 8px', borderRadius: 6, border: '1px solid var(--color-border, #cbd5e1)' }}
+                            >
+                                <option value="all">All categories</option>
+                                {categoryChoices.map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                        </label>
+                    )}
+                    {levelChoices.length > 0 && (
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                            Level:
+                            <select
+                                aria-label="Filter by test level"
+                                value={levelFilter}
+                                onChange={e => setLevelFilter(e.target.value)}
+                                style={{ fontSize: 12.5, padding: '3px 8px', borderRadius: 6, border: '1px solid var(--color-border, #cbd5e1)' }}
+                            >
+                                <option value="all">All levels</option>
+                                {levelChoices.map(l => <option key={l} value={l}>{l}</option>)}
+                            </select>
+                        </label>
+                    )}
+                </div>
+            )}
 
             {rows.length === 0 ? (
                 <p style={{ color: 'var(--color-text-secondary, #64748b)', fontSize: 13.5 }}>
@@ -302,6 +361,16 @@ export function TestWorkflowsView({
                                         </button>
                                         {row.element.shortName && (
                                             <code style={{ fontSize: 11.5, color: 'var(--color-text-secondary, #64748b)' }}>{row.element.shortName}</code>
+                                        )}
+                                        {Boolean(row.element.attributes?.testCategory) && (
+                                            <span style={chipStyle('#EDE9FE', '#5B21B6')}>
+                                                {String(row.element.attributes.testCategory).replace(/^.*::/, '')}
+                                            </span>
+                                        )}
+                                        {Boolean(row.element.attributes?.testLevel) && (
+                                            <span style={chipStyle('#E0F2FE', '#0369A1')}>
+                                                {String(row.element.attributes.testLevel).replace(/^.*::/, '')}
+                                            </span>
                                         )}
                                     </div>
                                     {canWrite && (
@@ -376,7 +445,7 @@ export function TestWorkflowsView({
                                 {isLinking && canWrite && (
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 6, borderTop: '1px dashed var(--color-border, #e2e8f0)', flexWrap: 'wrap' }}>
                                         <label style={{ fontSize: 12, fontWeight: 600 }}>
-                                            {linkMode === 'function' ? 'Select function (TestsFunction):' : 'Select requirement (VerifiedBy):'}
+                                            {linkMode === 'function' ? 'Select function (ExercisesFunction):' : 'Select requirement (VerifiedBy):'}
                                         </label>
                                         <select
                                             aria-label={linkMode === 'function' ? 'Select function to link' : 'Select requirement to link'}
@@ -464,7 +533,7 @@ export function FunctionTestCoverageView({
         setBusy(true);
         try {
             const res = await createRelationship({
-                type: 'TestsFunction',
+                type: 'ExercisesFunction',
                 sourceId: pickedTestId,
                 targetId: fnId,
                 direction: 'outgoing',

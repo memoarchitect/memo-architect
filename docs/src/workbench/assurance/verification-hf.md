@@ -9,7 +9,7 @@ Unified V&V register covering `VerificationCase`, `ValidationCase`, `TestWorkflo
 ### How It Works
 
 1. **Filter & inspect:** Scope by **System**, search by ID or name, or filter by **Test workflow**, **Test scenario**, **Test step**, **Verification case**, **Validation case**, **Test run**, and **Clinical evaluation** pills.
-2. **Dedicated Test Workflows & Scenarios view (`/verification/workflows`):** Browse `TestWorkflow` → `TestScenario` hierarchies, inspect direct `VerifiedBy` links and transitive `Test → Function → Requirement` coverage, and click **+ Link function** (`TestsFunction`) or **+ Link requirement** (`VerifiedBy`) inline.
+2. **Dedicated Test Workflows & Scenarios view (`/verification/workflows`):** Browse `TestWorkflow` → `TestScenario` hierarchies, filter by **Category** (`TestCategoryKind`: `software`, `hardware`, `firmware`, `system`, `cybersecurity`, `usability`, etc.) and **Level** (`TestLevelKind`: `unit`, `integration`, `subassembly`, `system`), inspect direct `VerifiedBy` and transitive `Test → Function → Requirement` coverage, and click **+ Link function** (`ExercisesFunction`) or **+ Link requirement** (`VerifiedBy`) inline.
 3. **Function → Test Coverage view (`/verification/function-coverage`):** Audit every `SystemFunction` and `FunctionalFlow` for test coverage, isolate **Untested** functions, and link any test workflow, scenario, or verification case in one click.
 4. **Author & export:** Click **+ Add test workflow**, **+ Add test scenario**, **+ Add verification case**, **+ Add validation case**, or **+ Add test run**, or click **Export CSV** to export the register.
 
