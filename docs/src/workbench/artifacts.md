@@ -6,11 +6,11 @@ The **Artifacts** group produces deliverable regulatory documentation, release r
 
 | App | Route | What it does |
 |---|---|---|
-| **DHF Workbench** | `/dhf` | Per-system Design History File documents grouped by discipline and V-cycle phase, combining narrative write-ups with live `memo-query` tables, charts, graphs, and diagrams, with Word/PDF/HTML/Markdown export. |
+| **DHF Workbench** | `/documents` | Per-system Design History File documents grouped by discipline and V-cycle phase, combining narrative write-ups with live `memo-query` tables, charts, graphs, and diagrams, with Word/PDF/HTML/Markdown export. |
 | **Releases** | `/releases` | System release records, feature selections (`#SelectsFeature`), pinned SOUP versions, DHF document revisions, and time-travel inspection (`--release`). |
 | **Analysis (Jupyter)** | `/analysis` | Built-in JupyterLab integration for `analysis/` notebooks, `calc def` engineering trade studies, and `MemoAnalysisCase` verification. |
 
-## DHF Workbench (`/dhf`)
+## DHF Workbench (`/documents`)
 
 ![DHF Workbench](../images/screenshots/dhf-workbench.png)
 

@@ -8,7 +8,7 @@
 //   - Right: `TabbedInspector` backed by `ElementInspector`'s `describe`, `ElementAttributes`, and `ElementRelationships`
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { kindAttributes, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { isStaticViewer } from '../config/feature-flags';
