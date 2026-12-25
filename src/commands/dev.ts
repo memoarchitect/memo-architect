@@ -13,6 +13,18 @@ import {
 } from '../jupyter-control.js';
 import { projectLauncher } from './dashboard.js';
 
+const DEV_HEAP_LIMIT_MB = 4096;
+
+/** Ensure the supervised dev runtime child has enough heap for large-model saves, unless the caller set one. */
+export function withDevHeapLimit(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const existing = env.NODE_OPTIONS ?? '';
+    if (/--max-old-space-size(?:=|\s)/.test(existing)) return env;
+    return {
+        ...env,
+        NODE_OPTIONS: existing ? `${existing} --max-old-space-size=${DEV_HEAP_LIMIT_MB}` : `--max-old-space-size=${DEV_HEAP_LIMIT_MB}`,
+    };
+}
+
 const execFileAsync = promisify(execFile);
 
 type ProjectProcessRunner = (
@@ -208,12 +220,12 @@ export async function architectDevCommand(options: ArchitectDevOptions): Promise
                 const args = supervisedChildArgs(process.argv[1], { ...options, port }, firstStart);
                 child = spawn(process.execPath, args, {
                     cwd: process.cwd(), stdio: 'inherit',
-                    env: {
+                    env: withDevHeapLimit({
                         ...process.env,
                         MEMO_ARCHITECT_RUNTIME_CHILD: '1',
                         [JUPYTER_CONTROL_ENV]: JSON.stringify({ url: jupyterControl.url, token: jupyterControl.token }),
                         ...(restartStartedAt ? { MEMO_RUNTIME_RESTART_STARTED_AT: String(restartStartedAt) } : {}),
-                    },
+                    }),
                 });
                 firstStart = false;
                 const [code, signal] = await once(child, 'exit') as [number | null, NodeJS.Signals | null];
