@@ -32,6 +32,6 @@ pnpm run test
 pnpm run type-check
 ```
 
-For changes spanning products, use `memo-meta`. Its three sibling submodules
+For changes spanning products, use the sibling workspace. Its three sibling submodules
 remain independent git repositories while meta-only pnpm overrides link their
 working trees.

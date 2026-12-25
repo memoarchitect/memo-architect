@@ -20,7 +20,7 @@ Ontology directly for packaged browser content.
 - Each product is independently installable, buildable, testable, and publishable.
 - Product manifests pin exact npm dependency versions.
 - Product repositories do not contain one another as git submodules.
-- The private `memo-meta` repository keeps all three as sibling submodules and
+- a local multi-repo workspace keeps all three as sibling submodules and
   links them with meta-only pnpm overrides for coordinated development.
 - Tools remains headless and has no dependency on Architect.
 

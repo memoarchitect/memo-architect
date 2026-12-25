@@ -57,8 +57,6 @@ interaction; it does not maintain a second engineering model.
 - Architect pins exact npm releases of `@memoarchitect/tools` and
   `@memoarchitect/ontology`.
 - This repository contains no Tools or Ontology git submodules.
-- The private `memo-meta` workspace checks out all three product repositories as
-  siblings and applies meta-only pnpm overrides for coordinated development.
 - A standalone Architect clone builds and tests entirely from npm dependencies.
 
 ## Capabilities
@@ -136,13 +134,6 @@ pnpm architect --example standard-sysml-diagrams --keep-alive
 `--keep-alive` keeps the development server running if the browser temporarily
 disconnects, such as when a tab is backgrounded or the computer sleeps. Without
 it, the server waits 10 seconds for a client to reconnect before shutting down.
-From the `memo-meta` workspace root, run the same commands through the
-Architect package:
-
-```bash
-pnpm --filter @memoarchitect/architect architect examples
-pnpm --filter @memoarchitect/architect architect --example standard-sysml-diagrams --keep-alive
-```
 
 Where a bundled example is opened from depends on where the ontology resolves:
 
@@ -190,10 +181,6 @@ Local tests use `MEMO_TEST_COMPILER`, then `MEMO_TOOLCHAIN_COMPILER`, then
 SysIDE. To match CI, set `MEMO_TEST_COMPILER=sysml-toolkit` and
 point `MEMO_SYSML_TOOLKIT_WASM` at the extracted WASM package directory.
 Shared tests run with the selected compiler.
-
-For coordinated changes across Ontology, Tools, and Architect, use the private
-`memo-meta` workspace. It checks out the product repositories as sibling
-submodules and links their matching npm package versions locally.
 
 Run Architect commands from a project checkout:
 

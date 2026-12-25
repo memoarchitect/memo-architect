@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // What the pages do today, held still while their insides move onto the shared widgets
-// (memo-meta/plans/ui-widget-consolidation-and-custom-pages.md, WS 0). Assertions read what a person meets: roles,
+// UI widget consolidation parity tests (WS 0). Assertions read what a person meets: roles,
 // accessible names, text, what is folded, and what a control writes. Never a class name or how the page is nested.
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

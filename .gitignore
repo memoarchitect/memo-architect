@@ -3,7 +3,7 @@ node_modules/
 .pnpm-store/
 
 # Guard against a nested checkout reappearing. Architect consumes
-# @memoarchitect/tools and @memoarchitect/ontology from npm; the memo-meta
+# @memoarchitect/tools and @memoarchitect/ontology from npm; a sibling workspace
 # workspace links the sibling repos for cross-repo work. Neither is a submodule.
 /memo-tools/
 /memo/

@@ -19,7 +19,7 @@ MEMO ships three independent products with a single dependency direction.
 
 ## Coordinated development
 
-The private `memo-meta` repository contains all three product repositories as
+a local multi-repo workspace contains all three product repositories as
 direct sibling submodules. Meta-only pnpm overrides link those sibling working
 trees without changing product manifests. The meta build is explicitly ordered
 Ontology → Tools → Architect.
@@ -30,7 +30,7 @@ Ontology → Tools → Architect.
 - Tools owns headless behavior and the shared typed application boundary.
 - Architect owns presentation and interaction.
 - Device projects own their `.sysml` instances and local configuration.
-- `memo-meta` owns planning, proposals, internal reviews, handoffs, generated
+- the sibling workspace owns planning, proposals, internal reviews, handoffs, generated
   planning material, and coordinated release operations.
 
 ## Package truth

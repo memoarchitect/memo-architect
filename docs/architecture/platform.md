@@ -2,7 +2,7 @@
 
 This document describes the current product architecture. Roadmaps, proposals,
 open questions, implementation plans, and internal reviews live in the private
-`memo-meta` repository.
+multi-repo workspace.
 
 ## Product boundaries
 
@@ -22,7 +22,7 @@ Each product repository is independently installable, buildable, testable, and
 publishable. Product manifests use exact npm versions; they contain no product
 git submodules and do not require the private meta repository.
 
-The private `memo-meta` repository checks out all three products as sibling git
+a local multi-repo workspace checks out all three products as sibling git
 submodules. Root pnpm overrides substitute the sibling checkouts for the exact
 npm dependencies during coordinated development. Its build runs Ontology,
 Tools, and Architect in dependency order.
@@ -56,4 +56,4 @@ for package and repository rules.
 Accepted architecture decisions are indexed in
 [../decisions/index.md](../decisions/index.md). Product documentation states the
 resulting current behavior; proposals and execution sequencing remain private
-to `memo-meta`.
+to the sibling workspace.

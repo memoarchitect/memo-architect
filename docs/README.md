@@ -24,10 +24,10 @@ integration with Memo Tools and the MEMO ontology.
   rather than editing the SVG files by hand.
 - Extension and contribution interfaces are documented under `src/developers/`.
 - Private roadmaps, internal reviews, handoffs, generated planning baselines, and
-  release coordination belong in the private `memo-meta` repository.
+  release coordination belong in a local multi-repo workspace.
 
 ## Current package model
 
 Architect is a standalone npm package with exact dependencies on Memo Tools and
-the MEMO ontology. Cross-repository development happens in `memo-meta`, where the
+the MEMO ontology. Cross-repository development happens in the sibling workspace, where the
 three repositories are sibling submodules linked by meta-only pnpm overrides.

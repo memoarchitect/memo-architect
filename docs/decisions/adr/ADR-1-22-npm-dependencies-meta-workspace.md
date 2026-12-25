@@ -19,7 +19,7 @@ testable. Product manifests declare exact released npm dependencies:
 Product repositories do not contain one another as nested Git submodules and
 their pnpm workspaces include only their own package.
 
-The private `memo-meta` repository is the coordinated development surface. It
+a local multi-repo workspace is the coordinated development surface. It
 records `memo`, `memo-tools`, and `memo-architect` as sibling submodules and
 enables pnpm workspace linking. When local package versions match the exact
 manifest versions, pnpm links the sibling checkout; a standalone clone resolves
@@ -38,8 +38,8 @@ the public package contract or duplicating dependencies in product repositories.
 ## Consequences
 
 - Standalone clones require no submodule initialization.
-- Cross-repository source changes start in `memo-meta` and are committed in each
+- Cross-repository source changes start in the sibling workspace and are committed in each
   product repository independently.
 - Release coordination still proceeds Ontology → Tools → Architect.
 - Maintainer scripts and examples resolve content through package resolution;
-  source-authoring tools use sibling paths in `memo-meta`.
+  source-authoring tools use sibling paths in the sibling workspace.
