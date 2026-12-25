@@ -393,7 +393,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 setActiveView(view);
                 navigate(`${viewToPath(view)}?workspace=${encodeURIComponent(savedRef(model, systemId))}`);
             } : undefined} /> : row.workbench === 'functional' ? <FunctionalWorkbench key={operationalKey} model={model} row={row} workspace={workspace} canWrite={canWrite}
-            page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); } : undefined} /> : readView ? (chosen
+            page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); else openElement(id); } : undefined} /> : readView ? (chosen
             ? <ArchitecturePage key={`${row.id}:${chosen.root}`} model={model} layer={row} kinds={layerKinds} nestingLayers={nestingLayers} placedBy={placingRelations} workspace={chosen.root} systemName={chosen.name}
                 canWrite={canWrite} page={requestedPage} onPage={onPage} requested={requestedArtifact} onSelection={follow} onOpenElsewhere={goToCounterpart}
                 onFunctional={guide.layers.some(candidate => candidate.workbench === 'functional') ? () => goToFunctional() : undefined}

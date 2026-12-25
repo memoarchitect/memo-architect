@@ -163,7 +163,8 @@ describe('E2E: memo init → validate → export', () => {
     });
 
     it('memo init inside the workspace locks against the resolved ontology', () => {
-        const projectDir = join(REPO_ROOT, 'tmp-e2e-lock-device');
+        const dirName = `tmp-e2e-lock-device-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+        const projectDir = join(REPO_ROOT, dirName);
         try {
             const output = run(`init ${projectDir} --no-install`, REPO_ROOT);
             expect(output).toContain('Created memo.lock.yaml');
@@ -172,7 +173,7 @@ describe('E2E: memo init → validate → export', () => {
             // The lock records the packages the project's imports resolved to.
             expect(lock).toContain('ontology: "@memoarchitect/ontology"');
             expect(lock).toContain('name: "@memoarchitect/ontology"');
-            expect(lock).not.toContain('tmp-e2e-lock-device');
+            expect(lock).not.toContain(dirName);
         } finally {
             rmSync(projectDir, { recursive: true, force: true });
         }

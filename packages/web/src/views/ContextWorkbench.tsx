@@ -220,8 +220,12 @@ function ContextCreate({ model, workspace, boundaryId, canWrite, onCreate }: {
         setBusy(true);
         setNotice('');
         try {
-            const result = await sendElementCreate({ id: `${prefix}${shortName}`, shortName, name: name.trim(), kind,
-                construct: 'part', package: home.package, file: home.file, attributes: {} });
+            const isSystemDef = kind === 'System' || kind === 'SystemOfSystems';
+            const result = await sendElementCreate({
+                id: `${prefix}${shortName}`, shortName, name: name.trim(), kind,
+                construct: 'part', ...(isSystemDef ? { isDefinition: true } : {}),
+                package: home.package, file: home.file, attributes: {},
+            });
             if (!result.success) throw new Error(result.error ?? 'The participant could not be saved.');
             setName('');
             setNotice(`Saved to ${result.sourceFile ?? home.file}.`);
