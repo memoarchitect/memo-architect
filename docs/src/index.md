@@ -9,17 +9,17 @@ hide:
 
 # MEMO Architect
 
-**Ship safer medical devices without the DHF fire drill.**
+**Architecture-centric MBSE for regulated medical devices.**
 
-Practical, Git-native **Model-Based Systems Engineering (MBSE)** and automated **Design History File (DHF)** generation — built for every team, not just modeling specialists.
+Anchor every requirement, ISO 14971 risk control, interface, test, and Design History File (DHF) document directly to your real system architecture — in Git, reviewed in the browser.
 
 **Version: 1.0.0** · [Features & Capabilities](features-capabilities.md) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
 
 </div>
 
-**The problem:** Your design changes every day, but Word docs, Excel traceability sheets, Visio diagrams, and ISO 14971 risk tables don't. Teams lose weeks reconciling drift before every design review or regulatory submission.
+**Why architecture-centric matters:** Document tools and requirements-only ALM databases link flat text to flat text, blind to the actual system design. When a sensor, interface, or software module changes, diagrams, ICDs, risk tables, and DHF documents quietly drift apart.
 
-**The shift:** Keep one open, Git-versioned engineering model (powered by SysML v2 under the hood). MEMO Architect turns it into live browser diagrams, automated ISO/IEC/FDA rule checks, interactive architecture books, and 1-click Word/PDF DHF exports — with zero modeling syntax required for reviewers.
+**The MEMO shift:** Put your real system architecture (clinical workflows, functions, subsystems, software, hardware, and interfaces) at the center in one Git-versioned model (powered by open SysML v2 under the hood). MEMO Architect computes change impact from the architecture, runs ISO/IEC/FDA closure checks, and generates live browser views and audit-ready Word/PDF DHF documents — with zero modeling syntax required for reviewers.
 
 ![How MEMO Architect works](images/architect-pipeline.svg)
 

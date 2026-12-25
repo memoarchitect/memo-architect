@@ -1,23 +1,24 @@
 # Features & Capabilities
 
-**Ship safer medical devices without the DHF fire drill.**
+**Architecture-centric MBSE built for regulated medical-device teams.**
 
-## The Story Every Medical-Device Team Knows
+## Why Architecture Has to Be at the Center
 
-You update one interface or safety requirement. Overnight, your architecture diagram, Excel ICD, ISO 14971 risk table, SOUP list, and Word DHF quietly fall out of sync.
+Most medical-device teams try to manage compliance with **documents** (Word, Excel, Visio) or **requirements-only ALM tools**. Both share the same blind spot: they link flat text to flat text without knowing anything about the real system architecture.
 
-Weeks before a 510(k), PMA, or EU MDR submission, engineering grinds to a halt to rebuild traceability matrices by hand.
+Change one hardware interface, software module, or clinical step, and suddenly nobody can answer with certainty: *which functions depend on it, which ISO 14971 risk controls live there, and which tests just went stale?*
 
-- **Word, Excel & Visio** are easy to start with—until change turns them into a maintenance trap.
-- **Legacy desktop MBSE tools** promise a single source of truth—but lock your model in proprietary binary databases that only a handful of specialists can open.
+- **Word, Excel & Visio** drift the moment engineering moves forward.
+- **Requirements-only ALM tools** trace text to text, leaving architecture and interfaces trapped in disconnected diagrams.
+- **Legacy desktop MBSE tools** lock architecture inside proprietary binary databases that only a handful of specialists can open.
 
-## A Better Way: Lightweight, Git-Native MBSE
+## A Better Way: Architecture-Centric, Git-Native MBSE
 
-**Model once in Git.** Your architecture, interfaces, risks, and tests live in clean, diffable text files (using open SysML v2 under the hood) with real branches, pull requests, and CI checks.
+**Architecture first, in Git.** Clinical workflows, functions, subsystems, interfaces, software, and hardware live together in one open, diffable Git model (powered by SysML v2 under the hood).
 
-**Review in the browser.** Leadership, clinical, quality, and regulatory teams open a clean web workbench—no modeling syntax, no desktop licenses.
+**Assurance attached to real design elements.** Requirements, ISO 14971 hazards & controls, cybersecurity threats, and V&V tests bind directly to the components and functions that implement them — so change impact is computed from the architecture, not guessed.
 
-**Export audit-ready DHF in one click.** Generate ISO 13485 / ISO 14971 Word (`.docx`), PDF, HTML, and Markdown directly from the live model—always current, always traceable.
+**Review in the browser & export DHF in one click.** Leadership, clinical, quality, and regulatory teams explore interactive diagrams, ISO 42010 books, and matrices in a browser — and export ISO 13485 / ISO 14971 Word (`.docx`) and PDF DHF documents directly from the live model.
 
 ---
 
