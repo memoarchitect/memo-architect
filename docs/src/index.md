@@ -9,13 +9,13 @@ hide:
 
 # MEMO Architect
 
-The visual workbench, diagram studio, and Design History File (DHF) engine for medical-device systems engineering in **SysML v2**.
+Practical **Model-Based Systems Engineering (MBSE)** and automated **Design History File (DHF)** generation for regulated medical devices.
 
-**Version: 1.0.0** (currently 1.0.0) · [Features & Capabilities](features-capabilities.md) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
+**Version: 1.0.0** · [Features & Capabilities](features-capabilities.md) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
 
 </div>
 
-Your SysML v2 files remain the single source of truth. Architect compiles your model, runs regulatory closure rules, renders interactive diagrams and ISO 42010 books, and exports audit-ready DHF documentation—without creating a separate database.
+Medical-device teams spend months reconciling disconnected Word documents, Excel traceability matrices, static Visio/Draw.io diagrams, ISO 14971 risk spreadsheets, and IEC 62304 SOUP lists before every design review or regulatory submission. **MEMO Architect eliminates that drift**: every clinical workflow, architecture view, interface, risk control, test, and DHF document is generated from one Git-versioned engineering model (built on open SysML v2 under the hood) and reviewed in a visual browser workbench—no proprietary database, and no modeling-language expertise required for reviewers.
 
 ![How MEMO Architect works](images/architect-pipeline.svg)
 
@@ -23,8 +23,8 @@ Your SysML v2 files remain the single source of truth. Architect compiles your m
 
 ## Start With What You Need
 
-!!! tip "New to SysML or evaluating MEMO Architect?"
-    Start with **[Features & Capabilities](features-capabilities.md)** — written in plain engineering language and organized by team (Leadership, Clinical, Systems, Software, Hardware, RA/QA, and V&V).
+!!! tip "Evaluating MBSE for your medical-device team?"
+    Start with **[Features & Capabilities](features-capabilities.md)** — see how MEMO Architect solves DHF drift, traceability gaps, and cross-functional review bottlenecks across Clinical, Systems, Software, Hardware, RA/QA, and V&V.
 
 <div class="memo-card-grid" markdown>
 

@@ -1,22 +1,31 @@
 # Features & Capabilities
 
-**You do not need to be a SysML expert to get value from MEMO Architect.**
+**Practical Model-Based Systems Engineering (MBSE) built for the realities of regulated medical-device development.**
 
-Medical-device teams already produce architecture diagrams, requirements, Interface Control Documents (ICDs), ISO 14971 risk tables, IEC 62304 SOUP lists, BOMs, SBOMs, and Design History File (DHF) documents. The problem is that those artifacts usually live in **separate Word docs, Excel sheets, Visio/Draw.io files, and slide decks**—so every time the design changes, teams spend weeks hunting down what went out of sync.
+## The Problems Medical-Device Teams Face
 
-**MEMO Architect solves that drift.** Your engineering data lives in plain text files in Git (using the open SysML v2 standard under the hood), while everyone on the team—clinical, systems, software, hardware, quality, regulatory, and leadership—works through a **visual web workbench** tailored to their job.
+Every medical-device program—from infusion pumps and patient monitors to surgical robotics—runs into the same four bottlenecks:
+
+1. **Document & DHF drift:** User needs, system/software/hardware requirements, Interface Control Documents (ICDs), ISO 14971 hazard analyses, IEC 62304 SOUP lists, BOMs, SBOMs, and test protocols live in separate Word, Excel, and Visio/Draw.io files. The day an interface or requirement changes, half those documents become silently out of date.
+2. **Pre-submission audit fire drills:** Before a design freeze, 510(k)/PMA, or EU MDR audit, teams spend weeks manually reconciling Excel traceability matrices to prove every hazard has a control, every control has a requirement, and every requirement has a passing test.
+3. **Cross-functional silos:** Clinical, human factors, systems, software, hardware, cybersecurity, and RA/QA teams each maintain their own artifacts and terminology, making change-impact analysis guesswork.
+4. **Heavyweight legacy MBSE tools:** Traditional desktop MBSE tools promise a single source of truth, but lock models in proprietary binary databases that require specialist training, expensive per-seat licenses, and painful report scripts—leaving reviewers stuck reading exported PDFs anyway.
+
+## How MEMO Architect Solves Them
+
+MEMO Architect brings **lightweight, Git-native MBSE** to the whole organization. Your engineering model lives in plain, diffable text files in Git (using the open SysML v2 standard under the hood), while every discipline works in a **purpose-built browser workbench** that generates live diagrams, traceability matrices, automated ISO/IEC/FDA rule checks, and audit-ready Word/PDF DHF documents directly from that single source of truth.
 
 ---
 
 ## Why Teams Choose MEMO Architect
 
-| What you care about | Word, Excel & Visio | Traditional Binary MBSE Tools | MEMO Architect |
+| Medical-device challenge | Word, Excel & Visio | Legacy Binary MBSE Tools | MEMO Architect (Git-Native MBSE) |
 | :--- | :--- | :--- | :--- |
-| **Learning curve for reviewers** | Low, but no consistency checks | High — requires specialist training & desktop licenses | **Browser-based** — reviewers read interactive Books, tables, and diagrams with zero SysML knowledge |
-| **Keeping DHF in sync with design** | Manual copy-paste before every audit | Complex report scripts | **Live generation** — export Word (`.docx`), PDF, HTML, and Markdown directly from the model |
-| **Traceability & change impact** | Fragile Excel VLOOKUPs | Locked inside a proprietary database | **Automatic** — flags missing tests, unmitigated hazards, and broken interfaces on every Git branch |
-| **Working across teams & Git** | Merge conflicts & emailed copies | Vendor server & file locking | **Git-native** — branch, pull request, diff, and run automated checks in CI |
-| **Vendor lock-in** | Proprietary formatting | Proprietary tool lock-in | **Open-source (MIT)** & open SysML v2 text files |
+| **Cross-functional design reviews** | Familiar, but diagrams and tables go stale immediately | High learning curve — requires specialist licenses to open the model | **Browser-based** — leadership, clinical, and RA/QA review live Books, matrices, and diagrams without learning modeling syntax |
+| **DHF & regulatory submissions** | Weeks of manual copy-paste before every freeze or audit | Fragile custom report templates | **Live DHF generation** — export ISO 13485 / ISO 14971 Word (`.docx`), PDF, HTML, and Markdown straight from the model |
+| **Traceability & change impact** | Brittle Excel VLOOKUPs that break silently | Locked inside a monolithic database | **Continuous closure checks** — automatically flags untested requirements, unmitigated hazards, and broken interfaces on every Git branch |
+| **Team collaboration & CI** | Merge conflicts and emailed file copies | Vendor server and file locking | **Git-native** — branch, pull request, diff, and enforce regulatory gates in CI |
+| **Long-term ownership** | Unstructured documents | Vendor lock-in & seat fees | **Open-source (MIT)** built on open text standards |
 
 ---
 
