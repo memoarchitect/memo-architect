@@ -2,15 +2,16 @@
 
 **Architecture-centric MBSE built for regulated medical-device teams.**
 
-## Why Architecture Has to Be at the Center
+## The Problem: Complex Systems Managed as Disconnected Text
 
-Most medical-device teams try to manage compliance with **documents** (Word, Excel, Visio) or **requirements-only ALM tools**. Both share the same blind spot: they link flat text to flat text without knowing anything about the real system architecture.
+A modern medical device is a **System of Systems** — clinical workflows, mechanical assemblies, custom PCBs, embedded firmware, application software, UI screens, third-party SOUP, and cybersecurity boundaries built by parallel teams moving on different cadences.
 
-Change one hardware interface, software module, or clinical step, and suddenly nobody can answer with certainty: *which functions depend on it, which ISO 14971 risk controls live there, and which tests just went stale?*
+Yet most organizations still manage compliance across disconnected Word docs, Visio diagrams, Excel ICDs, PLM BOMs, SBOMs, and requirements-only ALM tools:
 
-- **Word, Excel & Visio** drift the moment engineering moves forward.
-- **Requirements-only ALM tools** trace text to text, leaving architecture and interfaces trapped in disconnected diagrams.
-- **Legacy desktop MBSE tools** lock architecture inside proprietary binary databases that only a handful of specialists can open.
+- **Architecture blind spots:** Requirements-only ALM tools link flat text to flat text. They cannot tell you which subsystem owns a function, which port carries a safety-critical signal, or which ISO 14971 risk control broke when a software module changed.
+- **Cross-tool fragmentation:** Hardware BOMs live in PLM, vulnerabilities in SBOM scanners, requirements in ALM, diagrams in Visio/Draw.io, and test logs on bench servers — none connected to a shared architectural truth.
+- **Pre-submission audit fire drills:** Before every design freeze, 510(k), PMA, or EU MDR audit, senior engineers stop building product for weeks to stitch traceability matrices and DHF documents back together by hand.
+- **Walled-garden legacy MBSE:** Traditional desktop MBSE tools lock architecture inside proprietary binary databases that cannot live in Git, cannot federate data from PLM/CI/test tools, and cannot be opened by clinical, quality, or regulatory reviewers without specialist training and seat licenses.
 
 ## A Better Way: Architecture-Centric, Git-Native MBSE
 

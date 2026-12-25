@@ -17,7 +17,7 @@ Anchor every requirement, ISO 14971 risk control, interface, test, and Design Hi
 
 </div>
 
-**Why architecture-centric matters:** Document tools and requirements-only ALM databases link flat text to flat text, blind to the actual system design. When a sensor, interface, or software module changes, diagrams, ICDs, risk tables, and DHF documents quietly drift apart.
+**The problem:** Modern medical devices are complex Systems of Systems, yet engineering evidence is still scattered across Word docs, Visio diagrams, Excel ICDs, PLM BOMs, SBOMs, and requirements-only ALM tools that link flat text to flat text—blind to the actual architecture. Every design change creates silent drift across ISO 14971 risk controls, IEC 62304 software items, and verification tests, turning every 510(k)/PMA/EU MDR submission into a weeks-long manual reconciliation fire drill.
 
 **The MEMO shift:** Put your real system architecture (clinical workflows, functions, subsystems, software, hardware, and interfaces) at the center in one Git-versioned model (powered by open SysML v2 under the hood), and **federate data from the tools you already use** — PLM hardware BOMs, CycloneDX SBOMs, CSV/ALM requirements, external DHF document URIs, bench/HIL telemetry, ROS 2/IDL interfaces, and Jupyter notebooks. MEMO Architect computes change impact from the architecture, runs ISO/IEC/FDA closure checks, and generates live browser views and audit-ready Word/PDF DHF documents — with zero modeling syntax required for reviewers.
 
