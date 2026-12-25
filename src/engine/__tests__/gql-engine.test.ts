@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools';
-import { executeGqlQuery, formatGqlResult, GqlQueryError } from '../dhf/gql-engine.js';
+import { executeGqlQuery, formatGqlResult, GqlQueryError, inferDisplayFormat } from '../dhf/gql-engine.js';
 
 function el(id: string, kind: string, name: string, attributes: Record<string, string> = {}): MemoElement {
     return {
@@ -85,5 +85,28 @@ describe('ISO GQL / openCypher in-memory query engine', () => {
         expect(formatGqlResult(res, 'count', { label: 'Traced' })).toContain('**Traced:** 1');
         expect(formatGqlResult(res, 'json')).toContain('"Prevent over-infusion"');
         expect(formatGqlResult(res, 'csv')).toBe('Req,Component\nPrevent over-infusion,Flow Controller');
+        expect(formatGqlResult(res, 'graph')).toContain('flowchart LR');
+        expect(formatGqlResult(res, 'graph')).toContain('n0["Prevent over-infusion"]');
+    });
+
+    it('renders Mermaid bar/line charts and infers display format automatically from data shape', () => {
+        const grouped = executeGqlQuery(
+            'MATCH (r:Requirement) RETURN r.safetyClass AS Class, COUNT(r) AS Requirements ORDER BY Class ASC',
+            sampleModel(),
+        );
+        expect(inferDisplayFormat(grouped)).toBe('chart');
+        const chartMd = formatGqlResult(grouped, 'auto', { title: 'Requirements by Safety Class' });
+        expect(chartMd).toContain('xychart-beta');
+        expect(chartMd).toContain('bar [1, 1]');
+
+        const lineMd = formatGqlResult(grouped, 'line');
+        expect(lineMd).toContain('line [1, 1]');
+
+        const edgeRes = executeGqlQuery(
+            'MATCH (r:Requirement)-[rel:satisfiedBy]->(c:LogicalComponent) RETURN r.name AS Req, rel.type AS Relation, c.name AS Component',
+            sampleModel(),
+        );
+        expect(inferDisplayFormat(edgeRes, { hasEdges: true })).toBe('graph');
+        expect(formatGqlResult(edgeRes, 'auto', { hasEdges: true })).toContain('-->|"satisfiedBy"|');
     });
 });

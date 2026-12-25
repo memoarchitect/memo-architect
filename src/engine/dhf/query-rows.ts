@@ -42,8 +42,8 @@ export interface MemoQuerySpec {
     clauses?: string | string[];
     /** Software/product safety classes this section applies to (e.g. `["B", "C"]`). */
     safety_classes?: string | string[];
-    /** Output display format */
-    display?: 'table' | 'list' | 'matrix' | 'grouped' | 'cards' | 'count' | 'metric' | 'json' | 'csv';
+    /** Output display format (`auto` chooses table, graph, chart, or count based on the returned data shape). */
+    display?: 'auto' | 'table' | 'list' | 'matrix' | 'grouped' | 'cards' | 'graph' | 'chart' | 'bar' | 'line' | 'count' | 'metric' | 'json' | 'csv';
     /** Columns to include (for table/grouped) */
     columns?: string | string[];
     /** Sort field */

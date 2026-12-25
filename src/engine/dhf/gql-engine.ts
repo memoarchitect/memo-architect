@@ -26,7 +26,20 @@ export class GqlQueryError extends Error {
     }
 }
 
-export type GqlDisplayFormat = 'table' | 'list' | 'grouped' | 'matrix' | 'cards' | 'count' | 'json' | 'csv';
+export type GqlDisplayFormat =
+    | 'auto'
+    | 'table'
+    | 'list'
+    | 'grouped'
+    | 'matrix'
+    | 'cards'
+    | 'graph'
+    | 'chart'
+    | 'bar'
+    | 'line'
+    | 'count'
+    | 'json'
+    | 'csv';
 
 export interface GqlNodePattern {
     variable: string;
@@ -68,6 +81,9 @@ export interface GqlFormatOptions {
     empty?: string;
     groupBy?: string;
     label?: string;
+    title?: string;
+    /** Hint from the query AST (true when MATCH included at least one relationship hop). */
+    hasEdges?: boolean;
 }
 
 // ─── Parser ──────────────────────────────────────────────────────────────────
@@ -472,17 +488,96 @@ function escapeCsvCell(value: string): string {
     return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
+function numericColumnIndex(result: GqlQueryResult): number {
+    const { columns, rows } = result;
+    if (rows.length === 0) return -1;
+    return columns.findIndex(col => rows.every(r => {
+        const v = r[col];
+        return typeof v === 'number' || (typeof v === 'string' && /^-?\d+(?:\.\d+)?$/.test(v.trim()));
+    }));
+}
+
+/** Pick the most informative display format based on the returned data shape. */
+export function inferDisplayFormat(result: GqlQueryResult, options: GqlFormatOptions = {}): Exclude<GqlDisplayFormat, 'auto'> {
+    const { columns, rows } = result;
+    if (rows.length === 0) return 'table';
+    const numIdx = numericColumnIndex(result);
+    if (rows.length === 1 && columns.length === 1 && numIdx === 0) return 'count';
+    if (columns.length === 2 && numIdx === 1 && rows.length >= 2) return 'chart';
+    if (options.hasEdges && (columns.length === 2 || columns.length === 3) && numIdx === -1 && rows.length <= 25) return 'graph';
+    return 'table';
+}
+
+function renderMermaidGraph(result: GqlQueryResult): string {
+    const { columns, rows } = result;
+    if (columns.length < 2) return formatGqlResult(result, 'table');
+    const nodeIds = new Map<string, string>();
+    const nodeLines: string[] = [];
+    const ensureNode = (label: string): string => {
+        const existing = nodeIds.get(label);
+        if (existing) return existing;
+        const id = `n${nodeIds.size}`;
+        nodeIds.set(label, id);
+        nodeLines.push(`    ${id}["${label.replace(/"/g, '\\"')}"]`);
+        return id;
+    };
+    const edgeLines: string[] = [];
+    const hasLabelCol = columns.length >= 3;
+    const srcCol = columns[0];
+    const lblCol = hasLabelCol ? columns[1] : undefined;
+    const tgtCol = hasLabelCol ? columns[2] : columns[1];
+    for (const row of rows) {
+        const src = ensureNode(String(row[srcCol] ?? '—'));
+        const tgt = ensureNode(String(row[tgtCol] ?? '—'));
+        const lbl = lblCol ? String(row[lblCol] ?? '').replace(/"/g, '\\"') : '';
+        edgeLines.push(lbl ? `    ${src} -->|"${lbl}"| ${tgt}` : `    ${src} --> ${tgt}`);
+    }
+    return `\n\`\`\`mermaid\nflowchart LR\n${nodeLines.join('\n')}\n${edgeLines.join('\n')}\n\`\`\`\n`;
+}
+
+function renderMermaidChart(result: GqlQueryResult, kind: 'bar' | 'line', options: GqlFormatOptions): string {
+    const { columns, rows } = result;
+    const numIdx = numericColumnIndex(result);
+    if (numIdx < 0 || columns.length < 2) return formatGqlResult(result, 'table', options);
+    const labelIdx = numIdx === 0 ? 1 : 0;
+    const labelCol = columns[labelIdx];
+    const valueCol = columns[numIdx];
+    const labels = rows.map(r => JSON.stringify(String(r[labelCol] ?? '—')));
+    const values = rows.map(r => Number(r[valueCol]));
+    const maxVal = Math.max(...values, 1);
+    const title = options.title || options.label || `${valueCol} by ${labelCol}`;
+    return [
+        '',
+        '```mermaid',
+        'xychart-beta',
+        `    title ${JSON.stringify(title)}`,
+        `    x-axis [${labels.join(', ')}]`,
+        `    y-axis ${JSON.stringify(valueCol)} 0 --> ${Math.ceil(maxVal * 1.1)}`,
+        `    ${kind} [${values.join(', ')}]`,
+        '```',
+        '',
+    ].join('\n');
+}
+
 export function formatGqlResult(
     result: GqlQueryResult,
     format: GqlDisplayFormat = 'table',
     options: GqlFormatOptions = {},
 ): string {
     const { columns, rows } = result;
-    if (rows.length === 0 && format !== 'count' && format !== 'json') {
+    const resolved = format === 'auto' ? inferDisplayFormat(result, options) : format;
+    if (rows.length === 0 && resolved !== 'count' && resolved !== 'json') {
         return `\n_${options.empty || 'No results found.'}_\n`;
     }
 
-    switch (format) {
+    switch (resolved) {
+        case 'graph':
+            return renderMermaidGraph(result);
+        case 'chart':
+        case 'bar':
+            return renderMermaidChart(result, 'bar', options);
+        case 'line':
+            return renderMermaidChart(result, 'line', options);
         case 'count':
             return options.label
                 ? `\n**${options.label}:** ${rows.length}\n`
