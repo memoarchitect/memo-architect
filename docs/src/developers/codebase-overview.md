@@ -79,13 +79,11 @@ side.
 
 ## Local development
 
-1. `pnpm install` at the root (use the `memo-meta` workspace for coordinated
-   changes across repositories).
+1. `pnpm install` at the repository root.
 2. `pnpm run build` to compile the client and CLI.
 3. `pnpm run example:dev` to open the workbench on the GPCA example, or run
    `memo-architect dev` in any MEMO project.
 4. `pnpm run test` for the Vitest suite.
 
-Architecture decisions and planning records live in the private `memo-meta`
-workspace. For contribution guidelines, see
+For contribution guidelines, see
 [Contributing](development/contributing.md).

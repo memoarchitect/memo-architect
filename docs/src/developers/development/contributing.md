@@ -22,16 +22,16 @@ selects the minimum supported Node.js major.
 
 ## Where a change belongs
 
-Dependency direction is strictly `memo ← memo-tools ← memo-architect`;
-lower layers must not import from higher layers.
+Dependency direction is strictly `@memoarchitect/ontology ← @memoarchitect/tools ← @memoarchitect/architect`;
+lower packages must not import from higher packages.
 
 | You want to change… | Work in… |
 |---|---|
 | Diagram rendering, layout, or interaction | `packages/web/src/views/` |
 | UI components, panels, or navigation | `packages/web/src/components/` |
 | Client state or WebSocket handling | `packages/web/src/store/` |
-| Validation, operations, protocol, or anything the CLI also needs | `../memo/packages/tools` (Tools package in `memo-meta`) |
-| Element meanings, relationships, or rules | `../memo` |
+| Validation, compiler pipeline, or shared CLI logic | `packages/tools/` in the `memo` repository |
+| Element meanings, relationships, or rules | `src/` in the `memo` repository |
 
 Two boundaries are enforced:
 
