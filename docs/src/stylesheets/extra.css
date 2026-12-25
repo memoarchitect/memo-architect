@@ -423,12 +423,12 @@
   box-shadow: 0 8px 22px rgba(11, 30, 45, 0.1);
 }
 
-.memo-card-teal   { --card-accent: #0F766E; }
-.memo-card-blue   { --card-accent: #2563EB; }
-.memo-card-purple { --card-accent: #7C3AED; }
-.memo-card-orange { --card-accent: #B45309; }
-.memo-card-green  { --card-accent: #15803D; }
-.memo-card-rose   { --card-accent: #BE123C; }
+.memo-card-teal   { --card-accent: #2D5F5D; }
+.memo-card-blue   { --card-accent: #365578; }
+.memo-card-purple { --card-accent: #584C7A; }
+.memo-card-orange { --card-accent: #8A5A36; }
+.memo-card-green  { --card-accent: #37634B; }
+.memo-card-rose   { --card-accent: #7E3F4E; }
 
 /* Solid colored header band (direct h3 cards) */
 .memo-card > h3 {
