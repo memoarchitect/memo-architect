@@ -169,6 +169,7 @@ nav:
       - Viewpoint Configuration: developers/config/reference.md
   - Contribute:
       - Contributing: developers/development/contributing.md
+      - Scripts and Build Gates: developers/scripts.md
       - Extend with a Plugin: developers/plugin-development.md
       - SysIDE Configuration: developers/syside-configuration.md
   - MEMO Family:

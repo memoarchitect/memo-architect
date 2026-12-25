@@ -212,20 +212,31 @@ See [Import Existing Data](importing-data.md) and [DHF Workbench](dhf-workbench.
 
 | Command | Purpose |
 |---|---|
+| `memo-architect repl` | Start an interactive REPL against the compiled project model. |
+| `memo-architect site` | Build a combined static site containing both Architect and the dedicated Viewer with a landing page. |
+| `memo-architect config get \| set \| unset` | Read, set, or clear user or project configuration (`--project`). |
+| `memo-architect status get \| set` | Inspect or update element lifecycle status (`proposed`, `inReview`, `reviewed`, `released`). |
+| `memo-architect element identities \| write` | Inspect stable element identities or write element updates programmatically. |
 | `memo-architect interfaces <a> <b>` | List every interface between two elements, of any kind or layer. |
 | `memo-architect anatomy generate` | Generate the anatomy package the project's selectors ask for (see [Clinical and anatomy](../modeling/extensions/clinical-anatomy.md)). |
 | `memo-architect install [source]` | Install locked MEMO content, or add a package from git, npm or a path. |
 | `memo-architect lock` / `upgrade [version]` | Re-lock the ontology, or move to one release of Architect, Tools and Ontology. |
+| `memo-architect convert` | Convert or migrate project files to the current MEMO layout. |
 | `memo-architect ontology show` | Show the resolved kinds, relationships and rules. |
-| `memo-architect new requirement` | Write a requirement stub from an EARS pattern. |
-| `memo-architect new rule` / `new kind` / `new package` / `new plugin` | Scaffold a rule, kind, package or plugin. |
-| `memo-architect rules` | Manage consistency rules. |
+| `memo-architect ontology export owl \| xml \| sysand` | Export the resolved ontology as OWL, XML, or a Sysand package. |
+| `memo-architect import kpar \| csv \| csv-rel \| source \| spectra \| behavior-tree \| ea \| cameo \| sysand \| owl \| template \| diff` | Import external models, CSV tables, SPECTRA tables, behavior trees, Enterprise Architect / Cameo exports, Sysand packages, or OWL ontologies. |
+| `memo-architect export json \| dot \| dhf \| doc <id> \| spectra \| behavior-tree` | Export the compiled model, Graphviz DOT, DHF packets, individual documents, SPECTRA tables, or behavior trees. |
+| `memo-architect dhf init \| preview \| lint \| status \| snapshot \| diff \| redline \| draft \| review-packet` | Initialize, lint, preview, snapshot, diff, redline, draft, and assemble DHF review packets. |
+| `memo-architect new requirement \| rule \| kind \| package \| plugin` | Scaffold an EARS requirement stub, consistency rule, ontology kind, package, or plugin. |
+| `memo-architect rules tailoring \| tailor` | Inspect or tailor consistency rule severities and applicability. |
+| `memo-architect plugin list \| run` | List installed Architect plugins or run a plugin command. |
+| `memo-architect evaluate` / `pack` / `publish` | Evaluate project rules, pack a distributable bundle, or publish a MEMO package. |
 | `memo-architect ids rebase` | Renumber a branch's ids that clash with the target branch's. |
 | `memo-architect migrate-layout` | Move diagram layouts from `.viewlayout` companions into the views. |
 | `memo-architect mcp` | Serve the model to AI coding tools (see [AI Coding Tools](mcp-cursor.md)). |
 | `memo-architect ask` / `generate` | Ask about the model, or draft SysML, with an LLM (see [Intelligence and AI](ai-features.md)). |
 
-Every command has `--help`.
+Every command has `--help`. For repository build, check, and release scripts, see [Scripts and Build Gates](../developers/scripts.md).
 
 ## Start only JupyterLab
 
