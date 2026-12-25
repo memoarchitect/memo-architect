@@ -1,6 +1,6 @@
 # Features & Capabilities
 
-**Architecture-centric MBSE built for regulated medical-device teams.**
+**Architecture-centric, System-as-Code MBSE built for regulated medical-device teams.**
 
 ## The Problem: Complex Systems Managed as Disconnected Text
 
