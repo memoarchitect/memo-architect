@@ -98,7 +98,6 @@ nav:
       - Installation: getting-started/installation.md
       - Initialize & Project Structure: getting-started/project-structure.md
       - 5-Minute Quickstart: getting-started/quickstart.md
-      - Importing Data: cli/import-export.md
   - Apps & Tools:
       - Overview: workbench/overview.md
       - Explore: workbench/explore.md
@@ -146,7 +145,13 @@ nav:
           - Browser: modeling/views/browser.md
   - CLI & Scripts:
       - CLI Reference: cli/commands.md
-      - Import & Export: cli/import-export.md
+      - Importing Data:
+          - Overview: cli/import/index.md
+          - CSV (Requirements, Components, Risks): cli/import/csv.md
+          - SBOM (CycloneDX JSON): cli/import/sbom.md
+          - Hardware BOM (JSON): cli/import/bom.md
+          - SPECTRA & External Tools: cli/import/external-tools.md
+      - Exporting Data: cli/export.md
       - Scripts & Build Gates: developers/scripts.md
   - Developers:
       - How Architect Works: concepts/architect.md

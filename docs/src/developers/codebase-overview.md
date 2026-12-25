@@ -12,10 +12,11 @@ truth about whether a model is valid.
 
 ![Where Architect sits](../images/modeling/dev-stack.svg)
 
-Dependency direction is strict — `memo ← memo-tools ← memo-architect` — and
-lower layers never import from higher ones. `@memoarchitect/tools` and
-`@memoarchitect/architect` release in lockstep at the same version;
-Architect pins Tools exactly.
+Dependency direction is strict — `@memoarchitect/ontology ← @memoarchitect/tools ← @memoarchitect/architect` — and
+lower packages never import from higher ones. The legacy standalone `memo-tools`
+repository is archived; `@memoarchitect/tools` now lives inside
+`memo/packages/tools/` alongside `@memoarchitect/ontology`, and Architect pins
+both exact versions.
 
 ## Repository layout
 

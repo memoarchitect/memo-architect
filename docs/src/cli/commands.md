@@ -61,4 +61,4 @@ Run both from your project root (the directory containing `model/methodology/pro
 | `memo-architect mcp` | Start the MCP server for AI coding assistants. |
 | `memo-architect ask` / `generate` | Query the model or draft SysML v2 with an LLM. |
 
-See [Import & Export](import-export.md) for all data-exchange commands, and [Scripts & Build Gates](../developers/scripts.md) for repository build scripts.
+See [Importing Data](import/index.md), [Exporting Data](export.md), and [Scripts & Build Gates](../developers/scripts.md).
