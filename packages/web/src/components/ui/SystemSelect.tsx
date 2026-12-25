@@ -92,9 +92,24 @@ export function SystemSelect({ choices, value, onChange, label, leading = [], se
     return (
         <>
             <button type="button" className="ui-system-select" aria-label={label} aria-haspopup="dialog" aria-expanded={open}
-                title={title} disabled={disabled} style={style} onClick={() => { if (tree) start(); setOpen(true); }}>
+                title={title ?? `Switch ${label.toLowerCase()}`} disabled={disabled}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: disabled ? 'default' : 'pointer', ...style }}
+                onClick={() => { if (tree) start(); setOpen(true); }}>
                 <span className="ui-system-select-name">{current?.label ?? 'Choose…'}</span>
-                <span className="ui-system-select-caret" aria-hidden="true">▾</span>
+                <span
+                    className="ui-system-select-caret"
+                    aria-hidden="true"
+                    style={{
+                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                        marginLeft: 'auto', paddingLeft: 6, borderLeft: '1px solid rgba(15,23,42,0.12)',
+                        color: '#475569', transition: 'transform 140ms ease',
+                        transform: open ? 'rotate(180deg)' : 'none',
+                    }}
+                >
+                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M5 7.5 10 12.5 15 7.5" />
+                    </svg>
+                </span>
             </button>
             {/* At the page's root: a caller may hold the button in a <label>, whose clicks would reach it. */}
             {open && createPortal(
