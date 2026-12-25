@@ -243,6 +243,27 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
         ? <Table columns={['Name', 'Kind', 'Description', ...(canWrite ? [''] : [])]} rows={tableRows} />
         : <p className="op-note">Nothing is linked to {system.name} yet.</p>;
 
+    const [editingInteractionId, setEditingInteractionId] = useState<string | null>(null);
+    const [interactionDraft, setInteractionDraft] = useState('');
+    const saveInteractionLabel = async (edge: Relationship, label: string) => {
+        const trimmed = label.trim();
+        const side = (edge.attributes?.contextSide?.split('::').pop()?.replace(/^'|'$/g, '') as ContextSide | undefined)
+            ?? (systemIds.has(edge.sourceId) ? ContextSide.ExternalSystem : ContextSide.Actor);
+        await run(async () => {
+            const deleted = await written(() => useModelStore.getState().deleteRelationship(edge.id));
+            if (!deleted.success) return deleted;
+            return written(() => useModelStore.getState().createRelationship({
+                type: 'interactsInContext',
+                contextSide: side,
+                direction: 'incoming',
+                sourceId: edge.sourceId,
+                targetId: edge.targetId,
+                ...(trimmed ? { interactionLabel: trimmed } : {}),
+            }));
+        }, 'Interaction updated.');
+        setEditingInteractionId(null);
+    };
+
     const selected = selectedId && selectedId !== system.id ? model.elements[selectedId] : undefined;
     const selectedLinks = selected ? [...interactions, ...settings].filter(edge => edge.sourceId === selected.id) : [];
     const place = selected && settings.some(edge => edge.sourceId === selected.id) ? selected : undefined;
@@ -250,8 +271,47 @@ export function GuidedContextSetup({ model, system, canWrite, diagram, diagramSu
     const panel = selected && <aside className="fm-panel" aria-label={`About ${nameOf(selected)}`}>
         <header><h2>{nameOf(selected)}</h2><button type="button" className="op-link" aria-label="Close" onClick={() => setSelectedId(undefined)}>✕</button></header>
         {selected.doc?.trim() ? <p className="cx-doc">{selected.doc.trim()}</p> : <p className="op-quiet">Nothing is written about it yet.</p>}
-        {selectedLinks.some(edge => edge.attributes?.interactionLabel) && <section aria-label="With the system"><h3>With {system.name}</h3>
-            <ul>{selectedLinks.filter(edge => edge.attributes?.interactionLabel).map(edge => <li key={edge.id}>{edge.attributes!.interactionLabel}</li>)}</ul></section>}
+        {(selectedLinks.some(edge => edge.attributes?.interactionLabel) || (canWrite && selectedLinks.some(edge => edge.type.toLowerCase() === 'interactsincontext'))) && (
+            <section aria-label="With the system">
+                <h3>With {system.name}</h3>
+                <ul>
+                    {selectedLinks.filter(edge => edge.type.toLowerCase() === 'interactsincontext' || edge.attributes?.interactionLabel).map(edge => (
+                        <li key={edge.id}>
+                            {editingInteractionId === edge.id ? (
+                                <form onSubmit={e => { e.preventDefault(); void saveInteractionLabel(edge, interactionDraft); }} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                    <input
+                                        aria-label="What is exchanged"
+                                        value={interactionDraft}
+                                        onChange={e => setInteractionDraft(e.target.value)}
+                                        placeholder="e.g. Sets infusion rate"
+                                        autoFocus
+                                    />
+                                    <button type="submit" className="op-link" disabled={busy}>Save</button>
+                                    <button type="button" className="op-link" onClick={() => setEditingInteractionId(null)}>Cancel</button>
+                                </form>
+                            ) : (
+                                <>
+                                    <span>{edge.attributes?.interactionLabel || 'No exchange described yet.'}</span>
+                                    {canWrite && edge.type.toLowerCase() === 'interactsincontext' && (
+                                        <>
+                                            {' '}
+                                            <button
+                                                type="button"
+                                                className="op-link"
+                                                disabled={busy}
+                                                onClick={() => { setEditingInteractionId(edge.id); setInteractionDraft(edge.attributes?.interactionLabel ?? ''); }}
+                                            >
+                                                {edge.attributes?.interactionLabel ? 'Edit' : 'Describe exchange'}
+                                            </button>
+                                        </>
+                                    )}
+                                </>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            </section>
+        )}
         {taking.length > 0 && <section aria-label="Takes part in"><h3>Takes part in</h3><ul>{taking.map(({ useCase }) => <li key={useCase.id}>{onUseCase
             ? <button type="button" className="op-link" onClick={() => onUseCase(useCase.id)}>{useCase.name}</button> : useCase.name}</li>)}</ul></section>}
         {place && <section aria-label="Conditions there"><h3>Conditions there</h3>

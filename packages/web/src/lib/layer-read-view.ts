@@ -194,14 +194,15 @@ export function placementForest(model: MemoModelDTO, seeds: ReadonlySet<string>,
         }
     }
     const inForest = edges.filter(edge => reached.has(edge.sourceId) && reached.has(edge.targetId));
-    const byName = (a: PlacementNode, b: PlacementNode) => a.element.name.localeCompare(b.element.name);
+    // Sort by stable element ID rather than display label so renaming a box keeps its position on the read view.
+    const byId = (a: PlacementNode, b: PlacementNode) => a.element.id.localeCompare(b.element.id);
     const grow = (id: string, relationship: string | undefined, path: ReadonlySet<string>): PlacementNode => ({
         element: model.elements[id], relationship,
         children: inForest.filter(edge => edge.targetId === id && !path.has(edge.sourceId))
-            .map(edge => grow(edge.sourceId, edge.type, new Set([...path, edge.sourceId]))).sort(byName),
+            .map(edge => grow(edge.sourceId, edge.type, new Set([...path, edge.sourceId]))).sort(byId),
     });
     const placesFurther = new Set(inForest.map(edge => edge.sourceId));
-    return [...reached].filter(id => !placesFurther.has(id)).map(id => grow(id, undefined, new Set([id]))).sort(byName);
+    return [...reached].filter(id => !placesFurther.has(id)).map(id => grow(id, undefined, new Set([id]))).sort(byId);
 }
 
 /**

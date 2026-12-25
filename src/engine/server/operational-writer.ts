@@ -166,7 +166,41 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             const performer = model.elements[context.performerId ?? ''];
             if (!sourceElement || !atLevel(sourceElement.id, 'ScenarioStep') || context.level === 'operational' && !inScope(sourceElement.id) || !performer || !['User', 'OperationalEntity', 'System', 'SystemOfSystems'].some(kind => conforms(model, performer.id, kind)) || context.level === 'clinical' && (conforms(model, performer.id, 'System') || conforms(model, performer.id, 'SystemOfSystems'))) return fail('Choose an appropriate performer for this step.');
             if (performer.provenance?.declaration.writable === false) return fail('The performer source is read-only.');
-            if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === performer.id && edge.targetId === sourceElement.id)) await add(performer.file, performer.id, `perform ${await ref(performer.file, performer.id, sourceElement.id)};`);
+            if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === performer.id && edge.targetId === sourceElement.id)) {
+                const sharedPackages = (model.workspaceMembership as { sharedPackages?: readonly string[] } | undefined)?.sharedPackages;
+                const isSharedPerformer = Boolean(
+                    performer.file !== home.file
+                    && (
+                        (performer.package && sharedPackages?.includes(performer.package))
+                        || performer.file.replaceAll('\\', '/').includes('/shared/')
+                        || /(?:^|::)shared(?:$|::)/i.test(performer.package ?? '')
+                    ),
+                );
+                if (isSharedPerformer) {
+                    // Never write a system-package reference into `shared/`; place the local performer subset in the step's own package.
+                    const localName = unique(home.package, `${performer.shortName ?? performer.name}_performer`);
+                    await add(home.file, home.package, block(
+                        `part ${localName} :> ${await ref(home.file, home.package, performer.id)}`,
+                        `perform ${await ref(home.file, home.package, sourceElement.id)};`,
+                    ));
+                } else {
+                    await add(performer.file, performer.id, `perform ${await ref(performer.file, performer.id, sourceElement.id)};`);
+                }
+            }
+        } else if (op === 'flow') {
+            // Write what passes between two operational steps (`flow <name> [of <item>] from <stepA> to <stepB>;`)
+            // inside the steps' owning scenario or parent step.
+            if (!sourceElement || !target || !atLevel(sourceElement.id, 'ScenarioStep') || !atLevel(target.id, 'ScenarioStep')) return fail('Choose two operational steps to connect with a flow.');
+            if (sourceElement.id === target.id) return fail('Choose two different steps.');
+            const ownerId = sourceElement.owner ?? sourceElement.parentAction;
+            if (!ownerId || ownerId !== (target.owner ?? target.parentAction)) return fail('Both steps must belong to the same scenario or parent step.');
+            const declared = unique(ownerId, name.trim() || `${sourceElement.shortName ?? sourceElement.name}_to_${target.shortName ?? target.name}`);
+            const item = context.itemId ? model.elements[context.itemId] : undefined;
+            const itemClause = item ? ` of ${await ref(home.file, ownerId, item.id)}` : '';
+            const fromRef = await ref(home.file, ownerId, sourceElement.id);
+            const toRef = await ref(home.file, ownerId, target.id);
+            await add(home.file, ownerId, `flow ${declared}${itemClause} from ${fromRef} to ${toRef};`);
+            resultId = `${ownerId}::${declared}`;
         } else if (op === 'actor') {
             if (!sourceElement || !atLevel(sourceElement.id, `${prefix}UseCase`) || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose a use case at this level.');
             if (!target || target.isDefinition || !conforms(model, target.id, 'OperationalParticipant')) return fail('Choose an actor: a user or an actor in the model.');
