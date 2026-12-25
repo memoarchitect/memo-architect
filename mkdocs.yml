@@ -110,9 +110,9 @@ nav:
       - Artifacts: workbench/artifacts.md
       - Tools & Workspace: workbench/tools-workspace.md
   - Modeling:
-      - modeling/index.md
+      - Overview: modeling/index.md
       - Layers:
-          - modeling/layers/index.md
+          - Overview: modeling/layers/index.md
           - Context: modeling/layers/context.md
           - Operational: modeling/layers/operational.md
           - Requirements: modeling/layers/requirements.md
@@ -127,14 +127,14 @@ nav:
           - Verification and Validation: modeling/layers/verification.md
           - Variability: modeling/layers/variability.md
       - Extensions:
-          - modeling/extensions/index.md
+          - Overview: modeling/extensions/index.md
           - Clinical: modeling/extensions/clinical.md
           - Anatomy: modeling/extensions/anatomy.md
           - Messaging: modeling/middleware/messaging.md
           - ROS 2: modeling/middleware/ros.md
           - Write Your Own: modeling/extensions/authoring.md
       - Views and Diagrams:
-          - modeling/views/index.md
+          - Overview: modeling/views/index.md
           - General: modeling/views/general.md
           - Use Case and Context: modeling/views/use-case-and-context.md
           - Interconnection (IBD): modeling/views/interconnection.md

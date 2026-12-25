@@ -93,21 +93,15 @@
   <rect x="246" y="482" width="608" height="36" rx="8" fill="#fae8ff" stroke="#a21caf" stroke-width="1.4"/>
   <text x="550" y="504" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#1f2933" text-anchor="middle">Variability — features, variation points and variants span every layer</text>
 
-  <!-- Extensions -->
-  <rect x="880" y="106" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="128" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">clinical</text>
-  <rect x="880" y="154" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="176" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">anatomy</text>
-  <rect x="880" y="202" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="224" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">aadl</text>
-  <rect x="880" y="250" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="272" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">cloud</text>
-  <rect x="880" y="298" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="320" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">container</text>
-  <rect x="880" y="346" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="368" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">messaging</text>
-  <rect x="880" y="394" width="104" height="36" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
-  <text x="932" y="416" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">ros</text>
-  <text x="932" y="454" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#52606d" text-anchor="middle" font-style="italic">specialize base kinds;</text>
-  <text x="932" y="468" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#52606d" text-anchor="middle" font-style="italic">imported by a project</text>
+  <!-- Extensions (exact 4 opt-in extensions; AADL/Cloud/Container are built into the base ontology) -->
+  <rect x="880" y="136" width="104" height="44" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <text x="932" y="162" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">clinical</text>
+  <rect x="880" y="198" width="104" height="44" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <text x="932" y="224" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">anatomy</text>
+  <rect x="880" y="260" width="104" height="44" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <text x="932" y="286" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">messaging</text>
+  <rect x="880" y="322" width="104" height="44" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <text x="932" y="348" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#0d9488" text-anchor="middle">ros 2</text>
+  <text x="932" y="424" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#52606d" text-anchor="middle" font-style="italic">specialize base kinds;</text>
+  <text x="932" y="440" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#52606d" text-anchor="middle" font-style="italic">imported by a project</text>
 </svg>
