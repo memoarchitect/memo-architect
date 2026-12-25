@@ -191,9 +191,10 @@ export function NestedSystemExplorerPage() {
         const { short, long, rationale } = describe(inspectedEl);
         const asksWhy = kindAttributes(model.registries?.kinds ?? [], inspectedEl.kind).some(({ attribute }) => attribute.name === 'rationale');
         const diagrams = viewsByElement.get(inspectedEl.id) ?? [];
+        const showShort = Boolean(short && short.trim() !== (long ?? '').trim());
         return (
             <div className="mw-description" style={{ display: 'grid', gap: 12 }}>
-                {short && <section aria-label="Short description"><h3>Short description</h3><p>{short}</p></section>}
+                {showShort && <section aria-label="Short description"><h3>Short description</h3><p>{short}</p></section>}
                 <section aria-label="Description">
                     {long ? <MarkdownDescription value={long} writable={false} onSave={() => undefined} /> : <p className="mw-none">No description yet.</p>}
                 </section>

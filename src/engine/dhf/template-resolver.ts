@@ -127,6 +127,47 @@ export function classifyTemplateGrouping(
     return { discipline, vCycleStage };
 }
 
+/**
+ * Unified DHF template selection:
+ * 1. Start from the jurisdiction's required templates (or explicit override).
+ * 2. Apply project-level `memo.dhf.yaml` manifest overrides: remove entries with
+ *    `enabled: false` and add enabled custom/project templates from active groups.
+ */
+export function selectEffectiveDhfTemplates(options: {
+    baseTemplates: readonly string[];
+    manifest?: {
+        groups?: Record<string, { documents?: Array<string | { id?: string; template?: string; enabled?: boolean }> }>;
+        default_groups?: string[];
+    };
+}): string[] {
+    const selected = new Set<string>(options.baseTemplates);
+    const groups = options.manifest?.groups;
+    if (!groups) return [...selected].sort();
+
+    const activeGroupNames = options.manifest?.default_groups && options.manifest.default_groups.length > 0
+        ? options.manifest.default_groups
+        : Object.keys(groups);
+
+    for (const groupName of Object.keys(groups)) {
+        const docs = groups[groupName]?.documents ?? [];
+        const isActive = activeGroupNames.includes(groupName);
+        for (const entry of docs) {
+            if (typeof entry === 'string') {
+                if (isActive) selected.add(entry);
+            } else {
+                const tpl = entry.template ?? entry.id;
+                if (!tpl) continue;
+                if (entry.enabled === false) {
+                    selected.delete(tpl);
+                } else if (isActive) {
+                    selected.add(tpl);
+                }
+            }
+        }
+    }
+    return [...selected].sort();
+}
+
 // ─── Frontmatter parser ───────────────────────────────────────────────────────
 
 const FRONTMATTER_RE = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/;

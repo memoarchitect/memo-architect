@@ -25,7 +25,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DiagramRenderer } from './diagram-images.js';
-import { listBuiltinTemplates } from './template-resolver.js';
+import { listBuiltinTemplates, selectEffectiveDhfTemplates } from './template-resolver.js';
+import { loadDhfConfigV2 } from './dhf-config-v2.js';
 import { compileReleaseDhf, type ReleaseDocument } from './release-dhf.js';
 import type { MEMOConfig, MemoModel, ProjectModel } from '@memoarchitect/tools';
 import { withContentPackageRoot } from '@memoarchitect/tools';
@@ -140,14 +141,20 @@ export async function compileDeviceDhf(options: DeviceDhfOptions): Promise<Devic
     let compiler: string | undefined;
     let compilerVersion: string | undefined;
 
+    const projectDhfConfig = loadDhfConfigV2(options.projectRoot);
     for (const recordId of covered) {
         const recordName = model.elements.get(recordId)?.shortName ?? recordId;
         const release = await compileReleaseDhf({
             projectRoot: options.projectRoot, working: options.working, recordId, outputDir: deviceDir, config: options.config,
             customTemplateDir: options.customTemplateDir, diagramRenderer: options.diagramRenderer,
             jurisdiction, meta: { device: located.name, jurisdiction, submission: submissionId ?? '' },
-            // The set a jurisdiction requires is the commit's own: a template added or retired since is not this release's.
-            documents: contentRoot => (options.templates ?? requiredTemplates(jurisdiction, contentRoot)).sort().map(template => ({ template })),
+            // Unified selection: jurisdiction defaults merged with memo.dhf.yaml manifest overrides.
+            documents: contentRoot => (options.templates
+                ?? selectEffectiveDhfTemplates({
+                    baseTemplates: requiredTemplates(jurisdiction, contentRoot),
+                    manifest: projectDhfConfig?.manifest,
+                })
+            ).map(template => ({ template })),
         });
         if (release.failed.length > 0) throw new Error(`${recordName}: ${release.failed.map(f => `${f.id}: ${f.reason}`).join('; ')}`);
         compiler = release.compiler;
