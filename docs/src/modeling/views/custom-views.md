@@ -1,16 +1,32 @@
-# Define a Custom View & Viewpoint
+# Define a Custom View or New Basic Diagram Type
 
-You can extend MEMO with your own diagrams, tables, and viewpoints at three levels—without touching MEMO's core code:
+There are two levels of view extensibility in MEMO:
 
-1. **Author a new `view` instance** using an existing MEMO diagram family (most common).
-2. **Specialize a `view def` and `viewpoint def` in SysML v2** to create a reusable domain-specific diagram type (e.g., `PowerDistributionView`, `FluidicPathView`).
-3. **Register a custom view renderer via an Architect plugin** if you need a completely new visual canvas outside the 8 SysML v2 view kinds.
+1. **Project-level (SysML v2 only):** specialize an existing MEMO `view def` to create a domain-specific view using one of the 8 built-in diagram presentations.
+2. **Platform-level (Architect + Ontology):** add a brand-new **basic diagram type / view kind** (alongside `general`, `interconnection`, `actionflow`, `statetransition`, `sequence`, `grid`, `browser`, and `geometry`) with its own template, notation, layout, or renderer.
 
 ---
 
-## 1. Define a Reusable View Type (`view def` + `viewpoint def`)
+## Part 1: Add a New Basic Diagram Type (View Kind)
 
-Specialize the nearest MEMO base `view def` (`MemoGeneralView`, `MemoInternalBlockView`, `MemoTreeView`, `MemoActionFlowView`, `MemoStateTransitionView`, `MemoSequenceView`, `MemoTableView`, `MemoMatrixView`, or `MemoScreenLayoutView`) so your new view inherits its presentation, layout engine, and diagram rules automatically:
+Adding a new basic diagram type (for example, a Timing Diagram, Fault Tree, or Behavior Tree canvas) touches five clean boundaries from ontology up to the renderer:
+
+| Step | Where | What to Add |
+|---|---|---|
+| **1. Ontology `view def`** | `memo/src/viewpoints/definitions/memo_viewpoint_definitions.sysml` | Declare `view def Memo<Name>View :> MemoDiagramView` with its diagram family, `viewKind`, allowed element kinds, and allowed relationship types. |
+| **2. Model Builder (`DiagramDTO`)** | `memo/packages/tools/` | Add the new `ViewKind` / `DiagramType` member and map the new `view def` into `diagram.viewKind` and `diagram.diagramType` during Stage 2 compilation. |
+| **3. Template & Profile** | `memo-architect/packages/web/src/diagram/templates.ts` & `scene-source.ts` | Register a template in `templateRegistry` and map it in `resolveDiagramProfile()` + `DIAGRAM_TYPE_META` to project `(model, diagram)` into nodes, edges, ports, and compartments. |
+| **4. Notation & Layout** | `memo-architect/packages/web/src/diagram/notation-registry.ts` & `layout-provider.ts` | Register custom node/edge shapes and select or tune the layout algorithm (`elk`, `dagre`, orthogonal routing). |
+| **5. Renderer** | `packages/web/src/diagram/renderers/maxgraph/MaxGraphCanvas.tsx` (or custom view component) | **Canvas diagram:** `MaxGraphCanvas` renders it automatically via `scene-source.ts`.<br>**Non-canvas view** (like `grid`, `browser`, or `geometry`): mark it in `nonCanvasKind(viewKind)` and mount its React view component in `DiagramEditor`. |
+
+!!! tip "Reuse an existing `viewKind` whenever possible"
+    Before adding a new `viewKind`, check whether specializing `MemoGeneralView`, `MemoTreeView`, `MemoInternalBlockView`, or `MemoActivityView` already gives you the layout and routing you need. For example, **Behavior Trees** and **Functional Trees** both reuse the `tree` / `general` presentation without needing a separate canvas engine.
+
+---
+
+## Part 2: Specialize an Existing View in Your Project (SysML v2 Only)
+
+If one of the 8 built-in presentations already fits, you can define a reusable domain view purely in SysML v2:
 
 ```sysml
 package my_custom_views {
@@ -18,7 +34,7 @@ package my_custom_views {
 
     viewpoint def PowerSafetyViewpoint :> MemoViewpoint {
         @MemoIdentity { :>> label = "Power safety viewpoint"; }
-        doc /* Shows power supplies, battery packs, power rails, and thermal/power hazards. */
+        doc /* Shows power supplies, battery packs, power rails, and power hazards. */
         frame concern powerSafety;
     }
 
@@ -31,9 +47,7 @@ package my_custom_views {
 }
 ```
 
-## 2. Instantiate a View for a System
-
-Place the `view` usage under `model/systems/<system>/viewpoints/` (or `model/sos/viewpoints/`) and `expose` the model elements you want drawn:
+Then instantiate it under `model/systems/<system>/viewpoints/` (or `model/sos/viewpoints/`):
 
 ```sysml
 package pump_power_views {
@@ -49,23 +63,6 @@ package pump_power_views {
 }
 ```
 
-Architect discovers `pumpPowerDiagram` automatically on compile, lists it in **View Explorer**, lets you embed it in any **Viewpoint Book** (`.md`), and saves your manual layout edits directly inside the `.sysml` view.
+Architect automatically discovers `pumpPowerDiagram` in **View Explorer**, allows embedding `{{view:VIEW-PWR-001}}` in any **Viewpoint Book**, and saves layout edits directly in the `.sysml` file.
 
-## 3. Embed in a Viewpoint Book (`.md`)
-
-Add a `.md` file under `model/systems/<system>/viewpoints/` referencing your view ID or a `memo-query` block:
-
-```markdown
----
-title: Power Safety Book
-system: pumpSystem
----
-
-# Power Distribution
-
-{{view:VIEW-PWR-001}}
-```
-
-## 4. Build a Completely Custom Renderer (Plugin)
-
-If you need a bespoke visualization beyond the 8 standard SysML v2 view kinds (such as a custom 3D viewer, waveform plot, or hardware schematic canvas), package it as an Architect plugin—see [Extend with a Plugin](../../developers/plugin-development.md) and [Viewpoint Configuration](../../developers/config/reference.md).
+See [Codebase Overview](../../developers/codebase-overview.md) and [Extend with a Plugin](../../developers/plugin-development.md) for developer setup and plugin hooks.
