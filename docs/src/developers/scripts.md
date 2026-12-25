@@ -65,7 +65,7 @@ Run these from the `memo-architect/` repository root:
 | `scripts/pack-standalone.mjs` | `node scripts/pack-standalone.mjs` | Builds Architect against published npm dependencies, packs the tarball locally, fetches exact dependency tarballs, and verifies the standalone install bundle. |
 | `scripts/run-gpca-example.mjs` | `node scripts/run-gpca-example.mjs` | Locates `memo-gpca-example` (via `MEMO_EXAMPLES_ROOT`, sibling checkout, or bundled ontology), copies it to a temp directory, and launches `memo-architect dev`. |
 | `scripts/runtime-budgets.mjs` | `node scripts/runtime-budgets.mjs [--report]` | Benchmarks `coldBootstrap` and `incrementalProjectRebuild` on GPCA. Exits non-zero if a budget ceiling is exceeded; pass `--report` to print timings without failing. |
-| `scripts/sync-version.mjs` | `node scripts/sync-version.mjs [--check]` | Propagates the version in `VERSION` across `package.json`, `pyproject.toml`, `README.md`, `docs/src/index.md`, and `docs/src/users/installation.md`. |
+| `scripts/sync-version.mjs` | `node scripts/sync-version.mjs [--check]` | Propagates the version in `VERSION` across `package.json`, `pyproject.toml`, `README.md`, `docs/src/index.md`, and `docs/src/getting-started/installation.md`. |
 | `scripts/tag-version-on-change.mjs` | `node scripts/tag-version-on-change.mjs [before-sha]` | CI helper that creates the `v<VERSION>` Git tag when `VERSION` changes relative to `[before-sha]`. |
 | `scripts/check_docs.py` | `pdm run python scripts/check_docs.py docs/dist memo-architect` | HTML link and anchor checker run against the built Zensical site (`docs/dist/`) to catch broken internal links, missing assets, or invalid fragment anchors. |
 

@@ -40,7 +40,7 @@ The same layer holds data and configuration (`Algorithm`, `DataModel`,
 `SoftwareDataPort` / `DataPort`, `SoftwareEventPort` / `EventPort`,
 `SoftwareEventDataPort` / `EventDataPort`, `SoftwareInterface`,
 `DataInterface`, `ComponentExchange`), and the user interface (`UserInterface`,
-`UIElement`, `UIState`, `UIEvent`, `UIAction`, `InteractionFlow`).
+`UIElement`, `UIAction`, `InteractionFlow`).
 
 !!! tip "Opt-in middleware & extensions"
     AADL execution kinds (`SoftwareProcess`, `SoftwareThread`,
@@ -61,7 +61,7 @@ The same layer holds data and configuration (`Algorithm`, `DataModel`,
 | `CloudService`, `CloudDataStore` | Networked services and managed data stores (`SoftwareComponent` subclasses). |
 | `SoftwarePort`, `SoftwareDataPort`, `SoftwareEventPort`, `SoftwareEventDataPort`, `SoftwareInterface`, `ComponentExchange` | Software interaction points and their connections. |
 | `Algorithm`, `DataModel`, `ConfigurationArtifact` | Design content a review needs to see. |
-| `UserInterface`, `UIElement`, `UIState`, `UIAction` | The user interface, screen by screen. |
+| `UserInterface`, `UIElement`, `UIAction` | The user interface, screen by screen. |
 
 ## Relationships
 

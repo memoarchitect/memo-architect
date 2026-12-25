@@ -5,10 +5,6 @@ explains what each feature is for, where to find it, and where to read more.
 Diagrams, tables, documents and notebooks never create a separate copy of the
 engineering model.
 
-!!! note "This page describes the next release"
-    The published 0.30 packages differ in page names, relationship names and some features.
-    [1.0.0](../release-notes.md#100) says what changes.
-
 ## Finding your way
 
 Open **Apps & Tools** in the top bar to change pages. **All apps & guide** in that menu describes each page.

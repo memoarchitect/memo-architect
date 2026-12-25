@@ -1,9 +1,9 @@
 # Deployment and realization layer
 
-!!! warning "Relationship names change in the next release"
-    This page uses the new names. In the published 0.30 packages, `PackagedIn` is
-    `BuildsInto`, `DeployedOn` is `DeploysTo`, and `RunsOn` is `DeployedOn`. See the
-    [notes for the next release](https://memoarchitect.com/memo/release-notes/next/).
+!!! note "Relationship names changed in 1.0"
+    Before 1.0, `PackagedIn` was `BuildsInto`, `DeployedOn` was `DeploysTo`, and
+    `RunsOn` was `DeployedOn`. See
+    [Move a model to MEMO 1.0](https://memoarchitect.com/memo/reference/migration-1.0/).
 
 **Realization** is what the software runs on, how it is packaged, and how it is
 bound to the platform.

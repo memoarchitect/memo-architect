@@ -1,10 +1,10 @@
 # Release notes
 
-Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
+Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
 ## 1.0.0
 
-First stable release of MEMO Architect under [Semantic Versioning](https://semver.org/). Includes breaking ontology updates from `0.30.x`: read the [MEMO Ontology 1.0 release notes](https://memoarchitect.com/memo/release-notes/) before migrating an existing model.
+The first stable release. It uses MEMO Ontology and Tools 1.0.0. The ontology has breaking changes: [Move a model to MEMO 1.0](https://memoarchitect.com/memo/reference/migration-1.0/) gives the steps, and [What stays the same in 1.x](https://memoarchitect.com/memo/reference/stability/) says what later releases can change.
 
 ### Changed
 
@@ -17,6 +17,8 @@ First stable release of MEMO Architect under [Semantic Versioning](https://semve
 - Architect reads and writes the new relationship names `PackagedIn`, `DeployedOn` and `RunsOn`. The Deployment page offers the part that contains a processing node, in place of `HostedBy`.
 - **Breaking:** `kind:` in a `memo-query` block reads a kind and every kind that specializes it, the kinds your own model declares included. It read elements of exactly that kind, so a table on `PhysicalPort` left out a `Usb2Port`. A graph query and `where: kind is` already read specializations. Tables and counts in your own templates can get more rows: name the kinds a table must leave out in the new `except:`, such as `except: SOUPSoftwareModule`.
 - **Breaking:** The `opensysml` compiler provider is removed. Architect supports `sysml-toolkit` and `syside`.
+- The heading of a box in a diagram uses the SysML notation, such as `«part» pump : InfusionPump`.
+- Saving a document template no longer relaunches the app.
 
 ### Added
 
@@ -31,7 +33,14 @@ First stable release of MEMO Architect under [Semantic Versioning](https://semve
 - An exported diagram keeps the colours of its ports. They came out black.
 - **BOM** lists the hardware parts of a system, and **SBOM** imports a CycloneDX file.
 - **Capabilities** and **Features** list what systems provide, and which systems realize it.
-- Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes.
+- Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes. A `MemoBehaviorTreeView` opens one tree from the view list.
+- `memo-architect export behavior-tree` and `import behavior-tree` exchange a behavior tree with BehaviorTree.CPP. Both are a draft.
+- **Risk** and **Cybersecurity** have a **Documents** tab, with the risk or cybersecurity documents of each system.
+- The SOUP page shows the versions that each API call was checked against, and adds a version of a SOUP item.
+- **Glossary** (`/glossary`) lists the terms and abbreviations of the model.
+- A `memo-query` block accepts graph queries, and shows the result as a table, a graph or a chart. This is a draft.
+- **Verification & Validation** has **Add test run**.
+- `memo-architect status` reads and sets the lifecycle status of an element.
 - **Settings › Colors** sets the color of a layer or an element kind. Diagrams have a legend.
 - **Risk** and **Cybersecurity** each have a **Documents** part. It lists the documents of the chosen system that belong to that page, and the MEMO templates that no document was started from yet. A document that belongs to both, such as the threat model, shows on both pages.
 - `memo-architect dhf lint` reports a template whose `disciplines:` or `document_kind:` names something the ontology does not declare.
