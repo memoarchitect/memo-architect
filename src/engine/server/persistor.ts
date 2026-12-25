@@ -428,6 +428,22 @@ function statedValue(source: string, member: OutlineNode): string | undefined {
  */
 const IDENTITY_TEXT_FIELDS = ['shortDescription', 'sourceReference'] as const;
 
+/** True when a lifecycle status value already names `draft`. */
+export function isDraftStatus(value: string | undefined): boolean {
+    if (!value) return false;
+    const trimmed = value.trim();
+    const sep = trimmed.lastIndexOf('::');
+    const literal = (sep >= 0 ? trimmed.slice(sep + 2) : trimmed).replace(/^'|'$/g, '');
+    return literal === 'draft';
+}
+
+/** The `draft` literal preserving whatever qualifier prefix the element's current status used. */
+export function draftStatusValue(existingStatus: string): string {
+    const trimmed = existingStatus.trim();
+    const sep = trimmed.lastIndexOf('::');
+    return sep >= 0 ? `${trimmed.slice(0, sep)}::draft` : 'ElementStatusKind::draft';
+}
+
 /**
  * The text edits that update a located declaration to `element`, stating it as `declaring`:
  * - the head, where the name, the type, the direction or the conjugation changed, and nothing else in it;
@@ -497,17 +513,31 @@ function updateEdits(source: string, node: OutlineNode, element: ElementWriteReq
     const fields = identity.filter(([field, value]) => value && (field !== 'label' || value !== declaring));
     const newAnnotation = !annotation && fields.length
         ? `@MemoIdentity { ${fields.map(([field, value]) => `:>> ${field} = "${escapeQuoted(value)}";`).join(' ')} }` : undefined;
+    const annotationText = annotation ? source.slice(annotation.start, annotation.end) : undefined;
+    const annotationNext = annotationText !== undefined
+        ? identity.reduce((written, [field, value]) => (value === '' && (IDENTITY_TEXT_FIELDS as readonly string[]).includes(field)
+            ? dropAnnotationField(written, field) : retargetAnnotationField(written, field, value)), annotationText)
+        : undefined;
+    const annotationChanged = annotation ? annotationNext !== annotationText : Boolean(newAnnotation);
+    // Any non-status edit on a reviewed/approved/released element brings its lifecycle status back to `draft`,
+    // unless this edit explicitly sets `status` itself.
+    const nonStatusChanged = edited !== head || changes.some(change => change.key !== 'status') || annotationChanged;
+    const statusExplicitlyChanged = changes.some(change => change.key === 'status');
+    if (nonStatusChanged && !statusExplicitlyChanged) {
+        const existingStatusMember = memberFor(node, 'status');
+        const currentStatus = current?.attributes?.status ?? (existingStatusMember ? statedValue(source, existingStatusMember) : undefined);
+        if (currentStatus && !isDraftStatus(currentStatus)) {
+            changes.push({ key: 'status', text: `attribute :>> status = ${draftStatusValue(currentStatus)};` });
+        }
+    }
     if (!node.body) {
         // A declaration with no body gets one, holding the new identity first and then the members.
         edits.push(...memberEdits(source, node, [...(newAnnotation ? [{ key: '@MemoIdentity', text: newAnnotation }] : []), ...changes]));
         return edits;
     }
     edits.push(...memberEdits(source, node, changes));
-    if (annotation) {
-        const text = source.slice(annotation.start, annotation.end);
-        const next = identity.reduce((written, [field, value]) => (value === '' && (IDENTITY_TEXT_FIELDS as readonly string[]).includes(field)
-            ? dropAnnotationField(written, field) : retargetAnnotationField(written, field, value)), text);
-        if (next !== text) edits.push({ start: annotation.start, end: annotation.end, text: next });
+    if (annotation && annotationNext !== undefined) {
+        if (annotationNext !== annotationText) edits.push({ start: annotation.start, end: annotation.end, text: annotationNext });
     } else if (newAnnotation) {
         // Pushed last, so where the members above also insert at the body's start it lands before them.
         const lineStart = (offset: number) => source.lastIndexOf('\n', offset - 1) + 1;

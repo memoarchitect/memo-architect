@@ -26,6 +26,21 @@ import { shownAttributes } from '../lib/shown-attributes';
 /** This panel is the compact rendering of the same profile as ElementDetailView. */
 const PANEL_DENSITY: Density = 'panel';
 
+const LIFECYCLE_STATUSES: readonly { literal: string; label: string; dot: string; bg: string; fg: string }[] = [
+    { literal: 'draft', label: 'Draft', dot: '#6B7280', bg: '#F3F4F6', fg: '#374151' },
+    { literal: 'inReview', label: 'In Review', dot: '#D97706', bg: '#FEF3C7', fg: '#92400E' },
+    { literal: 'approved', label: 'Approved', dot: '#059669', bg: '#D1FAE5', fg: '#065F46' },
+    { literal: 'released', label: 'Released', dot: '#2563EB', bg: '#DBEAFE', fg: '#1E40AF' },
+    { literal: 'deprecated', label: 'Deprecated', dot: '#DC2626', bg: '#FEE2E2', fg: '#991B1B' },
+];
+
+function statusLiteralOf(raw: string | undefined): string {
+    if (!raw) return 'draft';
+    const trimmed = raw.trim();
+    const sep = trimmed.lastIndexOf('::');
+    return (sep >= 0 ? trimmed.slice(sep + 2) : trimmed).replace(/^'|'$/g, '') || 'draft';
+}
+
 // ─── Collapsible Section (mirrors ModelExplorer layer header) ──────────────
 
 function Section({ title, count, defaultOpen = true, actions, children, flush = false }: {
@@ -302,15 +317,30 @@ function ElementProperties() {
         'fill', 'stroke', 'opacity', 'color', 'backgroundColor',
         'bounds.x', 'bounds.y', 'bounds.width', 'bounds.height'
     ]);
+    const kindSchema = new Map(kindAttributes(model.registries?.kinds ?? [], element.kind).map(item => [item.attribute.name, item.attribute]));
+    const showLifecycleStatus = kindSchema.has('status') || element.attributes.status !== undefined;
+    const rawStatus = element.attributes.status;
+    const currentStatusLiteral = statusLiteralOf(rawStatus);
+    const statusStyle = LIFECYCLE_STATUSES.find(s => s.literal === currentStatusLiteral)
+        ?? { literal: currentStatusLiteral, label: currentStatusLiteral, dot: '#6B7280', bg: '#F3F4F6', fg: '#374151' };
+    const statusChoices = LIFECYCLE_STATUSES.some(s => s.literal === currentStatusLiteral)
+        ? LIFECYCLE_STATUSES
+        : [...LIFECYCLE_STATUSES, statusStyle];
     const attrs = [
         ['id', element.id],
         ...( (element as any).uuid ? [['uuid', (element as any).uuid]] : []),
         ['kind', element.kind],
         ['layer', element.layer],
-        ...shownAttributes(element).filter(([k]) => k !== 'name' && k !== 'id' && !appearanceKeys.has(k) && k !== 'description' && k !== 'shortDescription')
+        ...shownAttributes(element).filter(([k]) => k !== 'name' && k !== 'id' && !appearanceKeys.has(k) && k !== 'description' && k !== 'shortDescription' && !(showLifecycleStatus && k === 'status'))
     ];
     const appearanceAttrs = Object.entries(element.attributes).filter(([k]) => appearanceKeys.has(k));
-    const kindSchema = new Map(kindAttributes(model.registries?.kinds ?? [], element.kind).map(item => [item.attribute.name, item.attribute]));
+
+    const handleStatusChange = (nextLiteral: string) => {
+        const prefix = rawStatus && rawStatus.includes('::')
+            ? rawStatus.slice(0, rawStatus.lastIndexOf('::') + 2)
+            : 'ElementStatusKind::';
+        void handleAttrSave('status', `${prefix}${nextLiteral}`);
+    };
 
     const handleAttrSave = async (key: string, newValue: string) => {
         // A definition's value is what its usages inherit: say what that reaches before saving it.
@@ -340,6 +370,28 @@ function ElementProperties() {
                             <div className="text-[15px] font-bold leading-tight" style={{ color: '#111827' }}>
                                 <EditableValue value={element.name} onSave={handleNameSave} density={PANEL_DENSITY} placeholder="Element name" />
                             </div>
+                            {showLifecycleStatus && (
+                                <div className="flex items-center gap-1.5 mt-2">
+                                    <span
+                                        className="inline-block w-2 h-2 rounded-full flex-shrink-0"
+                                        style={{ background: statusStyle.dot }}
+                                        aria-hidden="true"
+                                    />
+                                    <select
+                                        aria-label="Lifecycle status"
+                                        value={currentStatusLiteral}
+                                        onChange={e => handleStatusChange(e.target.value)}
+                                        className="text-[11px] font-semibold rounded-md px-1.5 py-0.5 cursor-pointer border-0 focus:outline-none focus:ring-1 focus:ring-gray-300"
+                                        style={{ background: statusStyle.bg, color: statusStyle.fg }}
+                                    >
+                                        {statusChoices.map(choice => (
+                                            <option key={choice.literal} value={choice.literal} style={{ background: '#FFFFFF', color: '#111827' }}>
+                                                {choice.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
                             <div className="text-sm font-medium mt-3 text-gray-700">
                                 <EditableValue
                                     value={element.attributes.shortDescription || ''}

@@ -15,7 +15,8 @@ import { linkPlacement } from './relationship-writer.js';
 import { appendMembers } from './source-members.js';
 import { rewriteActionSequence } from './action-sequence.js';
 import { applyEdits, memberEdits, memberFor } from './declaration-edit.js';
-import { commitSource } from './persistor.js';
+import { commitSource, draftStatusValue, isDraftStatus } from './persistor.js';
+import { renderAttributeValue } from '../serializer/sysml-generator.js';
 type Result = { success: boolean; elementId?: string; filePath: string; sourceFiles?: string[]; error?: string };
 const fieldsFor: Record<string, readonly string[]> = {
     'use-case': ['useCaseStatement', 'trigger', 'preCondition', 'successOutcome', 'failureOutcome', 'postCondition'],
@@ -200,7 +201,12 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             const unknown = requested.find(([key]) => key !== 'doc' && !fieldsFor[kind].includes(key)); if (unknown) return fail(`A ${kind.replace('-', ' ')} has no field ${unknown[0]}.`);
             const node = [...outlineNodes(edit.outline)].find(candidate => candidate.key === element.id);
             if (!node?.body) return fail('The source of this work could not be located.');
-            edit.replacement = replaceFields(edit.source, node, requested);
+            const fieldsToWrite: [string, string][] = [...requested];
+            const currentStatus = element.attributes?.status;
+            if (currentStatus && !isDraftStatus(currentStatus) && !requested.some(([key]) => key === 'status')) {
+                fieldsToWrite.push(['status', draftStatusValue(currentStatus)]);
+            }
+            edit.replacement = replaceFields(edit.source, node, fieldsToWrite);
         } else return fail('This operational action is not supported.');
         const proposed = new Map<string, string>();
         for (const [file, entry] of edits) { const text = entry.replacement ?? appendMembers(entry.source, entry.outline, entry.members); if (text === undefined) return fail('A source container could not be located.'); proposed.set(file, text); }
@@ -230,6 +236,6 @@ function block(header: string, ...members: string[]): string {
 /** A use case's, workflow's, scenario's or step's fields rewritten in its own body (`declaration-edit.ts`): each line that states one replaced or removed, new ones after its identity. */
 function replaceFields(source: string, node: OutlineNode, fields: readonly [string, string][]): string {
     return applyEdits(source, memberEdits(source, node, fields.map(([key, value]) => ({
-        key, text: !value.trim() ? '' : key === 'doc' ? `doc /* ${value.replace(/\*\//g, '* /')} */` : `attribute :>> ${key} = ${JSON.stringify(value)};`,
+        key, text: !value.trim() ? '' : key === 'doc' ? `doc /* ${value.replace(/\*\//g, '* /')} */` : `attribute :>> ${key} = ${key === 'status' ? renderAttributeValue(value) : JSON.stringify(value)};`,
     }))));
 }

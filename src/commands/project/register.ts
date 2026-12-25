@@ -62,6 +62,13 @@ import {
     type ElementIdentitiesOptions,
     type ElementWriteOptions,
 } from './element.js';
+import {
+    LIFECYCLE_STATUSES,
+    statusGetCommand,
+    statusSetCommand,
+    type StatusGetOptions,
+    type StatusSetOptions,
+} from './status.js';
 import { convertCommand } from './convert.js';
 import { migrateLayoutCommand } from './migrate-layout.js';
 import { idsRebaseCommand } from './ids-rebase.js';
@@ -777,6 +784,35 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
             await pluginCreateCommand(name, options);
         });
 
+
+    // ─── memo-architect status ─────────────────────────────────────────────────
+
+    const statusCmd = program
+        .command('status')
+        .description('Inspect or transition element lifecycle status (draft, inReview, approved, released, deprecated)');
+
+    statusCmd
+        .command('get')
+        .description('List element lifecycle statuses (defaults to all writable project elements)')
+        .argument('[ids...]', 'Element IDs or short names to inspect')
+        .option('-d, --dir <dir>', 'Model directory', '.')
+        .option('--status <status>', `Filter by status (${LIFECYCLE_STATUSES.join(', ')})`)
+        .option('--kind <kind>', 'Filter by ontology kind')
+        .option('--format <format>', 'Output format: text, json', 'text')
+        .action(async (ids: string[], opts: Record<string, unknown>) => {
+            await orExplain(statusGetCommand(ids, opts as StatusGetOptions).then(() => {}));
+        });
+
+    statusCmd
+        .command('set')
+        .description('Set lifecycle status on one or more elements (any later non-status edit resets status to draft)')
+        .argument('<status>', `Target status (${LIFECYCLE_STATUSES.join(', ')})`)
+        .argument('<ids...>', 'Element IDs or short names to update')
+        .option('-d, --dir <dir>', 'Model directory', '.')
+        .option('--format <format>', 'Output format: text, json', 'text')
+        .action(async (status: string, ids: string[], opts: Record<string, unknown>) => {
+            await orExplain(statusSetCommand(status, ids, opts as StatusSetOptions).then(() => {}));
+        });
 
     // ─── memo-architect validate, evaluate, pack, publish ─────────────────────────
 
