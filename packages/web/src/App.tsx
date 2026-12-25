@@ -29,6 +29,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { matrixViewOf } from './lib/matrix-views';
 import { CatalogHomePage } from './views/CatalogHomePage';
 import { DiagramHomePage } from './views/DiagramHomePage';
+import { ArchitectureDescriptionPage } from './views/ArchitectureDescriptionPage';
 import { ElementCollectionPage } from './views/ElementCollectionPage';
 import { ontologyLabel } from './lib/ontology-labels';
 import { routerAddress } from './lib/router-address';
@@ -579,6 +580,7 @@ export function App() {
                         <Route path="/catalog/:family/:shortId" element={<ElementPermalinkRoute />} />
                         {/* Diagram routes */}
                         <Route path="/viewpoints" element={<DiagramHomePage />} />
+                        <Route path="/architecture-description" element={<ArchitectureDescriptionPage />} />
                         <Route path="/viewpoints/:diagramType/:diagramId" element={<DiagramPermalinkRoute />} />
                         {/* Every remaining view is addressable too, so any
                             destination can be bookmarked and reloaded into.
