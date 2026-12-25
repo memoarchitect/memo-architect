@@ -1,18 +1,16 @@
 # MEMO Apps & Tools — Guided Tour
 
-MEMO Architect puts every engineering workbench tool under one **MEMO Apps & Tools** menu in the top-right corner. Each guide in this section is a hands-on walkthrough of how to use those tools day-to-day—with real screenshots, step-by-step tasks, and the matching CLI commands.
+Every workbench page in MEMO Architect is launched from the **MEMO Apps & Tools** menu in the top-right corner. Each guide below is a hands-on walkthrough with live screenshots, step-by-step instructions, and matching CLI commands.
 
-![MEMO Architect Home Dashboard](../images/screenshots/home-dashboard.png)
+![MEMO Apps & Tools Launcher Menu](../images/screenshots/apps-launcher-menu.png)
 
 ## Navigating the Top Bar
 
-Every page shares the same top navigation bar:
-
-1. **Project & Active System** (left) — shows the current project and workspace scope (`GPCA Infusion Pump`, or your System of Systems).
+1. **Project & Active System** (left) — shows the current project and workspace scope (System of Systems or constituent System).
 2. **Global Search (`⌘K` / `Ctrl+K`)** — jump instantly to any element by name, ID (`REQ-001`, `HZD-1`), view, or tool page.
 3. **Health & Validation Badge** (`100% · 15`) — shows live completeness and open rule findings; click to open **Rules**.
 4. **Branch & Compiler Indicator** — shows your Git branch, dirty state, and active SysML v2 compiler (`sysml-toolkit` or `syside`).
-5. **App Switcher** (top-right) — opens the **MEMO Apps & Tools** launcher organized into the 9 groups below.
+5. **App Switcher** (top-right) — opens the **MEMO Apps & Tools** launcher shown above, organized into the 9 groups below.
 
 ## Choose a Tool Group
 
@@ -20,73 +18,91 @@ Every page shares the same top navigation bar:
 
 <div class="memo-card memo-card-teal" markdown>
 
-### [Explore](explore.md)
+### :material-compass-outline: [Explore](explore.md)
 
-**Home, Books, Guided Pathways, View Explorer, Model Explorer, Nested System Explorer & Glossary.** Navigate dashboards, ISO 42010 books, element catalogs, and Focus Mode IBDs.
+<div class="memo-chips"><span class="memo-chip">Home</span><span class="memo-chip">Books</span><span class="memo-chip">Guided Pathways</span><span class="memo-chip">View Explorer</span><span class="memo-chip">Model Explorer</span><span class="memo-chip">Nested System Explorer</span><span class="memo-chip">Glossary</span></div>
+
+Navigate dashboards, ISO 42010 books, element catalogs, and Focus Mode IBDs.
 
 </div>
 
 <div class="memo-card memo-card-blue" markdown>
 
-### [Behavioral](behavioral.md)
+### :material-sitemap-outline: [Behavioral](behavioral.md)
 
-**Context, Clinical Procedures, Operational, Functional, Functions, Capabilities & Features.** Author system boundaries, clinical workflows, function trees, capabilities, and features.
+<div class="memo-chips"><span class="memo-chip">Context</span><span class="memo-chip">Clinical</span><span class="memo-chip">Operational</span><span class="memo-chip">Functional</span><span class="memo-chip">Functions</span><span class="memo-chip">Capabilities</span><span class="memo-chip">Features</span></div>
+
+Author system boundaries, clinical workflows, function trees, capabilities, and features.
 
 </div>
 
 <div class="memo-card memo-card-teal" markdown>
 
-### [Structural](structural.md)
+### :material-cube-outline: [Structural](structural.md)
 
-**Systems, Logical & Interfaces.** Drill through SoS and constituent system hierarchies, logical subsystems, and SoS/system-grouped Interface Control Documents (ICDs).
+<div class="memo-chips"><span class="memo-chip">Systems</span><span class="memo-chip">Logical</span><span class="memo-chip">Interfaces</span></div>
+
+Drill through SoS and constituent system hierarchies, logical subsystems, and SoS/system-grouped ICDs.
 
 </div>
 
 <div class="memo-card memo-card-purple" markdown>
 
-### [Software](software.md)
+### :material-code-braces: [Software](software.md)
 
-**Software, UI Screens, SOUP, Cybersecurity & SBOM.** Inspect system-scoped software, detect UI screen regions, track IEC 62304 SOUP, and import CycloneDX SBOMs.
+<div class="memo-chips"><span class="memo-chip">Software</span><span class="memo-chip">UI Screens</span><span class="memo-chip">SOUP</span><span class="memo-chip">Cybersecurity</span><span class="memo-chip">SBOM</span></div>
+
+Inspect system-scoped software, detect UI screen regions, track IEC 62304 SOUP, and import CycloneDX SBOMs.
 
 </div>
 
 <div class="memo-card memo-card-orange" markdown>
 
-### [Hardware](hardware.md)
+### :material-chip: [Hardware](hardware.md)
 
-**Hardware & BOM.** Explore hardware assemblies, PCBs, and processing nodes per system, and import Hardware BOM JSON directly into SysML v2.
+<div class="memo-chips"><span class="memo-chip">Hardware</span><span class="memo-chip">BOM</span></div>
+
+Explore hardware assemblies, PCBs, and processing nodes per system, and import Hardware BOM JSON into SysML v2.
 
 </div>
 
 <div class="memo-card memo-card-rose" markdown>
 
-### [Assurance](assurance.md)
+### :material-shield-check-outline: [Assurance](assurance.md)
 
-**Requirements, Risk Analysis, Human Factors & Verification.** Manage 100+ requirements, ISO 14971 hazard analyses, dFMEA, usability risks, and V&V test runs.
+<div class="memo-chips"><span class="memo-chip">Requirements</span><span class="memo-chip">Risk Analysis</span><span class="memo-chip">Human Factors</span><span class="memo-chip">V&amp;V</span></div>
+
+Manage requirements, ISO 14971 hazard analyses, dFMEA, usability risks, and V&V test runs.
 
 </div>
 
 <div class="memo-card memo-card-green" markdown>
 
-### [Review](review.md)
+### :material-check-decagram-outline: [Review](review.md)
 
-**Traceability, Review Dashboard, Suspect Links, Rules, Model Diff, DSM & Statistics.** Audit matrices, rule toggles, coupling DSMs, and model completeness.
+<div class="memo-chips"><span class="memo-chip">Traceability</span><span class="memo-chip">Review</span><span class="memo-chip">Suspect Links</span><span class="memo-chip">Rules</span><span class="memo-chip">Model Diff</span><span class="memo-chip">DSM</span><span class="memo-chip">Statistics</span></div>
+
+Audit matrices, rule toggles, coupling DSMs, and model completeness.
 
 </div>
 
 <div class="memo-card memo-card-blue" markdown>
 
-### [Artifacts](artifacts.md)
+### :material-file-document-outline: [Artifacts](artifacts.md)
 
-**DHF Workbench, Releases & Analysis (Jupyter).** Generate per-system Word/PDF/HTML/Markdown DHF packets, pin release records, and run notebooks.
+<div class="memo-chips"><span class="memo-chip">DHF Workbench</span><span class="memo-chip">Releases</span><span class="memo-chip">Jupyter Analysis</span></div>
+
+Generate per-system Word/PDF/HTML/Markdown DHF packets, pin release records, and run notebooks.
 
 </div>
 
 <div class="memo-card memo-card-purple" markdown>
 
-### [Tools & Workspace](tools-workspace.md)
+### :material-wrench-outline: [Tools & Workspace](tools-workspace.md)
 
-**Variability, Projects & Impact, AI & MCP, Launcher, Import, Ontology & Settings.** Configure compilers, manage product families, import data, and connect AI tools via MCP.
+<div class="memo-chips"><span class="memo-chip">Variability</span><span class="memo-chip">Impact</span><span class="memo-chip">AI &amp; MCP</span><span class="memo-chip">Launcher</span><span class="memo-chip">Import</span><span class="memo-chip">Ontology</span><span class="memo-chip">Settings</span></div>
+
+Configure compilers, manage product families, import data, and connect AI tools via MCP.
 
 </div>
 
