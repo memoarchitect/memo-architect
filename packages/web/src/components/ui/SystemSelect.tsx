@@ -102,7 +102,7 @@ export function SystemSelect({ choices, value, onChange, label, leading = [], se
                     style={{
                         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                         marginLeft: 'auto', paddingLeft: 6, borderLeft: '1px solid rgba(15,23,42,0.12)',
-                        color: '#475569', transition: 'transform 140ms ease',
+                        color: 'var(--color-text-muted, currentColor)', transition: 'transform 140ms ease',
                         transform: open ? 'rotate(180deg)' : 'none',
                     }}
                 >

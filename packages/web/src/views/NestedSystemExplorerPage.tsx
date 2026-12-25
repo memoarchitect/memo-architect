@@ -345,6 +345,19 @@ export function NestedSystemExplorerPage() {
                                 overflow: 'hidden',
                             }}
                         >
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: 8,
+                                    flexWrap: 'wrap',
+                                    padding: '8px 12px',
+                                    background: COLOR.surface,
+                                    borderBottom: `1px solid ${COLOR.border}`,
+                                    fontSize: 12.5,
+                                }}
+                            >
                             <nav
                                 aria-label="Drill-down breadcrumb"
                                 style={{
@@ -352,10 +365,6 @@ export function NestedSystemExplorerPage() {
                                     alignItems: 'center',
                                     gap: 6,
                                     flexWrap: 'wrap',
-                                    padding: '8px 12px',
-                                    background: COLOR.surface,
-                                    borderBottom: `1px solid ${COLOR.border}`,
-                                    fontSize: 12.5,
                                 }}
                             >
                                 {validDrillPath.map((id, idx) => {
@@ -385,27 +394,30 @@ export function NestedSystemExplorerPage() {
                                         </span>
                                     );
                                 })}
-                                <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: COLOR.muted }}>
-                                    <span>{directChildren.length} part{directChildren.length === 1 ? '' : 's'}</span>
-                                    {focusMode && validDrillPath.length > 1 && (
-                                        <button
-                                            type="button"
-                                            className="ui-pill"
-                                            onClick={() => setDrillPath(validDrillPath.slice(0, -1))}
-                                        >
-                                            ↑ Up
-                                        </button>
-                                    )}
+                                <span style={{ marginLeft: 'auto', fontSize: 11.5, color: COLOR.muted }}>
+                                    {directChildren.length} part{directChildren.length === 1 ? '' : 's'}
+                                </span>
+                            </nav>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: COLOR.muted }}>
+                                {focusMode && validDrillPath.length > 1 && (
                                     <button
                                         type="button"
                                         className="ui-pill"
-                                        onClick={() => setFocusMode(v => !v)}
-                                        style={focusMode ? { background: '#0F766E', color: '#FFFFFF', borderColor: '#0F766E' } : undefined}
+                                        onClick={() => setDrillPath(validDrillPath.slice(0, -1))}
                                     >
-                                        {focusMode ? '✕ Exit focus (Esc)' : '⛶ Focus'}
+                                        ↑ Up
                                     </button>
-                                </span>
-                            </nav>
+                                )}
+                                <button
+                                    type="button"
+                                    className="ui-pill"
+                                    onClick={() => setFocusMode(v => !v)}
+                                    style={focusMode ? { background: '#0F766E', color: '#FFFFFF', borderColor: '#0F766E' } : undefined}
+                                >
+                                    {focusMode ? '✕ Exit focus (Esc)' : '⛶ Focus'}
+                                </button>
+                            </span>
+                            </div>
 
                             <div style={{ flex: 1, position: 'relative', minHeight: 0 }}>
                                 {directChildren.length === 0 ? (

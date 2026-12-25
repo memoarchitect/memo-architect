@@ -25,8 +25,8 @@ describe('what a definition change reaches', () => {
 
     it('lists each user, a port with the part it is on, and an interface def once with its ends, each a link', () => {
         expect(definitionUsers(model(), 'MotorDrive').map(user => [user.label, user.note, user.href])).toEqual([
-            ['a › a::p', 'port', '/catalog/_/a::p'],
-            ['b › b::q', 'port', '/catalog/_/b::q'],
+            ['a › a::p', 'port', '/catalog/_/a%3A%3Ap'],
+            ['b › b::q', 'port', '/catalog/_/b%3A%3Aq'],
             ['Motor link', 'ends from, to', '/catalog/_/MotorLink'],
             ['a → b', 'interface', '/catalog/_/a'],
         ]);

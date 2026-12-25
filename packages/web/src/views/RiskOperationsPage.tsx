@@ -134,8 +134,12 @@ export function RiskOperationsPage({ view }: { view?: string }) {
     });
 
     const { show } = useNavigation();
-    const activeTab = RISK_TABS.find(tab => tab === view) ?? 'sha';
-    const setActiveTab = (tab: RiskTab) => show({ type: 'risk', ...(tab === 'sha' ? {} : { view: tab }) });
+    const [localTab, setLocalTab] = useState<RiskTab>('sha');
+    const activeTab = view !== undefined ? (RISK_TABS.find(tab => tab === view) ?? 'sha') : localTab;
+    const setActiveTab = (tab: RiskTab) => {
+        setLocalTab(tab);
+        show({ type: 'risk', ...(tab === 'sha' ? {} : { view: tab }) });
+    };
     const [librarySubTab, setLibrarySubTab] = useState<LibrarySubTab>('hazards');
     const [layout, setLayout] = useState<RiskLayout>('explorer');
     const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);

@@ -297,7 +297,7 @@ describe('RiskOperationsPage', () => {
     it('separates the analyses into their own tabs', async () => {
         show(<RiskOperationsPage />);
         expect(options('Risk analysis discipline')).toEqual(['Hazard Analysis (1)', 'HW dFMEA (1)', 'SW dFMEA (1)', 'pFMEA (1)', 'Use / UEIP (1)', 'Clinical / Harms (1)',
-            expect.stringMatching(/^Libraries \(\d+\)$/), 'Risk Matrix']);
+            expect.stringMatching(/^Libraries \(\d+\)$/), 'Risk Matrix', 'Documents']);
         for (const [tab, item] of [['HW dFMEA (1)', 'Driver shorts'], ['SW dFMEA (1)', 'Rate overflows'], ['pFMEA (1)', 'Seal misplaced'], ['Use / UEIP (1)', 'Wrong rate entered'], ['Clinical / Harms (1)', 'Over-infusion']]) {
             await press(tab);
             expect(rows(explorer())).toEqual([expect.stringContaining(item)]);

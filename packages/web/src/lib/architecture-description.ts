@@ -158,8 +158,9 @@ export function viewCorrespondences(model: MemoModelDTO, workspace: string | nul
     const viewSets = views.map(v => ({ view: v, ids: new Set(v.elementIds ?? []) }));
     const buckets = new Map<string, ViewCorrespondence>();
 
+    const structuralTypes = new Set(['composes', 'specialization']);
     for (const rel of model.relationships) {
-        if (rel.type === 'composes' || rel.type === 'specialization') continue;
+        if (structuralTypes.has(rel.type)) continue;
         const sourceViews = viewSets.filter(vs => vs.ids.has(rel.sourceId));
         const targetViews = viewSets.filter(vs => vs.ids.has(rel.targetId));
         for (const sv of sourceViews) {
