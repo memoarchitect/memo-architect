@@ -69,4 +69,4 @@ Run these from the `memo-architect/` repository root:
 | `scripts/tag-version-on-change.mjs` | `node scripts/tag-version-on-change.mjs [before-sha]` | CI helper that creates the `v<VERSION>` Git tag when `VERSION` changes relative to `[before-sha]`. |
 | `scripts/check_docs.py` | `pdm run python scripts/check_docs.py docs/dist memo-architect` | HTML link and anchor checker run against the built Zensical site (`docs/dist/`) to catch broken internal links, missing assets, or invalid fragment anchors. |
 
-See [Command Line Usage](../users/cli-usage.md) for the user-facing `memo-architect` CLI commands.
+See [CLI Reference](../cli/commands.md) for the user-facing `memo-architect` CLI commands.
