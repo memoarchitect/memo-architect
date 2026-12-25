@@ -21,8 +21,8 @@ reason about behavior first, and then check that every function has an owner.
 4. **Allocation** — SysML's `allocate` gives each function a responsible
    logical component, software module or hardware element.
 
-`Contract`, `BehaviorProperty` and constraint definitions (for example
-`MaxResponseTimeConstraint`) state properties a verification case can check.
+`Contract`, `BehaviorProperty` and `TimingConstraint` state properties a
+verification case can check.
 State machines and behavior trees belong to a component, so they are in the
 [logical layer](logical.md#states-and-behavior-trees).
 
