@@ -23,7 +23,6 @@
 .md-header {
   background: #0B1E2D !important;
   box-shadow: 0 1px 0 rgba(45, 212, 168, 0.2);
-  font-family: ui-sans-serif, system-ui, sans-serif;
 }
 
 /* The bar is dark in both colour schemes, and Zensical's default text is dark in the light one. */
@@ -36,17 +35,16 @@
 .md-search__button { background: rgba(255, 255, 255, 0.10); }
 
 .md-header__title {
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 0.95rem;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   color: rgba(255, 255, 255, 0.9);
 }
 
 /* Site name portion — teal accent like app nav active item */
 .md-header__topic:first-child .md-ellipsis {
   color: #2DD4A8;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .md-header__button.md-logo {
@@ -67,10 +65,15 @@
 }
 
 .md-tabs__link {
-  color: rgba(255, 255, 255, 0.55) !important;
-  font-size: 0.82rem;
-  font-weight: 500;
+  color: rgba(255, 255, 255, 0.68) !important;
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
   opacity: 1 !important;
+}
+
+.md-tabs__link--active {
+  font-weight: 850;
 }
 
 .md-tabs__link--active,
@@ -260,9 +263,9 @@
 }
 
 /* Tight display headings, as in the introduction deck */
-.md-typeset h1 { font-weight: 800; letter-spacing: -0.03em; }
-.md-typeset h2 { font-weight: 750; letter-spacing: -0.02em; }
-.md-typeset h3 { font-weight: 700; letter-spacing: -0.01em; }
+.md-typeset h1 { font-weight: 850; letter-spacing: -0.03em; }
+.md-typeset h2 { font-weight: 800; letter-spacing: -0.025em; }
+.md-typeset h3 { font-weight: 750; letter-spacing: -0.015em; }
 [data-md-color-scheme="default"] .md-typeset h1 { color: var(--memo-ink); }
 
 /* Soft rounded card frames for tables and admonitions */
@@ -620,7 +623,7 @@
 
 .memo-route-pill {
   display: inline-block;
-  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--md-code-font-family);
   font-size: 0.68rem;
   font-weight: 600;
   padding: 2px 8px;
