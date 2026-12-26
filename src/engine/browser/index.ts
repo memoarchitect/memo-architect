@@ -12,6 +12,7 @@ export * from '../analysis/attack-surface.js';
 export * from '../analysis/vulnerability-triage.js';
 export * from '../analysis/vex.js';
 export * from '../analysis/behavior-tree.js';
+export * from '../analysis/behavior-tree-format.js';
 export * from '../analysis/behavior-tree-xml.js';
 export * from '../analysis/behavior-tree-import.js';
 export * from '../analysis/spectra.js';

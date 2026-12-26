@@ -1,378 +1,243 @@
-// ─── BehaviorTree.CPP 4.11 XML export ────────────────────────────────────────
+// ─── A behavior tree as BehaviorTree.CPP 4 XML ───────────────────────────────
 //
-// Writes one or more MEMO behavior trees as a BehaviorTree.CPP 4 (`BTCPP_format="4"`) XML file, following the
-// 4.11.0 `bt4.xsd` schema. Core MEMO stays independent of BehaviorTree.CPP: this only translates the model's
-// `BehaviorTree*` elements to XML.
+// Writes a tree of the model, and every tree its subtrees reach, as one file that `bt4.xsd` accepts. What the format has
+// no place for is named in `notes`. A tree the format cannot express at all is refused, with everything that is wrong.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools/browser';
-import { behaviorTrees, type BehaviorTreeStep, type BehaviorTrees } from './behavior-tree.js';
-
-export const BTCPP_FORMAT = '4';
-export const BTCPP_SCHEMA = 'BehaviorTree.CPP 4.11 (bt4.xsd)';
-
-/** MEMO `BehaviorTreeControlKind` literal → BehaviorTree.CPP 4 XML tag. */
-export const CONTROL_TO_TAG: Record<string, string> = {
-    sequence: 'Sequence',
-    asyncSequence: 'AsyncSequence',
-    reactiveSequence: 'ReactiveSequence',
-    sequenceWithMemory: 'SequenceWithMemory',
-    fallback: 'Fallback',
-    asyncFallback: 'AsyncFallback',
-    reactiveFallback: 'ReactiveFallback',
-    parallelNode: 'Parallel',
-    parallelAll: 'ParallelAll',
-    ifThenElse: 'IfThenElse',
-    whileDoElse: 'WhileDoElse',
-    switchNode: 'Switch2',
-    tryCatch: 'TryCatch',
-    finallyNode: 'Finally',
-};
-
-/** MEMO `BehaviorTreeDecoratorKind` literal → BehaviorTree.CPP 4 XML tag. */
-export const DECORATOR_TO_TAG: Record<string, string> = {
-    inverter: 'Inverter',
-    forceSuccess: 'ForceSuccess',
-    forceFailure: 'ForceFailure',
-    repeat: 'Repeat',
-    retryUntilSuccessful: 'RetryUntilSuccessful',
-    keepRunningUntilFailure: 'KeepRunningUntilFailure',
-    timeout: 'Timeout',
-    delay: 'Delay',
-    runOnce: 'RunOnce',
-    precondition: 'Precondition',
-    loopNode: 'LoopString',
-    skipUnlessUpdated: 'SkipUnlessUpdated',
-    waitValueUpdate: 'WaitValueUpdate',
-};
-
-const RESERVED_TAGS = new Set<string>([
-    ...Object.values(CONTROL_TO_TAG),
-    ...Object.values(DECORATOR_TO_TAG),
-    'Switch3', 'Switch4', 'Switch5', 'Switch6',
-    'LoopInt', 'LoopDouble', 'LoopBool',
-    'SubTree', 'Action', 'Condition', 'Control', 'Decorator',
-    'Script', 'ScriptCondition', 'AlwaysSuccess', 'AlwaysFailure',
-    'BehaviorTree', 'TreeNodesModel', 'root', 'include',
-]);
-
-const SYSML_TYPE_TO_CPP: Record<string, string> = {
-    String: 'std::string',
-    Integer: 'int',
-    Real: 'double',
-    Boolean: 'bool',
-};
-
-const XML_NAME = /^[A-Za-z_][A-Za-z0-9._-]*$/;
-
-const literal = (value: string | undefined): string | undefined => value?.replace(/^.*::/, '') || undefined;
-
-const escapeAttr = (value: string): string => value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-
-/** Parse a SysML duration string (e.g. `"2 [second]"`, `"500 [ms]"`, `"250"`) into integer milliseconds. */
-export function durationToMs(raw: string | undefined): number | undefined {
-    if (!raw) return undefined;
-    const match = raw.trim().match(/^(-?\d+(?:\.\d+)?)(?:\s*\[([^\]]+)\])?/);
-    if (!match) return undefined;
-    const amount = Number(match[1]);
-    if (!Number.isFinite(amount)) return undefined;
-    const unit = (match[2] ?? 'ms').trim().toLowerCase();
-    if (unit === 's' || unit === 'sec' || unit === 'second' || unit === 'seconds') return Math.round(amount * 1000);
-    if (unit === 'min' || unit === 'minute' || unit === 'minutes') return Math.round(amount * 60_000);
-    if (unit === 'h' || unit === 'hr' || unit === 'hour' || unit === 'hours') return Math.round(amount * 3_600_000);
-    if (unit === 'us' || unit === 'µs' || unit === 'microsecond' || unit === 'microseconds') return Math.round(amount / 1000);
-    return Math.round(amount);
-}
+import { relationshipsOfType, type ActionParameter, type MemoElement, type MemoModelDTO } from '@memoarchitect/tools/browser';
+import { behaviorTrees, type BehaviorTreeStep } from './behavior-tree.js';
+import {
+    BTCPP_FORMAT, BUILT_IN_LEAVES, CONTROL_TO_TAG, DECORATOR_TO_TAG, LOOP_TAGS, PORT_ATTRIBUTES, REQUIRED_PORTS, RESERVED_TAGS,
+    SWITCH_TAGS, SYSML_TO_CPP, identifierOf, isPortName, noteList,
+} from './behavior-tree-format.js';
 
 export interface BehaviorTreeXmlExport {
-    /** The main tree's BehaviorTree.CPP `ID`. */
+    /** The `ID` of the tree that is run. */
     mainTreeId: string;
-    /** Every `<BehaviorTree ID="...">` written to the file, main tree first. */
+    /** The `ID` of every tree in the file, the main tree first. */
     trees: string[];
-    /** Total behavior tree nodes serialized across all exported trees. */
     nodes: number;
-    /** The formatted BehaviorTree.CPP 4 XML text. */
     xml: string;
-    /** Anything the model left unstated or that could not be represented directly. */
+    /** What the model says and the file does not. */
     notes: string[];
 }
 
-interface ModelPort {
-    name: string;
-    direction: 'in' | 'out' | 'inout';
-    type?: string;
+const MILLISECONDS: Readonly<Record<string, number>> = {
+    ms: 1, 'milli*s': 1, millisecond: 1, s: 1000, second: 1000, min: 60_000, minute: 60_000, h: 3_600_000, hour: 3_600_000,
+    us: 0.001, 'micro*s': 0.001, microsecond: 0.001,
+};
+
+/** A duration as whole milliseconds; undefined when its unit is not known or it is not a whole number of them. */
+export function durationToMs(raw: string | undefined): number | undefined {
+    const match = raw?.trim().match(/^([^\s[]+)(?:\s*\[(?:SI::)?([^\]]+)\])?$/);
+    const factor = match ? MILLISECONDS[(match[2] ?? 'ms').trim()] : undefined;
+    if (!match || factor === undefined) return undefined;
+    const exact = Number(match[1]) * factor, whole = Math.round(exact);
+    return Math.abs(exact - whole) < 1e-6 ? whole : undefined;
 }
 
-interface NodeModelEntry {
-    kind: 'Action' | 'Condition' | 'SubTree';
-    id: string;
-    ports: Map<string, ModelPort>;
-}
-
-const treeIdentifier = (tree: MemoElement): string => tree.attributes.treeId || tree.shortName || tree.name;
-
-const leafRegistration = (element: MemoElement): string => element.attributes.registrationName || element.shortName || element.name;
-
-/** Slugged default filename for an exported behavior tree XML file. */
+/** The file name an exported tree gets when none is given. */
 export function behaviorTreeFileName(mainTreeId: string): string {
-    const slug = mainTreeId
-        .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
-        .replace(/[^A-Za-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .toLowerCase();
+    const slug = mainTreeId.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
     return `${slug || 'behavior-tree'}.xml`;
 }
 
-function formatAttrs(attrs: readonly [string, string | undefined][]): string {
-    return attrs
-        .filter((pair): pair is [string, string] => pair[1] !== undefined && pair[1] !== '')
-        .map(([key, value]) => ` ${key}="${escapeAttr(value)}"`)
-        .join('');
-}
+const ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;', '\n': '&#10;', '\r': '&#13;', '\t': '&#9;' };
+const attributesText = (attributes: Iterable<readonly [string, string]>) =>
+    [...attributes].map(([key, value]) => ` ${key}="${value.replace(/[&"<>\n\r\t]/g, c => ESCAPES[c])}"`).join('');
 
-function recordNodeModel(
-    models: Map<string, NodeModelEntry>,
-    kind: NodeModelEntry['kind'],
-    id: string,
-    element: MemoElement,
-): void {
-    const key = `${kind}:${id}`;
-    let entry = models.get(key);
-    if (!entry) {
-        entry = { kind, id, ports: new Map() };
-        models.set(key, entry);
-    }
-    for (const param of element.parameters ?? []) {
-        const direction = param.direction === 'out' || param.direction === 'inout' ? param.direction : 'in';
-        if (!entry.ports.has(param.name)) {
-            entry.ports.set(param.name, {
-                name: param.name,
-                direction,
-                type: param.type ? (SYSML_TYPE_TO_CPP[param.type] ?? param.type) : undefined,
-            });
-        }
-    }
-}
+const treeIdOf = (tree: MemoElement) => tree.attributes.treeId || tree.shortName || tree.name;
+const literal = (value: string | undefined) => value?.replace(/^.*::/, '') || undefined;
+/** The two parts of a qualified name: its owner, and its own name without the quotes SysML writes it in. */
+const splitName = (qualified: string): [string, string] => {
+    const own = qualified.match(/'(?:[^'\\]|\\.)*'$|[^:]*$/)![0];
+    return [qualified.slice(0, -own.length - 2), own.startsWith("'") ? own.slice(1, -1).replace(/\\(.)/g, '$1') : own];
+};
 
-/** Collect bindings from a node's parameters to tree blackboard entries, if present as `bind` relationships. */
-function bindingsOf(model: MemoModelDTO): Map<string, Map<string, string>> {
-    const out = new Map<string, Map<string, string>>();
-    const add = (nodeId: string, port: string, bbKey: string) => {
-        let map = out.get(nodeId);
-        if (!map) { map = new Map(); out.set(nodeId, map); }
-        map.set(port, bbKey);
-    };
-    for (const rel of model.relationships) {
-        if (rel.type !== 'bind' && rel.type !== 'binding') continue;
-        // Expect `...::node::port` bound to `...::tree::bbKey` (in either direction).
-        const split = (id: string) => {
-            const idx = id.lastIndexOf('::');
-            return idx > 0 ? { parent: id.slice(0, idx), leaf: id.slice(idx + 2) } : undefined;
-        };
-        const a = split(rel.sourceId), b = split(rel.targetId);
-        if (!a || !b) continue;
-        const aEl = model.elements[a.parent], bEl = model.elements[b.parent];
-        if (aEl && bEl) {
-            if (bEl.kind === 'BehaviorTree') add(a.parent, a.leaf, b.leaf);
-            else if (aEl.kind === 'BehaviorTree') add(b.parent, b.leaf, a.leaf);
-        }
-    }
-    return out;
-}
+/** What the builder records about any action, and the label, which is the node's `name`. */
+const NOT_CONTENT = new Set(['behaviorKind', 'actionType', 'usageType', 'subsets', 'label', 'name', 'registrationName']);
 
-function serializeStep(
-    step: BehaviorTreeStep,
-    trees: BehaviorTrees,
-    bindings: Map<string, Map<string, string>>,
-    models: Map<string, NodeModelEntry>,
-    notes: string[],
-    indent: string,
-    counter: { count: number },
-): string[] {
-    counter.count += 1;
-    const { element, children } = step;
-    const attrs = element.attributes ?? {};
-    const nodeBindings = bindings.get(element.id);
-    const portAttrs = (): [string, string][] => (element.parameters ?? []).flatMap(param => {
-        const bound = nodeBindings?.get(param.name);
-        return bound ? [[param.name, `{${bound}}`]] : [];
-    });
+interface NodeModel { word: string; ports: Map<string, ActionParameter> }
 
-    let tag: string;
-    const xmlAttrs: [string, string | undefined][] = [];
-
-    if (trees.is(element, 'BehaviorTreeControlNode')) {
-        const kind = literal(attrs.controlKind);
-        if (kind === 'switchNode') {
-            const cases = Math.min(6, Math.max(2, children.length > 1 ? children.length - 1 : 2));
-            tag = `Switch${cases}`;
-        } else {
-            tag = (kind && CONTROL_TO_TAG[kind]) || 'Sequence';
-            if (!kind || !CONTROL_TO_TAG[kind]) notes.push(`${element.shortName}: controlKind "${kind ?? ''}" defaulted to Sequence.`);
-        }
-        if (element.name && element.name !== tag && element.name !== element.shortName) xmlAttrs.push(['name', element.name]);
-        if (kind === 'parallelNode') {
-            if (attrs.successThreshold) xmlAttrs.push(['success_count', attrs.successThreshold]);
-            if (attrs.failureThreshold) xmlAttrs.push(['failure_count', attrs.failureThreshold]);
-        } else if (kind === 'parallelAll' && attrs.failureThreshold) {
-            xmlAttrs.push(['max_failures', attrs.failureThreshold]);
-        }
-    } else if (trees.is(element, 'BehaviorTreeDecoratorNode')) {
-        const kind = literal(attrs.decoratorKind);
-        tag = (kind && DECORATOR_TO_TAG[kind]) || 'Inverter';
-        if (!kind || !DECORATOR_TO_TAG[kind]) notes.push(`${element.shortName}: decoratorKind "${kind ?? ''}" defaulted to Inverter.`);
-        if (element.name && element.name !== tag && element.name !== element.shortName) xmlAttrs.push(['name', element.name]);
-        if (kind === 'repeat' && attrs.numCycles) xmlAttrs.push(['num_cycles', attrs.numCycles]);
-        if (kind === 'retryUntilSuccessful' && attrs.numAttempts) xmlAttrs.push(['num_attempts', attrs.numAttempts]);
-        if (kind === 'timeout') {
-            const ms = durationToMs(attrs.timeoutMs);
-            if (ms !== undefined) xmlAttrs.push(['msec', String(ms)]);
-        }
-        if (kind === 'delay') {
-            const ms = durationToMs(attrs.delayMs);
-            if (ms !== undefined) xmlAttrs.push(['delay_msec', String(ms)]);
-        }
-        if (kind === 'precondition' && attrs.conditionScript) xmlAttrs.push(['if', attrs.conditionScript]);
-    } else if (trees.is(element, 'BehaviorTreeSubTree')) {
-        const target = trees.treeOf(element);
-        const subId = attrs.subTreeId || (target ? treeIdentifier(target) : element.shortName) || element.name;
-        tag = 'SubTree';
-        xmlAttrs.push(['ID', subId]);
-        if (element.name && element.name !== subId && element.name !== element.shortName) xmlAttrs.push(['name', element.name]);
-        if (attrs.autoRemap === 'true') xmlAttrs.push(['_autoremap', 'true']);
-        xmlAttrs.push(...portAttrs());
-        if ((element.parameters ?? []).length > 0) recordNodeModel(models, 'SubTree', subId, element);
-    } else if (trees.is(element, 'BehaviorTreeConditionNode')) {
-        const reg = leafRegistration(element);
-        if (attrs.conditionExpression && !attrs.registrationName && !(element.parameters ?? []).length) {
-            tag = 'ScriptCondition';
-            if (element.name && element.name !== element.shortName) xmlAttrs.push(['name', element.name]);
-            xmlAttrs.push(['code', attrs.conditionExpression]);
-        } else {
-            const useShortTag = XML_NAME.test(reg) && !RESERVED_TAGS.has(reg);
-            tag = useShortTag ? reg : 'Condition';
-            if (!useShortTag) xmlAttrs.push(['ID', reg]);
-            if (element.name && element.name !== reg) xmlAttrs.push(['name', element.name]);
-            if (attrs.conditionExpression) xmlAttrs.push(['code', attrs.conditionExpression]);
-            xmlAttrs.push(...portAttrs());
-            recordNodeModel(models, 'Condition', reg, element);
-        }
-    } else {
-        // BehaviorTreeActionNode (or any other BehaviorTreeNode subtype).
-        const reg = leafRegistration(element);
-        const useShortTag = XML_NAME.test(reg) && !RESERVED_TAGS.has(reg);
-        tag = useShortTag ? reg : 'Action';
-        if (!useShortTag) xmlAttrs.push(['ID', reg]);
-        if (element.name && element.name !== reg) xmlAttrs.push(['name', element.name]);
-        xmlAttrs.push(...portAttrs());
-        recordNodeModel(models, 'Action', reg, element);
-    }
-
-    const attrText = formatAttrs(xmlAttrs);
-    if (children.length === 0) return [`${indent}<${tag}${attrText}/>`];
-    return [
-        `${indent}<${tag}${attrText}>`,
-        ...children.flatMap(child => serializeStep(child, trees, bindings, models, notes, `${indent}  `, counter)),
-        `${indent}</${tag}>`,
-    ];
-}
-
-function serializeTreeNodesModel(models: Map<string, NodeModelEntry>): string[] {
-    if (models.size === 0) return [];
-    const entries = [...models.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
-    const lines = ['  <TreeNodesModel>'];
-    for (const entry of entries) {
-        const ports = [...entry.ports.values()];
-        if (ports.length === 0) {
-            lines.push(`    <${entry.kind} ID="${escapeAttr(entry.id)}" editable="true"/>`);
-            continue;
-        }
-        lines.push(`    <${entry.kind} ID="${escapeAttr(entry.id)}" editable="true">`);
-        for (const port of ports) {
-            const portTag = port.direction === 'out' ? 'output_port' : port.direction === 'inout' ? 'inout_port' : 'input_port';
-            lines.push(`      <${portTag}${formatAttrs([['name', port.name], ['type', port.type]])}/>`);
-        }
-        lines.push(`    </${entry.kind}>`);
-    }
-    lines.push('  </TreeNodesModel>');
-    return lines;
-}
-
-/**
- * Export one behavior tree (and any subtrees it references) to BehaviorTree.CPP 4.11 XML.
- * When `treeElementId` is omitted and the model has only one tree, exports that tree.
- */
+/** Export a behavior tree and the trees its subtrees run. Without an id, the model's one tree. */
 export function behaviorTreeXml(model: MemoModelDTO, treeElementId?: string): BehaviorTreeXmlExport {
-    const bt = behaviorTrees(model);
-    const rootTree = treeElementId
-        ? model.elements[treeElementId]
-        : (bt.trees.length === 1 ? bt.trees[0] : undefined);
-    if (!rootTree || !bt.is(rootTree, 'BehaviorTree')) {
-        throw new Error(treeElementId
-            ? `Element "${treeElementId}" is not a BehaviorTree.`
-            : (bt.trees.length === 0 ? 'The model has no behavior trees to export.' : 'The model has several behavior trees; specify one.'));
+    const source = behaviorTrees(model);
+    const main = treeElementId !== undefined ? model.elements[treeElementId] : source.trees.length === 1 ? source.trees[0] : undefined;
+    if (!main || !source.is(main, 'BehaviorTree')) {
+        throw new Error(treeElementId !== undefined ? `Element "${treeElementId}" is not a BehaviorTree.`
+            : source.trees.length ? 'The model has several behavior trees; specify one.' : 'The model has no behavior trees to export.');
     }
+    const notes = noteList(), refused: string[] = [];
+    const lost = (what: string, place: string) => notes.add(`Not in the file, which has no place for it: ${what} of`, place);
 
-    // Walk reachable trees starting from rootTree (main tree first, then referenced subtrees in encounter order).
-    const queue: MemoElement[] = [rootTree];
-    const visited = new Set<string>([rootTree.id]);
-    const stepsByTree: { tree: MemoElement; step: BehaviorTreeStep }[] = [];
-    const notes: string[] = [];
-
-    while (queue.length > 0) {
-        const current = queue.shift()!;
-        const step = bt.read(current.id);
-        if (!step) continue;
-        stepsByTree.push({ tree: current, step });
-        const walk = (node: BehaviorTreeStep) => {
-            if (bt.is(node.element, 'BehaviorTreeSubTree')) {
-                const target = bt.treeOf(node.element);
-                if (target && !visited.has(target.id)) {
-                    visited.add(target.id);
-                    queue.push(target);
-                } else if (!target) {
-                    notes.push(`${node.element.shortName}: subtree target "${node.element.attributes.subTreeId ?? node.element.attributes.targetTree ?? ''}" is not in the model.`);
-                }
+    /** An element and what it takes its content from: the definition that types it, and what that specializes. */
+    const lineage = (element: MemoElement): MemoElement[] => {
+        const out: MemoElement[] = [];
+        for (let at: MemoElement | undefined = element; at && !out.includes(at);) {
+            out.push(at);
+            const above: string | undefined = at.isDefinition ? at.specializes?.[0] : at.typedBy;
+            at = above ? model.elements[above] : undefined;
+        }
+        return out;
+    };
+    const attributesOf = (element: MemoElement): Record<string, string> => Object.assign({}, ...lineage(element).reverse().map(e => e.attributes));
+    /** Its ports, each with what it is given: a value, or `{key}` for the blackboard entry it is bound to. */
+    const portsOf = (element: MemoElement, tree: MemoElement) => {
+        const line = lineage(element).reverse(), trees = lineage(tree).map(e => e.id);
+        const ports = new Map<string, ActionParameter & { given?: string }>();
+        for (const at of line) {
+            for (const parameter of at.parameters ?? []) {
+                const inherited = ports.get(parameter.name);
+                ports.set(parameter.name, { ...inherited, ...parameter, given: parameter.value ?? inherited?.given });
             }
-            for (const child of node.children) walk(child);
+            for (const [name, feature] of Object.entries(at.parameterBindings ?? {})) {
+                const port = ports.get(name), [owner, key] = splitName(feature);
+                if (!port) continue;
+                if (trees.includes(owner)) port.given = `{${key}}`;
+                else notes.add('Not in the file: a port is bound to a feature that is not an attribute of its tree', `${element.shortName}.${name}`);
+            }
+        }
+        return ports;
+    };
+
+    const models = new Map<string, NodeModel>();
+    let nodes = 0;
+
+    const write = (step: BehaviorTreeStep, tree: MemoElement, used: Set<string>, indent: string): string[] => {
+        nodes += 1;
+        const { element, children } = step, place = element.shortName ?? element.name;
+        const attributes = attributesOf(element), ports = portsOf(element, tree);
+        const registered = attributes.registrationName || place;
+        const written = new Set<string>(), out = new Map<string, string>();
+        let tag = registered, word = '', kind: string | undefined;
+
+        if (source.is(element, 'BehaviorTreeControlNode')) {
+            kind = literal(attributes.controlKind);
+            if (kind === 'switchNode') {
+                tag = SWITCH_TAGS[children.length - 3];
+                if (!tag) refused.push(`${place}: a switch has 2 to 6 cases and a default, so 3 to 7 children, and this one has ${children.length}.`);
+            } else if (kind) tag = CONTROL_TO_TAG[kind];
+            else if (attributes.registrationName) word = 'Control';
+            else refused.push(`${place}: state its controlKind, or its registrationName for a control node of your own.`);
+            written.add('controlKind');
+        } else if (source.is(element, 'BehaviorTreeDecoratorNode')) {
+            kind = literal(attributes.decoratorKind);
+            if (kind === 'loopNode') {
+                tag = LOOP_TAGS.find(name => name === attributes.registrationName) ?? LOOP_TAGS[0];
+                if (tag !== attributes.registrationName) notes.add('Written as LoopString. State LoopInt, LoopDouble or LoopBool as registrationName for another queue', place);
+            } else if (kind) tag = DECORATOR_TO_TAG[kind];
+            else if (attributes.registrationName) word = 'Decorator';
+            else refused.push(`${place}: state its decoratorKind, or its registrationName for a decorator of your own.`);
+            if (children.length !== 1) refused.push(`${place}: a decorator has one child, and this one has ${children.length}.`);
+            written.add('decoratorKind');
+        } else if (source.is(element, 'BehaviorTreeSubTree')) {
+            const target = source.treeOf(element);
+            const id = target ? treeIdOf(target) : attributes.subTreeId || attributes.targetTree;
+            tag = 'SubTree';
+            if (!id) refused.push(`${place}: state the tree it runs, as subTreeId or targetTree.`);
+            else if (!target) notes.add('The model does not have the tree this subtree runs, so the file does not either', `${place} (${id})`);
+            else if (attributes.subTreeId && attributes.subTreeId !== id) notes.add(`subTreeId names no tree, so the ID of targetTree is written`, place);
+            out.set('ID', id ?? '');
+            if (attributes.autoRemap !== undefined) out.set('_autoremap', attributes.autoRemap);
+            for (const name of ['subTreeId', 'targetTree', 'autoRemap']) written.add(name);
+            for (const port of ports.values()) if (port.direction !== 'inout') lost('the direction of the port', `${place}.${port.name}`);
+        } else if (source.is(element, 'BehaviorTreeConditionNode')) {
+            if (attributes.conditionExpression && !attributes.registrationName && !ports.size) {
+                tag = 'ScriptCondition';
+                out.set('code', attributes.conditionExpression);
+                written.add('conditionExpression');
+            } else word = 'Condition';
+        } else if (!BUILT_IN_LEAVES.has(registered)) word = 'Action';
+
+        // A node of the project's own is written by its name, and listed with its ports.
+        if (word) {
+            if (RESERVED_TAGS.has(tag)) refused.push(`${place}: "${tag}" is a name of BehaviorTree.CPP's own. State another registrationName.`);
+            else if (!/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(tag)) refused.push(`${place}: "${tag}" is not a name BehaviorTree.CPP accepts for a node. State another registrationName.`);
+            const known = models.get(tag) ?? { word, ports: new Map() };
+            if (known.word !== word) refused.push(`${place}: "${tag}" is a ${known.word} and a ${word}. Give one of them another registrationName.`);
+            for (const port of ports.values()) if (!known.ports.has(port.name) && isPortName(port.name)) known.ports.set(port.name, port);
+            models.set(tag, known);
+        }
+        if (children.length && !source.is(element, 'BehaviorTreeControlNode') && !source.is(element, 'BehaviorTreeDecoratorNode')) {
+            refused.push(`${place}: only a control node or a decorator has children.`);
+        }
+
+        for (const [port, { attribute, type }] of Object.entries(PORT_ATTRIBUTES[kind ?? ''] ?? {})) {
+            const value = attributes[attribute];
+            if (value === undefined || value === '') continue;
+            written.add(attribute);
+            const text = type === 'duration' ? durationToMs(value)?.toString() : value;
+            if (text === undefined) refused.push(`${place}: ${attribute} is ${value}, which is not a whole number of milliseconds.`);
+            else out.set(port, text);
+        }
+        for (const { name, given, type } of ports.values()) {
+            if (given === undefined) continue;
+            if (!isPortName(name)) notes.add('Not in the file: BehaviorTree.CPP does not accept the name of the port', `${place}.${name}`);
+            else if (given === '' && type !== 'String') notes.add('Not in the file: the value of a port is an expression, not a plain value', `${place}.${name}`);
+            else if (out.has(name)) notes.add('Not in the file: an attribute of the node already states the port', `${place}.${name}`);
+            else out.set(name, given);
+            if (given.startsWith('{')) used.add(given.slice(1, -1));
+        }
+        for (const port of REQUIRED_PORTS[tag] ?? []) if (!out.has(port)) {
+            const attribute = PORT_ATTRIBUTES[kind ?? '']?.[port]?.attribute;
+            refused.push(`${place}: ${tag} needs ${attribute ? `${attribute}, or a value for the port ${port}` : `a value for the port ${port}`}.`);
+        }
+        for (const [name, value] of Object.entries(attributes)) if (!NOT_CONTENT.has(name) && !written.has(name) && value !== '' && !value.startsWith('<')) lost(name, place);
+        if (element.doc) lost('the description', place);
+
+        // A usage named after its tag has no name of its own.
+        const label = attributes.label || (element.name !== element.shortName ? element.name : '')
+            || (tag !== place && place.replace(/\d+$/, '') !== identifierOf(out.get('ID') ?? tag ?? '', 'node') ? place : '');
+        const text = attributesText([...(out.has('ID') ? [['ID', out.get('ID')!] as const] : []), ...(label ? [['name', label] as const] : []), ...[...out].filter(([name]) => name !== 'ID')]);
+        return children.length
+            ? [`${indent}<${tag}${text}>`, ...children.flatMap(child => write(child, tree, used, `${indent}  `)), `${indent}</${tag}>`]
+            : [`${indent}<${tag}${text}/>`];
+    };
+
+    const lines: string[] = [], ids: string[] = [], reached = [main];
+    const drawn = new Set<string>();
+    for (const tree of reached) {
+        const id = treeIdOf(tree), step = source.read(tree.id)!;
+        if (ids.includes(id)) refused.push(`${tree.id}: another tree in the file has the treeId ${id} too.`);
+        if (step.children.length !== 1) refused.push(`${id}: a tree has one root node, and this one has ${step.children.length}.`);
+        ids.push(id);
+        const used = new Set<string>();
+        lines.push(`  <BehaviorTree${attributesText([['ID', id]])}>`, ...step.children.flatMap(child => write(child, tree, used, '    ')), '  </BehaviorTree>');
+        for (const [name, value] of Object.entries(attributesOf(tree))) {
+            if (NOT_CONTENT.has(name) || name === 'treeId' || value === '') continue;
+            // An entry is in the file where a port names it.
+            if (!value.startsWith('<')) lost(name, id);
+            else if (!used.has(name)) notes.add('Not in the file: a blackboard entry that no port is bound to', `${id}.${name}`);
+        }
+        if (tree.doc) lost('the description', id);
+        const visit = (at: BehaviorTreeStep) => {
+            drawn.add(at.element.id);
+            const target = source.is(at.element, 'BehaviorTreeSubTree') ? source.treeOf(at.element) : undefined;
+            if (target && !reached.includes(target)) reached.push(target);
+            at.children.forEach(visit);
         };
-        walk(step);
+        visit(step);
     }
-
-    const bindings = bindingsOf(model);
-    const models = new Map<string, NodeModelEntry>();
-    const counter = { count: 0 };
-    const mainTreeId = treeIdentifier(rootTree);
-    const exportedTrees: string[] = [];
-    const lines: string[] = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        `<root BTCPP_format="${BTCPP_FORMAT}" main_tree_to_execute="${escapeAttr(mainTreeId)}">`,
-    ];
-
-    for (const { tree, step } of stepsByTree) {
-        const id = treeIdentifier(tree);
-        exportedTrees.push(id);
-        if (step.children.length === 0) {
-            notes.push(`${id}: behavior tree has no root node.`);
-            lines.push(`  <BehaviorTree ID="${escapeAttr(id)}"/>`);
-            continue;
-        }
-        if (step.children.length > 1) {
-            notes.push(`${id}: behavior tree has ${step.children.length} top-level nodes; BehaviorTree.CPP expects 1 root node.`);
-        }
-        lines.push(`  <BehaviorTree ID="${escapeAttr(id)}">`);
-        for (const child of step.children) {
-            lines.push(...serializeStep(child, bt, bindings, models, notes, '    ', counter));
-        }
-        lines.push('  </BehaviorTree>');
+    for (const { sourceId } of relationshipsOfType(model, 'invokesFunction')) {
+        if (drawn.has(sourceId)) lost('the function it invokes', model.elements[sourceId]?.shortName ?? sourceId);
     }
+    if (refused.length) throw new Error(`BehaviorTree.CPP cannot express this tree:\n${refused.map(line => `  ${line}`).join('\n')}`);
 
-    lines.push(...serializeTreeNodesModel(models));
-    lines.push('</root>', '');
-
-    return { mainTreeId, trees: exportedTrees, nodes: counter.count, xml: lines.join('\n'), notes };
+    if (models.size) {
+        lines.push('  <TreeNodesModel>');
+        for (const [id, { word, ports }] of [...models].sort(([a], [b]) => a.localeCompare(b))) {
+            const listed = [...ports.values()].map(port => {
+                const type = SYSML_TO_CPP[port.type];
+                if (!type) notes.add(`The type ${port.type} is left out, because BehaviorTree.CPP does not have it`, `${id}.${port.name}`);
+                return `      <${port.direction === 'in' ? 'input' : port.direction === 'out' ? 'output' : 'inout'}_port${attributesText([['name', port.name], ...(type ? [['type', type] as const] : [])])}/>`;
+            });
+            const open = `    <${word}${attributesText([['ID', id]])}`;
+            lines.push(...listed.length ? [`${open}>`, ...listed, `    </${word}>`] : [`${open}/>`]);
+        }
+        lines.push('  </TreeNodesModel>');
+    }
+    return {
+        mainTreeId: ids[0], trees: ids, nodes, notes: notes.lines(),
+        xml: ['<?xml version="1.0" encoding="UTF-8"?>', `<root${attributesText([['BTCPP_format', BTCPP_FORMAT], ['main_tree_to_execute', ids[0]]])}>`, ...lines, '</root>', ''].join('\n'),
+    };
 }
