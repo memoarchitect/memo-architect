@@ -91,7 +91,7 @@ _site/
 /playwright-report/
 
 # Archived worktrees and other local bulk output
-artifacts/
+/artifacts/
 
 # Zensical build cache
 .cache/
