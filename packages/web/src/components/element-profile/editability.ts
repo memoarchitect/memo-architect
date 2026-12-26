@@ -46,6 +46,13 @@ export function attributeEditability(key: string): Editability {
     return reason ? { kind: 'identity', reason } : EDITABLE;
 }
 
+/** Why a built-in field is not edited here, when there is more to say than that the build derives it. */
+const FIELD_REASONS: Record<string, string> = {
+    kind: 'The kind is the type the declaration names, and it decides which attributes and links the element may have. '
+        + 'Change it in the source file, together with what no longer fits.',
+    layer: 'The layer comes from the kind.',
+};
+
 /**
  * How a built-in element field may be edited.
  *
@@ -54,6 +61,7 @@ export function attributeEditability(key: string): Editability {
  */
 export function fieldEditability(field: string): Editability {
     if (field === 'doc') return EDITABLE;
+    if (FIELD_REASONS[field]) return { kind: 'derived', reason: FIELD_REASONS[field] };
     return {
         kind: 'derived',
         reason: `"${field}" is derived from the SysML source when the model is built.`,
