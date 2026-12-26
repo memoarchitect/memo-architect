@@ -1,6 +1,6 @@
 {
   "name": "@memoarchitect/architect",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Architecture-centric, federated MBSE workbench & DHF generator for regulated medical devices — live browser diagrams, traceability, BOM/SBOM import, V&V workflows, and Word/PDF export",
   "homepage": "https://memoarchitect.com/memo-architect/",
   "type": "module",

@@ -5,7 +5,7 @@ hide:
 
 <div class="memo-hero" markdown>
 
-<p class="memo-kicker">MEMO Architect · Version 1.0.0</p>
+<p class="memo-kicker">MEMO Architect · Version 1.1.0</p>
 
 # MEMO Architect
 
@@ -13,7 +13,7 @@ hide:
 
 Anchor every requirement, ISO 14971 risk control, interface, test, and Design History File (DHF) document directly to your real system architecture — versioned as code in Git, reviewed visually in the browser.
 
-**Version: 1.0.0** (currently 1.0.0) · [Features & Capabilities](features-capabilities.md) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
+**Version** (currently 1.1.0) · [Features & Capabilities](features-capabilities.md) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
 
 </div>
 

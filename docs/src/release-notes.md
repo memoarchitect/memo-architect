@@ -4,9 +4,24 @@ Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking 
 
 ## 1.1.0
 
+Uses MEMO Ontology and Tools 1.0.2 exactly. Update from 1.0.0: that version accepts MEMO 1.0.2 but cannot read its document templates.
+
 ### Changed
 
 - **Existing project templates can show more rows.** `kind:` in a `memo-query` block now reads a kind and every kind that specializes it, the kinds your own model declares included. Before, it read only elements of exactly that kind, so a table on `PhysicalPort` left out a `Usb2Port`. This corrects the missing rows. `memo-query` is a [draft feature](https://memoarchitect.com/memo/reference/stability/), so its behavior can change in a 1.x release. To leave kinds out of a table, name them in the new `except:`, such as `except: SOUPSoftwareModule`.
+- The import of a BehaviorTree.CPP file names each part it cannot carry over, and refuses format 3, a `DOCTYPE` and a node that it cannot tell apart.
+- This release depends on one exact version of MEMO, so `memo-architect upgrade` writes exact versions into a project.
+
+### Added
+
+- `memo-architect dhf lint` reports a template whose `disciplines:` or `document_kind:` names something the ontology does not declare. Such a document was missing from its page without a message.
+
+### Fixed
+
+- Several quick edits to one element are all saved. The second edit could be refused until the page had the result of the first. A change made outside Architect still gives a warning.
+- The export of a behavior tree writes port values and blackboard entries, and the import keeps every port. Both lost some.
+- A hazard that is linked to a usage of the system of systems counts in the hazard step of the guide.
+- A step in Operational reuses a performer that the model shares, and keeps the performer's kind.
 
 ## 1.0.0
 
@@ -40,7 +55,6 @@ The first stable release. It uses MEMO Ontology and Tools 1.0.0. The ontology ha
 - **Capabilities** and **Features** list what systems provide, and which systems realize it.
 - Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes. A `MemoBehaviorTreeView` opens one tree from the view list.
 - `memo-architect export behavior-tree` and `import behavior-tree` exchange a behavior tree with BehaviorTree.CPP. Both are a draft.
-- **Risk** and **Cybersecurity** have a **Documents** tab, with the risk or cybersecurity documents of each system.
 - The SOUP page shows the versions that each API call was checked against, and adds a version of a SOUP item.
 - **Glossary** (`/glossary`) lists the terms and abbreviations of the model.
 - A `memo-query` block accepts graph queries, and shows the result as a table, a graph or a chart. This is a draft.
@@ -48,7 +62,6 @@ The first stable release. It uses MEMO Ontology and Tools 1.0.0. The ontology ha
 - `memo-architect status` reads and sets the lifecycle status of an element.
 - **Settings › Colors** sets the color of a layer or an element kind. Diagrams have a legend.
 - **Risk** and **Cybersecurity** each have a **Documents** part. It lists the documents of the chosen system that belong to that page, and the MEMO templates that no document was started from yet. A document that belongs to both, such as the threat model, shows on both pages.
-- `memo-architect dhf lint` reports a template whose `disciplines:` or `document_kind:` names something the ontology does not declare.
 - Documents number their sections, views and tables, and can include a glossary, abbreviations and standards.
 - The document templates have a **Reports & Studies** group and a **Labeling & User Documentation** group.
 - The `standard-sysml-diagrams` example has a sample of each kind of diagram.
