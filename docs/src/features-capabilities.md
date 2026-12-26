@@ -128,8 +128,8 @@ Every capability below maps directly to a dedicated visual tool in MEMO Architec
 **Why use it:** Adopt MEMO incrementally from your existing spreadsheets and integrate it into modern developer workflows.
 
 - **Bulk Data Importers:** Bring in existing CSV spreadsheets (requirements, components, hazards), CycloneDX SBOM JSON, Hardware BOM JSON, and SPECTRA/XMI files with dry-run previews.
-- **Git Branch Change Impact:** Run `memo-architect check-change --base main` in pull requests to report broken interfaces and affected requirements automatically.
-- **AI &amp; MCP Server:** Connect AI coding tools directly to your compiled architecture via Model Context Protocol (`memo-architect mcp`) so assistants query real interfaces, glossaries, and test coverage.
+- **Git Branch Change Impact:** Run `memo check-change --base main` in pull requests to report broken interfaces and affected requirements automatically.
+- **AI &amp; MCP Server:** Connect AI coding tools directly to your compiled architecture via Model Context Protocol (`memo mcp`) so assistants query real interfaces, glossaries, and test coverage.
 
 [Importing Data →](cli/import/index.md) · [Variability, Impact &amp; AI/MCP →](workbench/tools/variability-ai-mcp.md)
 </div>

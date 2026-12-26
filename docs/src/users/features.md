@@ -239,9 +239,9 @@ names the device. If a link on the path states no speed and neither do its ports
 **Create interface document** keeps the question as a document with one generated block per section
 (Overview, Ports, Port descriptions, Connected parts, Characteristics, Gaps in the model) and room for your own text; reorder or
 delete sections, or pick them per block with `sections:`. Export it to Word, PDF, HTML or Markdown from the page, or run
-`memo-architect export doc <id> -f docx|pdf`. **Copy as memo-query** puts the same section in any other
+`memo export doc <id> -f docx|pdf`. **Copy as memo-query** puts the same section in any other
 document (see [DHF Workbench](dhf-workbench.md#interfaces-in-a-document)). From a terminal,
-`memo-architect interfaces <a> <b>` lists them as text.
+`memo interfaces <a> <b>` lists them as text.
 
 ## Model
 
@@ -297,7 +297,7 @@ See [Releases](design-history.md).
 ### Jupyter notebooks
 
 Architect starts JupyterLab for you when you open **Jupyter Notebooks**, and
-stops it when Architect exits. Every project created by `memo-architect init`
+stops it when Architect exits. Every project created by `memo init`
 includes `analysis/Samples/README.md` and seven model-independent notebooks:
 
 | Notebook | Analysis |
@@ -312,7 +312,7 @@ includes `analysis/Samples/README.md` and seven model-independent notebooks:
 
 The samples read the model through `analysis/memo_model.py`, compiled by the
 project's compiler (or your own default where the project names none; set it
-with the **Compiler** control or `memo-architect config set compiler`).
+with the **Compiler** control or `memo config set compiler`).
 
 ## Validation and problems
 

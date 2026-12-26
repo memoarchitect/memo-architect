@@ -5,8 +5,8 @@ Use CSV import for bulk spreadsheets of **Requirements**, **Logical/Software/Har
 ## Step 1: Generate a Ready-to-Fill Template
 
 ```bash
-memo-architect import template elements --output elements-template.csv
-memo-architect import template relations --output relationships-template.csv
+memo import template elements --output elements-template.csv
+memo import template relations --output relationships-template.csv
 ```
 
 The generated header automatically includes every attribute column defined by your project's ontology.
@@ -74,17 +74,17 @@ ctrlSecureBoot,threatUnsignedFlash,Mitigates,source,target
 
 ```bash
 # 1. Dry-run preview (validates kinds and columns without writing files)
-memo-architect import csv requirements.csv --dry-run
+memo import csv requirements.csv --dry-run
 
 # 2. Write validated SysML v2 file
-memo-architect import csv requirements.csv \
+memo import csv requirements.csv \
   --output model/systems/pump/assurance/requirements_imported.sysml \
   --package pump_requirements_imported
 
 # 3. Import traceability relationships
-memo-architect import csv-rel links.csv \
+memo import csv-rel links.csv \
   --output model/systems/pump/assurance/traceability/imported_links.sysml
 
 # 4. Compare two CSV drops before re-importing
-memo-architect import diff previous.csv current.csv
+memo import diff previous.csv current.csv
 ```

@@ -9,10 +9,10 @@
 1. **Automatic per-system discovery:** Architect scans `model/sos/viewpoints/**/*.md`, `model/systems/<system>/viewpoints/**/*.md`, and legacy `dashboards/` folders. Each Markdown book is automatically attributed to its owning System of Systems or constituent System.
 2. **Live embedded views & queries:** Instead of pasting static images that go stale, a book references views (`{{view:VIEW-ID}}`) and `memo-query` blocks. Whenever a SysML file changes, every diagram, table, and count inside the book updates automatically.
 3. **One-click transition to editing:** Clicking **Open view** on any diagram inside a book jumps straight to the interactive diagram editor, where layout adjustments save directly back into the `.sysml` view.
-4. **Read-only distribution:** Running `memo-architect view` exports all project books into a standalone static HTML reader with stable element links (`#e-HZ-001`) and Git commit provenance.
+4. **Read-only distribution:** Running `memo view` exports all project books into a standalone static HTML reader with stable element links (`#e-HZ-001`) and Git commit provenance.
 
 ## Common Workflows
 
 1. **Review a system's architecture:** Open **Explore → Books**, pick your system, choose a book, and read chapter-by-chapter using **Contents** on the left and **On this page** on the right.
 2. **Browse all raw diagrams:** Open **Explore → View Explorer** to expand the viewpoint tree and jump straight to any BDD, IBD, Action Flow, State Machine, Sequence, or Matrix view.
-3. **Export for design review:** Click **Export** in the book header or run `memo-architect view --output review-book`.
+3. **Export for design review:** Click **Export** in the book header or run `memo view --output review-book`.

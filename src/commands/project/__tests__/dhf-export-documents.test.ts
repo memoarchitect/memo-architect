@@ -29,15 +29,15 @@ async function errorsOf(run: () => void | Promise<void>): Promise<string> {
     return lines.join('\n');
 }
 
-describe('memo-architect dhf review-packet', () => {
+describe('memo dhf review-packet', () => {
     it('writes nothing and names the commands that do', async () => {
         const said = await errorsOf(() => dhfReviewPacketCommand());
-        expect(said).toContain('memo-architect export doc <id>');
-        expect(said).toContain('memo-architect export dhf');
+        expect(said).toContain('memo export doc <id>');
+        expect(said).toContain('memo export dhf');
     });
 });
 
-describe.runIf(compilerConfigured)('memo-architect export dhf', () => {
+describe.runIf(compilerConfigured)('memo export dhf', () => {
     const original = process.cwd();
     afterEach(() => { process.chdir(original); vi.restoreAllMocks(); });
 

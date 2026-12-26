@@ -31,17 +31,17 @@ from an empty folder to a design review with complete traceability.
 
 ## Typical workflow
 
-1. **Create the project.** `memo-architect init my-device` scaffolds the model
+1. **Create the project.** `memo init my-device` scaffolds the model
    and installs the ontology.
-2. **Bring in what you have.** `memo-architect import csv` turns spreadsheet
+2. **Bring in what you have.** `memo import csv` turns spreadsheet
    records into SysML source.
 3. **Connect the argument.** Add typed relationships in `.sysml` files—or from
    the traceability matrix with **Edit trace** on.
-4. **Review visually.** `memo-architect dev` opens the workbench; the model
+4. **Review visually.** `memo dev` opens the workbench; the model
    reloads as you save.
 5. **Close the gaps.** `memo validate .` (and the Problems bar) report what the
    closure rules still expect.
-6. **Publish a review snapshot.** `memo-architect build` writes a static viewer;
+6. **Publish a review snapshot.** `memo build` writes a static viewer;
    **Apps & Tools › Documents** produces the DHF documents.
 
 !!! tip "Already have requirements in Excel?"

@@ -1,13 +1,13 @@
-// ─── memo-architect new package ─────────────────────────────────────────────────────
+// ─── memo new package ─────────────────────────────────────────────────────
 //
 // Scaffolds a new MEMO package (ontology, profile, or library).
 // Creates directory structure with memo.package.yaml, .project.json,
 // SysML templates, and package.json.
 //
 // Usage:
-//   memo-architect new package my-ontology --type ontology
-//   memo-architect new package my-profile --type profile --extends @memoarchitect/ontology
-//   memo-architect new package my-library --type library
+//   memo new package my-ontology --type ontology
+//   memo new package my-profile --type profile --extends @memoarchitect/ontology
+//   memo new package my-library --type library
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { resolve, join } from 'node:path';

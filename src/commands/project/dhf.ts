@@ -118,13 +118,13 @@ function resolveTargets(target?: string, group?: string, dhfConfig?: DhfConfig):
 
 /** The ways to a document that is written from a template, for a command that has none to write. */
 const HOW_TO_GET_DOCUMENTS = `
-Start a document from a template: run memo-architect dev and open Documents (/documents).
+Start a document from a template: run memo dev and open Documents (/documents).
 Then export it:
-  memo-architect export doc <id>    one document, by its id
-  memo-architect export dhf         every document of the project
+  memo export doc <id>    one document, by its id
+  memo export dhf         every document of the project
 `;
 
-// ─── memo-architect export dhf ─────────────────────────────────────────────────────────
+// ─── memo export dhf ─────────────────────────────────────────────────────────
 
 /** What `exportDhfCommand` takes besides the command-line flags. */
 export interface ExportDhfHooks {
@@ -140,7 +140,7 @@ export interface ExportDhfHooks {
 /** Prints the HTML file at `htmlFile` to a PDF at `pdfFile`. Relative links in the HTML resolve beside it. */
 export type PdfRenderer = (htmlFile: string, pdfFile: string) => Promise<void>;
 
-const PDF_NEEDS_A_BROWSER = 'PDF needs a browser to print the document: run `memo-architect export`, which has one, or export -f html and print that.';
+const PDF_NEEDS_A_BROWSER = 'PDF needs a browser to print the document: run `memo export`, which has one, or export -f html and print that.';
 
 /**
  * Writes `<id>.pdf` in `dir` from the HTML of a document. The HTML is printed from beside the pictures, so their
@@ -185,7 +185,7 @@ export async function exportDhfCommand(options: {
     format?: string;
     group?: string;
     /**
-     * One document by its id alone (`memo-architect export doc DOC-ICD-001`), written straight into the output folder
+     * One document by its id alone (`memo export doc DOC-ICD-001`), written straight into the output folder
      * rather than a folder per group. Neither a template nor a missing id matches: none is an error.
      */
     document?: string;
@@ -353,7 +353,7 @@ export async function exportDhfCommand(options: {
     process.exit(1);
 }
 
-// ─── memo-architect dhf status ─────────────────────────────────────────────────────────
+// ─── memo dhf status ─────────────────────────────────────────────────────────
 
 export async function dhfStatusCommand(options: {
     workspace?: string;
@@ -405,7 +405,7 @@ export async function dhfStatusCommand(options: {
     console.log('');
 }
 
-// ─── memo-architect dhf snapshot ───────────────────────────────────────────────────────
+// ─── memo dhf snapshot ───────────────────────────────────────────────────────
 
 export async function dhfSnapshotCommand(options: {
     target?: string;
@@ -428,7 +428,7 @@ export async function dhfSnapshotCommand(options: {
     console.log(chalk.green(`\nSnapshots saved to .memo/dhf-snapshots/\n`));
 }
 
-// ─── memo-architect dhf diff ───────────────────────────────────────────────────────────
+// ─── memo dhf diff ───────────────────────────────────────────────────────────
 
 export async function dhfDiffCommand(options: {
     target: string;
@@ -445,7 +445,7 @@ export async function dhfDiffCommand(options: {
 
     const baseline = loadLatestSnapshot(cwd, options.target);
     if (!baseline) {
-        console.error(chalk.yellow(`No previous snapshot found for ${options.target}. Run 'memo-architect dhf snapshot' first.`));
+        console.error(chalk.yellow(`No previous snapshot found for ${options.target}. Run 'memo dhf snapshot' first.`));
         process.exit(1);
     }
 
@@ -475,7 +475,7 @@ export async function dhfDiffCommand(options: {
     console.log('');
 }
 
-// ─── memo-architect dhf redline ────────────────────────────────────────────────────────
+// ─── memo dhf redline ────────────────────────────────────────────────────────
 
 export async function dhfRedlineCommand(options: {
     target: string;
@@ -494,7 +494,7 @@ export async function dhfRedlineCommand(options: {
 
     const baseline = loadLatestSnapshot(cwd, options.target);
     if (!baseline) {
-        console.error(chalk.yellow(`No previous snapshot found for ${options.target}. Run 'memo-architect dhf snapshot' first.`));
+        console.error(chalk.yellow(`No previous snapshot found for ${options.target}. Run 'memo dhf snapshot' first.`));
         process.exit(1);
     }
 
@@ -517,7 +517,7 @@ export async function dhfRedlineCommand(options: {
     console.log(chalk.green(`Redline document written to ${outputPath}\n`));
 }
 
-// ─── memo-architect dhf review-packet ──────────────────────────────────────────────────
+// ─── memo dhf review-packet ──────────────────────────────────────────────────
 
 /** Stops: the only documents it could write come from `compileDocument`, which leaves out part of the model. */
 export function dhfReviewPacketCommand(): void {

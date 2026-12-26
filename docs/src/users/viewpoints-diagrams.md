@@ -158,7 +158,7 @@ In an interconnection (IBD) view:
 
 The layout is saved inside the view's own source, so it travels with the model.
 The `infusion-system-ibd` example is a dense IBD to try this on: run
-`memo-architect --example infusion-system-ibd`.
+`memo --example infusion-system-ibd`.
 
 ## Behaviour navigation
 
@@ -172,15 +172,15 @@ scenario; they are not renderer modes of one diagram.
 Build a distributable viewer with Architect:
 
 ```bash
-memo-architect build --output dist
-memo-architect build --output review-viewer --standalone
+memo build --output dist
+memo build --output review-viewer --standalone
 ```
 
 Export model data or Graphviz through MEMO Tools:
 
 ```bash
-memo-architect export json --output model.json
-memo-architect export dot --output model.dot --viewpoint VP-LOG
+memo export json --output model.json
+memo export dot --output model.dot --viewpoint VP-LOG
 ```
 
 ## Add a view

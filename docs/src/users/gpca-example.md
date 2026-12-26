@@ -13,12 +13,12 @@ Clone it beside the folder you work in, then open it:
 
 ```bash
 git clone https://github.com/memoarchitect/memo-gpca-example.git
-memo-architect --example gpca
+memo --example gpca
 ```
 
 `--example gpca` finds the checkout in, or beside, the current directory, or
 under the folder named by `MEMO_EXAMPLES_ROOT`, and opens it in place, so edits
-are saved to your checkout. You can also run `memo-architect dev` from inside
+are saved to your checkout. You can also run `memo dev` from inside
 the checkout.
 
 ## What the example shows
@@ -91,6 +91,6 @@ elements, `gpca_trace.sysml` owns cross-layer connections, and
 review artifacts come from the same source rather than a second record system.
 
 For neutral renderer fixtures that use no MEMO types, see the
-`standard-sysml-diagrams` example (`memo-architect --example
+`standard-sysml-diagrams` example (`memo --example
 standard-sysml-diagrams`). It contains standard SysML v2 BDD, IBD, requirements
 and action-flow inputs, and is intentionally not part of GPCA.

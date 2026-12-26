@@ -12,7 +12,7 @@ Run these from the `memo-architect/` repository root:
 |---|---|---|
 | `setup` | `pnpm install && pnpm run build && pdm install` | Full first-time local setup: installs Node dependencies, builds all bundles and CLI, and creates the Python docs environment. |
 | `dev` | `pnpm run example:dev` | Launches Architect against the local GPCA example project. |
-| `example:dev` | `node scripts/run-gpca-example.mjs` | Copies the GPCA example into a disposable temp directory and starts `memo-architect dev`. |
+| `example:dev` | `node scripts/run-gpca-example.mjs` | Copies the GPCA example into a disposable temp directory and starts `memo dev`. |
 | `dev:web` | `vite --config packages/web/vite.config.ts` | Starts the Vite frontend dev server with HMR. |
 | `architect` | `node lib/bin/memo-architect.js` | Runs the locally built `memo-architect` CLI directly. |
 
@@ -63,7 +63,7 @@ Run these from the `memo-architect/` repository root:
 | `scripts/check-no-bare-imports.mjs` | `node scripts/check-no-bare-imports.mjs` | Inspects every JS chunk in `dist/assets/` after `build:client` so no unresolved bare import (e.g., `import "web-worker"`) can ship to browsers. |
 | `scripts/make-bin-executable.mjs` | `node scripts/make-bin-executable.mjs` | Sets `0755` executable mode bits on every `bin` entry in `package.json` after `tsc` compiles `lib/`. |
 | `scripts/pack-standalone.mjs` | `node scripts/pack-standalone.mjs` | Builds Architect against published npm dependencies, packs the tarball locally, fetches exact dependency tarballs, and verifies the standalone install bundle. |
-| `scripts/run-gpca-example.mjs` | `node scripts/run-gpca-example.mjs` | Locates `memo-gpca-example` (via `MEMO_EXAMPLES_ROOT`, sibling checkout, or bundled ontology), copies it to a temp directory, and launches `memo-architect dev`. |
+| `scripts/run-gpca-example.mjs` | `node scripts/run-gpca-example.mjs` | Locates `memo-gpca-example` (via `MEMO_EXAMPLES_ROOT`, sibling checkout, or bundled ontology), copies it to a temp directory, and launches `memo dev`. |
 | `scripts/runtime-budgets.mjs` | `node scripts/runtime-budgets.mjs [--report]` | Benchmarks `coldBootstrap` and `incrementalProjectRebuild` on GPCA. Exits non-zero if a budget ceiling is exceeded; pass `--report` to print timings without failing. |
 | `scripts/sync-version.mjs` | `node scripts/sync-version.mjs [--check]` | Propagates the version in `VERSION` across `package.json`, `pyproject.toml`, `README.md`, `docs/src/index.md`, and `docs/src/getting-started/installation.md`. |
 | `scripts/tag-version-on-change.mjs` | `node scripts/tag-version-on-change.mjs [before-sha]` | CI helper that creates the `v<VERSION>` Git tag when `VERSION` changes relative to `[before-sha]`. |

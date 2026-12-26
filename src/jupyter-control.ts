@@ -6,7 +6,7 @@
 // Architect page: the origin must match and the per-session token must be sent.
 // The page learns both from `window.__MEMO_JUPYTER__`, spliced into the HTML
 // next to the feature grants. The same endpoint opens the launcher dashboard
-// (`memo-architect dashboard`), from which the other apps are started.
+// (`memo dashboard`), from which the other apps are started.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createServer, type Server } from 'node:http';

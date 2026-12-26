@@ -108,7 +108,7 @@ part gpcaPump : System {
 - A **logical IBD** (`ibd`) shows ports, interfaces and exchanges. See
   [Interconnection views](../views/interconnection.md).
 - **Apps & Tools › Interfaces** lists every interface between two parts you pick,
-  of any kind or layer. `memo-architect interfaces <a> <b>` does the same from a
+  of any kind or layer. `memo interfaces <a> <b>` does the same from a
   terminal.
 - **Apps & Tools › Design Structure Matrix** shows dependencies between
   components. See [Grid views](../views/grid.md).

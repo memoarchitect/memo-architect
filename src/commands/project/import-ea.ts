@@ -1,10 +1,10 @@
-// ─── memo-architect import ea / memo-architect import cameo ──────────────────────────────────────
+// ─── memo import ea / memo import cameo ──────────────────────────────────────
 //
 // Import from Sparx EA or MagicDraw/Cameo into MEMO.
 //
 // Commands:
-//   memo-architect import ea <file>       — Import from EA JSON export (.json)
-//   memo-architect import cameo <file>    — Import from Cameo XMI/XML or JSON (.xml/.json)
+//   memo import ea <file>       — Import from EA JSON export (.json)
+//   memo import cameo <file>    — Import from Cameo XMI/XML or JSON (.xml/.json)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { resolve, basename, extname } from 'node:path';
@@ -20,7 +20,7 @@ import { loadProjectSettings } from '../../engine/index.js';
 import { loadProjectOntology } from '../../engine/index.js';
 
 /**
- * memo-architect import ea <file> — Import from Sparx EA JSON export.
+ * memo import ea <file> — Import from Sparx EA JSON export.
  *
  * EA projects should be exported as JSON first via EA's scripting API
  * or third-party tools. The JSON format is:
@@ -101,7 +101,7 @@ export async function importEaCommand(
 }
 
 /**
- * memo-architect import cameo <file> — Import from MagicDraw/Cameo.
+ * memo import cameo <file> — Import from MagicDraw/Cameo.
  *
  * Accepts:
  * - .xml/.mdxml — XMI export from MagicDraw
@@ -109,7 +109,7 @@ export async function importEaCommand(
  *
  * For .mdzip files, users should first extract the XML:
  *   unzip model.mdzip com.nomagic.magicdraw.uml_model.model -d extracted/
- *   memo-architect import cameo extracted/com.nomagic.magicdraw.uml_model.model
+ *   memo import cameo extracted/com.nomagic.magicdraw.uml_model.model
  */
 export async function importCameoCommand(
     file: string,

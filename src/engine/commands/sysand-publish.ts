@@ -1,10 +1,10 @@
-// ─── memo-architect publish ──────────────────────────────────────────
+// ─── memo publish ──────────────────────────────────────────
 //
 // A dry run of publishing the package or project you are in to a SysAnd
-// registry: it stages exactly what `memo-architect pack` stages (`stageSysandProject`:
+// registry: it stages exactly what `memo pack` stages (`stageSysandProject`:
 // the SysML the package declares as its own, and the `.project.json` written
 // from `memo.package.yaml` and its usages), checks that, and reports the
-// artifact `memo-architect pack` would build. Nothing is written into the project or
+// artifact `memo pack` would build. Nothing is written into the project or
 // uploaded; the staging copy is removed. Until a registry exists the dry run is
 // the default, and the only mode.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -76,12 +76,12 @@ export function reportStagedPackage(staged: StagedSysandProject, projectDir: str
 export async function sysandPublishCommand(options: PublishOptions & Record<string, unknown>): Promise<void> {
     const cwd = process.cwd();
 
-    console.log(chalk.bold('\n\u{1F4E6} memo-architect publish --dry-run\n'));
+    console.log(chalk.bold('\n\u{1F4E6} memo publish --dry-run\n'));
 
     const config = withToolchainOverrides(loadProjectSettings(cwd), options, defaultRegistry);
     let staged: StagedSysandProject;
     try {
-        // The same staging `memo-architect pack` runs, so the dry run reports what pack would build.
+        // The same staging `memo pack` runs, so the dry run reports what pack would build.
         staged = await stageSysandProject(cwd, config);
     } catch (error) {
         console.error(chalk.red(`❌ ${error instanceof Error ? error.message : error}`));

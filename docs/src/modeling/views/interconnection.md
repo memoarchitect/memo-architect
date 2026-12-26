@@ -119,7 +119,7 @@ A logical IBD uses the same symbols for implementation-neutral parts:
   model.
 
 The `infusion-system-ibd` example is a dense IBD to practice on: run
-`memo-architect --example infusion-system-ibd`. More editing details are in
+`memo --example infusion-system-ibd`. More editing details are in
 [Viewpoints and Diagrams](../../users/viewpoints-diagrams.md#editing-an-internal-block-diagram).
 
 ## Nested system view

@@ -4,27 +4,28 @@ Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking 
 
 ## 1.1.0
 
-Uses MEMO Ontology and Tools 1.0.2 exactly. Update from 1.0.0: that version accepts MEMO 1.0.2 but cannot read its document templates.
+Uses MEMO Ontology and Tools 1.1.0 exactly. Update from 1.0.0: that version accepts MEMO 1.1.0 but cannot read its document templates.
 
 ### Changed
 
+- **Every command starts with `memo`.** `memo-architect dev` is now `memo dev`. `memo-architect` still works and runs the same commands. On a computer with a global install, run `npm install -g @memoarchitect/tools @memoarchitect/architect` once: `memo` comes with MEMO Tools.
 - **Existing project templates can show more rows.** `kind:` in a `memo-query` block now reads a kind and every kind that specializes it, the kinds your own model declares included. Before, it read only elements of exactly that kind, so a table on `PhysicalPort` left out a `Usb2Port`. This corrects the missing rows. `memo-query` is a [draft feature](https://memoarchitect.com/memo/reference/stability/), so its behavior can change in a 1.x release. To leave kinds out of a table, name them in the new `except:`, such as `except: SOUPSoftwareModule`.
-- **Breaking:** `memo-architect dhf review-packet`, and `memo-architect export dhf` in a project without documents, write no files and say how to start a document. They wrote documents that left out part of the model. `memo-architect export dhf` writes every document that you started from a template, and `memo-architect export doc <id>` writes one.
+- **Breaking:** `memo dhf review-packet`, and `memo export dhf` in a project without documents, write no files and say how to start a document. They wrote documents that left out part of the model. `memo export dhf` writes every document that you started from a template, and `memo export doc <id>` writes one.
 - The import of a BehaviorTree.CPP file names each part it cannot carry over, and refuses format 3, a `DOCTYPE` and a node that it cannot tell apart.
-- This release depends on one exact version of MEMO, so `memo-architect upgrade` writes exact versions into a project.
+- This release depends on one exact version of MEMO, so `memo upgrade` writes exact versions into a project.
 
 ### Added
 
-- `memo-architect dhf lint` reports a template whose `disciplines:` or `document_kind:` names something the ontology does not declare. Such a document was missing from its page without a message.
+- `memo dhf lint` reports a template whose `disciplines:` or `document_kind:` names something the ontology does not declare. Such a document was missing from its page without a message.
 
 ### Fixed
 
-- **Security:** a website open in the same browser could connect to a running Architect, read the model and change it. Every page that Architect starts on your computer now answers only its own page. `memo-architect dhf preview` could also be opened from other computers; it now listens on this computer only. Architect no longer opens through a proxy with another host name; a port forwarded to `localhost` works.
+- **Security:** a website open in the same browser could connect to a running Architect, read the model and change it. Every page that Architect starts on your computer now answers only its own page. `memo dhf preview` could also be opened from other computers; it now listens on this computer only. Architect no longer opens through a proxy with another host name; a port forwarded to `localhost` works.
 - **AI edits:** the changes that an AI assistant proposes can be reviewed, applied and discarded again, on **Pending changes** beside the Model Assistant. No page showed them.
 - **Bulk import** never writes over a file. The import of a spreadsheet writes a new file in `model/imports/`, and stops when the package name is taken. The import of an SBOM or a hardware BOM asks before it replaces an earlier one. An imported ID becomes a name in the MEMO spelling (`REQ-001` becomes `req001`) and the original is kept as `providedId`. A column that the kind does not have is named in a warning and left out, and the file imports the packages it needs.
-- **Graph queries** in a `memo-query` block count elements: `COUNT(r)` counted two elements with one name as one. A kind, a relationship, an attribute, a variable or a column that nothing declares is an error; it gave an empty table. A comparison with a missing value selects nothing, so `r.status <> 'draft'` leaves out an element without a status. The live preview of a document and `memo-architect dhf lint` accept graph queries; both refused them.
-- **Standards:** a clause that a document cites and the clause library does not have is named, in `memo validate --standards`, in the standards tables of a document and in `memo-architect dhf lint`. It disappeared without a message.
-- **`memo-architect dhf preview`** shows the documents, as `memo-architect export dhf --format html` writes them. Every document read “Template not found”, and `--port` had no effect.
+- **Graph queries** in a `memo-query` block count elements: `COUNT(r)` counted two elements with one name as one. A kind, a relationship, an attribute, a variable or a column that nothing declares is an error; it gave an empty table. A comparison with a missing value selects nothing, so `r.status <> 'draft'` leaves out an element without a status. The live preview of a document and `memo dhf lint` accept graph queries; both refused them.
+- **Standards:** a clause that a document cites and the clause library does not have is named, in `memo validate --standards`, in the standards tables of a document and in `memo dhf lint`. It disappeared without a message.
+- **`memo dhf preview`** shows the documents, as `memo export dhf --format html` writes them. Every document read “Template not found”, and `--port` had no effect.
 - **`dhf status`, `snapshot`, `diff`, `redline` and `draft`** read the kinds and relations that each document template reads, so they no longer ask for kinds that MEMO does not have. The count of untraced requirements, also shown in the console, over MCP and to the AI assistant, follows the relations of the model; it counted every requirement as untraced.
 - **Regulated devices** are on the Documents page. They were on an older page that nothing linked to, which is gone.
 - **Allocate several functions at once.** On the Allocation tab, pick functions one by one or with **Pick all**, then a target. They are saved together, with one rebuild. A function that cannot go there is named and stays picked.

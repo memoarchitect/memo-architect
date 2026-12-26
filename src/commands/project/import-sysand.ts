@@ -1,4 +1,4 @@
-// ─── memo-architect import sysand ──────────────────────────────────────────────────────
+// ─── memo import sysand ──────────────────────────────────────────────────────
 //
 // Import a SysAnd project directory into MEMO.
 // Reads .project.json + SysML files, populates registries.
@@ -13,7 +13,7 @@ import { loadProjectSettings } from '../../engine/index.js';
 import { loadProjectOntology } from '../../engine/index.js';
 
 /**
- * memo-architect import sysand <project-dir> — Import a SysAnd project.
+ * memo import sysand <project-dir> — Import a SysAnd project.
  *
  * Reads .project.json + SysML files from a SysAnd project directory.
  * Populates KindRegistry and RelationshipRegistry.

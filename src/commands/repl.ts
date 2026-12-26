@@ -1,4 +1,4 @@
-// `memo-architect repl`: interactive web REPL for querying a compiled SysML v2 model.
+// `memo repl`: interactive web REPL for querying a compiled SysML v2 model.
 //
 // Supports three query forms in one loopback-only browser session:
 //   1. Slash commands   (/summary, /kinds, /layers, /rels, /find, /show, /trace, /violations, /untraced, /help)

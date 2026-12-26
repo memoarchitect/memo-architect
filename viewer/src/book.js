@@ -167,7 +167,7 @@ export let BOOK=[],WHERE=new Map(),BOOKSRC='built-in',GAPS=[];
 // A view, drawn by Architect's canvas. An export too old to carry the canvas shows the view as a gap.
 export function viewFigure(v,no){if(!v.diagram)return '';
  const body=canvasReady(D)?`<div class="dgcanvas" data-canvas="${esc(v.ref)}"></div>`
-  :`<p class="dggap">This export has no drawing of the view. Export the model again with <code>memo-architect view</code> to see it.</p>`;
+  :`<p class="dggap">This export has no drawing of the view. Export the model again with <code>memo view</code> to see it.</p>`;
  return `<figure class="dg" aria-label="${esc(human(v.name))}"><div class="dgbar"><b>${esc(human(v.name))}</b><span>${esc(human(v.diagramKind||v.kind))} view</span>${canvasReady(D)?`<button data-dgmax aria-expanded="false" aria-label="Maximize ${esc(human(v.name))}" title="Use the whole window (Esc to close)">⤢ Maximize</button>`:''}</div>${body}
  <figcaption>${no?`<b>Figure ${esc(no)}.</b> `:''}${esc(v.description?dot(v.description):human(v.name))}${canvasReady(D)?'<span class="note">Drawn by Architect from the model. Select a box to read about it.</span>':''}</figcaption></figure>
  ${v.doc?`<p class="dgdoc">${esc(dot(v.doc))}</p>`:''}`}

@@ -8,7 +8,7 @@ The **Interfaces** page lists interface control documents (ICDs) and live bounda
 
 - **Browse by SoS & System:** Filter by any system or view all systems grouped cleanly like the DHF workbench.
 - **New Interface:** Click **New interface** to open the part picker (`1. System or component`, `2. Between two (optional)`, and `Port type`). Architect queries live interfaces from the model and lets you generate a persistent ICD filed under that system's DHF documents, or copy a `memo-query` block.
-- **Export:** Export any interface document to Word (`.docx`), PDF, HTML, or Markdown from the UI or via `memo-architect export doc <id> -f pdf`.
+- **Export:** Export any interface document to Word (`.docx`), PDF, HTML, or Markdown from the UI or via `memo export doc <id> -f pdf`.
 
 ## Hardware BOM & Software SBOM (`/bom`, `/sbom`)
 

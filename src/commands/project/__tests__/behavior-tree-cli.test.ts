@@ -64,7 +64,7 @@ const said = () => {
 const project = <T>(use: (root: string) => Promise<T>) =>
     withExample({ 'model/catalog/robot_bt.sysml': MODEL }, (_, root) => use(root));
 
-describe.runIf(compilerConfigured)('memo-architect export behavior-tree', () => {
+describe.runIf(compilerConfigured)('memo export behavior-tree', () => {
     afterEach(() => { vi.restoreAllMocks(); });
 
     it('exports a behavior tree and its referenced subtree to BehaviorTree.CPP 4.11 XML', () => project(async dir => {

@@ -37,7 +37,7 @@ def stack():
 @fig("dev-runtime")
 def runtime():
     f = Fig(1000, 250, "How the runtime fits together",
-            "memo-architect dev starts the project server from Tools and serves the web client")
+            "memo dev starts the project server from Tools and serves the web client")
     f.rect(40, 90, 250, 120, fill="#f8fafc", stroke="#52606d", sw=1.5, rx=10)
     f.text(165, 118, "Project directory", size=14, weight=700)
     f.text(165, 160, ".sysml source\nmemo.package.yaml\nmemo.lock.yaml", size=11.5, color=MUTED, mono=True)

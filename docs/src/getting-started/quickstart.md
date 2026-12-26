@@ -7,7 +7,7 @@ This walkthrough opens the public **GPCA Infusion Pump** model and guides you th
 ```bash
 git clone https://github.com/memoarchitect/memo-gpca-example.git
 cd memo-gpca-example
-memo-architect dev
+memo dev
 ```
 
 Architect compiles the model (and caches the warm assessment under `.memo/` so subsequent restarts take only a few seconds) and opens `http://localhost:3000`.

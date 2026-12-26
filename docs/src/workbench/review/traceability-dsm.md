@@ -29,4 +29,4 @@ The **DSM** plots structural and interface dependencies between subsystems on an
 
 - **Review Dashboard (`/review`):** Tracks element lifecycle status (`proposed`, `inReview`, `reviewed`, `released`) across the model so review boards can filter what still needs sign-off.
 - **Suspect Links (`/suspect`):** Flags downstream elements (requirements, design outputs, tests) whenever an upstream input changes in Git, prompting a targeted impact review rather than a full re-audit.
-- **Model Diff (`/diff`):** Compares your working model against the last commit or any Git ref—equivalent to running `memo-architect check-change --base main`.
+- **Model Diff (`/diff`):** Compares your working model against the last commit or any Git ref—equivalent to running `memo check-change --base main`.

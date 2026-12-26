@@ -4,7 +4,7 @@ When using **Sensmetry SysIDE** as your SysML v2 compiler or IDE extension along
 
 ## Project `syside.toml`
 
-`memo-architect init` generates a `syside.toml` at your project root automatically:
+`memo init` generates a `syside.toml` at your project root automatically:
 
 ```toml
 include = [
@@ -23,9 +23,9 @@ SysIDE discovers `syside.toml` at the project root, indexes the installed ontolo
 Point MEMO Architect at the Python environment that can `import syside`, and select `syside` as the compiler:
 
 ```bash
-memo-architect config set syside.python /path/to/venv/bin/python
-memo-architect config set compiler syside            # user default
-memo-architect config set compiler syside --project  # project override
+memo config set syside.python /path/to/venv/bin/python
+memo config set compiler syside            # user default
+memo config set compiler syside --project  # project override
 ```
 
 Verify the Python interpreter can import the SysIDE Automator API:

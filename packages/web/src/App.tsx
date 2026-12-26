@@ -471,15 +471,15 @@ export function App() {
                                 background: '#1B3A4B', color: '#2DD4A8', borderRadius: '6px',
                                 fontFamily: 'monospace', fontSize: '13px',
                             }}>
-                                memo-architect dev
+                                memo dev
                             </code>
-                            <p style={{ color: '#9CA3AF', marginBottom: '8px' }}>Or open a bundled example (memo-architect examples lists them):</p>
+                            <p style={{ color: '#9CA3AF', marginBottom: '8px' }}>Or open a bundled example (memo examples lists them):</p>
                             <code style={{
                                 display: 'block', padding: '8px 14px',
                                 background: '#1B3A4B', color: '#2DD4A8', borderRadius: '6px',
                                 fontFamily: 'monospace', fontSize: '13px',
                             }}>
-                                memo-architect --example gpca
+                                memo --example gpca
                             </code>
                         </div>
                     </div>
@@ -528,10 +528,10 @@ export function App() {
                                     Create a <code>.sysml</code> file in your <code>model/</code> directory
                                 </li>
                                 <li style={{ marginBottom: '6px' }}>
-                                    Import from CSV: <code>pnpm memo-architect import template elements</code>
+                                    Import from CSV: <code>pnpm memo import template elements</code>
                                 </li>
                                 <li>
-                                    Scaffold a new project: <code>pnpm memo-architect init my-device</code>
+                                    Scaffold a new project: <code>pnpm memo init my-device</code>
                                 </li>
                             </ol>
                         </div>

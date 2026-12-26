@@ -13,4 +13,4 @@ The **Interfaces** tool lets you audit every port, connector, and item flow cros
    - **Port type** — optionally filter to a specific port family (e.g. electrical, ROS, fluidic).
 3. **Generate & export:** Click **Generate interface document** to save a DHF document containing live `select: interfaces` `memo-query` blocks, or export directly to **Word (`.docx`)**, **PDF**, **HTML**, or **Markdown**.
 
-**CLI equivalents:** `memo-architect interfaces <a> <b>` · `memo-architect export doc DOC-ICD-001 -f pdf`
+**CLI equivalents:** `memo interfaces <a> <b>` · `memo export doc DOC-ICD-001 -f pdf`

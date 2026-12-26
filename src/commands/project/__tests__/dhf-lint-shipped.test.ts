@@ -12,7 +12,7 @@ import { compilerConfigured, examplesPresent, withExample } from '@memoarchitect
 // ─── The shipped DHF templates agree with the ontology they query ────────────
 //
 // A template that names a kind the ontology does not declare renders an empty table, which reads like a clean
-// audit. `memo-architect dhf lint` finds that, but nothing ran it: `UserTask` and `TaskStep` (merged into
+// audit. `memo dhf lint` finds that, but nothing ran it: `UserTask` and `TaskStep` (merged into
 // `OperativeAction`) and the abstract `Interface` went unnoticed.
 // ─────────────────────────────────────────────────────────────────────────────
 

@@ -1,4 +1,4 @@
-// ─── memo-architect import owl ─────────────────────────────────────────────────────────
+// ─── memo import owl ─────────────────────────────────────────────────────────
 //
 // Import an OWL/Turtle or JSON-LD ontology into MEMO.
 // Maps owl:Class → kinds, owl:ObjectProperty → relationships.
@@ -16,7 +16,7 @@ import {
 } from '../../engine/index.js';
 
 /**
- * memo-architect import owl <file> — Import an OWL/Turtle or JSON-LD file.
+ * memo import owl <file> — Import an OWL/Turtle or JSON-LD file.
  *
  * Accepts:
  * - .ttl — OWL/Turtle format

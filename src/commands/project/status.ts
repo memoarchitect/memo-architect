@@ -1,9 +1,9 @@
-// ─── memo-architect status ───────────────────────────────────────────────────
+// ─── memo status ───────────────────────────────────────────────────
 //
 // Inspect and transition element lifecycle status from scripts or the shell:
 //
-//   memo-architect status get [ids...] [--status <status>] [--kind <kind>] [--format json]
-//   memo-architect status set <status> <ids...> [--format json]
+//   memo status get [ids...] [--status <status>] [--kind <kind>] [--format json]
+//   memo status set <status> <ids...> [--format json]
 //
 // Every write goes through `writeElement` so it is identity-addressed, compiled
 // before commit, and recompiled afterward. A status-only change sets the chosen

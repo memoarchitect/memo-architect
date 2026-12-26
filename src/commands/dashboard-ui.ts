@@ -1,5 +1,5 @@
 /**
- * Single-page HTML UI for `memo-architect dashboard`.
+ * Single-page HTML UI for `memo dashboard`.
  *
  * Uses MEMO Architect's visual language directly — deep navy chrome (#0b1e2d),
  * electric mint accent (#2dd4a8), warm light ground (#f5f7fa), elevated
@@ -1113,35 +1113,35 @@ const PRIMARY_CARDS = [
     kind: 'dev',
     tone: 'ui-tone-0',
     title: 'Architect (Dev)',
-    cmd: 'memo-architect dev',
+    cmd: 'memo dev',
     desc: 'Full interactive workbench to edit the SysML model, diagrams, traceability, and DHF documents with live reload.',
   },
   {
     kind: 'read-only',
     tone: 'ui-tone-1',
     title: 'Architect (Read-only)',
-    cmd: 'memo-architect dev --read-only',
+    cmd: 'memo dev --read-only',
     desc: 'Browse the live working model for reviews or demos with all mutations locked; reloads as files change.',
   },
   {
     kind: 'viewer',
     tone: 'ui-tone-2',
     title: 'Dedicated Viewer',
-    cmd: 'memo-architect view',
+    cmd: 'memo view',
     desc: 'A reader\\u2019s book of the model: chapters from viewpoints, a page per view with its diagram, and plain text.',
   },
   {
     kind: 'repl',
     tone: 'ui-tone-4',
     title: 'SysML Query REPL',
-    cmd: 'memo-architect repl',
+    cmd: 'memo repl',
     desc: 'Interactive web console to query elements, trace chains, MEMO Query DSL, and JS expressions over the compiled model.',
   },
   {
     kind: 'jupyter',
     tone: 'ui-tone-3',
     title: 'JupyterLab',
-    cmd: 'memo-architect jupyter',
+    cmd: 'memo jupyter',
     desc: 'Launch JupyterLab for interactive Python analysis notebooks in this project\\u2019s analysis/ folder.',
   },
 ];
@@ -1221,7 +1221,7 @@ function render() {
     const compilerVal = project.compiler ? project.compiler.split(' ')[0] : 'Not configured';
     const compilerNote = project.compiler && project.compiler.includes('(')
       ? project.compiler.slice(project.compiler.indexOf('('))
-      : 'Set with memo-architect config set compiler';
+      : 'Set with memo config set compiler';
 
     document.getElementById('hero-stats').innerHTML = [
       '<div class="hd-stat"><span class="hd-stat-label">Active sessions</span><span class="hd-stat-value' + (runningCount > 0 ? ' hd-stat-value--mint' : '') + '">' + runningCount + '</span><span class="hd-stat-note">' + (runningCount ? 'Managed by this launcher' : 'Ready to launch') + '</span></div>',
@@ -1255,7 +1255,7 @@ function render() {
   document.getElementById('example-grid').innerHTML = examples.length
     ? examples.map((example, index) => {
       const active = state.sessions.find(s => s.kind === 'example' && s.ref === example.id && (s.status === 'running' || s.status === 'starting'));
-      const card = { tone: 'ui-tone-' + (index % 5), title: example.title, cmd: 'memo-architect --example ' + example.id, desc: example.summary };
+      const card = { tone: 'ui-tone-' + (index % 5), title: example.title, cmd: 'memo --example ' + example.id, desc: example.summary };
       return artCard(card, active, 'data-launch-example="' + escapeHtml(example.id) + '"', ICONS.example);
     }).join('')
     : '<p class="hd-empty">No MEMO examples were found beside this Architect.</p>';

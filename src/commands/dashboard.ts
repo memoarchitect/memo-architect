@@ -1,13 +1,13 @@
-// `memo-architect dashboard`: local web launcher for a MEMO project.
+// `memo dashboard`: local web launcher for a MEMO project.
 //
 // Starts a small loopback-only HTTP server with a dashboard that lets you
 // launch, open, inspect logs for, and stop:
-//   - Architect (Dev / Edit)               `memo-architect dev`
-//   - Architect (Read-only, live)          `memo-architect dev --read-only`
-//   - Dedicated Viewer (book view)         `memo-architect view`
-//   - JupyterLab (analysis notebooks)      `memo-architect jupyter`
-//   - Architect at a Git SHA / tag / ref   `memo-architect dev --at <ref>`
-//   - A MEMO example, in a disposable copy `memo-architect --example <id> --read-only`
+//   - Architect (Dev / Edit)               `memo dev`
+//   - Architect (Read-only, live)          `memo dev --read-only`
+//   - Dedicated Viewer (book view)         `memo view`
+//   - JupyterLab (analysis notebooks)      `memo jupyter`
+//   - Architect at a Git SHA / tag / ref   `memo dev --at <ref>`
+//   - A MEMO example, in a disposable copy `memo --example <id> --read-only`
 // as well as run model validation and export static bundles (Architect,
 // Viewer, or a combined site with a landing page for both).
 
@@ -478,7 +478,7 @@ export class DashboardController {
             url: `http://127.0.0.1:${port}`,
             port,
             startedAt: new Date().toISOString(),
-            logs: [`$ memo-architect ${args.join(' ')}`],
+            logs: [`$ memo ${args.join(' ')}`],
         };
 
         const baseEnv = this.options.env ?? process.env;

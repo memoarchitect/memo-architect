@@ -200,7 +200,7 @@ describe('injectJupyterControl', () => {
     });
 });
 
-describe.skipIf(!posix)('memo-architect jupyter', () => {
+describe.skipIf(!posix)('memo jupyter', () => {
     it('prints the URL, runs until terminated, then stops Jupyter', async () => {
         const previous = process.cwd();
         process.chdir(dir);

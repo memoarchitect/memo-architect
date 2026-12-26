@@ -90,4 +90,4 @@ allocation : RunsOn allocate nodeLidar to mappingContainer;
   modules build into which image and how nodes stack on containers, host OS, and
   compute hardware.
 
-Try it: `memo-architect --example ros-mobile-robot`.
+Try it: `memo --example ros-mobile-robot`.

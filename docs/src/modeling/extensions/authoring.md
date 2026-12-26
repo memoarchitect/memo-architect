@@ -58,7 +58,7 @@ package memo_extension_fieldbus_core {
 
 Start from the `template/` extension in the ontology package, which has this
 shape already. To use the extension in a project, add it with
-`memo-architect install <path or git URL>` and publicly import its facade from
+`memo install <path or git URL>` and publicly import its facade from
 the project's method-binding package, as for any [shipped extension](index.md).
 
 ## Check it
@@ -67,5 +67,5 @@ the project's method-binding package, as for any [shipped extension](index.md).
   names and rule violations.
 - Kinds you add appear in the Model Explorer, the type picker and
   **Apps & Tools › Ontology** once Architect restarts.
-- `memo-architect new kind <Name>` writes a single new kind definition into a
+- `memo new kind <Name>` writes a single new kind definition into a
   project's local ontology folder, when a whole extension is more than you need.

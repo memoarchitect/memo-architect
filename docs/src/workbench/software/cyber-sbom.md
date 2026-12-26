@@ -2,7 +2,7 @@
 
 ## Cybersecurity (`/cybersecurity`)
 
-Manages **IEC 81001-5-1** and **FDA premarket cybersecurity** artifacts: cybersecurity assets, attack surfaces, `CyberThreat` scenarios, `SecurityControl` mitigations, and OMG **SPECTRA** threat/data-flow tables (`memo-architect export spectra` / `import spectra`).
+Manages **IEC 81001-5-1** and **FDA premarket cybersecurity** artifacts: cybersecurity assets, attack surfaces, `CyberThreat` scenarios, `SecurityControl` mitigations, and OMG **SPECTRA** threat/data-flow tables (`memo export spectra` / `import spectra`).
 
 ## Software Bill of Materials — SBOM (`/sbom`)
 

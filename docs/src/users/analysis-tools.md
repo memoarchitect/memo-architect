@@ -6,7 +6,7 @@ Architect includes analysis tools for coverage, dependency management and risk a
 
 **Apps & Tools › Jupyter Notebooks** opens the project's live JupyterLab workspace. Architect
 starts JupyterLab itself the first time you open the view (see
-[Jupyter starts for you](#jupyter-starts-for-you)). New projects created with `memo-architect init` contain an
+[Jupyter starts for you](#jupyter-starts-for-you)). New projects created with `memo init` contain an
 `analysis/Samples` folder with seven sample notebooks:
 
 - model overview and semantic composition;
@@ -24,7 +24,7 @@ command does: change it and the notebooks follow.
 
 ### Jupyter starts for you
 
-When you open the view under `memo-architect dev` (or `--example`), Architect starts
+When you open the view under `memo dev` (or `--example`), Architect starts
 JupyterLab for the project, serving its `analysis` folder, and connects the view to it.
 There is nothing to run.
 
@@ -32,7 +32,7 @@ There is nothing to run.
   random token protects the server, so other local users cannot use it; it is passed to
   Jupyter in its environment (not on the command line), and the page's
   **Open live JupyterLab** link carries it.
-- **It stops with Architect.** When `memo-architect dev` exits (Ctrl-C, SIGTERM, or the
+- **It stops with Architect.** When `memo dev` exits (Ctrl-C, SIGTERM, or the
   browser closing) the JupyterLab it started is stopped, kernels included. A JupyterLab
   you started yourself, serving the same `analysis` folder, is reused and never stopped.
 - **Manage it in Settings.** **Settings › Jupyter and AI tools** shows whether JupyterLab is
@@ -45,7 +45,7 @@ There is nothing to run.
   (`pip install jupyterlab`) with **Check again**, and a field for the program's path. The
   path is saved for this machine in your user settings file (`jupyter: bin:` in
   `~/.config/memo/settings.yaml`), not in the project.
-- **Static viewers.** A viewer made with `memo-architect build` has no Architect process
+- **Static viewers.** A viewer made with `memo build` has no Architect process
   to run Jupyter, so it connects to a JupyterLab you started on `http://127.0.0.1:8888`:
   `cd analysis && jupyter lab --port 8888`.
 
@@ -53,7 +53,7 @@ To run only JupyterLab, without the workbench:
 
 ```bash
 cd my-device
-memo-architect jupyter
+memo jupyter
 ```
 
 It prints the URL (with the token), stays in the foreground, and stops JupyterLab on
@@ -205,7 +205,7 @@ when Architect recorded where it is declared; otherwise name it in the source fi
 
 When a requirements tool, PLM or quality system stays the owner of some records,
 import them as a *source* (Import Model › Sources; in the command line,
-`memo-architect import source`). A link you author to an imported record can note
+`memo import source`). A link you author to an imported record can note
 the revision it was made against. After a re-import, **Apps & Tools › Suspect Links**
 lists the links whose record has moved to another revision or left its source.
 
@@ -234,7 +234,7 @@ The Consistency Panel provides real-time feedback on logical gaps in your model 
 ### Usage
 - The **Problems** button in the top bar opens the list of consistency violations.
 - Click any violation to navigate to the offending element in the **Model Explorer**.
-- Conformance to a standard is the standards report, not this panel: `memo-architect validate --standards` prints it with the clauses the documents claim, and the Documents dashboard shows its checklist.
+- Conformance to a standard is the standards report, not this panel: `memo validate --standards` prints it with the clauses the documents claim, and the Documents dashboard shows its checklist.
 
 ---
 

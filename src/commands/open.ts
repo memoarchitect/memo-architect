@@ -1,9 +1,9 @@
-// `memo-architect open`: one command that asks how to open the project.
+// `memo open`: one command that asks how to open the project.
 //
 // The three ways are the commands themselves, so nothing here opens anything:
-//   dev        `memo-architect dev`              the workbench, editing the model
-//   read-only  `memo-architect dev --read-only`  the workbench, refusing every change
-//   viewer     `memo-architect view`             the companion viewer, a book of the model
+//   dev        `memo dev`              the workbench, editing the model
+//   read-only  `memo dev --read-only`  the workbench, refusing every change
+//   viewer     `memo view`             the companion viewer, a book of the model
 // From a terminal it asks; otherwise (a script, a launch configuration) --mode
 // must say which, because there is no one to ask.
 
@@ -11,9 +11,9 @@ export const OPEN_MODES = ['dev', 'read-only', 'viewer'] as const;
 export type OpenMode = typeof OPEN_MODES[number];
 
 const DESCRIPTIONS: Record<OpenMode, string> = {
-    dev: 'Architect, to edit the model (memo-architect dev)',
-    'read-only': 'Architect, read-only: browse everything, change nothing (memo-architect dev --read-only)',
-    viewer: 'The viewer: the model as a book to read (memo-architect view)',
+    dev: 'Architect, to edit the model (memo dev)',
+    'read-only': 'Architect, read-only: browse everything, change nothing (memo dev --read-only)',
+    viewer: 'The viewer: the model as a book to read (memo view)',
 };
 
 export function parseOpenMode(value: string): OpenMode {

@@ -13,7 +13,7 @@ The **Rules** and **Statistics** pages continuously audit your compiled SysML v2
 **CLI equivalent:**
 ```bash
 memo validate .
-memo-architect rules tailor
+memo rules tailor
 ```
 
 ---

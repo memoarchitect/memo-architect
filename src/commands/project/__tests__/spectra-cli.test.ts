@@ -22,7 +22,7 @@ const CSV: Record<string, string> = {
 const said = () => { const out: string[] = []; vi.spyOn(console, 'log').mockImplementation((...args) => { out.push(args.join(' ')); }); return out; };
 const project = <T>(use: (root: string) => Promise<T>) => withExample({ 'model/catalog/station.sysml': MODEL }, (_, root) => use(root));
 
-describe.runIf(compilerConfigured)('memo-architect export spectra, import spectra', () => {
+describe.runIf(compilerConfigured)('memo export spectra, import spectra', () => {
     afterEach(() => { vi.restoreAllMocks(); });
 
     it('exports the one scope in each format, and says what is not stated', () => project(async dir => {

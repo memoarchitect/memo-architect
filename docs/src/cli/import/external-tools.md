@@ -6,19 +6,19 @@ Use these CLI importers to bring structured cybersecurity tables, behavior trees
 
 | Source / Format | Command | What It Produces |
 |---|---|---|
-| **OMG SPECTRA** (`.zip` tables) | `memo-architect import spectra tables.zip -o model/imported.sysml` | Generates a compiled SysML v2 file of cybersecurity/safety tables. Use `--dry-run` to preview first. |
-| **BehaviorTree.CPP** (`.xml`) | `memo-architect import behavior-tree tree.xml` | A new SysML file with the behavior trees of a [BehaviorTree.CPP 4 file](#behaviortreecpp). |
-| **KPAR** (`.kpar`) | `memo-architect import kpar package.kpar` | Unpacks and imports a KerML/SysML v2 Project Archive. |
-| **Sysand Package** | `memo-architect import sysand ./pkg` | Imports a Sysand workspace or library package. |
-| **OWL Ontology** (`.owl`) | `memo-architect import owl ontology.owl` | Translates OWL classes and properties into MEMO SysML v2 definitions. |
-| **Enterprise Architect** (`.xmi`) | `memo-architect import ea model.xmi` | Imports Sparx Enterprise Architect XMI exports. |
-| **Cameo / MagicDraw** (`.xmi`) | `memo-architect import cameo model.xmi` | Imports Cameo / MagicDraw XMI exports. |
-| **Mastered Source Sync** | `memo-architect import source ./src` | Mastered re-import tracked via `@ExternalSource` annotations so renames are preserved across updates. |
+| **OMG SPECTRA** (`.zip` tables) | `memo import spectra tables.zip -o model/imported.sysml` | Generates a compiled SysML v2 file of cybersecurity/safety tables. Use `--dry-run` to preview first. |
+| **BehaviorTree.CPP** (`.xml`) | `memo import behavior-tree tree.xml` | A new SysML file with the behavior trees of a [BehaviorTree.CPP 4 file](#behaviortreecpp). |
+| **KPAR** (`.kpar`) | `memo import kpar package.kpar` | Unpacks and imports a KerML/SysML v2 Project Archive. |
+| **Sysand Package** | `memo import sysand ./pkg` | Imports a Sysand workspace or library package. |
+| **OWL Ontology** (`.owl`) | `memo import owl ontology.owl` | Translates OWL classes and properties into MEMO SysML v2 definitions. |
+| **Enterprise Architect** (`.xmi`) | `memo import ea model.xmi` | Imports Sparx Enterprise Architect XMI exports. |
+| **Cameo / MagicDraw** (`.xmi`) | `memo import cameo model.xmi` | Imports Cameo / MagicDraw XMI exports. |
+| **Mastered Source Sync** | `memo import source ./src` | Mastered re-import tracked via `@ExternalSource` annotations so renames are preserved across updates. |
 
 ## BehaviorTree.CPP
 
 ```bash
-memo-architect import behavior-tree tree.xml --output model/catalog/tree.sysml
+memo import behavior-tree tree.xml --output model/catalog/tree.sysml
 ```
 
 The import reads BehaviorTree.CPP format 4 and writes a new SysML file. It compiles the file with

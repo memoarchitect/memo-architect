@@ -1,4 +1,4 @@
-// ─── memo-architect lock ────────────────────────────────────────────────────────────────
+// ─── memo lock ────────────────────────────────────────────────────────────────
 //
 // Regenerates memo.lock.yaml from the packages the project's imports resolve to.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,7 +15,7 @@ export async function lockCommand(): Promise<void> {
 
     const configPath = findConfigFile(cwd);
     if (!configPath) {
-        console.error(chalk.red('❌ No memo config found. Run `memo-architect init` first.'));
+        console.error(chalk.red('❌ No memo config found. Run `memo init` first.'));
         process.exit(1);
     }
 

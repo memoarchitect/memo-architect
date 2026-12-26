@@ -1,4 +1,4 @@
-// `memo-architect view`: the companion viewer, a reader's book of the model.
+// `memo view`: the companion viewer, a reader's book of the model.
 //
 // It is not `build`. `build` ships the Architect workbench itself with the model
 // embedded; the viewer is a separate, plain page (viewer/ in this package) that

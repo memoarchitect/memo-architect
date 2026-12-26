@@ -9,4 +9,4 @@ The **Requirements** workbench manages User Needs, System Requirements, Software
 1. **System & category scoping:** Choose a **System** and switch between **All**, **User needs**, **System**, **Software**, **SOUP**, and **Hardware** tabs.
 2. **Instant gap filtering:** Click **No test** or **Not allocated** pills to isolate requirements missing verification cases or design allocations.
 3. **Inline inspection:** Selecting any row opens its **Description**, **Properties**, **Relations**, and counts (`Derived from`, `Refined by`, `Satisfied by`, `No test`) on the right.
-4. **Authoring & bulk import:** Click **+ Add need** or **+ Add requirement** in the UI, scaffold EARS stubs via `memo-architect new requirement`, or bulk-import spreadsheets via [CSV Import](../../cli/import/csv.md).
+4. **Authoring & bulk import:** Click **+ Add need** or **+ Add requirement** in the UI, scaffold EARS stubs via `memo new requirement`, or bulk-import spreadsheets via [CSV Import](../../cli/import/csv.md).

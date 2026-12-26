@@ -1,31 +1,27 @@
 # Command Line Usage
 
-Two commands are installed with Architect:
+Every command starts with `memo`. MEMO Tools provides the ones that compile and
+validate a model, which is what CI runs. MEMO Architect adds the others: the
+workbench, static viewers, `init`, `import`, `export`, `install`, `dhf`, `rules`,
+`evaluate`, `pack`, `new` and more. `memo-architect` runs the same commands.
 
-- **`memo-architect`** opens a project in the workbench, builds static viewers,
-  and owns the project commands: `init`, `import`, `export`, `install`, `dhf`,
-  `rules`, `evaluate`, `pack`, `new` and more.
-- **`memo`** (from MEMO Tools) compiles and validates a model. It is what CI
-  runs.
-
-Run both from the project root—the directory containing
+Run them from the project root—the directory containing
 `model/methodology/project.sysml`, the project's native entrypoint.
 
 ## Discover what is available
 
 ```bash
-memo-architect --help
-memo-architect --list
 memo --help
+memo --list
 ```
 
-`--list` (or `memo-architect examples`) prints the examples bundled with the
+`--list` (or `memo examples`) prints the examples bundled with the
 installed ontology package and how to run each.
 
 ## Create a project
 
 ```bash
-memo-architect init my-device
+memo init my-device
 ```
 
 `init` always creates a new, empty project; to look at a worked model, open an
@@ -38,7 +34,7 @@ ontology. `--no-install` skips the install; `--toolchain.compiler sysml-toolkit`
 
 ```bash
 cd my-device
-memo-architect dev
+memo dev
 ```
 
 | Option | Default | Meaning |
@@ -57,8 +53,8 @@ Architect requires a project. Running it with no command, `--example` or
 ## Read a project in the viewer
 
 ```bash
-memo-architect view
-memo-architect view --output review-book
+memo view
+memo view --output review-book
 ```
 
 The viewer is a book of the model for someone who reads it rather than edits
@@ -95,8 +91,8 @@ model in it.
 ## Choose how to open a project
 
 ```bash
-memo-architect open
-memo-architect open --mode read-only
+memo open
+memo open --mode read-only
 ```
 
 `open` asks whether to open Architect to edit (`dev`), Architect read-only
@@ -108,18 +104,18 @@ stops with an error. It takes the options of `dev`.
 ## Launch from a browser dashboard
 
 ```bash
-memo-architect dashboard
-memo-architect dashboard --port 4000 --no-open
+memo dashboard
+memo dashboard --port 4000 --no-open
 ```
 
 `dashboard` starts a local web launcher for the current project. From one
 browser page you can start, open, inspect logs for, and stop:
 
-- **Architect (Dev)** — `memo-architect dev`
-- **Architect (Read-only)** — `memo-architect dev --read-only`
-- **Dedicated Viewer** — `memo-architect view`
-- **JupyterLab** — `memo-architect jupyter`
-- **A Git SHA, tag, or branch** — `memo-architect dev --at <ref>`
+- **Architect (Dev)** — `memo dev`
+- **Architect (Read-only)** — `memo dev --read-only`
+- **Dedicated Viewer** — `memo view`
+- **JupyterLab** — `memo jupyter`
+- **A Git SHA, tag, or branch** — `memo dev --at <ref>`
 
 It also runs model validation and builds static bundles (standalone Architect,
 static Viewer, or a combined site with a landing page linking both). Stopping
@@ -134,18 +130,18 @@ the dashboard (`Ctrl-C`) stops every session it started.
 ## Open an example
 
 ```bash
-memo-architect --example standard-sysml-diagrams --read-only
+memo --example standard-sysml-diagrams --read-only
 ```
 
 Clone [GPCA](https://github.com/memoarchitect/memo-gpca-example) and [robotics](https://github.com/memoarchitect/memo-surgical-robotics-example) into a common parent directory. Run these commands from that directory or set `MEMO_EXAMPLES_ROOT` to its path. Start one example at a time.
 
 | Command | Project folder |
 |---|---|
-| `memo-architect --example gpca` | `memo-gpca-example/` |
-| `memo-architect --example surgical-robotics` | `memo-surgical-robotics-example/surgical-robotic-system/` |
-| `memo-architect --example robot-cell-family` | `memo-surgical-robotics-example/robot-cell-family/` |
+| `memo --example gpca` | `memo-gpca-example/` |
+| `memo --example surgical-robotics` | `memo-surgical-robotics-example/surgical-robotic-system/` |
+| `memo --example robot-cell-family` | `memo-surgical-robotics-example/robot-cell-family/` |
 
-Use **Books** in the workbench to read a linked book. Use `memo-architect --list` to see bundled keys and locally available reference projects.
+Use **Books** in the workbench to read a linked book. Use `memo --list` to see bundled keys and locally available reference projects.
 
 An example from an installed package opens in a disposable copy, so the
 dependency is never modified. A writable local ontology checkout opens in
@@ -165,8 +161,8 @@ See [Validation and Closure](validation.md).
 ## Check a change in CI
 
 ```bash
-memo-architect check-change --base main
-memo-architect check-change --base main --fail-on breaking,errors,release --json
+memo check-change --base main
+memo check-change --base main --fail-on breaking,errors,release --json
 ```
 
 Measures the working tree against the commit it branched from on `--base`, as Architect's
@@ -179,9 +175,9 @@ The job needs the git history back to the base (`fetch-depth: 0` on GitHub).
 ## Choose the compiler
 
 ```bash
-memo-architect config set compiler sysml-toolkit            # just for you
-memo-architect config set compiler syside --project     # for everyone on the project
-memo-architect config get
+memo config set compiler sysml-toolkit            # just for you
+memo config set compiler syside --project     # for everyone on the project
+memo config get
 ```
 
 The project's setting wins over yours; yours applies where the project names
@@ -190,15 +186,15 @@ none. The **Compiler** control in the top bar does the same.
 ## Import, export and documents
 
 ```bash
-memo-architect import template elements --output element-template.csv
-memo-architect import csv requirements.csv --dry-run
-memo-architect export json --output model.json
-memo-architect export dot --output model.dot --viewpoint VP-LOG
-memo-architect export dhf --format docx          # every document: docx, pdf, html or md
-memo-architect export doc DOC-ICD-001 -f pdf    # one document by its id: docx, pdf, html or md
-memo-architect export dhf --release relPumpD -f md   # the design history of one release
-memo-architect export spectra --of assessmentScope     # draft SPECTRA tables of one scope or system: csv, json or sysml
-memo-architect import spectra tables.zip -o model/imported.sysml   # SPECTRA tables as a new SysML file
+memo import template elements --output element-template.csv
+memo import csv requirements.csv --dry-run
+memo export json --output model.json
+memo export dot --output model.dot --viewpoint VP-LOG
+memo export dhf --format docx          # every document: docx, pdf, html or md
+memo export doc DOC-ICD-001 -f pdf    # one document by its id: docx, pdf, html or md
+memo export dhf --release relPumpD -f md   # the design history of one release
+memo export spectra --of assessmentScope     # draft SPECTRA tables of one scope or system: csv, json or sysml
+memo import spectra tables.zip -o model/imported.sysml   # SPECTRA tables as a new SysML file
 ```
 
 `import spectra` writes one new file, only when it compiles with the project, and never changes a file that is there.
@@ -211,40 +207,40 @@ See [Import Existing Data](importing-data.md) and [DHF Workbench](dhf-workbench.
 
 | Command | Purpose |
 |---|---|
-| `memo-architect repl` | Start an interactive REPL against the compiled project model. |
-| `memo-architect site` | Build a combined static site containing both Architect and the dedicated Viewer with a landing page. |
-| `memo-architect config get \| set \| unset` | Read, set, or clear user or project configuration (`--project`). |
-| `memo-architect status get \| set` | Inspect or update element lifecycle status (`proposed`, `inReview`, `reviewed`, `released`). |
-| `memo-architect element identities \| write` | Inspect stable element identities or write element updates programmatically. |
-| `memo-architect interfaces <a> <b>` | List every interface between two elements, of any kind or layer. |
-| `memo-architect anatomy generate` | Generate the anatomy package the project's selectors ask for (see [Anatomy extension](../modeling/extensions/anatomy.md)). |
-| `memo-architect install [source]` | Install locked MEMO content, or add a package from git, npm or a path. |
-| `memo-architect lock` / `upgrade [version]` | Re-lock the ontology, or move to one release of Architect, Tools and Ontology. |
-| `memo-architect convert` | Convert or migrate project files to the current MEMO layout. |
-| `memo-architect ontology show` | Show the resolved kinds, relationships and rules. |
-| `memo-architect ontology export owl \| xml \| sysand` | Export the resolved ontology as OWL, XML, or a Sysand package. |
-| `memo-architect import kpar \| csv \| csv-rel \| source \| spectra \| behavior-tree \| ea \| cameo \| sysand \| owl \| template \| diff` | Import external models, CSV tables, SPECTRA tables, behavior trees, Enterprise Architect / Cameo exports, Sysand packages, or OWL ontologies. |
-| `memo-architect export json \| dot \| dhf \| doc <id> \| spectra \| behavior-tree` | Export the compiled model, Graphviz DOT, DHF packets, individual documents, SPECTRA tables, or behavior trees. |
-| `memo-architect dhf init \| preview \| lint \| status \| snapshot \| diff \| redline \| draft` | Initialize, lint, preview, snapshot, diff, redline and draft documents. |
-| `memo-architect new requirement \| rule \| kind \| package \| plugin` | Scaffold an EARS requirement stub, consistency rule, ontology kind, package, or plugin. |
-| `memo-architect rules tailoring \| tailor` | Inspect or tailor consistency rule severities and applicability. |
-| `memo-architect plugin list \| run` | List installed Architect plugins or run a plugin command. |
-| `memo-architect evaluate` / `pack` / `publish` | Evaluate project rules, pack a distributable bundle, or publish a MEMO package. |
-| `memo-architect ids rebase` | Renumber a branch's ids that clash with the target branch's. |
-| `memo-architect migrate-layout` | Move diagram layouts from `.viewlayout` companions into the views. |
-| `memo-architect mcp` | Serve the model to AI coding tools (see [AI Coding Tools](mcp-cursor.md)). |
-| `memo-architect ask` / `generate` | Ask about the model, or draft SysML, with an LLM (see [Intelligence and AI](ai-features.md)). |
+| `memo repl` | Start an interactive REPL against the compiled project model. |
+| `memo site` | Build a combined static site containing both Architect and the dedicated Viewer with a landing page. |
+| `memo config get \| set \| unset` | Read, set, or clear user or project configuration (`--project`). |
+| `memo status get \| set` | Inspect or update element lifecycle status (`proposed`, `inReview`, `reviewed`, `released`). |
+| `memo element identities \| write` | Inspect stable element identities or write element updates programmatically. |
+| `memo interfaces <a> <b>` | List every interface between two elements, of any kind or layer. |
+| `memo anatomy generate` | Generate the anatomy package the project's selectors ask for (see [Anatomy extension](../modeling/extensions/anatomy.md)). |
+| `memo install [source]` | Install locked MEMO content, or add a package from git, npm or a path. |
+| `memo lock` / `upgrade [version]` | Re-lock the ontology, or move to one release of Architect, Tools and Ontology. |
+| `memo convert` | Convert or migrate project files to the current MEMO layout. |
+| `memo ontology show` | Show the resolved kinds, relationships and rules. |
+| `memo ontology export owl \| xml \| sysand` | Export the resolved ontology as OWL, XML, or a Sysand package. |
+| `memo import kpar \| csv \| csv-rel \| source \| spectra \| behavior-tree \| ea \| cameo \| sysand \| owl \| template \| diff` | Import external models, CSV tables, SPECTRA tables, behavior trees, Enterprise Architect / Cameo exports, Sysand packages, or OWL ontologies. |
+| `memo export json \| dot \| dhf \| doc <id> \| spectra \| behavior-tree` | Export the compiled model, Graphviz DOT, DHF packets, individual documents, SPECTRA tables, or behavior trees. |
+| `memo dhf init \| preview \| lint \| status \| snapshot \| diff \| redline \| draft` | Initialize, lint, preview, snapshot, diff, redline and draft documents. |
+| `memo new requirement \| rule \| kind \| package \| plugin` | Scaffold an EARS requirement stub, consistency rule, ontology kind, package, or plugin. |
+| `memo rules tailoring \| tailor` | Inspect or tailor consistency rule severities and applicability. |
+| `memo plugin list \| run` | List installed Architect plugins or run a plugin command. |
+| `memo evaluate` / `pack` / `publish` | Evaluate project rules, pack a distributable bundle, or publish a MEMO package. |
+| `memo ids rebase` | Renumber a branch's ids that clash with the target branch's. |
+| `memo migrate-layout` | Move diagram layouts from `.viewlayout` companions into the views. |
+| `memo mcp` | Serve the model to AI coding tools (see [AI Coding Tools](mcp-cursor.md)). |
+| `memo ask` / `generate` | Ask about the model, or draft SysML, with an LLM (see [Intelligence and AI](ai-features.md)). |
 
 Every command has `--help`. For repository build, check, and release scripts, see [Scripts and Build Gates](../developers/scripts.md).
 
 ## Start only JupyterLab
 
 ```bash
-memo-architect jupyter
+memo jupyter
 ```
 
 Starts JupyterLab for the project's `analysis` folder without the workbench,
-prints the URL, and stops JupyterLab on Ctrl-C. `memo-architect dev` already
+prints the URL, and stops JupyterLab on Ctrl-C. `memo dev` already
 starts Jupyter when you open **Jupyter Notebooks**. `-p, --port` fixes the
 port; set `MEMO_JUPYTER_BIN` to use a `jupyter` that is not on `PATH`. See
 [Analysis Tools](analysis-tools.md#jupyter-starts-for-you).
@@ -252,8 +248,8 @@ port; set `MEMO_JUPYTER_BIN` to use a `jupyter` that is not on `PATH`. See
 ## Build a static viewer
 
 ```bash
-memo-architect build --output dist
-memo-architect build --output review-viewer --standalone
+memo build --output dist
+memo build --output review-viewer --standalone
 ```
 
 | Option | Default | Meaning |

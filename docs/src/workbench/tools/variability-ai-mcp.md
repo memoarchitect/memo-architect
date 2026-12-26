@@ -24,12 +24,12 @@ See [Importing Data](../../cli/import/index.md) for the exact column schemas, JS
 
 ## Projects & Impact (`/projects`)
 
-Computes the **blast radius** of your current Git branch against `main` (or any base ref), highlighting modified interfaces, affected downstream requirements, and broken contracts—powered by the same engine as `memo-architect check-change --base main`.
+Computes the **blast radius** of your current Git branch against `main` (or any base ref), highlighting modified interfaces, affected downstream requirements, and broken contracts—powered by the same engine as `memo check-change --base main`.
 
 ---
 
 ## AI & MCP (`/ai`) & Launcher
 
 - **AI Assistant (`/ai`):** Query your compiled model in natural language or draft SysML v2 elements grounded in the active ontology.
-- **MCP Server (`memo-architect mcp`):** Exposes structured model tools—`memo_interface_impact`, `memo_domain_glossary`, `memo_test_coverage`, `memo_query_visualize`, and `memo_ros_idl`—over Model Context Protocol so external AI coding assistants can inspect and reason over your architecture accurately.
-- **Session Launcher (`memo-architect dashboard`):** Multi-session browser dashboard to start, inspect logs for, and stop Architect Dev, Read-only, Dedicated Viewer, and JupyterLab instances.
+- **MCP Server (`memo mcp`):** Exposes structured model tools—`memo_interface_impact`, `memo_domain_glossary`, `memo_test_coverage`, `memo_query_visualize`, and `memo_ros_idl`—over Model Context Protocol so external AI coding assistants can inspect and reason over your architecture accurately.
+- **Session Launcher (`memo dashboard`):** Multi-session browser dashboard to start, inspect logs for, and stop Architect Dev, Read-only, Dedicated Viewer, and JupyterLab instances.

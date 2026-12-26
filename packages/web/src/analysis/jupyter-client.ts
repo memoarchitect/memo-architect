@@ -1,6 +1,6 @@
 // The Analysis view's connection to JupyterLab.
 //
-// With `memo-architect dev` the server splices `window.__MEMO_JUPYTER__` into
+// With `memo dev` the server splices `window.__MEMO_JUPYTER__` into
 // the page: a control endpoint that starts Jupyter on request and stops it when
 // Architect exits. A static viewer has no such endpoint, so it falls back to a
 // Jupyter the person started themselves.
@@ -83,7 +83,7 @@ export interface JupyterReport {
 
 async function control(path: string, method: 'GET' | 'POST', body?: unknown): Promise<JupyterReport> {
     const info = window.__MEMO_JUPYTER__;
-    if (!info) throw new JupyterUnavailableError('This page was not opened by memo-architect dev, so it cannot manage JupyterLab.', 'unreachable');
+    if (!info) throw new JupyterUnavailableError('This page was not opened by memo dev, so it cannot manage JupyterLab.', 'unreachable');
     let response: Response;
     try {
         response = await fetch(`${info.url}${path}`, {

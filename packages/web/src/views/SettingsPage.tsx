@@ -424,7 +424,7 @@ const JUPYTER_SOURCE: Record<string, string> = {
 /**
  * JupyterLab for the Analysis view: whether it runs, starting and stopping it, and which `jupyter`
  * Architect runs, chosen for this machine (the `jupyter.bin` user setting). Only a page that
- * `memo-architect dev` opened can manage it.
+ * `memo dev` opened can manage it.
  */
 function JupyterSection() {
     const managed = jupyterIsManaged();
@@ -451,7 +451,7 @@ function JupyterSection() {
         return (
             <Group title="JupyterLab">
                 <p style={{ fontSize: FONT.md, color: COLOR.muted, lineHeight: 1.45 }}>
-                    Architect manages JupyterLab when it is started with <code>memo-architect dev</code>. This page was opened another way,
+                    Architect manages JupyterLab when it is started with <code>memo dev</code>. This page was opened another way,
                     so the Analysis view uses a JupyterLab you start yourself at http://127.0.0.1:8888.
                 </p>
             </Group>

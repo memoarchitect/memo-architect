@@ -230,7 +230,7 @@ describe('E2E: memo init → validate → export', () => {
     it('memo init --example is removed and points at running an example', () => {
         const { exitCode, stdout } = runMayFail(`init ${join(tmpDir, 'test-no-example')} --example gpca --no-install`, REPO_ROOT);
         expect(exitCode).not.toBe(0);
-        expect(stdout).toContain('memo-architect --example gpca');
+        expect(stdout).toContain('memo --example gpca');
     });
 });
 
@@ -633,7 +633,7 @@ describe('DD-3: kpar round-trip (temperature-alarm)', () => {
 });
 
 describe('DD-5: publish (a dry run)', () => {
-    it('memo-architect publish succeeds for ontology', () => {
+    it('memo publish succeeds for ontology', () => {
         const pkgDir = join(resolveContentPackageRoot(), 'ontology');
         const output = run('publish --package @memoarchitect/ontology --toolchain.packager=sysand', pkgDir);
         expect(output).toContain('PASS');
@@ -641,7 +641,7 @@ describe('DD-5: publish (a dry run)', () => {
         expect(output).toContain('All packages pass dry-run');
     });
 
-    it('memo-architect publish fails gracefully outside a project', () => {
+    it('memo publish fails gracefully outside a project', () => {
         const tmpDir = mkdtempSync(join(tmpdir(), 'memo-publish-'));
         const { exitCode } = runMayFail('publish', tmpDir);
         rmSync(tmpDir, { recursive: true, force: true });
@@ -760,7 +760,7 @@ memo:Requirement a owl:Class ;
     });
 });
 
-describe('I-1: memo-architect new kind', () => {
+describe('I-1: memo new kind', () => {
     let tmpDir: string;
 
     beforeAll(() => {

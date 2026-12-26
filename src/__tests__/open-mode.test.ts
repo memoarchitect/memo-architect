@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { chooseOpenMode, modeFromAnswer, OpenModeError, parseOpenMode } from '../commands/open.js';
 
-// ─── `memo-architect open` ──────────────────────────────────────────────────
+// ─── `memo open` ──────────────────────────────────────────────────
 //
 // It asks only when there is someone to ask. A launch configuration or a
 // script has no terminal: without --mode it must fail at once, not hang on a

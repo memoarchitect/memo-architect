@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 // ─── The standalone distribution is one file with nothing to fetch ───────────
 //
-// `memo-architect build --standalone` exists so a viewer can be opened off
+// `memo build --standalone` exists so a viewer can be opened off
 // disk. Two things make that possible and neither is visible in the source: the
 // build must leave no reference to a second file, and it must not reach the
 // network. Both were broken before — the flag inlined the entry script but left

@@ -33,7 +33,7 @@ export const EXPERIMENTAL_FLAG_DESCRIPTION =
  * This runs before the bundle so the first paint already knows which surfaces
  * exist; delivering grants over the WebSocket instead would let gated nav
  * render and then disappear. Idempotent — a static viewer built by
- * `memo-architect build` already carries its grants and is left alone.
+ * `memo build` already carries its grants and is left alone.
  *
  * Lives here rather than in Tools: the dev server hosts a client it does not
  * own, so `__MEMO_FLAGS__` is Architect's vocabulary to define.

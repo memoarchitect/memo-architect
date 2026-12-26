@@ -7,10 +7,10 @@ model becomes large.
 ## 1. Scaffold
 
 ```bash
-memo-architect init my-device
+memo init my-device
 cd my-device
 memo validate .
-memo-architect dev
+memo dev
 ```
 
 `init` always starts from an empty skeleton. To learn from a worked model
@@ -88,7 +88,7 @@ element's meaning; its kind does.
 
 ```bash
 memo validate .
-memo-architect dev
+memo dev
 ```
 
 Review the slice in context, requirements, allocation, risk and verification

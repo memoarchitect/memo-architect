@@ -1,4 +1,4 @@
-// ─── memo-architect rules tailoring / rules tailor / new rule ──────────────────
+// ─── memo rules tailoring / rules tailor / new rule ──────────────────
 //
 // Writing rule policy and a project's own rules. The rule context, the writers
 // and the tailoring record are MEMO Tools' engine; this file is the commands.
@@ -15,7 +15,7 @@ import {
 
 const RULE_OBLIGATIONS = ['required', 'recommended', 'bestPractice'];
 
-// ─── memo-architect rules tailoring ────────────────────────────────────────────────────
+// ─── memo rules tailoring ────────────────────────────────────────────────────
 //
 // The record of every rule this project's policies switched off, downgraded or
 // replaced, with who decided and why. A user may tailor any rule; what the
@@ -105,7 +105,7 @@ export async function rulesTailoringCommand(
 }
 
 
-// ─── memo-architect new rule ──────────────────────────────────────────────────────────
+// ─── memo new rule ──────────────────────────────────────────────────────────
 //
 // Write a rule of the project's own. It is checked, its effect on the model as
 // it stands is shown, and it is written through the same compile-before-commit
@@ -203,7 +203,7 @@ export async function rulesNewCommand(projectDir: string | undefined, options: R
 }
 
 
-// ─── memo-architect rules tailor ───────────────────────────────────────────────────────
+// ─── memo rules tailor ───────────────────────────────────────────────────────
 //
 // Switch off, or change the severity of, a rule, every rule that enforces a
 // clause of a standard, or every rule on a layer: one `RulePolicy`, so one

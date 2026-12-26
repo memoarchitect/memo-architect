@@ -6,18 +6,18 @@ Export compiled models, regulatory DHF packets, individual documents, diagrams, 
 
 | Format | Command | Output |
 |---|---|---|
-| **Compiled Model JSON** | `memo-architect export json --output model.json` | Full resolved elements, relationships, and registries. |
-| **Graphviz DOT** | `memo-architect export dot --output model.dot --viewpoint VP-LOG` | Graphviz diagram for a viewpoint or whole model. |
-| **OMG SPECTRA** | `memo-architect export spectra --of assessmentScope` | Draft SPECTRA tables (`csv`, `json`, or `sysml`). |
-| **BehaviorTree.CPP** | `memo-architect export behavior-tree --tree <name>` | A behavior tree and its subtrees as [BehaviorTree.CPP 4 XML](#behaviortreecpp). |
-| **Ontology Exports** | `memo-architect ontology export owl \| xml \| sysand` | Export the resolved ontology as OWL, XML, or Sysand. |
+| **Compiled Model JSON** | `memo export json --output model.json` | Full resolved elements, relationships, and registries. |
+| **Graphviz DOT** | `memo export dot --output model.dot --viewpoint VP-LOG` | Graphviz diagram for a viewpoint or whole model. |
+| **OMG SPECTRA** | `memo export spectra --of assessmentScope` | Draft SPECTRA tables (`csv`, `json`, or `sysml`). |
+| **BehaviorTree.CPP** | `memo export behavior-tree --tree <name>` | A behavior tree and its subtrees as [BehaviorTree.CPP 4 XML](#behaviortreecpp). |
+| **Ontology Exports** | `memo ontology export owl \| xml \| sysand` | Export the resolved ontology as OWL, XML, or Sysand. |
 
 ### BehaviorTree.CPP
 
 The file is BehaviorTree.CPP format 4, checked against the schema of version 4.11 (`bt4.xsd`).
 
 ```bash
-memo-architect export behavior-tree --tree ReturnToDock --output return-to-dock.xml
+memo export behavior-tree --tree ReturnToDock --output return-to-dock.xml
 ```
 
 The export writes the tree you name and every tree its subtrees run. A port gets the value it has
@@ -37,6 +37,6 @@ without exactly one child, a delay without a duration, and a control node withou
 
 | Scope | Command | Formats |
 |---|---|---|
-| **All DHF documents** | `memo-architect export dhf --format docx` | `docx`, `pdf`, `html`, `md` |
-| **Single document by ID** | `memo-architect export doc DOC-ICD-001 -f pdf` | `docx`, `pdf`, `html`, `md` |
-| **One release's DHF** | `memo-architect export dhf --release relPump -f md` | `md` |
+| **All DHF documents** | `memo export dhf --format docx` | `docx`, `pdf`, `html`, `md` |
+| **Single document by ID** | `memo export doc DOC-ICD-001 -f pdf` | `docx`, `pdf`, `html`, `md` |
+| **One release's DHF** | `memo export dhf --release relPump -f md` | `md` |

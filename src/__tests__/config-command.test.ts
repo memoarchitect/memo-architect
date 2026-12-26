@@ -1,4 +1,4 @@
-// ─── memo-architect config ───────────────────────────────────────────────────
+// ─── memo config ───────────────────────────────────────────────────
 //
 // Settings are Architect's, not MEMO Tools'. These commands write the user's own
 // settings file or, with --project, the project's checked-in one, through the
@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userSettingsPath } from '../engine/index.js';
 import { ConfigSettingError, configGetCommand, configSetCommand, configUnsetCommand } from '../commands/config.js';
 
-describe('memo-architect config', () => {
+describe('memo config', () => {
     let dir: string;
     let project: string;
     let out: string[];

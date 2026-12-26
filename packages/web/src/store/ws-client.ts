@@ -4,7 +4,7 @@ import { LayoutSaveObservation } from '../diagram/layout-save-observation';
 // Connects to the CLI dev server WebSocket and dispatches messages
 // to the Zustand store. Auto-reconnects on disconnect.
 //
-// For static builds (memo-architect build), model data is embedded in the HTML as
+// For static builds (memo build), model data is embedded in the HTML as
 // window.__MEMO_DATA__. If present, we load from that instead of WebSocket.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -26,7 +26,7 @@ type ExtendedServerMessage = ServerMessage | {
     payload: { requestId: string; path?: string; error?: string };
 };
 
-/** Embedded data injected by `memo-architect build` */
+/** Embedded data injected by `memo build` */
 interface EmbeddedData {
     dashboards?: DashboardDTO[];
     model: any;

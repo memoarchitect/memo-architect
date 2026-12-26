@@ -5,7 +5,7 @@
 // another for themselves sets their own: it is written to their settings file,
 // outside the project, so it overrides the project's for them and is never
 // committed. Only the choice is asked: MEMO finds the compiler's tools in the usual
-// places. This is the browser side of `memo-architect config set`; both go through the same
+// places. This is the browser side of `memo config set`; both go through the same
 // server code, and the server's registry says which settings a user is shown.
 //
 // A change applies when Architect is restarted: the toolchain is resolved once,

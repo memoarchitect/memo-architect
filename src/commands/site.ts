@@ -1,4 +1,4 @@
-// `memo-architect site`: build a 100% static MEMO dashboard site for GitHub Pages
+// `memo site`: build a 100% static MEMO dashboard site for GitHub Pages
 // (or any static host such as AWS S3 + CloudFront).
 //
 // For a single project:

@@ -12,7 +12,7 @@
 //
 // Keeping it makes an interface control document (lib/interfaces-page.ts): a DHF document with the person's own
 // write-up around that block. Chosen on the left, a document shows here whole, with Export (Word, PDF, HTML,
-// Markdown) and Edit; `memo-architect export doc <id> -f docx|pdf` writes the same file from the command line.
+// Markdown) and Edit; `memo export doc <id> -f docx|pdf` writes the same file from the command line.
 //
 // The page asks no system of its own: the systems are the first level of each part's picker, which opens at the
 // workspace chosen in the header.
@@ -405,7 +405,7 @@ export function InterfacesPage() {
                                 </div>
                             </div>
                             <div style={{ fontSize: FONT.xs, color: COLOR.muted }}>
-                                On the command line: <code>memo-architect export doc {openDoc.id} -f docx</code> (or <code>pdf</code>, <code>html</code>, <code>md</code>).
+                                On the command line: <code>memo export doc {openDoc.id} -f docx</code> (or <code>pdf</code>, <code>html</code>, <code>md</code>).
                             </div>
                             <style>{css}</style>
                             <MemoMarkdownView className="memo-doc" html={html} model={model} />

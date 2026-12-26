@@ -31,7 +31,7 @@ pnpm memo --help
 ```
 
 To run a bundled example from the checkout, use the `architect` script. A checkout does
-not put `memo-architect` on your `PATH`, so calling it directly would run a globally
+not put `memo` on your `PATH`, so calling it directly would run a globally
 installed copy instead of the one you just built:
 
 ```bash
@@ -46,11 +46,10 @@ For GPCA, clone [the pump repository](https://github.com/memoarchitect/memo-gpca
 The installed commands are independent of a source checkout. Install from npm:
 
 ```bash
-npm install @memoarchitect/tools
-npm install @memoarchitect/architect
+npm install -g @memoarchitect/tools @memoarchitect/architect
 ```
 
-`memo-architect init` creates a project `package.json` and installs
+`memo init` creates a project `package.json` and installs
 `@memoarchitect/ontology` in that project's `node_modules`. It also creates
 `syside.toml`, which indexes the project source and the installed ontology
 source. Then initialize a product model in its own directory:
@@ -58,9 +57,9 @@ source. Then initialize a product model in its own directory:
 ```bash
 mkdir my-device
 cd my-device
-memo-architect init .
+memo init .
 memo validate .
-memo-architect dev
+memo dev
 ```
 
 Open `http://localhost:3000` if the browser does not open automatically, then
@@ -69,11 +68,11 @@ follow [First Workbench Session](first-session.md) or
 
 ## Choose a SysML v2 compiler
 
-Switch your default compiler at any time with `memo-architect config set`:
+Switch your default compiler at any time with `memo config set`:
 
 ```bash
-memo-architect config set compiler sysml-toolkit   # sysml-toolkit Rust/WASM (optional @sysml/wasm)
-memo-architect config set compiler syside          # SysIDE Pro (licensed)
+memo config set compiler sysml-toolkit   # sysml-toolkit Rust/WASM (optional @sysml/wasm)
+memo config set compiler syside          # SysIDE Pro (licensed)
 ```
 
 For Windows, macOS, and Linux installation steps, see the

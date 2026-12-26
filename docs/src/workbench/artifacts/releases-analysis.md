@@ -12,7 +12,7 @@ A MEMO `ReleaseRecord` captures the exact engineering baseline of a system at a 
 2. **Create a release:** Click **Create a release** to author a new `ReleaseRecord` directly in SysML v2.
 3. **Time-travel review:** Open any historical release read-only from the CLI:
    ```bash
-   memo-architect dev --release <record>
+   memo dev --release <record>
    ```
 
 ---
@@ -22,7 +22,7 @@ A MEMO `ReleaseRecord` captures the exact engineering baseline of a system at a 
 Launch JupyterLab directly against your project's `analysis/` directory to run Python trade studies, reliability calculations, thermal/power budgets, or statistical verification analyses alongside SysML v2 `calc def` and `MemoAnalysisCase` elements.
 
 ```bash
-memo-architect jupyter
+memo jupyter
 ```
 
 Notebooks can read the compiled model JSON or query endpoints exposed by Architect so engineering calculations stay synchronized with parameter values in SysML v2.
