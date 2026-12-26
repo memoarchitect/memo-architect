@@ -37,15 +37,15 @@ async function openPage(port: number) {
         if (message.type === 'model:update') {
             model = message.payload; session = message.revision.workspaceSessionId; revision = message.revision.revision; done();
         }
-        if (message.type === 'element:mutation:result' || message.type === 'relationship:create:result') answers.get(message.payload.requestId)?.(message.payload);
+        if (message.type === 'element:mutation:result' || message.type === 'relationship:create:result' || message.type === 'relationship:create:batch:result') answers.get(message.payload.requestId)?.(message.payload);
     }));
     await loaded;
     let count = 0;
+    const precondition = (target: string) => ({ workspaceSessionId: session, baseRevision: revision, sourceFile: file, expectedSourceHash: model.sourceHashes![file], targetElementIds: [target] });
     const send = (type: string, payload: Record<string, unknown>, target: string) => {
         const requestId = `edit-${++count}`;
         const answer = new Promise<any>(done => answers.set(requestId, done));
-        socket.send(JSON.stringify({ type, payload: { ...payload, requestId,
-            precondition: { workspaceSessionId: session, baseRevision: revision, sourceFile: file, expectedSourceHash: model.sourceHashes![file], targetElementIds: [target] } } }));
+        socket.send(JSON.stringify({ type, payload: { ...payload, requestId, precondition: precondition(target) } }));
         return answer;
     };
     return {
@@ -59,6 +59,9 @@ async function openPage(port: number) {
                 editedFrom: { name: element.name, kind: element.kind, doc: element.doc, attributes: element.attributes } }, element.id);
         },
         link: () => send('relationship:create', { type: 'derivedFrom', sourceId: 'quick_edits::alpha', targetId: 'quick_edits::beta', direction: 'outgoing' }, 'quick_edits::alpha'),
+        links: (pairs: [string, string][]) => send('relationship:create:batch', { requests: pairs.map(([from, to]) => ({
+            type: 'derivesFrom', sourceId: `quick_edits::${from}`, targetId: `quick_edits::${to}`, direction: 'outgoing', precondition: precondition(`quick_edits::${from}`),
+        })) }, 'quick_edits::alpha'),
         step: () => send('element:create', { name: 'Another', operationalContext: { operation: 'context', level: 'clinical' } }, 'quick_edits::alpha'),
     };
 }
@@ -72,7 +75,7 @@ async function withServer(use: (at: {
         const path = join(root, file);
         const build = async () => {
             const project = await loadProjectModel({ projectRoot: root, config: config(), cache: false });
-            const model = modelToDTO(project.model, { registries: { kinds: project.registries!.kindRegistry!.toDefinitionDTOs(), relationships: [] } });
+            const model = modelToDTO(project.model, { registries: { kinds: project.registries!.kindRegistry!.toDefinitionDTOs(), relationships: project.registries!.relationshipRegistry!.toDefinitionDTOs() } });
             return {
                 ...model, sourceHashes: { [file]: layoutBlindRevision(readFileSync(path, 'utf8')) },
                 irIdentities: outlineIdentityTable(outlinesFromHandoff(root, project.api!), project.model.elements.values(), root),
@@ -98,6 +101,28 @@ describe.runIf(compilerConfigured && examplesPresent)('writes made before the re
             expect(answers.map(answer => answer.error)).toEqual([undefined, undefined]);
             expect(text()).toContain('Alpha changed.');
             expect(text()).toContain('Beta changed.');
+        });
+    }, 120_000);
+
+    it('writes several relationships in one save, and names the one it refuses', async () => {
+        await withServer(async ({ port, text }) => {
+            const page = await openPage(port);
+            const answer = await page.links([['alpha', 'beta'], ['alpha', 'missing'], ['beta', 'alpha']]);
+            expect(answer.success).toBe(false);
+            expect(answer.results.map((result: { success: boolean }) => result.success)).toEqual([true, false, true]);
+            expect(answer.results[1].error).toBeTruthy();
+            expect(text().match(/: DerivesFrom connect/g)).toHaveLength(2);
+        });
+    }, 120_000);
+
+    it('writes none of several relationships when the file changed outside', async () => {
+        await withServer(async ({ port, text, overwrite }) => {
+            const page = await openPage(port);
+            const outside = source.replace('Alpha.', 'Alpha from outside.');
+            overwrite(outside);
+            const answer = await page.links([['alpha', 'beta'], ['beta', 'alpha']]);
+            expect(answer.results.map((result: { success: boolean }) => result.success)).toEqual([false, false]);
+            expect(text()).toBe(outside);
         });
     }, 120_000);
 

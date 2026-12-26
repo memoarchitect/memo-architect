@@ -21,7 +21,7 @@ import { isAbsolute, relative, resolve, extname } from 'node:path';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync, mkdirSync, createReadStream, statSync } from 'node:fs';
 import type {
     OntologyView, ServerMessage, ModelUpdateMessage, DiagramDTO, MemoModelDTO, RelationshipCreateRequest,
-    RelationshipCreateResultMessage, RelationshipDeleteRequest, RelationshipDeleteResultMessage,
+    RelationshipCreateBatchResultMessage, RelationshipCreateResultMessage, RelationshipDeleteRequest, RelationshipDeleteResultMessage,
     RelationshipUpdateRequest, RelationshipUpdateResultMessage, ElementDeleteResultMessage, RelationshipDiagnostic,
     OntologyRegistriesDTO, QueryContext, MEMOConfig, ProposedChange, RestartRequiredMessage, EditConflictMessage,
     SourceCoherenceMessage, ModelMutationPrecondition, BuilderRegistries, OntologyPackageInfo,
@@ -182,7 +182,7 @@ export interface DevServer {
 const MODEL_MUTATION_MESSAGES = new Set([
     'element:update', 'element:create', 'element:delete', 'element:remap-kinds', 'element:move-package',
     'package:create', 'package:rename', 'package:delete', 'package:move',
-    'relationship:create', 'relationship:delete', 'relationship:update', 'release:create', 'dhf:document:add',
+    'relationship:create', 'relationship:create:batch', 'relationship:delete', 'relationship:update', 'release:create', 'dhf:document:add',
     'diagram:create', 'diagram:update', 'diagram:display:update', 'diagram:delete', 'diagram:layout:update', 'diagram:source:save', 'element:source:save',
     'methodology:source:save', 'csv:import', 'import:apply', 'sbom:import', 'bom:import', 'suspect:review', 'screen-capture:upload',
     'ontology:install', 'ontology:remove', 'ontology:save-selection',
@@ -1141,6 +1141,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         };
     }
 
+    type GuardedRelationshipCreate = RelationshipCreateRequest & { precondition?: ModelMutationPrecondition };
+
     async function relationshipWriterOptions(): Promise<RelationshipWriterOptions> {
         return {
             projectRoot: options.projectRoot,
@@ -1160,15 +1162,44 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
      * file is touched. A stale or hand-crafted request fails with the same
      * REL-xxx diagnostics the UI uses.
      */
-    async function handleRelationshipCreate(
-        payload: RelationshipCreateRequest & { precondition?: ModelMutationPrecondition },
+    async function handleRelationshipCreate(payload: GuardedRelationshipCreate): Promise<RelationshipCreateResultMessage> {
+        const answer = await writeOneRelationship(payload);
+        if (answer.payload.success) await recompileAfterWrite();
+        return answer;
+    }
+
+    /**
+     * Create several relationships and compile once. Each is checked and written as a single one is, so one that is
+     * refused is named and the others stand.
+     */
+    async function handleRelationshipCreateBatch(
+        payload: { requestId?: string; requests?: GuardedRelationshipCreate[] },
+    ): Promise<RelationshipCreateBatchResultMessage> {
+        const written = new Set<string>();
+        const results: RelationshipCreateBatchResultMessage['payload']['results'] = [];
+        for (const request of payload?.requests ?? []) {
+            const { payload: { success, error, relationshipId, sourceFile } } = await writeOneRelationship(request, written);
+            if (sourceFile) written.add(sourceFile);
+            results.push({ sourceId: request.sourceId, targetId: request.targetId, success, error, relationshipId, sourceFile });
+        }
+        if (written.size > 0) await recompileAfterWrite();
+        return {
+            type: 'relationship:create:batch:result',
+            payload: { requestId: payload?.requestId ?? '', success: results.length > 0 && results.every(result => result.success), results },
+        };
+    }
+
+    /** Check and write one relationship. `written` holds the files the same request wrote before: their change is its own. */
+    async function writeOneRelationship(
+        payload: GuardedRelationshipCreate, written: ReadonlySet<string> = new Set(),
     ): Promise<RelationshipCreateResultMessage> {
         const requestId = payload?.requestId ?? '';
         const reject = (error: string, diagnostics?: RelationshipDiagnostic[]): RelationshipCreateResultMessage => ({
             type: 'relationship:create:result',
             payload: { requestId, success: false, error, diagnostics },
         });
-        const conflict = checkMutationPrecondition(payload.precondition, requestId, payload);
+        const conflict = payload.precondition && written.has(payload.precondition.sourceFile)
+            ? undefined : checkMutationPrecondition(payload.precondition, requestId, payload);
         if (conflict) return reject(conflict);
 
         const model = currentModel();
@@ -1199,7 +1230,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         // When featuring placement targets a different file than the client's
         // `owningFile` precondition, guard the actual destination file too so an
         // external edit to the destination is never silently overwritten.
-        if (placement.file && payload.precondition && placement.file !== payload.precondition.sourceFile) {
+        if (placement.file && !written.has(placement.file) && payload.precondition && placement.file !== payload.precondition.sourceFile) {
             const placementConflict = checkMutationPrecondition(
                 {
                     ...payload.precondition,
@@ -1234,7 +1265,6 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         if (result.sourceFile) {
             recordWriteTransaction(result.sourceFile, readFileSync(resolve(options.projectRoot, result.sourceFile), 'utf8'));
         }
-        await recompileAfterWrite();
 
         // The file watcher rebuilds and broadcasts the canonical model; this
         // response only confirms the write and carries the IDs the client needs
@@ -2287,55 +2317,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                         ws.send(JSON.stringify({ type: 'relationship:create:result', payload: answer }));
                     } else ws.send(JSON.stringify(await handleRelationshipCreate(msg.payload)));
                 } else if (msg.type === 'relationship:create:batch') {
-                    // Batch relationship creation: write every requested link and recompile ONCE at the end
-                    // instead of triggering a full rebuild per allocation.
-                    const batchPayload = msg.payload as {
-                        requestId?: string;
-                        requests?: (RelationshipCreateRequest & { precondition?: ModelMutationPrecondition })[];
-                    };
-                    const batchRequestId = batchPayload?.requestId ?? '';
-                    const batchRequests = Array.isArray(batchPayload?.requests) ? batchPayload.requests : [];
-                    const model = currentModel();
-                    if (!model) {
-                        ws.send(JSON.stringify({ type: 'relationship:create:batch:result', payload: { requestId: batchRequestId, success: false, error: 'The model is not loaded yet.', results: [] } }));
-                    } else {
-                        const registries = serverRegistries();
-                        const writerOptions = await relationshipWriterOptions();
-                        const results: { sourceId: string; targetId: string; success: boolean; relationshipId?: string; sourceFile?: string; error?: string }[] = [];
-                        let wroteAny = false;
-                        for (const req of batchRequests) {
-                            const placement = resolveRelationshipPlacement(req, model, writerOptions);
-                            const validation = validateRelationshipMutation(req, model, registries, {
-                                hasWritableOwner: isWritableRelationshipFile(placement.file, writerOptions),
-                            });
-                            if (!validation.valid || !validation.definition) {
-                                const first = validation.diagnostics.find(d => d.severity === 'error');
-                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: false, error: first?.message ?? 'The relationship is not valid.' });
-                                continue;
-                            }
-                            const outcome = await writeRelationship(req, validation.definition, model, writerOptions);
-                            if (outcome.success) {
-                                wroteAny = true;
-                                if (outcome.sourceFile) {
-                                    recordWriteTransaction(outcome.sourceFile, readFileSync(resolve(options.projectRoot, outcome.sourceFile), 'utf8'));
-                                }
-                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: true, relationshipId: outcome.relationshipId, sourceFile: outcome.sourceFile });
-                            } else {
-                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: false, error: outcome.error ?? 'The relationship could not be written.' });
-                            }
-                        }
-                        if (wroteAny) await recompileAfterWrite();
-                        const allOk = results.every(r => r.success);
-                        ws.send(JSON.stringify({
-                            type: 'relationship:create:batch:result',
-                            payload: {
-                                requestId: batchRequestId,
-                                success: allOk,
-                                writtenCount: results.filter(r => r.success).length,
-                                results,
-                            },
-                        }));
-                    }
+                    ws.send(JSON.stringify(await handleRelationshipCreateBatch(msg.payload)));
                 } else if (msg.type === 'release:create') {
                     ws.send(JSON.stringify(await handleReleaseCreate(msg.payload)));
                 } else if (msg.type === 'dhf:document:add') {

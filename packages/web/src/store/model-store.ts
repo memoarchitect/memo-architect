@@ -33,7 +33,7 @@ import { FEATURE_FLAGS, setUserFeatures } from '../config/feature-flags';
 import { affectingFiles, changeAffects, definitionNameFor, findRelationshipDefinition, usageNameFor, type RelationshipEndScopes } from '@engine/browser';
 import {
     sendElementUpdate, sendElementCreate, sendDiagramCreate, sendDiagramUpdate, sendDiagramDelete,
-    requestRelationshipCreate, requestRelationshipDelete, requestElementDelete, sendPackageMutation,
+    requestRelationshipCreate, requestRelationshipCreateBatch, requestRelationshipDelete, requestElementDelete, sendPackageMutation,
     sendUserPreferencesSave, sendProjectPreferencesSave, requestDiagramCreate, requestDiagramUpdate,
 } from './ws-client';
 import type { OntologyPackageInfo, OntologySaveResult, OrphanedElement } from '../types/ontology';
@@ -445,6 +445,8 @@ export interface ModelState {
      */
     pendingRelationships: PendingRelationship[];
     createRelationship: (request: RelationshipCreateInput) => Promise<RelationshipCreateOutcome>;
+    /** Several relationships in one save. One that is refused does not stop the others. */
+    createRelationships: (requests: RelationshipCreateInput[]) => Promise<{ created: number; failed: { sourceId: string; targetId: string; error: string }[] }>;
     deleteRelationship: (relationshipId: string) => Promise<RelationshipDeleteOutcome>;
     deleteModelElement: (elementId: string) => Promise<{ success: boolean; error?: string }>;
     /**
@@ -1203,6 +1205,19 @@ export const useModelStore = create<ModelState>((set, get) => ({
             };
         } catch (e) {
             return fail(e instanceof Error ? e.message : String(e));
+        }
+    },
+
+    createRelationships: async (requests) => {
+        const refused = (error: string) => ({ created: 0, failed: requests.map(({ sourceId, targetId }) => ({ sourceId, targetId, error })) });
+        try {
+            const { results, error } = await requestRelationshipCreateBatch(requests);
+            if (error) return refused(error);
+            const failed = results.filter(result => !result.success)
+                .map(({ sourceId, targetId, error }) => ({ sourceId, targetId, error: error ?? 'The relationship could not be created.' }));
+            return { created: results.length - failed.length, failed };
+        } catch (e) {
+            return refused(e instanceof Error ? e.message : String(e));
         }
     },
 

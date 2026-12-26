@@ -43,6 +43,7 @@ const MUTATION_DOMAINS: Record<string, MutationDomain> = {
     'element:delete': 'semantic',
     'element:remap-kinds': 'semantic',
     'relationship:create': 'semantic',
+    'relationship:create:batch': 'semantic',
     'relationship:delete': 'semantic',
     'diagram:source:save': 'semantic',
     'element:source:save': 'semantic',

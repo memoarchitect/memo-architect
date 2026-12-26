@@ -97,6 +97,7 @@ export type ServerMessage =
     | DashboardsMessage
     | DashboardResultMessage
     | RelationshipCreateResultMessage
+    | RelationshipCreateBatchResultMessage
     | RelationshipDeleteResultMessage
     | RelationshipUpdateResultMessage
     | ElementDeleteResultMessage
@@ -753,6 +754,18 @@ export interface ScreenCaptureUploadResultMessage {
 export interface RelationshipCreateMessage {
     type: 'relationship:create';
     payload: RelationshipCreateRequest & { precondition: ModelMutationPrecondition };
+}
+
+/** Server response to relationship:create:batch: one answer for each requested relationship, in order. */
+export interface RelationshipCreateBatchResultMessage {
+    type: 'relationship:create:batch:result';
+    payload: {
+        requestId: string;
+        /** Every relationship was written. */
+        success: boolean;
+        error?: string;
+        results: { sourceId: string; targetId: string; success: boolean; error?: string; relationshipId?: string; sourceFile?: string }[];
+    };
 }
 
 /** Server response to relationship:create */

@@ -27,6 +27,7 @@ Uses MEMO Ontology and Tools 1.0.2 exactly. Update from 1.0.0: that version acce
 - **`memo-architect dhf preview`** shows the documents, as `memo-architect export dhf --format html` writes them. Every document read “Template not found”, and `--port` had no effect.
 - **`dhf status`, `snapshot`, `diff`, `redline` and `draft`** read the kinds and relations that each document template reads, so they no longer ask for kinds that MEMO does not have. The count of untraced requirements, also shown in the console, over MCP and to the AI assistant, follows the relations of the model; it counted every requirement as untraced.
 - **Regulated devices** are on the Documents page. They were on an older page that nothing linked to, which is gone.
+- **Allocate several functions at once.** On the Allocation tab, pick functions one by one or with **Pick all**, then a target. They are saved together, with one rebuild. A function that cannot go there is named and stays picked.
 - Properties no longer offers to change the kind of an element, a save does not move the fields, and an edit that is refused is not sent again with the next one.
 - Several quick edits to one element are all saved. The second edit could be refused until the page had the result of the first. A change made outside Architect still gives a warning.
 - The export of a behavior tree writes port values and blackboard entries, and the import keeps every port. Both lost some.

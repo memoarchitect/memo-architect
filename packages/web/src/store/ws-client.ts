@@ -14,7 +14,7 @@ import { isReadOnlyMessage } from '@engine/browser';
 import type { DefinitionVersion } from '@engine/browser';
 import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SbomImportResultMessage, BomImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, ReleaseDhfResultMessage, DocumentAddResultMessage, DocumentAddRequest, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@engine/browser';
 import type {
-    RelationshipCreateRequest, RelationshipCreateResultMessage,
+    RelationshipCreateRequest, RelationshipCreateBatchResultMessage, RelationshipCreateResultMessage,
     RelationshipDeleteRequest, RelationshipDeleteResultMessage,
     RelationshipUpdateRequest, RelationshipUpdateResultMessage,
     ElementDeleteResultMessage,
@@ -120,6 +120,7 @@ type RelationshipDeletePayload = RelationshipDeleteResultMessage['payload'];
 type RelationshipUpdatePayload = RelationshipUpdateResultMessage['payload'];
 
 const relationshipCreateRequests = new Map<string, PendingRequest<RelationshipCreatePayload>>();
+const relationshipBatchRequests = new Map<string, PendingRequest<RelationshipCreateBatchResultMessage['payload']>>();
 const relationshipDeleteRequests = new Map<string, PendingRequest<RelationshipDeletePayload>>();
 const relationshipUpdateRequests = new Map<string, PendingRequest<RelationshipUpdatePayload>>();
 const elementDeleteRequests = new Map<string, PendingRequest<ElementDeleteResultMessage['payload']>>();
@@ -183,7 +184,7 @@ const WRITE_REQUEST_TIMEOUT_MS = 300_000;
 
 /** Fail every in-flight mutation, so no pending row is left waiting forever. */
 function rejectRelationshipRequests(message: string): void {
-    for (const map of [definitionHistoryRequests, elementSourceRequests, relationshipCreateRequests, relationshipDeleteRequests, relationshipUpdateRequests, elementDeleteRequests, screenCaptureUploadRequests, packageMutationRequests, sourceImportRequests, sbomImportRequests, bomImportRequests, suspectReviewRequests, releaseCreateRequests, documentAddRequests, releaseDiffRequests, deviceDhfRequests, releaseDhfRequests, guideRequests, impactRequests, diagramRequests, queryRequests] as Map<string, PendingRequest<any>>[]) {
+    for (const map of [definitionHistoryRequests, elementSourceRequests, relationshipCreateRequests, relationshipBatchRequests, relationshipDeleteRequests, relationshipUpdateRequests, elementDeleteRequests, screenCaptureUploadRequests, packageMutationRequests, sourceImportRequests, sbomImportRequests, bomImportRequests, suspectReviewRequests, releaseCreateRequests, documentAddRequests, releaseDiffRequests, deviceDhfRequests, releaseDhfRequests, guideRequests, impactRequests, diagramRequests, queryRequests] as Map<string, PendingRequest<any>>[]) {
         for (const pending of map.values()) {
             clearTimeout(pending.timer);
             pending.reject(new Error(message));
@@ -215,7 +216,7 @@ function rejectRelationshipRequests(message: string): void {
 }
 
 function sendRelationshipRequest<T extends { requestId: string }>(
-    type: 'relationship:create' | 'relationship:delete' | 'relationship:update' | 'element:delete'
+    type: 'relationship:create' | 'relationship:create:batch' | 'relationship:delete' | 'relationship:update' | 'element:delete'
         | 'import:preview' | 'import:apply' | 'sbom:import' | 'bom:import' | 'suspect:review' | 'release:create' | 'dhf:document:add' | 'release:diff' | 'definition:history' | 'dhf:device:generate' | 'dhf:release:generate' | 'dhf:release:read' | 'guide:evaluate' | 'impact:compute'
         | 'diagram:create' | 'diagram:update' | 'query:run' | 'element:source:request' | 'element:source:save',
     request: Record<string, unknown>,
@@ -423,6 +424,9 @@ function handleMessage(msg: ExtendedServerMessage): void {
             break;
         case 'relationship:create:result':
             settleRelationshipRequest(msg.payload, relationshipCreateRequests);
+            break;
+        case 'relationship:create:batch:result':
+            settleRelationshipRequest(msg.payload, relationshipBatchRequests);
             break;
         case 'relationship:delete:result':
             settleRelationshipRequest(msg.payload, relationshipDeleteRequests);
@@ -936,6 +940,18 @@ export function sendPackageMutation(
 export function requestRelationshipCreate(
     request: Omit<RelationshipCreateRequest, 'requestId'>,
 ): Promise<RelationshipCreateResultMessage['payload']> {
+    return sendRelationshipRequest('relationship:create', guardedRelationship(request), relationshipCreateRequests);
+}
+
+/** Ask the server to create several relationships in one save, and wait for its answer on each. */
+export function requestRelationshipCreateBatch(
+    requests: Omit<RelationshipCreateRequest, 'requestId'>[],
+): Promise<RelationshipCreateBatchResultMessage['payload']> {
+    return sendRelationshipRequest('relationship:create:batch', { requests: requests.map(guardedRelationship) }, relationshipBatchRequests);
+}
+
+/** The request with the file it edits, the identities of its ends, and what that file is expected to hold. */
+function guardedRelationship(request: Omit<RelationshipCreateRequest, 'requestId'>) {
     // The server honours `owningFile` ahead of its own resolution (an existing
     // relationships file in the endpoints' common package, else the source
     // element's file, else a canonical catalog as a LAST resort), so naming the
@@ -952,12 +968,12 @@ export function requestRelationshipCreate(
     const owningFile = request.owningFile
         ?? useModelStore.getState().model?.elements[request.sourceId]?.file
         ?? 'model/catalog/relationships.sysml';
-    return sendRelationshipRequest('relationship:create', {
+    return {
         ...request, owningFile,
         sourceIdentity: irIdentityOf(request.sourceId),
         targetIdentity: irIdentityOf(request.targetId),
         precondition: sourcePrecondition(owningFile, [request.sourceId, request.targetId]),
-    }, relationshipCreateRequests);
+    };
 }
 
 /** Ask the server to delete one relationship usage, and wait for its answer. */
