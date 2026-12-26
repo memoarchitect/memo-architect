@@ -355,9 +355,9 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         id: string; hash: string; createdAt: number; unmatchedWrites: number;
     }>();
     /** The sources one page's own writes separate, so its next write is not taken for an external change. */
-    const ownWrites = new OwnWrites<MemoModelDTO['elements'][string]>();
-    /** The model write being handled: the page that sent it, and each file it checked, with the source found there. */
-    let handling: { client: unknown; found: Map<string, string> } = { client: undefined, found: new Map() };
+    const ownWrites = new OwnWrites();
+    /** While a page's model write is handled: the page, and each file it checked, with the source found there. */
+    let handling: { client: unknown; found: Map<string, string> } | undefined;
     let workspaceRevision = 1;
     let mutationLockout: RestartRequiredMessage | undefined;
     /** Set while the project source does not compile; cleared by the next clean rebuild. */
@@ -400,18 +400,15 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     initialMessages.length = 0;
     initialMessages.push(...initialSnapshot);
 
-    /** Remember a write. `element` is the element it updated, as the model the page read (`quoted`) held it. */
-    function recordWriteTransaction(
-        sourceFile: string, text: string, element?: { quoted: string; id: string; held: MemoModelDTO['elements'][string] },
-    ): string {
+    function recordWriteTransaction(sourceFile: string, text: string): string {
         const id = randomUUID();
         if (isPreviewing()) return id;
         const key = sourceFile.replaceAll('\\', '/');
         // The same revision the watcher's match is made with, which ignores layout.
         const hash = fileRevision(text);
-        const found = handling.found.get(key);
-        if (found !== undefined) ownWrites.record(key, found, hash, handling.client, element);
-        handling.found.set(key, hash);
+        const found = handling?.found.get(key);
+        if (handling && found !== undefined) ownWrites.record(key, found, hash, handling.client);
+        handling?.found.set(key, hash);
         writeTransactions.set(key, { id, hash, createdAt: Date.now(), unmatchedWrites: 0 });
         return id;
     }
@@ -756,8 +753,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     /** The source a write expects: the current one, when only this page's own writes lie between it and the one quoted. */
     function sourceExpected(precondition: ModelMutationPrecondition, currentHash: string): string {
         const key = precondition.sourceFile.replaceAll('\\', '/');
-        handling.found.set(key, currentHash);
-        return ownWrites.follows(key, precondition.expectedSourceHash, currentHash, handling.client)
+        handling?.found.set(key, currentHash);
+        return handling && ownWrites.follows(key, precondition.expectedSourceHash, currentHash, handling.client)
             ? currentHash : precondition.expectedSourceHash;
     }
 
@@ -1894,6 +1891,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                     error: 'The edit has no source precondition; reload it before saving.' });
                 return;
             }
+            let follows = false;
             if (precondition) {
                 if (precondition.workspaceSessionId !== workspaceSessionId) {
                     reply({ success: false, conflict: true, rejectedDraft: msg.payload,
@@ -1912,7 +1910,14 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 }
                 const currentHash = existsSync(sourcePath)
                     ? fileRevision(readFileSync(sourcePath, 'utf8')) : '';
-                if (sourceExpected(precondition, currentHash) !== currentHash) {
+                // Only a write that takes nothing from the published model can follow the page's own last one: a plain new
+                // element, or an edit that says what it was made from. The other writers name and place by that model.
+                const { functionContext, operationalContext, realizationContext, triageContext } = msg.payload;
+                const mayFollow = msg.type === 'element:update' ? msg.payload.editedFrom
+                    : !(functionContext || operationalContext || realizationContext || triageContext);
+                const expected = sourceExpected(precondition, currentHash);
+                follows = expected !== precondition.expectedSourceHash;
+                if ((mayFollow ? expected : precondition.expectedSourceHash) !== currentHash) {
                     // A stale preview is answered, never announced: nothing was being written.
                     if (!isPreviewing()) broadcastEditConflict({
                         sourceFile: precondition.sourceFile,
@@ -1954,20 +1959,19 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 } else reply({ ...result, sourceFile: result.filePath });
                 return;
             }
-            // An update is told what the model holds now, so it rewrites only the members this edit changed.
-            // A page that has not received its last write yet is told what the model it read held.
-            const heldId = msg.payload?.renamedFrom ?? id;
-            const quoted = precondition.expectedSourceHash;
-            const held = msg.type === 'element:update'
-                ? ownWrites.heldAt(precondition.sourceFile.replaceAll('\\', '/'), quoted, heldId) ?? currentModel()?.elements[heldId] : undefined;
+            // An update is told what the model holds now, so it rewrites only the members this edit changed. A page its own
+            // last write has not reached yet says what it held instead.
+            const held = msg.type === 'element:update' ? currentModel()?.elements[msg.payload?.renamedFrom ?? id] : undefined;
+            const current = follows && msg.type === 'element:update' ? msg.payload.editedFrom
+                : held && { name: held.name, kind: held.kind, direction: held.portSpec?.direction, conjugated: held.portSpec?.isConjugated, doc: held.doc, attributes: held.attributes };
             const request = msg.type === 'element:create' && msg.payload?.kind && options.kindDefinition
                 ? { ...msg.payload, kindDefinition: options.kindDefinition(msg.payload.kind) }
-                : held ? { ...msg.payload, current: { name: held.name, kind: held.kind, direction: held.portSpec?.direction, conjugated: held.portSpec?.isConjugated, doc: held.doc, attributes: held.attributes } } : msg.payload;
+                : current ? { ...msg.payload, current } : msg.payload;
             const result = await writeElement(await authoringContext(), request);
             let transactionId: string | undefined;
             if (result.success && !isPreviewing()) {
                 transactionId = recordWriteTransaction(
-                    result.filePath, readFileSync(resolve(projectRoot, result.filePath), 'utf8'), held ? { quoted, id: heldId, held } : undefined);
+                    result.filePath, readFileSync(resolve(projectRoot, result.filePath), 'utf8'));
                 if (result.revision) writeBackIndex = addressable(result.revision.index);
                 const renamedFrom = msg.type === 'element:update' ? msg.payload?.renamedFrom : undefined;
                 if (typeof renamedFrom === 'string' && renamedFrom !== id) options.onIdentitiesMoved?.([{ from: renamedFrom, to: id }]);
@@ -3368,9 +3372,9 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
         // order they arrived. A layout message names the whole layout of its
         // diagram, so one that a newer message for the same diagram has overtaken
         // is dropped rather than written.
-        const handleMutation = (data: any) => {
+        const handleMutation = async (data: any) => {
             handling = { client: ws, found: new Map() };
-            return handleMessage(data);
+            try { await handleMessage(data); } finally { handling = undefined; }
         };
         ws.on('message', (data: any) => {
             let type: string | undefined;
@@ -3407,8 +3411,6 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
             writeBackIndex = undefined;
             initialMessages.length = 0;
             initialMessages.push(...publication);
-            const published = currentModel();
-            if (published) ownWrites.published(published.sourceHashes ?? {}, published.elements);
 
             for (const client of clients) {
                 if (client.readyState === 1) { // WebSocket.OPEN

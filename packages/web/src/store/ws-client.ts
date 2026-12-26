@@ -19,7 +19,7 @@ import type {
     RelationshipUpdateRequest, RelationshipUpdateResultMessage,
     ElementDeleteResultMessage,
 } from '@engine/browser';
-import type { DashboardDTO, ChatMessage, ProposedChange, UserPreferencesDTO } from '@engine/browser';
+import type { DashboardDTO, ChatMessage, MemoElement, ProposedChange, UserPreferencesDTO } from '@engine/browser';
 
 type ExtendedServerMessage = ServerMessage | {
     type: 'dhf:template:save:result';
@@ -858,9 +858,11 @@ export function requestRefresh(): void {
     }
 }
 
-/** Send an element update to the CLI server for 2-way sync */
-export function sendElementUpdate(element: any): Promise<ElementMutationResultMessage['payload']> {
-    return sendElementMutation('element:update', element);
+/** Send an element update. `from` is the element the edit started from, so the server writes only what the edit changed. */
+export function sendElementUpdate(element: any, from: Partial<MemoElement>): Promise<ElementMutationResultMessage['payload']> {
+    const { name, kind, doc, attributes, portSpec } = from;
+    return sendElementMutation('element:update', { ...element,
+        editedFrom: { name, kind, direction: portSpec?.direction, conjugated: portSpec?.isConjugated, doc, attributes } });
 }
 
 /** Send a new element creation to the CLI server */

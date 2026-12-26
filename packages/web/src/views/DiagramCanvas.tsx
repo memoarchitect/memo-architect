@@ -2587,7 +2587,7 @@ function DiagramCanvasInner() {
                     onInlineEdit: (nodeId: string, newName: string) => {
                         if (!el) return;
                         const updated = { ...el, name: newName };
-                        sendElementUpdate(updated);
+                        sendElementUpdate(updated, el);
                     },
                 },
             };
@@ -3943,7 +3943,7 @@ function DiagramCanvasInner() {
                     setNodeCtx({ x: e.clientX, y: e.clientY, nodeId, nodeKind: kind });
                 },
                 onInlineEdit: (_nodeId: string, newName: string) => {
-                    sendElementUpdate({ id: tempId, name: newName, kind, construct, layer });
+                    sendElementUpdate({ id: tempId, name: newName, kind, construct, layer }, { name, kind });
                 },
             },
         };

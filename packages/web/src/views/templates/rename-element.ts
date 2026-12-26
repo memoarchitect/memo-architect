@@ -30,7 +30,7 @@ export async function renameElement(elementId: string, label: string): Promise<{
     try {
         // The label goes in the edit's attributes too: the element's own may still hold the old one.
         const result = await sendElementUpdate({ ...element, id, shortName, name: label, attributes: { ...element.attributes, label },
-            ...(id !== elementId ? { renamedFrom: elementId } : {}) });
+            ...(id !== elementId ? { renamedFrom: elementId } : {}) }, element);
         if (!result.success) return { error: result.error ?? 'The name could not be written.' };
         const warning = (result as { warning?: { message?: string } }).warning?.message;
         if (id === elementId) { await awaitModelAfter(before); return { id, warning }; }
@@ -46,7 +46,7 @@ async function patchElement(elementId: string, patch: ElementPatch, refused: str
     const element = before?.elements[elementId];
     if (!before || !element) return { error: 'The element is no longer in the model.' };
     try {
-        const result = await sendElementUpdate(elementWithPatch(element, patch));
+        const result = await sendElementUpdate(elementWithPatch(element, patch), element);
         if (!result.success) return { error: result.error ?? refused };
         await awaitModelAfter(before);
         return {};

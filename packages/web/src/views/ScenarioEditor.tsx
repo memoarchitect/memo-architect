@@ -108,7 +108,7 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
     const saveSteps = useCallback(() => {
         if (!selectedElement || !editingSteps) return;
         const doc = serializeSteps(editingSteps);
-        sendElementUpdate({ ...selectedElement, doc });
+        sendElementUpdate({ ...selectedElement, doc }, selectedElement);
         setEditingSteps(null);
     }, [selectedElement, editingSteps]);
 

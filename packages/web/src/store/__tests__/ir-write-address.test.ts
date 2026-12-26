@@ -63,9 +63,11 @@ beforeEach(() => {
 
 describe('write addressing', () => {
     it('quotes the current IR identity on an element update', async () => {
-        void wsClient.sendElementUpdate({ ...element('pump'), name: 'Pump A' }).catch(() => undefined);
+        void wsClient.sendElementUpdate({ ...element('pump'), name: 'Pump A' }, element('pump')).catch(() => undefined);
         const update = sent.find(message => message.type === 'element:update');
         expect(update?.payload.irIdentity).toBe(model.irIdentities!.pump);
+        // The server writes what differs from what the page held.
+        expect(update?.payload.editedFrom.name).toBe(element('pump').name);
     });
 
     it('does not invent an identity for an element being created', async () => {
@@ -86,7 +88,7 @@ describe('write addressing', () => {
 
     it('sends no identity when the revision does not project the element', async () => {
         useModelStore.setState({ model: { ...model, irIdentities: {} } });
-        void wsClient.sendElementUpdate(element('pump')).catch(() => undefined);
+        void wsClient.sendElementUpdate(element('pump'), element('pump')).catch(() => undefined);
         const update = sent.find(message => message.type === 'element:update');
         expect(update?.payload.irIdentity).toBeUndefined();
     });

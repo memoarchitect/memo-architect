@@ -37,7 +37,7 @@ export interface PreviewAnswer {
 /** What saving the patch would write, and the compiler's verdict on it. Writes nothing. */
 export async function previewElementUpdate(element: MemoElement, patch: ElementPatch): Promise<PreviewAnswer> {
     try {
-        const answer = await sendElementUpdate({ ...elementWithPatch(element, patch), preview: true });
+        const answer = await sendElementUpdate({ ...elementWithPatch(element, patch), preview: true }, element);
         return { success: answer.success, error: answer.error, preview: answer.preview };
     } catch (error) {
         return { success: false, error: error instanceof Error ? error.message : String(error) };

@@ -26,7 +26,7 @@ let server: DevServer | undefined;
 const sockets: WebSocket[] = [];
 afterEach(() => { for (const socket of sockets.splice(0)) socket.close(); server?.close(); server = undefined; });
 
-/** One browser tab: the model it was sent, and its element edits. */
+/** One browser tab: the model it was sent, its element edits, and what it shows before the rebuild. */
 async function openPage(port: number) {
     const socket = new WebSocket(`ws://127.0.0.1:${port}`);
     sockets.push(socket);
@@ -37,24 +37,29 @@ async function openPage(port: number) {
         if (message.type === 'model:update') {
             model = message.payload; session = message.revision.workspaceSessionId; revision = message.revision.revision; done();
         }
-        if (message.type === 'element:mutation:result') answers.get(message.payload.requestId)?.(message.payload);
+        if (message.type === 'element:mutation:result' || message.type === 'relationship:create:result') answers.get(message.payload.requestId)?.(message.payload);
     }));
     await loaded;
     let count = 0;
+    const send = (type: string, payload: Record<string, unknown>, target: string) => {
+        const requestId = `edit-${++count}`;
+        const answer = new Promise<any>(done => answers.set(requestId, done));
+        socket.send(JSON.stringify({ type, payload: { ...payload, requestId,
+            precondition: { workspaceSessionId: session, baseRevision: revision, sourceFile: file, expectedSourceHash: model.sourceHashes![file], targetElementIds: [target] } } }));
+        return answer;
+    };
     return {
-        /** Edit an element as the page holds it now. */
-        edit(name: string, change: { doc?: string; subjectDescription?: string }) {
+        /** Edit an element as the page holds it now. With `show`, the page shows the change at once. */
+        edit(name: string, change: { doc?: string; subjectDescription?: string }, show = false) {
             const element = model.elements[`quick_edits::${name}`];
-            const requestId = `edit-${++count}`;
-            const answer = new Promise<any>(done => answers.set(requestId, done));
-            socket.send(JSON.stringify({ type: 'element:update', payload: {
-                ...element, ...(change.doc ? { doc: change.doc } : {}),
-                attributes: { ...element.attributes, ...(change.subjectDescription ? { subjectDescription: change.subjectDescription } : {}) },
-                requestId, irIdentity: model.irIdentities?.[element.id],
-                precondition: { workspaceSessionId: session, baseRevision: revision, sourceFile: file, expectedSourceHash: model.sourceHashes![file], targetElementIds: [element.id] },
-            } }));
-            return answer;
+            const { doc, ...attributes } = change;
+            const edited = { ...element, ...(doc ? { doc } : {}), attributes: { ...element.attributes, ...attributes } };
+            if (show) model = { ...model, elements: { ...model.elements, [element.id]: edited } };
+            return send('element:update', { ...edited, irIdentity: model.irIdentities?.[element.id],
+                editedFrom: { name: element.name, kind: element.kind, doc: element.doc, attributes: element.attributes } }, element.id);
         },
+        link: () => send('relationship:create', { type: 'derivedFrom', sourceId: 'quick_edits::alpha', targetId: 'quick_edits::beta', direction: 'outgoing' }, 'quick_edits::alpha'),
+        step: () => send('element:create', { name: 'Another', operationalContext: { operation: 'context', level: 'clinical' } }, 'quick_edits::alpha'),
     };
 }
 
@@ -114,6 +119,36 @@ describe.runIf(compilerConfigured && examplesPresent)('writes made before the re
         });
     }, 120_000);
 
+    it('writes a change that is changed back before the rebuild', async () => {
+        await withServer(async ({ port, text }) => {
+            const page = await openPage(port);
+            expect((await page.edit('alpha', { subjectDescription: 'first' }, true)).success).toBe(true);
+            expect((await page.edit('alpha', { subjectDescription: 'a' }, true)).success).toBe(true);
+            expect(text()).toContain('subjectDescription = "a"');
+            expect(text()).not.toContain('first');
+        });
+    }, 120_000);
+
+    it('refuses work that is named and placed by the model the page has not received', async () => {
+        await withServer(async ({ port, text }) => {
+            const page = await openPage(port);
+            expect((await page.edit('alpha', { doc: 'Alpha changed.' })).success).toBe(true);
+            const written = text();
+            expect(await page.step()).toMatchObject({ success: false, conflict: true });
+            expect(text()).toBe(written);
+        });
+    }, 120_000);
+
+    it('refuses a link from another tab too', async () => {
+        await withServer(async ({ port, text }) => {
+            const [one, two] = [await openPage(port), await openPage(port)];
+            expect((await one.edit('alpha', { doc: 'Alpha changed.' })).success).toBe(true);
+            const written = text();
+            expect(await two.link()).toMatchObject({ success: false, error: expect.stringMatching(/changed/) });
+            expect(text()).toBe(written);
+        });
+    }, 120_000);
+
     it('refuses an edit from another tab that has not seen the first tab\'s write', async () => {
         await withServer(async ({ port, text }) => {
             const [one, two] = [await openPage(port), await openPage(port)];
@@ -139,7 +174,7 @@ describe.runIf(compilerConfigured && examplesPresent)('writes made before the re
 
 describe('the chain of one page\'s writes', () => {
     it('starts again after a change from outside', () => {
-        const writes = new OwnWrites<string>();
+        const writes = new OwnWrites();
         writes.record('f', 'a', 'b', 'page');
         expect(writes.follows('f', 'a', 'b', 'page')).toBe(true);
         expect(writes.follows('f', 'a', 'b', 'other')).toBe(false);

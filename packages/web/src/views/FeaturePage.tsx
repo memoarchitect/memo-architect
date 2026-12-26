@@ -87,7 +87,7 @@ export function FeaturePage({ featureId }: { featureId: string }) {
             if (next === undefined) continue;
             if (next.trim()) attributes[f.key] = next; else delete attributes[f.key];
         }
-        const result = await sendElementUpdate({ ...element, attributes, doc: draft.description ?? element.doc });
+        const result = await sendElementUpdate({ ...element, attributes, doc: draft.description ?? element.doc }, element);
         if (result.success) setDraft({});
         return result;
     });

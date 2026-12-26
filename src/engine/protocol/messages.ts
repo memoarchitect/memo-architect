@@ -539,6 +539,8 @@ export interface ElementUpdateMessage {
         doc?: string;
         attributes?: Record<string, string>;
         precondition: ModelMutationPrecondition;
+        /** What the page held when the edit began: only what differs from it is written. */
+        editedFrom?: { name?: string; kind?: string; direction?: string; conjugated?: boolean; doc?: string; attributes?: Record<string, string> };
         /** Answer with what the write would be (`WritePreview`) and write nothing. */
         preview?: boolean;
     };

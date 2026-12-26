@@ -1406,7 +1406,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
         set((s) => ({
             model: s.model ? { ...s.model, elements: { ...s.model.elements, [elementId]: updated } } : null
         }));
-        sendElementUpdate(updated);
+        sendElementUpdate(updated, el);
     },
     bulkUpdateAttributes: (elementIds, attributes) => {
         const { model } = get();
@@ -1417,7 +1417,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
             if (!el) continue;
             const updated = { ...el, attributes: { ...el.attributes, ...attributes } };
             newElements[id] = updated;
-            sendElementUpdate(updated);
+            sendElementUpdate(updated, el);
         }
         set((s) => ({
             model: s.model ? { ...s.model, elements: newElements } : null
@@ -1659,7 +1659,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
                 ? { ...state.model, elements: { ...state.model.elements, [elementId]: updated } }
                 : null,
         }));
-        sendElementUpdate(updated);
+        sendElementUpdate(updated, element);
     },
     addUserViewpoint: (vp) => set((s) => ({ userViewpoints: [...s.userViewpoints, vp] })),
     updateUserViewpoint: (vp) => set((s) => ({
@@ -1848,7 +1848,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
         try {
             result = elementId.startsWith('new_')
                 ? await sendElementCreate(updated)
-                : await sendElementUpdate(updated);
+                : await sendElementUpdate(updated, el);
         } catch (error) {
             result = { success: false, error: error instanceof Error ? error.message : String(error) };
         }
