@@ -40,10 +40,6 @@ export interface MemoQuerySpec {
     traverse?: string;
     /** ISO GQL / openCypher graph query (`MATCH ... [WHERE ...] RETURN ...`). */
     query?: string;
-    /** Standard clause IDs this template section covers (e.g. `STD-IEC-62304-5-3`). */
-    clauses?: string | string[];
-    /** Software/product safety classes this section applies to (e.g. `["B", "C"]`). */
-    safety_classes?: string | string[];
     /** Output display format (`auto` chooses table, graph, chart, or count based on the returned data shape). */
     display?: 'auto' | 'table' | 'list' | 'matrix' | 'grouped' | 'cards' | 'graph' | 'chart' | 'bar' | 'line' | 'count' | 'metric' | 'json' | 'csv';
     /** Columns to include (for table/grouped) */
@@ -318,6 +314,12 @@ function diagnoseDottedPath(path: string, relationships: boolean): string | unde
     return undefined;
 }
 
+/** The directives of a block that are not among the known ones. */
+export function unknownDirectives(spec: MemoQuerySpec, known: ReadonlySet<string>): string[] {
+    return Object.keys(spec).filter(key => !known.has(key))
+        .map(key => `unknown directive \`${key}:\` (known: ${[...known].sort().join(', ')})`);
+}
+
 /**
  * Validate a query spec against what the engine can execute.
  * Returns a list of human-readable problems; empty means executable.
@@ -326,14 +328,8 @@ export function validateQuerySpec(spec: MemoQuerySpec): string[] {
     if (selectsInterfaces(spec)) return validateInterfacesSpec(spec);
     if (selectsExchanges(spec)) return validateExchangesSpec(spec);
     if (selectsDiagram(spec)) return diagramEmbedFromQuery(spec as Record<string, unknown>).problems;
-    const problems: string[] = [];
+    const problems = unknownDirectives(spec, KNOWN_KEYS);
     const relationships = selectsRelationships(spec);
-
-    for (const key of Object.keys(spec)) {
-        if (!KNOWN_KEYS.has(key)) {
-            problems.push(`unknown directive \`${key}:\` (known: ${[...KNOWN_KEYS].sort().join(', ')})`);
-        }
-    }
 
     if (spec.select !== undefined && !KNOWN_SELECTS.has(spec.select)) {
         problems.push(`unknown \`select: ${spec.select}\` (known: ${[...KNOWN_SELECTS].sort().join(', ')})`);

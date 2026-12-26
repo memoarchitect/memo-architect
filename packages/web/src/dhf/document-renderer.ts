@@ -29,7 +29,7 @@
 
 import { columnCell, columnLabel } from './query-columns';
 import { documentRows } from './query-context';
-import { exchangesDocument, executeQuery, selectsExchanges, validateExchangesSpec, interfacesDocument, interfacesLayout, parseColumn, parseInterfacesDirective, parseMemoQuery, resolveColumns, rowField, type QueryRow, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
+import { exchangesDocument, executeQuery, selectsExchanges, validateExchangesSpec, interfacesDocument, interfacesLayout, parseColumn, parseInterfacesDirective, parseMemoQuery, renderGraphQuery, selectsGraph, resolveColumns, rowField, type QueryRow, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 import { effectiveVersion, effectiveProductName, resolveDocumentSystem } from './document-chrome';
 import { extractFrontmatterScalar } from './template-utils';
@@ -417,6 +417,7 @@ function resolveDirectives(
         const ctx = documentRows(model);
         let rows: QueryRow[];
         try {
+            if (selectsGraph(spec)) return `\n\n${renderGraphQuery(spec, model)}\n\n`;
             rows = executeQuery(spec, ctx);
         } catch (e) {
             return `<span class="directive-error">⚠ memo-query — ${escapeHtml(e instanceof Error ? e.message : String(e))}</span>`;

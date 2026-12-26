@@ -8,6 +8,7 @@
 import chalk from 'chalk';
 import { dirname } from 'node:path';
 import { lintTemplates, templateVocabulary, type LintFinding, type TemplateVocabulary } from '../../engine/index.js';
+import { loadStandardsLibrary } from '@memoarchitect/tools';
 import { findConfigFile } from '../../engine/index.js';
 import { loadProjectModel } from '../../engine/index.js';
 import { loadProjectSettings } from '../../engine/index.js';
@@ -59,7 +60,7 @@ export async function dhfLintCommand(options: DhfLintOptions = {}): Promise<void
         }
     }
 
-    const report = lintTemplates({ kindRegistry, relationshipRegistry, knownLayers, vocabulary, filter: options.filter });
+    const report = lintTemplates({ standards: loadStandardsLibrary(cwd), kindRegistry, relationshipRegistry, knownLayers, vocabulary, filter: options.filter });
 
     if (options.json) {
         console.log(JSON.stringify(report, null, 2));

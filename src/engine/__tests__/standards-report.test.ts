@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { standardsFixture } from '@memoarchitect/tools/testing';
 import { loadStandardsLibrary, computeStandardsReport, collectDocumentClauses, type StandardsReport } from '../index.js';
 import { renderStandardsBlock, parseMemoStandards, validateStandardsSpec } from '../dhf/standards-block.js';
+import { lintTemplateContent } from '../dhf/template-lint.js';
 import { createQueryContext } from '../dhf/query-engine.js';
 import type { ValidationResult, CompletenessReport } from '../index.js';
 
@@ -28,6 +29,24 @@ describe('document claims', () => {
         });
         const iso14971 = report.standards.find(s => s.designation === 'ISO 14971:2019')!;
         expect(iso14971.clauses.find(c => c.clauseNumber === '4.4')?.status).toBe('claimed');
+    });
+});
+
+describe('a clause the library does not have', () => {
+    const content = '---\nstandard: ISO 14971:2019\nclauses: ["4.4", "44", "ISO 9999 §1"]\n---\n';
+
+    it('is named by the report block, and never dropped', () => {
+        const documentClauses = collectDocumentClauses([{ id: 'DOC-1', title: 'Plan', content }], library);
+        const report = computeStandardsReport({ library, regimes: ['CE'], documentClauses });
+        const block = renderStandardsBlock({ standard: '14971', display: 'summary' }, report, contextFor(report));
+        expect(block).toContain('_Plan_ `DOC-1` cites ISO 14971:2019 §44');
+        expect(renderStandardsBlock({}, report, contextFor(report))).toContain('cites ISO 9999 §1');
+        expect(block).not.toContain('§4.4,');
+    });
+
+    it('is an error in a template', () => {
+        const findings = lintTemplateContent('x/y', 'y.md', content, { standards: library }).filter(({ rule }) => rule.startsWith('unknown-'));
+        expect(findings.map(({ rule }) => rule)).toEqual(['unknown-clause', 'unknown-standard']);
     });
 });
 

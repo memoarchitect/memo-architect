@@ -6,6 +6,7 @@ import { dhfLintCommand } from '../dhf-lint.js';
 import {
     createQueryContext, executeQuery, lintTemplates, loadTemplate, parseMemoQuery, processMemoQueryBlocks, renderQueryResult, templateVocabulary, type MemoQuerySpec,
 } from '../../../engine/index.js';
+import { loadStandardsLibrary } from '@memoarchitect/tools';
 import { compilerConfigured, examplesPresent, withExample } from '@memoarchitect/tools/testing';
 
 // ─── The shipped DHF templates agree with the ontology they query ────────────
@@ -23,6 +24,7 @@ describe.runIf(compilerConfigured && examplesPresent)('the shipped DHF templates
             expect([...vocabulary.disciplines]).toContain('disciplineCybersecurity');
             expect([...vocabulary.documentKinds]).toContain('threatModel');
             const report = lintTemplates({
+                standards: loadStandardsLibrary(),
                 vocabulary,
                 kindRegistry: registry, relationshipRegistry: project.registries!.relationshipRegistry ?? undefined,
                 knownLayers: new Set(registry.entries().map(e => e.layer).filter((l): l is string => Boolean(l) && l !== 'unknown')),

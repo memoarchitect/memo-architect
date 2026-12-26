@@ -113,6 +113,12 @@ describe('renderDhfDocumentHtml', () => {
         expect(html).toContain('<td>1000</td>');
     });
 
+    it('writes a graph query as the export does, and says what is wrong with one', () => {
+        const render = (query: string) => renderDhfDocumentHtml(`\`\`\`memo-query\nquery: ${query}\n\`\`\``, model, settings(), doc());
+        expect(render('MATCH (h:Hazard) RETURN COUNT(h) AS Total')).toContain('<th>Total</th>');
+        expect(render('MATCH (h:Hazard) RETURN x.name')).toContain('`x` is not a variable');
+    });
+
     it('renders memo-query count display', () => {
         const md = '```memo-query\nkind: Hazard\ndisplay: count\nlabel: Total hazards\n```';
         const html = renderDhfDocumentHtml(md, model, settings(), doc());

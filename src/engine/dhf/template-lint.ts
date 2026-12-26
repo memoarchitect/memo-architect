@@ -22,13 +22,13 @@ import { parseFrontmatter, findVendorTemplatesDir, listBuiltinTemplates } from '
 import {
     parseMemoQuery, validateQuerySpec, parseWhereClause, unqualifyEnum, selectsInterfaces,
     selectsDiagram, selectsExchanges, htmlCommentRanges, isCommentedOut, selectsRelationships, kindList, exceptList,
-    endpointOf, RELATIONSHIP_FIELDS, type MemoQuerySpec,
+    endpointOf, RELATIONSHIP_FIELDS, selectsGraph, validateGraphSpec, type MemoQuerySpec,
 } from './query-executor.js';
 import { kindsRead } from './query-rows.js';
 import { parseMemoStandards, validateStandardsSpec } from './standards-block.js';
 import { parseDiagramDirective } from './diagram-embed.js';
-import type { ApiElement, ApiModel, KindRegistry, RelationshipRegistry } from '@memoarchitect/tools';
-import { toModelType } from '@memoarchitect/tools';
+import type { ApiElement, ApiModel, KindRegistry, RelationshipRegistry, StandardsLibrary } from '@memoarchitect/tools';
+import { formatClauseReference, resolveClause, toModelType } from '@memoarchitect/tools';
 
 export type LintSeverity = 'error' | 'warning';
 
@@ -57,6 +57,8 @@ export interface LintOptions {
     knownLayers?: Set<string>;
     /** The names `disciplines:` and `document_kind:` may use. Omit to skip those checks. */
     vocabulary?: TemplateVocabulary;
+    /** The standards `clauses:` may cite. Omit to skip that check. */
+    standards?: StandardsLibrary;
     /** Restrict to templates whose id starts with this prefix. */
     filter?: string;
 }
@@ -185,6 +187,7 @@ function lintFrontmatter(
     frontmatter: Record<string, unknown>,
     findings: LintFinding[],
     vocabulary?: TemplateVocabulary,
+    standards?: StandardsLibrary,
 ): void {
     for (const key of REQUIRED_FRONTMATTER) {
         const value = frontmatter[key];
@@ -196,6 +199,18 @@ function lintFrontmatter(
             findings.push({
                 severity: 'error', template: templateId, file, rule: 'frontmatter-required',
                 message: `missing frontmatter \`${key}:\``,
+            });
+        }
+    }
+
+    if (standards?.standards.size && Array.isArray(frontmatter.clauses)) {
+        for (const entry of frontmatter.clauses) {
+            const resolution = resolveClause(standards, String(entry), typeof frontmatter.standard === 'string' ? frontmatter.standard : undefined);
+            if (resolution.ok) continue;
+            findings.push({
+                severity: 'error', template: templateId, file, rule: resolution.reason,
+                message: `\`clauses: ${String(entry)}\` — the clause library has no ${resolution.reason === 'unknown-standard'
+                    ? `standard "${resolution.ref.designation}"` : `clause ${formatClauseReference(resolution.ref)}`}`,
             });
         }
     }
@@ -241,6 +256,13 @@ function lintQueryBlock(
 ): void {
     const add = (severity: LintSeverity, rule: string, message: string) =>
         findings.push({ severity, template: templateId, file, block, rule, message });
+
+    // A graph query has its own directives, and names kinds, relationships and attributes itself.
+    if (selectsGraph(spec)) {
+        const vocabulary = { kinds: options.kindRegistry?.toDefinitionDTOs(), relationships: options.relationshipRegistry?.toDefinitionDTOs() };
+        for (const problem of validateGraphSpec(spec, vocabulary)) add('error', 'query-unexecutable', problem);
+        return;
+    }
 
     // 1. Executable as written (where/sort/columns shape/display/traverse/typos)
     for (const problem of validateQuerySpec(spec)) {
@@ -486,7 +508,7 @@ export function lintTemplateContent(
     // `snippets/approval-block` — matching only `shared/` reported all four
     // snippets as missing every required frontmatter key.
     if (!templateId.startsWith('shared/') && !templateId.startsWith('snippets/')) {
-        lintFrontmatter(templateId, file, frontmatter as Record<string, unknown>, findings, options.vocabulary);
+        lintFrontmatter(templateId, file, frontmatter as Record<string, unknown>, findings, options.vocabulary, options.standards);
     }
 
     // A block parked inside an HTML comment renders nothing, so it is not a

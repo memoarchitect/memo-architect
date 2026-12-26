@@ -60,6 +60,7 @@ export * from '../dhf/diagram-embed.js';
 
 // The rows a document's query block selects: the preview shows what the export writes.
 export * from '../dhf/query-rows.js';
+export * from '../dhf/gql-engine.js';
 
 // The list of documents a release's design history has, and where each is held.
 export * from '../dhf/design-history.js';
