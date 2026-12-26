@@ -1,0 +1,7 @@
+.aiw { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.aiw-tabs { display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #E5E7EB; background: #fff; flex-shrink: 0; }
+.aiw-tabs button { padding: 5px 12px; border: 1px solid transparent; border-radius: 6px; background: none; color: #4B5563; font-size: 13px; cursor: pointer; }
+.aiw-tabs button:hover { background: #F3F4F6; }
+.aiw-tabs button[aria-current] { background: #F0FDF9; border-color: #A7F3D0; color: #065F46; font-weight: 600; }
+.aiw-count { margin-left: 6px; padding: 0 6px; border-radius: 9px; background: #92400E; color: #fff; font-size: 11px; font-weight: 700; }
+.aiw-body { flex: 1; min-height: 0; overflow: hidden; }
