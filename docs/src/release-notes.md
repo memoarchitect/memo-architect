@@ -2,6 +2,12 @@
 
 Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## 1.1.0
+
+### Changed
+
+- **Breaking:** `kind:` in a `memo-query` block reads a kind and every kind that specializes it, the kinds your own model declares included. It read elements of exactly that kind, so a table on `PhysicalPort` left out a `Usb2Port`. A graph query and `where: kind is` already read specializations. Tables and counts in your own templates can get more rows: name the kinds a table must leave out in the new `except:`, such as `except: SOUPSoftwareModule`.
+
 ## 1.0.0
 
 The first stable release. It uses MEMO Ontology and Tools 1.0.0. The ontology has breaking changes: [Move a model to MEMO 1.0](https://memoarchitect.com/memo/reference/migration-1.0/) gives the steps, and [What stays the same in 1.x](https://memoarchitect.com/memo/reference/stability/) says what later releases can change.
@@ -15,7 +21,6 @@ The first stable release. It uses MEMO Ontology and Tools 1.0.0. The ontology ha
 - SOUP and SBOM are separate pages. SOUP has the library, and the SOUP in each system with its requirements, defects, traceability, and risk and segregation.
 - **Design History** is now **Releases**.
 - Architect reads and writes the new relationship names `PackagedIn`, `DeployedOn` and `RunsOn`. The Deployment page offers the part that contains a processing node, in place of `HostedBy`.
-- **Breaking:** `kind:` in a `memo-query` block reads a kind and every kind that specializes it, the kinds your own model declares included. It read elements of exactly that kind, so a table on `PhysicalPort` left out a `Usb2Port`. A graph query and `where: kind is` already read specializations. Tables and counts in your own templates can get more rows: name the kinds a table must leave out in the new `except:`, such as `except: SOUPSoftwareModule`.
 - **Breaking:** The `opensysml` compiler provider is removed. Architect supports `sysml-toolkit` and `syside`.
 - The heading of a box in a diagram uses the SysML notation, such as `«part» pump : InfusionPump`.
 - Saving a document template no longer relaunches the app.

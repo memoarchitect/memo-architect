@@ -68,6 +68,12 @@ memo-architect export dhf --target iso-14971/rmp --format docx
 memo-architect dhf review-packet --output ./v1-baseline
 ```
 
+!!! warning "Commands that leave out part of the model"
+    `memo-architect dhf status`, `snapshot`, `diff`, `redline`, `draft` and `review-packet` use an older document
+    generator, not the templates. So does `export dhf` in a project that has no documents. It leaves out elements whose kind is a specialization of the one it looks for, and shows at most 100
+    elements in many tables. Do not use their output as a complete document. Start
+    your documents from templates, then use `export doc` or `export dhf`.
+
 ### Diagrams in a document
 
 A `memo-query` block with `select: diagram` embeds a model view, its authored description, and optionally its exposed elements table into any section of a document:
