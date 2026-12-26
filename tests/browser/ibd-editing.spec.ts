@@ -270,6 +270,20 @@ test('a connector\'s own routing type is kept when the view is reopened, after a
     await expect.poll(() => isStraight(page, a.id), { timeout: 15_000 }).toBe(true);
 });
 
+test('reset to the default layout gives a connector back the diagram\'s routing', async ({ page }) => {
+    await openDiagram(page);
+    const a = await selectConnector(page, 0);
+    await page.getByLabel('Selected connector routing').selectOption('straight');
+    await settle(page);
+    expect(await isStraight(page, a.id)).toBe(true);
+    await page.getByTitle('Reset this view to its default layout').click();
+    await settle(page);
+    await expect.poll(() => isStraight(page, a.id), { timeout: 10_000 }).toBe(false);
+    await page.getByTitle('Undo last diagram edit').click();
+    await settle(page);
+    await expect.poll(() => isStraight(page, a.id), { timeout: 10_000 }).toBe(true);
+});
+
 test('auto-route and reset to the default layout can both be undone', async ({ page }) => {
     await openDiagram(page);
     await manualRouting(page).click();
