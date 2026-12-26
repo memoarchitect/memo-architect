@@ -201,7 +201,6 @@ place), compute counts from the whole model (counts are the workspace's), copy t
 - `ui-layering.test.ts`: nothing under `components/ui/` imports the store, `@memoarchitect/tools` or
   model interpretation.
 - `one-palette.test.ts`: no repository table of kind or layer colours.
-- `app-sidebar.test.tsx`: every sidebar button is named; navigation entries are all reachable.
 
 Before calling a change done: the type check and `pnpm run test:web` pass, a new behaviour has a test,
 and nothing in the change adds to the "Known debt" table in [ui-guidelines.md](ui-guidelines.md).

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ─── Section 13.3 runtime budget gate ─────────────────────────────────────────
 //
-// Measures the design's runtime ceilings on GPCA and FAILS when one is
+// Measures the design's runtime ceilings on a shipped example and FAILS when one is
 // exceeded. Section 13.3 calls restart cost "a first-class non-functional
 // requirement", and section 18.4 deliverable 9 asks for the budgets "enforced
 // in CI as a gate, not a report" — so this exits non-zero rather than printing
@@ -12,15 +12,15 @@
 //
 // What is measured, and what that measurement is worth:
 //
-//   coldBootstrap             a real model export over GPCA. It resolves
+//   coldBootstrap             a real model export of the example. It resolves
 //                             the import closure, parses every ontology and
 //                             project file, builds the registries and the
 //                             model — exactly what a runtime restart redoes.
 //                             Includes node startup, so it over-reports.
-//   incrementalProjectRebuild a real edit to one GPCA catalog file, recompiled
+//   incrementalProjectRebuild a real edit to one file of the example, recompiled
 //                             through the selected compiler with the rest of
 //                             the closure warm — the save-to-revision path.
-//                             Run on a copy of GPCA, so the checkout is never
+//                             Run on a copy, so the checkout is never
 //                             edited.
 //
 // `supervisedRestart` is deliberately NOT simulated here. It is a process
@@ -30,7 +30,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +40,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const architectRoot = resolve(here, '..');
 const toolsRoot = dirname(createRequire(import.meta.url).resolve('@memoarchitect/tools/package.json'));
 const cli = resolve(toolsRoot, 'scripts/model-export.mjs');   // loads the project and writes its model export
-const gpca = resolve(architectRoot, '../memo/examples/gpca-pump');
 
 const report = process.argv.includes('--report');
 const RUNS = 3;
@@ -49,13 +48,10 @@ if (!existsSync(resolve(architectRoot, 'lib/engine/server/runtime-budget.js'))) 
     console.error('Not built. Run: pnpm run build:cli');
     process.exit(1);
 }
-if (!existsSync(gpca)) {
-    console.error(`GPCA example not found at ${gpca}`);
-    process.exit(1);
-}
-
 const { RUNTIME_BUDGET_MS } = await import(resolve(architectRoot, 'lib/engine/server/runtime-budget.js'));
 const { findSysmlFiles, discoverProjectSources, RECOMMENDED_COMPILER, compileModelWithSelected } = await import('@memoarchitect/tools');
+const { copyExample } = await import('@memoarchitect/tools/testing');
+const EXAMPLE = 'gastric-bypass-variants';   // the largest model that ships with the ontology
 
 const compiler = process.env.MEMO_TEST_COMPILER ?? process.env.MEMO_TOOLCHAIN_COMPILER ?? RECOMMENDED_COMPILER;
 process.env.MEMO_TOOLCHAIN_COMPILER = compiler;
@@ -65,15 +61,17 @@ const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 // ── coldBootstrap ────────────────────────────────────────────────────────────
 function measureColdBootstrap() {
     const samples = [];
+    const root = copyExample(EXAMPLE, 'memo-budget-cold-');
     for (let i = 0; i < RUNS; i++) {
         const out = resolve(tmpdir(), `memo-budget-${i}.json`);
         const start = process.hrtime.bigint();
         execFileSync('node', [cli, out], {
-            cwd: gpca, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024,
+            cwd: root, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024,
         });
         samples.push(Number(process.hrtime.bigint() - start) / 1e6);
         rmSync(out, { force: true });
     }
+    rmSync(root, { recursive: true, force: true });
     return samples;
 }
 
@@ -81,8 +79,7 @@ function measureColdBootstrap() {
 // One file changes; everything else stays warm. That is the save-to-published-
 // revision path, and the only one with a sub-second ceiling.
 async function measureIncrementalRebuild() {
-    const root = mkdtempSync(join(tmpdir(), 'memo-budget-gpca-'));
-    cpSync(gpca, root, { recursive: true, filter: source => !/[\\/](\.memo|\.venv|node_modules)([\\/]|$)/.test(source) });
+    const root = copyExample(EXAMPLE, 'memo-budget-edit-');
     try {
         const sources = discoverProjectSources(root);
         const options = {
@@ -95,11 +92,11 @@ async function measureIncrementalRebuild() {
             force: true,
         };
         const files = findSysmlFiles(root);
-        const target = files.find(f => f.endsWith('gpca_risk.sysml')) ?? files[0];
+        const target = files[0];
         const original = readFileSync(target, 'utf-8');
         const compile = async () => {
             const result = await compileModelWithSelected(options);
-            if (!result.accepted) throw new Error('GPCA did not compile; the budget cannot be measured.');
+            if (!result.accepted) throw new Error('The example did not compile; the budget cannot be measured.');
         };
 
         await compile();   // warm the closure — not measured
@@ -125,7 +122,7 @@ const measured = [
 ];
 
 let failures = 0;
-console.log(`Section 13.3 runtime budgets — GPCA, median of ${RUNS}\n`);
+console.log(`Section 13.3 runtime budgets — ${EXAMPLE}, median of ${RUNS}\n`);
 for (const [path, samples] of measured) {
     const value = median(samples);
     const budget = RUNTIME_BUDGET_MS[path];

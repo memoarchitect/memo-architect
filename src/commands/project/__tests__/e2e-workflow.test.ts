@@ -6,7 +6,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execSync } from 'node:child_process';
-import { mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { mkdtempSync, realpathSync, symlinkSync, existsSync, readFileSync, rmSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { copyExample } from '@memoarchitect/tools/testing';
@@ -18,8 +18,10 @@ import { ARCHITECT_BIN, MEMO_BIN, TOOLS_ROOT } from './helpers/cli.js';
 // are memo-architect's. Both are run built.
 const MEMO_COMMANDS = new Set(['compile', 'validate', 'toolchain', 'ship-library', 'prune']);
 const cliFor = (cmd: string): string => (MEMO_COMMANDS.has(cmd.trim().split(/\s+/)[0]) ? MEMO_BIN : ARCHITECT_BIN);
-// The MEMO Tools workspace, where the ontology package resolves, as it did when these ran there.
-const REPO_ROOT = TOOLS_ROOT;
+// A workspace of its own, where the ontology package resolves as it does for MEMO Tools: nothing is written in a checkout.
+const WORKSPACE = realpathSync(mkdtempSync(join(tmpdir(), 'memo-e2e-workspace-')));
+symlinkSync(join(TOOLS_ROOT, 'node_modules'), join(WORKSPACE, 'node_modules'), 'dir');
+afterAll(() => rmSync(WORKSPACE, { recursive: true, force: true }));
 
 function run(cmd: string, cwd: string): string {
     return execSync(`node ${cliFor(cmd)} ${cmd}`, {
@@ -140,8 +142,8 @@ describe('E2E: memo init → validate → export', () => {
     });
 
     it('memo init --ontology selects a different ontology', () => {
-        // Run from REPO_ROOT so ontology packages are discoverable
-        const output = run(`init ${join(tmpDir, 'test-core-device')} --ontology @memoarchitect/ontology --no-install`, REPO_ROOT);
+        // Run from WORKSPACE so ontology packages are discoverable
+        const output = run(`init ${join(tmpDir, 'test-core-device')} --ontology @memoarchitect/ontology --no-install`, WORKSPACE);
 
         expect(output).toContain('Creating MEMO model');
         expect(output).toContain('Model created');
@@ -164,9 +166,9 @@ describe('E2E: memo init → validate → export', () => {
 
     it('memo init inside the workspace locks against the resolved ontology', () => {
         const dirName = `tmp-e2e-lock-device-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
-        const projectDir = join(REPO_ROOT, dirName);
+        const projectDir = join(WORKSPACE, dirName);
         try {
-            const output = run(`init ${projectDir} --no-install`, REPO_ROOT);
+            const output = run(`init ${projectDir} --no-install`, WORKSPACE);
             expect(output).toContain('Created memo.lock.yaml');
 
             const lock = readFileSync(join(projectDir, 'memo.lock.yaml'), 'utf-8');
@@ -180,18 +182,18 @@ describe('E2E: memo init → validate → export', () => {
     });
 
     it('memo init --ontology rejects unknown ontology', () => {
-        // Run from REPO_ROOT so ontology packages are discoverable (and validation triggers)
+        // Run from WORKSPACE so ontology packages are discoverable (and validation triggers)
         const { exitCode, stdout } = runMayFail(
             `init ${join(tmpDir, 'test-bad')} --ontology @memoarchitect/nonexistent`,
-            REPO_ROOT
+            WORKSPACE
         );
         expect(exitCode).not.toBe(0);
         expect(stdout).toContain('not found');
     });
 
     it('memo init --list shows available packages', () => {
-        // Run from REPO_ROOT so packages are discoverable
-        const output = run('init --list', REPO_ROOT);
+        // Run from WORKSPACE so packages are discoverable
+        const output = run('init --list', WORKSPACE);
         expect(output).toContain('@memoarchitect/ontology');
         expect(output).toContain('@memoarchitect/');
         expect(output).toContain('(default)');
@@ -199,7 +201,7 @@ describe('E2E: memo init → validate → export', () => {
 
     it('memo init copies the one project skeleton', () => {
         const projectDir = join(tmpDir, 'test-default');
-        const output = run(`init ${projectDir} --no-install`, REPO_ROOT);
+        const output = run(`init ${projectDir} --no-install`, WORKSPACE);
 
         expect(output).toContain('Model created');
         expect(existsSync(join(projectDir, 'model', 'systems', 'product', 'arch', 'logical', 'system.sysml'))).toBe(true);
@@ -216,19 +218,19 @@ describe('E2E: memo init → validate → export', () => {
     });
 
     it('memo init --list shows packages, and neither templates nor examples', () => {
-        const output = run('init --list', REPO_ROOT);
+        const output = run('init --list', WORKSPACE);
         expect(output).toContain('Available ontology packages');
         expect(output).not.toContain('Available templates');
         expect(output).not.toContain('Available examples');
     });
 
     it('memo init has no --template option', () => {
-        const { exitCode } = runMayFail(`init ${join(tmpDir, 'test-no-template')} --template samd --no-install`, REPO_ROOT);
+        const { exitCode } = runMayFail(`init ${join(tmpDir, 'test-no-template')} --template samd --no-install`, WORKSPACE);
         expect(exitCode).not.toBe(0);
     });
 
     it('memo init --example is removed and points at running an example', () => {
-        const { exitCode, stdout } = runMayFail(`init ${join(tmpDir, 'test-no-example')} --example gpca --no-install`, REPO_ROOT);
+        const { exitCode, stdout } = runMayFail(`init ${join(tmpDir, 'test-no-example')} --example gpca --no-install`, WORKSPACE);
         expect(exitCode).not.toBe(0);
         expect(stdout).toContain('memo --example gpca');
     });
@@ -239,7 +241,7 @@ describe('E2E: ontology lock + change detection', () => {
 
     beforeAll(() => {
         // Create a test project inside the monorepo so config resolution finds ontology packages
-        projectDir = join(REPO_ROOT, '.test-lock-' + process.pid);
+        projectDir = join(WORKSPACE, '.test-lock-' + process.pid);
         rmSync(projectDir, { recursive: true, force: true });
         mkdirSync(projectDir, { recursive: true });
         mkdirSync(join(projectDir, 'model'), { recursive: true });
@@ -368,7 +370,7 @@ describe('E2E: custom model validation', () => {
 
     beforeAll(() => {
         // Create a test project inside the monorepo so config resolution finds @memoarchitect/medical-modeling-profile
-        projectDir = join(REPO_ROOT, '.test-custom-device-' + process.pid);
+        projectDir = join(WORKSPACE, '.test-custom-device-' + process.pid);
         rmSync(projectDir, { recursive: true, force: true });
         mkdirSync(projectDir, { recursive: true });
         mkdirSync(join(projectDir, 'model'), { recursive: true });
@@ -453,14 +455,14 @@ describe('E2E: memo install', () => {
 
     beforeAll(() => {
         // Create a project inside the monorepo for config resolution
-        projectDir = join(REPO_ROOT, '.test-install-' + process.pid);
+        projectDir = join(WORKSPACE, '.test-install-' + process.pid);
         rmSync(projectDir, { recursive: true, force: true });
 
         // Use memo init to create a properly configured project
-        run(`init ${projectDir} --no-install`, REPO_ROOT);
+        run(`init ${projectDir} --no-install`, WORKSPACE);
 
         // Create a fake local ontology package to install
-        fakeOntologyDir = join(REPO_ROOT, '.test-fake-ontology-' + process.pid);
+        fakeOntologyDir = join(WORKSPACE, '.test-fake-ontology-' + process.pid);
         rmSync(fakeOntologyDir, { recursive: true, force: true });
         mkdirSync(fakeOntologyDir, { recursive: true });
 
@@ -514,7 +516,7 @@ package FakeOntology {
 
     it('memo install detects local paths automatically', () => {
         // Create another fake package
-        const anotherDir = join(REPO_ROOT, '.test-another-ontology-' + process.pid);
+        const anotherDir = join(WORKSPACE, '.test-another-ontology-' + process.pid);
         rmSync(anotherDir, { recursive: true, force: true });
         mkdirSync(anotherDir, { recursive: true });
         writeFileSync(join(anotherDir, 'memo.package.yaml'), `
@@ -813,7 +815,7 @@ describe('E2E: a model the compiler rejects', () => {
     let projectDir: string;
 
     beforeAll(() => {
-        projectDir = join(REPO_ROOT, '.test-rejected-' + process.pid);
+        projectDir = join(WORKSPACE, '.test-rejected-' + process.pid);
         rmSync(projectDir, { recursive: true, force: true });
         mkdirSync(join(projectDir, 'model', 'catalog'), { recursive: true });
         mkdirSync(join(projectDir, 'model', 'methodology'), { recursive: true });

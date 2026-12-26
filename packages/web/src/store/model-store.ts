@@ -642,16 +642,8 @@ export interface ModelState {
     /** The method step this person last opened, by its qualified name, or null: where they continue. */
     lastStep: string | null;
     setLastStep: (step: string | null) => void;
-    /** The method layers this person hid from the sidebar, by declared name (memo.user.yaml). */
+    /** The method layers this person's memo.user.yaml lists as hidden, kept as it is when their other choices are saved. */
     hiddenMethodLayers: string[];
-    setLayerHidden: (layer: string, hidden: boolean) => void;
-    /**
-     * The sidebar groups folded or opened by hand during this visit, by key. Not saved: what a person keeps of the menu
-     * is only which method layers it shows (`hiddenMethodLayers`). A group with no entry here is folded: nothing opens
-     * on its own (docs/design/ui-guidelines.md).
-     */
-    groupFolds: Record<string, boolean>;
-    setGroupOpen: (group: string, open: boolean) => void;
     /** The dashboard sections this person folded, as `<dashboard id>/<section>` (memo.user.yaml); every other one is open. */
     foldedSections: string[];
     setSectionFolded: (section: string, folded: boolean) => void;
@@ -972,14 +964,6 @@ export const useModelStore = create<ModelState>((set, get) => ({
         saveChoices(get());
     },
     hiddenMethodLayers: [],
-    setLayerHidden: (layer, hidden) => {
-        const current = get().hiddenMethodLayers;
-        if (current.includes(layer) === hidden) return;
-        set({ hiddenMethodLayers: hidden ? [...current, layer] : current.filter(entry => entry !== layer) });
-        saveChoices(get());
-    },
-    groupFolds: {},
-    setGroupOpen: (group, open) => set({ groupFolds: { ...get().groupFolds, [group]: open } }),
     foldedSections: [],
     setSectionFolded: (section, folded) => {
         const current = get().foldedSections;

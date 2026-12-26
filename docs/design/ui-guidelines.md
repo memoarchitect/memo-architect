@@ -24,7 +24,6 @@ defect even when each one looks fine on its own.
 | An element in a list | `ElementChip` | name + kind spans written by hand |
 | An element heading | `ElementHeading` | a new heading layout |
 | An element's colour, name, stereotype | `lib/element-colors.ts`, `lib/element-presentation.ts` | a colour table or `el.kind` string formatting |
-| A sidebar row, heading or fold | `.sb-row`, `.sb-heading`, `.sb-items`, `.sb-folding` in `components/app-sidebar.css` | inline styles in `AppSidebar.tsx` |
 | A fold anywhere (tree, filter, group) | `components/ui/ChevronIcon.tsx` | `▶`/`▼` glyphs, a native `<details>` marker or a new SVG |
 | A search box | `SearchField` in `components/ui/Controls.tsx` | an `<input>` with its own border and padding |
 | An icon button in a panel's toolbar | `ToolButton` in `components/ui/Controls.tsx` (`pressed` for a switch) | a boxed button styled inline |
@@ -55,11 +54,8 @@ writing it. If it truly does not exist and will be used twice, build it as a com
 ## Tokens
 
 Every colour, font size, radius, shadow and transition comes from `src/styles/tokens.ts` (`COLOR`,
-`FONT`, `RADIUS`, `SHADOW`, `TRANSITION`) or, in the sidebar, from the `--sb-*` custom properties in
-`app-sidebar.css`.
+`FONT`, `RADIUS`, `SHADOW`, `TRANSITION`).
 
-- **No hex literals in a component or its CSS.** The sidebar's colours are `--sb-*` custom
-  properties at the top of `app-sidebar.css`; add one there rather than writing a colour in a rule.
 - **No hex literals in a component.** Today there are over 2,000 of them in `components/` and
   `views/`; do not add one. If a token is missing, add it to `tokens.ts` with a comment saying what it is
   for, then use it.
@@ -78,41 +74,26 @@ Every colour, font size, radius, shadow and transition comes from `src/styles/to
   the `ItemColors` around them.
 - Status, severity, flow kind and port direction keep their own colours, also as tokens.
 
-## Navigation (sidebar)
+## Navigation
 
-The sidebar is one list of rows on a dark ground. Its structure is data (`navigation/nav-sections.ts`);
-its look is `app-sidebar.css`.
+The menu is the page's name on the right of the top bar (`ToolsAppLauncher.tsx`, `tools-app-launcher.css`). It opens
+over the page and lists every page that is switched on, in groups, each with its icon. The page a view belongs to is
+data (`navigation/nav-sections.ts`).
 
-- **Rows** have an icon column (16px), then the label, then an optional count or action on the right.
-  Labels in a group align with each other, with or without an icon.
-- **Section headings** are upper case, small and muted, with a **chevron on the left in the icon
-  column**. The chevron points **down when open** and **right when folded**.
-- **Anything that folds uses that same chevron, in that same place.** A row that is also a page and
-  holds children (Guided Pathways) keeps the chevron in the icon column (`.sb-folding` + `.sb-toggle`)
-  and drops its own icon; the label still opens the page. Never put a fold chevron on the right.
-- **Children sit on a guide line** under the parent's icon column (`.sb-items`, `.sb-nested`).
+- **The current page is marked one way**: `aria-current="page"` and the look that goes with it.
+- **Choosing a page closes the menu.** So do Escape and a click outside it.
 - **Hover-only actions** (a row's `⋯`) appear on the right on hover; they are never the only way to
   reach something.
-- **The current page is marked one way**: the accent bar on the left and the active background
-  (`aria-current="page"`).
-- **Nothing expands on its own.** A group, section or tree node opens only when the person opens it,
-  and stays so for the visit; the menu's folds are not saved, so every group starts folded. Opening a page, choosing an element,
-  following a link or loading the app never unfolds the sidebar or the explorer to reveal it, and
-  never locks a group open. If the current page is inside a folded group, the group's heading shows it
-  is there (the accent marking on the heading: `.sb-heading--holds-page`, `.sb-folding--holds-page`)
-  instead of opening. A search may open the tree to show its matches: that is the person asking.
+- **Anything that folds uses one chevron, on the left of its row.** It points **down when open** and **right when
+  folded**.
+- **Nothing expands on its own.** A group, section or tree node opens only when the person opens it, and stays so for
+  the visit. Opening a page, choosing an element, following a link or loading the app never unfolds the explorer to
+  reveal it. A search may open the tree to show its matches: that is the person asking.
   A dashboard's sections are the one exception to starting folded: a dashboard is a page to read, so
   its sections start open and the ones a person folds are saved (`foldedSections`, per page). They
   still never open on their own once folded.
-- **The sidebar never pushes a side panel along.** While a panel stands beside the page (the Model
-  Explorer, the Viewpoints tree, or a page's own panel such as Guided Pathways' "Work on"), the sidebar
-  is put away and ☰ opens it over the page, as on a narrow window; choosing a page puts it away again.
-  Without a panel it stands beside the page. A page with its own left panel calls `useSidePanel()`
-  (components/side-panel.ts) while the panel is shown; nothing else tells the sidebar it is there.
-- **A menu put away is never gone.** It leaves a slim strip of icons on the left: one per page of Home,
-  the Model Explorer and Views, each named on hover, ☰ for the whole menu, Settings and Help at the foot.
-- **The frame runs from the top bar down.** The menu strip and a side panel start right under the top
-  bar; the page's name bar heads the page only, never the strip or the panel.
+- **The frame runs from the top bar down.** A side panel starts right under the top bar;
+  the page's name bar heads the page only, never the panel.
 - **One name for one place.** The side panel's title and the page's name bar both read `placeOf`
   (navigation/nav-sections.ts), which names the place as the menu does: Use Cases stays Use Cases when
   a use case opens from it. Never write a place's name in a component; add or rename the menu entry.
@@ -120,8 +101,8 @@ its look is `app-sidebar.css`.
   traceability and DSM matrices, the interface pages, the analyses) is an explorer and stands in
   `ExplorerShell` (components/ExplorerShell.tsx). The frame owns everything around the list: the title
   (the menu's name for the place, `usePlaceName`), New as a + (`NewButton`), the Long names menu, ‹ to
-  collapse, the drag handle on its right edge, one width and one collapsed setting for every explorer,
-  and putting the menu away to its strip. A page hands over only the rows. Never draw a left panel with
+  collapse, the drag handle on its right edge, and one width and one collapsed setting for every
+  explorer. A page hands over only the rows. Never draw a left panel with
   its own `<aside>`, width, header or resize code; if the frame lacks something, add it to the frame.
 - **Long names, one setting for every explorer.** The frame's Aa menu names the three ways long names
   show: cut off with "…", wrapped, or the panel widened to fit (up to its widest), with a tick on the
@@ -133,20 +114,10 @@ its look is `app-sidebar.css`.
   data in an agreed shape (memo-tools `useCaseListView` for the Use Cases explorer, `operationalTree`
   for Guided Pathways' use-case tree). A component never filters, classifies, nests or names on its
   own; when it needs something new, add it to the model layer with a test and draw the result.
-- **Choosing a page puts the menu away.** Every row of the menu that opens a page (an entry, a method
-  layer, one of a layer's pages, the current page again) is drawn by the one `navRow` in AppSidebar.tsx,
-  which opens the page and returns the menu to its strip, on every page. No row has its own click logic;
-  a new kind of row goes through `navRow`. Headings and notes that only fold or show rows are not nav
-  rows. The menu has one state, shown or put away; drawing it over the page is only how it looks.
-- **The menu keeps only which layers it shows.** Hiding a method layer is the one menu choice saved for a
-  person (memo.user.yaml). How the menu behaves is not a setting: it always starts as the strip with its
-  groups folded, and a group opened by hand stays open for the visit.
-- **☰ belongs to the menu, not the top bar.** It tops the strip and opens the menu; in the same place
-  it heads the open menu as a "Menu" row that puts it away. One button, one spot, opens and closes.
 - **The brand is on the left of the top bar:** the logo and name (both go home), then the version
   (linking to memoarchitect.com). The model and Git revision stay on the right.
 - **A section lists pages, not filters.** A way of narrowing a page (a technology, a system, a kind)
-  belongs on that page as a filter, not in the sidebar.
+  belongs on that page as a filter, not in the menu.
 
 ## Model Explorer
 
@@ -158,7 +129,7 @@ its look is `app-sidebar.css`.
 - **The explorer looks like a dashboard.** Its title is a section title's size and weight
   (`.ui-shelf-title`), and each filter is a light bordered lane, inset from the panel's edges, as a
   dashboard's section is.
-- **A choice is not repeated as a folder.** With one domain chosen (in the sidebar or the switch), the
+- **A choice is not repeated as a folder.** With one domain chosen (in the menu or the switch), the
   tree starts at that domain's layers; its own folder would only say the choice again.
 - **A filter section is titled "Filter <things>"**, shows the number chosen in brackets, offers
   "Show all", and lists rows with counts. Choosing nothing shows everything; choosing the first row

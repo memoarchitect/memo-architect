@@ -1,5 +1,6 @@
 /**
- * Ceilings for the runtime paths of design section 13.3, enforced by `scripts/runtime-budgets.mjs` on GPCA.
+ * Ceilings for the runtime paths of design section 13.3, enforced by `scripts/runtime-budgets.mjs` on the
+ * largest shipped example.
  *
  * Raised from 5s / 5s / 0.5s on 2026-10-26, at the maintainer's decision, when the paths were re-measured through
  * OpenSysML (median of 3, macOS arm64): cold bootstrap 8.4s and incremental rebuild 2.5s. The old figures were set

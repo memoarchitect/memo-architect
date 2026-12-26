@@ -1,5 +1,5 @@
-/* The Dashboard page's widgets (Dashboard.tsx). Same navy and mint as the top bar and sidebar
-   (components/app-sidebar.css); white rounded cards with no borders on a plain light ground. */
+/* The Dashboard page's widgets (Dashboard.tsx). Same navy and mint as the top bar;
+   white rounded cards with no borders on a plain light ground. */
 
 .hd {
     --hd-ink: #0b1e2d;

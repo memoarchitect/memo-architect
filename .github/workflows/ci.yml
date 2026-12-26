@@ -40,3 +40,5 @@ jobs:
         run: |
           git config --global init.defaultBranch main
           pnpm run test:cli
+      - name: Check the runtime budgets
+        run: pnpm run check:budgets

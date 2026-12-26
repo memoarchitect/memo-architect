@@ -9,7 +9,6 @@
 import { useMemo, useState } from 'react';
 import { useToolMenu } from '../components/ToolsAppLauncher';
 import { itemColor } from '../lib/item-colors';
-import { useSidePanel } from '../components/side-panel';
 import { COLOR, FONT } from '../styles/tokens';
 
 interface AppGuideEntry {
@@ -215,7 +214,6 @@ function guideFor(id: string, groupTitle: string): AppGuideEntry {
 }
 
 export function AppsDirectoryPage() {
-    useSidePanel();
     const { groups } = useToolMenu();
     const [query, setQuery] = useState('');
 

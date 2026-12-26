@@ -8,7 +8,6 @@
 //   * its title, the page's own actions (+ New), the Long names menu and ‹ to collapse it;
 //   * collapsed, a thin bar with › and the title down its side; one setting for every explorer;
 //   * a drag handle on its right edge, one width for every explorer, double-click to reset;
-//   * while it stands, the menu is put away to its strip (useSidePanel).
 //
 // The page hands over only what is inside: the frame owns everything around it.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -17,7 +16,6 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { useModelStore } from '../store/model-store';
 import { COLOR } from '../styles/tokens';
 import { ExplorerTextModeButton, explorerTextClass, useExplorerTextMode } from './ExplorerTextMode';
-import { useSidePanel } from './side-panel';
 import { ToolButton } from './ui/Controls';
 
 const WIDTH_KEY = 'memo-explorer-width';
@@ -106,7 +104,6 @@ export function ExplorerShell({ title, actions, children, label }: {
     /** What a screen reader calls the panel; the title by default. */
     label?: string;
 }) {
-    useSidePanel();
     const collapsed = useModelStore(s => s.sidebarCollapsed);
     const toggle = useModelStore(s => s.toggleSidebar);
     const [textMode, setTextMode] = useExplorerTextMode();
