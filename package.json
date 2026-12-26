@@ -53,8 +53,8 @@
     "check:budgets": "node scripts/runtime-budgets.mjs"
   },
   "dependencies": {
-    "@memoarchitect/ontology": "1.0.0",
-    "@memoarchitect/tools": "1.0.0",
+    "@memoarchitect/ontology": "^1.0.1",
+    "@memoarchitect/tools": "^1.0.1",
     "chalk": "^5.3.0",
     "chokidar": "^4.0.0",
     "class-variance-authority": "^0.7.1",

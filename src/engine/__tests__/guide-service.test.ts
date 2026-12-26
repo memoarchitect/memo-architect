@@ -48,11 +48,12 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
             // E0's lab declares its systems, a clinical procedure and the workflow that realizes it; it has no
             // functional chain (the chain is a workflow). Its interfaces exist, so the architecture step is done although
             // the step before it is not: a step is judged by what it states, not by its place. The arm's hazards are
-            // scoped to its slot in the lab, so the lab's hazard step is done. Its context holds the workpiece as a bare
-            // `System` usage (board row "Context creates a bare System usage"), so the context step is open.
+            // scoped to the arm rather than emergent hazards of the lab itself, so the lab's hazard step stays open.
+            // Its context holds the workpiece as a bare `System` usage (board row "Context creates a bare System usage"),
+            // so the context step is open.
             expect(states(result)).toEqual({
                 SosContext: 'open', SosUsers: 'done', SosUseCases: 'done', SosOperational: 'done', SosFunctions: 'open',
-                SosArchitecture: 'done', SosHazards: 'done',
+                SosArchitecture: 'done', SosHazards: 'open',
             });
             expect(result.steps.find(s => s.name === 'stepSosContext')!.reasons).toEqual(['SystemUsageHasDefinitionRule: 1 finding(s)']);
             expect(result.next).toBe('memo_methodology_profiles::stepSosContext');

@@ -49,7 +49,7 @@ export function FeaturePage({ featureId }: { featureId: string }) {
             const el = model.elements[id];
             if (!el || id === featureId) continue;
             if (kindConformsTo(el.kind, 'Requirement', kinds)) requirements.push(id);
-            else if (kindConformsTo(el.kind, 'Hazard', kinds) || kindConformsTo(el.kind, 'RiskControl', kinds)) risks.push(id);
+            else if (kindConformsTo(el.kind, 'Hazard', kinds) || kindConformsTo(el.kind, 'RiskControlMeasure', kinds)) risks.push(id);
             else if (kindConformsTo(el.kind, 'VerificationCase', kinds) || kindConformsTo(el.kind, 'TestRun', kinds)) verification.push(id);
         }
         return { requirements, risks, verification };

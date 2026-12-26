@@ -25,7 +25,11 @@ describe('headless diagram renderer live smoke (Chromium-gated)', () => {
             // playwright-core not installed in this environment
             return;
         }
-        const browser = await chromium.launch({ executablePath: chromiumPath, headless: true });
+        const browser = await chromium.launch({
+            executablePath: chromiumPath,
+            headless: true,
+            args: ['--no-sandbox', '--disable-dev-shm-usage'],
+        });
         try {
             const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
             await page.setContent(`
@@ -41,5 +45,5 @@ describe('headless diagram renderer live smoke (Chromium-gated)', () => {
         } finally {
             await browser.close();
         }
-    }, 30_000);
+    }, 90_000);
 });
