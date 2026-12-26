@@ -5,9 +5,9 @@ function csvCell(value: unknown): string {
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** Serialize rows as RFC-4180 CSV text. */
+/** Serialize rows as RFC-4180 CSV text with a UTF-8 BOM for Excel. */
 export function csvText(rows: readonly (readonly unknown[])[]): string {
-    return `${rows.map(row => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
+    return `\uFEFF${rows.map(row => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }
 
 /** Start the download of a CSV file in the browser. */
