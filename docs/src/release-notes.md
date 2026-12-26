@@ -31,6 +31,8 @@ Uses MEMO Ontology and Tools 1.1.0 exactly. Update from 1.0.0: that version acce
 - **Numbers over time.** **Record these numbers** on **Statistics** saves the number of elements, relationships and violations, and the completeness, in `memo.health.yaml`. Once the file is committed, the page shows the change since the last recorded commit on the main branch, and a line through the earlier ones. A dashboard with `{{widget:stats}}` shows them too.
 - **What passes between two steps.** On a scenario's page, select a step and use **Passes on** to name what it hands to another step. The page also shows what a step receives. The model gets an output, an input and the flow between them.
 - **Allocate several functions at once.** On the Allocation tab, pick functions one by one or with **Pick all**, then a target. They are saved together, with one rebuild. A function that cannot go there is named and stays picked.
+- **Import** knows `status` and the other attributes that every element has. An imported `status` column was left out with a warning.
+- A list in columns has no line above its first row, and the tabs of the risk and cybersecurity pages stay on one row at about 1200 px.
 - Properties no longer offers to change the kind of an element, a save does not move the fields, and an edit that is refused is not sent again with the next one.
 - Several quick edits to one element are all saved. The second edit could be refused until the page had the result of the first. A change made outside Architect still gives a warning.
 - The export of a behavior tree writes port values and blackboard entries, and the import keeps every port. Both lost some.
