@@ -64,6 +64,21 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             expect(written).not.toMatch(/: memo_architecture_|@memo_core_common::/);
             expect(written).not.toMatch(/\n[ \t]+\n/);
             expect(written).not.toMatch(/\b(use case|action|part) [A-Za-z0-9]*_/);
+            // What one step passes to the next is an output, an input and the flow that joins them.
+            const passes = () => current.relationships.filter(edge => edge.type === 'flow').map(edge => [edge.sourceId, edge.sourceEnd, edge.targetId, edge.targetEnd]);
+            await write({ operation: 'flow', level: 'operational', sourceId: step, targetId: second }, 'Signal reading');
+            await write({ operation: 'flow', level: 'operational', sourceId: step, targetId: second }, 'Signal quality');
+            expect(passes()).toEqual([[step, 'signalReading', second, 'signalReading'], [step, 'signalQuality', second, 'signalQuality']]);
+            expect(readFileSync(join(root, file), 'utf8')).toContain('flow readSignalToReportSignal from readSignal.signalReading to reportSignal.signalReading;');
+            for (const [context, passed, why] of [
+                [{ sourceId: step, targetId: second }, 'Signal reading', 'already passes this'],
+                [{ sourceId: second, targetId: step }, 'Signal reading', 'as its input'],
+                [{ sourceId: step, targetId: step }, 'Anything', 'two different steps'],
+                [{ sourceId: step, targetId: second }, ' ', 'Say what passes'],
+            ] as const) {
+                const refused = await writeOperationalWork(root, current, { workspace, operation: 'flow', level: 'operational', ...context }, passed, outlines, file);
+                expect(refused).toMatchObject({ success: false, error: expect.stringContaining(why) });
+            }
             await write({ operation: 'sequence', level: 'operational', scenarioId: scenario, stepIds: [second, step] });
             expect(functionalFlowSteps(current, scenario).steps.map(item => item.step.id)).toEqual([second, step]);
             expect(current.elements[workflow].attributes.preCondition).toBe('Ready to monitor');

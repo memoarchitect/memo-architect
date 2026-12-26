@@ -16,6 +16,8 @@ export async function writeOperational(context: OperationalWriteContext, name = 
     const result = await sendElementCreate({ id: '', name, kind: 'OperativeAction', construct: 'action', file: home.file,
         operationalContext: { ...context, homeId: context.homeId ?? home.id, relatedSourceHashes: state.model.sourceHashes } });
     if (!result.success) throw new Error(result.error ?? 'The operational change could not be saved.');
+    const flows = (model: MemoModelDTO) => model.relationships.filter(edge => edge.type === 'flow' && edge.sourceId === context.sourceId && edge.targetId === context.targetId).length;
+    const before = flows(state.model);
     const ready = (model: MemoModelDTO | null) => {
         if (!model || !result.elementId || !model.elements[result.elementId]) return false;
         const edge = (type: string, sourceId?: string, targetId?: string) => model.relationships.some(edge => edge.type === type && edge.sourceId === sourceId && edge.targetId === targetId);
@@ -24,6 +26,7 @@ export async function writeOperational(context: OperationalWriteContext, name = 
             case 'link-workflow': return edge('realizesUseCase', context.workflowId, context.useCaseId);
             case 'refine': return edge('realizes', context.sourceId, context.targetId);
             case 'realize-flow': return edge('realizes', context.targetId, context.sourceId);
+            case 'flow': return flows(model) > before;
             case 'perform-function': return edge('performs', context.sourceId, context.targetId);
             case 'performer': return edge('performs', context.performerId, context.sourceId);
             case 'uses': return edge('uses', context.sourceId, context.targetId);

@@ -184,6 +184,26 @@ describe('guided operational work', () => {
         expect(container.querySelector('[aria-label="Scenario page"]')).not.toBeNull();
     });
 
+    it('says what a step receives and passes on, and adds what it passes to another step', async () => {
+        const data = useModelStore.getState().model!;
+        data.relationships.push({ ...edge('readToReport', 'flow', 'systemStep', 'report'), sourceEnd: 'signalReading', targetEnd: 'signalReading' } as never);
+        await render(); await click('Operational'); await chooseNode('Monitor condition'); await chooseNode('Monitoring work'); await chooseNode('Monitoring path'); await click('Overview');
+        const facts = (name: string) => container.querySelector(`.pathway-scenario-selection-facts [aria-label="${name}"]`)?.textContent;
+        act(() => [...container.querySelectorAll<HTMLButtonElement>('[aria-label="Steps in order"] button')].find(button => button.textContent!.includes('Report signal'))!.click()); await settle();
+        expect(facts('Receives')).toContain('Signal reading from Read signal');
+        expect(facts('Passes on')).toContain('Nothing yet');
+        act(() => container.querySelector<HTMLButtonElement>('[aria-label="Passes on"] button')!.click()); await settle();
+        const form = container.querySelector('[aria-label="Selection"] form')!, save = form.querySelector('button')!, to = form.querySelector('select')!;
+        expect([...to.options].map(option => option.textContent!.split(' · ')[0])).not.toContain('Report signal');
+        act(() => { to.value = 'systemStep'; to.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
+        expect(save.disabled).toBe(true);
+        const what = form.querySelector('input')!;
+        act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(what, 'Report receipt'); what.dispatchEvent(new Event('input', { bubbles: true })); }); await settle();
+        vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: false, error: 'Refused' } as never);
+        act(() => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }); await settle();
+        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ name: 'Report receipt', operationalContext: { operation: 'flow', sourceId: 'report', targetId: 'systemStep' } });
+    });
+
     it('groups an included use case with its parent in the catalog list and grid', async () => {
         await render();
         await click('Operational');

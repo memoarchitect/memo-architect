@@ -191,19 +191,27 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
                 await add(by.file, by.id, `perform ${await ref(by.file, by.id, sourceElement.id)};`);
             }
         } else if (op === 'flow') {
-            // Write what passes between two operational steps (`flow <name> [of <item>] from <stepA> to <stepB>;`)
-            // inside the steps' owning scenario or parent step.
-            if (!sourceElement || !target || !atLevel(sourceElement.id, 'ScenarioStep') || !atLevel(target.id, 'ScenarioStep')) return fail('Choose two operational steps to connect with a flow.');
+            // What one step passes to another is an output of the first and an input of the second, and the flow joins
+            // the two: a flow end names the item, not the step alone. An item a step already has is passed on.
+            if (!sourceElement || !target || !atLevel(sourceElement.id, 'ScenarioStep') || !atLevel(target.id, 'ScenarioStep') || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose two steps at this level.');
             if (sourceElement.id === target.id) return fail('Choose two different steps.');
             const ownerId = sourceElement.owner ?? sourceElement.parentAction;
             if (!ownerId || ownerId !== (target.owner ?? target.parentAction)) return fail('Both steps must belong to the same scenario or parent step.');
-            const declared = unique(ownerId, name.trim() || `${sourceElement.shortName ?? sourceElement.name}_to_${target.shortName ?? target.name}`);
-            const item = context.itemId ? model.elements[context.itemId] : undefined;
-            const itemClause = item ? ` of ${await ref(home.file, ownerId, item.id)}` : '';
-            const fromRef = await ref(home.file, ownerId, sourceElement.id);
-            const toRef = await ref(home.file, ownerId, target.id);
-            await add(home.file, ownerId, `flow ${declared}${itemClause} from ${fromRef} to ${toRef};`);
-            resultId = `${ownerId}::${declared}`;
+            const item = usageNameFor(name.trim(), () => false);
+            if (!name.trim() || !item) return fail('Say what passes from one step to the other.');
+            const type = context.itemId ? model.elements[context.itemId] : undefined;
+            if (context.itemId && !type) return fail('Choose what kind of item passes, or leave it open.');
+            if (model.relationships.some(edge => edge.type === 'flow' && edge.sourceId === sourceElement.id && edge.targetId === target.id && edge.sourceEnd === item && edge.targetEnd === item)) return fail(`${sourceElement.name} already passes this to ${target.name}.`);
+            for (const [step, direction] of [[sourceElement, 'out'], [target, 'in']] as const) {
+                const has = step.parameters?.find(parameter => parameter.name === item);
+                if (has && has.direction !== direction && has.direction !== 'inout') return fail(`${step.name} already has “${item}” as its ${has.direction === 'in' ? 'input' : 'output'}. Give this another name.`);
+                if (!has) await add(step.file, step.id, `${direction} item ${item}${type ? ` : ${await ref(step.file, step.id, type.id, 'qualified')}` : ''};`);
+            }
+            const flowNames = new Set(model.relationships.filter(edge => edge.type === 'flow').map(edge => edge.id));
+            const end = (step: typeof target) => step.shortName ?? step.id.split('::').at(-1)!;
+            const declared = usageNameFor(`${end(sourceElement)} to ${end(target)}`, candidate => Boolean(model.elements[`${ownerId}::${candidate}`]) || flowNames.has(`${ownerId}::${candidate}`)) ?? 'flow';
+            await add(home.file, ownerId, `flow ${declared} from ${await ref(home.file, ownerId, sourceElement.id)}.${item} to ${await ref(home.file, ownerId, target.id)}.${item};`);
+            resultId = sourceElement.id;
         } else if (op === 'actor') {
             if (!sourceElement || !atLevel(sourceElement.id, `${prefix}UseCase`) || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose a use case at this level.');
             if (!target || target.isDefinition || !conforms(model, target.id, 'OperationalParticipant')) return fail('Choose an actor: a user or an actor in the model.');
