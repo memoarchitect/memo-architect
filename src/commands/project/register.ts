@@ -267,7 +267,7 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         .command('dhf')
         .description('Export DHF documents (HTML, Markdown, DOCX, PDF)')
         .option('-o, --output <dir>', 'Output directory', 'dhf-output')
-        .option('-t, --target <id>', 'Target document ID or template (e.g., rmp, DOC-ICD-001, interfaces/icd)')
+        .option('-t, --target <id>', 'Target document ID or template (e.g., DOC-ICD-001, iso-14971/rmp)')
         .option('-f, --format <fmt>', 'Output format: html, md, docx, pdf', 'html')
         .option('-g, --group <group>', 'Document group: risk, design, verification, compliance, all')
         .option('--workspace <name>', 'Document one workspace: a System or the SystemOfSystems definition')

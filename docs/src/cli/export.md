@@ -39,5 +39,5 @@ without exactly one child, a delay without a duration, and a control node withou
 |---|---|---|
 | **All DHF documents** | `memo-architect export dhf --format docx` | `docx`, `pdf`, `html`, `md` |
 | **Single document by ID** | `memo-architect export doc DOC-ICD-001 -f pdf` | `docx`, `pdf`, `html`, `md` |
-| **One release's DHF** | `memo-architect export dhf --release relPump -f md` | `docx`, `pdf`, `html`, `md` |
+| **One release's DHF** | `memo-architect export dhf --release relPump -f md` | `md` |
 | **Review packet** | `memo-architect dhf review-packet` | Complete review packet with index & redlines |

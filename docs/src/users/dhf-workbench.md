@@ -62,7 +62,7 @@ memo-architect export doc DOC-ICD-001 -f docx
 memo-architect export doc DOC-ICD-001 -f pdf -o ./out
 
 # Export the Risk Management Plan to Word
-memo-architect export dhf --target rmp --format docx
+memo-architect export dhf --target iso-14971/rmp --format docx
 
 # Generate a full review packet for a design review
 memo-architect dhf review-packet --output ./v1-baseline
