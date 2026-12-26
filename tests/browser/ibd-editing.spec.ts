@@ -302,12 +302,11 @@ test('auto-route and reset to the default layout can both be undone', async ({ p
     const offset = (g: IbdGeometry) => [Math.round((g.parts[CLINICIAN].x - g.parts[SYSTEM].x) / g.parts[SYSTEM].w * 100),
         Math.round((g.parts[CLINICIAN].y - g.parts[SYSTEM].y) / g.parts[SYSTEM].w * 100)];
     await page.getByTitle('Reset this view to its default layout').click();
+    // The new layout is computed first, and drawn when it is ready.
+    await expect.poll(async () => offset(await geometry(page)), { timeout: 15_000 }).not.toEqual(offset(moved));
     await settle(page);
-    expect(offset(await geometry(page))).not.toEqual(offset(moved));
     await page.getByTitle('Undo last diagram edit').click();
-    await settle(page);
-    const restored = await geometry(page);
-    expect(offset(restored)).toEqual(offset(moved));
+    await expect.poll(async () => offset(await geometry(page)), { timeout: 15_000 }).toEqual(offset(moved));
 });
 
 test('a part resizes by its sides (one direction) and by its corners (both)', async ({ page }) => {
