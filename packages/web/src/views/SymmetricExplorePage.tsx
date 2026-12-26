@@ -1,3 +1,4 @@
+import { ElementSaveNote } from '../components/ElementSaveNote';
 import { LEVEL_NAMES } from '../view-routes';
 import { workCatalog } from '../lib/work-levels';
 import { bookLink } from '../lib/book-document';
@@ -254,7 +255,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
     const removeDhfDocument = useModelStore(s => s.removeDhfDocument);
     const deleteModelElement = useModelStore(s => s.deleteModelElement);
     const connected = useModelStore(s => s.connected);
-    const saving = useModelStore(s => s.elementSave);
     const wholeModel = useModelStore(s => s.model);
     const scopedModel = useScopedModel();
     const model: MemoModelDTO | null = wholeModel ?? scopedModel;
@@ -1576,9 +1576,6 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                 </nav>
                             );
                         })()}
-                        {saving?.elementId === node.id && (
-                            <p className="se-muted" style={{ fontSize: 12, marginTop: 6 }} role="status">{saving.message}</p>
-                        )}
 
                         {!activeDomainObj && node.crossLinks.length > 0 && (
                             <div className="se-crosslinks">
@@ -5232,6 +5229,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                         );
                     })()}
                 </div>
+                <ElementSaveNote elementId={node.id} bottom={-72} />
             </main>
             </div>
 
