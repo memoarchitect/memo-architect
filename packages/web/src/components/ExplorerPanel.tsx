@@ -3437,8 +3437,7 @@ export function ExplorerPanel({ browser }: { browser?: 'catalog' | 'diagram' }) 
         && model.diagrams.find(diagram => diagram.id === activeView.diagramId)?.viewpointId !== '__model';
     // The explorer follows the page that is open, not only the mode the store last held: a document
     // opened by its address, or from another section, has no mode set, and showed the model tree.
-    const documentsOpen = activeMode === 'dhf' || activeView.type === 'dhf-dashboard' || activeView.type === 'dhf-document'
-        || activeView.type === 'dhf-dashboard-legacy';
+    const documentsOpen = activeMode === 'dhf' || activeView.type === 'dhf-dashboard' || activeView.type === 'dhf-document';
     // The panel is named as the menu names the mode that picks its content (navigation/nav-sections.ts, placeOf), so
     // opening a use case from Use Cases keeps it "Use Cases"; the page's name bar reads the same.
     // What the panel holds, chosen once: the tree below and the title both follow it. The title is the menu's name

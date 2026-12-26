@@ -177,7 +177,6 @@ export type ActiveView =
     | { type: 'statistics' }
     | { type: 'dhf-dashboard' }
     | { type: 'dhf-document'; docId: string; initialMode?: 'edit' | 'preview' | 'split' }
-    | { type: 'dhf-dashboard-legacy' }   // legacy grid view
     | { type: 'ai' }                     // E: AI workspace landing (gated: ai-tools)
     | { type: 'ask' }                    // E: model Q&A (#52) (gated: ai-tools)
     | { type: 'sysml-generator' }        // E: NL → SysML (#54) (gated: ai-tools)

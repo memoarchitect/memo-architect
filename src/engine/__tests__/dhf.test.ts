@@ -74,22 +74,26 @@ describe('DHF Document Registry', () => {
     });
 
     it('derives clause references from the template each doc names', () => {
-        // `standards` is no longer authored here, so the invariant is not
-        // "everything has one" — it is "everything with a template has one".
-        for (const doc of DHF_DOCUMENT_TYPES.filter(d => d.template)) {
+        for (const doc of DHF_DOCUMENT_TYPES) {
             expect(doc.standards.length, doc.id).toBeGreaterThan(0);
         }
     });
 
-    it('names the document types that no shipped template covers', () => {
-        // These four claim nothing because nothing claims them: there is no
-        // template for a clinical safety report, a usability engineering
-        // report, a cybersecurity dossier or a labeling spec. Listing them
-        // here is what makes writing one of those templates — or silently
-        // dropping a template link — show up as a red test rather than as a
-        // document card with a blank standards line.
-        const untemplated = DHF_DOCUMENT_TYPES.filter(d => !d.template).map(d => d.id);
-        expect(untemplated.sort()).toEqual(['csr', 'cybersecurity', 'labeling', 'uer']);
+    it('reads and links what its template does', () => {
+        expect(getDocumentType('har')!.relevantKinds).toEqual(expect.arrayContaining(['Hazard', 'Harm', 'RiskControlMeasure']));
+        expect(getDocumentType('har')!.relevantRelationships).toEqual(expect.arrayContaining(['mitigates', 'leadsToHarm']));
+        expect(DHF_DOCUMENT_TYPES.filter(d => d.relevantKinds.length === 0).map(d => d.id)).toEqual([]);
+    });
+
+    it('counts a requirement as traced and verified by the relations the model has', () => {
+        const requirements = ['r1', 'r2', 'r3'].map(id => makeElement({ id, name: id, kind: 'Requirement' }));
+        const link = (type: string, sourceId: string, targetId: string): MemoRelationship =>
+            ({ id: `${type}-${sourceId}-${targetId}`, type, sourceId, sourceEnd: 'source', targetId, targetEnd: 'target', file: 'test.sysml' });
+        const model = makeModel(requirements, [link('satisfiedBy', 'r1', 'part'), link('derivesFrom', 'need', 'r2'), link('verifiedBy', 'r1', 'case')]);
+        expect(createQueryContext(model, makeValidation(), makeCompleteness(), makeConfig()).untracedRequirements().map(r => r.id)).toEqual(['r3']);
+        const rtm = compileDocument({ model, validation: makeValidation(), completeness: makeCompleteness(), config: makeConfig(), documentType: getDocumentType('rtm')! });
+        expect(JSON.stringify(rtm.sections.find(s => s.id === 'coverage-summary'))).toContain('67%');
+        expect(rtm.sections.find(s => s.id === 'gaps')!.gapCount).toBe(1);
     });
 
     it('getDocumentType finds by ID', () => {

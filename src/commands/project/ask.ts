@@ -50,7 +50,7 @@ export async function askCommand(question: string, options: AskCommandOptions): 
     const { model, registries: ontologyRegistries } = project;
     const { validation } = await validateProject(dirname(configPath), project);
     const completeness = computeCompleteness(model, validation);
-    const ctx = createQueryContext(model, validation, completeness, config);
+    const ctx = createQueryContext(model, validation, completeness, config, undefined, undefined, ontologyRegistries?.kindRegistry);
 
     // 3. Build context options from CLI flags
     const contextOptions: any = {};

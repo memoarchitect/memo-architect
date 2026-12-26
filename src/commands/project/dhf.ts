@@ -23,6 +23,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { loadDhfDocs, loadDhfSettings } from '../../engine/index.js';
 import { projectStandardsReport } from '../../engine/index.js';
+import type { KindRegistry } from '@memoarchitect/tools';
 import type { DhfExportFormat, DhfDocument, MemoModel, MEMOConfig, DhfConfig } from '../../engine/index.js';
 import type { ValidationResult, CompletenessReport } from '../../engine/index.js';
 import { loadAndResolveConfig } from '../../engine/index.js';
@@ -42,6 +43,7 @@ interface LoadedModel {
     dhfConfig: DhfConfig | undefined;
     queryCtx: ReturnType<typeof createQueryContext>;
     workspace: WorkspaceScope | undefined;
+    kindRegistry: KindRegistry | undefined;
     projectRoot: string;
 }
 
@@ -89,7 +91,7 @@ export async function loadModel(workspaceName?: string): Promise<LoadedModel> {
     let view: MemoModelDTO | undefined;
     queryCtx.modelView = () => view ??= documentModelView(model, ontologyRegistries);
 
-    return { model, config, validation, completeness, dhfConfig, queryCtx, workspace, projectRoot: dirname(configPath) };
+    return { model, config, validation, completeness, dhfConfig, queryCtx, workspace, kindRegistry: ontologyRegistries?.kindRegistry, projectRoot: dirname(configPath) };
 }
 
 // ─── Resolve target documents ────────────────────────────────────────────────
@@ -360,7 +362,7 @@ export async function dhfStatusCommand(options: {
 }): Promise<void> {
     console.log(chalk.bold('\nMEMO DHF Status\n'));
 
-    const { model, config, validation, completeness, dhfConfig, workspace } = await loadModel(options.workspace);
+    const { model, config, validation, completeness, dhfConfig, workspace, kindRegistry } = await loadModel(options.workspace);
     const targets = resolveTargets(options.target, undefined, dhfConfig);
 
     const elements = Array.from(model.elements.values());
@@ -377,7 +379,7 @@ export async function dhfStatusCommand(options: {
 
     for (const targetId of targets) {
         const docType = getDocumentType(targetId)!;
-        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, workspace });
+        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, workspace, kindRegistry });
 
         const title = docType.title.padEnd(44);
         const statusStr = doc.status === 'complete'
@@ -412,12 +414,12 @@ export async function dhfSnapshotCommand(options: {
     const cwd = process.cwd();
     console.log(chalk.bold('\nMEMO DHF Snapshot\n'));
 
-    const { model, config, validation, completeness, dhfConfig } = await loadModel();
+    const { model, config, validation, completeness, dhfConfig, kindRegistry } = await loadModel();
     const targets = resolveTargets(options.target, undefined, dhfConfig);
 
     for (const targetId of targets) {
         const docType = getDocumentType(targetId)!;
-        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType });
+        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, kindRegistry });
         const snapshot = createSnapshot(doc, options.label);
         const filepath = saveSnapshot(cwd, snapshot);
         console.log(chalk.cyan(`  ${docType.title} → ${snapshot.id}`));
@@ -434,7 +436,7 @@ export async function dhfDiffCommand(options: {
     const cwd = process.cwd();
     console.log(chalk.bold('\nMEMO DHF Diff\n'));
 
-    const { model, config, validation, completeness, dhfConfig } = await loadModel();
+    const { model, config, validation, completeness, dhfConfig, kindRegistry } = await loadModel();
     const docType = getDocumentType(options.target);
     if (!docType) {
         console.error(chalk.red(`Unknown document type: ${options.target}`));
@@ -447,7 +449,7 @@ export async function dhfDiffCommand(options: {
         process.exit(1);
     }
 
-    const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType });
+    const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, kindRegistry });
     const current = createSnapshot(doc);
     const diff = diffSnapshots(baseline, current);
 
@@ -483,7 +485,7 @@ export async function dhfRedlineCommand(options: {
     const cwd = process.cwd();
     console.log(chalk.bold('\nMEMO DHF Redline\n'));
 
-    const { model, config, validation, completeness, dhfConfig } = await loadModel();
+    const { model, config, validation, completeness, dhfConfig, kindRegistry } = await loadModel();
     const docType = getDocumentType(options.target);
     if (!docType) {
         console.error(chalk.red(`Unknown document type: ${options.target}`));
@@ -496,7 +498,7 @@ export async function dhfRedlineCommand(options: {
         process.exit(1);
     }
 
-    const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType });
+    const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, kindRegistry });
     const current = createSnapshot(doc);
     const diff = diffSnapshots(baseline, current);
     const redlineDoc = generateRedlineDocument(diff);

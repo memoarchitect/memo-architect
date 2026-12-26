@@ -63,12 +63,12 @@ export async function dhfDraftCommand(options: DhfDraftCommandOptions): Promise<
     const { model, registries: ontologyRegistries } = project;
     const { validation } = await validateProject(dirname(configPath), project);
     const completeness = computeCompleteness(model, validation);
-    const ctx = createQueryContext(model, validation, completeness, config);
+    const ctx = createQueryContext(model, validation, completeness, config, undefined, undefined, ontologyRegistries?.kindRegistry);
     const dhfConfig = loadDhfConfig(cwd);
 
     // 4. Compile existing document to identify gaps
     const existingDoc = compileDocument({
-        model, validation, completeness, config, dhfConfig, documentType: docType,
+        model, validation, completeness, config, dhfConfig, documentType: docType, kindRegistry: ontologyRegistries?.kindRegistry,
     });
 
     console.log(chalk.dim(`Current status: ${existingDoc.status} (${existingDoc.sections.filter(s => s.status === 'empty').length} empty sections)`));

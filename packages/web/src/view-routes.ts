@@ -49,7 +49,6 @@ const STATIC_VIEW_PATHS: Record<string, string> = {
     'model-diff': '/diff',
     statistics: '/statistics',
     'dhf-dashboard': '/documents',
-    'dhf-dashboard-legacy': '/documents/legacy',
     glossary: '/glossary',
     ai: '/ai',
     ask: '/ask',
@@ -283,7 +282,8 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
             ...(params.get('createCase') === 'true' ? { createCase: true } : {}) };
     }
 
-    // /documents/:docId — but /documents and /documents/legacy are static and matched above.
+    // /documents/:docId — but /documents is static and matched above. A saved /documents/legacy address opens it too.
+    if (path === '/documents/legacy') return { type: 'dhf-dashboard' };
     if (segments[0] === 'documents' && segments.length === 2) {
         const mode = new URLSearchParams(search).get('mode');
         const initialMode = mode === 'preview' || mode === 'edit' || mode === 'split' ? mode : undefined;

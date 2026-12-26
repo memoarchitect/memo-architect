@@ -127,8 +127,7 @@ describe('viewToPath / pathToView round trip', () => {
 
     it('keeps /documents and /documents/legacy distinct from a document', () => {
         expect(pathToView('/documents')).toEqual({ type: 'dhf-dashboard' });
-        expect(pathToView('/documents/legacy')).toEqual({ type: 'dhf-dashboard-legacy' });
-        expect(pathToView('/documents/legacy')).not.toEqual({ type: 'dhf-document', docId: 'legacy' });
+        expect(pathToView('/documents/legacy')).toEqual({ type: 'dhf-dashboard' });
     });
 
     it('round-trips the tabular view with and without parameters', () => {

@@ -56,7 +56,7 @@ export interface QueryContext {
     violationsBySeverity(severity: 'error' | 'warning' | 'info'): Violation[];
     /** Number of unmitigated hazards (hazards without incoming mitigates) */
     unmitigatedCount(): number;
-    /** Requirements without traces */
+    /** Requirements that nothing satisfies and that come from nothing */
     untracedRequirements(): MemoElement[];
     /** Number of validation errors */
     errorCount(): number;
@@ -132,6 +132,8 @@ export function createQueryContext(
     const member = (e: MemoElement) => !workspace || workspace.subjects.has(e.id);
     const kept = (rel: MemoRelationship) => !workspace || (!workspace.foreign.has(rel.sourceId) && !workspace.foreign.has(rel.targetId));
     const extent = (kind: string) => (model.elementsByKind.get(kind) || []).filter(member);
+    const extentWithSpecializations = (kind: string) =>
+        (kindRegistry ? kindsRead(kind, kindDefinitions(), kindIndex()) : [kind]).flatMap(extent);
     const edgesFrom = (id: string) => (model.outgoing.get(id) || []).filter(kept);
     const edgesTo = (id: string) => (model.incoming.get(id) || []).filter(kept);
     // Pre-index violations by element
@@ -177,7 +179,7 @@ export function createQueryContext(
         violationsBySeverity: (severity) => validation.violations.filter(v => v.severity === severity),
         unmitigatedCount: () => {
             if (_unmitigatedCount === null) {
-                const hazards = extent('Hazard');
+                const hazards = extentWithSpecializations('Hazard');
                 _unmitigatedCount = hazards.filter(h => {
                     const mitigations = edgesTo(h.id).filter(r => r.type === 'mitigates');
                     return mitigations.length === 0;
@@ -186,14 +188,9 @@ export function createQueryContext(
             return _unmitigatedCount;
         },
         untracedRequirements: () => {
-            const reqs = [...extent('Requirement'), ...extent('Requirement')];
-            return reqs.filter(r => {
-                const out = edgesFrom(r.id);
-                const inc = edgesTo(r.id);
-                const hasTrace = out.some(rel => ['traceTo', 'satisfies'].includes(rel.type))
-                    || inc.some(rel => ['satisfies', 'derivedFrom'].includes(rel.type));
-                return !hasTrace;
-            });
+            // `satisfiedBy` runs from the requirement; `derivesFrom` runs to it from what it comes from.
+            return extentWithSpecializations('Requirement').filter(r =>
+                !edgesFrom(r.id).some(rel => rel.type === 'satisfiedBy') && !edgesTo(r.id).some(rel => rel.type === 'derivesFrom'));
         },
         errorCount: () => validation.violations.filter(v => v.severity === 'error').length,
         warningCount: () => validation.violations.filter(v => v.severity === 'warning').length,

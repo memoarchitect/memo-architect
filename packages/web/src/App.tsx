@@ -46,7 +46,6 @@ const TraceabilityMatrix = lazy(() => import('./views/TraceabilityMatrix').then(
 const ScenarioEditor = lazy(() => import('./views/ScenarioEditor').then(m => ({ default: m.ScenarioEditor })));
 const ModelDiff = lazy(() => import('./views/ModelDiff').then(m => ({ default: m.ModelDiff })));
 const StatisticsDashboard = lazy(() => import('./views/StatisticsDashboard').then(m => ({ default: m.StatisticsDashboard })));
-const DhfDashboard = lazy(() => import('./views/DhfDashboard').then(m => ({ default: m.DhfDashboard })));
 const DhfWorkbench = lazy(() => import('./views/DhfWorkbench').then(m => ({ default: m.DhfWorkbench })));
 const AiWorkspace = lazy(() => import('./views/AiWorkspace').then(m => ({ default: m.AiWorkspace })));
 const ElementDetailView = lazy(() => import('./views/ElementDetailView').then(m => ({ default: m.ElementDetailView })));
@@ -131,8 +130,6 @@ export function UnifiedCanvas() {
             case 'dhf-dashboard':
             case 'dhf-document':
                 return <DhfWorkbench />;
-            case 'dhf-dashboard-legacy':
-                return <DhfDashboard />;
             case 'ai':
             case 'ask':
             case 'sysml-generator':

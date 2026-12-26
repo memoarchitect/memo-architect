@@ -23,6 +23,7 @@ import { DocumentScopeFields } from '../dhf/DocumentScopeFields';
 
 import { isDHF, setDHF, extractFrontmatterScalar } from '../dhf/template-utils';
 import { Fragment, useState, useEffect, useMemo, useRef, useCallback, useDeferredValue, lazy, Suspense, type CSSProperties } from 'react';
+import { RegulatedDevices } from '../components/RegulatedDevices';
 import { useModelStore } from '../store/model-store';
 import { sendLlmDraft, requestDocumentAdd } from '../store/ws-client';
 import { documentInRelease, type MemoModelDTO } from '@engine/browser';
@@ -520,6 +521,7 @@ export function DhfWorkbench() {
 
                     <div className="soup-system-scroll">
                         <div className="soup-system-inner">
+                            <RegulatedDevices />
                             {addDocOpen && (
                                 <form
                                     onSubmit={e => void submitExternalDoc(e)}
