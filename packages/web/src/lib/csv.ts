@@ -5,11 +5,9 @@ function csvCell(value: unknown): string {
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** Serialize a header row and data rows as RFC-4180 CSV text. */
-export function csvText(headers: readonly string[], rows: readonly (readonly unknown[])[]): string {
-    const lines = [headers.map(csvCell).join(',')];
-    for (const row of rows) lines.push(row.map(csvCell).join(','));
-    return `${lines.join('\r\n')}\r\n`;
+/** Serialize rows as RFC-4180 CSV text. */
+export function csvText(rows: readonly (readonly unknown[])[]): string {
+    return `${rows.map(row => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }
 
 /** Start the download of a CSV file in the browser. */
