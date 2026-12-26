@@ -19,7 +19,7 @@ export * from '../analysis/spectra.js';
 export { exchangesDocument } from '../analysis/spectra-document.js';
 export { spectraFileName, spectraJson, spectraZip, SPECTRA_BASIS } from '../analysis/spectra-files.js';
 export { spectraSysml } from '../analysis/spectra-sysml.js';
-export { csvText } from '../serializer/csv-text.js';
+export { csvText, parseCsvText } from '../serializer/csv-text.js';
 export * from '../analysis/security-items.js';
 export * from '../analysis/interface-parts.js';
 export * from '../analysis/port-counts.js';

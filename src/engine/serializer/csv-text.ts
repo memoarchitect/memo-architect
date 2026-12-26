@@ -10,8 +10,8 @@ export function csvText(rows: readonly (readonly (string | number)[])[], { bom =
     return `${bom ? '\uFEFF' : ''}${rows.map(row => row.map(quote).join(',')).join('\r\n')}\r\n`;
 }
 
-/** The lines of a CSV file that hold anything. A quoted field can hold commas, quotes and line breaks. */
-export function parseCsvText(text: string): string[][] {
+/** The lines of a CSV file that hold anything. A quoted field can hold commas, quotes and line breaks. Cells pasted from a spreadsheet are separated by tabs. */
+export function parseCsvText(text: string, separator = ','): string[][] {
     const lines: string[][] = [];
     let line: string[] = [], field = '', quoted = false;
     const endLine = () => { line.push(field.trim()); field = ''; if (line.length > 1 || line[0]) lines.push(line); line = []; };
@@ -22,7 +22,7 @@ export function parseCsvText(text: string): string[][] {
             else if (text[at + 1] === '"') { field += '"'; at++; }
             else quoted = false;
         } else if (char === '"') quoted = true;
-        else if (char === ',') { line.push(field.trim()); field = ''; }
+        else if (char === separator) { line.push(field.trim()); field = ''; }
         else if (char === '\n' || char === '\r') { if (char === '\r' && text[at + 1] === '\n') at++; endLine(); }
         else field += char;
     }

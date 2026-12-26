@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { compilerConfigured, examplesPresent, withExample } from '@memoarchitect/tools/testing';
-import { applyColumnMappings, bulkImportFile, inferColumnMappings, loadProjectModel, ontologyViewFrom, parseElementsCsv, renderBulkImport, writeImportFile } from '../index.js';
+import { applyColumnMappings, bulkImportFile, bulkPackageName, inferColumnMappings, loadProjectModel, ontologyViewFrom, parseElementsCsv, renderBulkImport, writeImportFile } from '../index.js';
 import { createDevServer } from '../server/dev-server.js';
 
 const ontology = { kinds: {}, relationships: {} } as never;
@@ -18,6 +18,12 @@ describe('ids of a bulk import', () => {
 
     it('stay as they are when they already are names', () => {
         expect(map([{ id: 'reqFlowAccuracy', name: 'Flow', kind: 'Requirement' }])).toBe('id,name,kind\nreqFlowAccuracy,Flow,Requirement\n');
+    });
+});
+
+describe('the package of a bulk import', () => {
+    it.each([['in', 'imported_in'], ['2026 needs', 'imported_2026_needs'], ['Hazards-v2', 'Hazards_v2'], ['', 'imported']])('%s is %s', (name, spelled) => {
+        expect(bulkPackageName(name)).toBe(spelled);
     });
 });
 
@@ -55,7 +61,7 @@ describe.runIf(compilerConfigured && examplesPresent)('a spreadsheet imported in
         await withExample({}, async ({ registries }, root) => {
             const config = { modelName: 'test', toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER } } as never;
             const kinds = registries!.kindRegistry!;
-            const csv = map([{ ID: 'REQ-901', Title: 'Imported', Kind: 'Requirement', safetyClass: 'SafetyClassKind::C', Colour: 'red' }]);
+            const csv = map([{ ID: 'REQ-901', Title: 'Imported', Description: 'a, b */ c', Kind: 'Requirement', safetyClass: 'SafetyClassKind::C', Colour: 'red' }]);
             const { items, errors } = parseElementsCsv(csv, ontologyViewFrom(kinds, registries!.relationshipRegistry!));
             expect(errors).toEqual([]);
             const { text, dropped } = renderBulkImport(items, [], 'sheet', kinds);

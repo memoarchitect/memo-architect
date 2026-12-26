@@ -7,7 +7,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import type { KindRegistry } from '@memoarchitect/tools';
+import { textualName, type KindRegistry } from '@memoarchitect/tools';
 import type { CsvElement, CsvRelationship } from '../serializer/csv-io.js';
 import { generateFile } from '../serializer/sysml-generator.js';
 import { assertWritable } from '../server/write-guard.js';
@@ -16,7 +16,8 @@ import { kindDeclaresAttribute, kindImports } from './source-import.js';
 /** A package name as SysML spells it, from what a person typed or a file is called. */
 export function bulkPackageName(name: string | undefined): string {
     const text = (name ?? '').trim().replace(/[^A-Za-z0-9_]/g, '_') || 'imported';
-    return /^[0-9]/.test(text) ? `imported_${text}` : text;
+    // A digit first, or a reserved word such as `in`, is not a name.
+    return textualName(text) === text ? text : `imported_${text}`;
 }
 
 export const bulkImportFile = (packageName: string) => `model/imports/${packageName}.sysml`;

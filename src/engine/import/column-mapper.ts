@@ -4,7 +4,6 @@
 // a standard MEMO elements CSV ready for parseElementsCsv().
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { OntologyView } from '@memoarchitect/tools';
 import { deriveElementName } from '../serializer/element-name.js';
 import type { ImportRecipe, ColumnMapping } from './recipes.js';
 
@@ -85,13 +84,13 @@ export interface MappedCsvResult {
  *
  * @param rawRows    Rows from the source spreadsheet (header → cell value)
  * @param mappings   Mappings returned by inferColumnMappings()
- * @param config     Resolved MEMO config (used to auto-set kind if not mapped)
+ * @param ontology   The kinds the project has; with none, no kind is checked
  * @param defaultKind  Kind to use when no kind column is present
  */
 export function applyColumnMappings(
     rawRows: Record<string, string>[],
     mappings: ColumnMapping[],
-    ontology: OntologyView,
+    ontology: { kinds: Readonly<Record<string, unknown>> },
     defaultKind?: string
 ): MappedCsvResult {
     const warnings: string[] = [];
