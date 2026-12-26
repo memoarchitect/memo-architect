@@ -1,6 +1,6 @@
 // ─── DHF CLI Commands ────────────────────────────────────────────────────────
 //
-// Full DHF workbench CLI: export, status, snapshot, redline, diff, review-packet.
+// Full DHF workbench CLI: export, status, snapshot, redline, diff.
 // Replaces the M58 stub with Phase 13 implementation.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -113,6 +113,14 @@ function resolveTargets(target?: string, group?: string, dhfConfig?: DhfConfig):
     return getAllDocumentIds().filter(id => isDocumentEnabled(id, dhfConfig));
 }
 
+/** The ways to a document that is written from a template, for a command that has none to write. */
+const HOW_TO_GET_DOCUMENTS = `
+Start a document from a template: run memo-architect dev and open Documents (/documents).
+Then export it:
+  memo-architect export doc <id>    one document, by its id
+  memo-architect export dhf         every document of the project
+`;
+
 // ─── memo-architect export dhf ─────────────────────────────────────────────────────────
 
 /** What `exportDhfCommand` takes besides the command-line flags. */
@@ -213,7 +221,7 @@ export async function exportDhfCommand(options: {
         return;
     }
 
-    const { model, config, validation, completeness, dhfConfig, queryCtx, workspace, projectRoot } = await loadModel(options.workspace);
+    const { validation, completeness, queryCtx, projectRoot } = await loadModel(options.workspace);
 
     // ── V2: markdown-first pipeline (manifest docs + workbench documents) ────
     const dhfConfigV2 = loadDhfConfigV2(cwd);
@@ -333,43 +341,12 @@ export async function exportDhfCommand(options: {
         return;
     }
 
-    // ── V1: Document IR pipeline (backward compat) ───────────────────────────
-    const format = (options.format || dhfConfig?.defaultFormat || 'html') as string;
-    const targets = resolveTargets(options.target, options.group, dhfConfig);
-
-    // A PDF is the HTML document printed, as on the markdown pipeline.
-    const pdf = format === 'pdf';
-    const plugin = getPlugin((pdf ? 'html' : format) as DhfExportFormat);
-    if (!plugin) {
-        console.error(chalk.red(`Unknown format: ${format}. Available: pdf, ${getAvailableFormats().join(', ')}`));
-        process.exit(1);
-    }
-    if (pdf && !hooks.pdfRenderer) {
-        console.error(chalk.red(PDF_NEEDS_A_BROWSER));
-        process.exit(1);
-    }
-
-    console.log(chalk.gray(`Format: ${format} | Documents: ${targets.length}`));
-
-    const outputDir = resolve(cwd, options.output || 'dhf-output');
-    if (!existsSync(outputDir)) mkdirSync(outputDir, { recursive: true });
-
-    let exported = 0;
-    for (const targetId of targets) {
-        const docType = getDocumentType(targetId)!;
-        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, workspace });
-        const result = await plugin.render(doc);
-
-        let filename = `${targetId}${result.extension}`;
-        if (pdf) filename = await printPdf(result.content, outputDir, targetId, hooks.pdfRenderer!);
-        else writeFileSync(resolve(outputDir, filename), result.content);
-        exported++;
-
-        const statusIcon = doc.status === 'complete' ? chalk.green('OK') : doc.status === 'partial' ? chalk.yellow('PARTIAL') : chalk.red('EMPTY');
-        console.log(chalk.cyan(`  ${docType.title} → ${filename} [${statusIcon}]`));
-    }
-
-    console.log(chalk.green(`\nExported ${exported} documents to ${outputDir}\n`));
+    const known = allWorkbenchDocs.map(d => d.id).sort();
+    console.error(chalk.red(options.target && known.length > 0
+        ? `No document matches ${options.target}. The documents are: ${known.join(', ')}`
+        : 'This project has no documents to export.'));
+    console.error(HOW_TO_GET_DOCUMENTS);
+    process.exit(1);
 }
 
 // ─── memo-architect dhf status ─────────────────────────────────────────────────────────
@@ -538,45 +515,9 @@ export async function dhfRedlineCommand(options: {
 
 // ─── memo-architect dhf review-packet ──────────────────────────────────────────────────
 
-export async function dhfReviewPacketCommand(options: {
-    format?: string;
-    output?: string;
-}): Promise<void> {
-    const cwd = process.cwd();
-    console.log(chalk.bold('\nMEMO DHF Review Packet\n'));
-
-    const { model, config, validation, completeness, dhfConfig } = await loadModel();
-    const format = (options.format || 'html') as DhfExportFormat;
-    const targets = resolveTargets(undefined, undefined, dhfConfig);
-
-    const plugin = getPlugin(format);
-    if (!plugin) {
-        console.error(chalk.red(`Unknown format: ${format}`));
-        process.exit(1);
-    }
-
-    const outputDir = resolve(cwd, options.output || 'dhf-review-packet');
-    if (!existsSync(outputDir)) mkdirSync(outputDir, { recursive: true });
-
-    let exported = 0;
-    for (const targetId of targets) {
-        const docType = getDocumentType(targetId)!;
-        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType });
-        const result = await plugin.render(doc);
-
-        const filename = `${targetId}${result.extension}`;
-        writeFileSync(resolve(outputDir, filename), result.content);
-        exported++;
-    }
-
-    // Also generate snapshots for the review packet
-    for (const targetId of targets) {
-        const docType = getDocumentType(targetId)!;
-        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType });
-        const snapshot = createSnapshot(doc, 'review-packet');
-        saveSnapshot(cwd, snapshot);
-    }
-
-    console.log(chalk.green(`Review packet: ${exported} documents exported to ${outputDir}`));
-    console.log(chalk.gray(`Snapshots saved to .memo/dhf-snapshots/\n`));
+/** Stops: the only documents it could write come from `compileDocument`, which leaves out part of the model. */
+export function dhfReviewPacketCommand(): void {
+    console.error(chalk.red('`dhf review-packet` writes no documents: they would leave out part of the model.'));
+    console.error(HOW_TO_GET_DOCUMENTS);
+    process.exit(1);
 }

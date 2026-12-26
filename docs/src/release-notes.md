@@ -9,6 +9,7 @@ Uses MEMO Ontology and Tools 1.0.2 exactly. Update from 1.0.0: that version acce
 ### Changed
 
 - **Existing project templates can show more rows.** `kind:` in a `memo-query` block now reads a kind and every kind that specializes it, the kinds your own model declares included. Before, it read only elements of exactly that kind, so a table on `PhysicalPort` left out a `Usb2Port`. This corrects the missing rows. `memo-query` is a [draft feature](https://memoarchitect.com/memo/reference/stability/), so its behavior can change in a 1.x release. To leave kinds out of a table, name them in the new `except:`, such as `except: SOUPSoftwareModule`.
+- **Breaking:** `memo-architect dhf review-packet`, and `memo-architect export dhf` in a project without documents, write no files and say how to start a document. They wrote documents that left out part of the model. `memo-architect export dhf` writes every document that you started from a template, and `memo-architect export doc <id>` writes one.
 - The import of a BehaviorTree.CPP file names each part it cannot carry over, and refuses format 3, a `DOCTYPE` and a node that it cannot tell apart.
 - This release depends on one exact version of MEMO, so `memo-architect upgrade` writes exact versions into a project.
 
@@ -18,6 +19,8 @@ Uses MEMO Ontology and Tools 1.0.2 exactly. Update from 1.0.0: that version acce
 
 ### Fixed
 
+- **Security:** a website open in the same browser could connect to a running Architect, read the model and change it. Every page that Architect starts on your computer now answers only its own page. `memo-architect dhf preview` could also be opened from other computers; it now listens on this computer only. Architect no longer opens through a proxy with another host name; a port forwarded to `localhost` works.
+- Properties no longer offers to change the kind of an element, a save does not move the fields, and an edit that is refused is not sent again with the next one.
 - Several quick edits to one element are all saved. The second edit could be refused until the page had the result of the first. A change made outside Architect still gives a warning.
 - The export of a behavior tree writes port values and blackboard entries, and the import keeps every port. Both lost some.
 - A hazard that is linked to a usage of the system of systems counts in the hazard step of the guide.

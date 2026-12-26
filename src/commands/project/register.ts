@@ -670,12 +670,10 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
 
     dhfCmd
         .command('review-packet')
-        .description('Generate a complete review packet of all DHF documents')
-        .option('-f, --format <fmt>', 'Output format: html, md, docx', 'html')
-        .option('-o, --output <dir>', 'Output directory')
-        .action(async (options: { format?: string; output?: string }) => {
-            await dhfReviewPacketCommand(options);
-        });
+        .description('Writes no documents; says how to export them')
+        .option('-f, --format <fmt>', 'Not used')
+        .option('-o, --output <dir>', 'Not used')
+        .action(() => dhfReviewPacketCommand());
 
     // ─── memo rules ────────────────────────────────────────────────────────────
 

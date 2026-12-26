@@ -64,13 +64,13 @@ memo-architect export doc DOC-ICD-001 -f pdf -o ./out
 # Export the Risk Management Plan to Word
 memo-architect export dhf --target iso-14971/rmp --format docx
 
-# Generate a full review packet for a design review
-memo-architect dhf review-packet --output ./v1-baseline
+# Export every document for a design review
+memo-architect export dhf --format docx --output ./v1-baseline
 ```
 
 !!! warning "Commands that leave out part of the model"
-    `memo-architect dhf status`, `snapshot`, `diff`, `redline`, `draft` and `review-packet` use an older document
-    generator, not the templates. So does `export dhf` in a project that has no documents. It leaves out elements whose kind is a specialization of the one it looks for, and shows at most 100
+    `memo-architect dhf status`, `snapshot`, `diff`, `redline` and `draft` use an older document generator, not the
+    templates. It leaves out elements whose kind is a specialization of the one it looks for, and shows at most 100
     elements in many tables. Do not use their output as a complete document. Start
     your documents from templates, then use `export doc` or `export dhf`.
 

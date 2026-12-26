@@ -13,7 +13,6 @@ The **DHF Workbench** (`/dhf`) generates and maintains Design History File docum
 ```bash
 memo-architect export dhf --format docx
 memo-architect export doc DOC-ICD-001 -f pdf
-memo-architect dhf review-packet
 ```
 
 ## Releases & Design History (`/releases`)

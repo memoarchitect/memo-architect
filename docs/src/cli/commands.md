@@ -47,7 +47,7 @@ Run both from your project root (the directory containing `model/methodology/pro
 
 | Command | Purpose |
 |---|---|
-| `memo-architect dhf init \| preview \| lint \| status \| snapshot \| diff \| redline \| draft \| review-packet` | Full Design History File lifecycle from CLI. |
+| `memo-architect dhf init \| preview \| lint \| status \| snapshot \| diff \| redline \| draft` | Work with the Design History File from the command line. |
 | `memo-architect status get \| set` | Read or update element lifecycle status (`proposed`, `inReview`, `reviewed`, `released`). |
 | `memo-architect element identities \| write` | Inspect stable element identities or write element updates. |
 | `memo-architect interfaces <a> <b>` | Query every interface between two parts across any layer. |

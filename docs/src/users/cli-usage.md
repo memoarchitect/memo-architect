@@ -197,7 +197,6 @@ memo-architect export dot --output model.dot --viewpoint VP-LOG
 memo-architect export dhf --format docx          # every document: docx, pdf, html or md
 memo-architect export doc DOC-ICD-001 -f pdf    # one document by its id: docx, pdf, html or md
 memo-architect export dhf --release relPumpD -f md   # the design history of one release
-memo-architect dhf review-packet
 memo-architect export spectra --of assessmentScope     # draft SPECTRA tables of one scope or system: csv, json or sysml
 memo-architect import spectra tables.zip -o model/imported.sysml   # SPECTRA tables as a new SysML file
 ```
@@ -226,7 +225,7 @@ See [Import Existing Data](importing-data.md) and [DHF Workbench](dhf-workbench.
 | `memo-architect ontology export owl \| xml \| sysand` | Export the resolved ontology as OWL, XML, or a Sysand package. |
 | `memo-architect import kpar \| csv \| csv-rel \| source \| spectra \| behavior-tree \| ea \| cameo \| sysand \| owl \| template \| diff` | Import external models, CSV tables, SPECTRA tables, behavior trees, Enterprise Architect / Cameo exports, Sysand packages, or OWL ontologies. |
 | `memo-architect export json \| dot \| dhf \| doc <id> \| spectra \| behavior-tree` | Export the compiled model, Graphviz DOT, DHF packets, individual documents, SPECTRA tables, or behavior trees. |
-| `memo-architect dhf init \| preview \| lint \| status \| snapshot \| diff \| redline \| draft \| review-packet` | Initialize, lint, preview, snapshot, diff, redline, draft, and assemble DHF review packets. |
+| `memo-architect dhf init \| preview \| lint \| status \| snapshot \| diff \| redline \| draft` | Initialize, lint, preview, snapshot, diff, redline and draft documents. |
 | `memo-architect new requirement \| rule \| kind \| package \| plugin` | Scaffold an EARS requirement stub, consistency rule, ontology kind, package, or plugin. |
 | `memo-architect rules tailoring \| tailor` | Inspect or tailor consistency rule severities and applicability. |
 | `memo-architect plugin list \| run` | List installed Architect plugins or run a plugin command. |
