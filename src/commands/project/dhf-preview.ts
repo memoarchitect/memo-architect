@@ -6,7 +6,7 @@
 //   - Provides a document index at /
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { createServer } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import { readFileSync, readdirSync, existsSync, statSync, watch } from 'node:fs';
 import { resolve, join, extname, relative, dirname } from 'node:path';
 import chalk from 'chalk';
@@ -18,6 +18,7 @@ import { loadDhfConfigV2, extractProjectMeta } from '../../engine/index.js';
 import { loadAndResolveConfig } from '../../engine/index.js';
 import type { MemoModel, MEMOConfig, ValidationResult, CompletenessReport } from '../../engine/index.js';
 import { loadProjectModel } from '../../engine/index.js';
+import { isAllowedRequest } from '../../engine/server/request-origin.js';
 
 const PREVIEW_PORT_DEFAULT = 3001;
 
@@ -153,7 +154,8 @@ function findDhfFiles(dhfDir: string): Array<{ id: string; path: string }> {
 
 // ─── Main preview server ──────────────────────────────────────────────────────
 
-export async function dhfPreviewCommand(options: { port?: number }): Promise<void> {
+/** Serves until the process ends. The server is returned once it listens. */
+export async function dhfPreviewCommand(options: { port?: number }): Promise<Server> {
     const cwd = process.cwd();
     const port = options.port ?? PREVIEW_PORT_DEFAULT;
 
@@ -204,6 +206,11 @@ export async function dhfPreviewCommand(options: { port?: number }): Promise<voi
     }
 
     const server = createServer(async (req, res) => {
+        if (!isAllowedRequest(req.headers)) {
+            res.writeHead(403, { 'Content-Type': 'text/plain' });
+            res.end('Open the preview at the address it printed when it started.');
+            return;
+        }
         const url = req.url ?? '/';
 
         // Live reload hash endpoint
@@ -281,9 +288,14 @@ export async function dhfPreviewCommand(options: { port?: number }): Promise<voi
         res.end('Not found');
     });
 
-    server.listen(port, () => {
-        console.log(chalk.green(`DHF preview running at http://localhost:${port}`));
-        console.log(chalk.gray('  Watching for model and document changes...\n'));
-        console.log(chalk.gray('  Press Ctrl+C to stop\n'));
+    // This machine only: the project's documents are nobody else's to see.
+    await new Promise<void>((listening, failed) => {
+        server.once('error', failed);
+        server.listen(port, '127.0.0.1', () => listening());
     });
+    const { port: bound } = server.address() as { port: number };
+    console.log(chalk.green(`DHF preview running at http://127.0.0.1:${bound}`));
+    console.log(chalk.gray('  Watching for model and document changes...\n'));
+    console.log(chalk.gray('  Press Ctrl+C to stop\n'));
+    return server;
 }
