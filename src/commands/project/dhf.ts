@@ -45,7 +45,8 @@ interface LoadedModel {
     projectRoot: string;
 }
 
-async function loadModel(workspaceName?: string): Promise<LoadedModel> {
+/** What a document is written from: the model, its checks and its standards report. The export and the preview share it. */
+export async function loadModel(workspaceName?: string): Promise<LoadedModel> {
     const cwd = process.cwd();
     const configPath = findConfigFile(cwd);
     if (!configPath) {
@@ -155,6 +156,22 @@ async function printPdf(html: string | Buffer, dir: string, id: string, renderer
     return filename;
 }
 
+/** What `{{project.*}}` reads from the settings of the Documents page; a project block in memo.dhf.yaml comes first. */
+export function documentMeta(projectRoot: string): Record<string, unknown> {
+    const settings = loadDhfSettings(projectRoot);
+    return settings ? {
+        company: settings.company, product: settings.product, device_type: settings.deviceType, version: settings.version, phase: settings.phase,
+    } : {};
+}
+
+/** Compiled Markdown as the document every format but Markdown is rendered from. */
+export function documentIr(markdown: string, documentId: string, title: string, meta: Record<string, unknown>): DhfDocument {
+    const text = (value: unknown) => typeof value === 'string' ? value : undefined;
+    return markdownToDhfDocument(markdown, {
+        documentId, title, project: text(meta.product), organization: text(meta.company), version: text(meta.version),
+    });
+}
+
 export async function exportDhfCommand(options: {
     workspace?: string;
     /** One regulated device: its documents are built from the releases it covers (T14). */
@@ -249,16 +266,7 @@ export async function exportDhfCommand(options: {
         const outputDir = resolve(cwd, options.output || dhfConfigV2?.export?.output_dir || 'dhf-output');
         if (!existsSync(outputDir)) mkdirSync(outputDir, { recursive: true });
 
-        // Project metadata: web workbench settings fill {{project.*}} when
-        // memo.dhf.yaml has no project block
-        const webSettings = loadDhfSettings(cwd);
-        const extraMeta: Record<string, unknown> = webSettings ? {
-            company: webSettings.company,
-            product: webSettings.product,
-            device_type: webSettings.deviceType,
-            version: webSettings.version,
-            phase: webSettings.phase,
-        } : {};
+        const extraMeta = documentMeta(cwd);
 
         // Pictures are Markdown images. Markdown and HTML link the SVG; a Word file embeds the PNG of the same picture.
         const pictures = hooks.diagramRenderer && (!plugin || format === 'html' || pdf || format === 'docx')
@@ -271,13 +279,7 @@ export async function exportDhfCommand(options: {
             const markdown = pictures ? await pictures.embed(compiled, groupDir, format === 'docx' ? 'png' : 'svg') : compiled;
             let filename: string;
             if (plugin) {
-                const ir = markdownToDhfDocument(markdown, {
-                    documentId: id,
-                    title,
-                    project: typeof extraMeta.product === 'string' ? extraMeta.product : undefined,
-                    organization: typeof extraMeta.company === 'string' ? extraMeta.company : undefined,
-                    version: typeof extraMeta.version === 'string' ? extraMeta.version : undefined,
-                });
+                const ir = documentIr(markdown, id, title, extraMeta);
                 if (format === 'docx') attachImageData(ir, groupDir);
                 const rendered = await plugin.render(ir);
                 if (pdf) {

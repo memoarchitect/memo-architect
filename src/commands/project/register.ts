@@ -606,8 +606,8 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         .command('preview')
         .description('Start local DHF preview server with live reload')
         .option('-p, --port <port>', 'Server port', '3001')
-        .action(async (options: { port: string }) => {
-            await dhfPreviewCommand({ port: parseInt(options.port, 10) });
+        .action(async function (this: Command, options: { port: string }) {
+            await dhfPreviewCommand({ port: Number.parseInt(resolveOption(this, 'port', options.port), 10) });
         });
 
     dhfCmd
