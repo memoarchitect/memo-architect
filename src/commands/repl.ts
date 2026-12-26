@@ -26,6 +26,7 @@ import {
     type QueryContext,
     type TraceDirection,
 } from '../engine/index.js';
+import { refuseForeign } from '../engine/server/request-origin.js';
 import { renderReplHtml } from './repl-ui.js';
 
 export type ReplMode = 'command' | 'memo-query' | 'js' | 'error';
@@ -455,6 +456,7 @@ export async function startReplServer(options: StartReplServerOptions = {}): Pro
     const html = renderReplHtml(token);
 
     const server = createServer(async (req, res) => {
+        if (refuseForeign(req, res)) return;
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
         const method = req.method ?? 'GET';
 

@@ -18,7 +18,7 @@ import { loadDhfConfigV2, extractProjectMeta } from '../../engine/index.js';
 import { loadAndResolveConfig } from '../../engine/index.js';
 import type { MemoModel, MEMOConfig, ValidationResult, CompletenessReport } from '../../engine/index.js';
 import { loadProjectModel } from '../../engine/index.js';
-import { isAllowedRequest } from '../../engine/server/request-origin.js';
+import { refuseForeign } from '../../engine/server/request-origin.js';
 
 const PREVIEW_PORT_DEFAULT = 3001;
 
@@ -206,11 +206,7 @@ export async function dhfPreviewCommand(options: { port?: number }): Promise<Ser
     }
 
     const server = createServer(async (req, res) => {
-        if (!isAllowedRequest(req.headers)) {
-            res.writeHead(403, { 'Content-Type': 'text/plain' });
-            res.end('Open the preview at the address it printed when it started.');
-            return;
-        }
+        if (refuseForeign(req, res)) return;
         const url = req.url ?? '/';
 
         // Live reload hash endpoint

@@ -19,6 +19,7 @@ import { createConnection, createServer as createNetServer } from 'node:net';
 import { basename, dirname, relative, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { defaultRegistry, loadProjectSettings, userSettingReports } from '../engine/index.js';
+import { refuseForeign } from '../engine/server/request-origin.js';
 import { JupyterManager, type JupyterStatus } from '../jupyter.js';
 import { renderDashboardHtml } from './dashboard-ui.js';
 import { listExamples, type ArchitectExample } from './example.js';
@@ -672,6 +673,7 @@ export async function startDashboardServer(options: DashboardControllerOptions &
     const html = renderDashboardHtml(token);
 
     const server = createServer(async (req, res) => {
+        if (refuseForeign(req, res)) return;
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
         const method = req.method ?? 'GET';
 

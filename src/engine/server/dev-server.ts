@@ -14,7 +14,7 @@ import { writeTriage } from './triage-writer.js';
 //   - WebSocket endpoint for pushing model updates to browser
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer as createHttpServer, type Server } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { createHash, randomUUID } from 'node:crypto';
 import { isAbsolute, relative, resolve, extname } from 'node:path';
@@ -45,7 +45,7 @@ import { writeRelease, type ReleaseCreateRequest } from './release-writer.js';
 import { writeDocument, type DocumentAddRequest } from './document-writer.js';
 import { assertSingleDomainMutation, isReadOnlyMessage, MixedMutationDomainError } from './mutation-domain.js';
 import { OwnWrites } from './own-writes.js';
-import { isAllowedRequest } from './request-origin.js';
+import { isAllowedRequest, refuseForeign } from './request-origin.js';
 import { classifyConflict } from './conflict-policy.js';
 import type { SemanticOrigin } from '@memoarchitect/tools';
 import { checkRulePolicy, insertRulePolicy, renderRulePolicy } from './rule-policy-writer.js';
@@ -497,14 +497,6 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         walk(resolve(options.projectRoot, 'assets'), '/assets', '');
         walk(resolve(options.projectRoot, 'model/assets'), '/model/assets', 'model/assets');
         return out.sort((a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name));
-    }
-
-    /** Refuse a request another website sent. The WebSocket below asks the same question. */
-    function refuseForeign(req: IncomingMessage, res: ServerResponse): boolean {
-        if (isAllowedRequest(req.headers)) return false;
-        res.writeHead(403, { 'Content-Type': 'text/plain' });
-        res.end('Open Architect at the address it printed when it started.');
-        return true;
     }
 
     /** Serve captures referenced by project-relative ScreenCapture.imageUri, and list project image assets. */

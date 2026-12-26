@@ -13,7 +13,8 @@ ws://localhost:3000
 The server answers only its own page. A request, over WebSocket or HTTP, must name this machine
 (`localhost`, `127.0.0.1` or `[::1]`, any port), and one that carries an `Origin` must come from that
 same address; anything else gets `403`. A client outside the browser sends no `Origin` and is let
-through. A port forwarded to `localhost` works; a proxy under another host name does not.
+through. A port forwarded to `localhost` works; a proxy under another host name does not. The launcher, query page,
+viewer and document preview follow the same rule (`src/engine/server/request-origin.ts`).
 
 On initial connection, the server immediately sends three messages with the current model state.
 
