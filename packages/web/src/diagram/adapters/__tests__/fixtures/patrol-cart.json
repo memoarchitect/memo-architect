@@ -1397,6 +1397,11 @@
     "layer": "core"
    },
    {
+    "name": "MemoElement",
+    "label": "Element",
+    "layer": "core"
+   },
+   {
     "name": "MemoFunction",
     "label": "Function",
     "color": "#1E72CE",
