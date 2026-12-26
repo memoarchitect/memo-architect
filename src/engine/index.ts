@@ -33,6 +33,7 @@ export * from './serializer/csv-io.js';
 export * from './serializer/sysml-generator.js';
 export * from './import/recipes.js';
 export * from './import/column-mapper.js';
+export * from './import/bulk-import.js';
 export * from './import/import-diff.js';
 export * from './importer/index.js';
 export * from './dhf/index.js';

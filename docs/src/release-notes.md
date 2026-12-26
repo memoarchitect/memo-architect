@@ -20,6 +20,8 @@ Uses MEMO Ontology and Tools 1.0.2 exactly. Update from 1.0.0: that version acce
 ### Fixed
 
 - **Security:** a website open in the same browser could connect to a running Architect, read the model and change it. Every page that Architect starts on your computer now answers only its own page. `memo-architect dhf preview` could also be opened from other computers; it now listens on this computer only. Architect no longer opens through a proxy with another host name; a port forwarded to `localhost` works.
+- **AI edits:** the changes that an AI assistant proposes can be reviewed, applied and discarded again, on **Pending changes** beside the Model Assistant. No page showed them.
+- **Bulk import** never writes over a file. The import of a spreadsheet writes a new file in `model/imports/`, and stops when the package name is taken. The import of an SBOM or a hardware BOM asks before it replaces an earlier one. An imported ID becomes a name in the MEMO spelling (`REQ-001` becomes `req001`) and the original is kept as `providedId`. A column that the kind does not have is named in a warning and left out, and the file imports the packages it needs.
 - Properties no longer offers to change the kind of an element, a save does not move the fields, and an edit that is refused is not sent again with the next one.
 - Several quick edits to one element are all saved. The second edit could be refused until the page had the result of the first. A change made outside Architect still gives a warning.
 - The export of a behavior tree writes port values and blackboard entries, and the import keeps every port. Both lost some.

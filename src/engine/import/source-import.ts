@@ -88,6 +88,16 @@ export function kindDeclaresAttribute(registry: KindRegistry, kind: string, attr
     return visit(kind);
 }
 
+/** The packages that declare the kinds of these elements, as import targets. */
+export function kindImports(elements: readonly Pick<CsvElement, 'kind'>[], registry: KindRegistry): string[] {
+    const packages = new Set<string>();
+    for (const { kind } of elements) {
+        const qualified = registry.getKind(kind)?.qualifiedName;
+        if (qualified?.includes('::')) packages.add(`${qualified.slice(0, qualified.lastIndexOf('::'))}::*`);
+    }
+    return [...packages].sort();
+}
+
 // ─── Read ────────────────────────────────────────────────────────────────────
 
 const constructOf = (registry: KindRegistry, kind: string): string => {
@@ -299,16 +309,11 @@ export function renderSourceImport(
     ];
     // Each name the file uses is imported from the package that declares it.
     const all = [...plan.elements, ...withdrawn];
-    const kindPackages = new Set<string>();
-    for (const kind of new Set(all.map((element) => element.kind))) {
-        const qualified = kindRegistry.getKind(kind)?.qualifiedName;
-        if (qualified?.includes('::')) kindPackages.add(`${qualified.slice(0, qualified.lastIndexOf('::'))}::*`);
-    }
     const text = generateFile(all, [], importPackage(plan.system), {
         imports: [
             'ScalarValues::*', 'memo_core_semantics::*', 'memo_core_common::MemoIdentity',
             ...(links.length > 0 ? ['memo_core_relationships::*'] : []),
-            ...[...kindPackages].sort(),
+            ...kindImports(all, kindRegistry),
         ],
         header,
         links,

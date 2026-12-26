@@ -839,8 +839,6 @@ export interface CsvImportMessage {
         relationshipsCsv?: string;
         /** Target package name for generated SysML file */
         packageName?: string;
-        /** Target .sysml file path (relative to project root) */
-        targetFile?: string;
     };
 }
 
@@ -1827,22 +1825,26 @@ export interface SourceImportPayload {
  */
 export interface SbomImportMessage {
     type: 'sbom:import';
-    payload: { requestId?: string; fileName: string; sysml: string };
+    /** `replace` writes over the file of an earlier import; without it, one that exists is refused. */
+    payload: { requestId?: string; fileName: string; sysml: string; replace?: boolean };
 }
 
 export interface SbomImportResultMessage {
     type: 'sbom:import:result';
-    payload: { requestId?: string; path?: string; error?: string };
+    /** `exists` names the file of an earlier import, when that is why nothing was written. */
+    payload: { requestId?: string; path?: string; exists?: string; error?: string };
 }
 
 export interface BomImportMessage {
     type: 'bom:import';
-    payload: { requestId?: string; fileName: string; sysml: string };
+    /** `replace` writes over the file of an earlier import; without it, one that exists is refused. */
+    payload: { requestId?: string; fileName: string; sysml: string; replace?: boolean };
 }
 
 export interface BomImportResultMessage {
     type: 'bom:import:result';
-    payload: { requestId?: string; path?: string; error?: string };
+    /** `exists` names the file of an earlier import, when that is why nothing was written. */
+    payload: { requestId?: string; path?: string; exists?: string; error?: string };
 }
 
 export interface SourceImportMessage {

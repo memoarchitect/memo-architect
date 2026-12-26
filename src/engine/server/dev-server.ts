@@ -184,7 +184,7 @@ const MODEL_MUTATION_MESSAGES = new Set([
     'package:create', 'package:rename', 'package:delete', 'package:move',
     'relationship:create', 'relationship:delete', 'relationship:update', 'release:create', 'dhf:document:add',
     'diagram:create', 'diagram:update', 'diagram:display:update', 'diagram:delete', 'diagram:layout:update', 'diagram:source:save', 'element:source:save',
-    'methodology:source:save', 'csv:import', 'import:apply', 'suspect:review', 'screen-capture:upload',
+    'methodology:source:save', 'csv:import', 'import:apply', 'sbom:import', 'bom:import', 'suspect:review', 'screen-capture:upload',
     'ontology:install', 'ontology:remove', 'ontology:save-selection',
     'dhf:doc:save', 'dhf:doc:delete', 'dhf:settings:save', 'dhf:template:save',
     'llm:chat:apply', 'llm:settings:save',
@@ -2774,17 +2774,16 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 } else if (msg.type === 'csv:import') {
                     // Bulk import elements and/or relationships from CSV text.
                     // Generates a .sysml file; the file watcher broadcasts a model update.
-                    const { projectRoot } = options;
-                    const { elementsCsv, relationshipsCsv, packageName, targetFile } = msg.payload ?? {};
+                    const { elementsCsv, relationshipsCsv, packageName } = msg.payload ?? {};
                     try {
                         const {
                             parseElementsCsv,
                             parseRelationshipsCsv,
-                            generateFile,
-                            loadProjectSettings,
+                            bulkImportFile, bulkPackageName, renderBulkImport, writeImportFile, ImportFileExistsError,
                         } = await import('../index.js');
-                        const config = loadProjectSettings(projectRoot);
                         const { ontology } = await llmQueryContext();
+                        const kinds = (options.currentRegistries?.() ?? options.ontologyRegistries)?.kindRegistry;
+                        if (!kinds) throw new Error('The ontology is not loaded yet.');
 
                         const errors: string[] = [];
                         const warnings: string[] = [];
@@ -2821,12 +2820,18 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                             return;
                         }
 
-                        const pkgName = (packageName || 'imported').replace(/[^a-zA-Z0-9_]/g, '_');
-                        const sysml = generateFile(elements, relationships, pkgName);
-
-                        const outFile = targetFile || `${pkgName}.sysml`;
-                        const outPath = resolve(projectRoot, outFile);
-                        writeFileSync(outPath, sysml, 'utf-8');
+                        const pkgName = bulkPackageName(packageName);
+                        const outFile = bulkImportFile(pkgName);
+                        const { text, dropped } = renderBulkImport(elements, relationships, pkgName, kinds);
+                        warnings.push(...dropped.map(name => `${name} was left out: the ontology lists no such attribute for the kind`));
+                        try {
+                            writeImportFile(options.projectRoot, outFile, text);
+                        } catch (e) {
+                            if (e instanceof ImportFileExistsError) throw new Error(`${e.message} Give the package another name.`);
+                            throw e;
+                        }
+                        recordWriteTransaction(outFile, text);
+                        await recompileAfterWrite();
                         console.log(`[Import] Wrote ${elementsImported} element(s) + ${relationshipsImported} rel(s) → ${outFile}`);
 
                         ws.send(JSON.stringify({
@@ -3301,37 +3306,30 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'dhf:asset:save:result', payload: { requestId, error: e?.message ?? String(e) } }));
                     }
-                } else if (msg.type === 'sbom:import') {
-                    const { requestId, fileName, sysml } = msg.payload ?? {};
+                } else if (msg.type === 'sbom:import' || msg.type === 'bom:import') {
+                    const { requestId, fileName, sysml, replace } = msg.payload ?? {};
+                    const folder = msg.type === 'sbom:import' ? 'sbom' : 'bom';
+                    const answer = (payload: object) =>
+                        ws.send(JSON.stringify({ type: `${folder}:import:result`, payload: { requestId, ...payload } }));
                     try {
+                        const { ImportFileExistsError, writeImportFile } = await import('../index.js');
                         const base = String(fileName ?? '').replace(/[^A-Za-z0-9._-]/g, '_');
-                        if (!base || !base.endsWith('.sysml') || base.includes('..')) {
-                            throw new Error('Invalid SBOM file name.');
+                        if (!base.endsWith('.sysml') || base.includes('..')) {
+                            throw new Error(`Invalid ${folder.toUpperCase()} file name.`);
                         }
-                        const { mkdirSync, writeFileSync } = await import('node:fs');
-                        const sbomDir = resolve(options.projectRoot, 'model', 'sbom');
-                        mkdirSync(sbomDir, { recursive: true });
-                        const target = resolve(sbomDir, base);
-                        writeFileSync(target, String(sysml ?? ''), 'utf-8');
-                        ws.send(JSON.stringify({ type: 'sbom:import:result', payload: { requestId, path: `model/sbom/${base}` } }));
-                    } catch (e: any) {
-                        ws.send(JSON.stringify({ type: 'sbom:import:result', payload: { requestId, error: e?.message ?? String(e) } }));
-                    }
-                } else if (msg.type === 'bom:import') {
-                    const { requestId, fileName, sysml } = msg.payload ?? {};
-                    try {
-                        const base = String(fileName ?? '').replace(/[^A-Za-z0-9._-]/g, '_');
-                        if (!base || !base.endsWith('.sysml') || base.includes('..')) {
-                            throw new Error('Invalid BOM file name.');
+                        const path = `model/${folder}/${base}`;
+                        const text = String(sysml ?? '');
+                        try {
+                            writeImportFile(options.projectRoot, path, text, replace === true);
+                        } catch (e) {
+                            if (e instanceof ImportFileExistsError) return answer({ exists: e.file, error: e.message });
+                            throw e;
                         }
-                        const { mkdirSync, writeFileSync } = await import('node:fs');
-                        const bomDir = resolve(options.projectRoot, 'model', 'bom');
-                        mkdirSync(bomDir, { recursive: true });
-                        const target = resolve(bomDir, base);
-                        writeFileSync(target, String(sysml ?? ''), 'utf-8');
-                        ws.send(JSON.stringify({ type: 'bom:import:result', payload: { requestId, path: `model/bom/${base}` } }));
+                        recordWriteTransaction(path, text);
+                        await recompileAfterWrite();
+                        answer({ path });
                     } catch (e: any) {
-                        ws.send(JSON.stringify({ type: 'bom:import:result', payload: { requestId, error: e?.message ?? String(e) } }));
+                        answer({ error: e?.message ?? String(e) });
                     }
                 } else if (msg.type === 'ontology:remove') {
                     // Remove an installed ontology package

@@ -12,7 +12,7 @@ import { useModelStore } from './model-store';
 import type { DhfDoc, DhfSettings } from './model-store';
 import { isReadOnlyMessage } from '@engine/browser';
 import type { DefinitionVersion } from '@engine/browser';
-import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, ReleaseDhfResultMessage, DocumentAddResultMessage, DocumentAddRequest, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@engine/browser';
+import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SbomImportResultMessage, BomImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, ReleaseDhfResultMessage, DocumentAddResultMessage, DocumentAddRequest, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@engine/browser';
 import type {
     RelationshipCreateRequest, RelationshipCreateResultMessage,
     RelationshipDeleteRequest, RelationshipDeleteResultMessage,
@@ -986,12 +986,13 @@ export function requestSourceImport(
     return sendRelationshipRequest(mode === 'preview' ? 'import:preview' : 'import:apply', { ...request, precondition }, sourceImportRequests);
 }
 
-export function requestSbomImport(fileName: string, sysml: string): Promise<{ requestId?: string; path?: string; error?: string }> {
-    return sendRelationshipRequest('sbom:import', { fileName, sysml }, sbomImportRequests);
+/** Writes a bill to its own file. One from an earlier import is replaced only when asked to; `exists` names it. */
+export function requestSbomImport(fileName: string, sysml: string, replace = false): Promise<SbomImportResultMessage['payload']> {
+    return sendRelationshipRequest('sbom:import', { fileName, sysml, replace }, sbomImportRequests);
 }
 
-export function requestBomImport(fileName: string, sysml: string): Promise<{ requestId?: string; path?: string; error?: string }> {
-    return sendRelationshipRequest('bom:import', { fileName, sysml }, bomImportRequests);
+export function requestBomImport(fileName: string, sysml: string, replace = false): Promise<BomImportResultMessage['payload']> {
+    return sendRelationshipRequest('bom:import', { fileName, sysml, replace }, bomImportRequests);
 }
 
 /** What the page sends to create a release record; the file it is written to is named by the page. */
