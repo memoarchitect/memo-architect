@@ -6,7 +6,7 @@ Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking 
 
 ### Changed
 
-- **Breaking:** `kind:` in a `memo-query` block reads a kind and every kind that specializes it, the kinds your own model declares included. It read elements of exactly that kind, so a table on `PhysicalPort` left out a `Usb2Port`. A graph query and `where: kind is` already read specializations. Tables and counts in your own templates can get more rows: name the kinds a table must leave out in the new `except:`, such as `except: SOUPSoftwareModule`.
+- **Existing project templates can show more rows.** `kind:` in a `memo-query` block now reads a kind and every kind that specializes it, the kinds your own model declares included. Before, it read only elements of exactly that kind, so a table on `PhysicalPort` left out a `Usb2Port`. This corrects the missing rows. `memo-query` is a [draft feature](https://memoarchitect.com/memo/reference/stability/), so its behavior can change in a 1.x release. To leave kinds out of a table, name them in the new `except:`, such as `except: SOUPSoftwareModule`.
 
 ## 1.0.0
 
