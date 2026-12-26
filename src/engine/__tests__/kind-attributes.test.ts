@@ -39,6 +39,7 @@ describe.runIf(compilerConfigured && examplesPresent)('a kind\'s attributes', ()
             expect(risk.find(item => item.attribute.name === 'residualProbabilityEstimate')?.required).toBe(false);
             expect(risk.find(item => item.attribute.name === 'estimationBasis')?.attribute.valueKind).toBe('string');
             expect(risk.find(item => item.attribute.name === 'foreseeableMisuseIncluded')?.attribute.valueKind).toBe('boolean');
+            expect(risk.find(item => item.attribute.name === 'status')?.declaredBy).toBe('MemoElement');
             // An inherited attribute is offered once, from the supertype that declares it.
             expect(risk.some(item => item.declaredBy !== 'Risk')).toBe(true);
             expect(new Set(risk.map(item => item.attribute.name)).size).toBe(risk.length);

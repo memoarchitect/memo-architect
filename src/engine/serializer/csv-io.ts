@@ -435,6 +435,7 @@ function sysmlConstructToUsage(sysmlConstruct: string): string {
     const map: Record<string, string> = {
         'part def': 'part',
         'item def': 'item',
+        'occurrence def': 'occurrence',
         'requirement def': 'requirement',
         'action def': 'action',
         'port def': 'port',
