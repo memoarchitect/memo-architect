@@ -23,7 +23,7 @@ beforeEach(() => {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
-    useModelStore.setState({ model, selectedElementId: element.id, propertiesPanelCollapsed: false, elementSave: null });
+    useModelStore.setState({ model, selectedElementId: element.id, propertiesPanelCollapsed: false, elementSave: null, refusedEdits: {} });
     act(() => root.render(<MemoryRouter><UnifiedPropertiesPanel /></MemoryRouter>));
     const title = [...container.querySelectorAll('span')].find(span => span.textContent === 'Attributes')!;
     act(() => title.parentElement!.click());
@@ -50,13 +50,18 @@ it('says it is saving without taking any height in the panel', () => {
     act(() => useModelStore.setState({ elementSave: { elementId: element.id, state: 'saving', message: 'Saving…' } }));
     const note = container.querySelector<HTMLElement>('[role="status"]')!;
     expect(note.textContent).toBe('Saving…');
-    expect(note.style.position).toBe('absolute');
-    expect(note.parentElement!.style.height).toBe('0px');
+    const layer = note.parentElement!;
+    expect(layer.style.position).toBe('absolute');
+    expect(layer.parentElement!.style.height).toBe('0px');
     // After every field, so nothing follows it that could move.
-    expect(note.parentElement!.nextElementSibling).toBeNull();
-    act(() => useModelStore.setState({ elementSave: { elementId: element.id, state: 'error', message: 'Not saved.' } }));
+    expect(layer.parentElement!.nextElementSibling).toBeNull();
+});
+
+it('shows a refused value with the reason until it is dismissed', () => {
+    act(() => useModelStore.setState({ refusedEdits: { [element.id]: { edit: { attributes: { mass: 'heavy' } }, before: {}, reason: 'Not a mass.' } } }));
     const alert = container.querySelector('[role="alert"]')!;
-    expect(alert.textContent).toContain('Not saved.');
-    act(() => alert.querySelector('button')!.click());
+    expect(alert.textContent).toContain('mass: heavy');
+    expect(alert.textContent).toContain('Not a mass.');
+    act(() => [...alert.querySelectorAll('button')].find(button => button.textContent === 'Dismiss')!.click());
     expect(container.querySelector('[role="alert"]')).toBeNull();
 });

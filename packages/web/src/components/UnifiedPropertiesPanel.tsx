@@ -14,6 +14,7 @@ import { ElementRelationships } from './element-profile/ElementRelationships';
 import { confirmElementDelete } from './confirm-destructive';
 import { SelectionStyleSection } from './SelectionStyleSection';
 import { EditableValue, ReadOnlyValue } from './element-profile/ProfileValue';
+import { ElementSaveNote } from './ElementSaveNote';
 import { attributeEditability, fieldEditability, isEditable } from './element-profile/editability';
 import { QuantityHint } from './element-profile/QuantityHint';
 import type { Density } from './element-profile/density';
@@ -276,7 +277,6 @@ function ElementProperties() {
     const updateElementField = useModelStore(s => s.updateElementField);
     const updateElementAttribute = useModelStore(s => s.updateElementAttribute);
     const applyEdit = useModelStore(s => s.applyEdit);
-    const elementSave = useModelStore(s => s.elementSave);
     const deleteModelElement = useModelStore(s => s.deleteModelElement);
 
     const [attrEditMode, setAttrEditMode] = useState(false);
@@ -717,23 +717,7 @@ function ElementProperties() {
                     density={PANEL_DENSITY}
                 />
 
-                {/* Over the bottom edge of the panel and without a height of its own, so no field moves when it comes or goes. */}
-                {elementSave?.elementId === selectedElementId && (
-                    <div style={{ position: 'sticky', bottom: 0, height: 0, zIndex: 10, pointerEvents: 'none' }}>
-                        <div role={elementSave.state === 'error' ? 'alert' : 'status'} style={{
-                            position: 'absolute', bottom: 8, left: 8, right: 8, padding: '6px 10px', borderRadius: 6, fontSize: 12,
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
-                            color: elementSave.state === 'error' ? '#B91C1C' : '#4B5563',
-                            background: elementSave.state === 'error' ? '#FEE2E2' : '#F3F4F6',
-                        }}>
-                            {elementSave.message}
-                            {elementSave.state === 'error' && (
-                                <button type="button" onClick={() => useModelStore.setState({ elementSave: null })}
-                                    style={{ marginLeft: 8, textDecoration: 'underline', pointerEvents: 'auto' }}>Dismiss</button>
-                            )}
-                        </div>
-                    </div>
-                )}
+                <ElementSaveNote elementId={selectedElementId} />
             </div>
         </>
     );

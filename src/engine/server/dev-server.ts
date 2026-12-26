@@ -1898,7 +1898,6 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                     error: 'The edit has no source precondition; reload it before saving.' });
                 return;
             }
-            let follows = false;
             if (precondition) {
                 if (precondition.workspaceSessionId !== workspaceSessionId) {
                     reply({ success: false, conflict: true, rejectedDraft: msg.payload,
@@ -1923,7 +1922,6 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 const mayFollow = msg.type === 'element:update' ? msg.payload.editedFrom
                     : !(functionContext || operationalContext || realizationContext || triageContext);
                 const expected = sourceExpected(precondition, currentHash);
-                follows = expected !== precondition.expectedSourceHash;
                 if ((mayFollow ? expected : precondition.expectedSourceHash) !== currentHash) {
                     // A stale preview is answered, never announced: nothing was being written.
                     if (!isPreviewing()) broadcastEditConflict({
@@ -1966,11 +1964,11 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 } else reply({ ...result, sourceFile: result.filePath });
                 return;
             }
-            // An update is told what the model holds now, so it rewrites only the members this edit changed. A page its own
-            // last write has not reached yet says what it held instead.
+            // An update is told what its page edited from, or else what the model holds now, so it rewrites only the members
+            // this edit changed. The page may show an edit that is not in the model yet, or one that was refused.
             const held = msg.type === 'element:update' ? currentModel()?.elements[msg.payload?.renamedFrom ?? id] : undefined;
-            const current = follows && msg.type === 'element:update' ? msg.payload.editedFrom
-                : held && { name: held.name, kind: held.kind, direction: held.portSpec?.direction, conjugated: held.portSpec?.isConjugated, doc: held.doc, attributes: held.attributes };
+            const current = msg.type === 'element:update' && msg.payload.editedFrom
+                || held && { name: held.name, kind: held.kind, direction: held.portSpec?.direction, conjugated: held.portSpec?.isConjugated, doc: held.doc, attributes: held.attributes };
             const request = msg.type === 'element:create' && msg.payload?.kind && options.kindDefinition
                 ? { ...msg.payload, kindDefinition: options.kindDefinition(msg.payload.kind) }
                 : current ? { ...msg.payload, current } : msg.payload;

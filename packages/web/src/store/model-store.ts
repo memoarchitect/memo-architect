@@ -1,3 +1,4 @@
+import { mergeRefused, stillRefused, valuesBefore, withoutEdit, type RefusedEdit } from './refused-edits';
 import { prepareDiagramCreation } from '@engine/browser';
 import { retainRendererModel } from '../diagram/renderer-model';
 // ─── Model Store (Zustand) ────────────────────────────────────────────────────
@@ -550,7 +551,12 @@ export interface ModelState {
     failedCreates: Record<string, string>;
     persistElementAttributes: (elementId: string, attributes: Record<string, string>) => void;
     cancelEdit: (elementId: string) => void;
-    applyEdit: (elementId: string) => void;
+    /** Write what is pending for an element. Resolves to whether it was saved. */
+    applyEdit: (elementId: string) => Promise<boolean>;
+    /** Edits the server refused, by element: no longer pending, and kept with the reason until they are dealt with. */
+    refusedEdits: Record<string, RefusedEdit>;
+    retryRefusedEdit: (elementId: string) => Promise<void>;
+    dismissRefusedEdit: (elementId: string) => void;
     /**
      * The edit being written, or why it was refused. A write recompiles the model first, so on a large model it is
      * most of a minute: without this the panel says nothing while it runs, and nothing at all when it fails.
@@ -1142,6 +1148,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     editingElementId: null,
     pendingEdits: new Map(),
     elementSave: null,
+    refusedEdits: {},
 
     // Relationship authoring
     pendingRelationships: [],
@@ -1831,19 +1838,16 @@ export const useModelStore = create<ModelState>((set, get) => ({
     applyEdit: async (elementId) => {
         const { pendingEdits, model } = get();
         const edit = pendingEdits.get(elementId);
-        if (!edit || !model) return;
-
-        const el = model.elements[elementId];
-        if (!el) return;
+        const el = model?.elements[elementId];
+        if (!edit || !model || !el) return false;
         // One way to apply a change, the preview's: an attribute set to '' is removed, not stated empty.
         const updated = elementWithPatch(el, edit);
 
-        // 1. Optimistic local update
-        const optimisticModel = { ...model, elements: { ...model.elements, [elementId]: updated } };
-        set({ model: optimisticModel });
-
-        // 2. Sync to server
-        set({ elementSave: { elementId, state: 'saving', message: 'Saving: the model is rebuilt first, which can take a minute on a large model…' } });
+        // The page shows the edit at once. It is no longer pending: what is typed while it is on its way is an edit of its own.
+        const pending = new Map(pendingEdits);
+        pending.delete(elementId);
+        const mine = { elementId, state: 'saving' as const, message: 'Saving: the model is rebuilt first, which can take a minute on a large model…' };
+        set({ pendingEdits: pending, model: { ...model, elements: { ...model.elements, [elementId]: updated } }, elementSave: mine });
         let result: { success: boolean; error?: string };
         try {
             result = elementId.startsWith('new_')
@@ -1853,18 +1857,38 @@ export const useModelStore = create<ModelState>((set, get) => ({
             result = { success: false, error: error instanceof Error ? error.message : String(error) };
         }
 
-        if (!result.success) {
-            // Revert on failure, and say why: a refused edit that only disappears reads as "nothing happened".
-            set({ model, elementSave: { elementId, state: 'error', message: `Not saved. ${result.error ?? 'The server refused the edit.'}` } });
-            return;
-        }
-        set(state => (state.elementSave?.elementId === elementId ? { elementSave: null } : {}));
-
-        // 3. Clear pending edits on success
-        const newEdits = new Map(get().pendingEdits);
-        newEdits.delete(elementId);
-        set({ pendingEdits: newEdits });
+        set(state => {
+            const refused = state.refusedEdits[elementId];
+            const { [elementId]: _, ...others } = state.refusedEdits;
+            if (result.success) {
+                const left = refused && stillRefused(refused, edit);
+                return { refusedEdits: left ? { ...others, [elementId]: left } : others, ...(state.elementSave === mine ? { elementSave: null } : {}) };
+            }
+            const reason = result.error ?? 'The server refused the edit.';
+            const before = valuesBefore(el, edit, refused);
+            return {
+                // A model published since then never had the edit; its own values stand.
+                model: state.model && state.model.sourceHashes === model.sourceHashes ? withoutEdit(state.model, elementId, edit, before) : state.model,
+                refusedEdits: { ...others, [elementId]: mergeRefused(refused, { edit, before, reason }) },
+                ...(state.elementSave === mine ? { elementSave: { elementId, state: 'error' as const, message: `Not saved. ${reason}` } } : {}),
+            };
+        });
+        return result.success;
     },
+    retryRefusedEdit: async (elementId) => {
+        const refused = get().refusedEdits[elementId];
+        if (!refused) return;
+        get().dismissRefusedEdit(elementId);
+        const { name, doc, attributes } = refused.edit;
+        if (name !== undefined) get().updateElementField(elementId, 'name', name);
+        if (doc !== undefined) get().updateElementField(elementId, 'doc', doc);
+        for (const [key, value] of Object.entries(attributes ?? {})) get().updateElementAttribute(elementId, key, value);
+        await get().applyEdit(elementId);
+    },
+    dismissRefusedEdit: (elementId) => set(state => {
+        const { [elementId]: _, ...others } = state.refusedEdits;
+        return { refusedEdits: others, ...(state.elementSave?.elementId === elementId && state.elementSave.state === 'error' ? { elementSave: null } : {}) };
+    }),
 }));
 
 // ─── Derived selectors ──────────────────────────────────────────────────────

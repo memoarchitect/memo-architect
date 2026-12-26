@@ -50,7 +50,7 @@ async function openPage(port: number) {
     };
     return {
         /** Edit an element as the page holds it now. With `show`, the page shows the change at once. */
-        edit(name: string, change: { doc?: string; subjectDescription?: string }, show = false) {
+        edit(name: string, change: { doc?: string; subjectDescription?: string; noSuchFeature?: string }, show = false) {
             const element = model.elements[`quick_edits::${name}`];
             const { doc, ...attributes } = change;
             const edited = { ...element, ...(doc ? { doc } : {}), attributes: { ...element.attributes, ...attributes } };
@@ -126,6 +126,18 @@ describe.runIf(compilerConfigured && examplesPresent)('writes made before the re
             expect((await page.edit('alpha', { subjectDescription: 'a' }, true)).success).toBe(true);
             expect(text()).toContain('subjectDescription = "a"');
             expect(text()).not.toContain('first');
+        });
+    }, 120_000);
+
+    it('writes an edit sent right after one that is refused, without the refused value', async () => {
+        await withServer(async ({ port, text }) => {
+            const page = await openPage(port);
+            const [refused, next] = await Promise.all([
+                page.edit('alpha', { noSuchFeature: 'x' }, true), page.edit('alpha', { subjectDescription: 'kept' }, true)]);
+            expect(refused.success).toBe(false);
+            expect(next.error).toBeUndefined();
+            expect(text()).toContain('subjectDescription = "kept"');
+            expect(text()).not.toContain('noSuchFeature');
         });
     }, 120_000);
 
