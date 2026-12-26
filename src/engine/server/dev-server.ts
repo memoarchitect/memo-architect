@@ -14,7 +14,7 @@ import { writeTriage } from './triage-writer.js';
 //   - WebSocket endpoint for pushing model updates to browser
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { createServer as createHttpServer, type Server } from 'node:http';
+import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { createHash, randomUUID } from 'node:crypto';
 import { isAbsolute, relative, resolve, extname } from 'node:path';
@@ -45,6 +45,7 @@ import { writeRelease, type ReleaseCreateRequest } from './release-writer.js';
 import { writeDocument, type DocumentAddRequest } from './document-writer.js';
 import { assertSingleDomainMutation, isReadOnlyMessage, MixedMutationDomainError } from './mutation-domain.js';
 import { OwnWrites } from './own-writes.js';
+import { isAllowedRequest } from './request-origin.js';
 import { classifyConflict } from './conflict-policy.js';
 import type { SemanticOrigin } from '@memoarchitect/tools';
 import { checkRulePolicy, insertRulePolicy, renderRulePolicy } from './rule-policy-writer.js';
@@ -498,6 +499,14 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         return out.sort((a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name));
     }
 
+    /** Refuse a request another website sent. The WebSocket below asks the same question. */
+    function refuseForeign(req: IncomingMessage, res: ServerResponse): boolean {
+        if (isAllowedRequest(req.headers)) return false;
+        res.writeHead(403, { 'Content-Type': 'text/plain' });
+        res.end('Open Architect at the address it printed when it started.');
+        return true;
+    }
+
     /** Serve captures referenced by project-relative ScreenCapture.imageUri, and list project image assets. */
     function serveProjectAsset(req: any, res: any): boolean {
         const requestUrl = req.url ?? '/';
@@ -586,6 +595,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         });
 
         server = createHttpServer((req, res) => {
+            if (refuseForeign(req, res)) return;
             if (serveProjectAsset(req, res)) return;
             if (serveHelp(req, res)) return;
             viteServer.middlewares(req, res);
@@ -593,6 +603,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     } else if (hasWebDist) {
         // Packaged install: serve the prebuilt web app statically
         server = createHttpServer((req, res) => {
+            if (refuseForeign(req, res)) return;
             if (serveProjectAsset(req, res)) return;
             if (serveHelp(req, res)) return;
             serveWebDist(req, res);
@@ -600,6 +611,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     } else {
         // Fallback: serve a basic page that connects via WebSocket
         server = createHttpServer((req, res) => {
+            if (refuseForeign(req, res)) return;
             if (serveProjectAsset(req, res)) return;
             res.writeHead(200, { 'Content-Type': 'text/html' });
             res.end(`
@@ -625,7 +637,10 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
 
     // WebSocket setup
     const { WebSocketServer } = await import('ws');
-    const wss = new WebSocketServer({ server });
+    const wss = new WebSocketServer({
+        server,
+        verifyClient: ({ req }, answer) => answer(isAllowedRequest(req.headers), 403),
+    });
     const clients = new Set<any>();
 
     const broadcastDashboards = () => {
