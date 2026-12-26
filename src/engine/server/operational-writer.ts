@@ -10,6 +10,7 @@ import {
 import type { OperationalWriteContext } from '@memoarchitect/tools';
 import { resolve, relative, sep } from 'node:path';
 import type { MemoModelDTO } from '@memoarchitect/tools';
+import { isShared, type WorkspaceMembershipDTO } from '../model/system-home.js';
 import { layoutBlindRevision } from '../model/view-layout-block.js';
 import { bodyMembers, outlineNodes, type OutlineNode, type SourceOutline } from '../authoring/source-outline.js';
 import type { OutlineSource } from '../authoring/outline-source.js';
@@ -169,26 +170,25 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             const performer = model.elements[context.performerId ?? ''];
             if (!sourceElement || !atLevel(sourceElement.id, 'ScenarioStep') || context.level === 'operational' && !inScope(sourceElement.id) || !performer || !['User', 'OperationalEntity', 'System', 'SystemOfSystems'].some(kind => conforms(model, performer.id, kind)) || context.level === 'clinical' && (conforms(model, performer.id, 'System') || conforms(model, performer.id, 'SystemOfSystems'))) return fail('Choose an appropriate performer for this step.');
             if (performer.provenance?.declaration.writable === false) return fail('The performer source is read-only.');
-            if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === performer.id && edge.targetId === sourceElement.id)) {
-                const sharedPackages = (model.workspaceMembership as { sharedPackages?: readonly string[] } | undefined)?.sharedPackages;
-                const isSharedPerformer = Boolean(
-                    performer.file !== home.file
-                    && (
-                        (performer.package && sharedPackages?.includes(performer.package))
-                        || performer.file.replaceAll('\\', '/').includes('/shared/')
-                        || /(?:^|::)shared(?:$|::)/i.test(performer.package ?? '')
-                    ),
-                );
-                if (isSharedPerformer) {
-                    // Never write a system-package reference into `shared/`; place the local performer subset in the step's own package.
-                    const localName = unique(home.package, `${performer.shortName ?? performer.name}_performer`);
-                    await add(home.file, home.package, block(
-                        `part ${localName} :> ${await ref(home.file, home.package, performer.id)}`,
-                        `perform ${await ref(home.file, home.package, sourceElement.id)};`,
-                    ));
-                } else {
-                    await add(performer.file, performer.id, `perform ${await ref(performer.file, performer.id, sourceElement.id)};`);
-                }
+            const sharedPackages = new Set((model.workspaceMembership as WorkspaceMembershipDTO | undefined)?.sharedPackages);
+            // A package the systems share names none of them: a part of the step's own package stands for its performer.
+            const standsIn = isShared(performer.package, sharedPackages) && !isShared(home.package, sharedPackages);
+            const named = await ref(home.file, home.package, performer.id);
+            // It states its type as well, as an untyped part has no kind; one that stands for a definition is typed by it.
+            const type = performer.isDefinition ? undefined : performer.typedBy ?? kindDefinition?.(performer.kind);
+            const typing = type ? ` : ${await ref(home.file, home.package, type, 'qualified')}` : '';
+            const stands = performer.isDefinition ? ` : ${named}` : `${typing} :> ${named}`;
+            const marker = performer.isDefinition ? ':' : ':>';
+            const standIn = standsIn ? [...outlineNodes(edit.outline)].find(node => model.elements[node.key]?.package === home.package
+                && new RegExp(`^\\s*part\\s+\\w+\\s*${performer.isDefinition ? '' : '(?::[^>{;]+)?'}${marker}\\s*${named.replaceAll('.', '\\.')}\\s*[{;]`).test(edit.source.slice(node.start, node.end))) : undefined;
+            const by = standsIn ? standIn && model.elements[standIn.key] : performer;
+            if (!by) {
+                await add(home.file, home.package, block(
+                    `part ${unique(home.package, `${performer.shortName ?? performer.name}_performer`)}${stands}`,
+                    `perform ${await ref(home.file, home.package, sourceElement.id)};`,
+                ));
+            } else if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === by.id && edge.targetId === sourceElement.id)) {
+                await add(by.file, by.id, `perform ${await ref(by.file, by.id, sourceElement.id)};`);
             }
         } else if (op === 'flow') {
             // Write what passes between two operational steps (`flow <name> [of <item>] from <stepA> to <stepB>;`)

@@ -289,7 +289,7 @@ function layersOf(element: MemoElement, kinds: KindRegistry | undefined): string
 }
 
 /** Whether a package, or one around it, is one the systems share. */
-const isShared = (name: string | undefined, shared: ReadonlySet<string>): boolean =>
+export const isShared = (name: string | undefined, shared: ReadonlySet<string>): boolean =>
     packageHome(name ?? '', at => (shared.has(at) ? at : undefined)) !== undefined;
 
 /** The home declared for a package, or for the nearest package around it. */

@@ -216,6 +216,54 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
         });
     }, 240_000);
 
+    it('writes a shared performer beside the step, never into the package the systems share', async () => {
+        const common = 'model/catalog/common_people.sysml';
+        const people = 'package common_people {\n    private import memo::*;\n    part cellOperator : OperationalEntity;\n    part def Pendant specializes System;\n}\n';
+        await withExample({ [file]: source, [common]: people }, async (project, root) => {
+            const workspace = 'operational_authoring::ControllerSystem'; const outlines = selectedOutlineSource(root, config());
+            const shared = (built: typeof project, sharedPackages: string[]) => {
+                const model = dto(built);
+                return { ...model, workspaceMembership: { ...model.workspaceMembership!, sharedPackages } };
+            };
+            let current = shared(project, ['common_people']);
+            const write = async (context: Omit<OperationalWriteContext, 'workspace' | 'level'>, name = '') => {
+                const result = await writeOperationalWork(root, current, { workspace, level: 'operational', ...context }, name, outlines, file);
+                expect(result.success, result.error).toBe(true);
+                current = shared(await loadProjectModel({ projectRoot: root, config: config(), cache: false }), ['common_people']);
+                return result.elementId!;
+            };
+            const useCaseId = await write({ operation: 'use-case', subjectId: workspace }, 'Teach the cell');
+            const workflowId = await write({ operation: 'workflow', useCaseId }, 'Teaching');
+            const scenarioId = await write({ operation: 'scenario', workflowId }, 'Normal teaching');
+            const first = await write({ operation: 'step', scenarioId }, 'Teach a point');
+            const second = await write({ operation: 'step', scenarioId }, 'Store the point');
+            const performerId = 'common_people::cellOperator';
+            // Choosing the same performer again adds nothing, and a second step uses the same stand-in.
+            for (const sourceId of [first, first, second]) await write({ operation: 'performer', sourceId, performerId });
+            for (const sourceId of [first, second]) await write({ operation: 'performer', sourceId, performerId: 'common_people::Pendant' });
+
+            expect(readFileSync(join(root, common), 'utf8')).toBe(people);
+            const performing = current.relationships.filter(edge => edge.type === 'performs' && [first, second].includes(edge.targetId));
+            const performed = performing.filter(edge => current.elements[edge.sourceId].kind === 'OperationalEntity');
+            expect(performed.map(edge => edge.targetId)).toEqual([first, second]);
+            expect(new Set(performed.map(edge => edge.sourceId)).size).toBe(1);
+            const standIn = current.elements[performed[0].sourceId];
+            expect(standIn).toMatchObject({ file, kind: 'OperationalEntity' });
+            expect(readFileSync(join(root, file), 'utf8').match(/:> common_people::cellOperator/g)).toHaveLength(1);
+            // A shared definition is stood for by one part it types.
+            const pendants = performing.filter(edge => !performed.includes(edge));
+            expect(pendants.map(edge => edge.targetId)).toEqual([first, second]);
+            expect(new Set(pendants.map(edge => current.elements[edge.sourceId].typedBy))).toEqual(new Set(['common_people::Pendant']));
+            expect(readFileSync(join(root, file), 'utf8').match(/: common_people::Pendant/g)).toHaveLength(1);
+
+            // Only the model's own list makes a package shared.
+            current = shared(await loadProjectModel({ projectRoot: root, config: config(), cache: false }), []);
+            const third = await writeOperationalWork(root, current, { workspace, level: 'operational', operation: 'performer', sourceId: first, performerId, relatedSourceHashes: { [common]: layoutBlindRevision(people) } }, '', outlines, file);
+            expect(third.success, third.error).toBe(true);
+            expect(readFileSync(join(root, common), 'utf8')).toContain('perform ');
+        });
+    }, 240_000);
+
 
     it('names the workflow of a clinical procedure on the procedure itself', async () => {
         const entrypoint = 'model/methodology/project.sysml';
