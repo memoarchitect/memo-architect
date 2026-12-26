@@ -8,6 +8,9 @@
 //     be left blank: a rule reports what is missing);
 //   • "What will be written": the same create request with `preview`, its file,
 //     owner, diff and the compiler's verdict.
+// With `stepwise` (the Next step panel) it asks one thing at a time: the name first, with the SysML name and
+// where it goes folded under "Declaration"; then each required attribute on its own, titled as the ontology
+// declares it; then what will be written, and Create. A count above each says how far along it is.
 // Create writes it; a caller that links it (a gap's "Create and link") does so in
 // `onCreated`. The id is the compiled declaration's: the form names its owner and
 // its SysML name, never an id of its own.
@@ -22,12 +25,14 @@ import { sendElementCreate } from '../store/ws-client';
 import { AttributeField } from '../components/element-profile/AttributeField';
 import { WritePreviewBlock } from '../components/WritePreviewBlock';
 import type { PreviewAnswer } from '../lib/write-preview';
+import { attributeLabel } from '../lib/ontology-labels';
 
+import './pathway-workbench.css';
 const PREVIEW_DELAY_MS = 500;
 
 interface Owner { key: string; id: string; file: string; label: string }
 
-export function NewElementForm({ model, kinds: offeredKinds, addLabel, saveLabel = 'Create', onCreated, initiallyOpen = false, preferredFile, inside, disabled = false, onCancel }: {
+export function NewElementForm({ model, kinds: offeredKinds, addLabel, saveLabel = 'Create', onCreated, initiallyOpen = false, preferredFile, inside, disabled = false, onCancel, stepwise = false }: {
     model: MemoModelDTO;
     /** The kinds it may be: concrete ones are offered, from the ontology's registry. */
     kinds: readonly string[];
@@ -41,6 +46,8 @@ export function NewElementForm({ model, kinds: offeredKinds, addLabel, saveLabel
     inside?: string;
     disabled?: boolean;
     onCancel?: () => void;
+    /** Ask one thing at a time, with a count above each, rather than every field at once. */
+    stepwise?: boolean;
 }) {
     const [open, setOpen] = useState(initiallyOpen);
     const [name, setName] = useState('');
@@ -52,6 +59,7 @@ export function NewElementForm({ model, kinds: offeredKinds, addLabel, saveLabel
     const [checking, setChecking] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const [page, setPage] = useState(0);
     const generation = useRef(0);
 
     const kinds = useMemo(() => model.registries?.kinds.filter(kind => offeredKinds.includes(kind.name) && !kind.isAbstract) ?? [], [model.registries, offeredKinds]);
@@ -114,7 +122,7 @@ export function NewElementForm({ model, kinds: offeredKinds, addLabel, saveLabel
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, busy, JSON.stringify(request)]);
 
-    const reset = () => { setName(''); setSysmlName(undefined); setAttributes({}); setAnswer(undefined); setError(''); };
+    const reset = () => { setName(''); setSysmlName(undefined); setAttributes({}); setAnswer(undefined); setError(''); setPage(0); };
     const save = async (event: FormEvent) => {
         event.preventDefault();
         if (disabled || busy || !request || !(answer?.success && answer.preview?.accepted)) return;
@@ -140,6 +148,69 @@ export function NewElementForm({ model, kinds: offeredKinds, addLabel, saveLabel
 
     if (!kinds.length || !owners.length) return null;
     if (!open) return <button type="button" className="pathway-button" disabled={disabled} onClick={() => setOpen(true)}>{addLabel}</button>;
+    const attributeField = (item: (typeof required)[number]) => <AttributeField name={item.attribute.name} attribute={item.attribute} value={attributes[item.attribute.name] ?? ''}
+        enumerations={model.enumerations} unitTable={model.registries?.unitTable} onChange={next => setAttributes(current => ({ ...current, [item.attribute.name]: next }))} />;
+
+    if (stepwise) {
+        // The name, each required attribute, then the review: one page each.
+        const pages = 1 + required.length + 1;
+        const at = Math.min(page, pages - 1);
+        const last = at === pages - 1;
+        const attribute = at > 0 && !last ? required[at - 1] : undefined;
+        const canGo = at === 0 ? Boolean(name.trim() && shortName && !taken && (kind || kinds.length === 1)) : true;
+        const next = (event?: FormEvent) => { event?.preventDefault(); if (canGo) setPage(at + 1); };
+        return <form className="pathway-context-link-form new-element-steps" data-testid="new-element-steps" aria-label={addLabel}
+            onSubmit={event => (last ? void save(event) : next(event))}>
+            <div className="new-element-steps-count" data-testid="new-element-step-count">
+                <span>{at + 1} of {pages}</span>
+                <span className="new-element-steps-bar" aria-hidden="true"><span style={{ width: `${((at + 1) / pages) * 100}%` }} /></span>
+            </div>
+            {at === 0 && <>
+                <label className="new-element-steps-question">Name
+                    <input type="text" autoFocus required placeholder="Enter a name" value={name} onChange={event => setName(event.target.value)} />
+                </label>
+                {kinds.length > 1 && <label>Kind <select required value={kindName} onChange={event => { setKindName(event.target.value); setAttributes({}); }}>
+                    <option value="">Choose a kind…</option>
+                    {kinds.map(item => <option key={item.name} value={item.name}>{item.label ?? item.name}</option>)}
+                </select></label>}
+                <details className="new-element-steps-details" open={taken || undefined}>
+                    <summary>Declaration: {shortName || 'SysML name'} in {owner?.label.replace(/^Inside /, '') ?? '…'}</summary>
+                    <label>SysML name
+                        <input type="text" aria-describedby="new-element-sysml-name" value={shortName} placeholder="derived from the name" onChange={event => setSysmlName(event.target.value)} />
+                        <small id="new-element-sysml-name">{taken ? `${shortName} is taken in ${owner?.label}; choose another.` : 'Derived from the name; editable, unique where it goes.'}</small>
+                    </label>
+                    <label>Owner <select required value={owner?.key ?? ''} onChange={event => setOwnerKey(event.target.value)}>
+                        {owners.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+                    </select></label>
+                </details>
+            </>}
+            {attribute && <label className="new-element-steps-question" key={attribute.attribute.name}>
+                {attributeLabel(attribute.attribute.name)}
+                <small>{attribute.attribute.doc ?? `${kind?.label ?? 'This element'} declares ${attributeLabel(attribute.attribute.name).toLowerCase()} as a required attribute. It may be left blank and completed later.`}</small>
+                {attributeField(attribute)}
+            </label>}
+            {last && <>
+                <p className="new-element-steps-question" style={{ margin: 0 }}>Review</p>
+                <dl className="new-element-steps-review">
+                    <dt>Name</dt><dd>{name.trim()}</dd>
+                    {required.map(item => <div key={item.attribute.name} style={{ display: 'contents' }}>
+                        <dt>{attributeLabel(item.attribute.name)}</dt><dd>{attributes[item.attribute.name] || <em>Not stated</em>}</dd>
+                    </div>)}
+                </dl>
+                {request && <WritePreviewBlock title="What will be written" answer={answer} checking={checking} />}
+            </>}
+            {scopedTo && last && <p style={{ margin: 0, fontSize: 12 }}>Scoped to {systemDefinition?.name} by a <code>ScopedTo</code> link to {model.elements[scopedTo.usage]?.name ?? scopedTo.usage}.</p>}
+            <div style={{ display: 'flex', gap: 8 }}>
+                {at > 0 && <button type="button" className="pathway-button" disabled={busy} onClick={() => setPage(at - 1)}>Back</button>}
+                {last
+                    ? <button className="pathway-button pathway-button--primary" disabled={disabled || busy || checking || !request || !(answer?.success && answer.preview?.accepted)}>{busy ? 'Creating…' : saveLabel}</button>
+                    : <button type="submit" className="pathway-button pathway-button--primary" disabled={!canGo}>Next</button>}
+                <button type="button" className="pathway-button" disabled={busy} onClick={() => { setOpen(false); reset(); onCancel?.(); }}>Cancel</button>
+            </div>
+            {error && <p role="alert">{error}</p>}
+        </form>;
+    }
+
     return <form className="pathway-context-link-form" onSubmit={event => void save(event)} aria-label={addLabel}>
         <label>Name
             <input type="text" autoFocus required placeholder="Enter a name" value={name} onChange={event => setName(event.target.value)} />

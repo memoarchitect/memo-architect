@@ -26,7 +26,7 @@ function root(packageName: string, version: string, importDepth: number) {
 describe('createLockFile', () => {
     it('records one entry per package name when a workspace offers two copies', () => {
         // A linked source checkout beside an installed copy of the same package
-        // is the normal state of the memo-meta workspace. Recording both wrote
+        // is the normal state of a linked sibling workspace. Recording both wrote
         // a lock that pinned 0.6.4 while the loader resolved 0.6.5, so a
         // freshly initialized project failed its own version check before the
         // user had edited anything.

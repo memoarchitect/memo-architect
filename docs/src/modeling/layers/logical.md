@@ -23,6 +23,18 @@ technology choice makes that argument harder to change.
    `LogicalInterface`s that carry `LogicalExchangeItem`s. See the
    [logical interconnection view](../views/interconnection.md#logical-interconnection).
 
+## States and behavior trees
+
+A component performs its functions, and a state machine or a behavior tree declared
+in the same component decides when each one runs.
+
+- A `StateMachine` holds `MemoState`s and native transitions. In a state, `entry`, `do`
+  and `exit` name the functions it invokes. A state never performs a function itself.
+- A `BehaviorTree` has one root node, with control, decorator, action, condition and
+  subtree nodes. An action or condition node invokes a function.
+- `InvokesFunction` is the link from a state or a node to the function.
+- `ModeConfiguration` names the state that is active in a selectable configuration.
+
 ## Kinds
 
 | Kind | Use it for |
@@ -34,6 +46,9 @@ technology choice makes that argument harder to change.
 | `LogicalInterface` | The connection type between two logical ports. |
 | `LogicalExchangeItem` | What travels over a logical interface. |
 | `LogicalTransfer` | A flow of an exchange item. |
+| `ComponentContainer` | Components grouped on a stated basis, such as one enclosure. |
+| `StateMachine`, `MemoState`, `ModeConfiguration` | The states of a component, and the active one in a configuration. |
+| `BehaviorTree` and its nodes | A tree that decides which function runs next. |
 | `IsolationBoundary`, `FaultContainmentRegion` | Where faults are contained. |
 | `DesignDecision` | A recorded choice between alternatives. |
 
@@ -46,6 +61,8 @@ technology choice makes that argument harder to change.
 | `interface … connect … to …` (native) | These two ports are joined by a typed interface. |
 | `IndependentOf` | These two channels must not share a failure cause. |
 | `allocate` (native) | This component owns this function. |
+| `InvokesFunction` | This state or tree node invokes this function. |
+| `#GroupedIn` | This component belongs to that container, and keeps its parent. |
 | `RealizedBy` | This logical element is realized by software or hardware. |
 | `InLayer`, `AllowedToUse` | Places a logical, software, or physical component into a `Layer`, and states permitted dependencies between layers. |
 
@@ -72,7 +89,7 @@ part gpcaPump : System {
 
 ## In Architect
 
-- **Sidebar › Logical** opens on the layer's **read view** for the chosen system:
+- **Logical** in **Guided Pathways** opens on the layer's **read view** for the chosen system:
   its logical parts nested as the model owns them, with no ports. Boxes start
   folded; open one in place to see its parts, and the links move to the parts
   that send and receive. A link between parts inside folded boxes is drawn
@@ -81,16 +98,19 @@ part gpcaPump : System {
   component that belongs to no system is listed there with **Place under**,
   which moves its declaration into the part you choose. Nothing else on the
   read view changes the model.
-- **Sidebar › Logical › Edit** is where responsibilities and authored views are
+- Its **Edit** view is where responsibilities and authored views are
   worked on.
+- **Apps & Tools › Logical** lists the systems, subsystems, components and containers.
+- A **state machine diagram** (`stm`) is a
+  [state transition view](../views/state-transition.md).
 - A **block definition diagram** (`bdd`) of the logical decomposition is a
   [general view](../views/general.md).
 - A **logical IBD** (`ibd`) shows ports, interfaces and exchanges. See
   [Interconnection views](../views/interconnection.md).
-- **Sidebar › Views › Interfaces** lists every interface between two parts you pick,
+- **Apps & Tools › Interfaces** lists every interface between two parts you pick,
   of any kind or layer. `memo-architect interfaces <a> <b>` does the same from a
   terminal.
-- **Sidebar › Advanced › Design Structure Matrix** shows dependencies between
+- **Apps & Tools › Design Structure Matrix** shows dependencies between
   components. See [Grid views](../views/grid.md).
 
 ## Review checklist

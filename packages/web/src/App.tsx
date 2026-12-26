@@ -1,13 +1,18 @@
+import { useBrowserMode } from './store/browser-mode';
 import { useEffect, lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { elementIdOf, savedRef } from './lib/element-refs';
 import { Routes, Route, useParams, useNavigate, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useModelStore } from './store/model-store';
-import { isPermalinkPath, isRouteOwnedPath, pathToView, slug, staticViewPaths, viewToPath } from './view-routes';
+import { isPermalinkPath, isWorkLevel, isRouteOwnedPath, pathToView, slug, staticViewPaths, viewToPath, workspaceForRoute } from './view-routes';
 import { elementUrl } from './router';
 import { isFeatureEnabled } from './config/feature-flags';
 import { connectWebSocket, loadEmbeddedData } from './store/ws-client';
 import { UnifiedTopBar } from './components/UnifiedTopBar';
 import { SymmetricExplorePage } from './views/SymmetricExplorePage';
+import { SystemsHome } from './views/SystemsHome';
+import { PartFamilyHome } from './views/PartFamilyHome';
+import { BillOfMaterials } from './views/BillOfMaterials';
+import { WorkReaderPage } from './views/WorkReader';
 import { ExplorerPanel } from './components/ExplorerPanel';
 import { UnifiedPropertiesPanel } from './components/UnifiedPropertiesPanel';
 import { BulkEditPanel } from './components/BulkEditPanel';
@@ -24,12 +29,17 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { matrixViewOf } from './lib/matrix-views';
 import { CatalogHomePage } from './views/CatalogHomePage';
 import { DiagramHomePage } from './views/DiagramHomePage';
+import { ArchitectureDescriptionPage } from './views/ArchitectureDescriptionPage';
+import { GlossaryPage } from './views/GlossaryPage';
 import { ElementCollectionPage } from './views/ElementCollectionPage';
 import { ontologyLabel } from './lib/ontology-labels';
 import { routerAddress } from './lib/router-address';
 
 // ─── Lazy-loaded views (code splitting for large deps like ReactFlow/ELK) ──
+const AppsDirectoryPage = lazy(() => import('./views/AppsDirectoryPage').then(m => ({ default: m.AppsDirectoryPage })));
+const NestedSystemExplorerPage = lazy(() => import('./views/NestedSystemExplorerPage').then(m => ({ default: m.NestedSystemExplorerPage })));
 const DiagramEditor = lazy(() => import('./views/DiagramEditor').then(m => ({ default: m.DiagramEditor })));
+const PageExplorer = lazy(() => import('./components/PageExplorer'));
 const DSMView = lazy(() => import('./views/DSMView').then(m => ({ default: m.DSMView })));
 const OntologyViewer = lazy(() => import('./views/ontology/OntologyViewer').then(m => ({ default: m.OntologyViewer })));
 const TraceabilityMatrix = lazy(() => import('./views/TraceabilityMatrix').then(m => ({ default: m.TraceabilityMatrix })));
@@ -50,6 +60,16 @@ const TabularView = lazy(() => import('./views/TabularView').then(m => ({ defaul
 const ImportView = lazy(() => import('./views/ImportView').then(m => ({ default: m.ImportView })));
 const AnalysisWorkspace = lazy(() => import('./views/AnalysisWorkspace').then(m => ({ default: m.AnalysisWorkspace })));
 const InterfacesPage = lazy(() => import('./views/InterfacesPage').then(m => ({ default: m.InterfacesPage })));
+const CapabilitiesPage = lazy(() => import('./views/CapabilitiesFeaturesPage').then(m => ({ default: m.CapabilitiesPage })));
+const FeaturesPage = lazy(() => import('./views/CapabilitiesFeaturesPage').then(m => ({ default: m.FeaturesPage })));
+const CapabilitiesFeaturesPage = lazy(() => import('./views/CapabilitiesFeaturesPage').then(m => ({ default: m.CapabilitiesFeaturesPage })));
+const SystemContextPage = lazy(() => import('./views/SystemContextPage').then(m => ({ default: m.SystemContextPage })));
+const RequirementsPage = lazy(() => import('./views/RequirementsPage').then(m => ({ default: m.RequirementsPage })));
+const RiskPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.RiskPage })));
+const CybersecurityPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.CybersecurityPage })));
+const HumanFactorsPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.HumanFactorsPage })));
+const VerificationPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.VerificationPage })));
+const FunctionsPage = lazy(() => import('./views/DisciplinePages').then(m => ({ default: m.FunctionsPage })));
 const UiScreensWorkspace = lazy(() => import('./views/UiScreensWorkspace').then(m => ({ default: m.UiScreensWorkspace })));
 const RulesWorkspace = lazy(() => import('./views/RulesWorkspace').then(m => ({ default: m.RulesWorkspace })));
 const FeaturePage = lazy(() => import('./views/FeaturePage').then(m => ({ default: m.FeaturePage })));
@@ -60,7 +80,7 @@ const SettingsPage = lazy(() => import('./views/SettingsPage').then(m => ({ defa
 const SoupPage = lazy(() => import('./views/SoupPage').then(m => ({ default: m.SoupPage })));
 const ReleasesPage = lazy(() => import('./views/Releases').then(m => ({ default: m.Releases })));
 
-export function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: { treeOutlineOpen?: boolean; onToggleTreeOutline?: () => void }) {
+export function UnifiedCanvas() {
     const activeView = useModelStore(s => s.activeView);
     const model = useModelStore(s => s.model);
     const activeMode = useModelStore(s => s.activeMode);
@@ -124,8 +144,25 @@ export function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: 
                 return <ElementDetailView />;
             case 'dashboard':
                 return <Dashboard />;
+            case 'systems':
+                return <SystemsHome />;
+            case 'logical':
+            case 'software':
+            case 'hardware':
+                return <PartFamilyHome key={activeView.type} family={activeView.type} />;
+            case 'sbom':
+            case 'bom':
+                return <BillOfMaterials key={activeView.type} family={activeView.type === 'sbom' ? 'software' : 'hardware'} />;
+            case 'clinical':
+            case 'operational':
+            case 'functional':
+                return <WorkReaderPage level={activeView.type} />;
             case 'explore':
                 return <SymmetricExplorePage nodeId={activeView.nodeId} />;
+            case 'apps-directory':
+                return <AppsDirectoryPage />;
+            case 'nested-system-explorer':
+                return <NestedSystemExplorerPage />;
             case 'dashboards':
                 return isFeatureEnabled('custom-dashboards') ? <DashboardList /> : <Dashboard />;
             case 'custom-dashboard':
@@ -148,6 +185,26 @@ export function UnifiedCanvas({ treeOutlineOpen = false, onToggleTreeOutline }: 
                 return <RulesWorkspace />;
             case 'variability':
                 return <VariabilityPage />;
+            case 'capabilities':
+                return <CapabilitiesPage />;
+            case 'features':
+                return <FeaturesPage />;
+            case 'capabilities-features':
+                return <CapabilitiesFeaturesPage />;
+            case 'context':
+                return <SystemContextPage />;
+            case 'requirements':
+                return <RequirementsPage />;
+            case 'risk':
+                return <RiskPage view={activeView.view} />;
+            case 'human-factors':
+                return <HumanFactorsPage />;
+            case 'cybersecurity':
+                return <CybersecurityPage view={activeView.view} />;
+            case 'verification':
+                return <VerificationPage view={activeView.view} />;
+            case 'functions':
+                return <FunctionsPage />;
             case 'feature':
                 return <FeaturePage featureId={activeView.featureId} />;
             case 'suspect-links':
@@ -354,30 +411,26 @@ export function App() {
     // Pages that are whole pages of their own, with no tree to browse beside them: the explorer a
     // previous page left open (Viewpoints, say) would sit next to Settings and mean nothing there.
     const standalonePages: ReadonlySet<string> = new Set([
-        'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'model-diff',
-        'statistics', 'review-dashboard', 'import', 'soup',
+        'settings', 'change', 'releases', 'guide', 'pathway', 'suspect-links', 'variability', 'capabilities', 'features', 'capabilities-features', 'context', 'requirements', 'risk', 'human-factors', 'cybersecurity', 'verification', 'functions', 'model-diff',
+        'statistics', 'review-dashboard', 'import', 'soup', 'rules', 'logical', 'software', 'hardware', 'sbom', 'bom',
     ]);
 
     const [problemsOpen, setProblemsOpen] = useState(false);
-    const [treeOutlineOpen, setTreeOutlineOpen] = useState(false);
+    const booksBrowser = useBrowserMode(s => s.books);
+    // Books opens on its own tree again once a person has left the View Explorer.
+    useEffect(() => { if (!pathname.startsWith('/viewpoints')) useBrowserMode.setState({ books: false }); }, [pathname]);
 
-    const toggleTreeOutline = () => {
-        setTreeOutlineOpen(prev => {
-            const next = !prev;
-            if (next) useModelStore.getState().setExplorerTab('model');
-            return next;
-        });
-    };
-
-    const isArchitectureHome = (activeView.type === 'explore' || activeView.type === 'dashboard')
+    const isArchitectureHome = (activeView.type === 'explore' || activeView.type === 'dashboard' || isWorkLevel(activeView.type))
         && !isCatalogRoute
         && location.pathname !== '/viewpoints';
 
     const readingBook = pathname === '/viewpoints';
-    const showExplorer = readingBook ? false : isCatalogRoute
+    /** The page's own tree (components/PageExplorer.tsx), in place of the Model Explorer or the View Explorer. */
+    const pageExplorer = readingBook ? (booksBrowser ? undefined : 'books' as const) : activeView.type === 'systems' && !isCatalogRoute ? 'systems' as const : undefined;
+    const showExplorer = readingBook ? true : isCatalogRoute
         ? true
         : isArchitectureHome
-            ? treeOutlineOpen
+            ? false
             : !standalonePages.has(activeView.type)
             && activeView.type !== 'dsm'
             && activeView.type !== 'traceability'
@@ -391,6 +444,7 @@ export function App() {
             && activeView.type !== 'ai-pending'
             && activeView.type !== 'analysis'
             && activeView.type !== 'ui-screens'
+            && activeView.type !== 'dhf-dashboard'
             && activeView.type !== 'dhf-document';
 
     useEffect(() => {
@@ -492,6 +546,7 @@ export function App() {
 
     const isPureExplorePage = (
         activeView.type === 'dashboard'
+        || isWorkLevel(activeView.type)
         || activeView.type === 'explore'
     ) && !isCatalogRoute && location.pathname !== '/viewpoints';
 
@@ -507,10 +562,10 @@ export function App() {
 
             {/* Main 3-panel layout (left Tree Outline & right Properties Inspector are opt-in) */}
             <div className="flex flex-1 overflow-hidden relative">
-                {/* Left: Explorer — shown for viewpoints/catalog/scenarios or when toggled via Tree Outline */}
+                {/* Left: Explorer — shown for viewpoints/catalog/scenarios or when browsing Books */}
                 {showExplorer && (
                     <ErrorBoundary label="The Explorer" resetKey={resetKey}>
-                        <ExplorerPanel />
+                        {pageExplorer ? <Suspense fallback={null}><PageExplorer page={pageExplorer} /></Suspense> : <ExplorerPanel browser={readingBook ? "diagram" : undefined} />}
                     </ErrorBoundary>
                 )}
 
@@ -526,22 +581,24 @@ export function App() {
                         <Route path="/catalog/:family/:shortId" element={<ElementPermalinkRoute />} />
                         {/* Diagram routes */}
                         <Route path="/viewpoints" element={<DiagramHomePage />} />
+                        <Route path="/architecture-description" element={<ArchitectureDescriptionPage />} />
+                        <Route path="/glossary" element={<GlossaryPage />} />
                         <Route path="/viewpoints/:diagramType/:diagramId" element={<DiagramPermalinkRoute />} />
                         {/* Every remaining view is addressable too, so any
                             destination can be bookmarked and reloaded into.
                             Paths come from view-routes.ts, the single table
                             that also drives the store → URL direction. */}
                         {staticViewPaths().map(path => (
-                            <Route key={path} path={path} element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                            <Route key={path} path={path} element={<UnifiedCanvas />} />
                         ))}
-                        <Route path="/soup/:tab" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
-                        <Route path="/settings/:section" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
-                        <Route path="/ontology/:packageName" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
-                        <Route path="/ontology/:packageName/:layerId" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
-                        <Route path="/documents/:docId" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
-                        <Route path="/dashboards/:dashboardId" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                        <Route path="/soup/:tab" element={<UnifiedCanvas />} />
+                        <Route path="/settings/:section" element={<UnifiedCanvas />} />
+                        <Route path="/ontology/:packageName" element={<UnifiedCanvas />} />
+                        <Route path="/ontology/:packageName/:layerId" element={<UnifiedCanvas />} />
+                        <Route path="/documents/:docId" element={<UnifiedCanvas />} />
+                        <Route path="/dashboards/:dashboardId" element={<UnifiedCanvas />} />
                         {/* Default: existing state-driven canvas */}
-                        <Route path="*" element={<UnifiedCanvas treeOutlineOpen={treeOutlineOpen} onToggleTreeOutline={toggleTreeOutline} />} />
+                        <Route path="*" element={<UnifiedCanvas />} />
                     </Routes>
                     </ErrorBoundary>
                 </div>
@@ -613,9 +670,9 @@ function ElementPermalinkRoute() {
 
     useEffect(() => {
         if (!model) return;
-        const element = Object.values(model.elements).find(
-            el => (el.shortId ?? el.id) === shortId
-        );
+        const decoded = decodeURIComponent(shortId);
+        const element = Object.values(model.elements).find(el => el.attributes?.providedId?.trim() === decoded)
+            ?? Object.values(model.elements).find(el => (el.shortId ?? el.id) === decoded);
         if (element) {
             const store = useModelStore.getState();
             store.setActiveMode('catalog');
@@ -706,7 +763,7 @@ function DiagramPermalinkRoute() {
  * person clicks, and writes the address with `replace` so a choice is not a history step of its own.
  * A saved workspace preference is never cleared by a link that does not name one.
  */
-function ScopeUrlSync() {
+export function ScopeUrlSync() {
     const preferencesLoaded = useModelStore(s => s.preferencesLoaded);
     const domain = useModelStore(s => s.explorerDomain);
     const setDomain = useModelStore(s => s.setExplorerDomain);
@@ -719,6 +776,8 @@ function ScopeUrlSync() {
     const navigationType = useNavigationType();
     const first = useRef(true);
     const lastKey = useRef(location.key);
+    /** The link that was opened. The view sync can rewrite the address, without the slice, before the preferences arrive. */
+    const opened = useRef(location.search);
     /** What the address named on the previous run, to tell a link that names a slice from one that just drops it. */
     const lastUrl = useRef<{ domain: string | null; workspace: string | null }>({ domain: null, workspace: null });
 
@@ -727,11 +786,10 @@ function ScopeUrlSync() {
         // render after a push, and replacing that would undo the push.
         const here = routerAddress();
         if (!preferencesLoaded && !window.__MEMO_DATA__) return;
-        // On the first run the router's location is the link that was opened; the window's address may already
-        // have been rewritten by the view sync, which does not carry query parameters it does not own.
-        const params = new URLSearchParams(first.current ? location.search : here.search);
-        const urlDomain = params.get('domain');
-        const urlWorkspace = params.get('workspace');
+        const params = new URLSearchParams(here.search);
+        const asked = first.current ? new URLSearchParams(opened.current) : params;
+        const urlDomain = asked.get('domain');
+        const urlWorkspace = workspaceForRoute(here.pathname, asked.get('workspace'));
         // The navigation type keeps its last value (POP, after a page load) until the next navigation, so
         // Back and Forward lead only when the location itself has just changed.
         const moved = location.key !== lastKey.current;
@@ -755,7 +813,7 @@ function ScopeUrlSync() {
         if (adoptDomain || adoptWorkspace) return;
 
         let changed = false;
-        const workspaceRef = currentWorkspace && savedRef(model, currentWorkspace);
+        const workspaceRef = workspaceForRoute(here.pathname, currentWorkspace && savedRef(model, currentWorkspace));
         for (const [name, value] of [['domain', currentDomain], ['workspace', workspaceRef]] as const) {
             if ((params.get(name) ?? null) === (value ?? null)) continue;
             if (value) params.set(name, value); else params.delete(name);
@@ -893,6 +951,7 @@ function UrlNavigationSync() {
             url = viewToPath(activeView);
         }
 
+        const viewAddress = url;
         const carriedElementId = diagramChanged ? null : selectedElementId;
         if (url && activeView.type !== 'element-detail' && activeView.type !== 'welcome' && carriedElementId) {
             const el = model?.elements[carriedElementId];
@@ -921,10 +980,10 @@ function UrlNavigationSync() {
         // Explorer and guided pages navigate directly. The browser can already
         // be at the destination while React Router still reports the origin.
         // Pushing the same destination twice makes the first Back appear inert.
-        if ((activeView.type === 'pathway' || activeView.type === 'explore') && url) {
+        if ((activeView.type === 'pathway' || activeView.type === 'explore' || isWorkLevel(activeView.type)) && url) {
             const address = routerAddress();
             const current = pathToView(address.pathname, address.search);
-            if (current?.type === activeView.type && viewToPath(current) === url
+            if (current?.type === activeView.type && viewToPath(current) === viewAddress
                 && address.pathname + address.search !== location.pathname + location.search) return;
         }
 
@@ -934,6 +993,7 @@ function UrlNavigationSync() {
             const written = new URLSearchParams(url.split('?')[1] ?? '');
             const owned = new Set(['element', 'definition', 'viewpoint', 'diagram', 'scope']);
             if (activeView.type === 'pathway') for (const name of ['view', 'work', 'artifact', 'createCase', 'page']) owned.add(name);
+            if (activeView.type === 'interfaces') for (const name of ['a', 'b', 'ports', 'doc']) owned.add(name);
             for (const [name, value] of new URLSearchParams(location.search)) {
                 if (!owned.has(name) && !written.has(name)) written.set(name, value);
             }

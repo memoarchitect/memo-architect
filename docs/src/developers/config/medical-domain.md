@@ -29,7 +29,7 @@ There is no `extends:` key; see the [configuration reference](reference.md).
 Model files import the public library surface:
 
 ```sysml
-private import memo_medical_device_library::*;
+private import memo::*;
 ```
 
 ## Modeling coverage
@@ -39,14 +39,14 @@ concerns.
 
 | Concern | Representative elements | Principal review question |
 |---|---|---|
-| Context and use | `IntendedUse`, `Actor`, `UseContext`, `UseError` | Who uses the device, where, and under which conditions? |
-| Operations | `OperationalActivity`, `OperationalCapability`, `OperationalScenario` | What work and clinical outcome must be supported? |
-| Requirements | `Need` (needKind: stakeholder…), `Requirement` (requirementKind: system, software, hardware) | What measurable obligations apply? |
-| Functions and behavior | `LogicalFunction`, `StateMachine`, `ModeState`, `ActivityAction` | What transformations, states, and interactions are required? |
-| Architecture | `LogicalComponent`, `SoftwareElement`, `FirmwareItem`, `HardwareAssembly`, `ProcessingNode`, `Interface` | Which design elements own and realize the required behavior? |
+| Context and use | `IntendedUse`, `User`, `UseContext`, `UseError` | Who uses the device, where, and under which conditions? |
+| Operations | `ClinicalUseCase`, `OperationalUseCase`, `OperationalWorkflow`, `OperativeScenario`, `OperationalCapability` | What work and clinical outcome must be supported? |
+| Requirements | `Need` (`needKind`), `Requirement` (`requirementType`: system, software, hardware and others) | What measurable obligations apply? |
+| Functions and behavior | `SystemFunction`, `ComponentFunction`, `FunctionalFlow`, `StateMachine`, `BehaviorTree` | What transformations, states, and interactions are required? |
+| Architecture | `LogicalComponent`, `SoftwareSystem`, `SoftwareModule`, `HardwareAssembly`, `ProcessingNode`, `LogicalInterface` | Which design elements own and realize the required behavior? |
 | Safety risk | `IntendedUse`, `ReasonablyForeseeableMisuse`, `SafetyRelatedCharacteristic`, `HazardCause`, `Hazard`, `SequenceOfEvents`, `HazardousSituation`, `Harm`, `Risk`, `RiskControlMeasure`, `ResidualRisk`, `Benefit` | How can harm occur, be controlled, and be evaluated? |
-| Cybersecurity | `CybersecurityAsset`, `Threat`, `Vulnerability`, `MemoScenario[scenarioKind=threat]`, `CyberMitigation`, `SecurityRequirement` | How can the connected device be compromised and protected? |
-| Assurance | `VerificationCase`, `ValidationCase`, `TestArtifact`, `Evidence` | What activity and evidence support each claim? |
+| Cybersecurity | `CybersecurityAsset`, `Threat`, `Vulnerability`, `AttackPath`, `CyberMitigation`, `SecurityRequirement` | How can the connected device be compromised and protected? |
+| Assurance | `VerificationCase`, `ValidationCase`, `TestRun`, `MemoEvidence` | What activity and evidence support each claim? |
 
 ## Standards-oriented use
 
@@ -72,7 +72,7 @@ keeps system-level intent distinct from software-item responsibility.
 
 ### IEC 62366 usability argument
 
-Actors, use contexts, operational activities, user-interface responsibilities,
+Users, use contexts, operational workflows, user-interface responsibilities,
 use errors, risk controls, validation cases, and evidence form the usability
 engineering trace.
 
@@ -90,17 +90,19 @@ traceable design-and-development record.
 
 ## Relationship semantics
 
-The profile uses typed relationships rather than labels embedded in prose.
+MEMO uses a SysML relationship where SysML has one, and a typed connection where it does not.
 
 | Relationship | Source role | Target role |
 |---|---|---|
 | `DerivesFrom` | Need, risk, or other source driver | Requirement |
-| `SatisfiedBy` | Required element | Satisfying architecture element |
-| `AllocatedTo` | Function | Responsible architecture element |
-| `MitigatesHazard` | Risk control | Hazard |
-| `VerifiedBy` | Verification target | Verification case |
+| `satisfy` (native) | Satisfying architecture element | Requirement |
+| `allocate` (native) | Function | Responsible architecture element |
+| `Mitigates` | Risk control | Hazard, cause, situation or vulnerability |
+| `verify` (native) | Verification case | Requirement |
 | `ProducesEvidence` | Verification or validation case | Evidence |
-| `DeploysTo` | Software component | Host assembly |
+| `PackagedIn` | Software element | Deployment unit |
+| `DeployedOn` | Deployment unit | Processing node |
+| `RunsOn` | Runtime software or environment | Runtime environment or processing node |
 | `DependsOnSoup` | Software component | SOUP item |
 
 Use `memo-architect ontology show` to inspect the complete relationship registry resolved
@@ -126,5 +128,5 @@ quality systems, test repositories, and product-data systems retain their own
 authority. MEMO elements record identifiers, bindings, provenance, and evidence
 locations without duplicating those external authorities.
 
-The ontology uses the SysML v2 textual constructs supported by the MEMO parser
-and is checked with external SysML tooling through the configured toolchain.
+The ontology uses the SysML v2 textual constructs of the OMG
+specification, and the selected compiler checks it.

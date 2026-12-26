@@ -9,6 +9,7 @@
 
 import type { DhfRepoTemplateInfo } from '@engine/browser';
 import { listBuiltInTemplates } from './built-in-templates';
+import { itemColor } from '../lib/item-colors';
 
 export interface DhfTemplate {
     id: string;
@@ -49,26 +50,19 @@ const CATEGORY_ORDER: readonly string[] = [
     'Architecture & Design',
     'Risk & Safety',
     'Verification & Validation',
+    'Reports & Studies',
+    'Labeling & User Documentation',
     'Cybersecurity & Post-Market',
     'Regulatory & Compliance',
 ];
 
-// A fixed palette indexed by a hash of the category id, so a group keeps its
-// color when a sibling is added or removed.
-const PALETTE = [
-    '#dc2626', '#2563eb', '#7c3aed', '#0891b2',
-    '#0d9488', '#4f46e5', '#059669', '#b45309', '#d97706',
-];
 
 function slugifyCategory(label: string): string {
     return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'category';
 }
 
-function colorFor(id: string): string {
-    let hash = 0;
-    for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-    return PALETTE[hash % PALETTE.length];
-}
+/** Every category has the documents' colour; its name tells it apart. */
+const DOCUMENT_COLOR = itemColor('dhf');
 
 function shortStandard(designation: string | undefined): string | undefined {
     if (!designation) return undefined;
@@ -127,7 +121,7 @@ function buildGroups(): DhfGroup[] {
             return {
                 id,
                 label,
-                color: colorFor(id),
+                color: DOCUMENT_COLOR,
                 templates: templates.sort((a, b) => a.title.localeCompare(b.title)),
             };
         });
@@ -204,7 +198,7 @@ export function buildCategoriesForWizard(
                 entry = {
                     id,
                     label: catLabel,
-                    color: colorFor(id),
+                    color: DOCUMENT_COLOR,
                     builtInGroup: null,
                     memoTemplates: [],
                     projectTemplates: [],
@@ -235,7 +229,7 @@ export function buildCategoriesForWizard(
     return combined;
 }
 
-/** Color for a group label, falling back to a hash color for custom categories */
+/** Color for a group label, custom categories included */
 export function groupColorForLabel(label: string): string {
     const match = DHF_GROUPS.find(g => g.label === label);
     if (match) return match.color;

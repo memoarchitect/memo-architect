@@ -8,6 +8,8 @@
     background: var(--color-surface); box-shadow: -20px 0 40px rgba(11, 30, 45, 0.18);
     animation: ui-sheet-in 0.18s ease-out;
 }
+/* A wide sheet holds a picture, such as the tree of systems, across most of the page. */
+.ui-sheet--wide { width: min(1600px, 96vw); }
 @keyframes ui-sheet-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .ui-sheet-head { display: flex; align-items: center; }
 .ui-sheet-title { flex: 1; font-size: 18px; font-weight: 700; color: #0b1e2d; }

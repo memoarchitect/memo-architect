@@ -8,7 +8,7 @@ Clone the [GPCA repository](https://github.com/memoarchitect/memo-gpca-example) 
 
 ## 2. Orient yourself
 
-Open **Sidebar › Model Explorer › Architecture** or **Assurance** and use the explorer's
+Open **Apps & Tools › Model Explorer**, choose **Architecture** or **Assurance**, and use the explorer's
 search to find `actorPatient`, `needSafeTherapy` and `fcPatientBolus`. Select
 each one and look at the Properties panel:
 
@@ -55,7 +55,7 @@ everywhere.
 
 ## 5. Inspect gaps
 
-Expand the **Problems** bar at the bottom. Select a finding to go to the
+Select **Problems** in the top bar. Select a finding to go to the
 affected element. Decide whether the issue is missing information, the wrong
 kind, the wrong relationship, or an intentional scope boundary.
 

@@ -600,3 +600,47 @@ describe.runIf(compilerConfigured)('moveElementToPackage', () => {
         expect(result.stale).toBe(true);
     });
 });
+
+describe.runIf(compilerConfigured)('a move while another program saves the same file', () => {
+    /** Outlines during which another program saves the plant file, as it can while the target is outlined. */
+    const savedMeanwhile = () => {
+        const real = outlines();
+        return {
+            ...real,
+            outline: async (file: string, text: string) => {
+                if (file === 'model/spares.sysml') writeProjectFile('model/plant.sysml', `${readProjectFile('model/plant.sysml')}// saved meanwhile\n`);
+                return real.outline(file, text);
+            },
+        };
+    };
+
+    it('keeps the save and declares the element once', async () => {
+        writeProjectFile('model/plant.sysml', PROJECT);
+        writeProjectFile('model/spares.sysml', 'package Spares {\n}\n');
+        const index = await compile();
+
+        const result = await writer.moveElementToPackage(projectRoot, {
+            elementId: 'Plant::valve', irIdentity: index.byMemoElement['Plant::valve'],
+            sourceFile: 'model/plant.sysml', targetFile: 'model/spares.sysml', targetPackage: 'Spares',
+        }, index, savedMeanwhile());
+
+        expect(result.success).toBe(false);
+        expect(result.error).toContain('model/plant.sysml changed');
+        expect(readProjectFile('model/plant.sysml')).toBe(`${PROJECT}// saved meanwhile\n`);
+        expect(readProjectFile('model/spares.sysml')).toBe('package Spares {\n}\n');
+    });
+
+    it('keeps the save when a package is moved', async () => {
+        const plant = 'package Plant {\n    package Hydraulics {\n    }\n}\n';
+        writeProjectFile('model/plant.sysml', plant);
+        writeProjectFile('model/spares.sysml', 'package Spares {\n}\n');
+
+        const result = await writer.movePackage(projectRoot, {
+            file: 'model/plant.sysml', qualifiedName: 'Plant::Hydraulics', targetFile: 'model/spares.sysml', targetParent: 'Spares',
+        }, savedMeanwhile());
+
+        expect(result.success).toBe(false);
+        expect(readProjectFile('model/plant.sysml')).toBe(`${plant}// saved meanwhile\n`);
+        expect(readProjectFile('model/spares.sysml')).toBe('package Spares {\n}\n');
+    });
+});

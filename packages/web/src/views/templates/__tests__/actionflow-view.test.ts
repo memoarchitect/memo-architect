@@ -6,7 +6,7 @@ import {
     collectActionFlowActions, collectNestedActionFlowActions,
     actionPortNames, parameterOfHandle, assignLanes, UNALLOCATED_LANE, UNSTAGED_LANE,
     classifyFlow, isControlNode, activityNodeType, displayElementAtLevel, displayNameAtLevel, commonDisplayLevels,
-    findFloatingActions, flatExpandedGroups, findFeedbackSuccessionIds, computeActionFlowViewLayout,
+    findFloatingActions, flatExpandedGroups, findFeedbackSuccessionIds, computeActionFlowViewLayout, savedFlowDirection, laneTrackRect, type LaneFlowRoom,
 } from '../actionflow-view';
 
 function el(id: string, overrides: Partial<MemoElement> = {}): MemoElement {
@@ -185,18 +185,32 @@ describe('actionPortNames', () => {
 });
 
 describe('assignLanes', () => {
+    it('gives a step several performers share a lane that names them all', () => {
+        const nurse = el('nurse', { name: 'Nurse' });
+        const pump = el('pump', { name: 'Pump' });
+        const start = el('start', { allocatedTo: 'pump' });
+        const m = model([nurse, pump, start]);
+        m.relationships.push(
+            { id: 'r1', type: 'allocatedTo', sourceId: 'start', targetId: 'pump', attributes: {} } as MemoRelationship,
+            { id: 'r2', type: 'allocatedTo', sourceId: 'start', targetId: 'nurse', attributes: {} } as MemoRelationship,
+        );
+        expect(assignLanes([start], m).lanes.map(lane => lane.label)).toEqual(['Nurse, Pump']);
+    });
+
     it('groups actions by allocation target and resolves lane labels', () => {
         const target = el('infusionMgr', { kind: 'SoftwareComponent', construct: 'part', name: 'InfusionManager' });
         const a = el('computeFlow', { allocatedTo: 'infusionMgr' });
         const b = el('enforceLimits', { allocatedTo: 'infusionMgr' });
         const c = el('floating');
-        const { laneOf, lanes } = assignLanes([a, b, c], model([target, a, b, c]));
+        const kinds = [{ name: 'SoftwareComponent', color: '#111111' }, { name: c.kind, color: '#222222' }];
+        const base = model([target, a, b, c]);
+        const { laneOf, lanes } = assignLanes([a, b, c], { ...base, registries: { ...base.registries, kinds } } as unknown as typeof base);
         expect(laneOf.get('computeFlow')).toBe('infusionMgr');
         expect(laneOf.get('enforceLimits')).toBe('infusionMgr');
         expect(laneOf.get('floating')).toBe(UNALLOCATED_LANE);
         expect(lanes.map(l => l.label)).toEqual(['InfusionManager', UNALLOCATED_LANE]);
-        // Stable distinct colors per lane
-        expect(new Set(lanes.map(l => l.color)).size).toBe(2);
+        // A lane has the colour of who does it, or of its steps when nobody is named.
+        expect(lanes.map(l => l.color)).toEqual(['#111111', '#222222']);
     });
 
     it('can highlight modeled workflow stages', () => {
@@ -542,6 +556,13 @@ describe('computeActionFlowViewLayout: vertical swimlane boundaries', () => {
 
         expect(start.position.y).toBeGreaterThanOrEqual(lane.position.y);
         expect(start.position.y + 28).toBeLessThanOrEqual(lane.position.y + laneHeight);
+
+        // Measured again from the steps' saved places, the lane keeps the room its start circle stands in.
+        const step = nodes.find(node => node.id === 'firstStep')!;
+        const box = { ...step.position, ...(step.style as { width: number; height: number }) };
+        const again = laneTrackRect([box], [box], 'column', (lane.data as { flowRoom: LaneFlowRoom }).flowRoom);
+        expect(again.position).toEqual(lane.position);
+        expect(again.height).toBe(laneHeight);
     });
 });
 
@@ -608,6 +629,25 @@ describe('computeActionFlowViewLayout: feedback loops', () => {
         // other action-flow edge, which is what takes it around the ranked
         // sequence instead of cutting upward through its actions.
         expect(edges.find(edge => edge.id === 'loop')?.type).toBe('interconnectionEdge');
+        // It leaves and returns on the free side; the steps forward keep the reading direction.
+        expect(edges.find(edge => edge.id === 'loop')?.data).toMatchObject({ sourceSide: 'right', targetSide: 'right' });
+        expect(edges.find(edge => edge.id === 's3')?.data).toMatchObject({ sourceSide: 'bottom', targetSide: 'top' });
+    });
+
+    it('names the variants of a step only when there are several to compare', async () => {
+        const link = (type: string, sourceId: string, targetId: string): MemoRelationship => ({ ...succession(`${type}-${sourceId}`, sourceId, targetId), type });
+        const variant = (id: string) => ({
+            elements: [el(id, { construct: 'part' }), el(`${id}Case`), el(`${id}Flow`), el(`${id}Step`, { parentAction: `${id}Flow` })],
+            relationships: [link('hasSubject', `${id}Case`, id), link('realizesUseCase', `${id}Flow`, `${id}Case`), link('composes', `${id}Flow`, `${id}Step`), link('realizes', `${id}Step`, 'work')],
+        });
+        const rowsOf = async (...variants: ReturnType<typeof variant>[]) => {
+            const { nodes } = await computeActionFlowViewLayout(
+                model([el('base'), el('work', { parentAction: 'base' }), ...variants.flatMap(item => item.elements)], variants.flatMap(item => item.relationships)),
+            );
+            return (nodes.find(node => node.id === 'work')!.data as { variantRows?: unknown[] }).variantRows?.length ?? 0;
+        };
+        expect(await rowsOf(variant('one'))).toBe(0);
+        expect(await rowsOf(variant('one'), variant('two'))).toBe(2);
     });
 
     it('keeps a terminal branch inside its single resolved swimlane', async () => {
@@ -726,5 +766,46 @@ describe('computeActionFlowViewLayout: flow items and connectors', () => {
         expect(hidden.edges.find(e => e.id === 'hop')).toBeUndefined();
         const at = (nodes: typeof shown.nodes, id: string) => nodes.find(n => n.id === id)?.position;
         expect(at(hidden.nodes, 'consume')).toEqual(at(shown.nodes, 'consume'));
+    });
+});
+
+describe('the reading direction', () => {
+    const flow = () => model([el('a'), el('b', { name: 'Bring the instrument to the place that was planned' }), el('check', { construct: 'decide' as MemoElement['construct'] }), el('end')], [
+        { id: 'ab', type: 'succession', sourceId: 'a', targetId: 'b' }, { id: 'bc', type: 'succession', sourceId: 'b', targetId: 'check' },
+        { id: 'ce', type: 'succession', sourceId: 'check', targetId: 'end' }, { id: 'back', type: 'succession', sourceId: 'check', targetId: 'b' },
+    ] as MemoRelationship[]);
+
+    it('is read from a saved arrangement, and unknown when nothing is saved', () => {
+        const at = (x: number, y: number) => ({ x, y, width: 140, height: 40 });
+        expect(savedFlowDirection({ a: at(0, 0), b: at(200, 90), check: at(400, 0) }, flow())).toBe('horizontal');
+        expect(savedFlowDirection({ a: at(0, 0), b: at(200, 90), check: at(0, 180) }, flow())).toBe('vertical');
+        expect(savedFlowDirection({}, flow())).toBeUndefined();
+    });
+
+    it('reading down, keeps cards narrow at one height, with room for the lines of the longest name', async () => {
+        const { nodes } = await computeActionFlowViewLayout(flow(), { direction: 'vertical' });
+        const size = (id: string) => nodes.find(node => node.id === id)!.style as { width: number; height: number };
+        expect(size('b').width).toBeLessThanOrEqual(190);
+        expect(size('a').height).toBe(size('b').height);
+    });
+});
+
+describe('assignLanes inherited performers', () => {
+    it('inherits performer swimlanes from a performed canonical step while preserving own allocations', () => {
+        const nurse = el('nurse', { name: 'Nurse', construct: 'part', kind: 'User' });
+        const pump = el('pump', { name: 'Infusion Pump', construct: 'part', kind: 'System' });
+        const canonical = el('oaProgram', { name: 'Program prescription', construct: 'action', kind: 'OperativeAction' });
+        const stepInherited = el('s::program', { name: 'program', construct: 'action', kind: 'ActionUsage' });
+        const stepOwn = el('s::programOwn', { name: 'programOwn', construct: 'action', kind: 'ActionUsage' });
+        const m = model([nurse, pump, canonical, stepInherited, stepOwn], [
+            { id: 'r1', type: 'performs', sourceId: 's::program', targetId: 'oaProgram', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r2', type: 'performs', sourceId: 's::programOwn', targetId: 'oaProgram', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r3', type: 'performs', sourceId: 'nurse', targetId: 'oaProgram', sourceEnd: '', targetEnd: '', file: '' },
+            { id: 'r4', type: 'allocatedTo', sourceId: 's::programOwn', targetId: 'pump', sourceEnd: '', targetEnd: '', file: '' },
+        ]);
+        const { laneOf, lanes } = assignLanes([stepInherited, stepOwn], m);
+        expect(laneOf.get('s::program')).toBe('nurse');
+        expect(laneOf.get('s::programOwn')).toBe('pump');
+        expect(lanes.map(l => l.label)).toEqual(['Nurse', 'Infusion Pump']);
     });
 });

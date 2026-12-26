@@ -1,14 +1,19 @@
 {
   "name": "@memoarchitect/architect",
-  "version": "0.30.4",
-  "description": "Interactive workbench, diagram viewer, and project CLI for MEMO SysML v2 models",
+  "version": "1.0.0",
+  "description": "Architecture-centric, federated MBSE workbench & DHF generator for regulated medical devices — live browser diagrams, traceability, BOM/SBOM import, V&V workflows, and Word/PDF export",
+  "homepage": "https://memoarchitect.com/memo-architect/",
   "type": "module",
   "bin": {
     "memo-architect": "lib/bin/memo-architect.js"
   },
   "exports": {
     "./package.json": "./package.json",
-    "./dist": "./dist/index.html"
+    "./dist": "./dist/index.html",
+    "./plugin": {
+      "types": "./lib/plugin.d.ts",
+      "default": "./lib/plugin.js"
+    }
   },
   "files": [
     "dist/",
@@ -48,8 +53,8 @@
     "check:budgets": "node scripts/runtime-budgets.mjs"
   },
   "dependencies": {
-    "@memoarchitect/ontology": "0.30.2",
-    "@memoarchitect/tools": "0.30.2",
+    "@memoarchitect/ontology": "^1.0.1",
+    "@memoarchitect/tools": "^1.0.1",
     "chalk": "^5.3.0",
     "chokidar": "^4.0.0",
     "class-variance-authority": "^0.7.1",
@@ -94,6 +99,21 @@
     "vitest": "^4.1.12",
     "zustand": "^5.0.0"
   },
+  "keywords": [
+    "mbse",
+    "system-as-code",
+    "medical-device",
+    "dhf",
+    "iso-14971",
+    "iec-62304",
+    "iec-62366",
+    "fda-cybersecurity",
+    "sysml-v2",
+    "sbom",
+    "bom",
+    "mcp",
+    "traceability"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/memoarchitect/memo-architect.git"

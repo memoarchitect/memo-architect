@@ -8,6 +8,7 @@ import { ScreenLayoutView } from './ScreenLayoutView';
 import { captureForScreen, captureForSelectionContext, computeScreenLayout, listCaptures, type Rect } from './templates/geometry-view';
 import { Icon, IconButton, IconToggle, ToolbarCluster, ToolbarSep } from './DiagramToolbarControls';
 import { COLOR, FONT } from '../styles/tokens';
+import { kindColor } from '../lib/element-colors';
 import { detectBoundariesFromImage } from './templates/boundary-detection';
 import type { ScreenRegionProposal } from './ScreenLayoutView';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
@@ -18,7 +19,7 @@ import { filterScreenGroups, groupScreensBySoftware, screenSystemOptions, UNCATE
 import { SearchField } from '../components/ui/Controls';
 import { FilterRow, FilterSection } from '../components/ui/FilterSection';
 import { TypeFilterSelect } from '../components/TypeFilterSelect';
-import { MemoBrandMark } from '../components/MemoBrandMark';
+import { PageEmpty, PageFrame } from '../components/ui/PageFrame';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { groupParentPath, siblingGroups, waitForPackage } from '../lib/element-package';
 import { relationshipsOfType } from '@engine/browser';
@@ -194,7 +195,11 @@ const hasRelationship = (type: string, sourceId: string, targetId: string) =>
 /** Dedicated screen-layout authoring and traceability surface. */
 export function UiScreensWorkspace() {
     const place = usePlaceName('UI Screens');
+    // Read the full model so UI screens belonging to constituent systems are always visible
+    // even when the header workspace is set to a System of Systems; UiScreensBook provides
+    // its own system/software picker and defaults to the active workspace when it has screens.
     const model = useModelStore(s => s.model);
+    const activeWorkspace = useModelStore(s => s.workspace);
     const createModelElement = useModelStore(s => s.createModelElement);
     const persistElementAttributes = useModelStore(s => s.persistElementAttributes);
     const createRelationship = useModelStore(s => s.createRelationship);
@@ -216,6 +221,15 @@ export function UiScreensWorkspace() {
     const [screenName, setScreenName] = useState('NewUIScreen');
     const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
     const [proposals, setProposals] = useState<ScreenRegionProposal[]>([]);
+    const proposalsRef = useRef<ScreenRegionProposal[]>([]);
+    proposalsRef.current = proposals;
+    const setProposalsLive = (updater: ScreenRegionProposal[] | ((current: ScreenRegionProposal[]) => ScreenRegionProposal[])) => {
+        setProposals(current => {
+            const next = typeof updater === 'function' ? updater(current) : updater;
+            proposalsRef.current = next;
+            return next;
+        });
+    };
     /**
      * Tracks which tree nodes are EXPANDED, so an empty set opens the tree
      * fully collapsed. A UI screen model is wide and shallow — every screen
@@ -283,19 +297,24 @@ export function UiScreensWorkspace() {
         const softwareName = (owner: MemoElement) => owner.attributes?.['label']?.trim() || owner.name;
         const ordered = sections.flatMap(section => section.items.map(group => ({
             key: `software:${group.owner.id}`,
+            systemId: bySystem ? membership?.home?.[group.owner.id] : undefined,
             heading: bySystem ? `${section.label} · ${softwareName(group.owner)}` : softwareName(group.owner),
             rows: group.items,
         })));
         if (allScreenGroups.uncategorized.length) {
-            ordered.push({ key: 'software:__uncategorized__', heading: UNCATEGORIZED, rows: allScreenGroups.uncategorized });
+            ordered.push({ key: 'software:__uncategorized__', systemId: undefined, heading: UNCATEGORIZED, rows: allScreenGroups.uncategorized });
         }
         let next = 1;
         return ordered.map(group => {
             const chapters = screenChapters(model, group.rows, next);
             next += chapters.length;
-            return { key: group.key, heading: group.heading, chapters };
+            return { key: group.key, systemId: group.systemId, heading: group.heading, chapters };
         });
     }, [model, allScreenGroups, bySystem, membership]);
+    const preferredGroupKey = useMemo(() => {
+        if (!activeWorkspace) return undefined;
+        return bookGroups.find(g => g.systemId === activeWorkspace && g.chapters.length > 0)?.key;
+    }, [bookGroups, activeWorkspace]);
     const bookChapters = useMemo(() => bookGroups.flatMap(group => group.chapters), [bookGroups]);
     /** An element named in the address by the id a reader sees, or by its element id. */
     const named = (value: string | null, among: MemoElement[]) =>
@@ -335,7 +354,7 @@ export function UiScreensWorkspace() {
         }
     }, [captureId, linkedCaptures]);
     useEffect(() => {
-        setProposals([]);
+        setProposalsLive([]);
         proposalElementIds.current.clear();
     }, [captureId]);
     /**
@@ -507,7 +526,7 @@ export function UiScreensWorkspace() {
                     expanded={expandedTree.has(screenKey)}
                     selected={screenElement.id === selectedElementId}
                     badge="UIE"
-                    badgeColor="#0F766E"
+                    badgeColor={kindColor('UIElement')}
                     title="Root UIElement screen"
                     onClick={() => { if (regions.length) toggleTree(screenKey); selectLayout(layout.id, screenElement, screenElement); }}
                     onDelete={() => deleteModelElement(screenElement.id)}
@@ -555,7 +574,7 @@ export function UiScreensWorkspace() {
                 expanded={expandedTree.has(`element:${element.id}`)}
                 selected={element.id === selectedElementId}
                 badge="UIE"
-                badgeColor="#0F766E"
+                badgeColor={kindColor('UIElement')}
                 count={(composedChildren.get(element.id) ?? []).length || undefined}
                 title={`${element.name} · ${element.attributes.formKind ?? 'UIElement'}`}
                 onClick={() => {
@@ -796,7 +815,7 @@ export function UiScreensWorkspace() {
                 status: 'pending',
             }));
             proposalElementIds.current.clear();
-            setProposals(next);
+            setProposalsLive(next);
             setStatus(next.length
                 ? `${next.length} boundary proposal${next.length === 1 ? '' : 's'} found. Accept or reject each box.`
                 : 'No strong rectangular boundaries were detected; draw regions manually.');
@@ -806,7 +825,7 @@ export function UiScreensWorkspace() {
     };
 
     const markProposal = (proposalId: string, status: ScreenRegionProposal['status']) =>
-        setProposals(current => current.map(candidate => (candidate.id === proposalId ? { ...candidate, status } : candidate)));
+        setProposalsLive(current => current.map(candidate => (candidate.id === proposalId ? { ...candidate, status } : candidate)));
 
     const acceptProposal = (proposalId: string, name?: string): Promise<string | undefined> => {
         const running = proposalSaves.current.get(proposalId);
@@ -819,18 +838,22 @@ export function UiScreensWorkspace() {
     const saveProposal = async (proposalId: string, name?: string): Promise<string | undefined> => {
         const existing = proposalElementIds.current.get(proposalId);
         if (existing) return existing;
-        const proposal = proposals.find(candidate => candidate.id === proposalId);
-        if (!proposal || proposal.status === 'rejected') return undefined;
+        const proposal = proposalsRef.current.find(candidate => candidate.id === proposalId);
+        if (!proposal || proposal.status === 'rejected' || proposal.status === 'accepted') return existing;
         markProposal(proposalId, 'saving');
         let parentElementId: string | undefined;
         let authoredBounds = proposal.bounds;
         if (proposal.parentId) {
-            const parent = proposals.find(candidate => candidate.id === proposal.parentId);
+            const parent = proposalsRef.current.find(candidate => candidate.id === proposal.parentId);
             if (parent && parent.status !== 'rejected') {
                 parentElementId = await acceptProposal(parent.id);
                 if (parentElementId) authoredBounds = relativeRect(proposal.bounds, parent.bounds);
             }
         }
+        // Re-check live status in case the user rejected this proposal while its parent was saving.
+        const latest = proposalsRef.current.find(candidate => candidate.id === proposalId);
+        if (!latest || latest.status === 'rejected') return undefined;
+
         const elementId = await createRegion(authoredBounds, {
             parentElementId,
             name: name?.trim() || undefined,
@@ -841,20 +864,39 @@ export function UiScreensWorkspace() {
             proposalElementIds.current.set(proposalId, elementId);
             markProposal(proposalId, 'accepted');
         } else {
-            markProposal(proposalId, 'pending');
+            const after = proposalsRef.current.find(candidate => candidate.id === proposalId);
+            if (after && after.status !== 'rejected') markProposal(proposalId, 'pending');
         }
         return elementId;
     };
 
     // Parents are accepted before their children, which acceptProposal also guarantees.
     const acceptAllProposals = async () => {
-        for (const proposal of proposals.filter(candidate => candidate.status === 'pending')) await acceptProposal(proposal.id);
+        const pendingIds = proposalsRef.current.filter(candidate => candidate.status === 'pending').map(c => c.id);
+        let accepted = 0;
+        let failed = 0;
+        for (const id of pendingIds) {
+            const current = proposalsRef.current.find(c => c.id === id);
+            if (!current || current.status !== 'pending') continue;
+            setStatus(`Accepting region ${accepted + 1} of ${pendingIds.length}…`);
+            const saved = await acceptProposal(id);
+            if (saved) accepted += 1;
+            else failed += 1;
+        }
+        if (accepted > 0 || failed > 0) {
+            setStatus(
+                failed > 0
+                    ? `Accepted ${accepted} region${accepted === 1 ? '' : 's'}; ${failed} failed.`
+                    : `Accepted ${accepted} region${accepted === 1 ? '' : 's'}.`,
+                failed > 0,
+            );
+        }
     };
 
     /** Every pending proposal at once; one already accepted is a region in the model and stays. */
     const rejectAllProposals = () => {
-        const pending = proposals.filter(candidate => candidate.status === 'pending').length;
-        setProposals(current => current.map(proposal => (proposal.status === 'pending' ? { ...proposal, status: 'rejected' } : proposal)));
+        const pending = proposalsRef.current.filter(candidate => candidate.status === 'pending' || candidate.status === 'saving').length;
+        setProposalsLive(current => current.map(proposal => (proposal.status === 'pending' ? { ...proposal, status: 'rejected' } : proposal)));
         setStatus(`Rejected ${pending} proposal${pending === 1 ? '' : 's'}.`);
     };
 
@@ -863,13 +905,13 @@ export function UiScreensWorkspace() {
         let changed = true;
         while (changed) {
             changed = false;
-            for (const proposal of proposals) {
+            for (const proposal of proposalsRef.current) {
                 if (proposal.parentId && rejected.has(proposal.parentId) && !rejected.has(proposal.id)) {
                     rejected.add(proposal.id); changed = true;
                 }
             }
         }
-        setProposals(current => current.map(proposal =>
+        setProposalsLive(current => current.map(proposal =>
             rejected.has(proposal.id) ? { ...proposal, status: 'rejected' } : proposal));
         setStatus(`Rejected ${rejected.size} proposal${rejected.size === 1 ? '' : 's'}.`);
     };
@@ -886,11 +928,22 @@ export function UiScreensWorkspace() {
     const readScreen = named(params.get('screen'), bookChapters.map(chapter => chapter.screen));
     const readChapter = bookChapters.find(chapter => chapter.screen === readScreen) ?? bookChapters[0];
     const readRegion = readChapter ? named(params.get('region'), readChapter.sections.map(section => section.element)) : undefined;
+    if (!editing && bookChapters.length === 0) {
+        return (
+            <PageFrame title="UI screens" tone={2}
+                about="The screens of the device's user interface: each screen's layout, the controls on it, and the requirements and functions each control serves.">
+                <PageEmpty title="No screens yet"
+                    text="Add a screen, then draw its layout and place its controls. Each control can be traced to the requirement or function it serves."
+                    action={<button type="button" className="ui-pill" onClick={() => { setCreateScreenOpen(true); goTo({ edit: true }); }}>Add screen</button>} />
+            </PageFrame>
+        );
+    }
     if (!editing) {
         const elementById = (id?: string) => (id ? Object.values(model.elements).find(element => element.id === id) : undefined);
-        return <UiScreensBook model={model} groups={bookGroups} chapterId={readChapter?.screen.id} sectionId={readRegion?.id}
+        return <UiScreensBook model={model} groups={bookGroups} defaultGroupKey={preferredGroupKey} chapterId={readScreen ? readChapter?.screen.id : undefined} sectionId={readRegion?.id}
             onRead={(screenId, regionId) => goTo({ screen: elementById(screenId), region: elementById(regionId) })}
-            onEdit={(chapter, section) => goTo({ edit: true, screen: chapter.screen, region: section?.element })} />;
+            onEdit={(chapter, section) => goTo({ edit: true, screen: chapter.screen, region: section?.element })}
+            onAddScreen={() => { setCreateScreenOpen(true); goTo({ edit: true }); }} />;
     }
     /** The chapter of the screen being edited: its regions, numbered as the reader numbers them. */
     const editChapter = screen ? bookChapters.find(chapter => chapter.screen.id === screen.id) : undefined;
@@ -903,7 +956,7 @@ export function UiScreensWorkspace() {
         <div className="flex flex-1 min-h-0 relative" style={{ background: '#F7F7F5' }}>
             <ExplorerShell
                 title={place}
-                actions={<NewButton label="Add UI element" title="Create a root UIElement screen"
+                actions={<NewButton label="Add screen" title="Add a screen: a top-level UI element whose layout is drawn here"
                     onClick={() => setCreateScreenOpen(open => !open)} pressed={createScreenOpen} />}
             >
                 <div className="px-3 py-2">
@@ -1096,9 +1149,12 @@ export function UiScreensWorkspace() {
                         )}
                     </>
                 ) : (
-                    <div className="flex-1 flex items-center justify-center" style={{ color: '#6B7280', textAlign: 'center' }}>
-                        <div><div style={{ display: 'flex', justifyContent: 'center', marginBottom: 4 }}><MemoBrandMark size={190} /></div><h2 style={{ color: '#374151', fontSize: 18 }}>No screen-layout views</h2><p>Add a MemoScreenLayoutView to begin.</p></div>
-                    </div>
+                    <PageFrame title="UI screens" tone={2}
+                        about="The screens of the device's user interface: each screen's layout, the controls on it, and the requirements and functions each control serves.">
+                        <PageEmpty title="No screens yet"
+                            text="Add a screen, then draw its layout and place its controls. Each control can be traced to the requirement or function it serves."
+                            action={<button type="button" className="ui-pill" onClick={() => setCreateScreenOpen(true)}>Add screen</button>} />
+                    </PageFrame>
                 )}
             </main>
         </div>

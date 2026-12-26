@@ -1,5 +1,5 @@
 import {
-    functionalDisplayIds, functionalScope, modelToDTO, type MemoModel, computeWorkspaceMembership, selectWorkspace,
+    functionalDisplayIds, functionalScope, indexKinds, kindConformsTo, modelToDTO, type MemoModel, computeWorkspaceMembership, selectWorkspace,
     workspaceMembershipToDTO, type WorkspaceScopeKind, readGuideSources, type GuideLayer, type GuideRoleView,
     ruleSubjects, type CompiledConstraint, validateModel,
 } from '@memoarchitect/tools';
@@ -56,6 +56,21 @@ export function evaluateWorkspaceGuide(input: GuideServiceInput): GuideResult {
         const subjects = functionalDisplayIds(dto, selection.scope.root, selection.scope.subjects);
         // Context preserves a drawing's path, but is not this team's own work for completion checks.
         for (const id of scope.context) subjects.delete(id);
+        // A system of systems' hazard step is judged on emergent hazards scoped to the SoS itself,
+        // not on constituent hazards that reach it only through a constituent's slot.
+        if (selection.scope.scope === 'sos') {
+            const kindIndex = registries.kindRegistry ? indexKinds(registries.kindRegistry.toDefinitionDTOs()) : undefined;
+            for (const id of [...subjects]) {
+                const el = model.elements.get(id);
+                if (!el) continue;
+                const isHazard = kindIndex ? kindConformsTo(el.kind, 'Hazard', kindIndex) : el.kind === 'Hazard';
+                if (!isHazard) continue;
+                const scopes = model.relationships.filter(r => r.type === 'scopedTo' && r.sourceId === id).map(r => r.targetId);
+                if (scopes.length > 0 && !scopes.includes(selection.scope.root)) {
+                    subjects.delete(id);
+                }
+            }
+        }
         workspace = { ...selection.scope, subjects, foreign: new Set([...model.elements.keys()].filter(id => !subjects.has(id))) };
     }
     const validation = validateModel(model, [...constraints], registries.kindRegistry, undefined, undefined, workspace, undefined, registries.relationshipRegistry);

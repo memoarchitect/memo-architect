@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 310" width="1000" height="310" role="img" aria-label="How the Explore apps connect">
+  <defs>
+    <marker id="arr2" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1,1 L10,6 L1,11 z" fill="#64748B"/>
+    </marker>
+    <filter id="s2" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0B1E2D" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="999" height="309" rx="16" fill="#F8FAFC" stroke="#DCE5EE"/>
+  <text x="28" y="34" font-family="Nunito, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="800" fill="#0B1E2D">How the Explore Apps Work Together</text>
+  <text x="28" y="53" font-family="Nunito, ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#52606D">Choose the lens that matches your task: narrative review, guided modeling, live architecture drill-down, or element audit</text>
+
+  <!-- Home (left hub) -->
+  <g filter="url(#s2)">
+    <rect x="28" y="120" width="180" height="110" rx="12" fill="#0B1E2D"/>
+    <text x="118" y="156" font-family="Nunito, ui-sans-serif, sans-serif" font-size="14" font-weight="800" fill="#2DD4A8" text-anchor="middle">Home</text>
+    <text x="118" y="178" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#E2E8F0" text-anchor="middle">Project health,</text>
+    <text x="118" y="195" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#E2E8F0" text-anchor="middle">systems &amp; entry hub</text>
+    <text x="118" y="216" font-family="JetBrains Mono, monospace" font-size="12" fill="#94A3B8" text-anchor="middle">/</text>
+  </g>
+
+  <!-- Connector lines from Home -->
+  <path d="M208,150 C245,150 245,108 282,108" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#arr2)"/>
+  <path d="M208,175 L282,175" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#arr2)"/>
+  <path d="M208,200 C245,200 245,244 282,244" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#arr2)"/>
+
+  <!-- Column 2: Books / Guided Pathways / Nested System Explorer -->
+  <g filter="url(#s2)">
+    <rect x="286" y="74" width="290" height="68" rx="10" fill="#FFFFFF" stroke="#65A30D" stroke-width="1.5"/>
+    <text x="304" y="100" font-family="Nunito, ui-sans-serif, sans-serif" font-size="13" font-weight="800" fill="#3F6212">Books</text>
+    <text x="560" y="100" font-family="JetBrains Mono, monospace" font-size="12" fill="#64748B" text-anchor="end">/viewpoints</text>
+    <text x="304" y="122" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#475569">Curated ISO 42010 chapters &amp; live diagrams</text>
+  </g>
+
+  <g filter="url(#s2)">
+    <rect x="286" y="152" width="290" height="68" rx="10" fill="#FFFFFF" stroke="#9333EA" stroke-width="1.5"/>
+    <text x="304" y="178" font-family="Nunito, ui-sans-serif, sans-serif" font-size="13" font-weight="800" fill="#7E22CE">Guided Pathways</text>
+    <text x="560" y="178" font-family="JetBrains Mono, monospace" font-size="12" fill="#64748B" text-anchor="end">/method</text>
+    <text x="304" y="200" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#475569">Step-by-step lifecycle &amp; gap checklist</text>
+  </g>
+
+  <g filter="url(#s2)">
+    <rect x="286" y="230" width="290" height="68" rx="10" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>
+    <text x="304" y="256" font-family="Nunito, ui-sans-serif, sans-serif" font-size="13" font-weight="800" fill="#0F766E">Nested System Explorer</text>
+    <text x="560" y="256" font-family="JetBrains Mono, monospace" font-size="12" fill="#64748B" text-anchor="end">/nested-system-explorer</text>
+    <text x="304" y="278" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#475569">Infinite-depth IBDs + full-screen Focus Mode</text>
+  </g>
+
+  <!-- Connector lines to Column 3 -->
+  <line x1="576" y1="108" x2="646" y2="108" stroke="#64748B" stroke-width="1.6" marker-end="url(#arr2)"/>
+  <line x1="576" y1="186" x2="646" y2="186" stroke="#64748B" stroke-width="1.6" marker-end="url(#arr2)"/>
+  <line x1="576" y1="264" x2="646" y2="264" stroke="#64748B" stroke-width="1.6" marker-end="url(#arr2)"/>
+
+  <!-- Column 3: View Explorer / Model Explorer / Glossary -->
+  <g filter="url(#s2)">
+    <rect x="650" y="74" width="320" height="68" rx="10" fill="#FFFFFF" stroke="#65A30D" stroke-width="1.5"/>
+    <text x="668" y="100" font-family="Nunito, ui-sans-serif, sans-serif" font-size="13" font-weight="800" fill="#3F6212">View Explorer</text>
+    <text x="954" y="100" font-family="JetBrains Mono, monospace" font-size="12" fill="#64748B" text-anchor="end">/viewpoints</text>
+    <text x="668" y="122" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#475569">Tree of every declared SysML v2 view &amp; viewpoint</text>
+  </g>
+
+  <g filter="url(#s2)">
+    <rect x="650" y="152" width="320" height="68" rx="10" fill="#FFFFFF" stroke="#0284C7" stroke-width="1.5"/>
+    <text x="668" y="178" font-family="Nunito, ui-sans-serif, sans-serif" font-size="13" font-weight="800" fill="#0369A1">Model Explorer</text>
+    <text x="954" y="178" font-family="JetBrains Mono, monospace" font-size="12" fill="#64748B" text-anchor="end">/catalog</text>
+    <text x="668" y="200" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#475569">Filterable catalog of all elements by kind &amp; layer</text>
+  </g>
+
+  <g filter="url(#s2)">
+    <rect x="650" y="230" width="320" height="68" rx="10" fill="#FFFFFF" stroke="#D97706" stroke-width="1.5"/>
+    <text x="668" y="256" font-family="Nunito, ui-sans-serif, sans-serif" font-size="13" font-weight="800" fill="#B45309">Glossary &amp; Acronyms</text>
+    <text x="954" y="256" font-family="JetBrains Mono, monospace" font-size="12" fill="#64748B" text-anchor="end">/glossary</text>
+    <text x="668" y="278" font-family="Nunito, ui-sans-serif, sans-serif" font-size="12.5" fill="#475569">Ubiquitous domain terms &amp; acronyms from the model</text>
+  </g>
+</svg>

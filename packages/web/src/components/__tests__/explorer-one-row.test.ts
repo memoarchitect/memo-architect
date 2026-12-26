@@ -31,12 +31,16 @@ const offenders = (pattern: RegExp, allowed: Record<string, string>) => {
 
 describe('one explorer row', () => {
     it('only ExplorerTreeRow is a tree item', () => {
-        expect(offenders(/role=["']treeitem["']/, { 'components/ExplorerTreeRow.tsx': 'the row itself' })).toEqual([]);
+        expect(offenders(/role=["']treeitem["']/, {
+            'components/ExplorerTreeRow.tsx': 'the row itself',
+            'components/ui/DecompositionTree.tsx': 'the org-chart decomposition tree, not a sidebar explorer list',
+        })).toEqual([]);
     });
 
     it('the fold chevron is drawn by the explorer pieces and the few controls that are not lists', () => {
         expect(offenders(/<ChevronIcon\b/, {
             'components/ExplorerTreeRow.tsx': 'the row itself',
+            'components/ui/DecompositionTree.tsx': 'the org-chart decomposition tree, whose cards fold at each level',
             'components/ui/DisclosureButton.tsx': 'section headings and table cells that reveal content',
             'components/ui/Shelf.tsx': 'a shelf of panels that folds, not a list of items',
             'components/ui/FilterSection.tsx': 'a filter heading, not a list of items',
@@ -50,6 +54,8 @@ describe('one explorer row', () => {
         expect(offenders(/<FolderIcon\b/, {
             'components/ExplorerFolderRow.tsx': 'the folder row itself',
             'components/ExplorerPanel.tsx': 'the "packages as folders" toolbar button shows the icon it switches',
+            'components/ui-core/TreeExplorer.tsx': 'the shared "packages as folders" toolbar button',
+            'views/RequirementsPage.tsx': 'the same toolbar button',
         })).toEqual([]);
     });
 

@@ -33,6 +33,9 @@ import { ActionButton, ControlIcon } from '../components/TraceControls';
 import { explorerTaxonomy } from '../components/ExplorerPanel';
 import { OntologyKindCatalog } from '../lib/ontology-kinds';
 import { DEFAULT_TRACE_PRESETS, type TracePreset } from '../lib/trace-presets';
+import type { PresetCounts } from '../lib/use-preset-counts';
+import { PageFrame, PageSection } from '../components/ui/PageFrame';
+import { GLYPHS, ListRow } from '../components/ui/Cards';
 import { scopeModel } from '../lib/workspace-scope';
 import { useTraceAxis } from '../lib/use-trace-axis';
 import { useTraceDraft } from '../lib/use-trace-draft';
@@ -238,6 +241,10 @@ export function TraceabilityMatrix() {
                 onSelect={id => setActiveView(id ? { type: 'traceability', definitionId: id } : { type: 'traceability' })}
                 onNew={startNew}
             />
+            {!builderOpen && !matrix.committed && !building && !saved.definitionId ? (
+                <TraceStart presets={DEFAULT_TRACE_PRESETS.all()} counts={presetCounts}
+                    onPreset={preset => { setBuilderOpen(true); applyPreset(preset); }} onCustom={() => startNew()} />
+            ) : (
             <div className="flex-1 flex flex-col" style={{ background: '#FAFAF8', position: 'relative', minWidth: 0, overflowY: 'auto' }}>
                 {(builderOpen || matrix.committed || building || status || saved.customNote) && (
                     <div style={{ borderBottom: `1px solid ${COLOR.border}`, background: COLOR.surface, flexShrink: 0 }}>
@@ -349,6 +356,42 @@ export function TraceabilityMatrix() {
                     />
                 )}
             </div>
+            )}
         </div>
     );
 }
+
+/**
+ * What the page opens on when no matrix is chosen: the traces a device file is asked for, each with how many rows and
+ * columns it holds here, so one click builds it. A trace with nothing on one side is listed apart, saying so.
+ */
+function TraceStart({ presets, counts, onPreset, onCustom }: {
+    presets: readonly TracePreset[]; counts: PresetCounts; onPreset: (preset: TracePreset) => void; onCustom: () => void;
+}) {
+    const usable = presets.filter(preset => { const count = counts.get(preset.id); return !count || (count.rows > 0 && count.columns > 0); });
+    const empty = presets.filter(preset => !usable.includes(preset));
+    const caption = (preset: TracePreset) => {
+        const count = counts.get(preset.id);
+        return count ? `${count.rows} rows × ${count.columns} columns` : 'Counting…';
+    };
+    return (
+        <PageFrame title="Traceability" tone={0}
+            about="Which requirement is verified by which test, which risk is controlled by which requirement. Choose a ready-made trace, or pick the rows and columns yourself."
+            tools={<button type="button" className="ui-pill" onClick={onCustom}>Pick rows and columns</button>}>
+            <PageSection title="Ready-made traces" note="Built from the links in the model">
+                <div className="pf-grid">{usable.map((preset, i) =>
+                    <ListRow key={preset.id} icon={GLYPHS.view} title={preset.label} caption={caption(preset)}
+                        onOpen={counts.get(preset.id) ? () => onPreset(preset) : undefined} />)}
+                </div>
+            </PageSection>
+            {empty.length > 0 && (
+                <PageSection title="Nothing to trace yet" note="One side has no elements in this model">
+                    <div className="pf-grid">{empty.map(preset =>
+                        <ListRow key={preset.id} icon={GLYPHS.view} title={preset.label} caption={caption(preset)} faded />)}
+                    </div>
+                </PageSection>
+            )}
+        </PageFrame>
+    );
+}
+

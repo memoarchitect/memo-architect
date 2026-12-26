@@ -17,6 +17,7 @@
 import { FavoriteToggle } from '../components/FavoriteToggle';
 import { useMemo, useState } from 'react';
 import { MarkdownDescription } from '../components/MarkdownDescription';
+import { DecompositionTree, buildElementDecomposition } from '../components/ui/DecompositionTree';
 import { useModelStore, getRelationshipsForElement } from '../store/model-store';
 
 import { FONT, COLOR } from '../styles/tokens';
@@ -28,24 +29,30 @@ import { ElementRelationships } from '../components/element-profile/ElementRelat
 import { AnnotationPanel } from '../components/UnifiedPropertiesPanel';
 import { ElementUsage } from '../components/element-profile/ElementUsage';
 import { fieldEditability } from '../components/element-profile/editability';
-import type { MemoElement, MemoRelationship } from '@engine/browser';
+import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import * as elementColors from '../lib/element-colors';
 import { ElementAttributes } from './ElementAttributes';
 import { ElementSource } from './ElementSource';
 import { useSearchParams } from 'react-router-dom';
+import { pageOf, useOpenLevel } from './WorkReader';
+import { LEVEL_NAMES } from '../view-routes';
 
 const DENSITY = 'page' as const;
 
 /** The tabs of an element's page, the same for every kind. */
 const ELEMENT_TABS = [
-    { id: 'attributes', label: 'Attributes' }, { id: 'relations', label: 'Relations' }, { id: 'violations', label: 'Violations' },
-    { id: 'views', label: 'Views' }, { id: 'sysml', label: 'SysML' },
+    { id: 'description', label: 'Description' },
+    { id: 'properties', label: 'Properties' },
+    { id: 'relations', label: 'Relations' },
+    { id: 'violations', label: 'Violations' },
+    { id: 'views', label: 'Views' },
+    { id: 'sysml', label: 'SysML' },
 ] as const;
 type ElementTab = typeof ELEMENT_TABS[number]['id'];
 
 // ─── Scenario kinds ───────────────────────────────────────────────────────────
-// A use case states a goal in prose; its ordered steps belong to a workflow, so it is described, not drawn as a flow.
+// A use case says in prose what someone wants to achieve; its ordered steps belong to a workflow, so it is described, not drawn as a flow.
 const SCENARIO_KINDS = new Set(['Scenario', 'UserActivity']);
 
 interface ScenarioStep { index: number; text: string; }
@@ -105,7 +112,7 @@ function ScenarioFlowchart({ element, layerColor, onSave }: {
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 4 }}>
                 <div style={{
                     padding: '6px 20px', borderRadius: '999px', fontSize: FONT.xs, fontWeight: 700,
-                    background: layerColor, color: '#fff', letterSpacing: '0.06em',
+                    background: elementColors.inkColor(layerColor), color: '#fff', letterSpacing: '0.06em',
                 }}>
                     Start
                 </div>
@@ -123,7 +130,7 @@ function ScenarioFlowchart({ element, layerColor, onSave }: {
                             <span style={{
                                 flexShrink: 0, width: '24px', height: '24px', borderRadius: '50%',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                background: layerColor + '18', color: layerColor, fontSize: FONT.xs, fontWeight: 700,
+                                background: layerColor + '18', color: elementColors.inkColor(layerColor), fontSize: FONT.xs, fontWeight: 700,
                             }}>
                                 {idx + 1}
                             </span>
@@ -137,7 +144,7 @@ function ScenarioFlowchart({ element, layerColor, onSave }: {
                 <Connector color={layerColor} />
                 <div style={{
                     padding: '6px 20px', borderRadius: '999px', fontSize: FONT.xs, fontWeight: 700,
-                    background: layerColor + '20', color: layerColor, letterSpacing: '0.06em',
+                    background: layerColor + '20', color: elementColors.inkColor(layerColor), letterSpacing: '0.06em',
                     border: `1px solid ${layerColor}40`,
                 }}>
                     End
@@ -188,11 +195,15 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
     }, [validation, elementId]);
 
     // The tab rides in the address (`?tab=relations`), so a tab can be linked to and Back returns to it.
+    const openLevel = useOpenLevel();
+    const page = useMemo(() => element && model ? pageOf(model, element) : undefined, [element, model]);
     const [params, setParams] = useSearchParams();
-    const tab = (ELEMENT_TABS.find(entry => entry.id === params.get('tab'))?.id ?? 'attributes') as ElementTab;
+    const rawTab = params.get('tab');
+    const normalizedTab = rawTab === 'attributes' ? 'properties' : rawTab;
+    const tab = (ELEMENT_TABS.find(entry => entry.id === normalizedTab)?.id ?? 'description') as ElementTab;
     const chooseTab = (id: ElementTab) => setParams(current => {
         const next = new URLSearchParams(current);
-        if (id === 'attributes') next.delete('tab'); else next.set('tab', id);
+        if (id === 'description') next.delete('tab'); else next.set('tab', id);
         return next;
     }, { replace: true });
     const diagrams = useMemo(() => model?.diagrams ?? [], [model?.diagrams]);
@@ -255,7 +266,7 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                     <div className="flex items-center gap-2 flex-wrap" style={{ marginBottom: 8 }}>
                         <span
                             className="px-2 py-0.5 rounded-md font-semibold"
-                            style={{ background: layerColor + '18', color: layerColor, fontSize: FONT.xs }}
+                            style={{ background: layerColor + '18', color: elementColors.inkColor(layerColor), fontSize: FONT.xs }}
                         >
                             {ontologyLabel(useModelStore.getState().model?.registries, element.kind)}
                         </span>
@@ -284,6 +295,8 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                         {element.name}
                         <FavoriteToggle favorite={{ type: 'element', ref: element.id }} size={18} />
                     </h1>
+                    {page && <button type="button" onClick={() => openLevel(page[0], { ...page[1] })}
+                        style={{ marginTop: 6, padding: 0, border: 0, background: 'none', color: COLOR.primary, fontSize: FONT.sm, textDecoration: 'underline', cursor: 'pointer' }}>Open in {LEVEL_NAMES[page[0]]}</button>}
 
                     <div style={{ marginTop: 9, paddingTop: 8, borderTop: `1px solid ${COLOR.borderLight}` }}>
                         <EditabilityLegend density={DENSITY} />
@@ -302,7 +315,18 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                         }}>{violations.length}</span>}</button>)}
                 </nav>
 
-                {tab === 'attributes' && <>
+                {tab === 'description' && <>
+                    {/* ── Short description (when present) ── */}
+                    {(() => {
+                        const shortDesc = String(element.attributes?.shortDescription ?? element.attributes?.summary ?? '').trim();
+                        if (!shortDesc) return null;
+                        return (
+                            <ProfileSection title="Short description" density={DENSITY} collapsible={false}>
+                                <p style={{ margin: 0, fontSize: FONT.sm, lineHeight: 1.55, color: COLOR.secondary }}>{shortDesc}</p>
+                            </ProfileSection>
+                        );
+                    })()}
+
                     {/* ── Description / Flow ── */}
                     <ProfileSection
                         title={isScenario ? 'Flow' : 'Description'}
@@ -327,9 +351,72 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                         )}
                     </ProfileSection>
 
-                    <ProfileSection title="Attributes" density={DENSITY} collapsible={false}>
-                        <ElementAttributes element={element} model={model!} writable={writable} violations={violations} />
-                    </ProfileSection>
+                    {/* ── Rationale (when applicable) ── */}
+                    {(() => {
+                        const rationale = String(
+                            element.attributes?.rationale
+                            ?? element.attributes?.rationaleText
+                            ?? element.attributes?.assumptionSummary
+                            ?? '',
+                        ).trim();
+                        const rationaleApplicable = Boolean(rationale)
+                            || /(Requirement|Need|Risk|Control|Decision|Mitigation|Assumption|Hazard)/i.test(element.kind);
+                        if (!rationaleApplicable) return null;
+                        return (
+                            <ProfileSection title="Rationale" density={DENSITY} collapsible={false}>
+                                {rationale ? (
+                                    <p style={{ margin: 0, fontSize: FONT.sm, lineHeight: 1.6, color: COLOR.secondary, whiteSpace: 'pre-line' }}>{rationale}</p>
+                                ) : (
+                                    <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.faint, fontStyle: 'italic' }}>No rationale recorded.</p>
+                                )}
+                            </ProfileSection>
+                        );
+                    })()}
+
+                    {(() => {
+                        const parentId = element.parentAction ?? element.owner;
+                        const parentEl = parentId && model ? model.elements[parentId] : undefined;
+                        const parentNode = parentEl && parentEl.construct !== 'package' ? { id: parentEl.id, label: parentEl.name } : null;
+                        const branches = buildElementDecomposition(model, element.id);
+                        if (!parentNode && branches.length === 0) return null;
+                        return (
+                            <ProfileSection title="Breakdown" count={branches.length || undefined} density={DENSITY} collapsible={false}>
+                                <DecompositionTree
+                                    parent={parentNode}
+                                    rootLabel={element.name}
+                                    branches={branches}
+                                    onSelect={id => useModelStore.getState().selectElement(id)}
+                                />
+                            </ProfileSection>
+                        );
+                    })()}
+
+                    {(() => {
+                        const isFunction = element.construct === 'action' || /Function$/i.test(element.kind);
+                        if (!isFunction || !model) return null;
+                        const allocatedEdges = relationships.outgoing.filter(edge => edge.type.toLowerCase() === 'allocatedto' && model.elements[edge.targetId]);
+                        const allocatedIds = new Set(allocatedEdges.map(edge => edge.targetId));
+                        const allocatableKinds = new Set(['System', 'SystemOfSystems', 'LogicalComponent', 'HardwareComponent', 'HardwareSubsystem', 'SoftwareComponent', 'SoftwareSubsystem', 'PhysicalElement', 'SoftwareElement', 'Subsystem']);
+                        const candidates = Object.values(model.elements)
+                            .filter(el => !el.isDefinition && !allocatedIds.has(el.id) && (allocatableKinds.has(el.kind) || /(System|Subsystem|Component|Module|Assembly|Unit)$/i.test(el.kind)))
+                            .sort((a, b) => a.name.localeCompare(b.name));
+                        return (
+                            <FunctionAllocationSection
+                                element={element}
+                                model={model}
+                                allocatedEdges={allocatedEdges}
+                                candidates={candidates}
+                                writable={writable}
+                                onOpenElement={id => {
+                                    const target = model.elements[id];
+                                    if (target) {
+                                        useModelStore.getState().selectElement(id);
+                                        useModelStore.getState().setActiveView({ type: 'element-detail', elementId: id });
+                                    }
+                                }}
+                            />
+                        );
+                    })()}
 
                     {/* Comments, rationales, and notes are model content, so the
                         full element profile must offer the same authoring surface
@@ -338,6 +425,12 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                         <AnnotationPanel subject={element} flush />
                     </div>
                 </>}
+
+                {tab === 'properties' && (
+                    <ProfileSection title="Properties" density={DENSITY} collapsible={false}>
+                        <ElementAttributes element={element} model={model!} writable={writable} violations={violations} />
+                    </ProfileSection>
+                )}
 
                 {tab === 'relations' && <>
                     {/* The same block as the Properties panel: links by the type of item at the other end. */}
@@ -396,6 +489,101 @@ const SEVERITY_LOOK = {
 } as const;
 
 /** The rules this element breaks, worst first: each with its rule id, what it asks, and where to fix it. */
+function FunctionAllocationSection({ element, model, allocatedEdges, candidates, writable, onOpenElement }: {
+    element: MemoElement;
+    model: MemoModelDTO;
+    allocatedEdges: MemoRelationship[];
+    candidates: MemoElement[];
+    writable: boolean;
+    onOpenElement: (id: string) => void;
+}) {
+    const [targetId, setTargetId] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const handleAllocate = async () => {
+        if (!targetId || busy) return;
+        setBusy(true);
+        setError(null);
+        try {
+            const res = await useModelStore.getState().createRelationship({
+                type: 'allocatedTo',
+                sourceId: element.id,
+                targetId,
+                direction: 'outgoing',
+                selectedElementId: element.id,
+            });
+            if (!res.success) setError(res.error ?? 'Could not allocate function.');
+            else setTargetId('');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleRemove = async (edgeId: string) => {
+        if (busy) return;
+        setBusy(true);
+        setError(null);
+        try {
+            const res = await useModelStore.getState().deleteRelationship(edgeId);
+            if (!res.success) setError(res.error ?? 'Could not remove allocation.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <ProfileSection title="Allocated to system component" count={allocatedEdges.length || undefined} density={DENSITY} collapsible={false}>
+            {allocatedEdges.length > 0 ? (
+                <ul style={{ listStyle: 'none', margin: '0 0 12px', padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {allocatedEdges.map(edge => {
+                        const target = model.elements[edge.targetId];
+                        return (
+                            <li key={edge.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '6px 10px', borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                                <button type="button" onClick={() => onOpenElement(edge.targetId)} style={{ border: 0, background: 'none', padding: 0, color: '#0E7490', fontWeight: 600, cursor: 'pointer', fontSize: FONT.sm, textAlign: 'left' }}>
+                                    {target?.name ?? edge.targetId}
+                                    {target?.kind && <span style={{ marginLeft: 8, fontWeight: 400, color: COLOR.muted, fontSize: FONT.xs }}>{target.kind}</span>}
+                                </button>
+                                {writable && (
+                                    <button type="button" disabled={busy} onClick={() => void handleRemove(edge.id)} style={{ border: 0, background: 'none', color: '#B42318', cursor: 'pointer', fontSize: FONT.xs }}>
+                                        Remove
+                                    </button>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            ) : (
+                <p style={{ margin: '0 0 10px', fontSize: FONT.sm, color: COLOR.muted }}>Not allocated to a system or component yet.</p>
+            )}
+            {writable && candidates.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <select
+                        aria-label="Allocate to system or component"
+                        value={targetId}
+                        onChange={e => setTargetId(e.target.value)}
+                        style={{ flex: '1 1 220px', maxWidth: 360, height: 34, padding: '0 10px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#fff', fontSize: FONT.sm }}
+                    >
+                        <option value="">Choose system or component…</option>
+                        {candidates.map(c => (
+                            <option key={c.id} value={c.id}>{c.name} ({c.kind})</option>
+                        ))}
+                    </select>
+                    <button
+                        type="button"
+                        disabled={!targetId || busy}
+                        onClick={() => void handleAllocate()}
+                        style={{ height: 34, padding: '0 14px', borderRadius: 8, border: 'none', background: '#0b7a5f', color: '#fff', fontWeight: 600, fontSize: FONT.sm, cursor: !targetId || busy ? 'not-allowed' : 'pointer', opacity: !targetId || busy ? 0.55 : 1 }}
+                    >
+                        {busy ? 'Saving…' : 'Allocate'}
+                    </button>
+                </div>
+            )}
+            {error && <p role="alert" style={{ margin: '8px 0 0', color: '#B42318', fontSize: FONT.xs }}>{error}</p>}
+        </ProfileSection>
+    );
+}
+
 function ElementViolations({ violations, onOpenRelations }: {
     violations: readonly { ruleId: string; description: string; severity: 'error' | 'warning' | 'info'; relations?: string[]; attributes?: string[] }[];
     onOpenRelations: () => void;

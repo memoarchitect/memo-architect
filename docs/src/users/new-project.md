@@ -14,7 +14,7 @@ memo-architect dev
 ```
 
 `init` always starts from an empty skeleton. To learn from a worked model
-first, open an example: `memo-architect --example gpca`.
+first, open the [GPCA example](gpca-example.md).
 
 The generated project contains:
 
@@ -42,7 +42,7 @@ you write goes under `model/catalog`.
 
 The `analysis/Samples` notebooks are model-independent: charts, an SVG
 ownership graph and an HTML/CSV inventory. Open them from
-**Sidebar › Advanced › Analysis Notebooks**; Architect starts JupyterLab for you.
+**Apps & Tools › Jupyter Notebooks**; Architect starts JupyterLab for you.
 
 ## 2. Establish scope
 
@@ -71,8 +71,7 @@ Give elements stable identifiers from the beginning:
 requirement detectFault : Requirement {
     attribute :>> requirementType = RequirementTypeKind::system;
     @MemoIdentity { :>> providedId = "REQ-001"; :>> label = "DetectDeliveryFault"; }
-    attribute :>> statement =
-        "The device shall detect a delivery fault within two seconds.";
+    doc /* The device shall detect a delivery fault within two seconds. */
 }
 ```
 

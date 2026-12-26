@@ -12,6 +12,7 @@ import { createContext, memo, useContext, useState } from 'react';
 import { Handle, Position, useStore, type NodeProps } from '@xyflow/react';
 import { formatQuantity, type MemoElement, type ActionParameter } from '@engine/browser';
 import { SHADOW, RADIUS, FONT } from '../styles/tokens';
+import { inkColor, NEUTRAL_COLOR } from '../lib/element-colors';
 import { useModelStore } from '../store/model-store';
 
 /**
@@ -45,7 +46,6 @@ export interface ActionFlowNodeData {
     nodeType: 'action' | 'accept' | 'send' | 'start' | 'done' | 'fork' | 'join' | 'decision' | 'merge' | 'activityFinal' | 'flowFinal';
     parameters?: ActionParameter[];
     allocatedTo?: string;
-    laneColor: string;
     layerColor: string;
     inPorts: string[];
     outPorts: string[];
@@ -162,7 +162,7 @@ function ActionViewNavigateButton({ onNavigate, label }: {
 
 function ActionFlowNodeInner({ data, selected }: NodeProps) {
     const d = data as unknown as ActionFlowNodeData;
-    const { nodeType, label, laneColor, layerColor, inPorts, outPorts } = d;
+    const { nodeType, label, layerColor, inPorts, outPorts } = d;
     const [hovered, setHovered] = useState(false);
 
     // Start node: filled circle
@@ -266,7 +266,7 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
 
     // Action node: polished rounded card with ports. Accept/send action usages
     // retain their SysML semantic role instead of looking like generic work.
-    const color = laneColor || layerColor || '#9CA3AF';
+    const color = layerColor || NEUTRAL_COLOR;
     const actionStereotype = nodeType === 'accept' ? '«accept action»'
         : nodeType === 'send' ? '«send action»' : undefined;
 
@@ -289,7 +289,7 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
                     display: 'flex', alignItems: 'center', gap: 4,
                     padding: '10px 14px 0',
                 }}>
-                    <span style={{ fontSize: FONT.md, fontWeight: 700, color, whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: FONT.md, fontWeight: 700, color: inkColor(color), whiteSpace: 'nowrap' }}>
                         {label}
                     </span>
                     {d.allocatedTo && (
@@ -340,6 +340,8 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
                 border: `1.5px solid ${color}`,
                 borderRadius: 3,
                 minWidth: '140px',
+                // Reading down, the cards share a height: each fills it, so a line meets its edge.
+                ...(d.flowDirection === 'vertical' ? { height: '100%', boxSizing: 'border-box' as const, display: 'flex', flexDirection: 'column' as const, justifyContent: 'center' } : {}),
                 boxShadow: selected
                     ? '0 0 0 3px #2DD4A8, 0 4px 12px rgba(45, 212, 168, 0.35)'
                     : hovered ? `0 0 0 2px ${color}22` : 'none',
@@ -356,18 +358,11 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
                 background: `${color}0D`,
                 borderBottom: bodyHeight > 0 ? '1px solid #E5E5E0' : 'none',
                 textAlign: 'center',
-                // Reading left-to-right every card shares a width, so a long
-                // name wraps and its card grows taller. Reading top-to-bottom
-                // the cards share a height instead and the name widens its own
-                // card, where wrapping would break the shared height.
-                ...(d.flowDirection === 'vertical'
-                    ? { whiteSpace: 'nowrap' as const }
-                    : { whiteSpace: 'normal' as const, overflowWrap: 'anywhere' as const, lineHeight: 1.25 }),
+                whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.25,
             }}>
                 {actionStereotype && <div style={{ fontSize: 10, color, fontStyle: 'italic', marginBottom: 2 }}>{actionStereotype}</div>}
-                {/* The title inherits the header's wrapping: a nowrap here would stop a long name from wrapping and the card would clip it. */}
-                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, maxWidth: '100%', whiteSpace: 'inherit' }}>
-                    <span style={{ minWidth: 0, overflowWrap: d.flowDirection === 'vertical' ? undefined : 'anywhere' }}>{label}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, maxWidth: '100%' }}>
+                    <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{label}</span>
                     {d.onNavigateToView && (
                         <button
                             aria-label={`Go to ${label} view`}
@@ -420,16 +415,16 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
 
             {/* Ports section */}
             {bodyHeight > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '4px 0', minWidth: 0 }}>
                     {/* Input ports (left) */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, flex: '1 1 0' }}>
                         {inPorts.map((port) => (
-                            <div key={`in-${port}`} style={{
+                            <div key={`in-${port}`} title={port} style={{
                                 fontSize: FONT.badge, color: '#6B7280', paddingLeft: '8px',
                                 display: 'flex', alignItems: 'center', height: `${portHeight}px`, gap: '4px',
                                 // The handle is placed against the row, not the card, so a pin can be
                                 // grabbed apart from the control handle that sits mid-edge.
-                                position: 'relative',
+                                position: 'relative', minWidth: 0,
                             }}>
                                 {/* The pin *is* the handle. An item flow addresses
                                     `in:<parameter>`, and React Flow drops any edge
@@ -444,19 +439,19 @@ function ActionFlowNodeInner({ data, selected }: NodeProps) {
                                     // the arrowhead meets the border, not the text row.
                                     style={HIDDEN_HANDLE}
                                 />
-                                {port}
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{port}</span>
                             </div>
                         ))}
                     </div>
                     {/* Output ports (right) */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', alignItems: 'flex-end' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', alignItems: 'flex-end', minWidth: 0, flex: '1 1 0' }}>
                         {outPorts.map((port) => (
-                            <div key={`out-${port}`} style={{
+                            <div key={`out-${port}`} title={port} style={{
                                 fontSize: FONT.badge, color: '#6B7280', paddingRight: '8px',
-                                display: 'flex', alignItems: 'center', height: `${portHeight}px`, gap: '4px',
-                                position: 'relative',
+                                display: 'flex', alignItems: 'center', justifyContent: 'flex-end', height: `${portHeight}px`, gap: '4px',
+                                position: 'relative', minWidth: 0, maxWidth: '100%',
                             }}>
-                                {port}
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{port}</span>
                                 <Handle
                                     id={`out:${port}`}
                                     type="source"
@@ -621,9 +616,12 @@ function ActionFlowLaneLabelNodeInner({ data, positionAbsoluteX, positionAbsolut
                     padding: column ? '6px 12px' : '12px 6px',
                     fontSize: FONT.xs,
                     fontWeight: 700,
-                    color: d.color,
+                    color: inkColor(d.color),
                     // The lane's title is an element's name, shown exactly as the model writes it.
-                    whiteSpace: 'nowrap',
+                    // One longer than its row wraps inside it.
+                    whiteSpace: column ? 'nowrap' : 'normal',
+                    maxHeight: column ? undefined : '100%',
+                    textAlign: 'center',
                     // A label at its home position sits in the lane's reserved
                     // header strip, so it must not mask the start/control edge
                     // that crosses that strip in a vertical flow. Only give it

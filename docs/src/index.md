@@ -1,67 +1,99 @@
-# MEMO Architect: review a medical-device model
+---
+hide:
+  - navigation
+---
 
-MEMO Architect is the visual workbench for a medical-device model that lives in
-SysML v2 source. It helps an engineering team navigate a device by concern,
-follow a trace from need to evidence, find validation gaps, and prepare review
-artifacts—without creating a second model.
+<div class="memo-hero" markdown>
 
-Architect is the top of the MEMO product family. The **Ontology** supplies
-meaning and methodology; **Tools** reads and validates the source; **Architect**
-makes that shared model easy to explore, edit and review.
+<p class="memo-kicker">MEMO Architect · Version 1.0.0</p>
 
-The [0.26 workbench guide](users/release-0.26.md) covers setup, architecture editing,
-validation, interface documents, project templates and review exports.
+# MEMO Architect
 
-!!! warning "Experimental before 1.0"
-    MEMO Architect, Tools and the ontology may change before version 1.0. The
-    OpenSysML compiler path is newer than SysIDE and has had less use. Use a
-    [tagged release](https://github.com/memoarchitect/memo-architect/releases) and
-    an exact npm version (currently 0.30.4) rather than `main` or a floating
-    range. See the [release notes](release-notes.md).
+**Architecture-centric, System-as-Code MBSE for regulated medical devices.**
 
-## Start with what you need to do
+Anchor every requirement, ISO 14971 risk control, interface, test, and Design History File (DHF) document directly to your real system architecture — versioned as code in Git, reviewed visually in the browser.
 
-| Your goal | Start here |
-|---|---|
-| Decide which MEMO product you need | [Choose the Right MEMO Product](users/choose-layer.md) |
-| Install Architect | [Prerequisites](users/prerequisites.md), then [Installation](users/installation.md) |
-| Open the bundled pump model | [First Workbench Session](users/first-session.md) |
-| See every major feature | [Feature Tour](users/features.md) |
-| Learn what you can model in each layer | [Modeling › Layers](modeling/layers/index.md) |
-| Learn to read a diagram (IBD, action flow, state, sequence…) | [Modeling › Views and Diagrams](modeling/views/index.md) |
-| Model ROS 2, AADL, cloud, clinical procedures or anatomy | [Modeling › Extensions](modeling/extensions/index.md) |
-| Decide whether something is a requirement, function, component or risk | [Choosing Elements](users/elements.md) |
-| Build traceability correctly | [Connecting Elements](users/relationships.md) |
-| Learn from a complete example | [Worked GPCA Example](users/gpca-example.md) |
-| Bring in spreadsheet records | [Import Existing Data](users/importing-data.md) |
-| Find and close model gaps | [Validation and Closure](users/validation.md) |
+**Version: 1.0.0** (currently 1.0.0) · [Features & Capabilities](features-capabilities.md) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
 
-## The review path
+</div>
 
-Views give you different lenses on one model. Use them to follow a single
-connected thread:
+**The problem:** Modern medical devices are complex Systems of Systems, yet engineering evidence is still scattered across Word docs, Visio diagrams, Excel ICDs, PLM BOMs, SBOMs, and requirements-only ALM tools that link flat text to flat text—blind to the actual architecture. Every design change creates silent drift across ISO 14971 risk controls, IEC 62304 software items, and verification tests, turning every 510(k)/PMA/EU MDR submission into a weeks-long manual reconciliation fire drill.
 
-`context and use → needs and requirements → design response → risk and controls → verification evidence → review`
+**The MEMO shift:** Put your real system architecture (clinical workflows, functions, subsystems, software, hardware, and interfaces) at the center in one Git-versioned model (powered by open SysML v2 under the hood), and **federate data from the tools you already use** — PLM hardware BOMs, CycloneDX SBOMs, CSV/ALM requirements, external DHF document URIs, bench/HIL telemetry, ROS 2/IDL interfaces, and Jupyter notebooks. MEMO Architect computes change impact from the architecture, runs ISO/IEC/FDA closure checks, and generates live browser views and audit-ready Word/PDF DHF documents — with zero modeling syntax required for reviewers. **It's a compiler for your assurance stack.**
 
-A diagram, matrix, table or document is a view of the source—never a separate
-source of truth.
+![How MEMO Architect works](images/architect-pipeline.svg)
 
-## Five-minute launch
+![MEMO Architect Home Dashboard](images/screenshots/home-dashboard.png)
 
-With Node.js 26 or later:
+## Start With What You Need
+
+!!! tip "Evaluating MBSE for your medical-device team?"
+    Start with **[Features & Capabilities](features-capabilities.md)** — see how MEMO Architect solves DHF drift, traceability gaps, and cross-functional review bottlenecks across Clinical, Systems, Software, Hardware, RA/QA, and V&V.
+
+<div class="memo-card-grid" markdown>
+
+<div class="memo-card memo-card-teal" markdown>
+
+### [1. Install & Initialize](getting-started/installation.md)
+
+Install `@memoarchitect/architect` (which includes `@memoarchitect/tools`), pick a compiler, and scaffold a 1.0 SoS + per-system project.
+
+</div>
+
+<div class="memo-card memo-card-blue" markdown>
+
+### [2. 5-Minute Quickstart](getting-started/quickstart.md)
+
+Clone the public GPCA Infusion Pump model, launch `memo-architect dev`, and tour the core review path.
+
+</div>
+
+<div class="memo-card memo-card-purple" markdown>
+
+### [3. Apps & Tools Guide](workbench/overview.md)
+
+Organized 1-to-1 with the **MEMO Apps & Tools** launcher: Explore, Behavioral, Structural, Software, Hardware, Assurance, Review, and Artifacts.
+
+</div>
+
+<div class="memo-card memo-card-orange" markdown>
+
+### [4. Import Existing Data](cli/import/index.md)
+
+Bring in CSV spreadsheets (requirements, components, cyber), CycloneDX SBOM JSON, Hardware BOM JSON, SPECTRA, and XMI models.
+
+</div>
+
+<div class="memo-card memo-card-green" markdown>
+
+### [5. Modeling Reference](modeling/index.md)
+
+SysML v2 layers, middleware (ROS 2, Messaging), clinical & anatomy extensions, and diagram notations.
+
+</div>
+
+<div class="memo-card memo-card-rose" markdown>
+
+### [6. CLI & Scripts](cli/commands.md)
+
+Every `memo-architect` and `memo` CLI command, CI change-impact gate, and repository build script.
+
+</div>
+
+</div>
+
+## Five-Minute Launch
 
 ```bash
 npm install -g @memoarchitect/architect
-memo-architect --example gpca
+git clone https://github.com/memoarchitect/memo-gpca-example.git
+cd memo-gpca-example
+memo-architect dev
 ```
 
-Open `http://localhost:3000` if the browser does not open by itself, then follow
-[First Workbench Session](users/first-session.md). To build from source
-instead, see [Installation](users/installation.md).
+Open `http://localhost:3000` in your browser, then continue to the [5-Minute Quickstart](getting-started/quickstart.md).
 
-## Project links
+## The MEMO 1.0 Ecosystem & Community
 
-- [MEMO Architect GitHub repository](https://github.com/memoarchitect/memo-architect)
-- [MEMO Ontology documentation](https://memoarchitect.com/memo/) · [GitHub repository](https://github.com/memoarchitect/memo)
-- [MEMO Tools documentation](https://memoarchitect.com/memo-tools/) · [GitHub repository](https://github.com/memoarchitect/memo-tools)
-- [MEMO product website](https://memoarchitect.com/)
+- [Product Website](https://memoarchitect.com/) · [Engineering Blog](https://memoarchitect.com/blog/) · [Community & Discussions](https://memoarchitect.com/community/) · [Announcements](https://github.com/memoarchitect/community/discussions/categories/announcements)
+- [MEMO Ontology Documentation](https://memoarchitect.com/memo/) · [MEMO Ontology & Tools on GitHub](https://github.com/memoarchitect/memo) · [MEMO Architect on GitHub](https://github.com/memoarchitect/memo-architect)

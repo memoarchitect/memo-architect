@@ -1,29 +1,33 @@
 <p align="center">
   <strong>MEMO Architect</strong><br>
-  <em>Interactive workbench, diagram viewer, and project CLI for MEMO SysML v2 models</em>
+  <em>Architecture-centric, System-as-Code MBSE workbench &amp; DHF engine for regulated medical devices</em>
 </p>
 
 <p align="center">
-  An optional visual workbench over the same model the <code>memo</code> CLI reads.
-  SysML source remains the single source of truth and stays usable without the UI.
+  Put your real system architecture at the center of safety and compliance. Federate PLM BOMs,
+  CycloneDX SBOMs, ALM/CSV requirements, bench telemetry, and Jupyter analyses in Git &mdash;
+  review live diagrams and ISO 42010 books in the browser, and export audit-ready Word/PDF DHF documents.
+  <strong>It&rsquo;s a compiler for your assurance stack.</strong>
 </p>
 
 <p align="center">
-  <code>memo-architect 0.30.4</code> &middot; MIT &middot; SysML v2 &middot;
-  ISO 14971 &middot; IEC 62304 &middot; ISO/IEC/IEEE 42010
+  <code>memo-architect 1.0.0</code> &middot; MIT &middot; System-as-Code MBSE &middot;
+  ISO 14971 &middot; IEC 62304 &middot; IEC 62366 &middot; FDA Cybersecurity &middot; ISO/IEC/IEEE 42010
 </p>
 
 <p align="center">
-  <a href="https://memoarchitect.com/memo-architect.html">Product website</a> &middot;
+  <a href="https://memoarchitect.com/">Product website</a> &middot;
+  <a href="https://memoarchitect.com/memo-architect/features-capabilities/">Features &amp; Capabilities</a> &middot;
   <a href="https://memoarchitect.com/memo-architect/">Documentation</a> &middot;
   <a href="https://github.com/memoarchitect/memo-architect">GitHub repository</a> &middot;
-  <a href="https://www.npmjs.com/package/@memoarchitect/architect">npm package</a>
+  <a href="https://www.npmjs.com/package/@memoarchitect/architect">npm package</a> &middot;
+  <a href="https://memoarchitect.com/blog/">Blog</a> &middot;
+  <a href="https://memoarchitect.com/community/">Community</a>
 </p>
 
 ---
 
-> **Pre-1.0 notice:** APIs, views, and model semantics may still change before 1.0.
-> Pin an exact version for reproducible project work.
+> **1.0.0 Stable Release (SemVer).** Installs matching `@memoarchitect/ontology@1.0.0` and `@memoarchitect/tools@1.0.0` automatically — one install gives you the complete stack.
 
 ## MEMO on the web
 
@@ -40,7 +44,7 @@
 | Package | Capability | Repository |
 |---|---|---|
 | [`@memoarchitect/ontology`](https://www.npmjs.com/package/@memoarchitect/ontology) | Portable SysML v2 ontology, rules, viewpoints, and templates | [Docs](https://memoarchitect.com/memo/) · [Repository](https://github.com/memoarchitect/memo) |
-| [`@memoarchitect/tools`](https://www.npmjs.com/package/@memoarchitect/tools) | SysML v2 compilation, semantic model, rule validation, and `memo` CLI | [Docs](https://memoarchitect.com/memo-tools/) · [Repository](https://github.com/memoarchitect/memo/tree/main/packages/tools) |
+| [`@memoarchitect/tools`](https://www.npmjs.com/package/@memoarchitect/tools) | SysML v2 compilation, semantic model, rule validation, and `memo` CLI | [Docs](https://memoarchitect.com/memo/) · [Repository](https://github.com/memoarchitect/memo/tree/main/packages/tools) |
 | [`@memoarchitect/architect`](https://www.npmjs.com/package/@memoarchitect/architect) | Interactive workbench, diagram viewer, and `memo-architect` CLI | [Docs](https://memoarchitect.com/memo-architect/) · [Repository](https://github.com/memoarchitect/memo-architect) |
 
 `VERSION` is the sole release-version source for this repository. Run
@@ -57,19 +61,17 @@ interaction; it does not maintain a second engineering model.
 - Architect pins exact npm releases of `@memoarchitect/tools` and
   `@memoarchitect/ontology`.
 - This repository contains no Tools or Ontology git submodules.
-- The private `memo-meta` workspace checks out all three product repositories as
-  siblings and applies meta-only pnpm overrides for coordinated development.
 - A standalone Architect clone builds and tests entirely from npm dependencies.
 
 ## Capabilities
 
-- Explore architecture layers, catalog elements, and typed relationships.
-- Review requirements, risk, software, verification, and assurance traceability.
-- Render BDD, IBD, action-flow, sequence, state, tree, DSM, and tabular views.
-- Read the model as a book in the dedicated companion viewer (`memo-architect view`).
-- Launch and manage Dev, Read-only, Viewer, JupyterLab, and pinned Git commits from one local browser dashboard (`memo-architect dashboard`).
-- Author and export Design History File documents from the versioned model.
-- Open a live JupyterLab workspace with model-independent sample notebooks.
+- **Architecture-centric & per-system workspaces:** Scope Logical, Software, Hardware, Interfaces (ICDs), UI Screens, SOUP, and DHF cleanly by System of Systems and constituent system.
+- **Nested System Explorer & Focus Mode:** Drill infinitely from top-level SoS down to boards and modules; click directly into child blocks full-screen during live design reviews.
+- **V&V Test Workflows & Transitive Coverage:** Categorize tests by `TestCategoryKind` (software, hardware, firmware, system, cybersecurity, usability, …) and `TestLevelKind` (unit, integration, system), link tests directly to functions (`ExercisesFunction`), and resolve transitive `Test → Function → Requirement` coverage.
+- **Federated data importers:** Import CSV spreadsheets, CycloneDX SBOM JSON, Hardware BOM JSON, SPECTRA, and XMI models with dry-run previews — no rip-and-replace.
+- **Audit-ready DHF Workbench:** Assemble ISO 13485 / ISO 14971 DHF packets per system and export live Word (`.docx`), PDF, HTML, and Markdown documents directly from the model.
+- **Interactive Books, Diagrams & DSM:** Render BDD, IBD, action-flow, sequence, state, behavior tree, DSM, and curated ISO/IEC/IEEE 42010 books (`memo-architect view` for shareable read-only export).
+- **CI Change Impact, Jupyter & MCP:** Run `memo-architect check-change --base main` in pull requests, launch JupyterLab against live model data, and connect AI coding tools over Model Context Protocol (`memo-architect mcp`).
 - Run the same validation and export operations through the CLI or the workbench.
 
 ### Jupyter analysis
@@ -77,7 +79,7 @@ interaction; it does not maintain a second engineering model.
 Projects created with `memo-architect init` include seven notebooks under
 `analysis/Samples/`: overview and quality reports, architecture hotspots,
 change-impact exploration, charts, an SVG ownership graph, and an inventory
-table with CSV export. Select **Analysis → Jupyter Notebooks** in Architect: it starts
+table with CSV export. Open **Apps & Tools › Jupyter Notebooks** in Architect: it starts
 JupyterLab for the project itself (on a free port, protected by a token) and stops it when
 Architect exits. `memo-architect jupyter` starts only JupyterLab. JupyterLab must be
 installed (`pip install jupyterlab`); set `MEMO_JUPYTER_BIN` if `jupyter` is not on `PATH`.
@@ -86,7 +88,7 @@ The model notebooks follow the project's compiler setting.
 
 ## Explore and read
 
-Start in **System Explorer** to inspect one system. Open **Books** to choose a book linked to that system. **Tiles** presents the available viewpoints. **Book** opens a searchable reader with one section per selected view. See [reading, editing and exporting books](docs/src/users/viewpoints-diagrams.md).
+Start in **Nested System Explorer** to inspect one system. Open **Books** to choose a book linked to that system. **Tiles** presents the available viewpoints. **Book** opens a searchable reader with one section per selected view. See [reading, editing and exporting books](docs/src/users/viewpoints-diagrams.md).
 
 ## Opening a project
 
@@ -136,13 +138,6 @@ pnpm architect --example standard-sysml-diagrams --keep-alive
 `--keep-alive` keeps the development server running if the browser temporarily
 disconnects, such as when a tab is backgrounded or the computer sleeps. Without
 it, the server waits 10 seconds for a client to reconnect before shutting down.
-From the `memo-meta` workspace root, run the same commands through the
-Architect package:
-
-```bash
-pnpm --filter @memoarchitect/architect architect examples
-pnpm --filter @memoarchitect/architect architect --example standard-sysml-diagrams --keep-alive
-```
 
 Where a bundled example is opened from depends on where the ontology resolves:
 
@@ -170,7 +165,7 @@ src/                           Architect CLI, launcher dashboard, and engine com
 viewer/                        dedicated companion book viewer (`memo-architect view`); modules in viewer/src/,
                                built into one offline page, dist-viewer/index.html, with
                                Architect's read-only canvas (packages/web/src/viewer-canvas) for views
-docs/                          MkDocs documentation source (`docs/src/`) and architecture notes
+docs/                          Zensical documentation source (`docs/src/`) and architecture notes
 ```
 
 ## Development quick start
@@ -186,14 +181,10 @@ pnpm run build
 pnpm run test
 ```
 
-Local tests use `MEMO_TEST_COMPILER`, then `MEMO_TOOLCHAIN_COMPILER`, then the
-recommended compiler. To match CI, set `MEMO_TEST_COMPILER=sysml-toolkit` and
+Local tests use `MEMO_TEST_COMPILER`, then `MEMO_TOOLCHAIN_COMPILER`, then
+SysIDE. To match CI, set `MEMO_TEST_COMPILER=sysml-toolkit` and
 point `MEMO_SYSML_TOOLKIT_WASM` at the extracted WASM package directory.
-Shared tests run with the selected compiler. Dedicated OpenSysML suites are disabled.
-
-For coordinated changes across Ontology, Tools, and Architect, use the private
-`memo-meta` workspace. It checks out the product repositories as sibling
-submodules and links their matching npm package versions locally.
+Shared tests run with the selected compiler.
 
 Run Architect commands from a project checkout:
 
@@ -206,7 +197,7 @@ pnpm architect -- build --output dist --standalone
 
 ## Documentation
 
-The MkDocs documentation is published at **[memoarchitect.com/memo-architect](https://memoarchitect.com/memo-architect/)**:
+The Zensical documentation is published at **[memoarchitect.com/memo-architect](https://memoarchitect.com/memo-architect/)**:
 
 - [Documentation home](https://memoarchitect.com/memo-architect/)
 - [Installation](https://memoarchitect.com/memo-architect/users/installation/) · [Running a project](https://memoarchitect.com/memo-architect/users/running/) · [Command line usage](https://memoarchitect.com/memo-architect/users/cli-usage/)
@@ -219,3 +210,5 @@ The MkDocs documentation is published at **[memoarchitect.com/memo-architect](ht
 ## License
 
 MIT © 2026 memoarchitect
+
+See [documentation development and rollback](PUBLISHING.md).

@@ -81,3 +81,14 @@ export function designHistory(source: DesignHistorySource, systemId: string | un
         }];
     }).sort((a, b) => (a.number ?? '￿').localeCompare(b.number ?? '￿', undefined, { numeric: true }) || a.title.localeCompare(b.title));
 }
+
+export interface ReleaseScope {
+    systemId?: string;
+    recordId: string;
+    draft: boolean;
+}
+
+export function documentInRelease(doc: { systemId?: string; versionId?: string }, scope: ReleaseScope) {
+    return (!doc.systemId || doc.systemId === scope.systemId)
+        && (!doc.versionId || doc.versionId === scope.recordId || (scope.draft && doc.versionId === 'working'));
+}

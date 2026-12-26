@@ -150,7 +150,7 @@ export function layerTrees(model: MemoModelDTO, layer: { label: string; treeKind
 /** An element a layer places by allocation, with what it holds: a node holds the units deployed to it. */
 export interface PlacementNode {
     element: MemoElement;
-    /** The relationship that places it under its parent (`deploysTo`); none for a root. */
+    /** The relationship that places it under its parent (`deployedOn`); none for a root. */
     relationship?: string;
     children: PlacementNode[];
 }
@@ -173,8 +173,16 @@ export function systemParts(model: MemoModelDTO, layers: readonly NestingLayer[]
  */
 export function placementForest(model: MemoModelDTO, seeds: ReadonlySet<string>, relationships: readonly string[], kinds: readonly string[]): PlacementNode[] {
     const member = layerMember(model, kinds);
-    const edges = relationships.flatMap(type => relationshipsOfType(model, type))
+    const placedEdges = relationships.flatMap(type => relationshipsOfType(model, type))
         .filter(edge => model.elements[edge.sourceId] && model.elements[edge.targetId] && edge.sourceId !== edge.targetId);
+    // Containment (`ContainsPart` and nested `composes`) runs container → contained (board → node),
+    // the reverse of allocation (`deployedOn`, `packagedIn`, `runsOn`). Flip containment edges whose
+    // child is a member of this layer so the board or enclosure that holds a node appears above it.
+    const containmentEdges = ['containsPart', 'composes'].flatMap(type => relationshipsOfType(model, type))
+        .filter(edge => model.elements[edge.sourceId] && model.elements[edge.targetId] && edge.sourceId !== edge.targetId
+            && member(model.elements[edge.targetId]))
+        .map(edge => ({ ...edge, sourceId: edge.targetId, targetId: edge.sourceId }));
+    const edges = [...placedEdges, ...containmentEdges];
     const reached = new Set<string>();
     const known = (id: string) => seeds.has(id) || reached.has(id);
     for (let grew = true; grew;) {
@@ -186,14 +194,15 @@ export function placementForest(model: MemoModelDTO, seeds: ReadonlySet<string>,
         }
     }
     const inForest = edges.filter(edge => reached.has(edge.sourceId) && reached.has(edge.targetId));
-    const byName = (a: PlacementNode, b: PlacementNode) => a.element.name.localeCompare(b.element.name);
+    // Sort by stable element ID rather than display label so renaming a box keeps its position on the read view.
+    const byId = (a: PlacementNode, b: PlacementNode) => a.element.id.localeCompare(b.element.id);
     const grow = (id: string, relationship: string | undefined, path: ReadonlySet<string>): PlacementNode => ({
         element: model.elements[id], relationship,
         children: inForest.filter(edge => edge.targetId === id && !path.has(edge.sourceId))
-            .map(edge => grow(edge.sourceId, edge.type, new Set([...path, edge.sourceId]))).sort(byName),
+            .map(edge => grow(edge.sourceId, edge.type, new Set([...path, edge.sourceId]))).sort(byId),
     });
     const placesFurther = new Set(inForest.map(edge => edge.sourceId));
-    return [...reached].filter(id => !placesFurther.has(id)).map(id => grow(id, undefined, new Set([id]))).sort(byName);
+    return [...reached].filter(id => !placesFurther.has(id)).map(id => grow(id, undefined, new Set([id]))).sort(byId);
 }
 
 /**
@@ -419,7 +428,18 @@ export function connectionsAcrossLevels(model: MemoModelDTO, tree: LayerTree, pa
 /** The kinds a box of a read view can be given a part of: what the ontology lets it hold, within the layer's kinds. */
 export function addableKinds(model: MemoModelDTO, parent: MemoElement, kinds: readonly string[]): KindDefinitionDTO[] {
     const registry = indexKinds(model.registries?.kinds ?? []);
-    return childKinds(model, parent, 'part', kind => kinds.some(layerKind => kindConformsTo(kind.name, layerKind, registry)));
+    const parentIsSoftware = kindConformsTo(parent.kind, 'SoftwareElement', registry);
+    const parentIsLogical = kindConformsTo(parent.kind, 'LogicalComponent', registry)
+        && !kindConformsTo(parent.kind, 'System', registry)
+        && !kindConformsTo(parent.kind, 'SystemOfSystems', registry);
+    return childKinds(model, parent, 'part', kind => {
+        if (!kinds.some(layerKind => kindConformsTo(kind.name, layerKind, registry))) return false;
+        // CR-ONT-121: a System or SystemOfSystems is never held by a LogicalComponent.
+        if (parentIsLogical && (kindConformsTo(kind.name, 'System', registry) || kindConformsTo(kind.name, 'SystemOfSystems', registry))) return false;
+        // CR-ONT-122: a UIElement is never held by a SoftwareElement tree.
+        if (parentIsSoftware && kindConformsTo(kind.name, 'UIElement', registry)) return false;
+        return true;
+    });
 }
 
 /** The relationship types that allocate, from the registry: written `allocate`, or declared an `allocation def`. */
@@ -605,10 +625,15 @@ export function interfaceOptions(model: MemoModelDTO, sourceId: string, targetId
         ).some(option => option.direction === 'outgoing' && option.definition.name === definition.name);
         if (!legal) continue;
         preferredSource ??= sourceKind; preferredTarget ??= targetKind;
+        // Unify physical and logical Make precise: when both ends use the same port kind and neither
+        // explicitly sets conjugation on the interface definition, conjugate the target end (`~`).
+        const unifyConjugation = sourceKind.name === targetKind.name
+            && definition.sourceEnd.conjugated !== true
+            && definition.targetEnd.conjugated !== true;
         options.push({
             definition,
             sourcePort: { kind: sourceKind, conjugated: definition.sourceEnd.conjugated === true },
-            targetPort: { kind: targetKind, conjugated: definition.targetEnd.conjugated === true },
+            targetPort: { kind: targetKind, conjugated: definition.targetEnd.conjugated === true || unifyConjugation },
         });
     }
     return options;

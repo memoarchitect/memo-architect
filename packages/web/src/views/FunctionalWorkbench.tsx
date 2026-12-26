@@ -5,7 +5,7 @@ import { elementColor } from '../lib/element-colors';
 import { ExplorerElementIdentity } from '../components/ExplorerElementIdentity';
 import { ExplorerTextModeButton, explorerTextClass, useExplorerTextMode } from '../components/ExplorerTextMode';
 import { lazy, Suspense, useEffect, useMemo, useState, useRef, type CSSProperties, type FormEvent } from 'react';
-import { canonicalFunctionId, exchangeItemDefinitions, functionTrees, functionalCatalog, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalScopes, functionalStructure, realizingFunctions, operationalWorkLevel, indexKinds, kindConformsTo, type MemoModelDTO, type FunctionalStepInput } from '@engine/browser';
+import { canonicalFunctionId, exchangeItemDefinitions, functionTrees, functionalCatalog, functionalFlowFunctions, functionalFlowsInScope, functionalFlowSteps, functionalScopes, functionalStructure, realizingFunctions, operationalConforms, operationalTree, operationalWorkLevel, indexKinds, kindConformsTo, type LegalRelationshipOption, type MemoModelDTO, type FunctionalStepInput } from '@engine/browser';
 import type { GuideLayer } from '../lib/pathways';
 import { kindsOfLayer, taskPageId } from '../lib/pathways';
 import { useModelStore } from '../store/model-store';
@@ -16,6 +16,16 @@ import { COLOR } from '../styles/tokens';
 import './pathway-workbench.css';
 import { FunctionalAllocation, type FunctionRow } from './FunctionalAllocation';
 import { FunctionalCoverage, FunctionalOverview, FunctionTreeChooser } from './FunctionalPages';
+import { functionMap, functionTraces, flowUseCases } from '../lib/function-map';
+import { groupUseCases, inWorkflow, stepLinks, summarizeUseCases } from '../lib/operational-steps';
+import { stepsOf } from '../lib/scenario-steps';
+import { writeOperational } from '../lib/operational-authoring';
+import { confirmDialog } from '../components/AppDialogs';
+import { awaitModelAfter, awaitRevisionAfter } from '../store/await-element';
+import { relabelElement } from './templates/rename-element';
+import { FunctionPanel } from './FunctionPanel';
+import { FunctionTreePage } from './FunctionTreePage';
+import { FunctionalFlowPage, FunctionalFlowsHome } from './FunctionalFlowsPage';
 import { allocationIndex, allocationSummary, allocationTargets, readableId } from '../lib/functional-allocation';
 const DiagramEditor = lazy(() => import('./DiagramEditor').then(module => ({ default: module.DiagramEditor })));
 const button: CSSProperties = { padding: '8px 12px', background: 'white', border: `1px solid ${COLOR.border}`, borderRadius: 6, color: COLOR.primary, font: 'inherit', cursor: 'pointer' };
@@ -46,7 +56,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
     const [page, setPage] = useState<'overview' | 'task' | 'allocation' | 'coverage'>(() => pageOf(requestedPage));
     const task = tasks.find(task => task.id === taskId) ?? treeTask;
     const contextRef = useRef('');
-    const [presentation, setPresentation] = useState<'details' | 'visual'>('details');
+    const [presentation, setPresentation] = useState<'tree' | 'traces' | 'details' | 'visual'>('tree');
     const [stepId, setStepId] = useState<string>();
     const openingVisual = useRef<string>();
     const [selectedId, setSelectedId] = useState<string | undefined>(startingId);
@@ -139,7 +149,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
         if (!functions.some(fn => fn.id === id)) { onFunctional?.(id); return; }
         changeTask(treeTask.id);
         setSelectedId(id);
-        setPresentation('details');
+        setPresentation('tree');
     };
     const openFlow = (id: string) => {
         if (!flowTask) return;
@@ -147,7 +157,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
         if (!flows.some(flow => flow.id === id)) { onFunctional?.(id); return; }
         changeTask(flowTask.id);
         setSelectedId(id);
-        setPresentation('details');
+        setPresentation('tree');
     };
     const root = structure?.root ?? structure?.trees[0]?.root;
     const parentOf = (id: string) => { const element = model.elements[id]; const owner = element?.parentAction ?? element?.owner; return owner ? canonicalFunctionId(model, owner) : undefined; };
@@ -164,19 +174,19 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
         if (ancestors.size) setExpanded(current => new Set([...current, ...ancestors]));
     }, [selectedId, workspace, flowMode, model]);
     const relatedFlows = !flowMode && selected ? allFlows.filter(flow => (onFunctional || flows.some(local => local.id === flow.id)) &&
-        functionalFlowSteps(model, flow.id).steps.some(step => step.functionId === selected.id)) : [];
+        stepsOf(model, flow.id).steps.some(step => step.functionId === selected.id)) : [];
     // A flow step is an occurrence of a function. Operational work linked to a step is listed under that
     // step and its flow, never as work linked to the function itself.
     const operationalLinks: { id: string; via?: { flowId: string; flow: string; step: string } }[] = [];
     if (selected) {
         const direct = new Set([selected.id]);
         const occurrences = new Map<string, { flowId: string; flow: string; step: string }>();
-        for (const flow of flowMode ? [selected] : allFlows) for (const item of functionalFlowSteps(model, flow.id).steps) {
+        for (const flow of flowMode ? [selected] : allFlows) for (const item of stepsOf(model, flow.id).steps) {
             if (flowMode || item.functionId === selected.id) occurrences.set(item.step.id, { flowId: flow.id, flow: flow.name, step: item.step.name });
         }
         const seen = new Set<string>();
         const add = (id: string, target: string) => {
-            const activity = !!operationalWorkLevel(model, id) || kindConformsTo(model.elements[id]?.kind ?? '', 'OperativeAction', registry);
+            const activity = !!operationalWorkLevel(model, id) || kindConformsTo(model.elements[id]?.kind ?? '', 'ScenarioStep', registry);
             if (!activity || seen.has(`${id}:${target}`)) return;
             seen.add(`${id}:${target}`);
             if (direct.has(target)) operationalLinks.unshift({ id }); else operationalLinks.push({ id, via: occurrences.get(target)! });
@@ -188,9 +198,12 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
     }
     const directLinks = operationalLinks.filter(link => !link.via);
     const occurrenceLinks = operationalLinks.filter(link => link.via);
-    const operationalButton = (id: string) => onOperational && operationalWorkLevel(model, id)
-        ? <button type="button" className="pathway-resource" onClick={() => onOperational(id)}>{model.elements[id].name}</button>
-        : <span>{model.elements[id].name}{!operationalWorkLevel(model, id) && <small style={{ color: COLOR.muted }}> · not placed in a clinical or operational workflow</small>}</span>;
+    const operationalButton = (id: string) => <>
+        {onOperational && operationalWorkLevel(model, id)
+            ? <button type="button" className="pathway-resource" onClick={() => onOperational(id)}>{model.elements[id].name}</button>
+            : <span>{model.elements[id].name}</span>}
+        {!inWorkflow(model, id) && <small style={{ color: COLOR.muted }}> · not placed in a clinical or operational workflow</small>}
+    </>;
     const allocationChip = (id: string) => {
         const targets = allocations.get(id) ?? [];
         if (!targets.length) return <span className="fx-chip fx-chip--open">Not allocated</span>;
@@ -291,7 +304,67 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
     };
     const walked = new Set<string>();
     for (const top of functions.filter(fn => !functions.some(parent => parent.id === parents.get(fn.id)))) walk(top.id, 0, walked);
-    const openPage = (next: 'overview' | 'allocation' | 'coverage') => { setPage(next); setAdding(false); setPresentation('details'); };
+    const openPage = (next: 'overview' | 'allocation' | 'coverage') => { setPage(next); setAdding(false); setPresentation('tree'); };
+    // ── The tree and flows drawn as pages (FunctionTreePage, FunctionalFlowsPage) ──
+    const pictured = page === 'task' && (presentation === 'tree' || presentation === 'traces') && (flowMode || !!workspace && !!root);
+    const choosing = !!workspace && !root && !(page === 'task' && flowMode);
+    const parentKey = [...parents].join('|');
+    const map = useMemo(() => functionMap(functions, parents), [functions, parentKey]);
+    const traces = useMemo(() => functionTraces(model, allocations), [model, allocations]);
+    const helped = useMemo(() => pictured ? stepLinks(model) : undefined, [model, pictured]);
+    const waiting = useMemo(() => !helped || flowMode ? [] : Object.values(model.elements).filter(element => !element.isDefinition && operationalConforms(model, element.id, 'ScenarioStep')
+        && operationalWorkLevel(model, element.id) === 'operational' && (!workspace || model.workspaceMembership?.membership[element.id]?.includes(workspace))
+        && helped.helped(element.id) && !helped.functions(element.id).length && !helped.flows(element.id).length).map(step => ({ step, title: helped.title(step), doer: helped.people(step.id)[0]?.name })), [helped, flowMode, model, workspace]);
+    const inFlows = useMemo(() => new Set(pictured ? allFlows.flatMap(flow => stepsOf(model, flow.id).steps.flatMap(item => item.functionId ?? [])) : []), [pictured, allFlows, model]);
+    const supported = useMemo(() => {
+        if (!pictured || !flowMode || !helped) return { groups: [], supports: new Map<string, Element[]>(), scenarioOf: new Map<string, string>() };
+        const tree = operationalTree(model, { level: 'operational', workspace });
+        const summaries = summarizeUseCases(model, tree.children, [...tree.visible].filter(id => operationalConforms(model, id, 'UseCase')).map(id => model.elements[id]), helped);
+        return { groups: groupUseCases(model, summaries, hasGroups => hasGroups ? 'Other use cases' : 'Use cases'), supports: flowUseCases(model, summaries),
+            scenarioOf: new Map(summaries.flatMap(item => item.scenarios[0] ? [[item.useCase.id, item.scenarios[0].id] as const] : [])) };
+    }, [pictured, flowMode, helped, model, workspace]);
+    const writable = canWrite && !!workspace && !!root;
+    const addFunction = (name: string, parentFunctionId: string) => writeFunctionalWork({ workspace: workspace!, operation: 'system-function', parentFunctionId }, name);
+    const linkStep = (sourceId: string, targetId: string) => writeOperational({ operation: 'perform-function', level: 'operational', workspace: workspace!, sourceId, targetId });
+    const link = async ({ definition, sourceId, targetId, direction }: LegalRelationshipOption, selectedElementId: string) => {
+        const before = useModelStore.getState().model;
+        const result = await useModelStore.getState().createRelationship({ type: definition.name, sourceId, targetId, direction, selectedElementId });
+        if (!result.success) throw new Error(result.error ?? 'The link could not be saved.');
+        await awaitModelAfter(before); return undefined;
+    };
+    const shownFunction = !flowMode && selectedId ? functions.find(fn => fn.id === selectedId) : undefined;
+    const functionPanel = pictured && shownFunction && <FunctionPanel key={shownFunction.id} model={model} fn={shownFunction} parent={model.elements[parents.get(shownFunction.id) ?? '']} parts={map.children(shownFunction.id)}
+        traces={traces(shownFunction.id)} allocated={(allocations.get(shownFunction.id) ?? []).map(id => model.elements[id])} realizedBy={realizingFunctions(model, shownFunction.id, realizationTask?.implementationKind).map(item => item.element)}
+        flows={relatedFlows} steps={operationalLinks.map(item => ({ element: model.elements[item.id], doer: helped?.people(item.id)[0]?.name }))} writable={writable}
+        onOpen={setSelectedId} onClose={() => setSelectedId(undefined)} onOpenFlow={openFlow} onOpenStep={onOperational} onAllocate={allocationKinds.length ? () => openPage('allocation') : undefined}
+        onRename={name => void save(async () => { const { error } = await relabelElement(shownFunction.id, name); if (error) throw new Error(error); return shownFunction.id; })}
+        onLinkTrace={option => void save(() => link(option, shownFunction.id))}
+        onRemoveTrace={(edge, name) => void (async () => {
+            if (!await confirmDialog({ title: `Remove ${name} from ${shownFunction.name}?`, message: 'Only the link is removed. Both stay in the model.', confirmLabel: 'Remove', danger: true })) return;
+            await save(async () => { const revision = useModelStore.getState().model?.revision; const result = await useModelStore.getState().deleteRelationship(edge.id);
+                if (!result.success) throw new Error(result.error ?? 'The link could not be removed.'); await awaitRevisionAfter(revision); return undefined; });
+        })()} onDetails={() => setPresentation('details')} />;
+    const where = (id: string) => map.trail(id) || (map.areaOf(id) ? '' : systemsFor(id).join(', '));
+    const shownFlow = flowMode && selectedId ? flows.find(flow => flow.id === selectedId) : undefined;
+    const rowOfFlow = shownFlow && supported.groups.find(group => group.cases.some(item => supported.supports.get(shownFlow.id)?.includes(item.useCase)));
+    const siblings = rowOfFlow ? flows.filter(flow => rowOfFlow.cases.some(item => supported.supports.get(flow.id)?.includes(item.useCase))) : flows.filter(flow => !supported.supports.has(flow.id));
+    const flowShared = { model, flows, functions: stepFunctions, where, supports: supported.supports, writable, onOpen: setSelectedId, onOpenUseCase: onOperational };
+    const picturedPage = !pictured ? null : !flowMode ? <FunctionTreePage model={model} systemName={systemName} root={root!} functions={functions} map={map} mode={presentation === 'traces' ? 'traces' : 'tree'} allocations={allocations}
+        traces={traces} inFlows={inFlows} waiting={waiting} selectedId={selectedId} writable={writable} onSelect={setSelectedId} panel={functionPanel || undefined}
+        onAdd={(name, parentId) => void save(() => addFunction(name, parentId), id => setSelectedId(id))}
+        onLinkStep={(stepId, functionId) => void save(() => linkStep(stepId, functionId), () => setSelectedId(functionId))}
+        onAddForStep={(stepId, name, parentId) => void save(async () => { const id = await addFunction(name, parentId); if (id) await linkStep(stepId, id); return id; }, id => setSelectedId(id))} />
+        : shownFlow ? <FunctionalFlowPage key={shownFlow.id} {...flowShared} flow={shownFlow} siblings={siblings} toneFor={id => Math.max(0, map.areas.findIndex(area => area.id === map.areaOf(id)))}
+            writable={writable && shownFlow.provenance?.declaration.writable !== false} onOpenFunction={openFunction} onTable={() => setPresentation('details')} onDiagram={() => setPresentation('visual')}
+            onSave={steps => void save(() => writeFunctionalWork({ workspace: workspace!, operation: 'update-flow', flowId: shownFlow.id, steps }))} />
+        : <FunctionalFlowsHome {...flowShared} groups={supported.groups} hasTree={!workspace || !!root} onChooseTree={() => treeTask && showTask(treeTask.id)} onCreate={({ name, functionId, useCaseId }) => void save(async () => {
+            const id = await writeFunctionalWork({ workspace: workspace!, operation: 'flow', steps: [{ functionId }] }, name);
+            const scenario = useCaseId && supported.scenarioOf.get(useCaseId);
+            if (id && scenario) await writeOperational({ operation: 'realize-flow', level: 'operational', workspace: workspace!, sourceId: scenario, targetId: id });
+            return id;
+        }, id => setSelectedId(id))} />;
+    const pageRef = useRef<HTMLElement>(null);
+    useEffect(() => { pageRef.current?.scrollTo?.({ top: 0 }); }, [shownFlow?.id, page, taskId]);
     const showTask = (id: string) => { setPage('task'); changeTask(id); };
     // The page is in the address, so the sidebar, a bookmark and Back open it. The decomposition task is the default
     // and is not written. A page chosen here is written; a page the address changes to (the sidebar) is opened here.
@@ -307,11 +380,11 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
         if (target) showTask(target.id);
     }, [requestedPage]);
     useEffect(() => { if (pageId !== seenPage.current) { seenPage.current = pageId; onPage?.(pageId); } }, [pageId, onPage]);
-    return <section className="pathway-workspace" data-testid="functional-workbench" style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 20 }}>
+    return <section className="pathway-workspace" data-testid="functional-workbench" ref={pageRef} data-pictured={pictured || undefined} style={{ ...(pictured || choosing ? { background: 'var(--color-surface)' } : {}), flex: 1, minHeight: 0, overflow: 'auto', padding: 20 }}>
         <div style={{ maxWidth: presentation === 'visual' && page === 'task' ? undefined : 1400, margin: '0 auto' }}>
-            <header className="pathway-header fx-header">
+            {!pictured && !choosing && <header className="pathway-header fx-header">
                 <div className="fx-header-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="3" width="6" height="5" rx="1" /><rect x="3" y="16" width="6" height="5" rx="1" /><rect x="15" y="16" width="6" height="5" rx="1" /><path d="M12 8v4M6 16v-2h12v2" /></svg></div>
-                <div className="fx-header-text"><h1>{row.label}{page === 'task' && task ? ` — ${task.label}` : page === 'allocation' ? ' — Allocation' : page === 'coverage' ? ' — Coverage' : ''}</h1>
+                <div className="fx-header-text"><h2>{page === 'task' && task ? task.label : page === 'allocation' ? 'Allocation' : page === 'coverage' ? 'Coverage' : 'Overview'}</h2>
                     <p>{workspace ? `What ${systemName} must do, in what order, and where each function is allocated.` : 'Choose a system to work on its functions.'}</p>
                     {workspace && root && <div className="fx-chips">
                         <span className="fx-chip fx-chip--ok">{summary.allocated} of {summary.total} functions allocated</span>
@@ -321,7 +394,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
                 <div>
                     {page === 'task' && <button type="button" className="pathway-button pathway-button--primary" disabled={!canAdd} onClick={() => setAdding(true)}>{addLabel}</button>}
                 </div>
-            </header>
+            </header>}
             <div className="pathway-toolbar">
                 <nav aria-label="Functional tasks" className="pathway-segments fx-tabs">
                     <button type="button" aria-pressed={page === 'overview'} onClick={() => openPage('overview')}>Overview</button>
@@ -329,9 +402,11 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
                     {!!allocationKinds.length && <button type="button" aria-pressed={page === 'allocation'} onClick={() => openPage('allocation')}>Allocation</button>}
                     <button type="button" aria-pressed={page === 'coverage'} onClick={() => openPage('coverage')}>Coverage</button>
                 </nav>
-                {page === 'task' && <nav aria-label="Functional presentation" className="pathway-segments"><button type="button" aria-pressed={presentation === 'details'} onClick={() => setPresentation('details')}>{flowMode ? 'Table' : 'Tree'}</button><button type="button" aria-pressed={presentation === 'visual'} onClick={showVisual}>Visual</button></nav>}
+                {page === 'task' && <nav aria-label="Functional presentation" className="pathway-segments">{flowMode ? <button type="button" aria-pressed={pictured} onClick={() => setPresentation('tree')}>Flows</button>
+                        : <><button type="button" aria-pressed={presentation === 'tree'} onClick={() => setPresentation('tree')}>Tree</button><button type="button" aria-pressed={presentation === 'traces'} onClick={() => setPresentation('traces')}>Traces</button></>}
+                    <button type="button" aria-pressed={presentation === 'details'} onClick={() => setPresentation('details')}>{flowMode ? 'Table' : 'List'}</button><button type="button" aria-pressed={presentation === 'visual'} onClick={showVisual}>Visual</button></nav>}
             </div>
-            {notice && <p role="status">{notice}</p>}
+            {notice && <p role="status" className={pictured ? 'fm-notice' : undefined}>{notice}</p>}
             {!workspace && (!flowMode || page !== 'task') && <section style={card} aria-label="Choose a system function tree">
                 <h2 style={{ marginTop: 0 }}>Choose a system function tree</h2>
                 <p className="fx-muted">Each system has its own function tree.</p>
@@ -340,7 +415,7 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
                         onClick={() => useModelStore.getState().setWorkspace(system.root)}>{system.name}</button>)}</div>
             </section>}
             {!workspace && flowMode && page === 'task' && <p>Choose where to save the flow. Its steps can use functions from any system.</p>}
-            {workspace && !root && !(page === 'task' && flowMode) && <FunctionTreeChooser key={workspace} model={model} workspace={workspace} usage={systemUsage} home={structure?.home?.file} disabled={!canWrite || busy}
+            {choosing && <FunctionTreeChooser key={workspace} model={model} workspace={workspace} home={structure?.home?.file} disabled={!canWrite || busy}
                 onAdopt={adoptTree}
                 onStart={rootName => void save(() => writeFunctionalWork({ workspace, operation: 'root' }, rootName))} />}
             {workspace && root && page === 'overview' && <FunctionalOverview model={model} systemName={systemName} rows={rows} flows={flows} allocations={allocations} summary={summary}
@@ -348,7 +423,8 @@ export function FunctionalWorkbench({ model, row, workspace, canWrite, artifactI
                 onTree={() => treeTask && showTask(treeTask.id)} onFlows={() => flowTask && showTask(flowTask.id)} onAllocation={() => openPage('allocation')} onOpen={openFunction} />}
             {workspace && root && page === 'coverage' && <FunctionalCoverage model={model} rows={rows} flows={flows} allocations={allocations} realizationKind={realizationTask?.implementationKind} onOpen={openFunction} />}
             {workspace && root && page === 'allocation' && <FunctionalAllocation model={model} workspace={workspace} rows={rows} kinds={allocationKinds} realizationKind={realizationTask?.implementationKind} canWrite={canWrite} onOpen={openFunction} />}
-            {page === 'task' && (workspace && root || flowMode) && (presentation === 'details' ? <div className="pathway-columns pathway-columns--functional">
+            {picturedPage && <div {...(busy ? { inert: '' } : {})} aria-busy={busy}>{picturedPage}</div>}
+            {page === 'task' && !pictured && (workspace && root || flowMode) && (presentation === 'details' ? <div className="pathway-columns pathway-columns--functional">
                 <section aria-label={flowMode ? 'Functional flows' : 'Functional tree'} style={{ ...card, minWidth: 0 }}>
                     <input aria-label={flowMode ? 'Filter flows' : 'Filter functions'} placeholder={flowMode ? 'Find a flow…' : 'Find a function…'} style={input} value={filter} onChange={event => setFilter(event.target.value)} />
                     {!flowMode && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

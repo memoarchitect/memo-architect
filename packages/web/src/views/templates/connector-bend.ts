@@ -20,6 +20,8 @@ const arrive: Record<Wall, [number, number]> = { left: [1, 0], right: [-1, 0], t
 
 export function bendConnector(
     from: BendPoint, to: BendPoint, sourceWall: Wall | undefined, targetWall: Wall | undefined, style: UseCaseEdgeStyle | undefined,
+    /** Where a line between two facing walls turns, as a share of the way from one to the other. */
+    at = 0.5,
 ): BendPoint[] {
     const straight = [from, to];
     if (!style || style === 'straight' || !sourceWall || !targetWall) return straight;
@@ -28,12 +30,12 @@ export function bendConnector(
     const dx = to.x - from.x, dy = to.y - from.y;
     if (horizontal(sourceWall) && horizontal(targetWall)) {
         if (dx * lx <= 0 || dx * ax <= 0) return straight;
-        const middle = (from.x + to.x) / 2;
+        const middle = from.x + dx * at;
         return [from, { x: middle, y: from.y }, { x: middle, y: to.y }, to];
     }
     if (!horizontal(sourceWall) && !horizontal(targetWall)) {
         if (dy * ly <= 0 || dy * ay <= 0) return straight;
-        const middle = (from.y + to.y) / 2;
+        const middle = from.y + dy * at;
         return [from, { x: from.x, y: middle }, { x: to.x, y: middle }, to];
     }
     if (horizontal(sourceWall)) {

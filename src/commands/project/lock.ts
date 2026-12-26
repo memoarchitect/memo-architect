@@ -21,13 +21,18 @@ export async function lockCommand(): Promise<void> {
 
     try {
         const projectRoot = dirname(configPath);
-        const { resolution } = await loadProjectOntology({ projectRoot, config: loadProjectSettings(projectRoot) });
+        const config = loadProjectSettings(projectRoot);
+        const { resolution } = await loadProjectOntology({ projectRoot, config });
         if (!resolution) throw new Error('the project did not resolve');
+        const compilerId = process.env.MEMO_TOOLCHAIN_COMPILER ?? config.toolchain?.compiler ?? 'sysml-toolkit';
         const { lockPath, lock } = createLockFile(dirname(configPath), resolution.selectedRoots.map(root => ({
             ...root, origin: 'ontology', importDepth: 1,
-        })), lockableDependencies(resolution.dependencies));
+        })), lockableDependencies(resolution.dependencies), { id: compilerId, version: '' });
         console.log(chalk.green(`✅ Lock file written: ${lockPath}`));
         console.log(chalk.gray(`   Ontology: ${lock.ontology} v${lock.version}`));
+        if (lock.compiler) {
+            console.log(chalk.gray(`   Compiler: ${lock.compiler.id}${lock.compiler.version ? ` v${lock.compiler.version}` : ''}`));
+        }
         console.log(chalk.gray(`   Packages: ${lock.packages.length}`));
         for (const pkg of lock.packages) {
             console.log(chalk.gray(`     - ${pkg.name} v${pkg.version} (${pkg.type})`));

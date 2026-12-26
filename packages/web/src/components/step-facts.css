@@ -1,0 +1,14 @@
+.step-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.step-facts b { font-weight: 600; }
+.step-facts button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: #b9c6d4; text-underline-offset: 2px; cursor: pointer; }
+.step-fields { display: flex; flex-wrap: wrap; gap: 12px 18px; width: 100%; }
+.step-field { display: flex; flex-direction: column; gap: 4px; flex: 0 1 190px; min-width: 150px; font-size: 13px; }
+.step-field > span:first-child { font-weight: 600; color: var(--color-text-secondary); }
+.step-field--wide { flex: 1 1 320px; }
+.step-field input, .step-field select { min-height: 34px; }
+.op-step-editor .step-field input { flex: 1 1 0; min-width: 0; min-height: 34px; padding: 4px 8px; font-size: 13px; border-radius: 6px; }
+.step-uses { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.step-uses select, .step-uses input { padding: 4px 8px; border: 1px solid #cfd9e4; border-radius: 6px; background: var(--color-surface); font: inherit; }
+.step-uses form { display: flex; gap: 6px; }
+.step-use { display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px 5px 11px; border: 1px solid #cfd9e4; border-radius: 999px; background: var(--color-surface); }
+.step-uses button { border: 0; background: none; font: inherit; cursor: pointer; }

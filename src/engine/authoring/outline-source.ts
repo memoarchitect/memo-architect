@@ -13,8 +13,8 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { MEMOConfig, IrIdentityIndex, ApiModel } from '@memoarchitect/tools';
 import {
-    loadProjectModel, Stage1RejectedError, type ProjectModel, resolveToolchain, defaultRegistry, OPENSYSML_PROVIDER_ID,
-    checkWithOpenSysML, renameWithOpenSysML,
+    loadProjectModel, Stage1RejectedError, type ProjectModel, resolveToolchain, defaultRegistry,
+    stage1CacheDir,
 } from '@memoarchitect/tools';
 import { outlineIdentities, outlineIdentityTable } from './outline-identity.js';
 import { emptyOutline, outlineFromHandoff, type SourceOutline } from './source-outline.js';
@@ -90,34 +90,43 @@ export function handoffOutlineSource(options: {
 function verifyWithSelected(
     projectRoot: string, config: MEMOConfig, file: string, text: string, also?: ReadonlyMap<string, string>,
 ): Promise<SourceOutline | undefined> {
-    return resolveToolchain(config, defaultRegistry).lowering === OPENSYSML_PROVIDER_ID
-        ? verifyAsContent(projectRoot, config, file, text, also)
+    const lowering = resolveToolchain(config, defaultRegistry).lowering;
+    const files = [...(also ?? []), [file, text] as const];
+    return defaultRegistry.descriptor('lowering', lowering).compilesSources
+        && files.every(([path]) => existsSync(resolve(projectRoot, path)))
+        ? verifyInPlace(projectRoot, config, file, files)
         : verifyInScratchCopy(projectRoot, config, file, text, also);
 }
 
-/** OpenSysML renames across the project's documents; another compiler has no such edit here. */
-function renamerFor(projectRoot: string, config: MEMOConfig): OutlineSource['rename'] {
-    if (resolveToolchain(config, defaultRegistry).lowering !== OPENSYSML_PROVIDER_ID) return undefined;
-    return async (file, text, target, newName) => {
-        const absolute = resolve(projectRoot, file);
-        const outcome = await renameWithOpenSysML(config, projectRoot, new Map([[absolute, text]]), absolute, target, newName);
-        if ('refused' in outcome) return outcome;
-        return { files: new Map([...outcome.documents].map(([path, content]) => [relativeTo(projectRoot, path), content] as const)) };
-    };
+/**
+ * Compile the project reading the edited text in place of its files, without writing them. The result is cached
+ * under that text in the project's `.memo/stage1`, when it keeps one, so once the edit is written, the recompile
+ * that follows and the watcher's rebuild reuse it.
+ * Only for edits to files that exist: a new file is not among the project's sources until it is written.
+ */
+async function verifyInPlace(
+    projectRoot: string, config: MEMOConfig, file: string, files: readonly (readonly [string, string])[],
+): Promise<SourceOutline> {
+    const root = realpathSync(projectRoot);
+    const sources = new Map(files.map(([path, content]) => [resolve(root, path), content] as const));
+    let project: ProjectModel;
+    try {
+        // A project that keeps no stage 1 cache is not given one by a check: the check writes nothing of its own.
+        project = await loadProjectModel({ projectRoot, config, sources, cache: existsSync(stage1CacheDir(projectRoot)) });
+    } catch (e) {
+        if (e instanceof Stage1RejectedError) {
+            const errors = e.diagnostics.filter(d => d.severity === 'error')
+                .map(d => `${d.file ? relativeTo(root, resolve(root, d.file)) : file}:${d.range?.start.line ?? '?'} ${d.message}`);
+            throw new Error(`${e.compiler} rejects the updated ${file}: ${errors.slice(0, 3).join('; ')}`);
+        }
+        throw e;
+    }
+    if (!project.api) throw new Error(`${project.compiler} built no handoff to verify ${file} with`);
+    return outlineFromHandoff(project.api, resolve(root, file), file, sources.get(resolve(root, file))!);
 }
 
-/** OpenSysML's verdict on the project with the file's text replaced, read without writing it. */
-async function verifyAsContent(
-    projectRoot: string, config: MEMOConfig, file: string, text: string, also?: ReadonlyMap<string, string>,
-): Promise<undefined> {
-    const absolute = resolve(projectRoot, file);
-    const replaced = new Map([...(also ?? [])].map(([path, content]) => [resolve(projectRoot, path), content] as const));
-    replaced.set(absolute, text);
-    const errors = await checkWithOpenSysML(config, projectRoot, replaced);
-    if (errors.length > 0) {
-        const where = (d: (typeof errors)[number]) => `${d.file ? relativeTo(projectRoot, resolve(projectRoot, d.file)) : file}:${d.range?.start.line ?? '?'}`;
-        throw new Error(`opensysml rejects the updated ${file}: ${errors.slice(0, 3).map(d => `${where(d)} ${d.message}`).join('; ')}`);
-    }
+/** Cross-document rename is not provided by the active compilers here. */
+function renamerFor(_projectRoot: string, _config: MEMOConfig): OutlineSource['rename'] {
     return undefined;
 }
 

@@ -5,13 +5,25 @@ import { useModelStore } from '../store/model-store';
 import { ProjectImagePicker } from './ProjectImagePicker';
 import { ExplorePosterStage, posterImage } from './ExploreVisuals';
 import './symmetric-explore.css';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Glyph, GLYPHS } from '../components/ui/Cards';
+import { CoverCard } from '../components/ui/CoverCard';
 import { SearchField } from '../components/ui/Controls';
-import { Rail } from '../components/ui/Rail';
 import { Shelf } from '../components/ui/Shelf';
+import { TileList, ViewSwitch } from '../components/TileViews';
+import { useTileView } from '../lib/tile-view';
+import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
 import { linkedChapters, type BookChapter } from '../lib/viewpoint-book';
 import type { Book, Reading, systemLibraries } from '../lib/book-document';
+
+/** The Books pages' views: the tree first shown, then tiles, table and explorer. */
+const BOOK_VIEWS = ['tiles', 'table', 'explorer', 'diagram'] as const;
+const count = (n: number, word: string) => `${n} ${n === 1 ? word : word + 's'}`;
+
+/** A Books page's tree, fitted to the page; a level the caller lists in its own words. */
+function BookTree({ label, meta, branches, onSelect }: { label: string; meta?: string; branches: DecompositionNode[]; onSelect: (id: string) => void }) {
+    return <div className="library-tree" data-testid="book-tree"><DecompositionTree fit rootLabel={label} rootMeta={meta} branches={branches} onSelect={onSelect} /></div>;
+}
 
 function useLibraryIcons(bookId?: string) {
     const project = useModelStore(s => s.projectRoot);
@@ -36,22 +48,16 @@ function useLibraryIcons(bookId?: string) {
     return { icon, picker };
 }
 
+/** What a book is and what to do on the page, under the title of the pages that list them. */
+function BooksLead({ children }: { children: ReactNode }) {
+    return <p className="library-lead">Each book is associated with a system and covers one aspect of it, such as its clinical or system architecture. {children}</p>;
+}
+
 function BookShelf({ title, children }: { title: string; children: ReactNode }) {
     const [open, setOpen] = useState(true);
     return <Shelf title={title} open={open} onToggle={() => setOpen(!open)}>
-        <Rail label={title}>{children}</Rail>
+        {children}
     </Shelf>;
-}
-
-function CoverArt({ variant }: { variant: number }) {
-    return <svg className="cover-art" viewBox="0 0 240 180" fill="none" aria-hidden="true">
-        <g transform={'rotate(' + (variant % 3 * 15) + ' 120 90)'}>
-            {Array.from({ length: 8 }, (_, i) => <path key={i} d="M20 54 120 6l100 48-100 48Z"
-                transform={'translate(0 ' + i * 10 + ')'} stroke="currentColor" strokeWidth="1.4"
-                opacity={1 - i * .09} fill="currentColor" fillOpacity=".05" />)}
-            <circle cx="20" cy="54" r="4" fill="currentColor"/><circle cx="220" cy="124" r="4" fill="currentColor"/>
-        </g>
-    </svg>;
 }
 
 export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
@@ -60,6 +66,7 @@ export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
 }) {
     const [search, setSearch] = useState('');
     const query = search.trim().toLowerCase();
+    const [view, setView] = useTileView('books', BOOK_VIEWS, 'diagram');
     const { icon, picker } = useLibraryIcons();
     const matches = books.map((book, index) => ({ book, index })).filter(({ book }) => book.title.toLowerCase().includes(query));
     return <div className="book-library">
@@ -68,22 +75,34 @@ export function BookLibrary({ scope, books, chapters, onOpen, onNew }: {
             <header className="library-head">
                 <div><h1>Books</h1><div className="library-scope">{scope}</div></div>
                 <div className="library-actions">
+                    <ViewSwitch views={BOOK_VIEWS} value={view} onChange={setView} />
                     <SearchField value={search} onChange={setSearch} placeholder="Search books" />
                     {!isStaticViewer() && <button className="library-new" disabled={!chapters.length} onClick={onNew}>+ New book</button>}
                 </div>
             </header>
-            {!books.length ? <p>No books linked to this selection.</p> : <>
-                {matches.length > 0 && <Rail label="Books">
-                    {matches.map(({ book: b, index }) => {
+            <BooksLead>{books.length > 0 && 'Select a book to open it.'}</BooksLead>
+            {!books.length ? <p>No books linked to this selection.</p> : view === 'diagram' ? (matches.length > 0
+                ? <BookTree label="Books" meta={count(matches.length, 'book')} onSelect={id => onOpen(id.split('\u0000')[0])}
+                    branches={matches.map(({ book: b }) => {
+                        const members = linkedChapters(b, chapters);
+                        return { id: b.id, label: b.title, meta: [count(members.length, 'viewpoint')],
+                            children: members.map(chapter => ({ id: `${b.id}\u0000${chapter.id}`, label: chapter.title, meta: [count(chapter.sections.length, 'view')] })) };
+                    })} />
+                : <p role="status">No books match your search.</p>) : <>
+                {matches.length > 0 && <TileList view={view} label="Books" per="own" glyph={GLYPHS.book} columns={['Book', 'Chapters', 'Views']} items={matches.map(({ book: b, index }) => {
                         const members = linkedChapters(b, chapters);
                         const count = new Set(members.flatMap(c => c.sections.map(d => d.id))).size;
-                        return <div key={b.id} className="library-card"><button title={b.title} className="library-cover" data-tone={index % 3} onClick={() => onOpen(b.id)}>
-                            <CoverArt variant={index} />
-                            <strong>{b.title}</strong>
-                            <span>{members.length} {members.length === 1 ? 'chapter' : 'chapters'} · {count} {count === 1 ? 'view' : 'views'}</span>
-                        </button>{icon(b.id, b.title, GLYPHS.book)}</div>;
-                    })}
-                </Rail>}
+                        return { id: b.id, title: b.title, cells: [members.length, count], onOpen: () => onOpen(b.id), tile: (
+                            <CoverCard
+                                key={b.id}
+                                title={b.title}
+                                meta={`${members.length} ${members.length === 1 ? 'chapter' : 'chapters'} · ${count} ${count === 1 ? 'view' : 'views'}`}
+                                variant={index}
+                                iconSlot={icon(b.id, b.title, GLYPHS.book)}
+                                onOpen={() => onOpen(b.id)}
+                            />
+                        ), under: () => members.map(chapter => ({ id: chapter.id, title: chapter.title, glyph: GLYPHS.viewpoint, onOpen: () => onOpen(b.id) })) };
+                    })} />}
                 {!matches.length && <p role="status">No books match your search.</p>}
             </>}
         </div>
@@ -96,6 +115,7 @@ export function BookTiles({ bookId, chapters, onOpen }: {
 }) {
     const [search, setSearch] = useState('');
     const query = search.trim().toLowerCase();
+    const [view, setView] = useTileView('book', BOOK_VIEWS, 'diagram');
     const { icon, picker } = useLibraryIcons(bookId);
     const shown = chapters.filter(c => [c.title, c.group, ...c.sections.map(d => d.name)].join(' ').toLowerCase().includes(query));
     const groups = [...new Set(shown.map(c => c.group))];
@@ -105,14 +125,23 @@ export function BookTiles({ bookId, chapters, onOpen }: {
             <header className="library-head">
                 <h1>Viewpoints</h1>
                 <div className="library-actions">
+                    <ViewSwitch views={BOOK_VIEWS} value={view} onChange={setView} />
                     <SearchField value={search} onChange={setSearch} label="Search viewpoints and views" placeholder="Search this book" />
                 </div>
             </header>
-            {groups.map(group => <BookShelf key={group} title={group ?? 'Other'}>
-                {shown.filter(c => c.group === group).map(c => <div key={c.id} className="library-card"><button className="library-chapter" onClick={() => onOpen(c)}>
-                    <strong>{c.title}</strong>
-                    <span>{c.sections.length} {c.sections.length === 1 ? 'view' : 'views'}</span>
-                </button>{icon(c.id, c.title, GLYPHS.viewpoint)}</div>)}
+            {view === 'diagram' && groups.length > 0 && <BookTree label="Viewpoints" meta={count(shown.length, 'viewpoint')}
+                onSelect={id => { const chapter = shown.find(c => c.id === id); if (chapter) onOpen(chapter); }}
+                branches={groups.map(group => ({ id: `group\u0000${group ?? ''}`, label: group ?? 'Other',
+                    children: shown.filter(c => c.group === group).map(c => ({ id: c.id, label: c.title, meta: [count(c.sections.length, 'view')] })) }))} />}
+            {view !== 'diagram' && groups.map(group => <BookShelf key={group} title={group ?? 'Other'}>
+                <TileList view={view} label={group ?? 'Other'} per="own" glyph={GLYPHS.viewpoint} columns={['Viewpoint', 'Views']} items={shown.filter(c => c.group === group).map(c => ({
+                    id: c.id, title: c.title, cells: [c.sections.length], onOpen: () => onOpen(c),
+                    under: () => c.sections.map(section => ({ id: section.id, title: section.name, onOpen: () => onOpen(c) })),
+                    tile: <div key={c.id} className="library-card"><button className="library-chapter" onClick={() => onOpen(c)}>
+                        <strong>{c.title}</strong>
+                        <span>{c.sections.length} {c.sections.length === 1 ? 'view' : 'views'}</span>
+                    </button>{icon(c.id, c.title, GLYPHS.viewpoint)}</div>,
+                }))} />
             </BookShelf>)}
             {!groups.length && <p role="status">No viewpoints match your search.</p>}
         </div>
@@ -121,6 +150,8 @@ export function BookTiles({ bookId, chapters, onOpen }: {
 
 export function SystemLibraries({ libraries }: { libraries: ReturnType<typeof systemLibraries> }) {
     const [search, setSearch] = useState('');
+    const [view, setView] = useTileView('books', BOOK_VIEWS, 'diagram');
+    const navigate = useNavigate();
     const query = search.toLowerCase().trim();
     const results = libraries.flatMap(owner => {
         const match = [owner.label, owner.category, owner.shelf].join(' ').toLowerCase().includes(query) || owner.search.includes(query);
@@ -142,22 +173,33 @@ export function SystemLibraries({ libraries }: { libraries: ReturnType<typeof sy
             <header className="library-head">
                 <h1>Books</h1>
                 <div className="library-actions">
+                    <ViewSwitch views={BOOK_VIEWS} value={view} onChange={setView} />
                     <SearchField value={search} onChange={setSearch} placeholder="Search systems and books" />
                 </div>
             </header>
-            {Array.from(shelves, ([key, rows]) => {
+            <BooksLead>Select a system to see its books, then select a book to open it.</BooksLead>
+            {view === 'diagram' && results.length > 0 && <BookTree label="Books" meta={count(results.length, 'system')}
+                onSelect={id => {
+                    const [ownerKey, bookId] = id.split('\u0000');
+                    const path = '/viewpoints?' + new URLSearchParams({ bookSystem: ownerKey, library: 'system' });
+                    navigate(bookId ? path + '&book=' + encodeURIComponent(bookId) : path);
+                }}
+                branches={results.map(owner => ({ id: owner.key, label: owner.label, meta: [owner.title], count: { value: owner.linked.length, title: count(owner.linked.length, 'book') },
+                    children: owner.linked.map(book => ({ id: `${owner.key}\u0000${book.id}`, label: book.title })) }))} />}
+            {view !== 'diagram' && Array.from(shelves, ([key, rows]) => {
                 const { title, group } = rows[0];
                 return <section key={key} aria-label={title}>
                     <div className="se-shelf-head">
                         <h2 className="se-shelf-title">{title}</h2>
                         <span className="se-shelf-count">{rows.length}</span>
                     </div>
-                    <Rail label={title}>
-                        {rows.map(owner => {
+                    <TileList view={view} label={title} per="own" glyph={GLYPHS.book} columns={['System', 'Books']} items={rows.map(owner => {
                             const path = '/viewpoints?' + new URLSearchParams({ bookSystem: owner.key, library: 'system' });
                             const links = owner.match
                                 ? [{ id: '', title: 'All books' }, ...owner.linked] : owner.linked;
-                            return <article key={owner.key} className="se-poster owner-card" aria-label={owner.label}>
+                            const bookPath = (id: string) => path + '&book=' + encodeURIComponent(id);
+                            return { id: owner.key, title: owner.label, onOpen: () => navigate(path), cells: [owner.linked.map(book => book.title).join(', ')],
+                                under: () => owner.linked.map(book => ({ id: book.id, title: book.title, glyph: GLYPHS.book, onOpen: () => navigate(bookPath(book.id)) })), tile: <article key={owner.key} className="se-poster owner-card" aria-label={owner.label}>
                                 <Link className="owner-name" to={path} title={owner.label}>
                                     <ExplorePosterStage image={posterImage(owner.id, owner.targetId)} name={owner.label}
                                         tier={owner.scope === 'sos' ? 'sos' : 'system'} />
@@ -169,15 +211,14 @@ export function SystemLibraries({ libraries }: { libraries: ReturnType<typeof sy
                                 </Link>
                                 <div className="owner-links">
                                     {links.slice(0, 2).map(book => <Link key={book.id} className="se-poster-tag" title={book.title}
-                                        to={book.id ? path + '&layout=tiles&book=' + encodeURIComponent(book.id) : path}>
+                                        to={book.id ? bookPath(book.id) : path}>
                                         <Glyph path={GLYPHS.book} size={14} /><span>{book.title}</span>
                                     </Link>)}
                                     {links.length > 2 ? <Link to={path} aria-label={'All books for ' + owner.label}>+{links.length - 2}</Link>
                                         : links.length === 1 && <span>{owner.linked.length} {owner.linked.length === 1 ? 'book' : 'books'}</span>}
                                 </div>
-                            </article>;
-                        })}
-                    </Rail>
+                            </article> };
+                        })} />
                 </section>;
             })}
             {!results.length && <p role="status">No systems or books match your search.</p>}

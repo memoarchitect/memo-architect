@@ -13,6 +13,7 @@ import {
     loadDhfSettings, saveDhfSettings,
     listRepoTemplates, readRepoTemplate, saveRepoTemplate, saveBrandingAsset,
 } from '../server/dhf-doc-store.js';
+import { listedDocuments, projectDocuments } from '../dhf/release-dhf.js';
 import type { DhfDocDTO } from '../index.js';
 
 let root: string;
@@ -90,6 +91,28 @@ describe('DHF settings persistence', () => {
 });
 
 describe('the system a document belongs to', () => {
+    it('keeps the selected release and clears it when the scope changes', () => {
+        saveDhfDoc(root, doc({ systemId: 'unit', versionId: 'unit::pilot' }));
+        const saved = loadDhfDocs(root)[0];
+        expect(saved.versionId).toBe('unit::pilot');
+        saveDhfDoc(root, { ...saved, versionId: 'working' });
+        expect(loadDhfDocs(root)[0].versionId).toBe('working');
+        saveDhfDoc(root, { ...saved, systemId: undefined, versionId: undefined });
+        expect(loadDhfDocs(root)[0].versionId).toBeUndefined();
+    });
+
+    it('scopes both listed and implicit documents to a release and includes working drafts only before pinning', () => {
+        const ids = ['pilot', 'other', 'working'];
+        for (const id of ids) saveDhfDoc(root, doc({ id, systemId: 'unit', versionId: id }));
+        const entries = ids.map(id => ({ id, name: id, title: id, listed: true, revisions: [], templateId: id }));
+        for (const draft of [true, false]) {
+            const scope = { systemId: 'unit', recordId: 'pilot', draft };
+            const expected = draft ? ['pilot', 'working'] : ['pilot'];
+            expect(projectDocuments(root, undefined, scope).map(row => row.id).sort()).toEqual(expected);
+            expect(listedDocuments(root, entries, scope).map(row => row.id).sort()).toEqual(expected);
+        }
+    });
+
     it('round-trips the system through the frontmatter', () => {
         saveDhfDoc(root, doc({ systemId: 'gpcaPump' }));
         expect(readFileSync(join(root, 'dhf', 'documents', 'DOC-UN-001.md'), 'utf8')).toContain('system: gpcaPump');

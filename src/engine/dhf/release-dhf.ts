@@ -23,9 +23,9 @@ import { compileMarkdownContent, compileMarkdownDocument } from './document-comp
 import { createQueryContext } from './query-engine.js';
 import { DiagramPictures, type DiagramRenderer } from './diagram-images.js';
 import { listBuiltinTemplates, loadTemplate } from './template-resolver.js';
-import { designHistory, type DesignHistoryEntry } from './design-history.js';
+import { designHistory, documentInRelease, type ReleaseScope, type DesignHistoryEntry } from './design-history.js';
 import { loadDhfDocs } from '../server/dhf-doc-store.js';
-import { documentModelView, viewerModel } from '../operations/project-snapshot.js';
+import { documentModelView } from '../operations/project-snapshot.js';
 import { projectStandardsReport } from './document-clauses.js';
 import type { BuilderRegistries, MEMOConfig, MemoModelDTO, MemoModel, ProjectModel } from '@memoarchitect/tools';
 import {
@@ -154,19 +154,23 @@ function scopeWithContained(scope: WorkspaceScope, model: MemoModel, working: Me
  * The documents a project's design history holds: those its manifest names and those written for `systemId` (or
  * for no one system) in the workbench. A project that chose none gets every template MEMO ships, to pick from.
  */
-export function projectDocuments(projectDir: string, dhfConfig: DhfConfigV2 | undefined, systemId: string | undefined): DocumentToWrite[] {
+export function projectDocuments(projectDir: string, dhfConfig: DhfConfigV2 | undefined, scope: ReleaseScope): DocumentToWrite[] {
     const chosen: DocumentToWrite[] = [
         ...(dhfConfig ? resolveManifestDocuments(dhfConfig) : []),
-        ...loadDhfDocs(projectDir).filter(doc => !doc.systemId || doc.systemId === systemId)
+        ...loadDhfDocs(projectDir).filter(doc => documentInRelease(doc, scope))
             .map(doc => ({ template: doc.templateId, id: doc.id, title: doc.title, group: doc.group || undefined, content: doc.content })),
     ];
     return chosen.length > 0 ? chosen : listBuiltinTemplates().map(t => ({ template: t.id }));
 }
 
 /** The documents on a system's list that MEMO builds: each from a template, or a document written in the project. */
-export function listedDocuments(projectDir: string, entries: readonly DesignHistoryEntry[]): DocumentToWrite[] {
+export function listedDocuments(projectDir: string, entries: readonly DesignHistoryEntry[], scope: ReleaseScope): DocumentToWrite[] {
     const written = new Map(loadDhfDocs(projectDir).map(doc => [doc.id, doc]));
-    return entries.filter(entry => entry.templateId).map(entry => {
+    return entries.filter(entry => {
+        if (!entry.templateId) return false;
+        const doc = written.get(entry.templateId);
+        return !doc || documentInRelease(doc, scope);
+    }).map(entry => {
         const rev = entry.revisions[0];
         return {
             template: entry.templateId!, id: entry.number ?? entry.name, title: entry.title, group: entry.kind, definition: entry.id,
@@ -230,10 +234,11 @@ export async function compileReleaseDhf(options: ReleaseDhfOptions): Promise<Rel
     const dhfConfig = loadDhfConfigV2(projectDir) ?? undefined;
     // The list is kept with the release records, so it is the working model's, as what the release contains is.
     const list = historyOf(options.working, item, recordId);
+    const releaseScope = { systemId: item, recordId, draft };
     const documents = options.documents
         ? options.documents(contentRoot)
-        : list.length > 0 ? listedDocuments(projectDir, list)
-        : withContentPackageRoot(contentRoot, () => projectDocuments(projectDir, dhfConfig, item));
+        : list.length > 0 ? listedDocuments(projectDir, list, releaseScope)
+        : withContentPackageRoot(contentRoot, () => projectDocuments(projectDir, dhfConfig, releaseScope));
     const standards = withContentPackageRoot(contentRoot, () => projectStandardsReport({
         model: kept, registries: pinned.registries, projectRoot: projectDir, ...(options.jurisdiction ? { regimeOverride: [options.jurisdiction] } : {}),
     }));
@@ -247,7 +252,7 @@ export async function compileReleaseDhf(options: ReleaseDhfOptions): Promise<Rel
     // One set of pictures per release: the cache is by view name, and a view differs between commits.
     const pictures = options.diagramRenderer
         ? new DiagramPictures(options.diagramRenderer, join(releaseDir, 'diagrams'), {
-            projectRoot: projectDir, model: viewerModel(kept, pinned.registries?.kindRegistry), validation, completeness,
+            projectRoot: projectDir, model: ctx.modelView(), validation, completeness,
         })
         : undefined;
     // The project's templates are found from the project, wherever the command runs.

@@ -13,6 +13,18 @@ import {
 } from '../jupyter-control.js';
 import { projectLauncher } from './dashboard.js';
 
+const DEV_HEAP_LIMIT_MB = 4096;
+
+/** Ensure the supervised dev runtime child has enough heap for large-model saves, unless the caller set one. */
+export function withDevHeapLimit(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+    const existing = env.NODE_OPTIONS ?? '';
+    if (/--max-old-space-size(?:=|\s)/.test(existing)) return env;
+    return {
+        ...env,
+        NODE_OPTIONS: existing ? `${existing} --max-old-space-size=${DEV_HEAP_LIMIT_MB}` : `--max-old-space-size=${DEV_HEAP_LIMIT_MB}`,
+    };
+}
+
 const execFileAsync = promisify(execFile);
 
 type ProjectProcessRunner = (
@@ -39,7 +51,9 @@ export async function runningArchitectsForProject(
         const { stdout } = await run('ps', ['-axo', 'pid=,command=']);
         const candidates = stdout.split('\n').flatMap(line => {
             const match = line.trim().match(/^(\d+)\s+(.+)$/);
-            return match && /(?:^|\/)memo-architect(?:\.js)?\s+dev\b/.test(match[2])
+            // The program itself or node running it, never a shell whose command text names it.
+            return match && /^(?:\S*node\s+(?:-\S+\s+)*)?(?:.*\/)?memo-architect(?:\.js)?\s+dev\b/.test(match[2])
+                && !/^\S*\b(?:ba|z|da|k|fi)?sh\s/.test(match[2])
                 && Number(match[1]) !== process.pid
                 ? [{ pid: Number(match[1]), command: match[2] }]
                 : [];
@@ -133,6 +147,15 @@ function clientHtmlTransform(options: ArchitectDevOptions): ((html: string) => s
     };
 }
 
+/** What to say when the runtime ended without being asked to: a killed one has a signal and no code. */
+export function unexpectedExit(code: number | null, signal: NodeJS.Signals | null, at = new Date()): string | undefined {
+    if (code === 0) return undefined;
+    const how = signal
+        ? `was ended by ${signal}${signal === 'SIGKILL' || signal === 'SIGABRT' ? ', which is what running out of memory looks like' : ''}`
+        : `exited with code ${code}`;
+    return `✗ MEMO Architect stopped at ${at.toLocaleString()}: its runtime ${how}. Start it again to continue.\n`;
+}
+
 export async function architectDevCommand(options: ArchitectDevOptions): Promise<void> {
     if (options.pinned) {
         process.chdir(options.pinned.dir);
@@ -197,18 +220,20 @@ export async function architectDevCommand(options: ArchitectDevOptions): Promise
                 const args = supervisedChildArgs(process.argv[1], { ...options, port }, firstStart);
                 child = spawn(process.execPath, args, {
                     cwd: process.cwd(), stdio: 'inherit',
-                    env: {
+                    env: withDevHeapLimit({
                         ...process.env,
                         MEMO_ARCHITECT_RUNTIME_CHILD: '1',
                         [JUPYTER_CONTROL_ENV]: JSON.stringify({ url: jupyterControl.url, token: jupyterControl.token }),
                         ...(restartStartedAt ? { MEMO_RUNTIME_RESTART_STARTED_AT: String(restartStartedAt) } : {}),
-                    },
+                    }),
                 });
                 firstStart = false;
-                const [code] = await once(child, 'exit') as [number | null];
+                const [code, signal] = await once(child, 'exit') as [number | null, NodeJS.Signals | null];
                 child = undefined;
                 if (stopping || code !== 75) {
-                    if (code && code !== 0) process.exitCode = code;
+                    const message = stopping ? undefined : unexpectedExit(code, signal);
+                    if (message) process.stderr.write(message);
+                    if (code !== 0 && !stopping) process.exitCode = code ?? 1;
                     break;
                 }
                 restartStartedAt = Date.now();

@@ -65,6 +65,8 @@ export interface QueryContext {
      * the command line says what the Architect preview says. Absent when the caller built none.
      */
     modelView?: () => import('@memoarchitect/tools').MemoModelDTO;
+    /** Whether an element belongs to another system than the one a document is limited to (`--workspace`, a release). */
+    foreign?: (elementId: string) => boolean;
 
     // ─── Summary queries ─────────────────────────────────────────────────
     modelName: string;
@@ -135,6 +137,7 @@ export function createQueryContext(
     let _unmitigatedCount: number | null = null;
 
     return {
+        ...(workspace ? { foreign: (id: string) => workspace.foreign.has(id) } : {}),
         // ─── Element queries ─────────────────────────────────────────────
         allElements: () => Array.from(model.elements.values()).filter(member),
         elementsByKind: (kind: string) => extent(kind),

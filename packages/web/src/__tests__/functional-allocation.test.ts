@@ -32,7 +32,7 @@ describe('where a system function can be allocated', () => {
     it('offers systems through their usages, never their definitions, and only the kinds the method allows', () => {
         const m = model([], false);
         const targets = allocationTargets(m, 'Pump', ['System', 'LogicalComponent'], functions(m)).map(target => target.element.id);
-        expect(targets).toEqual(['pump', 'server', 'controller']);
+        expect(targets).toEqual(['pump', 'controller']);
         expect(targets).not.toContain('Pump');
         expect(targets).not.toContain('board');
     });

@@ -2,6 +2,47 @@
 
 Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## 1.0.0
+
+First stable release of MEMO Architect under [Semantic Versioning](https://semver.org/). Includes breaking ontology updates from `0.30.x`: read the [MEMO Ontology 1.0 release notes](https://memoarchitect.com/memo/release-notes/) before migrating an existing model.
+
+### Changed
+
+- **Apps & Tools** in the top bar is the one menu, with the pages grouped by what they are about. **All apps & guide** (`/apps`) describes each page.
+- Every feature is on: Ontology, Import, Design Review, Statistics, Model Diff and Next step no longer need `--experimental`. A person can switch one off in **Settings › Features**.
+- Clinical Procedures, Operational and Functional are separate pages with one design. A clinical procedure reads as a book, with its workflow, scenarios and steps.
+- Requirements, risk, Human factors, Verification and validation, Context, Functions, Logical, Software and Hardware have their own pages beside **Guided Pathways**.
+- SOUP and SBOM are separate pages. SOUP has the library, and the SOUP in each system with its requirements, defects, traceability, and risk and segregation.
+- **Design History** is now **Releases**.
+- Architect reads and writes the new relationship names `PackagedIn`, `DeployedOn` and `RunsOn`. The Deployment page offers the part that contains a processing node, in place of `HostedBy`.
+- **Breaking:** The `opensysml` compiler provider is removed. Architect supports `sysml-toolkit` and `syside`.
+
+### Added
+
+- **Verification & Validation** adds dedicated **Test workflows & scenarios** (`/verification/workflows`) and **Function → Test coverage** (`/verification/function-coverage`) views with `TestCategoryKind` (`software`, `hardware`, `firmware`, `system`, `cybersecurity`, `usability`, …) and `TestLevelKind` (`unit`, `integration`, `subassembly`, `system`) filters, live transitive `Test → Function → Requirement` resolution, and inline `ExercisesFunction` / `VerifiedBy` linking.
+- **Per-system scoping & Focus Mode:** Logical, Software, Hardware, Interfaces (ICDs), UI Screens, SOUP, and DHF all scope cleanly by System of Systems and constituent system; Nested System Explorer adds full-screen **Focus Mode**; **Glossary & Acronyms** (`/glossary`) gets a dedicated page.
+- **Hardware BOM JSON importer:** Import structured Hardware BOM JSON directly into SysML v2 alongside CycloneDX SBOM and CSV importers.
+- **Cybersecurity** shows one system or the whole model: threats by STRIDE category, the attack surface worked out from the architecture, stored information and trust boundaries, and the triage of vulnerabilities. It reads vulnerabilities from CycloneDX and writes the decisions as OpenVEX. It also exports draft tables based on SPECTRA as CSV, JSON or SysML, and lists what the model does not state. `memo-architect export spectra` and `memo-architect import spectra` do the same from the command line, both ways.
+- **Risk** brings the ISO 14971 libraries, the risk estimates, the hardware and software failure modes, the use-related risks and the clinical harms together, as sheets or in the explorer.
+- **Nested System Explorer** opens a system as an internal block diagram and goes down through its logical, hardware and software parts.
+- A nested system view, written in the model as `MemoNestedSystemView`, opens the same drawing from the view list and in books.
+- A view can reuse a smaller view, or declare one in its body, and shows its parts too.
+- An exported diagram keeps the colours of its ports. They came out black.
+- **BOM** lists the hardware parts of a system, and **SBOM** imports a CycloneDX file.
+- **Capabilities** and **Features** list what systems provide, and which systems realize it.
+- Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes.
+- **Settings › Colors** sets the color of a layer or an element kind. Diagrams have a legend.
+- Documents number their sections, views and tables, and can include a glossary, abbreviations and standards.
+- The document templates have a **Reports & Studies** group and a **Labeling & User Documentation** group.
+- The `standard-sysml-diagrams` example has a sample of each kind of diagram.
+
+### Fixed
+
+- Lines in a diagram go around the boxes in their way, and names stay clear of lines and of each other.
+- Opening a diagram no longer rewrites its saved layout.
+- A count in an exported document keeps its `label:`, and a count of nothing reads 0.
+- Documents write the values of an enumeration in plain words, in the preview and in the export: `information disclosure`, not `ThreatCategoryKind::informationDisclosure`.
+
 ## 0.30.4
 
 - Offline viewers now show project and ontology source references without local checkout or installation paths. Moving a project to another directory keeps the same content revision. Re-export existing viewers to remove paths from older copies.

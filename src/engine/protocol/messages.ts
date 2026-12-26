@@ -57,6 +57,8 @@ export type ServerMessage =
     | ErrorMessage
     | ImportResultMessage
     | SourceImportResultMessage
+    | SbomImportResultMessage
+    | BomImportResultMessage
     | SuspectReviewResultMessage
     | DiagramParseResultMessage
     | DiagramSourceResultMessage
@@ -441,6 +443,8 @@ export type ClientMessage =
     | ScreenCaptureUploadMessage
     | CsvImportMessage
     | SourceImportMessage
+    | SbomImportMessage
+    | BomImportMessage
     | SuspectReviewMessage
     | DiagramCreateMessage
     | QueryRunMessage
@@ -540,6 +544,47 @@ export interface ElementUpdateMessage {
     };
 }
 
+/** A top hardware or software part, written with what it realizes. */
+export interface RealizationWriteContext {
+    /** The usage of the system, or of one of its logical parts, that the new part realizes. */
+    realizesId: string;
+    /** The declaration it is written beside: the system's definition, or the definition the usage is inside. */
+    homeId: string;
+    kind: string;
+}
+
+/** A vulnerability as it is typed in or read from an imported file. */
+export interface VulnerabilityInput {
+    title: string;
+    cve?: string;
+    cwes: string[];
+    score?: number;
+    vector?: string;
+    description?: string;
+    /** The software, software versions and bill of materials entries it is in. */
+    affectedIds: string[];
+}
+
+/** An entry point as it is written: `partId` is the part it is on, which leads to a port its definition declares. */
+export interface EntryPointInput { id: string; name: string; partId?: string }
+
+/** Vulnerabilities to add or to extend, one decision about one, or a decision about entry points of the attack surface. `homeId` is the element it is written beside. */
+export type TriageWriteContext = { homeId: string } & (
+    | {
+        operation: 'add'; vulnerabilities: VulnerabilityInput[];
+        /** Software to name in vulnerabilities the model has already. */
+        alsoAffected?: { vulnerabilityId: string; softwareIds: string[] }[];
+    }
+    | {
+        operation: 'assess'; vulnerabilityId: string; softwareId?: string; systemId?: string;
+        status: string; reason?: string; statement?: string; fixedIn?: string; assessor?: string; date?: string;
+        /** The decision this one replaces. */
+        earlierId?: string;
+    }
+    | { operation: 'confirm'; entryPoints: EntryPointInput[]; systemId?: string; interfaceKind?: string; reachableFrom?: string; reachableBy?: string[]; note?: string }
+    | { operation: 'dismiss'; entryPoints: EntryPointInput[]; systemId?: string; reason: string; assessor?: string; date?: string }
+);
+
 /** Client requests a new element creation in SysML */
 export interface ElementCreateMessage {
     type: 'element:create';
@@ -552,6 +597,8 @@ export interface ElementCreateMessage {
         /** Server-owned native functional structure creation; id is empty until compilation. */
         functionContext?: FunctionalWriteContext;
         operationalContext?: OperationalWriteContext;
+        realizationContext?: RealizationWriteContext;
+        triageContext?: TriageWriteContext;
         attributes?: Record<string, string>;
         precondition: ModelMutationPrecondition;
         /** Answer with what the write would be (`WritePreview`) and write nothing. */
@@ -1464,6 +1511,7 @@ export interface DhfDocDTO {
      * the workbench files those under "Global" rather than under a system.
      */
     systemId?: string;
+    versionId?: string;
     templateId: string;
     /** Full markdown source including YAML frontmatter */
     content: string;
@@ -1476,6 +1524,8 @@ export interface DhfDocDTO {
 
 /** Project-level DHF settings persisted in .memo/dhf-settings.json */
 export interface DhfSettingsDTO {
+    systemId?: string;
+    versionId?: string;
     company?: string;
     product?: string;
     deviceType?: string;
@@ -1773,6 +1823,26 @@ export interface SourceImportPayload {
  * nothing; `import:apply` computes the same thing and writes the file the source
  * owns. Both answer with `source-import:result`.
  */
+export interface SbomImportMessage {
+    type: 'sbom:import';
+    payload: { requestId?: string; fileName: string; sysml: string };
+}
+
+export interface SbomImportResultMessage {
+    type: 'sbom:import:result';
+    payload: { requestId?: string; path?: string; error?: string };
+}
+
+export interface BomImportMessage {
+    type: 'bom:import';
+    payload: { requestId?: string; fileName: string; sysml: string };
+}
+
+export interface BomImportResultMessage {
+    type: 'bom:import:result';
+    payload: { requestId?: string; path?: string; error?: string };
+}
+
 export interface SourceImportMessage {
     type: 'import:preview' | 'import:apply';
     payload: SourceImportPayload;

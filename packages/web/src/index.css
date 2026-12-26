@@ -211,6 +211,9 @@ body .react-flow {
 }
 
 .memo-diagram-canvas .react-flow__pane.selection,
+/* A read-only drawing takes no pointer on its boxes; the buttons on them still open and unfold. */
+.react-flow__node button { pointer-events: auto; }
+
 .memo-diagram-canvas .react-flow__node.draggable {
     cursor: default;
 }
@@ -322,6 +325,27 @@ body .react-flow {
 .memo-diagram-tools [title]:focus-visible::after {
     opacity: 1;
 }
+
+/* The side dock scrolls when it is taller than the window. A box that scrolls clips what leaves it, and the dock's menus
+   and hints open to its right, so the box reaches over the drawing to give them room and lets the pointer through. */
+.memo-diagram-tools-scroll {
+    position: relative;
+    z-index: 20;
+    flex: 1;
+    min-height: 0;
+    margin-right: -300px;
+    padding-right: 300px;
+    overflow: hidden auto;
+    scrollbar-width: none;
+    pointer-events: none;
+}
+.memo-diagram-tools-scroll > * { pointer-events: auto; }
+
+/* The last button of the dock: along the top its menu opens below, down the side beside it, where there is room. */
+.memo-diagram-tools__export { top: calc(100% + 6px); left: 0; }
+.memo-diagram-tools--left .memo-diagram-tools__export { top: auto; bottom: 0; left: calc(100% + 8px); }
+/* The button's hint would cover the open menu. */
+.memo-diagram-tools [title]:has(+ .memo-diagram-tools__export)::after { display: none; }
 
 /* The action-flow rail is a two-column icon dock.  Toolbar primitives also
    serve the horizontal toolbar, where their content decides their width; pin

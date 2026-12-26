@@ -6,8 +6,10 @@ import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { createElement } from 'react';
 import { act } from 'react-dom/test-utils';
+import { MemoryRouter } from 'react-router-dom';
 import { Releases } from '../views/Releases';
 import { useModelStore } from '../store/model-store';
+import { useShownSystem } from '../components/ShownSystem';
 
 const diffs: Array<[string, string]> = [];
 const created: Array<Record<string, unknown>> = [];
@@ -61,7 +63,7 @@ function render(): HTMLElement {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
-    act(() => { root!.render(createElement(Releases)); });
+    act(() => { root!.render(createElement(MemoryRouter, null, createElement(Releases))); });
     return container;
 }
 const click = (element: Element | null) => act(() => { (element as HTMLElement).click(); });
@@ -85,6 +87,10 @@ const choose = (view: HTMLElement, system: string, stage: 'Released' | 'In prepa
     click([...view.querySelectorAll('[role="radio"]')].find(b => b.textContent === stage)!);
     if (release) change(view.querySelector('[data-testid="choose-release"]'), release);
 };
+const chooseForRelease = (view: HTMLElement, system: string) => {
+    click(view.querySelector('button[aria-label="System of the release"]'));
+    click(document.querySelector(`[role="option"][data-value="${system}"]`));
+};
 const offered = (view: HTMLElement) => [...view.querySelectorAll('[data-testid="choose-release"] option')].map(o => o.textContent);
 
 describe('the Design History page', () => {
@@ -95,6 +101,48 @@ describe('the Design History page', () => {
         expect(view.querySelector('[data-testid="release-facts"]')!.textContent).toBe('Pump · PN-relPumpA · revision A · released · commit aaaaaaa');
         choose(view, 'Pump', 'In preparation');
         expect(offered(view)).toEqual(['relPumpB · revision B · draft']);
+    });
+
+    it('tells the top bar which system is chosen, until the page closes', () => {
+        useModelStore.setState({ workspace: 'Lab' });
+        const view = render();
+        expect(useShownSystem.getState().id).toBe('Lab');
+        choose(view, 'Pump');
+        expect(useShownSystem.getState().id).toBe('Pump');
+        expect(useModelStore.getState().workspace).toBe('Lab');
+        act(() => root!.unmount()); root = null;
+        expect(useShownSystem.getState().id).toBeUndefined();
+    });
+
+    it('lists every system of the model, nested as the model holds them, on the page and in Create a release', () => {
+        const withSystems = {
+            ...model,
+            elements: { ...model.elements, Monitor: el('Monitor', 'System', { isDefinition: true }), LabVersion: el('LabVersion', 'ReleaseRecord', { isDefinition: true }) },
+            workspaceMembership: { membership: {}, workspaces: [
+                { root: 'Lab', name: 'Lab', scope: 'sos' }, { root: 'Pump', name: 'Pump', scope: 'system', parents: ['Lab'] }, { root: 'Monitor', name: 'Monitor', scope: 'system', parents: ['Lab', 'Group'] }, { root: 'Group', name: 'Group', scope: 'virtual' },
+            ] },
+        };
+        useModelStore.setState({ model: withSystems as never, workspace: 'Monitor' });
+        const view = render();
+        const listed = () => [...document.querySelectorAll('[role="option"]')].map(o => o.getAttribute('data-value'));
+        // A system with no release is listed, and opens saying so; a type of record is no release, and a group has none.
+        expect(view.querySelector('[data-testid="no-release"]')!.textContent).toBe('Monitor has no released version yet.');
+        expect(view.querySelector('[data-testid="unnamed-releases"]')).toBeNull();
+        click(view.querySelector('button[aria-label="System"]'));
+        expect(listed()).toEqual(['Lab', 'Monitor', 'Pump']);
+        click(document.querySelector('[role="option"][data-value="Monitor"]'));
+        click(view.querySelector('[data-testid="create-release"]'));
+        expect(view.querySelector('button[aria-label="System of the release"]')!.textContent).toContain('Monitor');
+        click(view.querySelector('button[aria-label="System of the release"]'));
+        expect(listed()).toEqual(['Lab', 'Monitor', 'Pump']);
+    });
+
+    it('names a release that says no system, and does not list it as one', () => {
+        useModelStore.setState({ model: { ...model, elements: { ...model.elements, relLost: record('relLost', 'draft', 'A', '') } } as never });
+        const view = render();
+        expect(view.querySelector('[data-testid="unnamed-releases"]')!.textContent).toBe('One release does not say which system it is of, so no system lists it: relLost.');
+        click(view.querySelector('button[aria-label="System"]'));
+        expect([...document.querySelectorAll('[role="option"]')].map(o => o.getAttribute('data-value'))).toEqual(['Lab', 'Pump']);
     });
 
     it('opens on the system worked on, and on a system with no released version says what is in preparation', () => {
@@ -180,7 +228,7 @@ describe('the Design History page', () => {
     it('creates a release in the file that holds records, with every statement in one request', async () => {
         const view = render();
         click(view.querySelector('[data-testid="create-release"]'));
-        change(view.querySelector('[data-testid="release-item"]'), 'Pump');
+        chooseForRelease(view, 'Pump');
         change(view.querySelector('[data-testid="release-name"]'), 'relPumpC');
         change(view.querySelector('[data-testid="release-pn"]'), 'PN-9');
         change(view.querySelector('[data-testid="release-revision"]'), 'C');
@@ -200,7 +248,7 @@ describe('the Design History page', () => {
         createAnswer = { success: false, error: 'There are uncommitted changes in model/systems/pump' };
         const view = render();
         click(view.querySelector('[data-testid="create-release"]'));
-        change(view.querySelector('[data-testid="release-item"]'), 'Pump');
+        chooseForRelease(view, 'Pump');
         change(view.querySelector('[data-testid="release-name"]'), 'relPumpC');
         change(view.querySelector('[data-testid="release-pn"]'), 'PN-9');
         change(view.querySelector('[data-testid="release-revision"]'), 'C');

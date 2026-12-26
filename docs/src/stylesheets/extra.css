@@ -23,21 +23,28 @@
 .md-header {
   background: #0B1E2D !important;
   box-shadow: 0 1px 0 rgba(45, 212, 168, 0.2);
-  font-family: ui-sans-serif, system-ui, sans-serif;
 }
 
+/* The bar is dark in both colour schemes, and Zensical's default text is dark in the light one. */
+.md-header,
+.md-header__title,
+.md-header__button,
+.md-source,
+.md-search__button,
+.md-tabs { color: rgba(255, 255, 255, 0.87); }
+.md-search__button { background: rgba(255, 255, 255, 0.10); }
+
 .md-header__title {
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 0.95rem;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.01em;
   color: rgba(255, 255, 255, 0.9);
 }
 
 /* Site name portion — teal accent like app nav active item */
 .md-header__topic:first-child .md-ellipsis {
   color: #2DD4A8;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .md-header__button.md-logo {
@@ -58,10 +65,15 @@
 }
 
 .md-tabs__link {
-  color: rgba(255, 255, 255, 0.55) !important;
-  font-size: 0.82rem;
-  font-weight: 500;
+  color: rgba(255, 255, 255, 0.68) !important;
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
   opacity: 1 !important;
+}
+
+.md-tabs__link--active {
+  font-weight: 850;
 }
 
 .md-tabs__link--active,
@@ -190,19 +202,27 @@
 /* ── Links — light mode: darker teal for contrast on white ──────────────── */
 [data-md-color-scheme="default"] .md-typeset a {
   color: #0A7A6A;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 0.15em;
 }
 
 [data-md-color-scheme="default"] .md-typeset a:hover {
-  color: #1B3A4B;
+  color: #082744;
+  text-decoration: underline;
 }
 
 /* ── Links — dark mode: bright teal on dark bg ──────────────────────────── */
 [data-md-color-scheme="slate"] .md-typeset a {
   color: #2DD4A8;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 0.15em;
 }
 
 [data-md-color-scheme="slate"] .md-typeset a:hover {
   color: #50e8c0;
+  text-decoration: underline;
 }
 
 /* ── Tables ─────────────────────────────────────────────────────────────── */
@@ -250,10 +270,15 @@
   --md-default-bg-color: var(--memo-paper);
 }
 
-/* Tight display headings, as in the introduction deck */
-.md-typeset h1 { font-weight: 800; letter-spacing: -0.03em; }
-.md-typeset h2 { font-weight: 750; letter-spacing: -0.02em; }
-.md-typeset h3 { font-weight: 700; letter-spacing: -0.01em; }
+/* Tight display headings & body ink, identical to MEMO Ontology docs */
+.md-typeset { color: #263746; }
+[data-md-color-scheme="slate"] .md-typeset { color: rgba(232, 241, 248, 0.87); }
+.md-typeset h1 { color: var(--memo-ink); font-weight: 850; letter-spacing: -0.03em; }
+.md-typeset h2 { color: var(--memo-ink); font-weight: 800; letter-spacing: -0.025em; }
+.md-typeset h3 { color: var(--memo-ink); font-weight: 750; letter-spacing: -0.015em; }
+[data-md-color-scheme="slate"] .md-typeset h1,
+[data-md-color-scheme="slate"] .md-typeset h2,
+[data-md-color-scheme="slate"] .md-typeset h3 { color: #e8f1f8; }
 [data-md-color-scheme="default"] .md-typeset h1 { color: var(--memo-ink); }
 
 /* Soft rounded card frames for tables and admonitions */
@@ -322,3 +347,302 @@
 .sysml-highlight .sysml-operator { color: #ffcf73; font-weight: 800; }
 .sysml-highlight .sysml-string { color: #a9dc98; }
 .sysml-highlight .sysml-number { color: #ffb86b; }
+
+/* ── Consistent MkDocs Material typography scale (html=125% -> 1rem=20px) ─ */
+.md-typeset {
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.md-typeset .admonition,
+.md-typeset details {
+  font-size: 0.74rem;
+}
+
+.md-typeset table:not([class]) {
+  font-size: 0.72rem;
+}
+
+.md-typeset code,
+.md-typeset pre > code {
+  font-size: 0.85em;
+}
+
+.md-nav {
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.md-tabs__link {
+  font-size: 0.76rem;
+}
+
+/* ── Visual hero & card grid (EventCatalog / Sparx EA / MEMO Ontology style) */
+.memo-hero {
+  background: linear-gradient(135deg, #0B1E2D 0%, #1B3A4B 100%);
+  color: #F8FAFC;
+  border-radius: 14px;
+  padding: 28px 32px;
+  margin-bottom: 24px;
+  border: 1px solid rgba(45, 212, 168, 0.28);
+}
+
+.memo-hero h1 {
+  color: #FFFFFF !important;
+  margin: 4px 0 10px !important;
+}
+
+.memo-hero p {
+  color: rgba(248, 250, 252, 0.88);
+  margin: 0 0 12px;
+}
+
+.memo-hero a {
+  color: #2DD4A8 !important;
+  font-weight: 600;
+}
+
+.memo-kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #2DD4A8 !important;
+  margin-bottom: 4px !important;
+}
+
+.memo-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin: 16px 0 24px;
+}
+
+.memo-card {
+  --card-accent: #0F766E;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  background: var(--md-default-bg-color, #FFFFFF);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+[data-md-color-scheme="slate"] .memo-card {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.memo-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(11, 30, 45, 0.1);
+}
+
+.memo-card-teal   { --card-accent: #2D5F5D; }
+.memo-card-blue   { --card-accent: #365578; }
+.memo-card-purple { --card-accent: #584C7A; }
+.memo-card-orange { --card-accent: #8A5A36; }
+.memo-card-green  { --card-accent: #37634B; }
+.memo-card-rose   { --card-accent: #7E3F4E; }
+
+/* Solid colored header band (direct h3 cards) */
+.memo-card > h3 {
+  background: var(--card-accent);
+  color: #FFFFFF !important;
+  margin: 0 !important;
+  padding: 12px 16px !important;
+  font-size: 0.86rem !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+}
+
+.memo-card > h3 a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #FFFFFF !important;
+  text-decoration: none !important;
+}
+
+.memo-card > h3 a::after {
+  content: "\2192";
+  font-weight: 600;
+  opacity: 0.9;
+  transition: transform 140ms ease;
+}
+
+.memo-card:hover > h3 a::after {
+  transform: translateX(2px);
+}
+
+/* Solid colored header band (icon + h3 cards) */
+.memo-card > .memo-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card-accent);
+  color: #FFFFFF;
+  margin: 0;
+  padding: 11px 16px;
+}
+
+.memo-card > .memo-card-head .memo-tile-icon {
+  background: rgba(255, 255, 255, 0.2) !important;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.memo-card > .memo-card-head h3 {
+  flex: 1;
+  margin: 0 !important;
+  font-size: 0.86rem !important;
+  font-weight: 700 !important;
+  color: #FFFFFF !important;
+  line-height: 1.3 !important;
+}
+
+.memo-card > .memo-card-head h3 a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #FFFFFF !important;
+  text-decoration: none !important;
+}
+
+.memo-card > .memo-card-head h3 a::after {
+  content: "\2192";
+  font-weight: 600;
+  opacity: 0.9;
+  transition: transform 140ms ease;
+}
+
+.memo-card:hover > .memo-card-head h3 a::after {
+  transform: translateX(2px);
+}
+
+/* Card body text & lists — crisp contrast */
+.memo-card > p {
+  margin: 0 !important;
+  padding: 14px 16px;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--md-default-fg-color, #1E293B);
+}
+
+.memo-card > p + p {
+  padding-top: 0;
+}
+
+.memo-card > ul {
+  margin: 0 !important;
+  padding: 0 16px 12px 32px !important;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--md-default-fg-color, #1E293B);
+}
+
+.memo-card > ul li {
+  margin-bottom: 5px;
+}
+
+.memo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 !important;
+  padding: 12px 16px 0 !important;
+}
+
+.memo-chips + p {
+  padding-top: 10px;
+}
+
+.memo-chip {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--md-default-fg-color, #0B1E2D);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+[data-md-color-scheme="slate"] .memo-chip {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* ── Launcher-style colored rounded-square tile icons ───────────────────── */
+.memo-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.memo-card-head h3 {
+  margin: 0 !important;
+}
+
+.memo-tile-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #FFFFFF;
+}
+
+.memo-tile-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── Page header with launcher tile icon and subtle route pill ─────────── */
+.memo-page-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+}
+
+.memo-page-head .memo-tile-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+}
+
+.memo-page-head .memo-tile-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.memo-page-head h1 {
+  margin: 0 !important;
+  line-height: 1.2 !important;
+}
+
+.memo-route-pill {
+  display: inline-block;
+  font-family: var(--md-code-font-family);
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(15, 118, 110, 0.1);
+  color: #0F766E;
+  vertical-align: middle;
+  margin-left: 8px;
+}

@@ -84,7 +84,7 @@ is printed on startup. Pass `--read-only` to force the disposable copy either wa
 
 ```bash
 memo-architect --example gpca
-memo-architect --example sysml-diagram-samples
+memo-architect --example standard-sysml-diagrams
 memo-architect --example gpca --read-only
 ```
 

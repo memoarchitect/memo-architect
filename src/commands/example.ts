@@ -40,7 +40,7 @@ const EXTERNAL_EXAMPLES: Record<string, string> = {
 
 /**
  * Find a local checkout of an external example repository: under
- * MEMO_EXAMPLES_ROOT, beside the ontology checkout (the memo-meta layout), or
+ * MEMO_EXAMPLES_ROOT, beside the ontology checkout (sibling layout), or
  * in or beside the current directory.
  */
 export function resolveExternalExample(ontologyRoot: string, name: string): string | undefined {

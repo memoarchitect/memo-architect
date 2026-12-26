@@ -11,7 +11,7 @@ import type { DiagramDTO, MemoElement, MemoModelDTO, ViewKind } from '@engine/br
 import { DIAGRAM_TYPE_META, VIEW_KIND_META } from '../../../constants';
 import { computeLayout } from '../../../views/layout';
 import {
-    computeGeneralViewLayout, resolveGeneralMode, buildGeneralViewTree,
+    computeGeneralViewLayout, resolveGeneralMode, buildGeneralViewTree, isPackageDiagram,
 } from '../../../views/templates/general-view';
 import { computeInterconnectionLayout } from '../../../views/templates/interconnection-view';
 import { computeActionFlowViewLayout } from '../../../views/templates/actionflow-view';
@@ -112,8 +112,8 @@ export async function computeDiagramScene(request: SceneRequest): Promise<Notati
     const viewpointFilter = buildViewpointFilter(request);
     const hint = diagram?.properties?.layoutHint;
     const wantsUsageLevel = hint === 'tree' || hint === 'containment';
-    const generalTree = buildGeneralViewTree(model, viewpointFilter, diagram?.relationshipTypes, undefined, wantsUsageLevel);
-    const generalMode = resolveGeneralMode(diagram?.properties, generalTree.childrenMap.size > 0);
+    const generalTree = buildGeneralViewTree(model, viewpointFilter, diagram?.relationshipTypes, undefined, wantsUsageLevel, isPackageDiagram(diagram));
+    const generalMode = isPackageDiagram(diagram) ? 'containment' : resolveGeneralMode(diagram?.properties, generalTree.childrenMap.size > 0);
     const diagramProfile = resolveDiagramProfile({ viewKind, diagramKind: diagram?.diagramKind, diagramType: diagram?.diagramType, generalMode });
     const positionCache = new Map<string, { x: number; y: number }>();
 
@@ -129,6 +129,7 @@ export async function computeDiagramScene(request: SceneRequest): Promise<Notati
     } else if (diagramProfile === 'interconnection') {
         result = await computeInterconnectionLayout(model, {
             viewpointFilter,
+            diagramType: diagram?.diagramType,
             relationshipTypes: diagram?.relationshipTypes,
             collapsedNodes: new Set(),
             onToggleCollapse: () => {},
@@ -157,7 +158,8 @@ export async function computeDiagramScene(request: SceneRequest): Promise<Notati
         result = await computeGeneralViewLayout(model, {
             mode: generalMode,
             viewpointFilter,
-            expandedNodes: expandAll(buildGeneralViewTree(model, viewpointFilter, diagram?.relationshipTypes, undefined, wantsUsageLevel)),
+            expandedNodes: expandAll(generalTree),
+            byPackage: isPackageDiagram(diagram),
             nodeDirections: new Map(),
             callbacks: NO_CALLBACKS,
             positionCache,

@@ -32,7 +32,7 @@ The **Model Explorer** is the browser view you use most:
   by kind in every state.
 - Folder counts show how many elements each folder holds.
 
-Document views—the DHF documents in **Sidebar › Views › Documents**—are also browser
+Document views—the DHF documents in **Apps & Tools › Documents**—are also browser
 views: a tree of sections drawn from the model.
 
 ## Related

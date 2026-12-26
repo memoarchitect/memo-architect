@@ -10,6 +10,7 @@
 
 import { useMemo, useState } from 'react';
 import { useModelStore } from '../store/model-store';
+import { PageFrame } from '../components/ui/PageFrame';
 import { requestImpact } from '../store/ws-client';
 import { projectRows } from '../lib/projects-view';
 import { releaseRecords } from '../lib/releases-view';
@@ -60,11 +61,7 @@ export function Change() {
     );
 
     return (
-        <div data-testid="change" style={{ flex: 1, overflow: 'auto', padding: '32px 40px', color: COLOR.primary, minHeight: 0 }}>
-            <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Change</h1>
-            <p style={{ fontSize: FONT.sm, color: COLOR.muted, margin: '0 0 6px', maxWidth: 780 }}>
-                A project is a change set in an iteration. It feeds the releases it contributes to, and a variant records the project that introduced it.
-            </p>
+        <PageFrame title="Projects and impact" about="A project is one piece of change. It feeds the releases it contributes to. Below, see everything your current edits reach: requirements, risks, tests, systems and releases."><div data-testid="change">
 
             <h2 style={section}>Projects</h2>
             {projects.length === 0 ? <p style={{ fontSize: FONT.sm, color: COLOR.muted }}>No project is declared. A project is a <code>Project</code> that <code>#Feeds</code> the releases it contributes to.</p> : (
@@ -107,7 +104,7 @@ export function Change() {
                     {report && <Impact report={report} group={group} packageOf={id => model.elements[id]?.package} />}
                 </>
             )}
-        </div>
+        </div></PageFrame>
     );
 }
 

@@ -3,7 +3,7 @@
 The base MEMO ontology includes AADL execution kinds (`SoftwareProcess`,
 `SoftwareThread`, `ProcessingNode`, `OperatingSystem`, `OperatingSystemKernel`,
 `Container`, `ContainerRuntime`, `ContainerImage`, `CloudService`,
-`CloudDataStore`, `DeployedOn`), as well as opt-in middleware packages for
+`CloudDataStore`, `RunsOn`), as well as opt-in middleware packages for
 [Messaging](../middleware/messaging.md) and [ROS 2](../middleware/ros.md).
 
 When a project needs domain vocabulary outside the core ontology—surgical
@@ -16,7 +16,7 @@ procedure workflows or human anatomy—it imports an **extension**.
 An extension is a plain SysML package that **specializes base kinds**. It adds
 no new metaclass and no parallel relationship set:
 
-- Its definitions specialize base definitions (`ClinicalProcedureWorkflow :> ClinicalWorkflow`),
+- Its definitions specialize base definitions (`ClinicalProcedure :> ClinicalUseCase`),
   so every rule, view and relationship that applies to the base kind applies to them.
 - Its definition names start with the extension's prefix (`Clinical…`, `Anatomy…`),
   so two extensions can never collide.
@@ -31,9 +31,11 @@ no new metaclass and no parallel relationship set:
 
 | Extension | Adds | Builds on | Page |
 |---|---|---|---|
-| `clinical` | Clinical procedure workflows with procedure codes and objectives | anatomy | [Clinical and anatomy](clinical-anatomy.md) |
-| `anatomy` | Human anatomy from the Foundational Model of Anatomy, generated into your project | — | [Clinical and anatomy](clinical-anatomy.md) |
-| `template` | The skeleton to copy when writing your own | — | [Write your own](authoring.md) |
+| `clinical` | Clinical procedure workflows, instruments, indications, and endpoints | `anatomy` | [Clinical](clinical.md) |
+| `anatomy` | Human anatomy generated from the Foundational Model of Anatomy (FMA) | — | [Anatomy](anatomy.md) |
+| `messaging` | Publish/subscribe topics, brokers, and message contracts | — | [Messaging](../middleware/messaging.md) |
+| `ros` | ROS 2 nodes, topics, services, actions, and IDL/msg generation | `messaging` | [ROS 2](../middleware/ros.md) |
+| `template` | The skeleton to copy when writing your own extension | — | [Write your own](authoring.md) |
 
 ## Use an extension in a project
 

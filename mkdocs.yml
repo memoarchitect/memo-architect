@@ -27,11 +27,13 @@ theme:
   logo: images/logo-brain.svg
   favicon: images/favicon.svg
   features:
+    - navigation.footer
     # navigation.sections is deliberately absent: it renders second-level
     # groups as flat bold headers. Without it the groups collapse and expand,
     # which is what lets Learn the Model, Use the Workbench, and Practical
     # Guides nest. Matches the memo ontology docs.
     - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.indexes
     - navigation.top
     - toc.follow
@@ -46,9 +48,13 @@ extra_css:
   - stylesheets/extra.css
 
 extra_javascript:
+  - https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js
   - javascripts/image-zoom.js
 
 markdown_extensions:
+  - pymdownx.arithmatex:
+      generic: true
+  - footnotes
   - admonition
   - pymdownx.details
   - pymdownx.superfences:
@@ -57,6 +63,9 @@ markdown_extensions:
         # dependency-free formatter, shared with the memo ontology docs.
         - name: sysml
           class: sysml
+          format: !!python/name:sysml_highlight.sysml_fence_format
+        - name: kerml
+          class: kerml
           format: !!python/name:sysml_highlight.sysml_fence_format
         - name: mermaid
           class: mermaid
@@ -84,45 +93,50 @@ plugins:
   - search
 
 nav:
-  - Start Here:
-      # A bare index.md is the section landing page under navigation.indexes,
-      # the same shape the memo ontology docs use for Home.
-      - index.md
-      - 0.26 Workbench Guide: users/release-0.26.md
-      - Choose the Right MEMO Product: users/choose-layer.md
-      - Prerequisites: users/prerequisites.md
-      - Installation: users/installation.md
-      - Running a Project: users/running.md
-      - First Workbench Session: users/first-session.md
-  - Use Architect:
-      - Feature Tour: users/features.md
-      - Learn the Model:
-          - Layers and Their Questions: users/layers.md
-          - Choosing Elements: users/elements.md
-          - Connecting Elements: users/relationships.md
-          - Worked GPCA Example: users/gpca-example.md
-      - Use the Workbench:
-          - Workbench UI: users/ui-usage.md
-          - Books, Viewpoints and Diagrams: users/viewpoints-diagrams.md
-          - Validation and Closure: users/validation.md
-          - Analysis Tools: users/analysis-tools.md
-          - Features and Design Options: users/variability.md
-          - Design History: users/design-history.md
-          - Custom Dashboards: users/dashboards.md
-          - DHF Workbench: users/dhf-workbench.md
-          - Intelligence and AI: users/ai-features.md
-          - AI Coding Tools (MCP): users/mcp-cursor.md
-      - Practical Guides:
-          - Guide Map: users/guides-index.md
-          - Start a New Project: users/new-project.md
-          - Model Your Device: users/modeling-guide.md
-          - Import Existing Data: users/importing-data.md
-          - End-to-End Tutorial: users/medical-device-tutorial.md
-          - Command Line Usage: users/cli-usage.md
+  - Home: index.md
+  - Features & Capabilities: features-capabilities.md
+  - Get Started:
+      - Prerequisites & Compilers: getting-started/prerequisites.md
+      - Installation: getting-started/installation.md
+      - Initialize & Project Structure: getting-started/project-structure.md
+      - 5-Minute Quickstart: getting-started/quickstart.md
+  - Apps & Tools:
+      - Overview: workbench/overview.md
+      - Explore:
+          - Home & Overview: workbench/explore.md
+          - Books, Pathways & Views: workbench/explore/books.md
+          - Nested System Explorer: workbench/explore/nested-system-explorer.md
+          - Model Explorer & Glossary: workbench/explore/model-explorer-glossary.md
+      - Behavioral:
+          - Context & Clinical Procedures: workbench/behavioral/context-clinical.md
+          - Operational & Functional: workbench/behavioral/functions-operational.md
+          - Capabilities & Features: workbench/behavioral/capabilities-features.md
+      - Structural:
+          - Systems & Logical: workbench/structural/systems-logical.md
+          - Interfaces (ICDs): workbench/structural/interfaces.md
+      - Software:
+          - Software Architecture: workbench/software/architecture.md
+          - UI Screens: workbench/software/ui-screens.md
+          - SOUP (IEC 62304): workbench/software/soup.md
+          - Cybersecurity & SBOM: workbench/software/cyber-sbom.md
+      - Hardware: workbench/hardware.md
+      - Assurance:
+          - Requirements: workbench/assurance/requirements.md
+          - Risk Analysis (ISO 14971): workbench/assurance/risk.md
+          - Human Factors & V&V: workbench/assurance/verification-hf.md
+      - Review:
+          - Traceability, DSM & Review: workbench/review/traceability-dsm.md
+          - Rules & Statistics: workbench/review/rules-statistics.md
+      - Artifacts:
+          - DHF Workbench: workbench/artifacts/dhf.md
+          - Releases & Jupyter Analysis: workbench/artifacts/releases-analysis.md
+      - Tools & Workspace:
+          - Settings & Ontology Viewer: workbench/tools/settings-ontology.md
+          - Variability, Import, Impact & AI/MCP: workbench/tools/variability-ai-mcp.md
   - Modeling:
-      - modeling/index.md
+      - Overview: modeling/index.md
       - Layers:
-          - modeling/layers/index.md
+          - Overview: modeling/layers/index.md
           - Context: modeling/layers/context.md
           - Operational: modeling/layers/operational.md
           - Requirements: modeling/layers/requirements.md
@@ -136,15 +150,15 @@ nav:
           - Human Factors: modeling/layers/human-factors.md
           - Verification and Validation: modeling/layers/verification.md
           - Variability: modeling/layers/variability.md
-      - Middleware:
+      - Extensions:
+          - Overview: modeling/extensions/index.md
+          - Clinical: modeling/extensions/clinical.md
+          - Anatomy: modeling/extensions/anatomy.md
           - Messaging: modeling/middleware/messaging.md
           - ROS 2: modeling/middleware/ros.md
-      - Extensions:
-          - modeling/extensions/index.md
-          - Clinical and Anatomy: modeling/extensions/clinical-anatomy.md
           - Write Your Own: modeling/extensions/authoring.md
       - Views and Diagrams:
-          - modeling/views/index.md
+          - Overview: modeling/views/index.md
           - General: modeling/views/general.md
           - Use Case and Context: modeling/views/use-case-and-context.md
           - Interconnection (IBD): modeling/views/interconnection.md
@@ -153,18 +167,30 @@ nav:
           - Sequence: modeling/views/sequence.md
           - Grid: modeling/views/grid.md
           - Browser: modeling/views/browser.md
-  - Concepts and Design:
+          - Define a Custom View: modeling/views/custom-views.md
+  - CLI & Scripts:
+      - CLI Reference: cli/commands.md
+      - Importing Data:
+          - Overview: cli/import/index.md
+          - CSV (Requirements, Components, Risks): cli/import/csv.md
+          - SBOM (CycloneDX JSON): cli/import/sbom.md
+          - Hardware BOM (JSON): cli/import/bom.md
+          - SPECTRA & External Tools: cli/import/external-tools.md
+      - Exporting Data: cli/export.md
+      - Scripts & Build Gates: developers/scripts.md
+  - Developers:
       - How Architect Works: concepts/architect.md
       - Codebase Overview: developers/codebase-overview.md
+      - Extend with a Plugin: developers/plugin-development.md
       - Modeling Configuration: developers/config/medical-domain.md
       - Viewpoint Configuration: developers/config/reference.md
-  - Contribute:
-      - Contributing: developers/development/contributing.md
-      - Extend with a Plugin: developers/plugin-development.md
       - SysIDE Configuration: developers/syside-configuration.md
-  - MEMO Family:
-      - Product website: https://memoarchitect.com/
-      - Ontology documentation: https://memoarchitect.com/memo/
-      - Tools documentation: https://memoarchitect.com/memo-tools/
-      - Architect documentation: https://memoarchitect.com/memo-architect/
-  - Release notes: release-notes.md
+      - Contributing: developers/development/contributing.md
+  - Release Notes: release-notes.md
+  - Community:
+      - Product Website: https://memoarchitect.com/
+      - Engineering Blog: https://memoarchitect.com/blog/
+      - Community & Discussions: https://memoarchitect.com/community/
+      - Announcements: https://github.com/memoarchitect/community/discussions/categories/announcements
+      - MEMO Ontology Docs: https://memoarchitect.com/memo/
+      - GitHub Repository: https://github.com/memoarchitect/memo-architect

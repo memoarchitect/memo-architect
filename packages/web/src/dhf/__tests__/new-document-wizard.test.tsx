@@ -16,7 +16,10 @@ beforeEach(() => {
         memoTemplates: true,
         projectMemoTemplates: true,
         preferencesLoaded: true,
-        model: null,
+        model: {
+            elements: { unit: { id: 'unit', kind: 'System', name: 'Unit' } }, relationships: [],
+        } as unknown as import('@engine/browser').MemoModelDTO,
+        dhfSettings: { ...useModelStore.getState().dhfSettings, systemId: 'unit', versionId: 'working' },
         availableOntologies: [],
     });
     container = document.createElement('div');
@@ -79,7 +82,7 @@ describe('NewDocumentWizard', () => {
         expect(folderNodes.every(el => el.getAttribute('aria-expanded') === 'false')).toBe(true);
         const folderLabels = folderNodes.map(el => el.getAttribute('aria-label') ?? el.textContent ?? '');
         expect(folderLabels).not.toContain('21 CFR Part 820');
-        expect(folderLabels).not.toContain('FDA Cybersecurity Guidance 2023');
+        expect(folderLabels).not.toContain('FDA Cybersecurity Guidance');
     });
 
     it('supports tree expand/collapse, single selection, and toggling MEMO templates off', async () => {
@@ -138,6 +141,7 @@ describe('NewDocumentWizard', () => {
         expect(onCreate).toHaveBeenCalledTimes(1);
         expect(onCreate.mock.calls[0][0]).toHaveLength(1);
         expect(onCreate.mock.calls[0][0][0]).toMatchObject({
+            systemId: 'unit', versionId: 'working', dhf: true,
             title: 'Untitled Document',
             templateId: 'blank',
             groupLabel: 'Architecture & Design',

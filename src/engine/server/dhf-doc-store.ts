@@ -63,6 +63,7 @@ export function loadWorkbenchDocuments(projectRoot: string, dhfOnly = false): Dh
                 id,
                 title: typeof meta.title === 'string' ? meta.title : id,
                 group: typeof meta.group === 'string' ? meta.group : '',
+                versionId: typeof meta.versionId === 'string' ? meta.versionId : undefined,
                 systemId: typeof meta.system === 'string' && meta.system.trim() ? meta.system : undefined,
                 templateId: typeof meta.template === 'string' ? meta.template : '',
                 content,
@@ -96,6 +97,7 @@ export function saveDhfDoc(projectRoot: string, doc: DhfDocDTO): void {
     // A project-wide document carries no `system:` key at all, rather than an
     // empty one: the absence is the fact, and an empty string would round-trip
     // back as a system named "".
+    if (doc.versionId) merged.versionId = doc.versionId; else delete merged.versionId;
     if (doc.systemId) merged.system = doc.systemId; else delete merged.system;
     if (doc.authors.trim()) merged.authors = linesToList(doc.authors); else delete merged.authors;
     if (doc.approvers.trim()) merged.approvers = linesToList(doc.approvers); else delete merged.approvers;

@@ -933,6 +933,27 @@ describe('bypassBindingDelegates (IBD toggle for binding/delegate nodes)', () =>
         ]);
     });
 
+    it('keeps a lane between the frame and a part that a line runs back to', async () => {
+        const inside = (id: string) => ({ ...mkPart(id, 'LogicalComponent'), parentId: 'frame' });
+        const flow = (id: string, from: string, to: string) => mkRel(id, 'ComponentExchange', `${from}.out`, `${to}.in`);
+        const roomBeside = async (relationships: unknown[]) => {
+            const elements = Object.fromEntries(['first', 'second'].flatMap(id => [[id, inside(id)], [`${id}.in`, mkPort(`${id}.in`, id, 'in')], [`${id}.out`, mkPort(`${id}.out`, id, 'out')]]));
+            const composed = ['first', 'second'].map(id => mkRel(`c-${id}`, 'composes', 'frame', id));
+            const { nodes } = await computeInterconnectionLayout({ elements: { frame: mkPart('frame', 'LogicalComponent'), ...elements }, relationships: [...composed, ...relationships] } as never, { connectionDisplay: 'all' });
+            return Math.min(...['first', 'second'].map(id => nodes.find(node => node.id === id)!.position.x));
+        };
+        const forward = await roomBeside([flow('go', 'first', 'second')]);
+        expect(await roomBeside([flow('go', 'first', 'second'), flow('back', 'second', 'first')])).toBeGreaterThanOrEqual(forward + 40);
+    });
+
+    it('keeps a bind to a port inside a port when the line runs to the outer one', () => {
+        const portOwner = new Map([['station.plug', 'station'], ['station.plug.power', 'station'], ['converter.dcOut', 'converter'], ['vehicle.inlet', 'vehicle']]);
+        const rels = [mkRel('rBind', 'bind', 'converter.dcOut', 'station.plug.power'), mkRel('rPlug', 'ComponentExchange', 'station.plug', 'vehicle.inlet')];
+        const result = bypassBindingDelegates(rels, rels, new Map([['station', ['converter']]]), portOwner, () => true, undefined, undefined, new Map([['station.plug.power', 'station.plug']]));
+        expect(result.connectors.map(({ id }) => id)).toEqual(['rPlug', 'rBind']);
+        expect(result.hiddenPartIds.size).toBe(0);
+    });
+
     it('bypasses a nested subsystem boundary bind directly to its inner part while keeping the parent container', () => {
         const portOwner = new Map([
             ['subsys.out', 'subsys'],
@@ -1059,9 +1080,9 @@ describe('bypassBindingDelegates (IBD toggle for binding/delegate nodes)', () =>
         const withLegend = await computeInterconnectionLayout(model, {
             viewpointFilter: el => el.kind !== 'ColorStyle',
             connectionDisplay: 'all',
-            legendColorOfRelationship: () => '#0F766E',
+            legendSwatchOfRelationship: () => ({ color: '#0F766E', lineStyle: 'dotted' as const }),
         });
-        expect(withLegend.edges[0].style?.stroke).toBe('#0F766E');
+        expect(withLegend.edges[0].style).toMatchObject({ stroke: '#0F766E', strokeDasharray: '2 4' });
     });
 
     it('enforces zero sibling part overlap (resolveSiblingOverlaps & multi-container IBD)', async () => {

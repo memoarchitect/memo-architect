@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { markdownToDhfDocument, parseInlines } from '../dhf/markdown-to-ir.js';
 import type { DhfTable, DhfList, DhfParagraph, DhfImage } from '../dhf/document-ir.js';
+import { diagramNote } from '../dhf/index.js';
 import { getPlugin } from '../dhf/export-plugin.js';
 import { fitToPage, WORD_TEXT_WIDTH_PX } from '../dhf/exporters/docx-document.js';
 
@@ -156,5 +157,13 @@ describe('an underscore inside a word', () => {
     it('is a letter, not emphasis, while a word between underscores is still emphasis', () => {
         expect(parseInlines('/store/notification_state')).toEqual([{ type: 'text', value: '/store/notification_state' }]);
         expect(parseInlines('a _word_ here')).toContainEqual({ type: 'text', value: 'word', italic: true });
+    });
+});
+
+describe('a quoted line', () => {
+    it('reads its own formatting, so a diagram note shows no Markdown markers', () => {
+        const text = JSON.stringify(markdownToDhfDocument(diagramNote('driveOverview'), { documentId: 'D', title: 'T' }).sections);
+        expect(text).toContain('[Diagram: driveOverview]');
+        expect(text).not.toMatch(/\*\*|_\(|\)_/);
     });
 });

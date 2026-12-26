@@ -25,6 +25,8 @@
     font-weight: 700;
     margin: 0;
 }
+.soup-add { margin-left: auto; }
+.soup-adding { padding: 16px 32px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
 
 /* ── Library: master-detail layout ───────────────────────────────────────── */
 

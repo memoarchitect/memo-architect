@@ -20,7 +20,7 @@ const kinds = [
 ] as const;
 const boundary = { border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: 16, background: 'white' };
 
-export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, canWrite, guided, diagram, diagramSubject, diagramHref, onView, onOperational, canvas, zooms }: {
+export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, canWrite, guided, diagram, diagramSubject, diagramHref, onView, onOperational, onSystem, canvas, zooms }: {
     model: MemoModelDTO;
     workspace: string | null;
     boundaryId?: string;
@@ -31,6 +31,8 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
     diagramSubject?: string;
     diagramHref?: string;
     onView?: () => void;
+    /** Work on another system, such as one inside this one. */
+    onSystem?: (root: string) => void;
     canvas?: ReactNode;
     /** The system's trees on the layers that nest, each opening its read view: zooming into the system. */
     zooms?: readonly ContextZoom[];
@@ -43,8 +45,8 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
         ...operationalCatalog(model, 'SystemOfSystems'), ...operationalCatalog(model, 'System'),
     ].map(element => [element.id, element])).values()];
     const definitionOf = model.workspaceMembership?.definitionOf ?? {};
-    const cases = system ? operationalCatalog(model, 'OperationalUseCase').filter(goal => model.relationships.some(
-        edge => edge.type === 'hasSubject' && edge.sourceId === goal.id && (edge.targetId === system.id || definitionOf[edge.targetId] === system.id),
+    const cases = system ? operationalCatalog(model, 'OperationalUseCase').filter(useCase => model.relationships.some(
+        edge => edge.type === 'hasSubject' && edge.sourceId === useCase.id && (edge.targetId === system.id || definitionOf[edge.targetId] === system.id),
     )) : [];
     const context = authoredBoundaryContext(model, system?.id ?? '');
     const participants = [...context.participants.keys()].flatMap(id => {
@@ -80,19 +82,20 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
                 {context.participants.get(item.id)?.size ? <small style={{ display: 'block' }}>{[...context.participants.get(item.id)!].join(' · ')}</small> : null}
             </button>)}</div>
     </div>;
-    return <section className={`pathway-workspace pathway-context-workspace${showSetup ? ' pathway-context-workspace--studio' : ''}`} aria-label="System context">
-        {!showSetup && <header className="pathway-header">
-            <div><h1>System context</h1>
+    if (showSetup) return <section aria-label="System context"><GuidedContextSetup key={system.id} model={model} system={system} canWrite={canWrite}
+        diagram={diagram} diagramSubject={diagramSubject} diagramHref={diagramHref} onCreateDiagram={onView} zooms={zooms} onSystem={onSystem}
+        onUseCase={onOperational && (id => onOperational('operational', id))}
+        onClinical={onOperational && (() => onOperational('clinical'))}
+        onSystemUseCases={onOperational && (() => onOperational('operational'))} /></section>;
+    return <section className="pathway-workspace pathway-context-workspace" aria-label="System context">
+        {<header className="pathway-header">
+            <div><h2>System context</h2>
                 <p>{system?.name ?? 'Choose a system to see its setting and interactions.'}</p></div>
             <div className="pathway-context-actions">
-                {onOperational && !diagram && !showSetup && <button type="button" className={`pathway-button${system ? ' pathway-button--primary' : ''}`} onClick={() => onOperational('clinical')}>Continue to clinical use cases <span aria-hidden="true">→</span></button>}
+                {onOperational && !diagram && <button type="button" className={`pathway-button${system ? ' pathway-button--primary' : ''}`} onClick={() => onOperational('clinical')}>Continue to Clinical Procedures <span aria-hidden="true">→</span></button>}
             </div>
         </header>}
-        {showSetup && <GuidedContextSetup key={system.id} model={model} system={system} canWrite={canWrite}
-            diagram={diagram} diagramSubject={diagramSubject} diagramHref={diagramHref} onCreateDiagram={onView} zooms={zooms}
-            onClinical={onOperational && (() => onOperational('clinical'))}
-            onSystemGoals={onOperational && (() => onOperational('operational'))} />}
-        {!showSetup && diagram && system && <section className="pathway-context-diagram" aria-label="Context diagram">
+        {diagram && system && <section className="pathway-context-diagram" aria-label="Context diagram">
             <header>
                 <div><h2>{diagram.name}</h2>{diagramSubject && <p>Wider context for {diagramSubject}</p>}</div>
                 <button type="button" className="pathway-button" aria-controls="context-facts" aria-expanded={detailsOpen}
@@ -134,18 +137,18 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
                         {(focus || interaction) && <button className="pathway-button" type="button" onClick={() => setSelection(undefined)}>Clear selection</button>}
                     </div>
                     <div className="pathway-context-next">
-                        <h3>{guided ? 'Next: define the goals' : 'System goals'}</h3>
+                        <h3>{guided ? 'Next: define the use cases' : 'Use cases of the system'}</h3>
                         {guided && <p>Once the boundary is clear, describe what people need to accomplish.</p>}
-                        {onOperational && cases.map(goal => <button className="pathway-resource" type="button" key={goal.id} onClick={() => onOperational('operational', goal.id)}>
-                            <strong>{goal.name}</strong>
+                        {onOperational && cases.map(useCase => <button className="pathway-resource" type="button" key={useCase.id} onClick={() => onOperational('operational', useCase.id)}>
+                            <strong>{useCase.name}</strong>
                         </button>)}
-                        {onOperational && <button className="pathway-button pathway-button--primary" type="button" onClick={() => onOperational('clinical')}>{guided ? 'Continue to clinical use cases' : 'Explore clinical goals'} →</button>}
+                        {onOperational && <button className="pathway-button pathway-button--primary" type="button" onClick={() => onOperational('clinical')}>{guided ? 'Continue to Clinical Procedures' : 'Explore Clinical Procedures'} →</button>}
                         {diagramHref && <Link className="pathway-button" to={diagramHref}>{canWrite ? 'Edit boundary and interactions' : 'Open full diagram'}</Link>}
                     </div>
                 </aside>
             </div>
         </section>}
-        {!showSetup && <div id="context-facts" hidden={Boolean(diagram && system && !detailsOpen)}>
+        {<div id="context-facts" hidden={Boolean(diagram && system && !detailsOpen)}>
         <div className="pathway-toolbar" style={{ margin: '0 0 16px' }}>
             {boundaryOptions.length > 0 ? <label>Boundary{' '}<select className="pathway-button" value={system?.id ?? ''} onChange={event => onBoundary(event.target.value)}>
                 <option value="">Choose a system boundary…</option>
@@ -180,10 +183,10 @@ export function ContextWorkbench({ model, workspace, boundaryId, onBoundary, can
                 </details>}
             </section>
             <section aria-label="Related operational work" style={boundary}>
-                <h2 style={{ margin: 0, fontSize: 18 }}>Related system goals</h2>
-                {cases.length ? <div className="pathway-resources">{cases.map(goal => <button key={goal.id} className="pathway-resource" type="button" disabled={!onOperational}
-                    onClick={() => onOperational?.('operational', goal.id)}><span><strong>{goal.name}</strong>{goal.attributes.goalStatement && <small>{goal.attributes.goalStatement}</small>}</span></button>)}</div>
-                    : <p>No related system goals are recorded here yet.</p>}
+                <h2 style={{ margin: 0, fontSize: 18 }}>Related use cases of the system</h2>
+                {cases.length ? <div className="pathway-resources">{cases.map(useCase => <button key={useCase.id} className="pathway-resource" type="button" disabled={!onOperational}
+                    onClick={() => onOperational?.('operational', useCase.id)}><span><strong>{useCase.name}</strong>{useCase.attributes.useCaseStatement && <small>{useCase.attributes.useCaseStatement}</small>}</span></button>)}</div>
+                    : <p>No related use cases are recorded here yet.</p>}
                 {canWrite && workspace && onOperational && <button className="pathway-button" style={{ marginTop: 12 }} type="button" onClick={() => onOperational('operational', undefined, true)}>Add an operational use case</button>}
                 {selected?.file && <details className="pathway-related"><summary>Model details</summary><p>{selected.name}</p><code style={{ overflowWrap: 'anywhere' }}>{selected.file}</code></details>}
             </section>
@@ -217,8 +220,12 @@ function ContextCreate({ model, workspace, boundaryId, canWrite, onCreate }: {
         setBusy(true);
         setNotice('');
         try {
-            const result = await sendElementCreate({ id: `${prefix}${shortName}`, shortName, name: name.trim(), kind,
-                construct: 'part', package: home.package, file: home.file, attributes: {} });
+            const isSystemDef = kind === 'System' || kind === 'SystemOfSystems';
+            const result = await sendElementCreate({
+                id: `${prefix}${shortName}`, shortName, name: name.trim(), kind,
+                construct: 'part', ...(isSystemDef ? { isDefinition: true } : {}),
+                package: home.package, file: home.file, attributes: {},
+            });
             if (!result.success) throw new Error(result.error ?? 'The participant could not be saved.');
             setName('');
             setNotice(`Saved to ${result.sourceFile ?? home.file}.`);

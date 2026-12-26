@@ -5,16 +5,16 @@
 // edges with trigger [guard] / effect labels, and non-state behavior
 // elements (properties, timing constraints) as side notes.
 //
-// Native transition usages carry `sourceState` / `targetState` as resolved
-// state IDs. Older part-based models carry display names; resolveTransitions
-// accepts both while fixtures migrate. They render as edges, not nodes.
+// A transition's `sourceState` / `targetState` are names seen from its owner,
+// or IDs or display names in part-based models; `resolveTransitions` reads all
+// three. Transitions render as edges, not nodes.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
 import type { DiagramLayout, MemoElement, MemoModelDTO } from '@engine/browser';
 import { EDGE, FONT } from '../../styles/tokens';
 import {
-    elk, finishConnectorRoutes,
+    elk, finishConnectorRoutes, selfLoopRoom,
     type LayoutResult, type RouteObstacle,
 } from '../layout';
 import { buildCompositionTree, type CompositionTree } from './composition-tree';
@@ -74,19 +74,23 @@ function clip(text: string): string {
     return text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 1)}…` : text;
 }
 
-/** UML-style compact label: trigger [guard] — prose guards are clipped. */
+/** The label a transition is drawn with: `trigger [guard] / effect`. Prose is clipped, the effect on its own. */
 export function transitionLabel(el: MemoElement): string {
     const trigger = el.attributes['trigger'] ?? '';
     const guard = el.attributes['guardSummary'] ?? el.attributes['guard'] ?? '';
     const hasGuard = guard && !/^none\b/i.test(guard);
-    const base = trigger || el.name;
-    return clip(hasGuard ? `${base} [${guard}]` : base);
+    // A transition written without a name has no short name, and what the model calls it instead is not drawn.
+    const base = trigger || (el.shortName === undefined && /::transition-[0-9a-f]{12}$/.test(el.id) ? '' : el.name);
+    const effect = el.attributes['effectSummary'];
+    return clip(hasGuard ? `${base} [${guard}]`.trim() : base) + (effect ? ` / ${clip(effect)}` : '');
 }
 
 /**
- * Resolve transition elements onto the visible states. Native transitions use
- * IDs; the display-name fallback keeps legacy part-based models renderable.
- * Transitions whose endpoints are not in the view are dropped.
+ * Resolve transition elements onto the visible states. A native transition
+ * writes its ends as names seen from its owner (`standby`, `driving.turning`),
+ * so each is looked up from the owner outwards; an ID or a display name, which
+ * part-based models carry, is accepted too. Transitions whose endpoints are not
+ * in the view are dropped.
  */
 export function resolveTransitions(
     transitions: MemoElement[],
@@ -97,10 +101,19 @@ export function resolveTransitions(
         byName.set(s.name, s.id);
         byName.set(s.id, s.id);
     }
+    const ids = new Set(states.map(state => state.id));
+    const endOf = (written: string | undefined, owner = ''): string | undefined => {
+        if (!written) return undefined;
+        const path = written.replaceAll('.', '::');
+        for (let scope = owner; scope; scope = scope.slice(0, Math.max(0, scope.lastIndexOf('::')))) {
+            if (ids.has(`${scope}::${path}`)) return `${scope}::${path}`;
+        }
+        return byName.get(written);
+    };
     const resolved: ResolvedTransition[] = [];
     for (const t of transitions) {
-        const sourceId = byName.get(t.attributes['sourceState'] ?? '');
-        const targetId = byName.get(t.attributes['targetState'] ?? '');
+        const sourceId = endOf(t.attributes['sourceState'], t.owner);
+        const targetId = endOf(t.attributes['targetState'], t.owner);
         if (!sourceId || !targetId) continue;
         resolved.push({ element: t, sourceId, targetId, label: transitionLabel(t) });
     }
@@ -270,6 +283,14 @@ export async function computeStateTransitionLayout(
         height: (tree.childrenMap.get(el.id) ?? []).some(cid => tree.elements.has(cid)) ? 74 : 54,
     });
 
+    // A transition back to the same state is drawn beside it. The room is kept on both sides, so that the state stays in
+    // line with those above and below it.
+    const loopRoom = new Map<string, number>();
+    for (const t of resolved) {
+        if (t.sourceId === t.targetId) loopRoom.set(t.sourceId, Math.max(loopRoom.get(t.sourceId) ?? 0, selfLoopRoom(t.label)));
+    }
+    const isLeaf = (id: string) => !(tree.childrenMap.get(id) ?? []).some(cid => projection.visible.has(cid));
+
     const buildElkNode = (id: string): ElkNode => {
         const el = tree.elements.get(id)!;
         const children = (tree.childrenMap.get(id) ?? []).filter(cid => projection.visible.has(cid));
@@ -321,11 +342,11 @@ export async function computeStateTransitionLayout(
         // Annotations are laid out manually below the machine (a grid),
         // keeping ELK focused on the connected state graph
         children: projection.roots.map(buildElkNode),
-        edges: resolved.map((t, i) => ({
+        edges: resolved.flatMap((t, i) => t.sourceId === t.targetId ? [] : [{
             id: `st-${i}`,
             sources: [t.sourceId],
             targets: [t.targetId],
-        })),
+        }]),
     };
 
     // A machine whose every state the view saved, in the frame it is drawn in, is drawn as saved: nothing is laid out.
@@ -337,9 +358,14 @@ export async function computeStateTransitionLayout(
     for (const root of elkGraph.children ?? []) visit(root);
     const asSaved = savedBoxes(drawn, options?.saved?.nodes);
     const placeSaved = (node: ElkNode): ElkNode => ({ ...node, ...asSaved!.get(node.id), children: node.children?.map(placeSaved) });
+    const roomed = (sign: 1 | -1) => function each<T extends ElkNode>(node: T): T {
+        const room = isLeaf(node.id) ? sign * (loopRoom.get(node.id) ?? 0) : 0;
+        return { ...node, ...(room ? { x: (node.x ?? 0) - room, width: node.width! + 2 * room } : {}), children: node.children?.map(each) };
+    };
+    const withRoom = roomed(1), withoutRoom = roomed(-1);
     const layouted = asSaved
         ? { ...elkGraph, children: elkGraph.children?.map(placeSaved) }
-        : await elk.layout(elkGraph, { providerId: options?.layoutProviderId }) as ElkNode;
+        : withoutRoom(await elk.layout(withRoom(elkGraph), { providerId: options?.layoutProviderId }) as ElkNode);
 
     // ── Flatten to ReactFlow nodes ──
     const nodes: Node[] = [];

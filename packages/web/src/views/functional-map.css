@@ -1,0 +1,102 @@
+/* The Functional pages: the function tree, what traces to it, and flows (FunctionTreePage.tsx, FunctionalFlowsPage.tsx).
+   They stand on the Operational page's styles (operational-pages.css). */
+
+.fm-inline { padding: 0; font-size: inherit; }
+.fm-page h2 { margin: 0 0 6px; font-size: 22px; font-weight: 700; letter-spacing: -0.035em; }
+.fm-notice { position: sticky; top: 0; z-index: 15; margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: #eef4fd; }
+.fm-area { min-width: 0; margin: 18px 0 30px; }
+
+.fm-box {
+    display: block; width: 100%; min-height: 46px; padding: 9px 12px; box-sizing: border-box; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+    border: 1.5px solid #cfd9e4; border-radius: 12px; background: var(--color-surface); color: inherit; font: inherit; font-size: 14.5px; line-height: 1.3;
+}
+.fm-box small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--color-text-secondary); }
+.fm-box[aria-pressed='true'], .fm-station[aria-pressed='true'] { border-color: var(--el-action); box-shadow: 0 0 0 3px #064fce26; }
+.fm-box:focus-visible, .fm-station:focus-visible { outline: 2px solid var(--el-action); outline-offset: 2px; }
+.fm-box--dim { opacity: 0.4; }
+.fm-box--top { width: 280px; margin: 0 auto; text-align: center; font-weight: 650; }
+
+.fm-diagram { overflow-x: auto; padding: 6px 4px 14px; }
+.fm-diagram-inner { min-width: max-content; }
+.fm-stem { width: 2px; height: 20px; margin: 0 auto; background: #b9c6d4; }
+.fm-columns { display: flex; justify-content: center; gap: 16px; }
+.fm-column { position: relative; width: 200px; padding-top: 20px; }
+.fm-column > .fm-box { font-weight: 650; }
+.fm-column::before { content: ''; position: absolute; top: 0; left: -8px; right: -8px; height: 2px; background: #b9c6d4; }
+.fm-column:first-child::before { left: 50%; }
+.fm-column:last-child::before { right: 50%; }
+.fm-column:only-child::before { display: none; }
+.fm-column::after { content: ''; position: absolute; top: 0; left: 50%; width: 2px; height: 20px; background: #b9c6d4; }
+.fm-kids { display: grid; gap: 8px; margin: 8px 0 0 12px; padding-left: 12px; border-left: 2px solid #dbe3ec; justify-items: stretch; }
+.fm-kids > .op-link, .fm-column > .op-link { justify-self: start; text-align: left; }
+.fm-new { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.fm-new input, .fm-name { box-sizing: border-box; width: 100%; min-height: 40px; padding: 7px 11px; border: 1px solid #cfd9e4; border-radius: 10px; background: var(--color-surface); font: inherit; font-size: 14.5px; }
+
+.fm-waiting { margin-bottom: 22px; }
+.fm-waiting-row { display: flex; gap: 12px; overflow-x: auto; padding: 4px 4px 10px; }
+.fm-waiting-row .fm-box { flex: 0 0 210px; border-color: #e5b98b; }
+.fm-waiting-form { margin-top: 6px; }
+
+.fm-picker { position: relative; flex: 0 1 360px; min-width: 0; }
+.fm-picker .ui-search { width: 100%; box-sizing: border-box; }
+.fm-menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; min-width: 240px; padding: 6px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); box-shadow: 0 12px 34px #0b1e2d2b; }
+.fm-menu button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; }
+.fm-menu button:hover, .fm-menu button:focus-visible { background: #eef4fd; }
+.fm-menu small { display: block; font-size: 12.5px; color: var(--color-text-secondary); }
+.fm-menu p { margin: 6px 10px; font-size: 13.5px; color: var(--color-text-secondary); }
+
+.fm-with-panel { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 26px; align-items: start; }
+.fm-panel { position: sticky; top: 12px; max-height: calc(100vh - 190px); overflow-y: auto; box-sizing: border-box; margin-top: 18px; padding: 14px 18px; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); font-size: 14.5px; }
+.fm-panel header, .fm-panel footer { display: flex; justify-content: space-between; gap: 12px; }
+.fm-panel header .op-link { text-align: left; }
+.fm-panel footer { margin-top: 12px; border-top: 1px solid var(--color-border-light); }
+.fm-panel p { margin: 6px 0; line-height: 1.45; }
+.fm-name { margin: 4px 0 6px; border-color: transparent; padding-left: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+.fm-name:hover:not(:read-only), .fm-name:focus { border-color: #cfd9e4; padding-left: 11px; }
+.fm-panel h3 { margin: 16px 0 4px; font-size: 14.5px; font-weight: 700; }
+.fm-panel ul { list-style: none; margin: 0; padding: 0; }
+.fm-panel li { position: relative; padding: 5px 26px 5px 0; line-height: 1.35; }
+.fm-panel li .op-link { padding: 0; text-align: left; }
+.fm-panel li small { display: block; font-size: 12.5px; color: var(--color-text-secondary); }
+.fm-panel .fm-menu { position: static; box-shadow: none; margin-top: 6px; }
+.fm-remove { position: absolute; top: 2px; right: 0; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--color-text-secondary); font-size: 17px; cursor: pointer; }
+.fm-remove:hover { background: #f1f4f8; color: #a4262c; }
+
+.fm-table { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 16px; }
+.fm-table table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.fm-table th, .fm-table td { padding: 10px 14px; text-align: left; vertical-align: top; border-top: 1px solid var(--color-border-light); }
+.fm-table thead th { border-top: 0; font-size: 13.5px; color: var(--color-text-secondary); }
+.fm-table th { font-weight: 600; min-width: 200px; }
+.fm-table th .op-link { padding: 0; text-align: left; }
+.fm-table td { min-width: 160px; }
+.fm-table td small { display: block; font-size: 13px; }
+.fm-row--on { background: #f3f7fd; }
+
+.fm-flow { display: flex; align-items: center; min-height: 170px; margin: 4px 0 20px; padding: 26px 24px; overflow-x: auto; border-radius: 18px; background: linear-gradient(140deg, #f3fbf8, #f0f6ff); }
+.fm-flow-part { display: flex; align-items: center; flex: none; }
+.fm-station { width: 190px; min-height: 108px; box-sizing: border-box; padding: 12px 14px; text-align: left; cursor: pointer; overflow-wrap: anywhere; border: 1.5px solid transparent; border-radius: 14px; background: var(--color-surface); box-shadow: 0 2px 8px #0b1e2d14; font: inherit; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.fm-station i { display: block; width: 26px; height: 5px; margin-bottom: 9px; border-radius: 9px; background: currentColor; }
+.fm-station span { color: var(--el-ink); }
+.fm-station small { display: block; margin-top: 5px; font-size: 13px; font-weight: 400; color: var(--color-text-secondary); }
+.fm-arrow { flex: none; width: 132px; padding: 0 4px; box-sizing: border-box; text-align: center; font-size: 13px; line-height: 1.2; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.fm-next { flex: 0 0 250px; margin-left: 16px; }
+.fm-next .fm-menu { position: static; margin-top: 6px; box-shadow: none; }
+.fm-passes { font-size: 14px; }
+
+.fm-box--still { cursor: default; }
+.fm-waiting-row .fm-box--still { border-color: #cfd9e4; }
+.fm-tree-card { position: relative; cursor: pointer; }
+.fm-tree-card input { position: absolute; opacity: 0; }
+.fm-tree-card:has(input:checked) .el-cover { box-shadow: 0 0 0 3px var(--el-action); }
+.fm-tree-card:has(input:focus-visible) .el-cover { outline: 3px solid var(--el-ink); outline-offset: 2px; }
+.fm-start { flex: 0 1 380px; font-size: 14px; color: var(--color-text-secondary); }
+.fm-start .fm-name { display: block; border-color: #cfd9e4; padding-left: 11px; color: var(--el-ink); font-size: 15px; font-weight: 500; letter-spacing: 0; }
+
+@media (max-width: 1000px) {
+    .fm-with-panel { grid-template-columns: minmax(0, 1fr); }
+    .fm-panel { position: fixed; z-index: 40; inset: auto 0 0 0; max-height: 72vh; margin: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -10px 40px #0b1e2d2e; }
+}
+@media (max-width: 760px) { .fm-flow { padding: 18px 14px; } .fm-station { width: 160px; } }
+.fm-column--block { width: 640px; }
+.fm-block { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.fm-new select { width: 100%; min-height: 36px; border: 1px solid #cfd9e4; border-radius: 10px; background: var(--color-surface); font: inherit; font-size: 14px; }

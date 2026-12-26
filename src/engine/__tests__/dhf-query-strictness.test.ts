@@ -13,6 +13,7 @@ import {
     renderQueryResult,
     processMemoQueryBlocks,
     unqualifyEnum,
+    enumInWords,
     MemoQueryError,
     type MemoQuerySpec,
 } from '../dhf/query-executor.js';
@@ -550,5 +551,34 @@ describe('a kind with its specializations, and a path of relationships', () => {
         expect(validateQuerySpec(spec)).toEqual([]);
         expect(executeQuery(spec, ctx()).map(row => (row as MemoElement).id)).toEqual(['run']);
         expect(validateQuerySpec({ ...spec, traverse: 'incoming satisfiedBy then sideways verifiedBy' } as MemoQuerySpec)).not.toEqual([]);
+    });
+});
+
+describe('how counts and enum values read in a document', () => {
+    const threat = (id: string, attributes: Record<string, string>) => makeElement({ id, name: id, kind: 'Threat', attributes });
+    const ctx = makeCtx([threat('t1', { cat: 'ThreatCategoryKind::informationDisclosure' }), threat('t2', { cat: 'ThreatCategoryKind::tampering' })]);
+    const write = (block: string) => processMemoQueryBlocks(`\`\`\`memo-query\n${block}\n\`\`\``, ctx);
+
+    it('names a count by its label', () => {
+        expect(write('kind: Threat\ndisplay: count\nlabel: Threats found')).toContain('**Threats found:** 2');
+    });
+
+    it('writes 0 when there is nothing, unless the block says what to write', () => {
+        expect(write('kind: Hazard\ndisplay: count\nlabel: Hazards')).toContain('**Hazards:** 0');
+        expect(write('kind: Hazard\ndisplay: count\nempty: "No hazards yet."')).toContain('_No hazards yet._');
+    });
+
+    it('writes enum values in plain words in tables, groups and matrices', () => {
+        for (const block of ['columns: name, cat', 'display: grouped\ngroup_by: cat\ncolumns: name', 'display: matrix\nrow_kind: cat\ncol_kind: layer']) {
+            const text = write(`kind: Threat\n${block}`);
+            expect(text).toContain('information disclosure');
+            expect(text).not.toContain('Kind::');
+        }
+    });
+
+    it('leaves prose that names an enum value alone', () => {
+        expect(enumInWords('Use ThreatCategoryKind::tampering here')).toBe('Use ThreatCategoryKind::tampering here');
+        expect(enumInWords('AKind::one, AKind::twoThree')).toBe('one, two three');
+        expect(enumInWords("ModuleKind::'item'")).toBe('item');
     });
 });

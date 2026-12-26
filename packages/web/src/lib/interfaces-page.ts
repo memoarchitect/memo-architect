@@ -135,9 +135,12 @@ export function savedInterfaces(dashboards: readonly DashboardDTO[]): SavedInter
     return found;
 }
 
+/** The port types a question names, in one order: `A, B` and `B, A` ask the same. */
+const portTypes = (ports?: string) => (ports ?? '').split(',').map(type => type.trim()).filter(Boolean).sort().join(',');
+
 /** Whether two questions are the same. */
 export function sameQuery(x: InterfacesQuery, y: InterfacesQuery): boolean {
-    return x.of === y.of && (x.with ?? '') === (y.with ?? '') && (x.ports ?? '') === (y.ports ?? '');
+    return x.of === y.of && (x.with ?? '') === (y.with ?? '') && portTypes(x.ports) === portTypes(y.ports);
 }
 
 /**

@@ -100,3 +100,18 @@ describe('document-chrome', () => {
         expect(renderDocumentHeaderHtml(noLogoChrome)).toBe('');
     });
 });
+
+it('uses only the selected system’s release and resolves working versions separately', () => {
+    const scoped = {
+        elements: {
+            unit: { id: 'unit', name: 'Control unit', kind: 'System' },
+            pilot: { id: 'pilot', kind: 'ReleaseRecord', attributes: { revision: 'B' } },
+        },
+        relationships: [{ type: 'releaseOf', sourceId: 'pilot', targetId: 'unit' }],
+    } as unknown as MemoModelDTO;
+    const header = (systemId: string, versionId: string) => resolveDocumentChrome('', scoped,
+        makeSettings(), makeDoc({ systemId, versionId })).headerTextForDocx;
+    expect(header('unit', 'pilot')).toContain('Control unit** | DOC-SAS-001 | Rev B');
+    expect(header('unit', 'working')).toContain('Rev Working');
+    expect(header('other', 'pilot')).toContain('Release unavailable');
+});

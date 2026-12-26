@@ -59,21 +59,11 @@ export function forgetLastGoodModel(projectRoot?: string): void {
 }
 
 /**
- * The model as the viewer takes it. Viewpoints and layers are derived from the model: the `viewpoints:` and
- * `architectureLayers:` settings blocks that used to supply them are gone, because a portable view's content
- * cannot depend on a file the model does not carry. Diagrams are authored model views; no generic BDD is made
- * per layer, since those carry no diagram intent and obscure the useful views.
- */
-export function viewerModel(semanticModel: MemoModel, kindRegistry?: KindRegistry): MemoModelDTO {
-    const derived = deriveModelViews(semanticModel, kindRegistry);
-    return modelToDTO(semanticModel, { viewpoints: [...derived.viewpoints], architectureLayers: undefined, diagrams: [...derived.diagrams] });
-}
-
-/**
- * The model as an exported document reads it: the viewer's model, with the ontology's kinds and relationships and
- * the workspaces, so a document compiled on the command line says what the Architect's preview says. A
- * `select: diagram` block, a `{{diagram:…}}` directive and an interfaces section all read it; without the derived
- * views every diagram reference is reported missing.
+ * The model as an exported document reads it, and as the canvas that draws the document's pictures does: the derived
+ * views, the ontology's kinds and relationships, and the workspaces, so a document compiled on the command line says
+ * and shows what the Architect's preview does. A `select: diagram` block, a `{{diagram:…}}` directive and an interfaces
+ * section all read it; without the derived views every diagram reference is reported missing, and without the
+ * ontology's kinds a nested system view draws nothing.
  */
 export function documentModelView(semanticModel: MemoModel, registries?: BuilderRegistries,
     settings: SystemHomeSettings & { packages?: readonly HomePackage[] } = {}): MemoModelDTO {

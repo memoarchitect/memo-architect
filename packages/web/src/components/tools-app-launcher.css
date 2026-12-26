@@ -173,6 +173,9 @@
     font-weight: 700;
 }
 
+.tal-layer-icon { width: 20px; height: 20px; }
+.tal-note { font-size: 11.5px; color: #64748B; }
+
 
 @media (max-width: 620px) {
     .tal-popover { position: fixed; top: 56px; right: 12px; }

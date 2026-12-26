@@ -67,7 +67,7 @@ The generated page follows the model: a new view appears on it by itself.
 default, because commentary on a viewpoint is the team's — and from then on the
 file is what shows. **Reset to generated** deletes the file.
 
-The `sysml-diagram-samples` example ships a filled-in one for its Internal Block
+The `standard-sysml-diagrams` example ships a filled-in one for its Internal Block
 Diagram viewpoint.
 
 ### Viewpoint categories and ids

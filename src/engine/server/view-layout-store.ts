@@ -160,6 +160,7 @@ export interface ViewLayoutSave {
  */
 export async function saveViewLayout(
     projectRoot: string, diagram: DiagramDTO, layout: DiagramLayout, outlines: OutlineSource, ports?: PortKeyCodec,
+    importResolves = false,
 ): Promise<ViewLayoutSave> {
     if (!diagram.sourceFile || !diagram.elementId) {
         return { success: false, reason: `"${diagram.name}" is not a declared view, so it has no place to keep a layout` };
@@ -172,13 +173,13 @@ export async function saveViewLayout(
         return { success: false, reason: `${diagram.elementId} was not found in ${diagram.sourceFile}` };
     }
     if (updated === text) return { success: true, changed: false };
-    // The compiler checks a write that adds something it must resolve: the import.
-    // A write that only replaces layout statements in a file that already has it
-    // is checked here instead, because the statements come from a closed
+    // The compiler checks a write that adds something it must resolve: the import,
+    // unless the last build already read that package (`importResolves`).
+    // A write that only replaces layout is checked here instead, because the statements come from a closed
     // generator over sanitised values and a whole-project compile on every drag
     // is not a price worth paying for a check this narrow can make: nothing but
     // the view's own statements changed, and they read back as written.
-    if (!importsLayoutPackage(text) || !onlyThisViewChanged(text, updated, diagram.elementId, layout)) {
+    if (!(importResolves || importsLayoutPackage(text)) || !onlyThisViewChanged(text, updated, diagram.elementId, layout)) {
         const committed = await commitSource(absolute, diagram.sourceFile, updated, outlines);
         if (!committed.success) return { success: false, reason: committed.error };
         return { success: true, filePath: diagram.sourceFile, changed: true };

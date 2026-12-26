@@ -18,7 +18,8 @@ import { ontologyLabel } from '../lib/ontology-labels';
 import { FavoriteToggle } from './FavoriteToggle';
 import '../views/home-dashboard.css';
 import { Rail, RailCard } from './ui/Rail';
-import { GLYPHS, ListColumn, ListRow, type Tone } from './ui/Cards';
+import { GLYPHS, ListColumn, ListRow } from './ui/Cards';
+import { ItemColors } from './ItemColors';
 import { Segmented } from './ui/Controls';
 import { useShelfNote } from './ui/Shelf';
 
@@ -142,13 +143,13 @@ export function RecentElementsWidget() {
     );
 }
 
-/** How a row looks by what it is: an icon and a tone (Cards.tsx). */
-const LOOK: Record<FavoriteDTO['type'], { icon: string; tone: Tone }> = {
-    view: { icon: GLYPHS.view, tone: 1 },
-    element: { icon: GLYPHS.element, tone: 2 },
-    viewpoint: { icon: GLYPHS.viewpoint, tone: 0 },
-    folder: { icon: GLYPHS.folder, tone: 3 },
-    package: { icon: GLYPHS.folder, tone: 3 },
+/** How a row looks by what it is: its icon, and the menu item whose colour it has (lib/item-colors.ts). */
+const LOOK: Record<FavoriteDTO['type'], { icon: string; item: string }> = {
+    view: { icon: GLYPHS.view, item: 'view-explorer' },
+    element: { icon: GLYPHS.element, item: 'model-tree' },
+    viewpoint: { icon: GLYPHS.viewpoint, item: 'viewpoints' },
+    folder: { icon: GLYPHS.folder, item: 'model-tree' },
+    package: { icon: GLYPHS.folder, item: 'model-tree' },
 };
 
 type JumpTab = 'recent' | 'starred';
@@ -204,12 +205,12 @@ export function JumpBackInWidget() {
                                 {three.map(entry => {
                                     const isGroup = entry.favorite.type === 'package' || entry.favorite.type === 'folder';
                                     const what = kicker(entry.what, entry.id, entry.missing);
-                                    return <ListRow key={keyOf(entry.favorite)} {...LOOK[entry.favorite.type]} title={entry.title} faded={entry.missing}
+                                    return <ItemColors key={keyOf(entry.favorite)} of={LOOK[entry.favorite.type].item}><ListRow icon={LOOK[entry.favorite.type].icon} title={entry.title} faded={entry.missing}
                                         caption={isGroup && !entry.missing ? `${what} · ${favoriteMembers(model, entry.favorite).length} elements` : what}
                                         onOpen={openOf(entry)}
                                         corner={entry.missing
                                             ? (tab === 'starred' ? <button type="button" className="hd-remove" onClick={() => toggleFavorite(entry.favorite)}>Remove</button> : undefined)
-                                            : <FavoriteToggle favorite={entry.favorite} />} />;
+                                            : <FavoriteToggle favorite={entry.favorite} />} /></ItemColors>;
                                 })}
                             </ListColumn>
                         ))}

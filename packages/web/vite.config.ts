@@ -37,7 +37,7 @@ export default defineConfig({
         __LAYOUT_BUILD__: JSON.stringify(layoutCodeStamp()),
         __ARCHITECT_VERSION__: JSON.stringify(JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8')).version),
     },
-    // The local memo-meta workspace links Architect beside the ontology and
+    // A local sibling workspace links Architect beside the ontology and
     // tools packages. Force peer dependencies such as ReactFlow to share the
     // app's React instance even when Vite itself resolves from the workspace
     // root; two React copies make diagram routes fail with an invalid hook call.
@@ -71,7 +71,7 @@ export default defineConfig({
             // a change the app already handled.
             //
             // Vite's root is `packages/web`, so a project outside it is not
-            // watched anyway. These patterns matter for the memo-meta
+            // watched anyway. These patterns matter for a linked sibling
             // workspace, where the ontology and a project can sit inside the
             // watched tree, and they state the rule explicitly rather than
             // leaving it to a directory layout that could change.

@@ -1,74 +1,45 @@
 # SysIDE Configuration
 
-The `memo-meta` integration workspace includes a root-level `syside.toml` so
-the SysIDE VS Code extension and command-line checker load the ontology,
-methodologies, namespace facade, and examples as one model.
+When using **Sensmetry SysIDE** as your SysML v2 compiler or IDE extension alongside MEMO Architect, `syside.toml` tells SysIDE where to find the installed MEMO ontology library.
 
-## Open the repository
+## Project `syside.toml`
 
-1. Clone `memo-meta` and initialize its sibling submodules.
-2. Open the meta repository root in VS Code, rather than an individual product
-   checkout.
-3. Install and enable the SysIDE extension.
-
-```bash
-git clone --recurse-submodules <memo-meta repository URL>
-cd memo-meta
-code .
-```
-
-SysIDE discovers `syside.toml` at the Git root and indexes
-`memo/src`. This source root includes `memo_namespaces.sysml` and
-the GPCA pump examples, so their cross-package imports resolve in the same
-model as the canonical ontology.
-
-## Configuration
+`memo-architect init` generates a `syside.toml` at your project root automatically:
 
 ```toml
 include = [
-    "memo/src",
-]
-
-exclude = [
-    "node_modules",
-    "dist",
-    ".sysand",
+    "node_modules/@memoarchitect/ontology/src",
+    "node_modules/@memoarchitect/ontology/extensions",
 ]
 ```
 
-Do not add the generated package directories as separate SysIDE roots. The
-single `src` root prevents duplicate package declarations while preserving
-qualified-name resolution across ontology and example files.
+SysIDE discovers `syside.toml` at the project root, indexes the installed ontology packages as external libraries, and validates your project's `model/` files against them.
 
-## Command-line verification
+!!! tip "Keep `model/` out of `include`"
+    Do **not** list `model/` under `include` in `syside.toml`. Paths under `include` are treated as external libraries rather than project files, which causes `syside check --diagnose project` to skip checking your model.
 
-After configuring the SysIDE license in your environment, verify the same
-paths used by the editor:
+## Select SysIDE in MEMO Architect
 
-```bash
-syside check --warnings-as-errors memo/src/memo_namespaces.sysml
-syside check --warnings-as-errors memo/examples
-syside check --warnings-as-errors memo/src
-```
-
-All three commands must complete with zero diagnostics. If VS Code still shows
-old errors after the command-line checks pass, run **Developer: Reload Window**
-so SysIDE rebuilds its workspace index from the updated submodule checkout.
-
-## Updating submodules
-
-The meta repository records all three products as siblings:
-
-```text
-memo-meta -> { memo, memo-tools, memo-architect }
-```
-
-After pulling a parent repository, update the physical nested checkouts—not
-only the Git index entries:
+Point MEMO Architect at the Python environment that can `import syside`, and select `syside` as the compiler:
 
 ```bash
-git submodule update --init --recursive
+memo-architect config set syside.python /path/to/venv/bin/python
+memo-architect config set compiler syside            # user default
+memo-architect config set compiler syside --project  # project override
 ```
 
-Keep all three checkouts on the same `MAJOR.MINOR` compatibility line; patch
-versions may differ.
+Verify the Python interpreter can import the SysIDE Automator API:
+
+```bash
+/path/to/venv/bin/python -c "import syside"
+```
+
+## Command-Line Verification
+
+Run the diagnostic check through MEMO's toolchain wrapper (which selects `--diagnose project` on SysIDE 1.0 automatically):
+
+```bash
+memo toolchain check --toolchain.validator=syside
+```
+
+For full license setup (`SYSIDE_LICENSE_KEY` / `SYSIDE_LICENSE_KEY_FILE`) and `sysml-toolkit` comparison, see [Prerequisites & Compilers](../getting-started/prerequisites.md).

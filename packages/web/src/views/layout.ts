@@ -23,7 +23,7 @@ import { REL_COLORS, CONTAINMENT_DEPTH_COLORS, CONTAINMENT_LEAF_COLOR } from '..
 import { SHADOW, RADIUS, EDGE, FONT, COLOR } from '../styles/tokens';
 import type { DecompositionNodeData } from './DecompositionNode';
 import {
-    pickCompartmentEntries, portCompartmentEntries, displayNameOf, definitionIndex,
+    definitionPortEntries, pickCompartmentEntries, portCompartmentEntries, displayNameOf, definitionIndex,
 } from './templates/composition-tree';
 import type { ResolvedLegend } from './templates/legend';
 import * as elementColors from '../lib/element-colors';
@@ -253,6 +253,31 @@ export const CONNECTOR_LABEL_HEIGHT = 20;
 /** Estimated pill width for the interconnectionEdge label (12px, 600). */
 export const connectorLabelWidth = (label: string): number => label.length * 6.4 + 12;
 
+/** How far a connector that comes back to the box it left stands clear of the box's right side. */
+const SELF_LOOP_REACH = 32;
+/** The width such a connector and its label take beside the box. */
+export const selfLoopRoom = (label: string): number => SELF_LOOP_REACH + 8 + connectorLabelWidth(label);
+
+/** Connectors from a box to itself: loops down its right side, one below the other, each with its label beside it. */
+function selfLoops(connectors: readonly Connector[], rects: ReadonlyMap<string, ConnectorRect>): Map<string, FinishedConnector> {
+    const byBox = new Map<string, Connector[]>();
+    for (const c of connectors) if (c.sourceId === c.targetId) byBox.set(c.sourceId, [...(byBox.get(c.sourceId) ?? []), c]);
+    const loops = new Map<string, FinishedConnector>();
+    for (const [id, own] of byBox) {
+        const box = rects.get(id);
+        if (!box) continue;
+        const right = box.x + box.width, slot = box.height * 0.7 / own.length;
+        own.forEach((c, index) => {
+            const top = box.y + box.height * 0.15 + slot * (index + 0.1), bottom = top + slot * 0.8, out = right + SELF_LOOP_REACH;
+            loops.set(c.id, {
+                points: [{ x: right, y: top }, { x: out, y: top }, { x: out, y: bottom }, { x: right, y: bottom }],
+                ...(c.label ? { labelPoint: { x: out + 8 + connectorLabelWidth(c.label) / 2, y: (top + bottom) / 2 } } : {}),
+            });
+        });
+    }
+    return loops;
+}
+
 export function finishConnectorRoutes(options: {
     connectors: Connector[];
     /** Absolute node rectangles; edges route between facing side centres. */
@@ -262,8 +287,14 @@ export function finishConnectorRoutes(options: {
     channelGap?: number;
 }): Map<string, FinishedConnector> {
     const { connectors, rects } = options;
-    const obstacles = options.obstacles
-        ?? [...rects.entries()].map(([id, r]) => ({ id, ...r }));
+    const loops = selfLoops(connectors, rects);
+    const labelOf = new Map(connectors.map(c => [c.id, c.label ?? '']));
+    const obstacles = [...(options.obstacles
+        ?? [...rects.entries()].map(([id, r]) => ({ id, ...r }))),
+    ...[...loops].flatMap(([id, { labelPoint }]) => {
+        const width = connectorLabelWidth(labelOf.get(id)!);
+        return labelPoint ? [{ id, x: labelPoint.x - width / 2, y: labelPoint.y - CONNECTOR_LABEL_HEIGHT / 2, width, height: CONNECTOR_LABEL_HEIGHT }] : [];
+    })];
 
     type Face = NonNullable<OrthogonalRouteRequest['sourceSide']>;
     interface Endpoint { connectorId: string; nodeId: string; side: Face; otherCentre: RoutePoint }
@@ -341,7 +372,7 @@ export function finishConnectorRoutes(options: {
         obstacles,
     );
 
-    const result = new Map<string, FinishedConnector>();
+    const result = new Map(loops);
     for (const [id, points] of routes) {
         result.set(id, { points, labelPoint: labelPoints.get(id) });
     }
@@ -1071,6 +1102,8 @@ const TREE_MAX_ROW_WIDTH = 5200;
  * at 240 for the same reason. Long names ellipsize in the node.
  */
 const TREE_NODE_WIDTH = 240;
+/** One port in a definition's box. */
+const TREE_PORT_ROW = 16;
 
 function treeNodeWidth(_el: MemoElement): number {
     return TREE_NODE_WIDTH;
@@ -1101,6 +1134,9 @@ export async function computeDecompositionLayout(
     const cache = options.positionCache ?? new Map<string, { x: number; y: number }>();
     const childrenOf = (id: string) =>
         (tree.childrenMap.get(id) || []).filter(cid => tree.elements.has(cid));
+    // A definition says which ports each of its usages has, so its box lists them; a usage's box does not repeat them.
+    const portsOf = new Map([...tree.elements.values()].filter(el => el.isDefinition).map(el => [el.id, definitionPortEntries(el, model)]));
+    const heightOf = (id: string) => TREE_NODE_HEIGHT + (portsOf.get(id)?.length ? portsOf.get(id)!.length * TREE_PORT_ROW + 8 : 0);
 
     /**
      * Which way each node fans its children out, when the user has not said.
@@ -1124,7 +1160,7 @@ export async function computeDecompositionLayout(
         const w = treeNodeWidth(el);
         const kids = childrenOf(id);
         if (!options.expandedNodes.has(id) || kids.length === 0) {
-            return { width: w, height: TREE_NODE_HEIGHT };
+            return { width: w, height: heightOf(id) };
         }
         const kd = kids.map(dims);
 
@@ -1143,11 +1179,11 @@ export async function computeDecompositionLayout(
 
         if (chosen === 'vertical') {
             const maxH = Math.max(...kd.map(d => d.height));
-            return { width: verticalWidth, height: TREE_NODE_HEIGHT + TREE_V_GAP + maxH };
+            return { width: verticalWidth, height: heightOf(id) + TREE_V_GAP + maxH };
         }
         const maxW = Math.max(...kd.map(d => d.width));
         const totalH = kd.reduce((sum, d) => sum + d.height, 0) + (kd.length - 1) * TREE_HMODE_V_GAP;
-        return { width: w + TREE_HMODE_OFFSET + maxW, height: Math.max(TREE_NODE_HEIGHT, totalH) };
+        return { width: w + TREE_HMODE_OFFSET + maxW, height: Math.max(heightOf(id), totalH) };
     };
 
     const nodes: Node[] = [];
@@ -1181,13 +1217,13 @@ export async function computeDecompositionLayout(
             direction: direction(id),
             onToggleExpand: () => options.callbacks.onToggleExpand(id),
             onToggleDirection: () => options.callbacks.onToggleDirection(id),
-            showDirectionButton: true, label: displayNameOf(el),
+            showDirectionButton: true, label: displayNameOf(el), ports: portsOf.get(id),
         };
         nodes.push({
             id, type: 'decompositionNode',
             position: { x: pos.x, y: pos.y },
             data: nodeData as any,
-            style: { width: w, height: TREE_NODE_HEIGHT },
+            style: { width: w, height: heightOf(id) },
         });
 
         if (parentId) {
@@ -1197,6 +1233,8 @@ export async function computeDecompositionLayout(
                 sourceHandle: parentDir === 'vertical' ? 'bottom' : 'right',
                 targetHandle: parentDir === 'vertical' ? 'top' : 'left',
                 type: 'smoothstep',
+                // How many of the part its owner has.
+                ...(el.multiplicity ? { label: el.multiplicity, labelBgPadding: EDGE.labelBgPadding, labelBgStyle: EDGE.labelBgStyle } : {}),
                 style: { stroke: compColor, strokeWidth: EDGE.defaultWidth },
                 markerEnd: {
                     type: 'arrowclosed' as any,
@@ -1220,7 +1258,7 @@ export async function computeDecompositionLayout(
             // control is for.
             const totalW = kd.reduce((s, d) => s + d.width, 0) + (kd.length - 1) * TREE_H_GAP;
             let childX = pos.x + w / 2 - totalW / 2;
-            const childCenterY = pos.y + TREE_NODE_HEIGHT + TREE_V_GAP + TREE_NODE_HEIGHT / 2;
+            const childCenterY = pos.y + heightOf(id) + TREE_V_GAP + TREE_NODE_HEIGHT / 2;
             kids.forEach((cid, i) => {
                 place(cid, id, childX + kd[i].width / 2, childCenterY, depth + 1);
                 childX += kd[i].width + TREE_H_GAP;
@@ -1228,7 +1266,7 @@ export async function computeDecompositionLayout(
         } else {
             // Children stacked in a compact column to the right
             const childX = pos.x + w + TREE_HMODE_OFFSET;
-            let childY = pos.y + TREE_NODE_HEIGHT + 20;
+            let childY = pos.y + heightOf(id) + 20;
             kids.forEach((cid, i) => {
                 const cel = tree.elements.get(cid)!;
                 place(cid, id, childX + treeNodeWidth(cel) / 2, childY + TREE_NODE_HEIGHT / 2, depth + 1);
@@ -1259,6 +1297,18 @@ export async function computeDecompositionLayout(
         place(rootId, null, cursorX + d.width / 2, rowY);
         cursorX += d.width + TREE_H_GAP * 2;
         rowHeight = Math.max(rowHeight, d.height);
+    }
+
+    const drawn = new Set(nodes.map(node => node.id));
+    for (const id of drawn) {
+        for (const general of tree.elements.get(id)?.specializes ?? []) {
+            if (!drawn.has(general)) continue;
+            edges.push({
+                id: `specializes-${id}-${general}`, source: id, target: general, sourceHandle: 'right', targetHandle: 'left',
+                type: 'useCaseEdge', data: { routing: 'straight', relType: 'specialization' },
+                style: { stroke: compColor, strokeWidth: EDGE.defaultWidth },
+            });
+        }
     }
 
     return { nodes, edges };

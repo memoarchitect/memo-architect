@@ -67,8 +67,15 @@ export function withArticle(phrase: string): string {
     return `${vowelSound ? 'an' : 'a'} ${phrase}`;
 }
 
+/** The attributes whose declared name is not what a reader calls them. */
+const ATTRIBUTE_LABELS: Record<string, string> = {
+    preCondition: 'Precondition', postCondition: 'Postcondition',
+    useCaseStatement: 'Use case statement', instruments: 'Uses',
+};
+
 /** An attribute's declared name as words: `endOfSupport` as "End of support". Attributes have no label of their own. */
 export function attributeLabel(key: string): string {
+    if (Object.hasOwn(ATTRIBUTE_LABELS, key)) return ATTRIBUTE_LABELS[key];
     const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
     return words.charAt(0).toUpperCase() + words.slice(1);
 }

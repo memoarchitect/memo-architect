@@ -4,86 +4,85 @@ The MEMO plugin system allows you to extend the core platform with custom valida
 
 ## 1. Overview
 
-Plugins in MEMO are designed to be decoupled from the core logic, allowing for easy sharing and independent evolution. A plugin consists of:
-- **`memo.plugin.yaml`**: The manifest file defining the plugin's name, version, and entry points.
-- **Source Code**: JavaScript/TypeScript files implementing the plugin interface.
+A plugin is a module with metadata and one function. Architect calls the function with the
+compiled model, the validation result and the query functions that document templates use.
+A project lists its plugins in `memo.plugins.yaml`.
 
-## 2. Plugin Types
+## 2. Plugin types
 
-| Type | Description | Interface |
-|---|---|---|
-| **Exporter** | Custom document rendering (e.g., CSV, LaTeX). | `ExporterPlugin` |
-| **Analysis** | Custom model checks (e.g., MTBF calculation). | `AnalysisPlugin` |
-| **Generator** | Automated SysML creation (e.g., boilerplate). | `GeneratorPlugin` |
+| Type | Purpose | Interface | Function |
+|---|---|---|---|
+| `export` | Render a document in another format | `ExportPlugin` | `render` |
+| `analysis` | Analyse the model | `AnalysisPlugin` | `analyse` |
+| `validation` | Check the model beyond its rules | `ValidationPlugin` | `validate` |
+| `generator` | Write files before a build | `GeneratorPlugin` | `generate` |
 
-## 3. Creating a Plugin
+The interfaces are in `src/engine/plugin/plugin-types.ts`.
 
-Use the CLI to scaffold a new plugin project:
+## 3. Write a plugin
 
-```bash
-memo-architect new plugin my-custom-exporter
-```
+A plugin can be one JavaScript module in the project, such as
+`plugins/component-count.mjs`:
 
-This will create a new directory with the following structure:
-```text
-my-custom-exporter/
-  ├── memo.plugin.yaml
-  ├── package.json
-  └── src/
-      └── index.ts
-```
-
-### Manifest Example (`memo.plugin.yaml`)
-```yaml
-id: "acme-mtbf-viz"
-name: "MTBF Visualizer"
-version: "1.0.0"
-type: "analysis"
-entry: "./dist/index.js"
-configSchema:
-  threshold: "number"
-```
-
-## 4. Implementation Example
-
-An Analysis plugin must implement a `run()` method that receives the `MemoModel`:
-
-```typescript
-import { MemoModel, AnalysisResult } from '@memoarchitect/tools';
-
+```javascript
 export default {
-  async run(model: MemoModel, config: any): Promise<AnalysisResult> {
-    const components = Array.from(model.elements.values()).filter(e => e.kind === 'Component');
-    
-    // Custom logic to calculate metrics
-    const results = components.map(c => ({
-       id: c.id,
-       metric: calculateMTBF(c)
-    }));
-    
-    return {
-      success: true,
-      data: results
-    };
-  }
-}
+    id: 'component-count',
+    name: 'Component count',
+    version: '0.1.0',
+    type: 'analysis',
+
+    async analyse(ctx) {
+        const components = [...ctx.model.elements.values()]
+            .filter(element => element.kind === 'LogicalComponent');
+        return {
+            toolId: 'component-count',
+            title: 'Component count',
+            data: components.map(component => component.id),
+            summary: `${components.length} logical components`,
+        };
+    },
+};
 ```
 
-## 5. Running Plugins
+The default export can also be a function that takes the options and returns the plugin.
 
-Once installed, you can list and execute plugins via the CLI:
+## 4. Register and run
+
+List the module in `memo.plugins.yaml`:
+
+```yaml
+- module: "./plugins/component-count.mjs"
+```
 
 ```bash
-# List all installed plugins
 memo-architect plugin list
-
-# Run a specific plugin against your current project
-memo-architect plugin run acme-mtbf-viz
+memo-architect plugin run component-count
 ```
 
-## 6. Distribution
+`plugin run` runs `analysis`, `validation` and `generator` plugins. Add `--json` for JSON output.
 
-Plugins can be shared as npm packages or git subtrees. To install a plugin:
+## 5. Start from a package
+
 ```bash
-memo-architect install https://github.com/acme/memo-plugin-mtbf.git
+memo-architect new plugin component-count --type analysis
 ```
+
+This writes a TypeScript package to `plugins/component-count`, with a manifest, a source file and
+a test. Use `--output` for another folder. Without `--type`, the plugin is an `export` plugin.
+
+Build it, then list its folder in `memo.plugins.yaml`:
+
+```bash
+cd plugins/component-count
+npm install && npm run build
+```
+
+```yaml
+- module: "./plugins/component-count"
+```
+
+The plugin types come from `@memoarchitect/architect/plugin`.
+
+## 6. Share a plugin
+
+Publish the plugin as an npm package, and give the package name as the `module`.

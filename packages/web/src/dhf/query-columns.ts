@@ -6,7 +6,7 @@
 // same number.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { convertQuantity, unitTableFromDTO, type UnitTableDTO } from '@engine/browser';
+import { convertQuantity, enumInWords, unitTableFromDTO, type UnitTableDTO } from '@engine/browser';
 
 export interface PreviewColumn { field: string; unit?: string }
 
@@ -18,7 +18,7 @@ export function columnLabel(column: PreviewColumn): string {
 export function columnCell(raw: unknown, column: PreviewColumn, table: UnitTableDTO | undefined): string {
     const value = raw === undefined || raw === null || raw === '' ? '' : String(raw);
     if (!value) return '—';
-    if (!column.unit) return value;
+    if (!column.unit) return enumInWords(value);
     if (!table) return value;
     try {
         return String(convertQuantity(value, column.unit, unitTableFromDTO(table)));

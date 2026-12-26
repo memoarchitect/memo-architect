@@ -1,4 +1,5 @@
 import { FONT } from '../styles/tokens';
+import { inkColor } from '../lib/ink-color';
 
 /** Shared count indicator for all explorer hierarchy rows. */
 export function ExplorerCountBadge({ count, color, title }: { count: number; color: string; title?: string }) {
@@ -7,7 +8,7 @@ export function ExplorerCountBadge({ count, color, title }: { count: number; col
             className="px-1.5 py-0.5 rounded-full"
             style={{
                 background: color + '25',
-                color,
+                color: inkColor(color),
                 fontSize: FONT.explorer.count,
                 fontWeight: 600,
                 minWidth: '20px',

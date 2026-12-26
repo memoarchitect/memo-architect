@@ -16,8 +16,7 @@ pnpm run build
 ```
 
 The build compiles Architect against the exact `@memoarchitect/tools` and
-`@memoarchitect/ontology` versions in `package.json`. Maintainers use the
-separate `memo-meta` sibling workspace when changing all three together.
+`@memoarchitect/ontology` versions in `package.json`.
 
 Architect has its own patch releases. For this version of Architect
 (0.30.4 at the time of writing), use the Tools and Ontology versions pinned
@@ -74,10 +73,9 @@ follow [First Workbench Session](first-session.md) or
 Switch your default compiler at any time with `memo-architect config set`:
 
 ```bash
-memo-architect config set compiler syside          # SysIDE Pro (licensed)
-memo-architect config set compiler opensysml       # OpenSysML (bundled open source)
 memo-architect config set compiler sysml-toolkit   # sysml-toolkit Rust/WASM (optional @sysml/wasm)
+memo-architect config set compiler syside          # SysIDE Pro (licensed)
 ```
 
 For Windows, macOS, and Linux installation steps, see the
-[MEMO Tools compiler guide](https://memoarchitect.com/memo-tools/start/compilers/).
+[compiler guide](https://memoarchitect.com/memo/how-to/install/compilers/).

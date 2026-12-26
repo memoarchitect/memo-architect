@@ -35,7 +35,8 @@ export function allocationIndex(model: MemoModelDTO): Map<string, string[]> {
 /**
  * The targets a function of `workspace` can be allocated to. SysML allocates between features, so a system is
  * offered through its usages (`part pump : PumpSystem`), never its definition; a system with no usage cannot be
- * allocated to. Alongside them: the parts inside this system whose kind the method allows, and anything the
+ * allocated to. Another system is offered only when it is part of this one. Alongside them: the parts inside this
+ * system whose kind the method allows, and anything the
  * functions are already allocated to, so the page never hides an existing allocation. The workspace's own usages
  * come first.
  */
@@ -52,12 +53,13 @@ export function allocationTargets(model: MemoModelDTO, workspace: string, kinds:
     };
     const usages = Object.keys(definitionOf).filter(id => roots.has(definitionOf[id]));
     for (const id of usages.filter(usage => definitionOf[usage] === workspace)) add(id);
-    for (const id of usages) if (model.elements[definitionOf[id]] && allowed(model.elements[definitionOf[id]])) add(id);
+    const inWorkspace = (id: string) => model.workspaceMembership?.membership[id]?.includes(workspace) ?? false;
+    for (const id of usages) if (inWorkspace(id) && model.elements[definitionOf[id]] && allowed(model.elements[definitionOf[id]])) add(id);
     const index = allocationIndex(model);
     for (const fn of functions) for (const target of index.get(fn.id) ?? []) add(target);
     for (const element of Object.values(model.elements)) {
         if (element.isDefinition || roots.has(definitionOf[element.id] ?? '') || !allowed(element)) continue;
-        if (model.workspaceMembership?.membership[element.id]?.includes(workspace)) add(element.id);
+        if (inWorkspace(element.id)) add(element.id);
     }
     // The ontology's relationship rules decide whether a function may be allocated to a target at all.
     const registries = model.registries;

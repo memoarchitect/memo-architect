@@ -263,24 +263,32 @@ export class JupyterManager {
         return { state: 'failed', message: `JupyterLab did not answer within the startup time.\n${this.tail.slice(-5).join('\n')}` };
     }
 
-    private async responds(url: string, token: string): Promise<boolean> {
+    private async responds(url: string, token: string, requiredOrigin?: string): Promise<boolean> {
         try {
+            const headers: Record<string, string> = { Authorization: `token ${token}` };
+            if (requiredOrigin) headers.Origin = requiredOrigin;
             const response = await fetch(`${url}/api/status`, {
-                headers: { Authorization: `token ${token}` }, signal: AbortSignal.timeout(2000),
+                headers, signal: AbortSignal.timeout(2000),
             });
-            return response.ok;
+            if (!response.ok) return false;
+            if (requiredOrigin) {
+                const allowOrigin = response.headers.get('access-control-allow-origin');
+                if (allowOrigin !== '*' && allowOrigin !== requiredOrigin) return false;
+            }
+            return true;
         } catch { return false; }
     }
 
-    /** A server somebody else started that already serves this folder. */
+    /** A server somebody else started that already serves this folder (and allows Architect's origin, when required). */
     private async runningForProject(bin: string): Promise<JupyterStatus | undefined> {
         const listed = await run(bin, ['server', 'list', '--json'], this.env);
         if (!listed.ok) return undefined;
+        const requiredOrigin = this.options.appOrigins?.[0];
         for (const line of listed.stdout.split(/\r?\n/)) {
             try {
                 const info = JSON.parse(line) as { url?: string; token?: string; root_dir?: string };
                 if (info.url && info.root_dir && sameDirectory(info.root_dir, this.options.root)
-                    && await this.responds(info.url.replace(/\/$/, ''), info.token ?? '')) {
+                    && await this.responds(info.url.replace(/\/$/, ''), info.token ?? '', requiredOrigin)) {
                     return { state: 'ready', url: info.url.replace(/\/$/, ''), token: info.token ?? '', owned: false };
                 }
             } catch { /* not a JSON line */ }

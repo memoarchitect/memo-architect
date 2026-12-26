@@ -31,7 +31,7 @@ import type {
 } from '../index.js';
 import { createDevServer } from '../server/dev-server.js';
 import { createProjectWatcher, createOntologyWatcher } from '../server/file-watcher.js';
-import { layoutBlindRevision } from '../model/view-layout-block.js';
+import { LAYOUT_PACKAGE, layoutBlindRevision, layoutRangeShift } from '../model/view-layout-block.js';
 import { sourceHashesOf } from '../model/source-hashes.js';
 import { setReadOnlyRoots } from '../server/write-guard.js';
 import { readLegacyLayouts } from '../model/view-layout-migration.js';
@@ -57,7 +57,8 @@ import { outlinesFromHandoff } from '../authoring/outline-source.js';
 import { outlineIdentityTable } from '../authoring/outline-identity.js';
 import type { RuleServiceContext } from '../server/rule-service.js';
 import { recordArchitectAddress } from '../mcp/architect-address.js';
-import { assessBuild } from '../operations/model-assessment.js';
+import { assessBuild, type BuildAssessment } from '../operations/model-assessment.js';
+import { computeAssessmentFingerprint, readAssessmentCache, writeAssessmentCache } from '../model/dev-cache.js';
 
 /** Gather git info for model metadata */
 function getGitInfo(cwd: string): Partial<ModelMetadata> {
@@ -184,6 +185,8 @@ export async function devCommand(options: {
         console.error(chalk.red(`\n❌ ${error instanceof Error ? error.message : error}\n`));
         process.exit(1);
     }
+    // Reuse the bootstrap compile on the first buildModel() call instead of running Stage 1 + Stage 2 twice.
+    let bootstrapCompiled: ProjectModel | undefined = compiled;
     console.log(chalk.gray(`Stage 1: ${toolchain.lowering} ${compiled.providerVersion ?? ''}${compiled.cached ? ' (reused .memo/stage1)' : ''}`));
     const nativeResolution = compiled.resolution ?? (() => {
         console.error(chalk.red(`\n❌ ${toolchain.lowering} resolved no project: no entrypoint was compiled.\n`));
@@ -273,19 +276,39 @@ export async function devCommand(options: {
     } | undefined;
     /** The layout-blind revision of every source file as of the last rebuild. */
     let lastSourceHashes: Record<string, string> = {};
+    /** The text the published model's source ranges are positions in, for each file that declares a view. */
+    let viewTexts = new Map<string, string>();
+    let layoutPackageLoaded = false;
     async function rebuildProject(changedFiles?: readonly string[]): Promise<{
         messages: ServerMessage[]; revision: number; coherent: boolean; firstErrorFile?: string;
-        errors: readonly ParseError[];
+        errors: readonly ParseError[]; viewTexts: Map<string, string>;
     }> {
         const rebuildStartedAt = performance.now();
         buildCount++;
         const sysmlFiles = findSysmlFiles(cwd);
+        // Read before the compile reads them, so a layout saved while it runs is seen as a difference afterwards.
+        const compiledTexts = new Map(sysmlFiles.filter(file => existsSync(file))
+            .map(file => [relative(cwd, file).replaceAll('\\', '/'), readFileSync(file, 'utf8')]));
         let errors: ParseError[] = [];
         // `toolchain.compiler` decides where the model comes from. A stage 1
         // that reports errors makes this build incoherent, so a client keeps
         // showing the last good one.
         // The same resolved compile every command runs, reusing `.memo/stage1/`.
-        const stage1 = await compileResolvedProject({ config, projectDir: cwd, cacheDir: stage1CacheDir(cwd) });
+        // On cold bootstrap, consume the already-compiled ProjectModel instead of compiling twice.
+        const stage1 = bootstrapCompiled
+            ? (() => {
+                const reused = bootstrapCompiled!;
+                bootstrapCompiled = undefined;
+                return {
+                    accepted: true,
+                    diagnostics: [] as { severity: string; file?: string; range?: { start: { line: number } }; message: string; code?: string }[],
+                    model: reused.model,
+                    api: reused.api,
+                    registries: reused.registries,
+                    resolution: reused.resolution,
+                };
+            })()
+            : await compileResolvedProject({ config, projectDir: cwd, cacheDir: stage1CacheDir(cwd) });
         // The methodology follows the project's imports, which an edit can
         // change: from the compiled resolution.
         try {
@@ -327,7 +350,16 @@ export async function devCommand(options: {
             : kept?.registries;
         // The effective rule set run as `memo validate` runs it, whole and per workspace, and the completeness
         // that follows: one function, so a past commit's numbers (the Home's history) are the same sum.
-        const assessment = assessBuild({
+        // Cache the assessment + clause facts on disk keyed by project SysML texts + ontology + methodology so
+        // warm launches skip re-running all rules across thousands of elements.
+        const methodologyKey = JSON.stringify(methodologyDescriptor ?? {});
+        const assessmentFp = accepted
+            ? computeAssessmentFingerprint(compiledTexts, ontologyHash, methodologyKey)
+            : undefined;
+        const cachedAssessment = assessmentFp
+            ? readAssessmentCache<{ assessment: BuildAssessment; clauses: ClauseFact[] }>(cwd, assessmentFp)
+            : undefined;
+        const assessment = cachedAssessment?.assessment ?? assessBuild({
             model, registries: stage2Registries, resolution: resolutionOf, methodology: methodologyDescriptor,
             constraints: accepted ? undefined : kept!.constraints, api: accepted ? stage1.api! : undefined,
         });
@@ -336,7 +368,15 @@ export async function devCommand(options: {
         const effectiveRuleSet = assessment.ruleSet;
         // The clauses the model carries, to name and choose what a rule enforces.
         // Only an accepted stage 1 states them; a rejected edit keeps the last.
-        if (accepted) latestClauses = readClauseFacts(stage1.api!);
+        if (accepted) {
+            latestClauses = cachedAssessment?.clauses ?? readClauseFacts(stage1.api!);
+            if (assessmentFp && !cachedAssessment) {
+                writeAssessmentCache(cwd, assessmentFp, { assessment, clauses: latestClauses });
+            }
+        }
+        if (cachedAssessment) {
+            console.log(chalk.gray('  Assessment: reused .memo/dev-assessment-cache.json.gz'));
+        }
         const projectSourceFiles = discoverProjectSources(cwd).projectFiles;
         (effectiveRuleSet as Record<string, unknown>).clauses = latestClauses;
         const activeRuleIds = new Set(effectiveRuleSet.rules.filter(rule => rule.disposition !== 'disabled').map(rule => rule.activeRuleId));
@@ -423,6 +463,7 @@ export async function devCommand(options: {
             // opening it; later builds read them back, so a number once handed out is never moved.
             // A read-only server (a pinned view) writes nothing into the directory it shows.
             if (!options.readOnly) config.priorIdentities = persistIdentities(cwd, model.elements.values(), config.priorIdentities ?? {});
+            layoutPackageLoaded = [...(resolutionOf?.filePackages.values() ?? [])].includes(LAYOUT_PACKAGE);
             lastAccepted = { model, irIdentities, constraints: nativeConstraints, registries: stage2Registries, sourceGraph, packages: sourcePackages, enumerations, api: stage1.api };
         }
         for (const diagram of diagrams) {
@@ -478,8 +519,13 @@ export async function devCommand(options: {
         if (errors.length === 0) lastGoodRevision = buildCount;
         const result: {
             messages: ServerMessage[]; revision: number; coherent: boolean; firstErrorFile?: string;
-            errors: readonly ParseError[];
+            errors: readonly ParseError[]; viewTexts: Map<string, string>;
         } = {
+            viewTexts: new Map(diagrams.flatMap(({ sourceFile }) => {
+                const file = sourceFile?.replaceAll('\\', '/');
+                const text = file === undefined ? undefined : compiledTexts.get(file);
+                return text === undefined ? [] : [[file!, text] as const];
+            })),
             revision: buildCount,
             coherent: errors.length === 0,
             firstErrorFile: errors[0]?.file,
@@ -613,6 +659,7 @@ export async function devCommand(options: {
     };
     const server = await createDevServer({
         memoModel: () => lastAccepted?.model,
+        layoutPackageLoaded: () => layoutPackageLoaded,
         onIdentitiesMoved: moves => {
             if (!options.readOnly) config.priorIdentities = persistRekeyedIdentities(cwd, config.priorIdentities ?? {}, moves);
         },
@@ -775,6 +822,7 @@ export async function devCommand(options: {
         }
         server.setSourceCoherence({ coherent: true, files: [], diagnostics: [], lastGoodRevision });
         server.broadcast(result.messages, changedFiles);
+        followLayouts(result.viewTexts);
         server.notify([{
             type: 'source:changed',
             payload: {
@@ -783,12 +831,32 @@ export async function devCommand(options: {
             },
         }]);
     };
+    /**
+     * Bring the published model's source ranges to the text on disk where only layout moved it. False when a file
+     * differs in more than layout, or its text was not kept: it has to be compiled.
+     */
+    const followLayout = (file: string): boolean => {
+        const before = viewTexts.get(file);
+        const path = resolve(cwd, file);
+        if (before === undefined || !existsSync(path)) return false;
+        const after = readFileSync(path, 'utf8');
+        if (after === before) return true;
+        const move = layoutRangeShift(before, after);
+        if (!move) return false;
+        server.moveSourceRanges(file, move);
+        viewTexts.set(file, after);
+        return true;
+    };
+    /** Take the texts of a newly published build, and follow the layouts saved while it was compiled. */
+    const followLayouts = (texts: Map<string, string>) => {
+        viewTexts = texts;
+        for (const file of texts.keys()) followLayout(file);
+    };
+    followLayouts(initial.viewTexts);
     // A layout is saved at the end of a drag, into the view that declares it. Such a
-    // write changes no model fact, so it does not rebuild at once: the clients that
-    // did not make it are given the new layout, and one rebuild follows when the
-    // saves stop. That rebuild is not for the model's sake but for the source
-    // ranges the compile recorded, which a block of statements shifts for every
-    // declaration after it in the file.
+    // write changes no model fact, so nothing is compiled: the clients that did not
+    // make it are given the new layout, the source ranges after it are moved, and
+    // open source editors are told when the saves stop.
     const LAYOUT_SETTLE_MS = 2500;
     let layoutSettleTimer: ReturnType<typeof setTimeout> | undefined;
     const settlingLayoutFiles = new Set<string>();
@@ -814,18 +882,25 @@ export async function devCommand(options: {
         });
         const rest = changedFiles.filter(file => !layoutOnly.includes(file));
         if (layoutOnly.length > 0) {
+            const uncompiled = layoutOnly.filter(file => !followLayout(file.replaceAll('\\', '/')));
             const mine = server.consumeWriteTransactions(layoutOnly).matched;
             const outside = layoutOnly.filter(file => !(file.replaceAll('\\', '/') in mine));
             if (outside.length > 0) server.refreshLayouts(outside);
             // Whatever else changed in the same burst rebuilds anyway, and that
             // rebuild covers these files; otherwise settle first.
+            if (rest.length === 0 && uncompiled.length > 0) {
+                await runRebuilds(uncompiled);
+                return;
+            }
             if (rest.length === 0) {
                 for (const file of layoutOnly) settlingLayoutFiles.add(file);
                 if (layoutSettleTimer) clearTimeout(layoutSettleTimer);
                 layoutSettleTimer = setTimeout(() => {
                     const files = [...settlingLayoutFiles];
                     settlingLayoutFiles.clear();
-                    void runRebuilds(files);
+                    server.notify([{
+                        type: 'source:changed', payload: { files, revision: lastGoodRevision, at: Date.now() },
+                    }]);
                 }, LAYOUT_SETTLE_MS);
                 return;
             }

@@ -13,7 +13,9 @@ This page is about working with views in Architect.
 
 ## Read a book
 
-Open **Books** from the tool switcher. In a multi-system project, choose the system of systems or one constituent system first. Choose **Whole system** or a subsystem when the selector is available. A project with one system can open directly on its shelf.
+Open **Books** from the tool switcher. It opens on the tree of systems and their books; the switch beside the title shows them as tiles, a table or an explorer. In a multi-system project, choose the system of systems or one constituent system first. Choose **Whole system** or a subsystem when the selector is available. A project with one system can open directly on its shelf.
+
+The panel at the left of Books lists the books with their viewpoints and views. It starts minimized; select it to open it. Clinical Procedures has the same panel for its procedures, workflows and scenarios, Operational for its use cases, workflows and scenarios, Functional for its flows and scenarios, and Systems for its systems, subsystems and components. **View Explorer** in the tool switcher lists every view of the model.
 
 1. Select a book by title. **Tiles** groups its viewpoints by discipline or layer.
 2. Open a tile to read the chapter. Each section is one linked view. **Contents** lets you search chapter and view titles.

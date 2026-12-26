@@ -122,6 +122,31 @@ The `infusion-system-ibd` example is a dense IBD to practice on: run
 `memo-architect --example infusion-system-ibd`. More editing details are in
 [Viewpoints and Diagrams](../../users/viewpoints-diagrams.md#editing-an-internal-block-diagram).
 
+## Nested system view
+
+A nested system view opens one system or part level by level, down through the hardware and
+software that realize it. Write it in the model:
+
+```sysml
+view kilnNested : MemoNestedSystemView {
+    ref :>> subjectElement = kiln;
+    ref :>> viewpointDefinition = logicalArchitectureViewpoint;
+}
+```
+
+Add `attribute :>> nestedStructure = NestedStructureKind::hardware;` to show one structure:
+`logical`, `hardware` or `software`.
+
+It opens from the view list, and in a book or a dashboard like any other view. Open a part to
+go down, and select **Up one level** to go back. The drawing is worked out from the model, so it
+has no layout to arrange or save.
+
+## A view inside a bigger view
+
+A diagram can reuse a smaller one, written in the model as `ref view controlDetail :> firingControlIBD;`.
+It then shows the parts of the smaller diagram too. The two keep separate layouts. To add or
+remove what the smaller diagram shows, change the smaller diagram.
+
 ## Related
 
 - [Hardware and physical layer](../layers/hardware-physical.md) — the kinds a
@@ -129,5 +154,5 @@ The `infusion-system-ibd` example is a dense IBD to practice on: run
 - [Logical layer](../layers/logical.md) — the kinds a logical IBD shows.
 - [ROS 2 package](../middleware/ros.md) — nodes, publisher and subscriber
   ports, and topics in an IBD.
-- **Sidebar › Views › Interfaces** — every interface between two chosen parts, as a
+- **Apps & Tools › Interfaces** — every interface between two chosen parts, as a
   list you can save as a page.

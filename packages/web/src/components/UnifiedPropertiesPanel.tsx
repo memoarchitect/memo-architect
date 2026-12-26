@@ -26,6 +26,21 @@ import { shownAttributes } from '../lib/shown-attributes';
 /** This panel is the compact rendering of the same profile as ElementDetailView. */
 const PANEL_DENSITY: Density = 'panel';
 
+const LIFECYCLE_STATUSES: readonly { literal: string; label: string; dot: string; bg: string; fg: string }[] = [
+    { literal: 'draft', label: 'Draft', dot: '#6B7280', bg: '#F3F4F6', fg: '#374151' },
+    { literal: 'inReview', label: 'In Review', dot: '#D97706', bg: '#FEF3C7', fg: '#92400E' },
+    { literal: 'approved', label: 'Approved', dot: '#059669', bg: '#D1FAE5', fg: '#065F46' },
+    { literal: 'released', label: 'Released', dot: '#2563EB', bg: '#DBEAFE', fg: '#1E40AF' },
+    { literal: 'deprecated', label: 'Deprecated', dot: '#DC2626', bg: '#FEE2E2', fg: '#991B1B' },
+];
+
+function statusLiteralOf(raw: string | undefined): string {
+    if (!raw) return 'draft';
+    const trimmed = raw.trim();
+    const sep = trimmed.lastIndexOf('::');
+    return (sep >= 0 ? trimmed.slice(sep + 2) : trimmed).replace(/^'|'$/g, '') || 'draft';
+}
+
 // ─── Collapsible Section (mirrors ModelExplorer layer header) ──────────────
 
 function Section({ title, count, defaultOpen = true, actions, children, flush = false }: {
@@ -85,7 +100,7 @@ function TreeRow({ label, kind, kindColor, onClick, arrow, typeBadge, typeColor,
             {typeBadge && (
                 <span className="px-1 py-0.5 rounded" style={{
                     background: (typeColor || '#2563EB') + '18',
-                    color: typeColor || '#2563EB',
+                    color: elementColors.inkColor(typeColor || '#2563EB'),
                     fontSize: FONT.xs,
                 }}>{typeBadge}</span>
             )}
@@ -93,7 +108,7 @@ function TreeRow({ label, kind, kindColor, onClick, arrow, typeBadge, typeColor,
             {kind && (
                 <span className="ml-auto flex-shrink-0 px-1 py-0.5 rounded" style={{
                     background: (kindColor || '#666') + '15',
-                    color: kindColor || '#666',
+                    color: elementColors.inkColor(kindColor || '#666666'),
                     fontSize: FONT.badge,
                 }}>{kind}</span>
             )}
@@ -265,8 +280,9 @@ function ElementProperties() {
     const deleteModelElement = useModelStore(s => s.deleteModelElement);
 
     const [attrEditMode, setAttrEditMode] = useState(false);
+    const [pendingAttrKey, setPendingAttrKey] = useState<string>('');
 
-    useEffect(() => { setAttrEditMode(false); }, [selectedElementId]);
+    useEffect(() => { setAttrEditMode(false); setPendingAttrKey(''); }, [selectedElementId]);
 
     useEffect(() => {
         if (!selectedElementId) return;
@@ -302,15 +318,48 @@ function ElementProperties() {
         'fill', 'stroke', 'opacity', 'color', 'backgroundColor',
         'bounds.x', 'bounds.y', 'bounds.width', 'bounds.height'
     ]);
+    const kindSchema = new Map(kindAttributes(model.registries?.kinds ?? [], element.kind).map(item => [item.attribute.name, item.attribute]));
+    const showLifecycleStatus = kindSchema.has('status') || element.attributes.status !== undefined;
+    const rawStatus = element.attributes.status;
+    const currentStatusLiteral = statusLiteralOf(rawStatus);
+    const statusStyle = LIFECYCLE_STATUSES.find(s => s.literal === currentStatusLiteral)
+        ?? { literal: currentStatusLiteral, label: currentStatusLiteral, dot: '#6B7280', bg: '#F3F4F6', fg: '#374151' };
+    const statusChoices = LIFECYCLE_STATUSES.some(s => s.literal === currentStatusLiteral)
+        ? LIFECYCLE_STATUSES
+        : [...LIFECYCLE_STATUSES, statusStyle];
     const attrs = [
         ['id', element.id],
         ...( (element as any).uuid ? [['uuid', (element as any).uuid]] : []),
         ['kind', element.kind],
         ['layer', element.layer],
-        ...shownAttributes(element).filter(([k]) => k !== 'name' && k !== 'id' && !appearanceKeys.has(k) && k !== 'description' && k !== 'shortDescription')
+        ...shownAttributes(element).filter(([k]) => k !== 'name' && k !== 'id' && !appearanceKeys.has(k) && k !== 'description' && k !== 'shortDescription' && !(showLifecycleStatus && k === 'status'))
     ];
     const appearanceAttrs = Object.entries(element.attributes).filter(([k]) => appearanceKeys.has(k));
-    const kindSchema = new Map(kindAttributes(model.registries?.kinds ?? [], element.kind).map(item => [item.attribute.name, item.attribute]));
+    const shownKeys = new Set(attrs.map(([k]) => k));
+    const unsetKindAttrs = [...kindSchema.values()]
+        .filter(attr =>
+            !shownKeys.has(attr.name)
+            && !appearanceKeys.has(attr.name)
+            && attr.name !== 'status'
+            && attr.name !== 'name'
+            && attr.name !== 'id'
+            && attr.name !== 'description'
+            && attr.name !== 'shortDescription'
+            && isEditable(attributeEditability(attr.name)),
+        )
+        .sort((a, b) => {
+            const aViolated = violations.some(v => v.description.includes(a.name)) ? 0 : 1;
+            const bViolated = violations.some(v => v.description.includes(b.name)) ? 0 : 1;
+            return aViolated - bViolated || a.name.localeCompare(b.name);
+        });
+    const activePendingAttr = unsetKindAttrs.find(a => a.name === pendingAttrKey);
+
+    const handleStatusChange = (nextLiteral: string) => {
+        const prefix = rawStatus && rawStatus.includes('::')
+            ? rawStatus.slice(0, rawStatus.lastIndexOf('::') + 2)
+            : 'ElementStatusKind::';
+        void handleAttrSave('status', `${prefix}${nextLiteral}`);
+    };
 
     const handleAttrSave = async (key: string, newValue: string) => {
         // A definition's value is what its usages inherit: say what that reaches before saving it.
@@ -340,6 +389,28 @@ function ElementProperties() {
                             <div className="text-[15px] font-bold leading-tight" style={{ color: '#111827' }}>
                                 <EditableValue value={element.name} onSave={handleNameSave} density={PANEL_DENSITY} placeholder="Element name" />
                             </div>
+                            {showLifecycleStatus && (
+                                <div className="flex items-center gap-1.5 mt-2">
+                                    <span
+                                        className="inline-block w-2 h-2 rounded-full flex-shrink-0"
+                                        style={{ background: statusStyle.dot }}
+                                        aria-hidden="true"
+                                    />
+                                    <select
+                                        aria-label="Lifecycle status"
+                                        value={currentStatusLiteral}
+                                        onChange={e => handleStatusChange(e.target.value)}
+                                        className="text-[11px] font-semibold rounded-md px-1.5 py-0.5 cursor-pointer border-0 focus:outline-none focus:ring-1 focus:ring-gray-300"
+                                        style={{ background: statusStyle.bg, color: statusStyle.fg }}
+                                    >
+                                        {statusChoices.map(choice => (
+                                            <option key={choice.literal} value={choice.literal} style={{ background: '#FFFFFF', color: '#111827' }}>
+                                                {choice.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
                             <div className="text-sm font-medium mt-3 text-gray-700">
                                 <EditableValue
                                     value={element.attributes.shortDescription || ''}
@@ -419,7 +490,7 @@ function ElementProperties() {
                         <TreeRow
                             label={model.elements[element.allocatedTo]?.name || element.allocatedTo}
                             kind={model.elements[element.allocatedTo]?.kind}
-                            kindColor="#E67E22"
+                            kindColor={elementColors.elementIdColor(element.allocatedTo, model)}
                             arrow="→"
                             onClick={() => selectElement(element.allocatedTo!)}
                         />
@@ -540,6 +611,47 @@ function ElementProperties() {
                                     </div>
                                 );
                             })}
+                            {unsetKindAttrs.length > 0 && (
+                                <div className="pt-1.5 mt-1.5 border-t border-gray-100 space-y-1.5">
+                                    <select
+                                        aria-label="Add kind attribute"
+                                        value={pendingAttrKey}
+                                        onChange={e => setPendingAttrKey(e.target.value)}
+                                        className="w-full text-xs px-1.5 py-1 rounded border border-gray-200 bg-gray-50 text-gray-600"
+                                    >
+                                        <option value="">+ Set kind attribute…</option>
+                                        {unsetKindAttrs.map(attr => (
+                                            <option key={attr.name} value={attr.name}>
+                                                {attr.name}{violations.some(v => v.description.includes(attr.name)) ? ' (needed by rule)' : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {activePendingAttr && (
+                                        <div className="flex text-xs items-start gap-1.5">
+                                            <span className="min-w-[100px] pt-0.5 font-medium" style={{ color: '#374151' }}>{activePendingAttr.name}</span>
+                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                                {activePendingAttr.valueKind === 'enum' || activePendingAttr.valueKind === 'boolean' ? (
+                                                    <AttributeField
+                                                        name={activePendingAttr.name}
+                                                        attribute={activePendingAttr}
+                                                        value=""
+                                                        enumerations={model.enumerations}
+                                                        unitTable={model.registries?.unitTable}
+                                                        onChange={next => { void handleAttrSave(activePendingAttr.name, next); setPendingAttrKey(''); }}
+                                                    />
+                                                ) : (
+                                                    <EditableValue
+                                                        value=""
+                                                        onSave={next => { if (next.trim()) { void handleAttrSave(activePendingAttr.name, next); setPendingAttrKey(''); } }}
+                                                        density={PANEL_DENSITY}
+                                                        placeholder={`Set ${activePendingAttr.name}…`}
+                                                    />
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     </Section>
                 )}

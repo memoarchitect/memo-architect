@@ -1,4 +1,4 @@
-// ─── Design History ──────────────────────────────────────────────────────────
+// ─── Releases ────────────────────────────────────────────────────────────────────
 //
 // Choose a system, then a release: its documents (ReleaseDocuments.tsx) and the SOUP it contains (ReleaseSoup.tsx).
 // Released versions are shown, and are only read. A release is created, given its documents and released under
@@ -9,15 +9,18 @@
 
 import { inferVerification } from '../lib/release-verification';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { defaultReleaseFile, indexKinds, kindConformsTo, type ModelDiffSummary } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
+import { ShownSystem } from '../components/ShownSystem';
+import { PageFrame } from '../components/ui/PageFrame';
 import { requestReleaseCreate, requestReleaseDiff, sendElementUpdate, sendVersionOpen } from '../store/ws-client';
-import { isReleased, releaseRecords, systemReleases, type ReleaseRecordRow } from '../lib/releases-view';
+import { isReleased, releaseRecords, systemReleases, type ReleaseRecordRow, type SystemReleases } from '../lib/releases-view';
 import { soupItems, soupOfRelease } from '../lib/soup-view';
 import { ReleaseDocuments } from './ReleaseDocuments';
 import { ReleaseSoup } from './ReleaseSoup';
 import { Segmented } from '../components/ui/Controls';
-import { SystemSelect } from '../components/ui/SystemSelect';
+import { SystemSelect, type SystemSelectLine } from '../components/ui/SystemSelect';
 import { useSystemChoices } from '../store/system-choices';
 import { variabilityView } from '../lib/variability-view';
 import { diffForRole } from '../lib/release-diff-view';
@@ -44,13 +47,14 @@ export function Releases() {
     const connected = useModelStore(s => s.connected);
     const rows = useMemo(() => (model ? releaseRecords(model, validation, null) : []), [model, validation]);
     const systems = useMemo(() => (model ? systemReleases(model, rows) : []), [model, rows]);
-    const workspaces = useSystemChoices();
+    const workspaces = useSystemChoices({ groups: false });
     const features = useMemo(() => (model ? variabilityView(model, validation, workspace).features : []), [model, validation, workspace]);
     const soup = useMemo(() => (model ? soupItems(model, validation) : []), [model, validation]);
     const devices = useMemo(() => (model ? regulatedDevices(model, workspace) : []), [model, workspace]);
+    const [searchParams] = useSearchParams();
     const [diff, setDiff] = useState<{ title: string; summary?: ModelDiffSummary; error?: string; busy?: boolean } | null>(null);
-    const [creating, setCreating] = useState(false);
-    const [systemId, setSystemId] = useState<string | null>(null);
+    const [creating, setCreating] = useState(() => searchParams.get('create') === '1');
+    const [systemId, setSystemId] = useState<string | null>(() => searchParams.get('system'));
     const [stage, setStage] = useState<Stage>('released');
     /** A release by id, or by the name it was just written under, before the model has it. */
     const [chosen, setChosen] = useState<string | null>(null);
@@ -62,12 +66,18 @@ export function Releases() {
 
     const label = (id: string) => model.elements[id]?.name || id.slice(id.lastIndexOf('::') + 2);
     const names = (ids: string[]) => ids.map(label).join(', ');
-    // The system working on, when it has a design history, until one is chosen here.
-    const system = systems.find(s => s.systemId === systemId) ?? systems.find(s => s.systemId === workspace) ?? systems[0];
-    const choices = [
-        ...workspaces.filter((line, at) => systems.some(s => s.systemId === line.value) && workspaces.findIndex(w => w.value === line.value) === at).map(line => ({ ...line, depth: 0 })),
-        ...systems.filter(s => !workspaces.some(line => line.value === s.systemId)).map(s => ({ key: s.systemId, value: s.systemId, label: s.systemName, depth: 0 })),
+    // Every system of the model, as it nests them (a virtual system groups systems and has no release), then any other item (a component) that has releases of its own.
+    const named = systems.filter(s => s.systemId !== '');
+    const choices: SystemSelectLine[] = [
+        ...workspaces,
+        ...named.filter(s => !workspaces.some(line => line.value === s.systemId)).map(s => ({ key: s.systemId, value: s.systemId, label: s.systemName, depth: 0 })),
     ];
+    // The system working on, until one is chosen here; with neither, the first that has a release.
+    const shownId = [systemId, workspace, named.find(s => s.released.length + s.inPreparation.length > 0)?.systemId, choices[0]?.value]
+        .find((id): id is string => !!id && choices.some(line => line.value === id));
+    const system: SystemReleases | undefined = shownId === undefined ? undefined
+        : named.find(s => s.systemId === shownId) ?? { systemId: shownId, systemName: label(shownId), released: [], inPreparation: [] };
+    const unnamed = rows.filter(row => !row.item);
     const records = system ? (stage === 'released' ? system.released : system.inPreparation) : [];
     const wanted = records.find(r => r.id === chosen || r.id.endsWith(`::${chosen}`));
     const selected = wanted ?? records[0];
@@ -113,16 +123,13 @@ export function Releases() {
     const button = { fontSize: FONT.xs, padding: '2px 8px', borderRadius: 6, border: `1px solid ${COLOR.border}`, background: '#fff', cursor: 'pointer' };
 
     return (
-        <div data-testid="releases" style={{ flex: 1, overflow: 'auto', padding: '32px 40px', color: COLOR.primary, minHeight: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 16 }}>
-                <h1 style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Design History</h1>
-                {!pinned && <button style={button} data-testid="create-release" disabled={!connected} onClick={() => setCreating(c => !c)}>{creating ? 'Close' : 'Create a release'}</button>}
-            </div>
-            <p style={{ fontSize: FONT.sm, color: COLOR.muted, margin: '0 0 6px', maxWidth: 780 }}>The documents of each release of a system, and the SOUP it contains.</p>
-            {creating && !pinned && <CreateRelease rows={rows} systemId={system?.systemId} features={features.map(f => ({ id: f.id, label: f.label }))}
+        <PageFrame title="Releases" about="The documents of each release of a system, and the SOUP it contains." tools={!pinned && <button type="button" className="ui-pill" data-testid="create-release" disabled={!connected} onClick={() => setCreating(c => !c)}>{creating ? 'Close' : 'Create a release'}</button>}><div data-testid="releases">
+            <ShownSystem id={system?.systemId ?? null} />
+            {creating && !pinned && <CreateRelease rows={rows} choices={choices} systemId={system?.systemId} features={features.map(f => ({ id: f.id, label: f.label }))}
                 onDone={made => { setCreating(false); show({ system: made.itemId, stage: made.released ? 'released' : 'preparation', release: made.name }); setWritten(made.label); }} />}
 
-            {!system && <p className="dh-muted">No system has a release yet. Create one to start its design history.</p>}
+            {!system && <p className="dh-muted">The model has no system yet. A release is made of a system, so add one first.</p>}
+            {unnamed.length > 0 && <p className="dh-problem" data-testid="unnamed-releases">{unnamed.length === 1 ? 'One release does' : `${unnamed.length} releases do`} not say which system {unnamed.length === 1 ? 'it is' : 'they are'} of, so no system lists {unnamed.length === 1 ? 'it' : 'them'}: {unnamed.map(row => row.label).join(', ')}.</p>}
             {system && (
                 <div className="dh-choose">
                     <label><span>System</span><SystemSelect label="System" choices={choices} value={system.systemId} onChange={id => show({ system: id })} /></label>
@@ -202,7 +209,7 @@ export function Releases() {
                     A feature is offered in a market when a regulated device of that jurisdiction covers a release that selects it.
                 </p>
             </>}
-        </div>
+        </div></PageFrame>
     );
 }
 
@@ -226,14 +233,12 @@ function DiffBody({ diff: { diff, hidden } }: { diff: { diff: ModelDiffSummary; 
     );
 }
 
-function CreateRelease({ rows, systemId, features, onDone }: {
-    rows: ReleaseRecordRow[]; /** The system shown, offered first. */ systemId?: string; features: { id: string; label: string }[];
+function CreateRelease({ rows, choices, systemId, features, onDone }: {
+    rows: ReleaseRecordRow[]; choices: readonly SystemSelectLine[]; /** The system shown, offered first. */ systemId?: string; features: { id: string; label: string }[];
     onDone: (made: { name: string; label: string; itemId: string; released: boolean }) => void;
 }) {
     const model = useModelStore(s => s.model)!;
     const kinds = useMemo(() => indexKinds(model.registries?.kinds ?? []), [model]);
-    const items = useMemo(() => Object.values(model.elements).filter(e => e.isDefinition && !kindConformsTo(e.kind, 'ReleaseRecord', kinds))
-        .sort((a, b) => a.name.localeCompare(b.name)), [model, kinds]);
     const statuses = model.enumerations?.find(e => e.name === 'ElementStatusKind')?.literals ?? STATUS_FALLBACK;
     const [form, setForm] = useState({ name: '', label: '', itemId: systemId ?? '', partNumber: '', revision: '', softwareVersion: '', codeTag: '', status: 'draft', modelCommit: '' });
     const [picked, setPicked] = useState<{ contains: string[]; implements: string[]; features: string[]; verifiedBy: string[] }>({ contains: [], implements: [], features: [], verifiedBy: [] });
@@ -251,10 +256,7 @@ function CreateRelease({ rows, systemId, features, onDone }: {
     const file = defaultReleaseFile({ recordFiles: rows.map(r => model.elements[r.id]?.file ?? ''), itemFile });
     const toggle = (key: keyof typeof picked, id: string) =>
         setPicked(p => ({ ...p, [key]: p[key].includes(id) ? p[key].filter(x => x !== id) : [...p[key], id] }));
-    const set = (key: keyof typeof form) => (event: { target: { value: string } }) => {
-        setForm(f => ({ ...f, [key]: event.target.value }));
-        if (key === 'itemId') setExcluded(new Set());
-    };
+    const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm(f => ({ ...f, [key]: event.target.value }));
     const input = { fontSize: FONT.sm, padding: '3px 6px', border: `1px solid ${COLOR.border}`, borderRadius: 6, width: 220 };
     const field = (name: string, control: JSX.Element) => <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: FONT.sm, margin: '4px 0' }}><span style={{ width: 130, color: COLOR.muted }}>{name}</span>{control}</label>;
     const checks = (title: string, key: keyof typeof picked, options: { id: string; label: string }[]) => options.length === 0 ? null : (
@@ -286,7 +288,7 @@ function CreateRelease({ rows, systemId, features, onDone }: {
     return (
         <div data-testid="create-release-form" style={{ border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: '12px 16px', margin: '12px 0', maxWidth: 760 }}>
             <strong>Create a release</strong>
-            {field('Item', <select data-testid="release-item" value={form.itemId} onChange={set('itemId')} style={input}><option value="">Choose the item…</option>{items.map(i => <option key={i.id} value={i.id}>{i.name} ({i.kind})</option>)}</select>)}
+            {field('System', <SystemSelect label="System of the release" choices={choices} value={form.itemId} onChange={itemId => { setForm(f => ({ ...f, itemId })); setExcluded(new Set()); }} style={{ ...input, width: 320, background: COLOR.surface }} />)}
             {field('Name', <input data-testid="release-name" value={form.name} onChange={set('name')} placeholder="relPumpD" style={input} />)}
             {field('Label', <input value={form.label} onChange={set('label')} placeholder="Pump rev D" style={input} />)}
             {field('Part number', <input data-testid="release-pn" value={form.partNumber} onChange={set('partNumber')} style={input} />)}

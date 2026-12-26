@@ -6,7 +6,12 @@
 //   {{diagram:id}}        — embed diagram by ID
 //   {{include:path}}      — include partial template
 //   {{toc}}               — generate table of contents
-//   {{glossary}}          — generate glossary of model terms
+//   {{glossary}}          — generate document-scoped glossary table
+//   {{abbreviations}}     — generate document-scoped abbreviations table
+//   {{standards}}         — generate document-scoped referenced standards table
+//   {{term:key}}          — inline glossary term reference
+//   {{abbr:key}}          — inline abbreviation reference
+//   {{std:ref}}           — inline standard / clause reference
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** All recognized directive types */
@@ -16,7 +21,12 @@ export type DirectiveKind =
     | 'diagram'
     | 'include'
     | 'toc'
-    | 'glossary';
+    | 'glossary'
+    | 'abbreviations'
+    | 'standards'
+    | 'term'
+    | 'abbr'
+    | 'std';
 
 export interface Directive {
     /** Raw matched text, e.g. "{{ref:HAZ-001.name}}" */
@@ -34,6 +44,12 @@ export interface Directive {
     diagramId?: string;
     /** For include: the relative file path */
     includePath?: string;
+    /** For term: glossary term ID, short name, or term label */
+    termKey?: string;
+    /** For abbr: abbreviation ID, short name, or shortForm */
+    abbrKey?: string;
+    /** For std: standard designation or qualified clause reference */
+    standardRef?: string;
 }
 
 // Match {{...}} tokens — greedy-safe (no nested braces)
@@ -61,9 +77,26 @@ export function parseDirectives(content: string): Directive[] {
 }
 
 function parseInner(raw: string, inner: string, offset: number): Directive | null {
-    // {{toc}} or {{glossary}} — keyword-only
+    // {{toc}}, {{glossary}}, {{abbreviations}}, {{standards}} — keyword-only
     if (inner === 'toc') return { raw, offset, kind: 'toc' };
     if (inner === 'glossary') return { raw, offset, kind: 'glossary' };
+    if (inner === 'abbreviations') return { raw, offset, kind: 'abbreviations' };
+    if (inner === 'standards') return { raw, offset, kind: 'standards' };
+
+    // {{term:key}} — inline glossary term reference
+    if (inner.startsWith('term:')) {
+        return { raw, offset, kind: 'term', termKey: inner.slice(5).trim() };
+    }
+
+    // {{abbr:key}} — inline abbreviation reference
+    if (inner.startsWith('abbr:')) {
+        return { raw, offset, kind: 'abbr', abbrKey: inner.slice(5).trim() };
+    }
+
+    // {{std:designation}} — inline standard or clause reference
+    if (inner.startsWith('std:')) {
+        return { raw, offset, kind: 'std', standardRef: inner.slice(4).trim() };
+    }
 
     // {{ref:ID.attr}} or {{ref:ID}} (attr defaults to 'name')
     if (inner.startsWith('ref:')) {

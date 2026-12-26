@@ -281,7 +281,7 @@ export function LayerTable({ layers, selectedKind, onKindClick }: LayerTableProp
                                 {/* Layer group header */}
                                 <div
                                     className="flex items-center gap-2 px-4 py-2 text-xs font-semibold"
-                                    style={{ background: `${color}08`, borderTop: '1px solid #E5E5E0', color: color }}
+                                    style={{ background: `${color}08`, borderTop: '1px solid #E5E5E0', color: elementColors.inkColor(color) }}
                                 >
                                     <span className="w-2.5 h-2.5 rounded flex-shrink-0" style={{ backgroundColor: color }} />
                                     {layer?.label ?? layerId}

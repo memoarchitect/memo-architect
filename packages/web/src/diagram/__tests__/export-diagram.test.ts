@@ -17,7 +17,7 @@
 // way ReactFlow lays one out.
 
 import { describe, it, expect } from 'vitest';
-import { exportFileName, withLegend, __testing } from '../export-diagram';
+import { exportFileName, withLegend, withShapePaint, __testing } from '../export-diagram';
 import { changeMarkLegend } from '../../views/templates/interconnection-view';
 
 function viewportWith(nodes: { x: number; y: number; w: number; h: number }[]): HTMLElement {
@@ -54,6 +54,21 @@ describe('contentBounds', () => {
             { x: 200, y: 100, w: 100, h: 40 },
         ]);
         expect(__testing.contentBounds(viewport)).toEqual({ x: -60, y: -20, width: 360, height: 160 });
+    });
+
+    it('covers a line and its name that run outside every node, whatever the pan and zoom', () => {
+        const viewport = viewportWith([{ x: 0, y: 0, w: 100, h: 40 }]);
+        viewport.style.transform = 'translate(30px, 10px) scale(0.5)';
+        const at = (left: number, top: number, right: number, bottom: number) => () => ({ left, top, right, bottom, width: right - left, height: bottom - top }) as DOMRect;
+        viewport.getBoundingClientRect = at(30, 10, 80, 30);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        line.setAttribute('class', 'react-flow__edge-path');
+        line.getBoundingClientRect = at(60, 20, 130, 20);
+        const names = document.createElement('div'), name = document.createElement('span');
+        names.className = 'react-flow__edgelabel-renderer';
+        name.getBoundingClientRect = at(110, 0, 150, 12);
+        names.append(name); viewport.append(line, names);
+        expect(__testing.contentBounds(viewport)).toEqual({ x: 0, y: -20, width: 240, height: 60 });
     });
 
     it('falls back to the viewport box when nothing is drawn', () => {
@@ -113,5 +128,23 @@ describe('the legend under an exported drawing', () => {
 
     it('adds nothing when there is nothing to say', () => {
         expect(withLegend(drawing, 200, 100, { entries: [], notes: [] })).toEqual({ svg: drawing, width: 200, height: 100 });
+    });
+});
+
+describe('the paint of shapes a style sheet draws', () => {
+    const live = document.createElement('div');
+    live.innerHTML = '<style>.port { fill: rgb(255, 255, 255); stroke: rgb(0, 120, 100); }</style><svg><rect class="port"/><path/></svg>';
+    document.body.appendChild(live);
+
+    it('is written on the captured shape', () => {
+        const out = withShapePaint('<svg xmlns="http://www.w3.org/2000/svg"><svg><rect class="port"/><path/></svg></svg>', live);
+        const rect = new DOMParser().parseFromString(out, 'image/svg+xml').querySelector('rect')!;
+        expect(rect.getAttribute('style')).toContain('fill: rgb(255, 255, 255)');
+        expect(rect.getAttribute('style')).toContain('stroke: rgb(0, 120, 100)');
+    });
+
+    it('is left alone when the capture holds other shapes', () => {
+        const other = '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>';
+        expect(withShapePaint(other, live)).toBe(other);
     });
 });

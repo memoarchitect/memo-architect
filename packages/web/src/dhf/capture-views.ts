@@ -2,7 +2,8 @@
 //
 // A view embedded in a document is a live canvas in the preview. For the download each one is mounted, read-only,
 // in a host nobody sees, captured to a PNG with the toolbar's own export (`captureSvgDataUrl`), and unmounted. A
-// view with no stored layout is not drawn: a view is authored, never laid out for a document.
+// view with no stored layout is not drawn: a view is authored, never laid out for a document. A view drawn
+// from the element it names has no layout to store: its drawing comes from the model.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Suspense, createElement } from 'react';
@@ -12,6 +13,7 @@ import type { MemoModelDTO } from '@engine/browser';
 import { DiagramEmbedContext } from '../diagram/diagram-embed-context';
 import { captureSvgDataUrl, rasterize } from '../diagram/export-diagram';
 import { settled } from '../diagram/headless-render';
+import { isDrawnFromSubject } from '../diagram/drawn-views';
 import { useModelStore } from '../store/model-store';
 import type { DrawnView } from './html-to-ir';
 import { resolveDiagramRef } from '@engine/browser';
@@ -37,7 +39,7 @@ export async function captureViews(refs: string[], model: MemoModelDTO | null): 
         const diagram = resolveDiagramRef(model, ref);
         if (!diagram) { notDrawn.set(ref, 'no view answers to it'); continue; }
         const layout = useModelStore.getState().diagramLayouts[diagram.id];
-        if (!layout || Object.keys(layout.nodes ?? {}).length === 0) { notDrawn.set(ref, 'it has no stored layout'); continue; }
+        if (!isDrawnFromSubject(diagram) && (!layout || Object.keys(layout.nodes ?? {}).length === 0)) { notDrawn.set(ref, 'it has no stored layout'); continue; }
 
         const host = document.createElement('div');
         // On screen but invisible: a canvas off the page is never laid out.

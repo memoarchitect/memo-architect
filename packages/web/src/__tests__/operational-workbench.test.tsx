@@ -33,7 +33,7 @@ const element = (id: string, kind: string, name = id, owner?: string) => ({ id, 
 const edge = (id: string, type: string, sourceId: string, targetId: string) => ({ id, type, sourceId, targetId, sourceEnd: '', targetEnd: '', file: 'model/work.sysml' });
 const guide = (): GuideResult => ({ scope: 'system', workspace: 'Host', methodologies: ['method'], roleViews: [], steps: [], layers: [
     { id: 'operational', name: 'op', label: 'Operational', workbench: 'operational', axis: 'architecture', stages: [], methodology: 'method', importable: false, viewpoints: [{ id: 'caseVp', name: 'vpUseCase', label: 'Use case', viewKind: 'general' }], tasks: [
-        { id: 'clinical', label: 'Clinical', kind: 'decomposition', primary: true, level: 'clinical', subjectKind: 'ClinicalUseCase', workflowKind: 'ClinicalWorkflow', scenarioKind: 'OperativeScenario', stepKind: 'OperativeAction', viewpoint: { id: 'scenarioVp', name: 'scenarioVp', label: 'Scenario', viewKind: 'actionflow' } },
+        { id: 'clinical', label: 'Clinical', kind: 'decomposition', primary: true, level: 'clinical', subjectKind: 'ClinicalUseCase', workflowKind: 'ClinicalWorkflow', scenarioKind: 'ClinicalScenario', stepKind: 'ClinicalStep', viewpoint: { id: 'scenarioVp', name: 'scenarioVp', label: 'Scenario', viewKind: 'actionflow' } },
         { id: 'operational', label: 'Operational', kind: 'decomposition', primary: true, level: 'operational', subjectKind: 'OperationalUseCase', workflowKind: 'OperationalWorkflow', scenarioKind: 'OperativeScenario', stepKind: 'OperativeAction', viewpoint: { id: 'scenarioVp', name: 'scenarioVp', label: 'Scenario', viewKind: 'actionflow' } },
     ] },
     { id: 'functional', name: 'fn', label: 'Functional', workbench: 'functional', axis: 'architecture', stages: [], methodology: 'method', importable: false, viewpoints: [], tasks: [
@@ -43,15 +43,15 @@ const guide = (): GuideResult => ({ scope: 'system', workspace: 'Host', methodol
 ] });
 const model = (): MemoModelDTO => ({ elements: {
     host: element('host', 'System', 'Host'), other: element('other', 'System', 'Other'), team: element('team', 'OperationalEntity', 'Care team'),
-    clinical: element('clinical', 'ClinicalUseCase', 'Assess condition'), clinicalWork: element('clinicalWork', 'ClinicalWorkflow', 'Assessment work'), clinicalPath: element('clinicalPath', 'OperativeScenario', 'Assessment path', 'clinicalWork'), clinicalStep: element('clinicalStep', 'OperativeAction', 'Observe condition', 'clinicalPath'),
+    clinical: element('clinical', 'ClinicalUseCase', 'Assess condition'), clinicalWork: element('clinicalWork', 'ClinicalWorkflow', 'Assessment work'), clinicalPath: element('clinicalPath', 'ClinicalScenario', 'Assessment path', 'clinicalWork'), clinicalStep: element('clinicalStep', 'ClinicalStep', 'Observe condition', 'clinicalPath'),
     system: element('system', 'OperationalUseCase', 'Monitor condition'), systemWork: element('systemWork', 'OperationalWorkflow', 'Monitoring work'), systemPath: element('systemPath', 'OperativeScenario', 'Monitoring path', 'systemWork'), systemStep: element('systemStep', 'OperativeAction', 'Read signal', 'systemPath'), report: element('report', 'OperativeAction', 'Report signal', 'systemPath'),
-    foreign: element('foreign', 'OperationalUseCase', 'External goal'),
+    foreign: element('foreign', 'OperationalUseCase', 'External use case'),
     functionRoot: element('functionRoot', 'SystemFunction', 'Coordinate system'), fn: element('fn', 'SystemFunction', 'Acquire signal', 'functionRoot'), flow: element('flow', 'FunctionalFlow', 'Signal flow', 'functionRoot'), flowStep: element('flowStep', 'SystemFunction', 'Acquire here', 'flow'),
 }, relationships: [edge('clinicalGoal', 'realizesUseCase', 'clinicalWork', 'clinical'), edge('systemGoal', 'realizesUseCase', 'systemWork', 'system'), edge('subject', 'hasSubject', 'system', 'host'), edge('clinicalSubject', 'hasSubject', 'clinical', 'team'),
     edge('includes', 'includesStep', 'system', 'foreign'), edge('baseline', 'realizes', 'system', 'clinical'), edge('refineStep', 'realizes', 'systemStep', 'clinicalStep'), edge('flowRealization', 'realizes', 'flow', 'systemStep'), edge('functionPerformance', 'performs', 'systemStep', 'fn'),
     edge('root', 'functionalRoot', 'host', 'functionRoot'), edge('functionChild', 'composes', 'functionRoot', 'fn'), edge('flowChild', 'composes', 'functionRoot', 'flow'), edge('stepChild', 'composes', 'flow', 'flowStep'), edge('subset', 'subsets', 'flowStep', 'fn'), edge('ordering', 'succession', 'systemStep', 'report'),
 ], diagrams: [{ id: 'scenarioView', name: 'Monitoring scenario', diagramType: 'ofd', viewKind: 'actionflow', elementIds: ['systemPath', 'systemStep', 'report', 'systemWork', 'system', 'team'], auto: false }],
-    registries: { kinds: ['UseCase', 'ClinicalUseCase', 'OperationalUseCase', 'Workflow', 'ClinicalWorkflow', 'OperationalWorkflow', 'OperativeScenario', 'OperativeAction', 'OperationalEntity', 'System', 'MemoFunction', 'SystemFunction', 'FunctionalFlow'].map(name => ({ name, ...(name.endsWith('UseCase') && name !== 'UseCase' ? { superType: 'UseCase' } : name.endsWith('Workflow') && name !== 'Workflow' ? { superType: 'Workflow' } : name === 'SystemFunction' ? { superType: 'MemoFunction' } : {}) })), relationships: [] },
+    registries: { kinds: ['UseCase', 'ClinicalUseCase', 'OperationalUseCase', 'Workflow', 'ClinicalWorkflow', 'OperationalWorkflow', 'Scenario', 'ClinicalScenario', 'OperativeScenario', 'ScenarioStep', 'ClinicalStep', 'OperativeAction', 'OperationalEntity', 'System', 'MemoFunction', 'SystemFunction', 'FunctionalFlow'].map(name => ({ name, ...(name.endsWith('UseCase') && name !== 'UseCase' ? { superType: 'UseCase' } : name.endsWith('Workflow') && name !== 'Workflow' ? { superType: 'Workflow' } : /^(Clinical|Operative)Scenario$/.test(name) ? { superType: 'Scenario' } : /^(ClinicalStep|OperativeAction)$/.test(name) ? { superType: 'ScenarioStep' } : name === 'SystemFunction' ? { superType: 'MemoFunction' } : {}) })), relationships: [] },
     workspaceMembership: { workspaces: [{ root: 'host', name: 'Host', scope: 'system' }, { root: 'other', name: 'Other', scope: 'system' }], membership: Object.fromEntries(['host', 'system', 'systemWork', 'systemPath', 'systemStep', 'report', 'functionRoot', 'fn', 'flow', 'flowStep'].map(id => [id, ['host']]).concat([['other', ['other']], ['foreign', ['other']]])), shared: [], unassigned: ['team', 'clinical', 'clinicalWork', 'clinicalPath', 'clinicalStep'], definitionOf: {}, missingSystem: false }, errors: [], revision: 1,
 } as unknown as MemoModelDTO);
 const originalCreateDiagram = useModelStore.getState().createDiagram;
@@ -77,8 +77,10 @@ describe('guided operational work', () => {
         data.workspaceMembership!.definitionOf = { hostUsage: 'host' };
         data.relationships.push(edge('context-team', 'interactsInContext', 'team', 'hostUsage'),
             edge('wider-team', 'interactsInContext', 'team', 'other'));
-        const createRelationship = vi.fn(async () => ({ success: true as const }));
-        const deleteRelationship = vi.fn(async () => ({ success: true as const }));
+        // Each write brings a rebuilt model, which the page waits for before the next one.
+        const rebuilt = () => { data.revision = (data.revision ?? 0) + 1; return { success: true as const }; };
+        const createRelationship = vi.fn(async () => rebuilt());
+        const deleteRelationship = vi.fn(async () => rebuilt());
         useModelStore.setState({ createRelationship, deleteRelationship });
         vi.mocked(confirmDialog).mockResolvedValue(true);
         container = document.createElement('div');
@@ -86,16 +88,20 @@ describe('guided operational work', () => {
         root = createRoot(container);
         try {
             act(() => root.render(<GuidedContextSetup model={data} system={data.elements.host} canWrite />));
-            expect(container.querySelector('[data-testid="scoped-context-links"]')?.textContent).toBe('context-team');
-            act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Add external system"]')!.click());
+            act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Diagram"]')!.click());
             await settle();
-            const select = container.querySelector<HTMLSelectElement>('form select')!;
-            act(() => { select.value = 'other'; select.dispatchEvent(new Event('change', { bubbles: true })); });
-            await click('Add link');
+            expect(container.querySelector('[data-testid="scoped-context-links"]')?.textContent).toBe('context-team');
+            act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Tiles"]')!.click());
+            await settle();
+            act(() => [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Add a system it works with'))!.click());
+            await settle();
+            act(() => [...container.querySelectorAll<HTMLButtonElement>('.fm-menu button')].find(button => button.textContent === data.elements.other.name)!.click());
+            await settle();
             expect(createRelationship).toHaveBeenCalledWith({
                 type: 'interactsInContext', contextSide: 'externalSystem', direction: 'incoming', sourceId: 'other', targetId: 'hostUsage',
             });
-            await click('Table');
+            act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Table"]')!.click());
+            await settle();
             await click('Remove');
             expect(deleteRelationship).toHaveBeenCalledWith('context-team');
         } finally {
@@ -103,12 +109,88 @@ describe('guided operational work', () => {
         }
     });
 
+    it('offers the people of the system’s use cases as its context, one click from being linked', async () => {
+        const data = useModelStore.getState().model!;
+        data.relationships.push(edge('caseSubject', 'hasSubject', 'system', 'host'), edge('teamTakesPart', 'participatesIn', 'team', 'system'));
+        const createRelationship = vi.fn(async () => { data.revision = (data.revision ?? 0) + 1; return { success: true as const }; });
+        const before = useModelStore.getState().createRelationship;
+        useModelStore.setState({ createRelationship });
+        container = document.createElement('div');
+        document.body.append(container);
+        root = createRoot(container);
+        try {
+            act(() => root.render(<MemoryRouter><GuidedContextSetup model={data} system={data.elements.host} canWrite /></MemoryRouter>));
+            const people = container.querySelector('section[aria-label="People and organizations"]')!;
+            const card = people.querySelector<HTMLButtonElement>('.cx-card--open')!;
+            expect(card.textContent).toContain('Care team');
+            act(() => card.click()); await settle();
+            expect(createRelationship).toHaveBeenCalledWith({ type: 'interactsInContext', contextSide: 'actor', direction: 'incoming', sourceId: 'team', targetId: 'host' });
+        } finally { useModelStore.setState({ createRelationship: before }); }
+    });
+
+    it('opens on the people and a row of use cases, and narrows both by a search', async () => {
+        const data = useModelStore.getState().model!;
+        data.registries!.kinds.push({ name: 'OperationalCapability' } as never);
+        data.elements.watch = element('watch', 'OperationalCapability', 'Keep watch') as never;
+        data.relationships.push(edge('watchEnables', 'enablesUseCase', 'watch', 'system'));
+        data.workspaceMembership!.membership.foreign = ['host'];
+        await render();
+        await click('Operational');
+        const cards = (row: string) => [...container.querySelectorAll(`section[aria-label="${row}"] .op-card strong`)].map(node => node.textContent);
+        // The use cases come first; who takes part in none of them is folded away until asked for.
+        const titles = [...container.querySelectorAll('.op-page h2, .op-page .ui-shelf')].map(node => node.tagName === 'H2' ? node.textContent : node.getAttribute('aria-label'));
+        expect(titles.indexOf('Keep watch')).toBeLessThan(titles.indexOf('Operational participants'));
+        expect(cards('Operational participants')).toEqual([]);
+        await click('Show the 1 in no use case');
+        expect(cards('Operational participants')).toEqual(['Care team']);
+        // The case it includes stands in the same row.
+        expect(cards('Keep watch')).toEqual(['Monitor condition', 'External use case']);
+        const search = container.querySelector<HTMLInputElement>('[aria-label="Find a use case, person or capability"]')!;
+        act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'external'); search.dispatchEvent(new Event('input', { bubbles: true })); }); await settle();
+        expect(cards('Keep watch')).toEqual(['External use case']);
+    });
+
+    it('shows a path with a row per person, and gives a step to someone else', async () => {
+        const data = useModelStore.getState().model!;
+        data.elements.nurse = { ...element('nurse', 'User', 'Nurse'), construct: 'part' } as never;
+        if (!data.registries!.kinds.some(kind => kind.name === 'User')) data.registries!.kinds.push({ name: 'User' } as never);
+        data.relationships.push(edge('nurseTakesPart', 'participatesIn', 'nurse', 'system'));
+        data.relationships = data.relationships.filter(item => !(item.type === 'performs' && item.targetId === 'report'));
+        await render();
+        await click('Operational');
+        act(() => [...container.querySelectorAll<HTMLButtonElement>('.op-card')].find(card => card.textContent?.includes('Monitor condition'))!.click()); await settle();
+        const lanes = container.querySelector('[aria-label="Monitoring path, one row per person"]')!;
+        const rows = [...lanes.querySelectorAll('.op-who')].map(node => node.textContent);
+        expect(rows).toContain('Nurse');
+        expect(rows.at(-1)).toBe('Nobody yet');
+        // The system being designed helps with steps; it is never one of the people.
+        expect(rows).not.toContain('Host');
+        act(() => lanes.querySelector<HTMLButtonElement>('.op-step[title="Report signal"]')!.click()); await settle();
+        const who = container.querySelector<HTMLSelectElement>('[aria-label="Who does it"]')!;
+        vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: false, error: 'Refused' } as never);
+        act(() => { who.value = 'nurse'; who.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
+        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'performer', sourceId: 'report', performerId: 'nurse' } });
+        expect(container.querySelector('[role="status"]')?.textContent).toBe('Refused');
+    });
+
+    it('sends a path that branches to its diagram instead of drawing it as one line', async () => {
+        const data = useModelStore.getState().model!;
+        data.elements.choice = element('choice', 'DecisionNode', 'choice', 'systemPath') as never;
+        await render();
+        await click('Operational');
+        act(() => [...container.querySelectorAll<HTMLButtonElement>('.op-card')].find(card => card.textContent?.includes('Monitor condition'))!.click()); await settle();
+        expect(container.querySelector('.op-lanes')).toBeNull();
+        await click('Open the diagram');
+        expect(container.querySelector('[aria-label="Scenario page"]')).not.toBeNull();
+    });
+
     it('groups an included use case with its parent in the catalog list and grid', async () => {
         await render();
         await click('Operational');
+        await click('Catalog');
         const list = container.querySelector('[aria-label="Use case catalog"] table')!;
         expect([...list.querySelectorAll('tbody tr th .pathway-operational-case-link')].map(button => button.textContent)).toEqual([
-            'Monitor condition', 'External goal',
+            'Monitor condition', 'External use case',
         ]);
         expect(list.querySelector('.pathway-case-child-row')?.textContent).toContain('Included by Monitor condition');
         const toggle = async (label: string) => {
@@ -134,9 +216,21 @@ describe('guided operational work', () => {
         expect(group.querySelectorAll('.pathway-icon-tile')).toHaveLength(1);
     });
 
+    it('offers an existing clinical workflow once and excludes unrelated system work', async () => {
+        const data = useModelStore.getState().model!;
+        data.elements.otherClinical = element('otherClinical', 'ClinicalWorkflow', 'Shared review') as unknown as MemoModelDTO['elements'][string];
+        await render();
+        await click('Clinical');
+        await click('Catalog');
+        await click('Assess condition');
+        await click('Reuse workflow');
+        const picker = container.querySelector<HTMLSelectElement>('[aria-label="Connect existing work"]')!;
+        expect([...picker.options].map(option => option.value)).toEqual(['', 'otherClinical']);
+    });
+
     it('sorts use cases and workflows that have children first and can show only those', async () => {
         const data = useModelStore.getState().model!;
-        data.elements.idle = element('idle', 'OperationalUseCase', 'Idle goal') as unknown as MemoModelDTO['elements'][string];
+        data.elements.idle = element('idle', 'OperationalUseCase', 'Idle use case') as unknown as MemoModelDTO['elements'][string];
         data.elements.spare = element('spare', 'OperationalWorkflow', 'Spare work') as unknown as MemoModelDTO['elements'][string];
         data.relationships.push(edge('idleSubject', 'hasSubject', 'idle', 'host'), edge('spareGoal', 'realizesUseCase', 'spare', 'system'));
         data.workspaceMembership!.membership.idle = ['host'];
@@ -145,8 +239,9 @@ describe('guided operational work', () => {
         data.elements = { idle: data.elements.idle, spare: data.elements.spare, ...data.elements };
         await render();
         await click('Operational');
+        await click('Catalog');
         const names = () => [...container.querySelectorAll('[aria-label="Use case catalog"] tbody tr th .pathway-operational-case-link')].map(button => button.textContent);
-        expect(names()).toEqual(['Monitor condition', 'External goal', 'Idle goal']);
+        expect(names()).toEqual(['Monitor condition', 'External use case', 'Idle use case']);
         await click('With workflows');
         expect(names()).toEqual(['Monitor condition']);
         expect(container.querySelector('[aria-label="Use case catalog"] tbody .pathway-count-badge')?.getAttribute('aria-label')).toBe('2 workflows');
@@ -166,22 +261,23 @@ describe('guided operational work', () => {
         vi.mocked(confirmDialog).mockResolvedValue(true);
         await render();
         await click('Operational');
+        await click('Catalog');
         expect(buttons('Open →')).toHaveLength(2);
         act(() => container.querySelector<HTMLButtonElement>('[aria-label="Open Monitor condition"]')!.click()); await settle();
         const profile = () => container.querySelector('[aria-label="Use case profile"]')!;
-        expect(profile().querySelector('[aria-label="Related use cases"]')!.textContent).toContain('External goal');
+        expect(profile().querySelector('[aria-label="Related use cases"]')!.textContent).toContain('External use case');
         expect(profile().querySelector('[aria-label="Use case workflow map"]')).not.toBeNull();
         await click('Edit…');
         const goal = profile().querySelector('[aria-label="Edit the use case"] textarea') as HTMLTextAreaElement;
         act(() => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(goal, 'Keep it in view'); goal.dispatchEvent(new Event('input', { bubbles: true })); }); await settle();
         vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: true, elementId: 'system' } as never);
         await click('Save');
-        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'fields', sourceId: 'system', fields: { goalStatement: 'Keep it in view' } } });
+        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'fields', sourceId: 'system', fields: { useCaseStatement: 'Keep it in view' } } });
         await click('Actor');
         expect([...container.querySelectorAll('select[aria-label="Connect existing work"] option')].map(option => option.textContent)).toContain('Nurse');
         await click('Cancel');
         vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: true, elementId: 'system' } as never);
-        act(() => profile().querySelector<HTMLButtonElement>('[aria-label="Remove External goal"]')!.click()); await settle(); await settle();
+        act(() => profile().querySelector<HTMLButtonElement>('[aria-label="Remove External use case"]')!.click()); await settle(); await settle();
         expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'unlink', sourceId: 'system', targetId: 'foreign', relation: 'includesStep' } });
     });
 
@@ -192,7 +288,7 @@ describe('guided operational work', () => {
         const panel = container.querySelector('[aria-label="Current operational task"]')!;
         const group = panel.querySelector('[aria-label="Monitoring work workflow"]')!;
         expect(group.querySelector('.pathway-operational-row')?.textContent).toContain('Monitoring path');
-        expect([...group.querySelectorAll('[role="menuitem"]')].map(item => item.textContent)).toEqual(['Properties…', 'Link to a use case…', 'Link clinical work…']);
+        expect([...group.querySelectorAll('[role="menuitem"]')].map(item => item.textContent)).toEqual(['Properties…', 'Link to a use case…', 'Link clinical step…']);
         expect(panel.textContent).toContain('Realizes:');
         expect(panel.querySelector('.memo-element-chip')?.textContent).toBe('«OperationalUseCase»Monitor condition');
         expect(panel.querySelector('[aria-label="Scenarios in this workflow"]')).toBeNull();
@@ -205,6 +301,7 @@ describe('guided operational work', () => {
         useModelStore.setState({ model: { ...data, relationships: data.relationships.filter(edge => edge.id !== 'flowRealization') } });
         await render();
         await click('Operational');
+        await click('Catalog');
         await click('Review functional coverage');
         const table = () => container.querySelector('[aria-label="System activity function coverage"]')!;
         expect(table().textContent).toContain('Report signal');
@@ -230,6 +327,7 @@ describe('guided operational work', () => {
             workspaceMembership: { ...data.workspaceMembership!, membership: { ...data.workspaceMembership!.membership, loose: ['host'] } } } });
         await render();
         await click('Operational');
+        await click('Catalog');
         await click('Review functional coverage');
         const row = [...container.querySelectorAll('[aria-label="System activity function coverage"] tr')].find(candidate => candidate.textContent?.includes('Loose activity'))!;
         expect(row.textContent).toContain('Not placed in a clinical or operational workflow');
@@ -241,6 +339,7 @@ describe('guided operational work', () => {
         useModelStore.setState({ model: { ...data, relationships: data.relationships.filter(edge => edge.id !== 'functionPerformance') } });
         await render();
         await click('Operational');
+        await click('Catalog');
         await click('Review functional coverage');
         const linked = container.querySelector('[aria-label="Link coverage"] input[type="checkbox"]') as HTMLInputElement;
         act(() => linked.click()); await settle();
@@ -249,9 +348,10 @@ describe('guided operational work', () => {
         expect(readRow.textContent).toContain('Signal flow');
     });
 
-    it('opens a use case diagram from the system catalog before selecting a goal', async () => {
+    it('opens a use case diagram from the system catalog before selecting a use case', async () => {
         await render();
         await click('Operational');
+        await click('Catalog');
         await click('Use case diagram');
         expect(container.querySelector('[aria-label="Use case diagram"]')).not.toBeNull();
         const members = container.querySelector('[data-testid="operative-flow-canvas"]')?.textContent?.split(',');
@@ -260,7 +360,7 @@ describe('guided operational work', () => {
         expect(members).not.toContain('systemWork');
     });
 
-    it('opens an existing scoped goal from Context and follows its native workflow', async () => {
+    it('opens an existing scoped use case from Context and follows its native workflow', async () => {
         const before = useModelStore.getState().model!;
         useModelStore.setState({ activeView: { type: 'pathway', layer: 'layerContext' },
             model: { ...before,
@@ -272,7 +372,7 @@ describe('guided operational work', () => {
         await render(true);
         expect(container.querySelector('[aria-label="Boundary overview"]')?.textContent).toContain('Care team');
         expect(container.querySelector('[aria-label="Boundary overview"]')?.textContent).toContain('Outpatient clinic');
-        expect(container.querySelector('[aria-label="Related operational work"]')?.textContent).not.toContain('External goal');
+        expect(container.querySelector('[aria-label="Related operational work"]')?.textContent).not.toContain('External use case');
         await click('Monitor condition');
         expect(container.querySelector('[aria-label="Use case profile"] h2')?.textContent).toBe('Monitor condition');
         const overview = container.querySelector('[aria-label="Use case workflow map"]')!;
@@ -321,7 +421,7 @@ describe('guided operational work', () => {
         await click('Scenarios (1)'); expect(container.querySelector('[aria-label="Clinical scenario table"]')!.textContent).toContain('Assessment path');
         await click('Operational'); expect(container.querySelector('[aria-label="Operational scenario table"]')!.textContent).toContain('Monitoring path');
         expect(container.querySelector('[aria-label="Operational scenario table"]')!.textContent).not.toContain('Assessment path');
-        await click('Use cases (1)'); expect(container.querySelector('[aria-label="Operational use case table"]')!.textContent).not.toContain('External goal');
+        await click('Use cases (1)'); expect(container.querySelector('[aria-label="Operational use case table"]')!.textContent).not.toContain('External use case');
     });
 
     it('opens a scenario from the workflow structure on one page: steps, one diagram, its properties', async () => {
@@ -341,19 +441,45 @@ describe('guided operational work', () => {
         expect(canvas().getAttribute('data-highlight')).toBe('report');
         await click('Back to the scenario');
         expect(container.querySelector('[aria-label="Operational element types"]')).toBeNull();
+        // The nominal scenario is its steps; where the work begins and ends is written on the workflow.
         await click('Edit scenario…');
-        expect([...container.querySelectorAll('[aria-label="Edit the selection"] label')].map(item => item.textContent)).toEqual(['Trigger', 'Precondition', 'Postcondition', 'Expected result', 'Description']);
+        expect([...container.querySelectorAll('[aria-label="Edit the selection"] label')].map(item => item.textContent)).toEqual(['Description']);
+        await click('Edit workflow…');
+        expect([...container.querySelectorAll('[aria-label="Edit the workflow"] label')].map(item => item.textContent)).toEqual(['Trigger', 'Precondition', 'Expected result', 'Postcondition', 'Description']);
         await click('Table');
         expect([...container.querySelectorAll('[aria-label="Scenario table"] th')].map(cell => cell.textContent)).toEqual(['#', 'Operational step', 'Performed by', 'Realizes clinical step']);
         const trigger = container.querySelector('#scenario-field-trigger') as HTMLTextAreaElement;
         act(() => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(trigger, 'A reading is due'); trigger.dispatchEvent(new Event('input', { bubbles: true })); }); await settle();
         vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: true, elementId: 'systemPath' } as never);
         await click('Save');
-        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'fields', level: 'operational', sourceId: 'systemPath', fields: { trigger: 'A reading is due' } } });
+        expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ operationalContext: { operation: 'fields', level: 'operational', sourceId: 'systemWork', fields: { trigger: 'A reading is due' } } });
         await click('Read signal');
         expect(useModelStore.getState().selectedElementId).toBe('systemStep');
         expect(container.querySelector('[aria-label="Selection"] strong')!.textContent).toBe('Read signal');
         expect(container.querySelector('[aria-label="Realizes clinical steps"]')!.textContent).toContain('Observe condition');
+    });
+
+    it('clears who performs a step, person and system, one write after the other', async () => {
+        const state = useModelStore.getState(), data = state.model!;
+        data.relationships.push(edge('teamPerforms', 'performs', 'team', 'report'), edge('hostPerforms', 'allocatedTo', 'report', 'host'));
+        useModelStore.setState({ model: { ...data, revision: 1 } });
+        let writes = 0;
+        const deleteRelationship = vi.fn(async (id: string) => {
+            const current = useModelStore.getState().model!;
+            useModelStore.setState({ model: { ...current, revision: 1 + ++writes, relationships: current.relationships.filter(item => item.id !== id) } });
+            return { success: true };
+        });
+        useModelStore.setState({ deleteRelationship: deleteRelationship as never });
+        try {
+            await render(); await click('Operational'); await click('Table'); await click('Workflows (1)'); await click('Visual');
+            const scenario = [...container.querySelectorAll('[aria-label="Workflow structure"] button')].find(button => button.textContent?.includes('Monitoring path')) as HTMLButtonElement;
+            act(() => scenario.click()); await settle(); await settle();
+            act(() => container.querySelector<HTMLButtonElement>('[aria-label="Scenario diagram"] [data-node="report"]')!.click()); await settle();
+            await click('Clear'); await settle(); await settle();
+            expect(deleteRelationship.mock.calls.map(([id]) => id).sort()).toEqual(['hostPerforms', 'teamPerforms']);
+            expect(container.querySelector('[aria-label="Selection"]')!.textContent).toContain('No one yet');
+            expect(buttons('Clear')).toHaveLength(0);
+        } finally { useModelStore.setState({ deleteRelationship: state.deleteRelationship }); }
     });
 
     it('creates a real use-case diagram with exact selected include and subject context', async () => {
@@ -379,7 +505,7 @@ describe('guided operational work', () => {
     });
 
     it('shows clinical work independently of the product and system refinements as labelled context', async () => {
-        await render(); expect(container.textContent).toContain('independent of the selected product');
+        await render(); expect(buttons('Clinical')[0].getAttribute('aria-pressed')).toBe('true');
         await chooseNode('Assess condition'); expect(container.querySelector('[aria-label="Operational hierarchy"]')!.textContent).toContain('Monitor condition');
     });
     it('navigates from clinical intent to its system use case without copying the hierarchy', async () => {
@@ -387,21 +513,21 @@ describe('guided operational work', () => {
         const detail = container.querySelector('[aria-label="Current operational task"]')!; expect(detail.textContent).toContain('shown as context');
         expect(buttons('+ Workflow')[0].disabled).toBe(true); await click('Work on Host');
         expect(buttons('Operational')[0].getAttribute('aria-pressed')).toBe('true'); expect(buttons('+ Workflow')[0].disabled).toBe(false);
-        await chooseNode('External goal'); expect(container.querySelector('[aria-label="Current operational task"]')!.textContent).toContain('shown as context'); await click('Work on Other'); expect(useModelStore.getState().workspace).toBe('other');
+        await chooseNode('External use case'); expect(container.querySelector('[aria-label="Current operational task"]')!.textContent).toContain('shown as context'); await click('Work on Other'); expect(useModelStore.getState().workspace).toBe('other');
     });
     it('reviews an activity’s canonical functions and opens its linked functional flow', async () => {
         await render(); await click('Operational'); await chooseNode('Monitor condition'); await chooseNode('Monitoring work'); await chooseNode('Monitoring path'); await chooseNode('Read signal');
         const detail = container.querySelector('[aria-label="Current operational task"]')!;
         expect(detail.textContent).toContain('Acquire signal'); expect(detail.textContent).toContain('Realizes clinical work');
         await click('Signal flow'); await settle(); expect(useModelStore.getState().activeView).toMatchObject({ type: 'pathway', layer: 'fn' });
-        expect(container.querySelector('[aria-label="Current functional task"]')!.textContent).toContain('Signal flow'); expect(buttons('Functional flows')[0].getAttribute('aria-pressed')).toBe('true');
+        expect(container.querySelector('[data-testid="functional-workbench"] h2')!.textContent).toBe('Signal flow'); expect(buttons('Functional flows')[0].getAttribute('aria-pressed')).toBe('true');
     });
     it('switches to the flow’s system when opening a flow from clinical context', async () => {
         useModelStore.setState({ workspace: 'other' }); await render();
         await chooseNode('Assess condition'); await chooseNode('Assessment work'); await chooseNode('Assessment path'); await chooseNode('Observe condition'); await chooseNode('Read signal');
         await click('Signal flow'); await settle();
         expect(useModelStore.getState().workspace).toBe('host');
-        expect(container.querySelector('[aria-label="Current functional task"]')!.textContent).toContain('Signal flow');
+        expect(container.querySelector('[data-testid="functional-workbench"] h2')!.textContent).toBe('Signal flow');
     });
 
     it('folds the scenario steps to a rail of numbers', async () => {
@@ -441,30 +567,19 @@ describe('guided operational work', () => {
         expect(container.querySelector('[role="status"]')!.textContent).toBe('Saved to the model.');
     });
 
-    it('links clinical work to a system counterpart from the clinical end, saved with the system work', async () => {
-        await render(); await chooseNode('Assess condition'); await chooseNode('Assessment work');
-        const detail = () => container.querySelector('[aria-label="Current operational task"]')!;
-        // The workflow has no step-by-step summary of its own; its scenarios' pages show that.
-        expect(detail().querySelector('[aria-label="Covered via linked steps"]')).toBeNull();
-        await click('Link operational work…');
+    it('links a clinical step to the operative workflow that refines it, from the clinical end', async () => {
+        await render(); await chooseNode('Assess condition'); await chooseNode('Assessment work'); await chooseNode('Assessment path'); await chooseNode('Observe condition');
+        await click('Link operational work');
         const picker = container.querySelector('select[aria-label="Connect existing work"]') as HTMLSelectElement;
-        expect([...picker.options].map(option => option.value)).toEqual(['', 'systemWork']);
-        expect(detail().textContent).not.toContain('Primary save location');
+        // A step is refined by a whole workflow or by a step; never by a scenario or a use case.
+        expect([...picker.options].map(option => option.value)).toEqual(['', 'systemWork', 'systemStep', 'report']);
+        expect(container.textContent).not.toContain('Primary save location');
         act(() => { picker.value = 'systemWork'; picker.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
-        expect(detail().textContent).toContain('Primary save location');
+        expect(container.textContent).toContain('Primary save location');
         vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: true, elementId: 'systemWork' } as never);
         act(() => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }); await settle();
         expect(vi.mocked(sendElementCreate).mock.calls.at(-1)![0]).toMatchObject({ file: 'model/work.sysml',
-            operationalContext: { operation: 'refine', level: 'operational', workspace: 'host', sourceId: 'systemWork', targetId: 'clinicalWork' } });
-        const before = useModelStore.getState().model!;
-        act(() => useModelStore.setState({ model: { ...before, relationships: [...before.relationships, edge('workRefine', 'realizes', 'systemWork', 'clinicalWork')] } })); await settle();
-        expect(detail().querySelector('[aria-label="Assessment work workflow"]')).not.toBeNull();
-        expect(detail().querySelector('[aria-label="Covered via linked steps"]')).toBeNull();
-        expect(detail().textContent).toContain('Monitoring work');
-        await click('Monitoring work');
-        expect(buttons('Operational')[0].getAttribute('aria-pressed')).toBe('true');
-        expect(container.querySelector('[aria-label="Current operational task"] [aria-label="Monitoring work workflow"]')).not.toBeNull();
-        expect(container.querySelector('[aria-label="Current operational task"]')!.textContent).toContain('Assessment work');
+            operationalContext: { operation: 'refine', level: 'operational', workspace: 'host', sourceId: 'systemWork', targetId: 'clinicalStep' } });
     });
 
     it('lists step counterparts on the scenario', async () => {
@@ -479,9 +594,12 @@ describe('guided operational work', () => {
         expect(container.querySelector('[aria-label="Current operational task"] h2')!.textContent).toBe('Observe condition');
     });
 
-    it('offers scenario conditions and alternate paths in the workflow context', async () => {
+    it('asks an alternate scenario why it departs and how it ends, and a nominal one for no condition', async () => {
         await render(); await click('Operational'); await chooseNode('Monitor condition'); await chooseNode('Monitoring work'); await click('Scenario');
-        expect(container.textContent).toContain('Precondition'); expect(container.textContent).toContain('Postcondition');
         const select = container.querySelector('[aria-label="Scenario path"]') as HTMLSelectElement; expect([...select.options].map(option => option.value)).toEqual(['nominal', 'alternate']);
+        const asked = () => [...select.closest('form')!.querySelectorAll('label')].filter(item => item.querySelector('textarea')).map(item => item.textContent);
+        expect(asked()).toEqual([]);
+        act(() => { select.value = 'alternate'; select.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
+        expect(asked()).toEqual(['Trigger', 'Postcondition']);
     });
 });

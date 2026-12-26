@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 604" width="1120" height="604" role="img" aria-labelledby="acd-title acd-desc">
+  <title id="acd-title">Architecture-Centric Medical Device Development</title>
+  <desc id="acd-desc">V-model showing Build the system on the left and Assure the system on the right, with every artifact tier bidirectionally connected to a central Architecture Modeling, Analysis and Generation hub (MEMO). Blue elements represent system and subsystem tiers (IEC 60601-1 PEMS/PESS); green elements represent component and unit tiers (IEC 62304).</desc>
+  <defs>
+    <style>
+      .t-title { font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 22px; font-weight: 800; fill: #082744; }
+      .t-sub   { font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 13px; font-weight: 600; fill: #475569; }
+      .t-hub   { font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 16px; font-weight: 800; fill: #082744; text-anchor: middle; }
+      .t-hub-k { font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 800; fill: #0F766E; text-anchor: middle; letter-spacing: 0.08em; }
+      .t-box-b { font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 13.5px; font-weight: 700; fill: #1E3A5F; text-anchor: middle; }
+      .t-box-g { font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 13.5px; font-weight: 700; fill: #1F4E37; text-anchor: middle; }
+      .t-act-b { font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 12.5px; font-weight: 800; fill: #264B73; }
+      .t-act-g { font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 12.5px; font-weight: 800; fill: #2B5E42; }
+      .t-leg   { font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 14px; font-weight: 800; fill: #475569; letter-spacing: 0.02em; }
+      .t-foot  { font-family: 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 11.5px; font-weight: 600; fill: #64748B; }
+    </style>
+    <filter id="hub-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#082744" flood-opacity="0.13"/>
+    </filter>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#365578"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#37634B"/>
+    </marker>
+    <marker id="loop-b" viewBox="0 0 12 12" refX="7" refY="6" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+      <path d="M 1 1.5 L 10.5 6 L 1 10.5 z" fill="#5E87B0"/>
+    </marker>
+    <marker id="loop-g" viewBox="0 0 12 12" refX="7" refY="6" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+      <path d="M 1 1.5 L 10.5 6 L 1 10.5 z" fill="#6AA07E"/>
+    </marker>
+  </defs>
+
+  <!-- Clean background card -->
+  <rect x="0" y="0" width="1120" height="604" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+
+  <!-- Header (generous clearance above hub circle) -->
+  <text x="32" y="38" class="t-title">Architecture-Centric Medical Device Development</text>
+  <text x="32" y="59" class="t-sub">Every specification, implementation, and verification tier connects bidirectionally to one Git-versioned architectural model</text>
+
+  <!-- ═══ BI-DIRECTIONAL CONNECTORS TO CENTRAL HUB (shifted +44px down) ═══ -->
+  <!-- Row 1 -->
+  <line x1="395" y1="170" x2="467" y2="170" stroke="#365578" stroke-width="1.6" marker-start="url(#arr-b)" marker-end="url(#arr-b)"/>
+  <line x1="653" y1="170" x2="725" y2="170" stroke="#365578" stroke-width="1.6" marker-start="url(#arr-b)" marker-end="url(#arr-b)"/>
+
+  <!-- Row 2 -->
+  <polyline points="435,248 456,248 456,206 477,206" fill="none" stroke="#365578" stroke-width="1.6" marker-start="url(#arr-b)" marker-end="url(#arr-b)"/>
+  <polyline points="685,248 664,248 664,206 643,206" fill="none" stroke="#365578" stroke-width="1.6" marker-start="url(#arr-b)" marker-end="url(#arr-b)"/>
+
+  <!-- Row 3 -->
+  <polyline points="475,326 496,326 496,236" fill="none" stroke="#365578" stroke-width="1.6" marker-start="url(#arr-b)" marker-end="url(#arr-b)"/>
+  <polyline points="645,326 624,326 624,236" fill="none" stroke="#365578" stroke-width="1.6" marker-start="url(#arr-b)" marker-end="url(#arr-b)"/>
+
+  <!-- Row 4 (green) -->
+  <polyline points="512,402 532,402 532,260" fill="none" stroke="#37634B" stroke-width="1.6" marker-start="url(#arr-g)" marker-end="url(#arr-g)"/>
+  <polyline points="608,402 588,402 588,260" fill="none" stroke="#37634B" stroke-width="1.6" marker-start="url(#arr-g)" marker-end="url(#arr-g)"/>
+
+  <!-- Row 5 (green) -->
+  <line x1="549" y1="458" x2="549" y2="264" stroke="#37634B" stroke-width="1.6" marker-start="url(#arr-g)" marker-end="url(#arr-g)"/>
+  <line x1="571" y1="458" x2="571" y2="264" stroke="#37634B" stroke-width="1.6" marker-start="url(#arr-g)" marker-end="url(#arr-g)"/>
+
+  <!-- ═══ CENTRAL HUB CIRCLE (top at y=90, 31px clear of subtitle) ═══ -->
+  <circle cx="560" cy="178" r="88" fill="#FFFFFF" stroke="#0F766E" stroke-width="2.5" filter="url(#hub-shadow)"/>
+  <circle cx="560" cy="178" r="81" fill="#F0FDFA" stroke="none"/>
+  <text x="560" y="140" class="t-hub-k">MEMO MODEL</text>
+  <text x="560" y="165" class="t-hub">Architecture</text>
+  <text x="560" y="186" class="t-hub">modeling,</text>
+  <text x="560" y="207" class="t-hub">analysis &amp;</text>
+  <text x="560" y="228" class="t-hub">generation</text>
+
+  <!-- ═══ LEFT LEG: BUILD THE SYSTEM (BOXES) ═══ -->
+  <rect x="165" y="144" width="228" height="52" rx="10" fill="#F8FAFC" stroke="#365578" stroke-width="1.8"/>
+  <text x="279" y="175" class="t-box-b">PEMS System Requirements</text>
+
+  <rect x="205" y="222" width="228" height="52" rx="10" fill="#F8FAFC" stroke="#365578" stroke-width="1.8"/>
+  <text x="319" y="244" class="t-box-b">System architecture &amp;</text>
+  <text x="319" y="262" class="t-box-b">subsystem specs</text>
+
+  <rect x="245" y="300" width="228" height="52" rx="10" fill="#F8FAFC" stroke="#365578" stroke-width="1.8"/>
+  <text x="359" y="322" class="t-box-b">Subsystem architecture &amp;</text>
+  <text x="359" y="340" class="t-box-b">component specs</text>
+
+  <rect x="285" y="378" width="225" height="52" rx="10" fill="#F4FAF6" stroke="#37634B" stroke-width="1.8"/>
+  <text x="397" y="400" class="t-box-g">Component architecture &amp;</text>
+  <text x="397" y="418" class="t-box-g">unit specs</text>
+
+  <rect x="330" y="460" width="222" height="48" rx="10" fill="#F4FAF6" stroke="#37634B" stroke-width="1.8"/>
+  <text x="441" y="489" class="t-box-g">Unit implementation</text>
+
+  <!-- ═══ RIGHT LEG: ASSURE THE SYSTEM (BOXES) ═══ -->
+  <rect x="727" y="144" width="228" height="52" rx="10" fill="#F8FAFC" stroke="#365578" stroke-width="1.8"/>
+  <text x="841" y="175" class="t-box-b">Validated PEMS</text>
+
+  <rect x="687" y="222" width="228" height="52" rx="10" fill="#F8FAFC" stroke="#365578" stroke-width="1.8"/>
+  <text x="801" y="253" class="t-box-b">Verified PEMS</text>
+
+  <rect x="647" y="300" width="228" height="52" rx="10" fill="#F8FAFC" stroke="#365578" stroke-width="1.8"/>
+  <text x="761" y="331" class="t-box-b">Verified PESS subsystem</text>
+
+  <rect x="610" y="378" width="225" height="52" rx="10" fill="#F4FAF6" stroke="#37634B" stroke-width="1.8"/>
+  <text x="722" y="409" class="t-box-g">Verified component</text>
+
+  <rect x="568" y="460" width="222" height="48" rx="10" fill="#F4FAF6" stroke="#37634B" stroke-width="1.8"/>
+  <text x="679" y="489" class="t-box-g">Verified unit</text>
+
+  <!-- ═══ LEFT ITERATIVE ACTIVITY ARCS (clean 240° C-arcs with proportional arrowheads) ═══ -->
+  <path d="M 118 159 A 19 19 0 1 1 130 188" fill="none" stroke="#5E87B0" stroke-width="3.6" stroke-linecap="round" marker-end="url(#loop-b)"/>
+  <text x="106" y="166" class="t-act-b" text-anchor="end">Stakeholder &amp;</text>
+  <text x="106" y="182" class="t-act-b" text-anchor="end">clinical analysis</text>
+
+  <path d="M 158 237 A 19 19 0 1 1 170 266" fill="none" stroke="#5E87B0" stroke-width="3.6" stroke-linecap="round" marker-end="url(#loop-b)"/>
+  <text x="146" y="244" class="t-act-b" text-anchor="end">System</text>
+  <text x="146" y="260" class="t-act-b" text-anchor="end">architecture design</text>
+
+  <path d="M 198 315 A 19 19 0 1 1 210 344" fill="none" stroke="#5E87B0" stroke-width="3.6" stroke-linecap="round" marker-end="url(#loop-b)"/>
+  <text x="186" y="322" class="t-act-b" text-anchor="end">Subsystem</text>
+  <text x="186" y="338" class="t-act-b" text-anchor="end">architecture design</text>
+
+  <path d="M 238 393 A 19 19 0 1 1 250 422" fill="none" stroke="#6AA07E" stroke-width="3.6" stroke-linecap="round" marker-end="url(#loop-g)"/>
+  <text x="226" y="400" class="t-act-g" text-anchor="end">Component</text>
+  <text x="226" y="416" class="t-act-g" text-anchor="end">architecture design</text>
+
+  <path d="M 282 472 A 18 18 0 1 1 294 499" fill="none" stroke="#6AA07E" stroke-width="3.6" stroke-linecap="round" marker-end="url(#loop-g)"/>
+  <text x="270" y="489" class="t-act-g" text-anchor="end">Unit design</text>
+
+  <!-- ═══ RIGHT ITERATIVE ACTIVITY ARCS (mirrored clean C-arcs) ═══ -->
+  <path d="M 1002 159 A 19 19 0 1 0 990 188" fill="none" stroke="#5E87B0" stroke-width="3.6" stroke-linecap="round" marker-end="url(#loop-b)"/>
+  <text x="1014" y="166" class="t-act-b" text-anchor="start">System</text>
+  <text x="1014" y="182" class="t-act-b" text-anchor="start">validation</text>
+
+  <path d="M 962 237 A 19 19 0 1 0 950 266" fill="none" stroke="#5E87B0" stroke-width="3.6" stroke-linecap="round" marker-end="url(#loop-b)"/>
+  <text x="974" y="240" class="t-act-b" text-anchor="start">System</text>
+  <text x="974" y="256" class="t-act-b" text-anchor="start">integration &amp;</text>
+  <text x="974" y="272" class="t-act-b" text-anchor="start">verification</text>
+
+  <path d="M 922 315 A 19 19 0 1 0 910 344" fill="none" stroke="#5E87B0" stroke-width="3.6" stroke-linecap="round" marker-end="url(#loop-b)"/>
+  <text x="934" y="318" class="t-act-b" text-anchor="start">Subsystem</text>
+  <text x="934" y="334" class="t-act-b" text-anchor="start">integration &amp;</text>
+  <text x="934" y="350" class="t-act-b" text-anchor="start">verification</text>
+
+  <path d="M 882 393 A 19 19 0 1 0 870 422" fill="none" stroke="#6AA07E" stroke-width="3.6" stroke-linecap="round" marker-end="url(#loop-g)"/>
+  <text x="894" y="400" class="t-act-g" text-anchor="start">Component</text>
+  <text x="894" y="416" class="t-act-g" text-anchor="start">integration &amp; V&amp;V</text>
+
+  <path d="M 838 472 A 18 18 0 1 0 826 499" fill="none" stroke="#6AA07E" stroke-width="3.6" stroke-linecap="round" marker-end="url(#loop-g)"/>
+  <text x="850" y="489" class="t-act-g" text-anchor="start">Unit verification</text>
+
+  <!-- Leg titles -->
+  <text x="165" y="538" class="t-leg">Build the system</text>
+  <text x="955" y="538" class="t-leg" text-anchor="end">Assure the system</text>
+
+  <!-- Footer / Legend -->
+  <line x1="32" y1="556" x2="1088" y2="556" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="32" y="576" class="t-foot">PEMS = Programmable Electrical Medical Systems · PESS = Programmable Electronic Subsystem · Adapted from IEC 60601-1 PEMS lifecycle; green tiers map to IEC 62304</text>
+  <text x="32" y="592" class="t-foot">Legend: Boxes = Versioned Artifacts · Curved arrows = Iterative Activities · Center Hub = Architecture-Centric Model &amp; Assurance Compiler (MEMO)</text>
+</svg>

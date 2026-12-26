@@ -42,7 +42,7 @@ variation part outputStage : LogicalComponent {
 
 ## In Architect
 
-**Sidebar › Advanced › Variability** lists releases, variation points with their
+**Apps & Tools › Variability** lists releases, variation points with their
 variants, and features with what they require, exclude, are realized by and are
 selected by. Ticking a feature on a release writes the `#SelectsFeature`
 statement into the release's file. Problems with a selection show on the

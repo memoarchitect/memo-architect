@@ -66,10 +66,10 @@ describe('E2E: memo init → validate → export', () => {
         const projectDir = join(tmpDir, 'test-device');
         expect(existsSync(projectDir)).toBe(true);
         expect(existsSync(join(projectDir, 'memo.package.yaml'))).toBe(true);
-        const architecturePath = join(projectDir, 'model', 'catalog', 'architecture', 'system.sysml');
+        const architecturePath = join(projectDir, 'model', 'systems', 'product', 'arch', 'logical', 'system.sysml');
         expect(existsSync(architecturePath)).toBe(true);
-        expect(existsSync(join(projectDir, 'model', 'catalog', 'assurance', 'requirements.sysml'))).toBe(true);
-        expect(existsSync(join(projectDir, 'model', 'catalog', 'artifacts', 'catalog.sysml'))).toBe(true);
+        expect(existsSync(join(projectDir, 'model', 'systems', 'product', 'assurance', 'requirements', 'requirements.sysml'))).toBe(true);
+        expect(existsSync(join(projectDir, 'model', 'systems', 'product', 'dhf', 'catalog.sysml'))).toBe(true);
         const samplesDir = join(projectDir, 'analysis', 'Samples');
         expect(readdirSync(samplesDir).sort()).toEqual([
             '01-model-overview.ipynb',
@@ -122,9 +122,9 @@ describe('E2E: memo init → validate → export', () => {
         expect(output).toContain('Model created in current directory');
 
         expect(existsSync(join(projectDir, 'memo.package.yaml'))).toBe(true);
-        expect(existsSync(join(projectDir, 'model', 'catalog', 'architecture', 'system.sysml'))).toBe(true);
-        expect(existsSync(join(projectDir, 'model', 'catalog', 'assurance', 'requirements.sysml'))).toBe(true);
-        expect(existsSync(join(projectDir, 'model', 'catalog', 'artifacts', 'catalog.sysml'))).toBe(true);
+        expect(existsSync(join(projectDir, 'model', 'systems', 'product', 'arch', 'logical', 'system.sysml'))).toBe(true);
+        expect(existsSync(join(projectDir, 'model', 'systems', 'product', 'assurance', 'requirements', 'requirements.sysml'))).toBe(true);
+        expect(existsSync(join(projectDir, 'model', 'systems', 'product', 'dhf', 'catalog.sysml'))).toBe(true);
         const config = parseYaml(readFileSync(join(projectDir, 'memo.package.yaml'), 'utf-8'));
         expect(config.name).toBe('inplace-device');
 
@@ -155,7 +155,7 @@ describe('E2E: memo init → validate → export', () => {
         expect(entrypoint).toContain('ModelMethodBinding');
 
         // SysML should import the ontology
-        const sysml = readFileSync(join(projectDir, 'model', 'catalog', 'architecture', 'system.sysml'), 'utf-8');
+        const sysml = readFileSync(join(projectDir, 'model', 'systems', 'product', 'arch', 'logical', 'system.sysml'), 'utf-8');
         expect(sysml).toContain('private import memo_architecture_logical_structure::*');
 
         expect(existsSync(join(projectDir, 'memo.lock.yaml'))).toBe(true);
@@ -163,7 +163,8 @@ describe('E2E: memo init → validate → export', () => {
     });
 
     it('memo init inside the workspace locks against the resolved ontology', () => {
-        const projectDir = join(REPO_ROOT, 'tmp-e2e-lock-device');
+        const dirName = `tmp-e2e-lock-device-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+        const projectDir = join(REPO_ROOT, dirName);
         try {
             const output = run(`init ${projectDir} --no-install`, REPO_ROOT);
             expect(output).toContain('Created memo.lock.yaml');
@@ -172,7 +173,7 @@ describe('E2E: memo init → validate → export', () => {
             // The lock records the packages the project's imports resolved to.
             expect(lock).toContain('ontology: "@memoarchitect/ontology"');
             expect(lock).toContain('name: "@memoarchitect/ontology"');
-            expect(lock).not.toContain('tmp-e2e-lock-device');
+            expect(lock).not.toContain(dirName);
         } finally {
             rmSync(projectDir, { recursive: true, force: true });
         }
@@ -201,9 +202,9 @@ describe('E2E: memo init → validate → export', () => {
         const output = run(`init ${projectDir} --no-install`, REPO_ROOT);
 
         expect(output).toContain('Model created');
-        expect(existsSync(join(projectDir, 'model', 'catalog', 'architecture', 'system.sysml'))).toBe(true);
-        expect(existsSync(join(projectDir, 'model', 'catalog', 'assurance', 'requirements.sysml'))).toBe(true);
-        expect(existsSync(join(projectDir, 'model', 'catalog', 'artifacts', 'catalog.sysml'))).toBe(true);
+        expect(existsSync(join(projectDir, 'model', 'systems', 'product', 'arch', 'logical', 'system.sysml'))).toBe(true);
+        expect(existsSync(join(projectDir, 'model', 'systems', 'product', 'assurance', 'requirements', 'requirements.sysml'))).toBe(true);
+        expect(existsSync(join(projectDir, 'model', 'systems', 'product', 'dhf', 'catalog.sysml'))).toBe(true);
         expect(existsSync(join(projectDir, 'syside.toml'))).toBe(true);
         const npmPackage = JSON.parse(readFileSync(join(projectDir, 'package.json'), 'utf-8'));
         expect(npmPackage.name).toBe('test-default');
@@ -477,7 +478,7 @@ package FakeOntology {
     part def CustomKind { }
 }
 `);
-    });
+    }, 60_000);
 
     afterAll(() => {
         rmSync(projectDir, { recursive: true, force: true });

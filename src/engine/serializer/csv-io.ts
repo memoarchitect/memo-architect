@@ -5,6 +5,7 @@
 // and layer automatically, and dynamic columns map to SysML attributes.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { parseCsvText } from './csv-text.js';
 import type { MemoElement, MemoRelationship, MemoModel, KindDefinition, OntologyView } from '@memoarchitect/tools';
 import { createHash } from 'node:crypto';
 import { SYSML_RESERVED_KEYWORDS } from '@memoarchitect/tools';
@@ -82,40 +83,6 @@ const RELATIONSHIP_FIXED_COLS = ['sourceId', 'targetId', 'type', 'sourceEnd', 't
 
 // ─── CSV Parsing Helpers ────────────────────────────────────────────────────
 
-/** Parse a CSV line respecting quoted fields (handles commas and newlines inside quotes) */
-function parseCsvLine(line: string): string[] {
-    const fields: string[] = [];
-    let current = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (inQuotes) {
-            if (ch === '"') {
-                if (i + 1 < line.length && line[i + 1] === '"') {
-                    current += '"';
-                    i++; // skip escaped quote
-                } else {
-                    inQuotes = false;
-                }
-            } else {
-                current += ch;
-            }
-        } else {
-            if (ch === '"') {
-                inQuotes = true;
-            } else if (ch === ',') {
-                fields.push(current.trim());
-                current = '';
-            } else {
-                current += ch;
-            }
-        }
-    }
-    fields.push(current.trim());
-    return fields;
-}
-
 /** Escape a CSV field value (quote if it contains comma, quote, or newline) */
 function escapeCsvField(value: string): string {
     if (value.includes(',') || value.includes('"') || value.includes('\n')) {
@@ -124,13 +91,9 @@ function escapeCsvField(value: string): string {
     return value;
 }
 
-/** Parse full CSV text into header + rows */
-function parseCsvText(csvText: string): { headers: string[]; rows: string[][] } {
-    const lines = csvText.split(/\r?\n/).filter((l) => l.trim() !== '');
-    if (lines.length === 0) return { headers: [], rows: [] };
-
-    const headers = parseCsvLine(lines[0]);
-    const rows = lines.slice(1).map(parseCsvLine);
+/** The header of a CSV file and its rows. */
+function readTable(csvText: string): { headers: string[]; rows: string[][] } {
+    const [headers = [], ...rows] = parseCsvText(csvText);
     return { headers, rows };
 }
 
@@ -160,7 +123,7 @@ export function parseElementsCsv(
     ontology: OntologyView,
     options: ParseElementsOptions = {},
 ): CsvParseResult<CsvElement> {
-    const { headers, rows } = parseCsvText(csvText);
+    const { headers, rows } = readTable(csvText);
     const items: CsvElement[] = [];
     const errors: string[] = [];
     const warnings: string[] = [];
@@ -387,7 +350,7 @@ export function parseRelationshipsCsv(
     ontology: OntologyView,
     knownElementIds?: Set<string>
 ): CsvParseResult<CsvRelationship> {
-    const { headers, rows } = parseCsvText(csvText);
+    const { headers, rows } = readTable(csvText);
     const items: CsvRelationship[] = [];
     const errors: string[] = [];
     const warnings: string[] = [];

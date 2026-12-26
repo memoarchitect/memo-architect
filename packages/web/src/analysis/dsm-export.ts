@@ -4,12 +4,8 @@
 // Numbers and LibreOffice all open it directly, and it contains exactly the
 // matrix the user is currently reading (filters, sort order and expansion).
 
+import { csvText, downloadCsv } from '../lib/csv';
 import type { DsmAggregateCell, HierarchicalDsmResult } from './dsm-hierarchy';
-
-function quote(value: string | number): string {
-    const text = String(value);
-    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
 
 function visibleDiagonal(cell: DsmAggregateCell | null): string {
     return cell ? String(cell.strength) : '';
@@ -38,19 +34,12 @@ export function dsmMatrixCsv(result: HierarchicalDsmResult): string {
         lines.push(values);
     });
 
-    // BOM makes Excel reliably recognize UTF-8 names on all supported hosts.
-    return `\uFEFF${lines.map(line => line.map(quote).join(',')).join('\r\n')}\r\n`;
+    return csvText(lines);
 }
 
 /** Trigger a browser download of the current DSM as an Excel-compatible CSV. */
 export function downloadDsmCsv(result: HierarchicalDsmResult, filename = 'memo-dsm.csv'): void {
-    const blob = new Blob([dsmMatrixCsv(result)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(dsmMatrixCsv(result), filename);
 }
 
 /**

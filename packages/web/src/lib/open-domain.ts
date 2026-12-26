@@ -3,6 +3,7 @@
 
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
+import { openExplorer } from '../store/browser-mode';
 
 /** Returns a function that opens the catalog on one domain, or on all of them when given null. */
 export function useOpenDomain(): (domain: string | null) => void {
@@ -17,6 +18,7 @@ export function useOpenDomain(): (domain: string | null) => void {
         inspectElement(null);
         setActiveMode('catalog');
         setExplorerTab('model');
+        openExplorer();
         setActiveView({ type: 'welcome' });
         navigate('/catalog');
     };

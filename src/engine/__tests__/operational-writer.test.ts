@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeOperationalWork } from '../server/operational-writer.js';
+import { removeRelationship } from '../server/relationship-writer.js';
 import {
     modelToDTO, operationalLevels, computeWorkspaceMembership, workspaceMembershipToDTO, loadProjectModel,
     operationalWorkLevel, type OperationalWriteContext, functionalFlowSteps,
 } from '../index.js';
 import { selectedOutlineSource } from '../authoring/outline-source.js';
 import { layoutBlindRevision } from '../model/view-layout-block.js';
-import { compilerConfigured, examplesPresent, withExample } from '@memoarchitect/tools/testing';
+import { compilerConfigured, examplesPresent, EXAMPLES, withExample } from '@memoarchitect/tools/testing';
 const file = 'model/catalog/operational_authoring.sysml';
 const source = `package operational_authoring {
     private import memo::*;
@@ -41,9 +42,17 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             const clinicalWorkflow = await write({ operation: 'workflow', level: 'clinical', useCaseId: clinical }, 'Assessment work');
             const clinicalScenario = await write({ operation: 'scenario', level: 'clinical', workflowId: clinicalWorkflow }, 'Normal assessment');
             const clinicalStep = await write({ operation: 'step', level: 'clinical', scenarioId: clinicalScenario }, 'Observe condition');
+            // Each scenario and step is written at the level of the work it is in.
+            expect([clinicalScenario, clinicalStep].map(id => current.elements[id].kind)).toEqual(['ClinicalScenario', 'ClinicalStep']);
+            const secondGoal = await write({ operation: 'use-case', level: 'clinical', subjectId: 'operational_authoring::careTeam' }, 'Review assessment');
+            await write({ operation: 'link-workflow', level: 'clinical', workflowId: clinicalWorkflow, useCaseId: secondGoal });
+            expect(current.relationships.filter(e => e.type === 'realizesUseCase' && e.sourceId === clinicalWorkflow)
+                .map(e => e.targetId).sort()).toEqual([clinical, secondGoal].sort());
+            expect(Object.values(current.elements).filter(e => e.kind === 'ClinicalWorkflow').map(e => e.id)).toEqual([clinicalWorkflow]);
+            expect(functionalFlowSteps(current, clinicalScenario).steps.map(s => s.step.id)).toEqual([clinicalStep]);
             const systemCase = await write({ operation: 'use-case', level: 'operational', subjectId: workspace }, 'Monitor condition');
-            const workflow = await write({ operation: 'workflow', level: 'operational', useCaseId: systemCase }, 'Monitoring work');
-            const scenario = await write({ operation: 'scenario', level: 'operational', workflowId: workflow, fields: { preCondition: 'Ready to monitor', postCondition: 'Condition recorded' } }, 'Normal monitoring');
+            const workflow = await write({ operation: 'workflow', level: 'operational', useCaseId: systemCase, fields: { preCondition: 'Ready to monitor', postCondition: 'Condition recorded' } }, 'Monitoring work');
+            const scenario = await write({ operation: 'scenario', level: 'operational', workflowId: workflow }, 'Normal monitoring');
             const step = await write({ operation: 'step', level: 'operational', scenarioId: scenario }, 'Read signal');
             const second = await write({ operation: 'step', level: 'operational', scenarioId: scenario }, 'Report signal');
             expect(functionalFlowSteps(current, scenario).steps.map(item => item.step.id)).toEqual([step, second]);
@@ -57,21 +66,34 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             expect(written).not.toMatch(/\b(use case|action|part) [A-Za-z0-9]*_/);
             await write({ operation: 'sequence', level: 'operational', scenarioId: scenario, stepIds: [second, step] });
             expect(functionalFlowSteps(current, scenario).steps.map(item => item.step.id)).toEqual([second, step]);
-            expect(current.elements[scenario].attributes.preCondition).toBe('Ready to monitor');
-            await write({ operation: 'fields', level: 'operational', sourceId: scenario, fields: { preCondition: 'Patient ready', trigger: 'A reading is due', doc: 'The usual monitoring path.' } });
-            expect(current.elements[scenario].attributes).toMatchObject({ preCondition: 'Patient ready', trigger: 'A reading is due', postCondition: 'Condition recorded' });
+            expect(current.elements[workflow].attributes.preCondition).toBe('Ready to monitor');
+            await write({ operation: 'fields', level: 'operational', sourceId: workflow, fields: { preCondition: 'Patient ready', trigger: 'A reading is due' } });
+            await write({ operation: 'fields', level: 'operational', sourceId: scenario, fields: { doc: 'The usual monitoring path.' } });
+            expect(current.elements[workflow].attributes).toMatchObject({ preCondition: 'Patient ready', trigger: 'A reading is due', postCondition: 'Condition recorded' });
             expect(current.elements[scenario].doc).toContain('The usual monitoring path.');
             expect(functionalFlowSteps(current, scenario).steps.map(item => item.step.id)).toEqual([second, step]);
-            await write({ operation: 'fields', level: 'operational', sourceId: scenario, fields: { trigger: '' } });
-            expect(current.elements[scenario].attributes.trigger).toBeUndefined();
+            await write({ operation: 'fields', level: 'operational', sourceId: workflow, fields: { trigger: '' } });
+            expect(current.elements[workflow].attributes.trigger).toBeUndefined();
             await write({ operation: 'fields', level: 'operational', sourceId: step, fields: { doc: 'Read the sensor.' } });
             expect(current.elements[step].doc).toContain('Read the sensor.');
             const refused = await writeOperationalWork(root, current, { workspace, operation: 'fields', level: 'operational', sourceId: scenario, fields: { entryCondition: 'x' } }, '', outlines, file);
             expect(refused.success).toBe(false);
             await write({ operation: 'refine', level: 'operational', sourceId: step, targetId: clinicalStep });
+            // The levels join at the step: a workflow refines a clinical step, never the workflow the step is in.
+            await write({ operation: 'refine', level: 'operational', sourceId: workflow, targetId: clinicalStep });
+            const skipped = await writeOperationalWork(root, current, { workspace, operation: 'refine', level: 'operational', sourceId: workflow, targetId: clinicalWorkflow }, '', outlines, file);
+            expect(skipped.success).toBe(false);
             await write({ operation: 'perform-function', level: 'operational', sourceId: step, targetId: 'operational_authoring::rootFunction::monitor' });
             await write({ operation: 'realize-flow', level: 'operational', sourceId: step, targetId: 'operational_authoring::rootFunction::monitorFlow' });
             await write({ operation: 'performer', level: 'operational', sourceId: step, performerId: 'operational_authoring::controller', relatedSourceHashes: { [file]: layoutBlindRevision(readFileSync(join(root, file), 'utf8')) } });
+            // Two performers in one file perform the step in the same words; taking one away leaves the other.
+            await write({ operation: 'performer', level: 'operational', sourceId: step, performerId: 'operational_authoring::careTeam', relatedSourceHashes: { [file]: layoutBlindRevision(readFileSync(join(root, file), 'utf8')) } });
+            const performedBy = () => current.relationships.filter(edge => edge.type === 'performs' && edge.targetId === step);
+            expect(performedBy()).toHaveLength(2);
+            const removed = await removeRelationship(performedBy().find(edge => edge.sourceId === 'operational_authoring::careTeam')! as never, { projectRoot: root, outlines, irIndex: undefined as never });
+            expect(removed.success, removed.error).toBe(true);
+            current = dto(await loadProjectModel({ projectRoot: root, config: config(), cache: false }));
+            expect(performedBy().map(edge => edge.sourceId)).toEqual(['operational_authoring::controller']);
             const childCase = await write({ operation: 'use-case', level: 'operational', useCaseId: systemCase, subjectId: 'operational_authoring::DisplaySystem' }, 'Review status');
             // Every element these writes name is in the file's own package, so each is named without it: the subject,
             // the include, the perform, the performer, the refinements and the workflow link (the edges below show each
@@ -111,8 +133,8 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             const nurse = 'operational_authoring::nurse';
             const goal = await write({ operation: 'use-case', level: 'operational', subjectId: workspace }, 'Monitor condition');
             const child = await write({ operation: 'use-case', level: 'operational', useCaseId: goal, subjectId: workspace }, 'Review status');
-            await write({ operation: 'fields', level: 'operational', sourceId: goal, fields: { goalStatement: 'Keep the condition in view', doc: 'The monitoring goal.' } });
-            expect(current.elements[goal].attributes.goalStatement).toBe('Keep the condition in view');
+            await write({ operation: 'fields', level: 'operational', sourceId: goal, fields: { useCaseStatement: 'Keep the condition in view', doc: 'The monitoring goal.' } });
+            expect(current.elements[goal].attributes.useCaseStatement).toBe('Keep the condition in view');
             expect(current.elements[goal].doc).toContain('The monitoring goal.');
             const notAField = await writeOperationalWork(root, current, { workspace, operation: 'fields', level: 'operational', sourceId: goal, fields: { expectedResult: 'x' } }, '', outlines, file);
             expect(notAField.success).toBe(false);
@@ -125,7 +147,44 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             expect(actorEdge()).toBe(false);
             await write({ operation: 'unlink', level: 'operational', sourceId: goal, targetId: child, relation: 'includesStep' });
             expect(current.relationships.some(edge => edge.type === 'includesStep' && edge.sourceId === goal && edge.targetId === child)).toBe(false);
-            expect(current.elements[goal].attributes.goalStatement).toBe('Keep the condition in view');
+            expect(current.elements[goal].attributes.useCaseStatement).toBe('Keep the condition in view');
+        });
+    }, 240_000);
+    it('lists what a step uses, keeps everything else listed there, and removes one again', async () => {
+        // Imported from the entrypoint, so its own types are kinds of the project.
+        const entrypoint = 'model/methodology/project.sysml';
+        const imported = readFileSync(join(EXAMPLES, 'temperature-alarm', entrypoint), 'utf8').replace('    private import memo::*;', '    private import memo::*;\n    private import operational_authoring::*;');
+        await withExample({ [entrypoint]: imported, [file]: source.replace('    action rootFunction', '    part nurse : User;\n    part def LongSheath specializes WorkflowResource;\n    action rootFunction') }, async (project, root) => {
+            let current = dto(project); const outlines = selectedOutlineSource(root, config());
+            const write = async (context: Omit<OperationalWriteContext, 'level'>, name = '') => {
+                const result = await writeOperationalWork(root, current, { level: 'clinical', ...context }, name, outlines, file, kind => `operational_authoring::${kind}`);
+                expect(result.success, result.error).toBe(true);
+                current = dto(await loadProjectModel({ projectRoot: root, config: config(), cache: false }));
+                return result.elementId!;
+            };
+            const useCase = await write({ operation: 'use-case', subjectId: 'operational_authoring::careTeam' }, 'Map the chamber');
+            const workflow = await write({ operation: 'workflow', useCaseId: useCase }, 'Mapping work');
+            const scenario = await write({ operation: 'scenario', workflowId: workflow }, 'Normal path');
+            const step = await write({ operation: 'step', scenarioId: scenario }, 'Place the catheter');
+            const catheter = await write({ operation: 'resource', homeId: step }, 'Mapping catheter');
+            const sheath = await write({ operation: 'resource', homeId: step, resourceType: 'LongSheath' }, 'Sheath');
+            expect(current.elements[catheter].kind).toBe('WorkflowResource');
+            expect(current.elements[sheath].kind).toBe('LongSheath');
+            expect(readFileSync(join(root, file), 'utf8')).toMatch(/part sheath : LongSheath \{/);
+            const notUsable = await writeOperationalWork(root, current, { level: 'clinical', operation: 'resource', homeId: step, resourceType: 'User' }, 'Someone', outlines, file, kind => kind);
+            expect(notUsable).toMatchObject({ success: false, error: expect.stringContaining('Choose a type') });
+            const uses = () => current.relationships.filter(edge => edge.type === 'uses' && edge.sourceId === step).map(edge => edge.targetId).sort();
+            await write({ operation: 'uses', sourceId: step, targetId: catheter });
+            expect(uses()).toEqual([catheter]);
+            await write({ operation: 'uses', sourceId: step, targetId: sheath });
+            expect(uses()).toEqual([catheter, sheath]);
+            expect(readFileSync(join(root, file), 'utf8')).toContain('ref :>> instruments = (mappingCatheter, sheath);');
+            await write({ operation: 'unlink', relation: 'uses', sourceId: step, targetId: catheter });
+            expect(uses()).toEqual([sheath]);
+            await write({ operation: 'unlink', relation: 'uses', sourceId: step, targetId: sheath });
+            expect(readFileSync(join(root, file), 'utf8')).not.toContain('instruments');
+            const refused = await writeOperationalWork(root, current, { level: 'clinical', operation: 'uses', sourceId: step, targetId: 'operational_authoring::nurse' }, '', outlines, file);
+            expect(refused).toMatchObject({ success: false, error: expect.stringContaining('People and systems perform') });
         });
     }, 240_000);
     it('creates clinical context, preserves reused step identities and checks a cross-file performer edit', async () => {
@@ -157,4 +216,21 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
         });
     }, 240_000);
 
+
+    it('names the workflow of a clinical procedure on the procedure itself', async () => {
+        const entrypoint = 'model/methodology/project.sysml';
+        const imported = readFileSync(join(EXAMPLES, 'gastric-bypass-variants', entrypoint), 'utf8')
+            .replace('    private import memo::*;', '    private import memo::*;\n    private import operational_authoring::*;');
+        const procedure = `package operational_authoring {\n    private import memo::*;\n    private import memo_extension_clinical::*;\n    use case leakRepair : ClinicalProcedure;\n}\n`;
+        await withExample({ [file]: procedure, [entrypoint]: imported }, async (project, root) => {
+            const useCaseId = 'operational_authoring::leakRepair';
+            const result = await writeOperationalWork(root, dto(project), { workspace: null, operation: 'workflow', level: 'clinical', useCaseId }, 'Repair the leak', selectedOutlineSource(root, config()), file);
+            expect(result.success, result.error).toBe(true);
+            const written = readFileSync(join(root, file), 'utf8');
+            expect(written).toContain('ref :>> workflow = repairTheLeak;');
+            expect(written).not.toContain('RealizesUseCase');
+            const current = dto(await loadProjectModel({ projectRoot: root, config: config(), cache: false }));
+            expect(current.relationships.some(edge => edge.type === 'clinicalHasWorkflow' && edge.sourceId === useCaseId && edge.targetId === result.elementId)).toBe(true);
+        }, 'gastric-bypass-variants');
+    }, 240_000);
 });

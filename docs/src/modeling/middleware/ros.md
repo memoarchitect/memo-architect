@@ -29,8 +29,8 @@ public import memo_middleware_ros::*;   // also brings in messaging
    result and cancel items and an action execution state machine.
 5. **Deployment** — `RosContainerImage` and `RosContainerRuntime` specialize core
    `ContainerImage` and `ContainerRuntime` (with `OperatingSystem`,
-   `OperatingSystemKernel`, and `Container`), so `BuildsInto`, `DeploysTo` and
-   `DeployedOn` work unchanged.
+   `OperatingSystemKernel`, and `Container`), so `PackagedIn`, `DeployedOn` and
+   `RunsOn` work unchanged.
 
 ## Kinds
 
@@ -70,14 +70,14 @@ part hostUbuntuOs : OperatingSystem {
 }
 part mappingContainer : Container { ref :>> image = imageRuntime; }
 
-allocation : BuildsInto allocate swNavigation to imageRuntime;
-allocation runtimeImageDeployment : DeploysTo allocate imageRuntime to nodeComputeUnit {
+allocation : PackagedIn allocate swNavigation to imageRuntime;
+allocation runtimeImageDeployment : DeployedOn allocate imageRuntime to nodeComputeUnit {
     attribute :>> deploymentKind = DeploymentKind::containerized;
 }
-allocation : DeployedOn allocate hostUbuntuOs to nodeComputeUnit;
-allocation : DeployedOn allocate rosRuntime to hostUbuntuOs;
-allocation : DeployedOn allocate mappingContainer to rosRuntime;
-allocation : DeployedOn allocate nodeLidar to mappingContainer;
+allocation : RunsOn allocate hostUbuntuOs to nodeComputeUnit;
+allocation : RunsOn allocate rosRuntime to hostUbuntuOs;
+allocation : RunsOn allocate mappingContainer to rosRuntime;
+allocation : RunsOn allocate nodeLidar to mappingContainer;
 ```
 
 ## Views

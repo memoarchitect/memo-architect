@@ -22,6 +22,7 @@ import { isPortElement } from './interconnection-view';
 import type { UseCaseEdgeStyle } from './use-case-view';
 import { bendConnector } from './connector-bend';
 
+import { kindColor } from '../../lib/element-colors';
 import { usageDisplayName } from '../../lib/element-presentation';
 import { contextRelationTypes } from '@engine/browser';
 
@@ -143,10 +144,20 @@ export function computeContextViewLayout(
         left: column('left'), right: column('right'), top: column('top'), bottom: column('bottom'),
     };
 
-    const columnHeight = (items: MemoElement[]) =>
-        items.length === 0 ? 0 : items.length * EXTERNAL_H + (items.length - 1) * COLUMN_GAP;
-    const columnWidth = (items: MemoElement[]) =>
-        items.length === 0 ? 0 : EXTERNAL_W;
+    // Wrap tall left/right columns into multiple sub-columns when a side has many
+    // participants (> 8) so ~30 people/systems stay compact instead of one giant tower.
+    const MAX_PER_COLUMN = 8;
+    const SUB_COLUMN_GAP = 44;
+    const subColCount = (items: MemoElement[]) => items.length === 0 ? 0 : Math.ceil(items.length / MAX_PER_COLUMN);
+    const rowsPerCol = (items: MemoElement[]) => items.length === 0 ? 0 : Math.ceil(items.length / subColCount(items));
+    const columnHeight = (items: MemoElement[]) => {
+        const rows = rowsPerCol(items);
+        return rows === 0 ? 0 : rows * EXTERNAL_H + (rows - 1) * COLUMN_GAP;
+    };
+    const columnWidth = (items: MemoElement[]) => {
+        const cols = subColCount(items);
+        return cols === 0 ? 0 : cols * EXTERNAL_W + (cols - 1) * SUB_COLUMN_GAP;
+    };
 
     const rowWidth = (items: MemoElement[]) => items.length === 0
         ? 0
@@ -173,7 +184,7 @@ export function computeContextViewLayout(
         // the system of interest keeps its place inside the scope.
         style: { width: boundaryWidth, height: boundaryHeight },
         data: {
-            label: 'System boundary',
+            label: 'System boundary', kind: system.kind,
             isFrame: true,
             // Floor: the black box it contains, plus the padding laid out
             // around it. Smaller than this would clip the system of interest.
@@ -195,23 +206,33 @@ export function computeContextViewLayout(
     const placed = new Map<string, { x: number; y: number; width: number; height: number; side: Side }>();
     for (const side of ['left', 'right'] as const) {
         const items = columns[side];
-        let cursor = centreY - columnHeight(items) / 2;
-        for (const element of items) {
-            const width = EXTERNAL_W;
-            const x = side === 'left' ? MARGIN + leftWidth - width : rightX;
-            placed.set(element.id, { x, y: cursor, width, height: EXTERNAL_H, side });
-            nodes.push({
-                id: element.id, type: 'contextExternal', position: { x, y: cursor },
-                data: {
-                    label: element.name, kind: element.kind,
-                    // Left is where people go and right is where systems go, so
-                    // the glyph reads off the side. Reading it off the kind put
-                    // stick figures on `…RecordingSystemActor`, which is a box.
-                    category: contextCategory(side),
-                },
-                style: { width, height: EXTERNAL_H },
-            });
-            cursor += EXTERNAL_H + COLUMN_GAP;
+        const cols = subColCount(items);
+        const perCol = rowsPerCol(items);
+        for (let col = 0; col < cols; col++) {
+            const slice = items.slice(col * perCol, (col + 1) * perCol);
+            const sliceHeight = slice.length * EXTERNAL_H + Math.max(0, slice.length - 1) * COLUMN_GAP;
+            let cursor = centreY - sliceHeight / 2;
+            // On the left, col 0 is closest to the boundary and outer columns step left;
+            // on the right, col 0 is closest to the boundary and outer columns step right.
+            const x = side === 'left'
+                ? MARGIN + leftWidth - EXTERNAL_W - col * (EXTERNAL_W + SUB_COLUMN_GAP)
+                : rightX + col * (EXTERNAL_W + SUB_COLUMN_GAP);
+            for (const element of slice) {
+                const width = EXTERNAL_W;
+                placed.set(element.id, { x, y: cursor, width, height: EXTERNAL_H, side });
+                nodes.push({
+                    id: element.id, type: 'contextExternal', position: { x, y: cursor },
+                    data: {
+                        label: element.name, kind: element.kind,
+                        // Left is where people go and right is where systems go, so
+                        // the glyph reads off the side. Reading it off the kind put
+                        // stick figures on `…RecordingSystemActor`, which is a box.
+                        category: contextCategory(side),
+                    },
+                    style: { width, height: EXTERNAL_H },
+                });
+                cursor += EXTERNAL_H + COLUMN_GAP;
+            }
         }
     }
     for (const side of ['top', 'bottom'] as const) {
@@ -331,7 +352,7 @@ export function computeContextViewLayout(
         return {
             id: draft.rel.id, source: draft.rel.sourceId, target: draft.rel.targetId, type: 'useCaseEdge',
             label: contextLabel(draft.rel),
-            style: { stroke: '#0F766E', strokeWidth: 1.5 },
+            style: { stroke: kindColor(system.kind, model), strokeWidth: 1.5 },
             data: {
                 routing: options.edgeStyle ?? 'straight',
                 contextInteraction: true,

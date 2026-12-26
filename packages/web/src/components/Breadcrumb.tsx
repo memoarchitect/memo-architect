@@ -5,16 +5,12 @@ import { viewNaming } from '../constants';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { placeOf } from '../navigation/nav-sections';
 import { useNavigation } from '../navigation/use-navigation';
-import { layerOfAddress, layerPages, taskPageId } from '../lib/pathways';
-import { words } from '../lib/guide-view';
 import { ChevronIcon } from './ui/ChevronIcon';
-import { OPEN_COMMAND_PALETTE } from './CommandPalette';
 import './breadcrumb.css';
 
 export function Breadcrumb() {
     const activeView = useModelStore(s => s.activeView);
     const model = useModelStore(s => s.model);
-    const guide = useModelStore(s => s.guide);
     const selectedElementId = useModelStore(s => s.selectedElementId);
     const activeMode = useModelStore(s => s.activeMode);
     const setActiveMode = useModelStore(s => s.setActiveMode);
@@ -62,7 +58,7 @@ export function Breadcrumb() {
                 const family = el.idFamily ?? '';
                 // The catalog's trail belongs to the Model Explorer; from another place (Use Cases) the place says it.
                 if (!place || ('mode' in place.target && place.target.mode === 'catalog')) {
-                    crumbs.push({ label: 'Catalog', onClick: () => navigate('/catalog') });
+                    crumbs.push({ label: 'Model Explorer', onClick: () => navigate('/catalog') });
                     crumbs.push({ label: family, onClick: () => navigate(`/catalog/${family}`) });
                 }
                 crumbs.push({
@@ -71,21 +67,10 @@ export function Breadcrumb() {
             }
             break;
         }
-        // Method map › axis › layer › page, from the method itself.
-        case 'pathway': {
-            const row = guide ? layerOfAddress(guide.layers, activeView.layer) : undefined;
-            crumbs.push({ label: 'Method map', onClick: () => { setActiveView({ type: 'guide' }); navigate('/method'); } });
-            if (row?.axis) crumbs.push({ label: words(row.axis) });
-            if (row) {
-                const pages = layerPages(row);
-                const decomposition = row.tasks?.find(task => task.kind === 'decomposition');
-                const pageId = activeView.page ?? (decomposition ? taskPageId(decomposition) : undefined);
-                const page = pages.find(candidate => candidate.id === pageId);
-                crumbs.push({ label: row.label, ...(page ? { onClick: () => { const view = { type: 'pathway' as const, layer: row.name }; setActiveView(view); navigate(`/method/${encodeURIComponent(row.name)}`); } } : {}) });
-                if (page) crumbs.push({ label: page.label });
-            }
+        // A Guided Pathways page has no trail: its heading names Guided Pathways and the layer, and the layer's own
+        // tabs name the page, so the heading sits in the same place on every page.
+        case 'pathway':
             break;
-        }
         case 'dsm':
         case 'traceability':
         case 'interfaces':
@@ -108,7 +93,8 @@ export function Breadcrumb() {
         }
     }
 
-    if (!workspace && crumbs.length === 0) return null;
+    // The place alone is already the page's title and the menu's name; the bar adds something only with a trail.
+    if (crumbs.length === 0) return null;
 
     return (
         <nav className="bc" aria-label="Where you are">
@@ -125,16 +111,6 @@ export function Breadcrumb() {
                         : <span className={i === crumbs.length - 1 ? 'bc-crumb bc-crumb--here' : 'bc-crumb'}>{crumb.label}</span>}
                 </span>
             ))}
-            <span className="bc-spacer" />
-            <button type="button" className="bc-search" title="Search the model (⌘K)"
-                onClick={() => window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE))}>
-                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="7" cy="7" r="4.75" stroke="currentColor" strokeWidth="1.6" />
-                    <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                </svg>
-                <span>Search</span>
-                <kbd>{'\u2318'}K</kbd>
-            </button>
         </nav>
     );
 }

@@ -28,7 +28,7 @@ import { runLayoutProvider } from '../../diagram/layout-providers';
 
 import { useModelStore } from '../../store/model-store';
 import { sendOpenFile } from '../../store/ws-client';
-import { OntologyPackageNode, type OntologyPackageNodeData } from './OntologyPackageNode';
+import { OntologyPackageNode, PACKAGE_CARD_WIDTH, type OntologyPackageNodeData } from './OntologyPackageNode';
 import { OntologyLibraryPanel } from './OntologyLibraryPanel';
 import type { OntologyPackageInfo } from '../../types/ontology';
 import * as elementColors from '../../lib/element-colors';
@@ -37,8 +37,8 @@ const nodeTypes: NodeTypes = {
     ontologyPackage: OntologyPackageNode,
 };
 
-const NODE_WIDTH = 260;
-const NODE_HEIGHT = 180;
+const NODE_WIDTH = PACKAGE_CARD_WIDTH;
+const NODE_HEIGHT = 220;
 
 /**
  * Run ELK on the package hierarchy. Uses the "ontology-swimlane" preset

@@ -1,0 +1,233 @@
+.dt-wrap {
+    padding: 16px 6px 12px;
+    overflow-x: auto;
+}
+.dt-canvas {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: max-content;
+    min-width: 100%;
+}
+.dt-parent {
+    display: block;
+    font: inherit;
+    width: fit-content;
+    max-width: 100%;
+    padding: 7px 16px;
+    border-radius: 9px;
+    border: 1px dashed #94a3b8;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color .12s ease, color .12s ease, background .12s ease;
+}
+.dt-parent:not(:disabled):hover {
+    border-color: #0d9488;
+    color: #0f766e;
+    background: #f0fdfa;
+}
+.dt-root {
+    width: fit-content;
+    max-width: 100%;
+    padding: 10px 22px;
+    border-radius: 10px;
+    border: 1.5px solid #0d9488;
+    background: #f4fbfa;
+    text-align: center;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.dt-root strong {
+    display: block;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+.dt-root small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: #64748b;
+}
+button.dt-root {
+    font: inherit;
+    cursor: pointer;
+}
+button.dt-root:hover {
+    box-shadow: 0 3px 8px -4px rgba(15, 42, 68, 0.16);
+}
+.dt-root-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+}
+.dt-node {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.dt-card-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.dt-card-wrap > .dt-card {
+    width: 100%;
+}
+.dt-fold {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 22px;
+    padding: 1px 7px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: #475569;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    align-self: flex-start;
+}
+.dt-fold:hover {
+    background: rgba(15, 23, 42, 0.06);
+    color: #0f172a;
+}
+.dt-fold--root {
+    align-self: center;
+}
+.gt-root-tools {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+.dt-stem {
+    width: 1.5px;
+    height: 18px;
+    background: #cbd5e1;
+}
+.dt-branches {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    justify-content: center;
+}
+.dt-branch {
+    position: relative;
+    flex: 0 0 184px;
+    width: 184px;
+    padding: 16px 7px 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.dt-branch--add {
+    flex: 0 0 148px;
+    width: 148px;
+}
+/* Vertical tick from the horizontal rail down into each branch card */
+.dt-branch::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 1.5px;
+    height: 16px;
+    background: #cbd5e1;
+    transform: translateX(-50%);
+}
+/* Horizontal connector rail joining all sibling branches on the same level */
+.dt-branch::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1.5px;
+    background: #cbd5e1;
+}
+.dt-branch:first-child::after {
+    left: 50%;
+}
+.dt-branch:last-child::after {
+    right: 50%;
+}
+.dt-branch:only-child::after {
+    display: none;
+}
+.dt-card {
+    font: inherit;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1.5px solid #d1dce6;
+    background: #ffffff;
+    color: #0f172a;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13.5px;
+    line-height: 1.35;
+    cursor: pointer;
+    transition: border-color .12s ease, background .12s ease, box-shadow .12s ease;
+}
+.dt-card:disabled { cursor: default; }
+.dt-card:not(:disabled):hover {
+    border-color: #0d9488;
+    background: #f4fbfa;
+    box-shadow: 0 3px 8px -4px rgba(15, 42, 68, 0.16);
+}
+.dt-card--top {
+    background: #f8fafc;
+    font-weight: 650;
+}
+.dt-card strong { font-weight: 650; }
+.dt-meta {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 450;
+}
+.dt-card--top { position: relative; }
+.dt-count { position: absolute; right: 8px; bottom: 8px; display: flex; }
+.dt-card:has(.dt-count) .dt-meta { padding-right: 24px; }
+.dt-children {
+    margin-left: 12px;
+    padding-left: 12px;
+    border-left: 1.5px solid #d7e2ec;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.dt-add {
+    font: inherit;
+    text-align: left;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1.5px dashed #93c5fd;
+    background: transparent;
+    color: #1d4ed8;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .12s ease, border-color .12s ease;
+}
+.dt-add:hover {
+    background: #eff6ff;
+    border-color: #2563eb;
+}
+
+/* fit: the tree takes the page's width and its branches share it, so a wide level wraps its text, not the page.
+   A level too wide for its names to stay readable scrolls sideways. */
+.dt-wrap--fit .dt-canvas { width: 100%; min-width: min-content; }
+.dt-wrap--fit .dt-branches { width: 100%; }
+.dt-wrap--fit .dt-branch { flex: 1 1 0; width: auto; min-width: 128px; max-width: 240px; }
+.dt-wrap--fit .dt-card { overflow-wrap: anywhere; }

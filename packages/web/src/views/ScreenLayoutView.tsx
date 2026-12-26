@@ -442,7 +442,7 @@ export function ScreenLayoutView({
                     ))}
                     {!drawMode && proposals.filter(proposal => proposal.status === 'pending').map((proposal, index) => (
                         <div key={proposal.id} title={`Detected boundary · ${Math.round(proposal.confidence * 100)}% confidence`} style={{
-                            position: 'absolute', zIndex: 20 + index,
+                            position: 'absolute', zIndex: activeProposal === proposal.id ? 60 : 20 + index,
                             left: `${proposal.bounds.x * 100}%`, top: `${proposal.bounds.y * 100}%`,
                             width: `${proposal.bounds.width * 100}%`, height: `${proposal.bounds.height * 100}%`,
                             border: '2px dashed #2563EB', borderRadius: 3, background: '#2563EB12',

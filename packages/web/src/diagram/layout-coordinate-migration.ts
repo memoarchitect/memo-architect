@@ -27,6 +27,20 @@ export function withContextChildCoordinates<T extends DiagramLayout>(layout: T):
     } as T;
 }
 
+/**
+ * The frame to save a drawn node's position in. A node whose saved frame is not drawn is drawn without one, at the
+ * numbers it was saved with, so they are still in that frame: it is kept for as long as `exists` knows it.
+ */
+export function savedFrame(
+    drawnParent: string | undefined,
+    savedParent: string | null | undefined,
+    drawn: (id: string) => boolean,
+    exists: (id: string) => boolean,
+): string | null {
+    if (drawnParent) return drawnParent;
+    return savedParent && !drawn(savedParent) && exists(savedParent) ? savedParent : null;
+}
+
 /** Convert an old board-space saved position to its new parent-relative one. */
 export function rebaseLegacyContextChildPosition(
     position: { x: number; y: number },

@@ -132,7 +132,7 @@ export function createProjectWatcher(
 
 /**
  * Watch ontology package files — triggers restart-required notification.
- * Covers: ontology sysml/, memo.package.yaml, memo.rendering.yaml in each root,
+ * Covers: everything in each root except Markdown (the document templates),
  * plus the project-level memo.config.yaml and model/ontology-selection.sysml.
  */
 export function createOntologyWatcher(
@@ -175,6 +175,8 @@ export function createOntologyWatcher(
     });
 
     watcher.on('all', (_event, filePath) => {
+        // A document template is prose: the server reads it from disk at each use, and nothing compiled depends on it.
+        if (extname(filePath).toLowerCase() === '.md') return;
         // Project configuration that changes dependency selection is itself a
         // project file, but it changes the frozen reusable environment.
         const selectionFile = [

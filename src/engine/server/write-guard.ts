@@ -8,15 +8,25 @@
 // release, import and layout writers free to write into a dependency's files.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 
 let readOnlyRoots: string[] = [];
 
 /** The directories whose files are not this project's to write; replaces the last set. */
 export function setReadOnlyRoots(dirs: Iterable<string>): void {
-    readOnlyRoots = [...dirs].map(dir => resolve(dir));
+    readOnlyRoots = [...new Set([...dirs].flatMap(dir => [resolve(dir), realPath(resolve(dir))]))];
+}
+
+/** The path with every link on it resolved, for a file that may not exist yet. */
+function realPath(path: string): string {
+    try {
+        return realpathSync.native(path);
+    } catch {
+        const parent = dirname(path);
+        return parent === path ? path : join(realPath(parent), basename(path));
+    }
 }
 
 const DESCRIPTORS = ['memo.package.yaml', 'memo.package.yml'];
@@ -65,7 +75,8 @@ function dependencyRootOf(path: string): string | undefined {
 /** The root that owns `absolutePath` and forbids writing it, if any. */
 export function readOnlyRootOf(absolutePath: string): string | undefined {
     const path = resolve(absolutePath);
-    return readOnlyRoots.find(root => path === root || path.startsWith(root + sep)) ?? dependencyRootOf(path);
+    const spellings = [path, realPath(path)];
+    return readOnlyRoots.find(root => spellings.some(one => one === root || one.startsWith(root + sep))) ?? dependencyRootOf(path);
 }
 
 /** Throws when the file is under a read-only root. */

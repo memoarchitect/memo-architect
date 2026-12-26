@@ -1,3 +1,4 @@
+import { DocumentScopeFields } from '../dhf/DocumentScopeFields';
 // ─── DHF Workbench (center canvas) ───────────────────────────────────────────
 //
 // Renders the markdown editor for a selected DHF document.
@@ -20,11 +21,19 @@
 //   - All other {{include:...}}, {{toc}}, {{glossary}} → grey placeholder
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { isDHF, setDHF } from '../dhf/template-utils';
-import { useState, useEffect, useMemo, useRef, useCallback, useDeferredValue, lazy, Suspense, type CSSProperties } from 'react';
+import { isDHF, setDHF, extractFrontmatterScalar } from '../dhf/template-utils';
+import { Fragment, useState, useEffect, useMemo, useRef, useCallback, useDeferredValue, lazy, Suspense, type CSSProperties } from 'react';
 import { useModelStore } from '../store/model-store';
-import { sendLlmDraft } from '../store/ws-client';
-import type { MemoModelDTO } from '@engine/browser';
+import { sendLlmDraft, requestDocumentAdd } from '../store/ws-client';
+import { documentInRelease, type MemoModelDTO } from '@engine/browser';
+import { releaseRecords } from '../lib/releases-view';
+import { designHistoryFile, documentName, releaseDocuments } from '../lib/design-history-view';
+import { attributeLabel } from '../lib/ontology-labels';
+import { NewDocumentWizard } from '../dhf/NewDocumentWizard';
+import { createWorkbenchDocuments } from '../dhf/workbench-documents';
+import { SearchableSelect } from '../components/ui/SearchableSelect';
+import './soup-page.css';
+import './symmetric-explore.css';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 import { INTERFACES_PREVIEW_LIMIT, renderDhfDocumentHtml } from '../dhf/document-renderer';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
@@ -32,13 +41,11 @@ import './design-history.css';
 import { DASHBOARD_WIDGETS } from './Dashboard';
 import { documentThemeCss } from '../dhf/document-theme';
 import { DocumentExportButton } from '../components/DocumentExportButton';
-import { MemoBrandMark } from '../components/MemoBrandMark';
+import { DhfStart } from './DhfStart';
 import { SaveAsTemplateModal } from '../dhf/SaveAsTemplateModal';
 import { InsertFromModelModal } from '../dhf/InsertFromModelModal';
 import { insertMarkdownBlock } from '../dhf/template-utils';
-import { resolveDocumentChrome } from '../dhf/document-chrome';
-import { kindParents } from '../analysis/kind-hierarchy';
-import { isSystemKind } from '../lib/system-grouping';
+import { effectiveVersion, resolveDocumentChrome } from '../dhf/document-chrome';
 
 const DhfSettingsPanel = lazy(() =>
     import('./DhfSettingsPanel').then(m => ({ default: m.DhfSettingsPanel }))
@@ -109,14 +116,6 @@ export function DhfWorkbench() {
     const dhfSettings = useModelStore(s => s.dhfSettings);
     const updateDhfSettings = useModelStore(s => s.updateDhfSettings);
     const connected = useModelStore(s => s.connected);
-    const availableOntologies = useModelStore(s => s.availableOntologies);
-    const systems = useMemo(() => {
-        const parents = kindParents(availableOntologies);
-        return Object.values(model?.elements ?? {})
-            .filter(el => isSystemKind(el.kind, parents))
-            .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
-    }, [model, availableOntologies]);
-
     const initialViewMode: EditMode = activeView.type === 'dhf-document' && activeView.initialMode
         ? activeView.initialMode
         : 'split';
@@ -132,6 +131,33 @@ export function DhfWorkbench() {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [snippetsOpen, setSnippetsOpen] = useState(false);
     const [propsOpen, setPropsOpen] = useState(false);
+    const [dirSystem, setDirSystem] = useState<string>('');
+    const [dirVersion, setDirVersion] = useState<string>('working');
+    const [dirCategory, setDirCategory] = useState<string>('all');
+    const [dirSearch, setDirSearch] = useState('');
+    const [addDocOpen, setAddDocOpen] = useState(false);
+    const [wizardOpen, setWizardOpen] = useState(false);
+    const [newDocNumber, setNewDocNumber] = useState('');
+    const [newDocTitle, setNewDocTitle] = useState('');
+    const [newDocKind, setNewDocKind] = useState('RequirementSpecification');
+    const [addDocBusy, setAddDocBusy] = useState(false);
+    const [addDocError, setAddDocError] = useState<string | null>(null);
+    const [colsOpenSection, setColsOpenSection] = useState<string | null>(null);
+    const [dhfStartView, setDhfStartView] = useState<'directory' | 'templates'>('directory');
+    const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => new Set());
+    const toggleSection = (key: string) => setCollapsedSections(prev => {
+        const next = new Set(prev);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+    });
+    const [hiddenCols, setHiddenCols] = useState<Set<string>>(() => new Set());
+    const toggleCol = (key: string) => setHiddenCols(prev => {
+        const next = new Set(prev);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+    });
     const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
     const [savedTemplatePath, setSavedTemplatePath] = useState<string | null>(null);
     const [insertPickerTab, setInsertPickerTab] = useState<'diagram' | 'interface' | null>(null);
@@ -186,31 +212,785 @@ export function DhfWorkbench() {
         return missing;
     }, [dhfSettings, doc?.systemId]);
 
-    // ── Empty state ──────────────────────────────────────────────────────────
+    // ── Arena / Greenlight Guru-style DHF Directory (ISO 13485 clause 7.3 categories) ──
+    const DHF_CATEGORIES = useMemo(() => [
+        { key: 'planning', label: 'Design & Development Planning', ref: 'ISO 13485 §7.3.2' },
+        { key: 'inputs', label: 'User Needs & Design Inputs', ref: 'ISO 13485 §7.3.3' },
+        { key: 'outputs', label: 'Design Outputs & Architecture', ref: 'ISO 13485 §7.3.4' },
+        { key: 'risk', label: 'Risk Management', ref: 'ISO 14971' },
+        { key: 'verification', label: 'Design Verification', ref: 'ISO 13485 §7.3.6' },
+        { key: 'validation', label: 'Design Validation & Usability', ref: 'ISO 13485 §7.3.7' },
+        { key: 'transfer', label: 'Reviews, Transfer & Changes', ref: 'ISO 13485 §7.3.5, §7.3.8, §7.3.9' },
+    ] as const, []);
+
+    const classifyDhfCategory = useCallback((group: string, title: string, templateId: string, kind: string): string => {
+        const hay = `${group} ${title} ${templateId} ${kind}`.toLowerCase();
+        if (/risk|hazard|fmea|14971|anomaly|safety/.test(hay)) return 'risk';
+        if (/valid|clinical|usability|62366|summative|formative/.test(hay)) return 'validation';
+        if (/verif|test|protocol|traceability|trace|v&v/.test(hay)) return 'verification';
+        if (/plan|sdp|rmp|schedule/.test(hay)) return 'planning';
+        if (/need|input|requirement|prd|srs|hrs|irs|specification/.test(hay) && !/architecture/.test(hay)) return 'inputs';
+        if (/review|transfer|dmr|change|eco|release/.test(hay)) return 'transfer';
+        return 'outputs';
+    }, []);
+
+    const systemChoices = useMemo(() => {
+        if (!model) return [] as { root: string; name: string; scope: 'sos' | 'system' }[];
+        const byRoot = new Map<string, { root: string; name: string; scope: 'sos' | 'system' }>();
+        for (const ws of model.workspaceMembership?.workspaces ?? []) {
+            byRoot.set(ws.root, { root: ws.root, name: ws.name, scope: ws.scope === 'sos' ? 'sos' : 'system' });
+        }
+        // Also include any SystemOfSystems or System elements not already in workspaces
+        for (const el of Object.values(model.elements)) {
+            if (!el.isDefinition) continue;
+            const k = el.kind.toLowerCase();
+            if (k === 'systemofsystems' || k === 'system') {
+                if (!byRoot.has(el.id)) {
+                    byRoot.set(el.id, { root: el.id, name: el.name, scope: k === 'systemofsystems' ? 'sos' : 'system' });
+                }
+            }
+        }
+        const list = [...byRoot.values()];
+        const sos = list.filter(w => w.scope === 'sos').sort((a, b) => a.name.localeCompare(b.name));
+        const sys = list.filter(w => w.scope !== 'sos').sort((a, b) => a.name.localeCompare(b.name));
+        return [...sos, ...sys];
+    }, [model]);
+
+    const activeSystemId = useMemo(() => {
+        if (dirSystem && systemChoices.some(w => w.root === dirSystem)) return dirSystem;
+        return systemChoices[0]?.root ?? '';
+    }, [dirSystem, systemChoices]);
+
+    const versionChoices = useMemo(() => {
+        if (!model || !activeSystemId) return [];
+        const direct = releaseRecords(model, null, activeSystemId);
+        return direct.length > 0 ? direct : releaseRecords(model, null, null);
+    }, [model, activeSystemId]);
+
+    useEffect(() => {
+        if (dirVersion !== 'working' && !versionChoices.some(r => r.id === dirVersion)) {
+            setDirVersion('working');
+        }
+    }, [dirVersion, versionChoices]);
+
+    const directoryRows = useMemo(() => {
+        const q = dirSearch.trim().toLowerCase();
+        const sysMap = new Map(systemChoices.map(w => [w.root, w.name]));
+        const selectedRelease = dirVersion !== 'working' ? versionChoices.find(r => r.id === dirVersion) : undefined;
+
+        type Row = {
+            id: string;
+            docId?: string;
+            memoId: string;
+            externalId: string;
+            title: string;
+            templateId: string;
+            kindLabel: string;
+            categoryKey: string;
+            systemLabel: string;
+            versionLabel: string;
+            releaseDate: string;
+            statusLabel: string;
+            url?: string;
+            state: 'authored' | 'recorded' | 'built' | 'buildable' | 'missing';
+        };
+
+        const rows: Row[] = [];
+        const seenIds = new Set<string>();
+        const seenTemplates = new Set<string>();
+
+        const activeWs = systemChoices.find(w => w.root === activeSystemId);
+
+        for (const d of dhfDocuments) {
+            if (activeSystemId && d.systemId && d.systemId !== activeSystemId) continue;
+            if (activeSystemId && !d.systemId && activeWs?.scope !== 'sos') continue;
+            if (selectedRelease) {
+                if (!documentInRelease(d, { systemId: d.systemId, recordId: selectedRelease.id, draft: !selectedRelease.modelCommit })) continue;
+            }
+            seenIds.add(d.id);
+            if (d.templateId) seenTemplates.add(d.templateId);
+            const title = d.title || d.id;
+            const kindLabel = isDHF(d.content) ? (d.group || 'DHF Document') : 'General';
+            const categoryKey = classifyDhfCategory(d.group || '', title, d.templateId || '', kindLabel);
+            const systemLabel = d.systemId ? (sysMap.get(d.systemId) ?? model?.elements[d.systemId]?.name ?? d.systemId) : 'System of Systems';
+            const versionLabel = selectedRelease ? (selectedRelease.revision ? `rev ${selectedRelease.revision}` : selectedRelease.label) : (d.versionId || 'Latest');
+            const fmStatus = extractFrontmatterScalar(d.content, 'status')?.trim();
+            const fmExternalId = extractFrontmatterScalar(d.content, 'externalId')?.trim()
+                || extractFrontmatterScalar(d.content, 'documentNumber')?.trim()
+                || '';
+            const fmUrl = extractFrontmatterScalar(d.content, 'url')?.trim()
+                || extractFrontmatterScalar(d.content, 'uri')?.trim()
+                || '';
+            const fmReleaseDate = extractFrontmatterScalar(d.content, 'releaseDate')?.trim()
+                || extractFrontmatterScalar(d.content, 'releasedAt')?.trim()
+                || extractFrontmatterScalar(d.content, 'date')?.trim()
+                || (selectedRelease ? model?.elements[selectedRelease.id]?.attributes?.releaseDate : '')
+                || '';
+            const statusLabel = fmStatus
+                ? attributeLabel(fmStatus)
+                : selectedRelease?.status
+                    ? attributeLabel(selectedRelease.status)
+                    : 'Draft';
+            if (q && !`${d.id} ${fmExternalId} ${title} ${kindLabel} ${d.templateId ?? ''} ${systemLabel} ${statusLabel}`.toLowerCase().includes(q)) continue;
+            rows.push({
+                id: d.id,
+                docId: d.id,
+                memoId: d.id,
+                externalId: fmExternalId || '—',
+                title,
+                templateId: d.templateId || '',
+                kindLabel,
+                categoryKey,
+                systemLabel,
+                versionLabel,
+                releaseDate: fmReleaseDate || '—',
+                statusLabel,
+                url: /^https?:\/\//i.test(fmUrl) ? fmUrl : undefined,
+                state: 'authored',
+            });
+        }
+
+        // Also pull model-declared DocumentDefinitions for the selected system/release
+        if (model && activeSystemId) {
+            const releaseId = selectedRelease?.id ?? '';
+            const relDocs = releaseDocuments(model, activeSystemId, releaseId, undefined);
+            for (const entry of relDocs.rows) {
+                if (seenIds.has(entry.id) || (entry.templateId && seenTemplates.has(entry.templateId))) continue;
+                const el = model.elements[entry.id];
+                const memoId = el?.shortId || el?.attributes?.providedId || '—';
+                const externalId = el?.attributes?.documentNumber || entry.number || '—';
+                const title = entry.title || entry.name || entry.id;
+                const kindLabel = entry.kind ? entry.kind.replace(/([a-z])([A-Z])/g, '$1 $2') : 'Document definition';
+                const categoryKey = classifyDhfCategory('', title, entry.templateId ?? '', kindLabel);
+                const sysLabel = sysMap.get(activeSystemId) ?? activeSystemId;
+                const revStatus = entry.revisions[0]?.status ? attributeLabel(entry.revisions[0].status) : (selectedRelease?.status ? attributeLabel(selectedRelease.status) : '—');
+                const revEl = entry.revisions[0] ? model.elements[entry.revisions[0].id] : undefined;
+                const releaseDate = revEl?.attributes?.releaseDate
+                    || revEl?.attributes?.releasedAt
+                    || el?.attributes?.releaseDate
+                    || (selectedRelease ? model.elements[selectedRelease.id]?.attributes?.releaseDate : '')
+                    || '—';
+                const rawUrl = entry.revisions[0]?.uri || el?.attributes?.uri || el?.attributes?.url || '';
+                if (q && !`${memoId} ${externalId} ${title} ${kindLabel} ${entry.templateId ?? ''} ${sysLabel} ${revStatus}`.toLowerCase().includes(q)) continue;
+                rows.push({
+                    id: entry.id,
+                    memoId,
+                    externalId,
+                    title,
+                    templateId: entry.templateId ?? '',
+                    kindLabel,
+                    categoryKey,
+                    systemLabel: sysLabel,
+                    versionLabel: entry.revisions[0]?.revision ? `rev ${entry.revisions[0].revision}` : (selectedRelease ? 'No revision yet' : 'Latest'),
+                    releaseDate,
+                    statusLabel: revStatus,
+                    url: /^https?:\/\//i.test(rawUrl) ? rawUrl : undefined,
+                    state: entry.state,
+                });
+            }
+        }
+
+        return rows.sort((a, b) => a.title.localeCompare(b.title));
+    }, [dhfDocuments, activeSystemId, dirVersion, dirSearch, model, systemChoices, versionChoices, classifyDhfCategory]);
+
     if (!doc) {
-        return (
-            <>
-                <div style={{
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                    height: '100%', background: '#F7F7F5', color: '#9CA3AF', gap: '12px',
-                }}>
-                    <MemoBrandMark size={190} />
-                    <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: '14px', fontWeight: 600, color: '#6B7280', marginBottom: '6px' }}>No document selected</div>
-                        <div style={{ fontSize: '12px', color: '#9CA3AF', maxWidth: '280px', lineHeight: '1.6' }}>
-                            Use <strong>+</strong> beside Documents to create one, then click it to open.
+        const totalCount = directoryRows.length;
+        const readyCount = directoryRows.filter(r => r.state === 'authored' || r.state === 'recorded' || r.state === 'built').length;
+        const buildableCount = directoryRows.filter(r => r.state === 'buildable').length;
+        const missingCount = directoryRows.filter(r => r.state === 'missing').length;
+
+        const groupedSections = DHF_CATEGORIES
+            .map(cat => ({
+                ...cat,
+                items: directoryRows.filter(r => r.categoryKey === cat.key),
+            }));
+
+        const visibleSections = dirCategory === 'all'
+            ? groupedSections
+            : groupedSections.filter(s => s.key === dirCategory);
+
+        const visibleColCount = 2 + (['memoId', 'externalId', 'kind', 'revision', 'releaseDate', 'status', 'source'] as const).filter(k => !hiddenCols.has(k)).length;
+
+        const sourceMeta = (state: 'authored' | 'recorded' | 'built' | 'buildable' | 'missing', hasTemplate: boolean) => {
+            const isMemo = state === 'authored' || state === 'built' || state === 'buildable' || hasTemplate;
+            return isMemo
+                ? { label: 'MEMO', cls: 'soup-badge soup-badge--ok' }
+                : { label: 'External', cls: 'soup-badge' };
+        };
+
+        const statusBadgeClass = (status: string) => {
+            const s = status.toLowerCase();
+            if (s.includes('approved') || s.includes('released') || s.includes('final')) return 'soup-badge soup-badge--ok';
+            if (s.includes('review') || s.includes('draft') || s.includes('in progress')) return 'soup-badge soup-badge--warn';
+            if (s.includes('obsolete') || s.includes('rejected') || s.includes('superseded')) return 'soup-badge soup-badge--gap';
+            return 'soup-badge';
+        };
+
+        const submitExternalDoc = async (e: React.FormEvent) => {
+            e.preventDefault();
+            if (!model) return;
+            const title = newDocTitle.trim();
+            if (!title) return;
+            const targetSystemId = activeSystemId || (systemChoices[0]?.root ?? '');
+            if (!targetSystemId) {
+                setAddDocError('Select a system first to register this document.');
+                return;
+            }
+            const relId = dirVersion !== 'working' ? dirVersion : '';
+            const targetFile = designHistoryFile(model, relId, targetSystemId);
+            setAddDocBusy(true);
+            setAddDocError(null);
+            try {
+                const res = await requestDocumentAdd({
+                    systemId: targetSystemId,
+                    file: targetFile,
+                    document: {
+                        name: documentName(model, title),
+                        title,
+                        number: newDocNumber.trim() || undefined,
+                        kind: newDocKind || undefined,
+                    },
+                });
+                if (!res.success) {
+                    setAddDocError(res.error ?? 'Could not register document in the model.');
+                } else {
+                    setNewDocNumber('');
+                    setNewDocTitle('');
+                    setAddDocOpen(false);
+                }
+            } catch (err) {
+                setAddDocError(err instanceof Error ? err.message : String(err));
+            } finally {
+                setAddDocBusy(false);
+            }
+        };
+
+        if (dhfStartView === 'templates') {
+            return (
+                <>
+                    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+                        <div className="soup-top">
+                            <h1>Design History File</h1>
+                            <div style={{ display: 'inline-flex', gap: 6 }}>
+                                <button type="button" className="dh-button" onClick={() => setDhfStartView('directory')}>Directory</button>
+                                <button type="button" className="dh-button" style={{ fontWeight: 700, borderColor: '#0D9488', color: '#0F766E', background: '#F0FDFA' }}>Templates</button>
+                            </div>
+                        </div>
+                        <div style={{ flex: 1, overflowY: 'auto' }}>
+                            <DhfStart onSettings={() => setSettingsOpen(true)} />
                         </div>
                     </div>
-                    <button onClick={() => setSettingsOpen(true)} style={{
-                        marginTop: '8px', padding: '7px 16px', borderRadius: '6px',
-                        border: '1px solid #E5E7EB', background: '#fff',
-                        fontSize: '12px', color: '#6B7280', cursor: 'pointer',
-                        display: 'flex', alignItems: 'center', gap: '6px',
-                    }}>
-                        <GearIcon size={13} /> DHF Settings
-                    </button>
+                    {settingsOpen && <Suspense fallback={null}><DhfSettingsPanel onClose={() => setSettingsOpen(false)} /></Suspense>}
+                </>
+            );
+        }
+
+        return (
+            <>
+                <div className="soup-shell" data-testid="dhf-directory-page">
+                    <div className="soup-top">
+                        <h1>Design History File</h1>
+                        <div style={{ display: 'inline-flex', gap: 6 }}>
+                            <button type="button" className="dh-button" style={{ fontWeight: 700, borderColor: '#0D9488', color: '#0F766E', background: '#F0FDFA' }}>Directory</button>
+                            <button type="button" className="dh-button" onClick={() => setDhfStartView('templates')}>Templates</button>
+                        </div>
+                        <div style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            <button
+                                type="button"
+                                className="dh-button"
+                                disabled={!connected}
+                                title={connected ? 'Add a document by identifier or author one in MEMO' : 'Connect to a writable project to add documents'}
+                                onClick={() => { setAddDocOpen(v => !v); setAddDocError(null); }}
+                                style={{
+                                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                                    background: '#0D9488', color: '#fff', borderColor: '#0D9488', fontWeight: 600,
+                                }}
+                            >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <line x1="12" y1="5" x2="12" y2="19" />
+                                    <line x1="5" y1="12" x2="19" y2="12" />
+                                </svg>
+                                Add document
+                            </button>
+                            <button type="button" className="dh-button" onClick={() => setSettingsOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                <GearIcon size={13} /> DHF Settings
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="soup-system-scroll">
+                        <div className="soup-system-inner">
+                            {addDocOpen && (
+                                <form
+                                    onSubmit={e => void submitExternalDoc(e)}
+                                    style={{
+                                        display: 'flex', flexDirection: 'column', gap: 10,
+                                        padding: '14px 16px', borderRadius: 10,
+                                        border: '1px solid #CBD5E1', background: '#F8FAFC',
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                                        <div>
+                                            <strong style={{ fontSize: 13.5, color: '#0F172A' }}>Track external or reused document by identifier</strong>
+                                            <span className="soup-muted" style={{ marginLeft: 8, fontSize: 12 }}>
+                                                Registers a DocumentDefinition in the DHF list even when authored outside MEMO.
+                                            </span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="dh-button"
+                                            onClick={() => { setAddDocOpen(false); setWizardOpen(true); }}
+                                        >
+                                            Or author in MEMO from template →
+                                        </button>
+                                    </div>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                                        <input
+                                            type="text"
+                                            value={newDocNumber}
+                                            onChange={e => setNewDocNumber(e.target.value)}
+                                            placeholder="Document ID (e.g. DOC-RMP-001)"
+                                            disabled={addDocBusy}
+                                            style={{ flex: '0 1 200px', padding: '7px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#fff', fontSize: 13 }}
+                                        />
+                                        <input
+                                            type="text"
+                                            value={newDocTitle}
+                                            onChange={e => setNewDocTitle(e.target.value)}
+                                            placeholder="Document title…"
+                                            disabled={addDocBusy}
+                                            autoFocus
+                                            style={{ flex: '1 1 240px', padding: '7px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#fff', fontSize: 13 }}
+                                        />
+                                        <select
+                                            aria-label="Document kind"
+                                            value={newDocKind}
+                                            onChange={e => setNewDocKind(e.target.value)}
+                                            disabled={addDocBusy}
+                                            style={{ padding: '7px 10px', borderRadius: 6, border: '1px solid #CBD5E1', background: '#fff', fontSize: 13 }}
+                                        >
+                                            <option value="DesignPlan">Design & Development Plan</option>
+                                            <option value="RequirementSpecification">Requirement Specification</option>
+                                            <option value="ArchitectureDescription">Architecture / Design Output</option>
+                                            <option value="RiskRecord">Risk Management Record</option>
+                                            <option value="TestProtocol">Verification Test Protocol</option>
+                                            <option value="TestReport">Verification Test Report</option>
+                                            <option value="ValidationReport">Validation / Usability Report</option>
+                                            <option value="DesignReviewRecord">Design Review / Transfer Record</option>
+                                        </select>
+                                        <button
+                                            type="submit"
+                                            className="dh-button"
+                                            disabled={addDocBusy || !newDocTitle.trim()}
+                                            style={{ background: '#0D9488', color: '#fff', borderColor: '#0D9488', fontWeight: 600 }}
+                                        >
+                                            {addDocBusy ? 'Adding…' : 'Register document'}
+                                        </button>
+                                        <button type="button" className="dh-button" disabled={addDocBusy} onClick={() => setAddDocOpen(false)}>
+                                            Cancel
+                                        </button>
+                                    </div>
+                                    {addDocError && <div style={{ color: '#B91C1C', fontSize: 12.5 }}>{addDocError}</div>}
+                                </form>
+                            )}
+                            <div className="soup-system-bar">
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                    <span style={{ fontSize: 13, color: 'var(--color-text-muted)', fontWeight: 500 }}>System</span>
+                                    <SearchableSelect
+                                        ariaLabel="Select system or system of systems"
+                                        placeholder="Type to filter systems…"
+                                        options={systemChoices.map(ws => ({
+                                            value: ws.root,
+                                            label: ws.name,
+                                            badge: ws.scope === 'sos' ? 'SoS' : undefined,
+                                            depth: ws.scope === 'sos' ? 0 : 1,
+                                            group: ws.scope === 'sos' ? 'System of Systems' : 'Systems',
+                                        }))}
+                                        value={activeSystemId}
+                                        onChange={setDirSystem}
+                                        minWidth={280}
+                                    />
+                                </div>
+
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                    <span style={{ fontSize: 13, color: 'var(--color-text-muted)', fontWeight: 500 }}>Release</span>
+                                    <SearchableSelect
+                                        ariaLabel="Select release version or latest"
+                                        placeholder="Type to filter releases…"
+                                        options={[
+                                            { value: 'working', label: 'Latest (working model)', badge: 'Live' },
+                                            ...versionChoices.map(rel => ({
+                                                value: rel.id,
+                                                label: `${rel.label}${rel.revision ? ` · rev ${rel.revision}` : ''}`,
+                                                badge: rel.status || undefined,
+                                                group: 'Releases',
+                                            })),
+                                        ]}
+                                        value={dirVersion}
+                                        onChange={setDirVersion}
+                                        minWidth={260}
+                                    />
+                                </div>
+
+                                <input
+                                    type="search"
+                                    placeholder="Filter documents…"
+                                    value={dirSearch}
+                                    onChange={e => setDirSearch(e.target.value)}
+                                    style={{
+                                        marginLeft: 'auto',
+                                        padding: '6px 10px',
+                                        borderRadius: 6,
+                                        border: '1px solid var(--color-border)',
+                                        background: 'var(--color-surface)',
+                                        fontSize: 13,
+                                        minWidth: 200,
+                                    }}
+                                />
+                            </div>
+
+                            <div className="soup-kpi-grid">
+                                <button type="button" className="soup-kpi" onClick={() => setDirCategory('all')}>
+                                    <span className="soup-kpi-label">DHF documents</span>
+                                    <span className="soup-kpi-value">{totalCount}</span>
+                                    <span className="soup-kpi-sub">
+                                        Across {groupedSections.length} {groupedSections.length === 1 ? 'category' : 'categories'}
+                                    </span>
+                                </button>
+                                <button type="button" className="soup-kpi" onClick={() => setDirCategory('all')}>
+                                    <span className="soup-kpi-label">Authored / Recorded</span>
+                                    <span className="soup-kpi-value">{readyCount} / {totalCount}</span>
+                                    <span className={readyCount === totalCount && totalCount > 0 ? 'soup-kpi-sub soup-kpi-sub--ok' : 'soup-kpi-sub'}>
+                                        {readyCount === totalCount && totalCount > 0 ? 'All documents ready' : `${totalCount - readyCount} pending`}
+                                    </span>
+                                </button>
+                                <button type="button" className="soup-kpi" onClick={() => setDirCategory('all')}>
+                                    <span className="soup-kpi-label">Buildable by MEMO</span>
+                                    <span className="soup-kpi-value">{buildableCount}</span>
+                                    <span className={buildableCount > 0 ? 'soup-kpi-sub soup-kpi-sub--gap' : 'soup-kpi-sub'}>
+                                        {buildableCount > 0 ? 'Template ready to generate' : 'None waiting to build'}
+                                    </span>
+                                </button>
+                                <button type="button" className="soup-kpi" onClick={() => setDirCategory('all')}>
+                                    <span className="soup-kpi-label">Missing revisions</span>
+                                    <span className="soup-kpi-value">{missingCount}</span>
+                                    <span className={missingCount > 0 ? 'soup-kpi-sub soup-kpi-sub--gap' : 'soup-kpi-sub soup-kpi-sub--ok'}>
+                                        {missingCount > 0 ? `${missingCount} without revision` : 'No missing revisions'}
+                                    </span>
+                                </button>
+                            </div>
+
+                            {groupedSections.length > 0 && (
+                                <div className="soup-subtabs" role="tablist" aria-label="DHF categories" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                    <button
+                                        type="button"
+                                        className="dh-button"
+                                        aria-pressed={dirCategory === 'all'}
+                                        onClick={() => setDirCategory('all')}
+                                        style={dirCategory === 'all' ? { fontWeight: 700, borderColor: '#0D9488', color: '#0F766E', background: '#F0FDFA' } : undefined}
+                                    >
+                                        All categories ({totalCount})
+                                    </button>
+                                    {groupedSections.map(cat => {
+                                        const active = dirCategory === cat.key;
+                                        return (
+                                            <button
+                                                key={cat.key}
+                                                type="button"
+                                                className="dh-button"
+                                                aria-pressed={active}
+                                                onClick={() => setDirCategory(cat.key)}
+                                                style={active ? { fontWeight: 700, borderColor: '#0D9488', color: '#0F766E', background: '#F0FDFA' } : undefined}
+                                            >
+                                                {cat.label} ({cat.items.length})
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+
+                            <table className="dh-table soup-table">
+                                <thead>
+                                    <tr>
+                                        {([
+                                            ['memoId', 'MEMO ID'],
+                                            ['externalId', 'External ID'],
+                                        ] as const).map(([key, label]) => !hiddenCols.has(key) && (
+                                            <th key={key}>
+                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                                    <span>{label}</span>
+                                                    <button
+                                                        type="button"
+                                                        title={`Hide ${label} column`}
+                                                        aria-label={`Hide ${label} column`}
+                                                        onClick={() => toggleCol(key)}
+                                                        style={{
+                                                            border: 0, background: 'transparent', padding: 1, cursor: 'pointer',
+                                                            color: '#94A3B8', display: 'inline-flex', alignItems: 'center',
+                                                        }}
+                                                    >
+                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                                                            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                                                            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                                                            <line x1="2" y1="2" x2="22" y2="22" />
+                                                        </svg>
+                                                    </button>
+                                                </span>
+                                            </th>
+                                        ))}
+                                        <th>Document</th>
+                                        {([
+                                            ['kind', 'Kind'],
+                                            ['revision', 'Revision'],
+                                            ['releaseDate', 'Release date'],
+                                            ['status', 'Status'],
+                                            ['source', 'Source'],
+                                        ] as const).map(([key, label]) => !hiddenCols.has(key) && (
+                                            <th key={key}>
+                                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                                    <span>{label}</span>
+                                                    <button
+                                                        type="button"
+                                                        title={`Hide ${label} column`}
+                                                        aria-label={`Hide ${label} column`}
+                                                        onClick={() => toggleCol(key)}
+                                                        style={{
+                                                            border: 0, background: 'transparent', padding: 1, cursor: 'pointer',
+                                                            color: '#94A3B8', display: 'inline-flex', alignItems: 'center',
+                                                        }}
+                                                    >
+                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                                                            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                                                            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                                                            <line x1="2" y1="2" x2="22" y2="22" />
+                                                        </svg>
+                                                    </button>
+                                                </span>
+                                            </th>
+                                        ))}
+                                        <th style={{ textAlign: 'right', position: 'relative' }}>
+                                            <button
+                                                type="button"
+                                                title="Show or hide columns"
+                                                aria-label="Show or hide columns"
+                                                aria-expanded={colsOpenSection === 'all'}
+                                                onClick={() => setColsOpenSection(cur => cur === 'all' ? null : 'all')}
+                                                style={{
+                                                    border: 0, background: 'transparent', padding: '3px 5px', cursor: 'pointer',
+                                                    color: hiddenCols.size > 0 ? '#0D9488' : '#64748B',
+                                                    display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 5,
+                                                }}
+                                            >
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                                                    <path d="M9 3v18M15 3v18" />
+                                                </svg>
+                                                {hiddenCols.size > 0 && <span style={{ fontSize: 11, fontWeight: 700 }}>{hiddenCols.size}</span>}
+                                            </button>
+                                            {colsOpenSection === 'all' && (
+                                                <div
+                                                    style={{
+                                                        position: 'absolute', right: 8, top: 'calc(100% + 4px)', zIndex: 40,
+                                                        minWidth: 175, padding: '8px 10px', borderRadius: 8,
+                                                        background: '#fff', border: '1px solid #E2E8F0', textAlign: 'left',
+                                                        boxShadow: '0 10px 24px -6px rgba(15, 23, 42, 0.16)',
+                                                        display: 'flex', flexDirection: 'column', gap: 6, fontWeight: 500, textTransform: 'none',
+                                                    }}
+                                                >
+                                                    {([
+                                                        ['memoId', 'MEMO ID'],
+                                                        ['externalId', 'External ID'],
+                                                        ['kind', 'Kind'],
+                                                        ['revision', 'Revision'],
+                                                        ['releaseDate', 'Release date'],
+                                                        ['status', 'Status'],
+                                                        ['source', 'Source'],
+                                                    ] as const).map(([key, label]) => (
+                                                        <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#1E293B', cursor: 'pointer' }}>
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={!hiddenCols.has(key)}
+                                                                onChange={() => toggleCol(key)}
+                                                            />
+                                                            <span>{label}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {visibleSections.map(section => {
+                                        const isCollapsed = collapsedSections.has(section.key);
+                                        return (
+                                            <Fragment key={section.key}>
+                                                <tr
+                                                    onClick={() => toggleSection(section.key)}
+                                                    style={{
+                                                        background: '#F8FAFC',
+                                                        cursor: 'pointer',
+                                                        borderTop: '1px solid #E2E8F0',
+                                                    }}
+                                                >
+                                                    <td colSpan={visibleColCount} style={{ padding: '10px 12px' }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                                <svg
+                                                                    width="12"
+                                                                    height="12"
+                                                                    viewBox="0 0 24 24"
+                                                                    fill="none"
+                                                                    stroke="#64748B"
+                                                                    strokeWidth="2.4"
+                                                                    strokeLinecap="round"
+                                                                    strokeLinejoin="round"
+                                                                    aria-hidden="true"
+                                                                    style={{ transform: isCollapsed ? 'rotate(-90deg)' : 'none', transition: 'transform 0.12s ease', flexShrink: 0 }}
+                                                                >
+                                                                    <polyline points="6 9 12 15 18 9" />
+                                                                </svg>
+                                                                <strong style={{ fontSize: 13.5, fontWeight: 700, color: '#0F172A' }}>{section.label}</strong>
+                                                                <span className="soup-badge">{section.ref}</span>
+                                                            </div>
+                                                            <span className="soup-muted" style={{ fontSize: 12 }}>
+                                                                {section.items.length} {section.items.length === 1 ? 'document' : 'documents'}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                                {!isCollapsed && (
+                                                    section.items.length > 0 ? (
+                                                        section.items.map(row => {
+                                                            const sourceBadge = sourceMeta(row.state, !!row.templateId);
+                                                            const isReleaseLocked = dirVersion !== 'working';
+                                                            const canEditDoc = Boolean(row.docId) && connected && !isReleaseLocked;
+                                                            return (
+                                                                <tr
+                                                                    key={row.id}
+                                                                    style={{ cursor: row.docId ? 'pointer' : 'default' }}
+                                                                    onClick={() => {
+                                                                        if (row.docId) {
+                                                                            useModelStore.getState().setActiveView({ type: 'dhf-document', docId: row.docId, initialMode: 'preview' });
+                                                                        }
+                                                                    }}
+                                                                >
+                                                                    {!hiddenCols.has('memoId') && <td className="soup-muted"><code>{row.memoId}</code></td>}
+                                                                    {!hiddenCols.has('externalId') && <td className="soup-muted"><code>{row.externalId}</code></td>}
+                                                                    <td>
+                                                                        <strong style={{ fontWeight: 600 }}>{row.title}</strong>
+                                                                        {row.templateId && <div className="soup-code">{row.templateId}</div>}
+                                                                    </td>
+                                                                    {!hiddenCols.has('kind') && <td>{row.kindLabel}</td>}
+                                                                    {!hiddenCols.has('revision') && <td className="soup-muted">{row.versionLabel}</td>}
+                                                                    {!hiddenCols.has('releaseDate') && <td className="soup-muted">{row.releaseDate}</td>}
+                                                                    {!hiddenCols.has('status') && (
+                                                                        <td>
+                                                                            {row.statusLabel !== '—'
+                                                                                ? <span className={statusBadgeClass(row.statusLabel)}>{row.statusLabel}</span>
+                                                                                : <span className="soup-muted">—</span>}
+                                                                        </td>
+                                                                    )}
+                                                                    {!hiddenCols.has('source') && <td><span className={sourceBadge.cls}>{sourceBadge.label}</span></td>}
+                                                                    <td className="dh-actions">
+                                                                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                                                            {row.url && (
+                                                                                <a
+                                                                                    className="dh-button"
+                                                                                    href={row.url}
+                                                                                    target="_blank"
+                                                                                    rel="noreferrer"
+                                                                                    title="Open released document URL"
+                                                                                    aria-label={`Open released URL for ${row.title}`}
+                                                                                    onClick={e => e.stopPropagation()}
+                                                                                    style={{ padding: '5px 7px', display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+                                                                                >
+                                                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                                                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                                                                        <polyline points="15 3 21 3 21 9" />
+                                                                                        <line x1="10" y1="14" x2="21" y2="3" />
+                                                                                    </svg>
+                                                                                </a>
+                                                                            )}
+                                                                            <button
+                                                                                type="button"
+                                                                                className="dh-button"
+                                                                                title={row.docId ? 'View document' : 'Inspect document definition'}
+                                                                                aria-label={row.docId ? `View ${row.title}` : `Inspect ${row.title}`}
+                                                                                onClick={e => {
+                                                                                    e.stopPropagation();
+                                                                                    if (row.docId) {
+                                                                                        useModelStore.getState().setActiveView({ type: 'dhf-document', docId: row.docId, initialMode: 'preview' });
+                                                                                    } else {
+                                                                                        useModelStore.getState().inspectElement(row.id);
+                                                                                    }
+                                                                                }}
+                                                                                style={{ padding: '5px 7px', display: 'inline-flex', alignItems: 'center' }}
+                                                                            >
+                                                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                                                                                    <circle cx="12" cy="12" r="3" />
+                                                                                </svg>
+                                                                            </button>
+                                                                            {canEditDoc && (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    className="dh-button"
+                                                                                    title="Edit document"
+                                                                                    aria-label={`Edit ${row.title}`}
+                                                                                    onClick={e => {
+                                                                                        e.stopPropagation();
+                                                                                        useModelStore.getState().setActiveView({ type: 'dhf-document', docId: row.docId!, initialMode: 'edit' });
+                                                                                    }}
+                                                                                    style={{ padding: '5px 7px', display: 'inline-flex', alignItems: 'center' }}
+                                                                                >
+                                                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                                                        <path d="M12 20h9" />
+                                                                                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                                                                                    </svg>
+                                                                                </button>
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            );
+                                                        })
+                                                    ) : (
+                                                        <tr>
+                                                            <td colSpan={visibleColCount} className="soup-muted" style={{ padding: '10px 12px 10px 34px', fontSize: 12.5, fontStyle: 'italic' }}>
+                                                                No documents in this section yet.
+                                                            </td>
+                                                        </tr>
+                                                    )
+                                                )}
+                                            </Fragment>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
                 {settingsOpen && <Suspense fallback={null}><DhfSettingsPanel onClose={() => setSettingsOpen(false)} /></Suspense>}
+                {wizardOpen && (
+                    <NewDocumentWizard
+                        existingDocs={dhfDocuments}
+                        numberingPrefix={dhfSettings.documentNumberingPrefix || 'DOC'}
+                        initialSystemId={activeSystemId || undefined}
+                        initialVersionId={dirVersion !== 'working' ? dirVersion : undefined}
+                        onCreate={specs => {
+                            const created = createWorkbenchDocuments(dhfDocuments, dhfSettings.documentNumberingPrefix || 'DOC', specs);
+                            created.forEach(useModelStore.getState().addDhfDocument);
+                            setWizardOpen(false);
+                            if (created[0]) {
+                                useModelStore.getState().setActiveView({ type: 'dhf-document', docId: created[0].id, initialMode: 'edit' });
+                            }
+                        }}
+                        onClose={() => setWizardOpen(false)}
+                    />
+                )}
             </>
         );
     }
@@ -440,7 +1220,7 @@ export function DhfWorkbench() {
                 {propsOpen && (
                     <DocPropertiesBar
                         doc={doc}
-                        systems={systems}
+                        inheritedVersion={effectiveVersion(doc, model, dhfSettings, doc.content)}
                         onUpdate={patch => {
                             if (patch.content !== undefined) updateDhfDocumentContent(doc.id, patch.content);
                             else updateDhfDocumentMeta(doc.id, patch);
@@ -545,10 +1325,10 @@ export function DhfWorkbench() {
 
 // ─── Document Properties Bar ─────────────────────────────────────────────────
 
-function DocPropertiesBar({ doc, systems, onUpdate }: {
+function DocPropertiesBar({ doc, inheritedVersion, onUpdate }: {
+    inheritedVersion: string;
     doc: DhfDoc;
-    systems: { id: string; name?: string }[];
-    onUpdate: (patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'systemId' | 'content'>>) => void;
+    onUpdate: (patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'systemId' | 'versionId' | 'content'>>) => void;
 }) {
     return (
         <div style={{
@@ -560,30 +1340,9 @@ function DocPropertiesBar({ doc, systems, onUpdate }: {
                     onChange={e => onUpdate({ content: setDHF(doc.content, e.target.checked) })} />
                 Include in design history file (DHF)
             </label>
-            {systems.length > 0 && (
-                <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <label style={{ fontSize: '10px', fontWeight: 700, color: '#6B7280', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
-                        System / Product Scope
-                    </label>
-                    <select
-                        aria-label="Document system"
-                        value={doc.systemId ?? ''}
-                        onChange={e => onUpdate({ systemId: e.target.value || undefined })}
-                        style={{
-                            flex: 1, maxWidth: '340px', padding: '5px 8px', border: '1px solid #D1D5DB', borderRadius: '5px',
-                            fontSize: '12px', color: '#1B3A4B', background: '#fff', outline: 'none',
-                        }}
-                    >
-                        <option value="">Global — model-wide</option>
-                        {systems.map(sys => (
-                            <option key={sys.id} value={sys.id}>{sys.name || sys.id}</option>
-                        ))}
-                    </select>
-                    <span style={{ fontSize: '11px', color: '#9CA3AF' }}>
-                        Resolves <code>{'{{system.name}}'}</code> and <code>{'{{project.product}}'}</code>
-                    </span>
-                </div>
-            )}
+            <div style={{ gridColumn: '1 / -1' }}>
+                <DocumentScopeFields value={doc} inheritedVersion={inheritedVersion} onChange={onUpdate} allowGlobal={!isDHF(doc.content)} />
+            </div>
             <div>
                 <label style={{ fontSize: '10px', fontWeight: 700, color: '#6B7280', letterSpacing: '0.05em', display: 'block', marginBottom: '4px' }}>
                     Authors <span style={{ color: '#9CA3AF', textTransform: 'none', fontWeight: 400 }}>(Name | Role, one per line)</span>
@@ -771,7 +1530,7 @@ function MarkdownPreview({ content, model, settings, doc, centered = true }: {
     const logoUrl = chrome.compactLogoUrl || chrome.logoUrl || settings.compactLogoUrl || settings.logoUrl;
     const company = settings.company?.trim() || '';
     const docId = doc.id;
-    const rev = settings.version;
+    const rev = effectiveVersion(doc, model, settings, shown);
     const prefix = [docId, rev ? `Rev ${rev}` : undefined].filter(Boolean).join(' ');
     const headerBanner = prefix ? `${prefix} : ${doc.title}` : doc.title;
     const confidentiality = settings.confidentialityNotice?.trim()

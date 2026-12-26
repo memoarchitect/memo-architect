@@ -14,7 +14,7 @@ import { shortenAutomaticPortRoutes, improvesPlacement } from '../diagram/ibd-po
 import { elbowRoute, attachedRoute, cubicRoutePath, arcRoutePath, polylinePath } from '../diagram/ibd-routing';
 import { captureMovementGeometry, movementGeometryChanges, restoreMovementGeometry, type MovementGeometry } from '../diagram/movement-history';
 import { restoreIbdGeometry, type IbdResizeHandler } from '../diagram/ibd-resize-integration';
-import { IBD_ROUTING_TYPES, ibdRouting, withIbdRouting, mergeRenderedLayout, reconnectRoute, type RoutingLayout, type IbdRoutingType, type IbdRoutingMode } from '../diagram/ibd-routing';
+import { IBD_ROUTING_TYPES, ibdRouting, withIbdRouting, addUnsavedGeometry, mergeRenderedLayout, reconnectRoute, type RoutingLayout, type IbdRoutingType, type IbdRoutingMode } from '../diagram/ibd-routing';
 import { IbdRoutingControls } from '../diagram/toolbars/IbdRoutingControls';
 // ─── DiagramCanvas ────────────────────────────────────────────────────────────
 //
@@ -35,7 +35,7 @@ import { ConnectPortsDialog, type ConnectPortsRequest, type PortChoice } from '.
 import { connectorEnds } from '../diagram/connector-ends';
 import { declareInPart as declareMember } from './templates/declare-in-part';
 import { childKinds } from './templates/table-authoring';
-import { actionDrillSource, childrenOf, definitionSubtree, drillPath, drillTarget, enterLevel } from '../lib/system-navigator';
+import { actionDrillSource, childrenOf, definitionSubtree, drillPath, drillTarget, enterLevel, stateDrillSource } from '../lib/system-navigator';
 import {
     useEffect, useMemo, useState, useCallback, useRef, useContext,
 } from 'react';
@@ -48,7 +48,7 @@ import { LaneLink, linkedLanes } from './LaneLink';
 import { NodeNeighbourCard } from './NodeNeighbourCard';
 import { walkEmphasis } from '../lib/flow-walkthrough';
 import {
-    ReactFlow, ReactFlowProvider, Background, Controls, ControlButton, MiniMap,
+    ReactFlow, ReactFlowProvider, Background, Controls, ControlButton, MiniMap, Panel,
     useNodesState, useEdgesState, useReactFlow, useUpdateNodeInternals, addEdge,
     applyNodeChanges, NodeResizer,
     getNodesBounds,
@@ -68,8 +68,11 @@ import type { MemoElement, MemoModelDTO, DiagramLayout, ViewKind } from '@engine
 import { computeImpact } from '@engine/browser';
 import { useModelStore, getDiagram, getRegistries, type SelectionStylePatch } from '../store/model-store';
 import { DiagramLabelStyleContext, labelStylesOf } from './label-style';
+import { lineOf, withSavedLine, type DrawnLine, type SavedLine } from './line-style';
 import { requestRelationshipUpdate, saveViewDisplay, sendElementCreate, sendDiagramLayoutUpdate as sendDiagramLayoutUpdateToServer, sendElementUpdate } from '../store/ws-client';
 import { useDiagramEmbed } from '../diagram/diagram-embed-context';
+import { isDrawnFromSubject } from '../diagram/drawn-views';
+import { SubjectView } from './SubjectView';
 import { REL_COLORS, DIAGRAM_TYPE_META } from '../constants';
 import { sysmlIdentifier } from '../authoring';
 import { SelectionToolbar } from './SelectionToolbar';
@@ -82,7 +85,7 @@ import { routeOrthogonalEdges, routeDirectOrthogonalEdges, placeConnectorLabels,
 import type { OrthogonalRouteRequest, RouteObstacle } from './orthogonal-router';
 import { ConnectorHoverStyles, connectorEndpoints, setConnectorHover } from './connector-hover';
 import {
-    resolveGeneralMode, buildGeneralViewTree,
+    resolveGeneralMode, buildGeneralViewTree, isPackageDiagram, packageIds,
     GENERAL_VIEW_MODES, type GeneralViewMode,
 } from './templates/general-view';
 import {
@@ -94,7 +97,7 @@ import {
     INTERCONNECTION_PORT_SIZE, PORT_LABEL_OFFSET, NESTED_PITCH, NESTED_PIN_INSET, NESTED_HOUSING_DEPTH,
     savedEdgeStillAttached, foldedAtDepth, isPortElement, type PortDisplay, type PortSide, type PortInfo, type PreviousPlacement,
 } from './templates/interconnection-view';
-import { assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, parameterOfHandle, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting } from './templates/actionflow-view';
+import { allocationTargets, assignLanes, collectActionFlowActions, commonDisplayLevels, findFloatingActions, LANE_OUTER_MARGIN, laneBoxRect, laneTrackRect, parameterOfHandle, savedFlowDirection, type ActionFlowDisplayLevel, type ActionFlowLaneGrouping, type ActionFlowLaneStyle, type ActionFlowNesting, type LaneFlowRoom } from './templates/actionflow-view';
 import { isStateElement } from './templates/statetransition-view';
 import { drawsUnsavedGeometry, spokeLabelPoint } from './templates/layout-rules';
 import { bendConnector, type Wall } from './templates/connector-bend';
@@ -104,7 +107,7 @@ import type { TemplateOptionSlices } from '../diagram/template-provider';
 import { resolveDiagramProfile } from '../diagram/diagram-profile';
 import { hasToolbarContent, resolveDiagramToolbar, type DiagramToolbarContext } from '../diagram/toolbars/diagram-toolbar';
 import {
-    hasContextChildCoordinates, rebaseForFrameChange, rebaseLegacyContextChildPosition, withContextChildCoordinates,
+    hasContextChildCoordinates, rebaseForFrameChange, rebaseLegacyContextChildPosition, savedFrame, withContextChildCoordinates,
 } from '../diagram/layout-coordinate-migration';
 import { DecompositionNode } from './DecompositionNode';
 import { CHANGE_COLOR, InterconnectionNode, changeMarkLegend } from './InterconnectionNode';
@@ -125,12 +128,12 @@ import { ScreenLayoutView } from './ScreenLayoutView';
 import { DiagramInteractiveNode, type DiagramInteractiveNodeData } from './DiagramInteractiveNode';
 import { DiagramPalette, MEMO_KIND_MIME, PaletteKindsContext } from './DiagramPalette';
 import { RelationshipPicker, type RelationshipChoice } from './RelationshipPicker';
-import { NodeContextMenu, EdgeContextMenu, type EdgeLineStyle } from './DiagramContextMenus';
+import { NodeContextMenu, EdgeContextMenu } from './DiagramContextMenus';
 import { DecisionNode, ForkNode, StartEndNode } from './WorkflowNodes';
 import { Icon } from './DiagramToolbarControls';
 import { BddTableView } from './BddTableView';
 import { allBranchIds, branchIdsToLevel, buildFlowTableTree, treeDepth } from './templates/bdd-table';
-import { resolveLegend } from './templates/legend';
+import { listAvailableLegends, resolveLegend, resolveLegendById } from './templates/legend';
 import { landingsFromPoints, type Side as DiagramEdgeSide } from './templates/landing-rules';
 import { declaredSubject, definitionIndex, resolveDefinition } from './templates/composition-tree';
 import { toolbarOperationsFor } from './diagram-toolbar-capabilities';
@@ -194,7 +197,7 @@ const MINIMAP_STYLE = { background: '#FFFFFF' } as const;
 const RF_PRO_OPTIONS = { hideAttribution: true } as const;
 const SNAP_GRID: [number, number] = [20, 20];
 const UNDO_STACK_DEPTH = 50;
-const LAYOUT_TIMEOUT_MS = 8_000;
+const LAYOUT_TIMEOUT_MS = 20_000;
 // Coalesce rapid diagram switches: only the diagram you land on lays out,
 // instead of queuing an ELK job for every one you skimmed past.
 const LAYOUT_SWITCH_DEBOUNCE_MS = 90;
@@ -629,7 +632,7 @@ function reroutePositionedEdges(
         if (edge.type === 'useCaseEdge' && edge.data?.sourceSide && edge.data?.targetSide) {
             return withRoute(edge, bendConnector(
                 request.source, request.target, request.sourceSide as Wall | undefined, request.targetSide as Wall | undefined,
-                edge.data.routing as UseCaseEdgeStyle | undefined));
+                edge.data.routing as UseCaseEdgeStyle | undefined, edge.data.bendAt as number | undefined));
         }
         const points = routes.get(edge.id);
         return points ? withRoute(edge, points) : edge;
@@ -1211,6 +1214,8 @@ function DiagramCanvasInner() {
     }, []);
     useEffect(() => () => { cancelLayoutAnimationRef.current?.(); }, []);
     const [layoutEditVersion, setLayoutEditVersion] = useState(0);
+    /** Raised when a drawing shows geometry its view has not saved, which nobody edited. */
+    const [unsavedDrawing, setUnsavedDrawing] = useState(0);
     const [layoutError, setLayoutError] = useState<string | null>(null);
     const [layoutVersion, setLayoutVersion] = useState(0);
     // The minimap is bottom-left and the zoom controls bottom-right, which is
@@ -1257,7 +1262,8 @@ function DiagramCanvasInner() {
     const [gridVisible, setGridVisible] = useState(true);
     // Action Flow template (KK-4): allocation lanes are on by default.
     const [swimlanesOn, setSwimlanesOn] = useState(!actionSubject || !!embed?.previewDiagram);
-    const [actionFlowDirection, setActionFlowDirection] = useState<'horizontal' | 'vertical'>('horizontal');
+    /** The reading direction the reader picked, for the diagram they picked it on. */
+    const [pickedFlowDirection, setPickedFlowDirection] = useState<{ diagramId: string | null; direction: 'horizontal' | 'vertical' }>();
     const [walking, setWalking] = useState(false);
     const [cardDismissedFor, setCardDismissedFor] = useState<string | null>(null);
     const [neighbourCardOn, setNeighbourCardOn] = useState(() => {
@@ -1422,6 +1428,12 @@ function DiagramCanvasInner() {
     const selectedDiagram = embed?.previewDiagram ?? getDiagram(model, selectedDiagramId);
     const diagramMeta = selectedDiagram ? DIAGRAM_TYPE_META[selectedDiagram.diagramType] : null;
     const currentLayout = selectedDiagramId ? diagramLayouts[selectedDiagramId] : undefined;
+    // A flow reads from the top down unless the reader turned it or it was saved reading across. The saved way is read
+    // when the flow opens, so dragging a step never turns the drawing.
+    const flowIsSaved = Object.keys(currentLayout?.nodes ?? {}).length > 0;
+    const savedDirection = useMemo(() => model && flowIsSaved ? savedFlowDirection(currentLayout?.nodes, model) : undefined,
+        [selectedDiagramId, flowIsSaved, !model]); // eslint-disable-line react-hooks/exhaustive-deps
+    const actionFlowDirection = (pickedFlowDirection?.diagramId === selectedDiagramId ? pickedFlowDirection.direction : undefined) ?? savedDirection ?? 'vertical';
     // Per-view renderer profile: a view opts into the dedicated IBD canvas via
     // its layout companion (`canvas.renderer`); everything else keeps the base
     // profile, so no other diagram is affected by the IBD rules.
@@ -1577,7 +1589,7 @@ function DiagramCanvasInner() {
      * came out overlapping each other instead of running as parallel tracks.
      */
     const changeActionFlowDirection = useCallback((next: 'horizontal' | 'vertical') => {
-        setActionFlowDirection(next);
+        setPickedFlowDirection({ diagramId: selectedDiagramId ?? null, direction: next });
         // The control handles move from left/right to top/bottom. React Flow
         // caches their bounds, so refresh them before the re-laid edges draw.
         requestAnimationFrame(() => updateNodeInternals(nodesRef.current.map(node => node.id)));
@@ -1655,7 +1667,7 @@ function DiagramCanvasInner() {
     // Save Layout workflow and rapid pointer moves do not flood the backend.
     useEffect(() => {
         if (routeCancelledRenderRef.current) { routeCancelledRenderRef.current = false; return; }
-        if (layoutAnimatingRef.current || portGestureRef.current || routeGestureRef.current || ibdResizeStartRef.current || !selectedDiagramId || isLayouting || nodes.length === 0 || layoutEditVersion === 0) return;
+        if (layoutAnimatingRef.current || portGestureRef.current || routeGestureRef.current || ibdResizeStartRef.current || !selectedDiagramId || isLayouting || nodes.length === 0 || (layoutEditVersion === 0 && unsavedDrawing === 0)) return;
         const commit = () => {
             pendingLayoutSaveRef.current = null;
             // Write the diagram as it is when the save runs, not as it was when the save was queued: a
@@ -1664,7 +1676,13 @@ function DiagramCanvasInner() {
             const nodes = nodesRef.current, edges = edgesRef.current;
             const previous = useModelStore.getState().diagramLayouts[selectedDiagramId] ?? { nodes: {}, edges: {} };
             const viewport = getViewport();
-            const layout = withContextChildCoordinates(mergeRenderedLayout(previous, {
+            const drawn = new Set(nodes.map(node => node.id));
+            // Nobody edited the drawing: only what the view has not placed is added. A layout from before the
+            // coordinate marker is rewritten whole, because its numbers change meaning with the marker.
+            const placesBoxes = Object.keys(previous.nodes).length > 0;
+            const merge = layoutEditVersion === 0 && (!placesBoxes || hasContextChildCoordinates(previous))
+                ? addUnsavedGeometry : mergeRenderedLayout;
+            const layout = withContextChildCoordinates(merge(previous, {
                 nodes: Object.fromEntries(nodes.filter(node => node.type !== 'annotationNode').map(node => [node.id, {
                     ...(previous.nodes[node.id] ?? {}),
                     x: node.position.x,
@@ -1675,7 +1693,8 @@ function DiagramCanvasInner() {
                     // it: re-parenting a node silently reinterprets the numbers in
                     // a different frame and the node jumps. Recording the frame is
                     // what lets the loader rebase instead of guess.
-                    parent: node.parentId ?? null,
+                    parent: savedFrame(node.parentId, previous.nodes[node.id]?.parent, id => drawn.has(id),
+                        id => Boolean(useModelStore.getState().model?.elements[id])),
                     ...(Number(node.width ?? node.style?.width ?? node.measured?.width) > 0
                         ? { width: Number(node.width ?? node.style?.width ?? node.measured?.width) } : {}),
                     ...(Number(node.height ?? node.style?.height ?? node.measured?.height) > 0
@@ -1715,6 +1734,7 @@ function DiagramCanvasInner() {
             mergeDiagramLayouts({ [selectedDiagramId]: layout });
             sendDiagramLayoutUpdate(selectedDiagramId, layout);
             setLayoutEditVersion(0);
+            setUnsavedDrawing(0);
         };
         // The edit lives in memory and is written lazily: every write reaches
         // the view's SysML file, and the rebuild that follows it is what made
@@ -1726,7 +1746,7 @@ function DiagramCanvasInner() {
             commit();
         }, LAYOUT_SAVE_DELAY_MS);
         return () => window.clearTimeout(timer);
-    }, [selectedDiagramId, autoLayoutEnabled, isLayouting, layoutEditVersion, nodes, edges, getViewport, mergeDiagramLayouts]);
+    }, [selectedDiagramId, autoLayoutEnabled, isLayouting, layoutEditVersion, unsavedDrawing, nodes, edges, getViewport, mergeDiagramLayouts]);
 
     useEffect(() => {
         const flush = () => pendingLayoutSaveRef.current?.();
@@ -1826,10 +1846,8 @@ function DiagramCanvasInner() {
     const actionFlowDisplayLevels = useMemo(() => {
         if (!model || !selectedDiagram) return [];
         const included = new Set(selectedDiagram.elementIds);
-        const targets = Object.values(model.elements)
-            .filter(element => included.has(element.id) && element.allocatedTo)
-            .map(element => element.allocatedTo!);
-        return commonDisplayLevels(targets, model);
+        const actions = Object.values(model.elements).filter(element => included.has(element.id));
+        return commonDisplayLevels([...allocationTargets(actions, model).values()].flat(), model);
     }, [model, selectedDiagram]);
     const actionFlowHasStages = useMemo(() => {
         if (!model || !selectedDiagram) return false;
@@ -1957,15 +1975,16 @@ function DiagramCanvasInner() {
     // Fresh per-diagram state: honor the view's declared layoutHint
     useEffect(() => {
         setLayoutEditVersion(0);
+        setUnsavedDrawing(0);
         // A `layoutHint: tree` on a selection that composes nothing draws a row
         // of orphan boxes; ask the tree itself whether there is one.
         const hint = selectedDiagram?.properties?.layoutHint;
         const wantsUsageLevel = isOutline || hint === 'tree' || hint === 'containment' || hint === 'table';
         const generalTree = model
             ? buildGeneralViewTree(model, viewpointFilter, selectedDiagram?.relationshipTypes,
-                viewElementOf(model, selectedDiagram), wantsUsageLevel)
+                viewElementOf(model, selectedDiagram), wantsUsageLevel, isPackageDiagram(selectedDiagram))
             : undefined;
-        setGeneralMode(isOutline ? decompositionLayout(hint) ?? 'tree' : resolveGeneralMode(
+        setGeneralMode(isPackageDiagram(selectedDiagram) ? 'containment' : isOutline ? decompositionLayout(hint) ?? 'tree' : resolveGeneralMode(
             selectedDiagram?.properties, (generalTree?.childrenMap.size ?? 0) > 0));
         setActionFlowMode(hint === 'table' ? 'table' : 'flow');
         setCollapsedFlowRows(new Set());
@@ -1990,7 +2009,7 @@ function DiagramCanvasInner() {
         const style = selectedDiagram?.properties?.styleHint;
         setExpandedNodes(style?.startsWith('expanded:')
             ? new Set(style.slice('expanded:'.length).split(',').map(id => id.trim()).filter(Boolean))
-            : isOutline && generalTree ? branchIdsToLevel(generalTree, 2) : new Set());
+            : isOutline && generalTree ? branchIdsToLevel(generalTree, 2) : new Set(generalTree && packageIds(generalTree)));
         // collapsedInterconnectionNodes / collapsedStateNodes are seeded by the
         // default-collapsed effect below, which owns them outright — clearing
         // them here too would race it and leave the diagram fully expanded.
@@ -2089,7 +2108,7 @@ function DiagramCanvasInner() {
     const actionFlowLaneCounts = useMemo((): Record<ActionFlowLaneGrouping, number> => {
         if (!model || viewKind !== 'actionflow') return { allocation: 0, stage: 0, 'allocation-stage': 0 };
         const actions = collectActionFlowActions(model, viewpointFilter, expandedActionNodes, focusedActionId ?? undefined);
-        const count = (grouping: ActionFlowLaneGrouping) => assignLanes(actions, model, grouping, actionFlowDisplayLevel, !!embed?.previewDiagram).lanes.length;
+        const count = (grouping: ActionFlowLaneGrouping) => assignLanes(actions, model, grouping, actionFlowDisplayLevel).lanes.length;
         return { allocation: count('allocation'), stage: count('stage'), 'allocation-stage': count('allocation-stage') };
     }, [model, viewKind, viewpointFilter, expandedActionNodes, focusedActionId, actionFlowDisplayLevel]);
 
@@ -2098,6 +2117,8 @@ function DiagramCanvasInner() {
     // templates to show a "navigate to view" button on nodes.
     const childViewIndex = useMemo(() => {
         const index = new Map<string, string>();
+        // A page that says what its boxes open into decides it for the whole drawing.
+        if (embed?.openings) { for (const id of embed.openings.keys()) index.set(id, id); return index; }
         if (!model?.diagrams || !model.elements) return index;
         const byName = new Map<string, MemoElement>();
         for (const el of Object.values(model.elements)) if (!byName.has(el.name)) byName.set(el.name, el);
@@ -2134,7 +2155,35 @@ function DiagramCanvasInner() {
             if (view && !index.has(usage)) index.set(usage, view);
         }
         return index;
-    }, [model, selectedDiagramId, selectedDiagram?.diagramType]);
+    }, [model, selectedDiagramId, selectedDiagram?.diagramType, embed?.openings]);
+
+    // All authored views connected to each element (as subject or member), excluding the current view.
+    const connectedViewsIndex = useMemo(() => {
+        const map = new Map<string, { id: string; name: string; kind: string }[]>();
+        if (!model?.diagrams || !model.elements) return map;
+        const add = (elId: string, ref: { id: string; name: string; kind: string }, front = false) => {
+            let list = map.get(elId);
+            if (!list) { list = []; map.set(elId, list); }
+            if (list.some(v => v.id === ref.id)) return;
+            if (front) list.unshift(ref); else list.push(ref);
+        };
+        for (const diag of model.diagrams) {
+            if (diag.id === selectedDiagramId) continue;
+            const ref = { id: diag.id, name: diag.name, kind: diag.diagramType || 'view' };
+            for (const elId of diag.elementIds ?? []) add(elId, ref);
+        }
+        // Promote primary child views (subject views) to the front of each element's list.
+        for (const [elId, diagId] of childViewIndex) {
+            const diag = model.diagrams.find(d => d.id === diagId);
+            if (diag) add(elId, { id: diag.id, name: diag.name, kind: diag.diagramType || 'view' }, true);
+        }
+        // Usages also inherit their definition's connected views.
+        for (const [usage, defId] of Object.entries(model.workspaceMembership?.definitionOf ?? {})) {
+            const defViews = map.get(defId);
+            if (defViews) for (const v of defViews) add(usage, v);
+        }
+        return map;
+    }, [model, selectedDiagramId, childViewIndex]);
 
     // Reverse of childViewIndex: if the current view is a child view that
     // drills into a composite element, find which diagram is its parent (the
@@ -2199,8 +2248,9 @@ function DiagramCanvasInner() {
     }, [model, selectedDiagramId, selectedDiagram]);
 
     const navigateToView = useCallback((diagramId: string) => {
-        setActiveView({ type: 'diagram', diagramId });
-    }, [setActiveView]);
+        const open = embed?.openings?.get(diagramId);
+        if (open) open(); else setActiveView({ type: 'diagram', diagramId });
+    }, [setActiveView, embed?.openings]);
 
     /**
      * IBD containers deep enough to fold on open.
@@ -2291,10 +2341,22 @@ function DiagramCanvasInner() {
         return drawn.length === 0 ? { selected } : null;
     }, [model, selectedDiagram, isGeneralTemplate, generalMode]);
 
-    /** The legend the open view names, if any — drawn as a key on the canvas. */
-    const activeLegend = useMemo(
+    /** Interactive legend override for the open view (`null` = view's declared legend, `'__none__'` = default colors). */
+    const [selectedLegendId, setSelectedLegendId] = useState<string | null>(null);
+    const [legendPanelOpen, setLegendPanelOpen] = useState(false);
+    useEffect(() => { setSelectedLegendId(null); }, [selectedDiagramId]);
+
+    const availableLegends = useMemo(() => listAvailableLegends(model), [model]);
+    const declaredLegend = useMemo(
         () => (model ? resolveLegend(viewElementOf(model, selectedDiagram), model) : undefined),
         [model, selectedDiagram]);
+
+    /** The active legend on the open view (user-chosen override or the view's declared legend). */
+    const activeLegend = useMemo(() => {
+        if (selectedLegendId === '__none__') return undefined;
+        if (selectedLegendId) return resolveLegendById(selectedLegendId, model) ?? declaredLegend;
+        return declaredLegend;
+    }, [selectedLegendId, model, declaredLegend]);
 
     const decompositionHint = decompositionLayout(selectedDiagram?.properties?.layoutHint) ?? (isOutline ? 'tree' : undefined);
 
@@ -2328,7 +2390,7 @@ function DiagramCanvasInner() {
         if (!model) return undefined;
         const hint = selectedDiagram?.properties?.layoutHint;
         return buildGeneralViewTree(model, viewpointFilter, selectedDiagram?.relationshipTypes, viewElementOf(model, selectedDiagram),
-            isOutline || hint === 'tree' || hint === 'containment' || hint === 'table' || generalMode === 'table');
+            isOutline || hint === 'tree' || hint === 'containment' || hint === 'table' || generalMode === 'table', isPackageDiagram(selectedDiagram));
     }, [model, viewpointFilter, selectedDiagram, isOutline, generalMode]);
 
     const toggleExpand = useCallback((nodeId: string) => {
@@ -2359,10 +2421,12 @@ function DiagramCanvasInner() {
     // Drill-down entry points shared by the node buttons and double-click, so
     // both gestures land in exactly the same state.
     const drillIntoState = useCallback((nodeId: string) => {
-        setFocusedStateId(nodeId);
+        // A state usage typed by a state definition opens that definition's nested states.
+        const target = (model && stateDrillSource(model, nodeId)) ?? nodeId;
+        setFocusedStateId(target);
         setCollapsedStateNodes(new Set());
         inspectElement(null);
-    }, [inspectElement]);
+    }, [inspectElement, model]);
 
     const drillIntoAction = useCallback((nodeId: string) => {
         // An action is made of the steps it owns, else of its definition's: the part rule, for actions.
@@ -2623,36 +2687,21 @@ function DiagramCanvasInner() {
         // on both axes instead, each lane stopped at its own first and last
         // step, so a lane with one action became a small box floating beside
         // the others rather than a track running the length of the diagram.
-        const allMembers = laneNodes.flatMap(membersOf);
-        const spanMin = allMembers.length > 0
-            ? { x: Math.min(...allMembers.map(left)), y: Math.min(...allMembers.map(top)) }
-            : undefined;
-        const spanMax = allMembers.length > 0
-            ? { x: Math.max(...allMembers.map(right)), y: Math.max(...allMembers.map(bottom)) }
-            : undefined;
+        const rectOf = (n: FlowNode) => ({ x: left(n), y: top(n), width: right(n) - left(n), height: bottom(n) - top(n) });
+        const allRects = laneNodes.flatMap(membersOf).map(rectOf);
 
         const laneRects = new Map<string, { position: { x: number; y: number }; width: number; height: number }>();
         const synced = positioned.map(node => {
             if (node.type !== 'actionFlowLane') return node;
-            const data = node.data as { memberIds?: string[]; orientation?: 'row' | 'column' };
+            const data = node.data as { memberIds?: string[]; orientation?: 'row' | 'column'; flowRoom?: LaneFlowRoom };
             const members = membersOf(node);
-            if (members.length === 0 || !spanMin || !spanMax) return node;
-            const column = data.orientation === 'column';
+            if (members.length === 0) return node;
             if ((data as { boxes?: boolean }).boxes) {
-                const box = laneBoxRect(members.map(member => ({ x: left(member), y: top(member), width: right(member) - left(member), height: bottom(member) - top(member) })), data.orientation ?? 'row', (data as { outer?: boolean }).outer ? LANE_OUTER_MARGIN : 0);
+                const box = laneBoxRect(members.map(rectOf), data.orientation ?? 'row', (data as { outer?: boolean }).outer ? LANE_OUTER_MARGIN : 0);
                 laneRects.set(node.id, box);
                 return { ...node, position: box.position, style: { ...node.style, width: box.width, height: box.height } };
             }
-            // Cross axis: this lane's own members. Flow axis: the whole diagram.
-            const minX = column ? Math.min(...members.map(left)) : spanMin.x;
-            const maxX = column ? Math.max(...members.map(right)) : spanMax.x;
-            const minY = column ? spanMin.y : Math.min(...members.map(top));
-            const maxY = column ? spanMax.y : Math.max(...members.map(bottom));
-            const rect = {
-                position: { x: column ? minX - 36 : minX - 120, y: column ? minY - 32 : minY - 36 },
-                width: maxX - minX + (column ? 72 : 156),
-                height: maxY - minY + (column ? 68 : 72),
-            };
+            const rect = laneTrackRect(members.map(rectOf), allRects, data.orientation ?? 'row', data.flowRoom);
             laneRects.set(node.id, rect);
             return { ...node, position: rect.position, style: { ...node.style, ...{ width: rect.width, height: rect.height } } };
         });
@@ -2800,6 +2849,7 @@ function DiagramCanvasInner() {
             setNodes(restored.nodes); setEdges(restored.edges);
             const previous = useModelStore.getState().diagramLayouts[selectedDiagramId] ?? { nodes: {}, edges: {} };
             const entries = { ...previous.nodes };
+            const drawn = new Set(restored.nodes.map(node => node.id));
             for (const node of restored.nodes) {
                 if (!changed.nodes.has(node.id)) continue;
                 positionCacheRef.current.set(node.id, { ...node.position });
@@ -2812,7 +2862,9 @@ function DiagramCanvasInner() {
                     }
                     ports[port.id] = value as any;
                 }
-                entries[node.id] = { ...old, x: node.position.x, y: node.position.y, parent: node.parentId ?? null,
+                entries[node.id] = { ...old, x: node.position.x, y: node.position.y,
+                    parent: savedFrame(node.parentId, old?.parent, id => drawn.has(id),
+                        id => Boolean(useModelStore.getState().model?.elements[id])),
                     width: Number(node.width ?? node.style?.width), height: Number(node.height ?? node.style?.height), ports };
             }
             mergeDiagramLayouts({ [selectedDiagramId]: { ...previous, nodes: entries,
@@ -3300,7 +3352,7 @@ function DiagramCanvasInner() {
                 const restored = !ownsPoints && Boolean(savedPoints?.length) && savedEdge?.attachment !== undefined;
                 if (restored) restoredIds.add(edge.id);
                 return {
-                    ...edge,
+                    ...withSavedLine(edge, savedEdge),
                     // React Flow's endpoint handles are safe only for one exact
                     // source declaration. Bundles have no single source range;
                     // named and anonymous relationships compiled with a range
@@ -3308,6 +3360,7 @@ function DiagramCanvasInner() {
                     reconnectable: Boolean(semanticRelationship?.sourceRange),
                     data: {
                         ...edge.data,
+                        unstyledLine: lineOf(edge),
                         routingOverride: override,
                         routingType: override ?? (ownsPoints ? savedRouting?.routingType ?? routingRef.current.type : routingRef.current.type),
                         manualRoute: ownsPoints ? savedRouting?.manualRoute ?? true : routingRef.current.mode === 'manual',
@@ -3402,9 +3455,9 @@ function DiagramCanvasInner() {
             setIsLayouting(false);
             const saveIfUnsaved = () => {
                 // A view keeps the geometry it is drawn with. What this drawing shows that the view has not saved is
-                // written by the same lazy save as an edit, so the next opening draws it and computes nothing.
+                // added by the same lazy save as an edit, so the next opening draws it and computes nothing.
                 if (!readOnly && geometryOwner && drawsUnsavedGeometry(toNodes, toEdges, savedLayout)) {
-                    setLayoutEditVersion(version => version + 1);
+                    setUnsavedDrawing(version => version + 1);
                 }
             };
             // Orthogonal IBD connectors cannot interpolate around obstacles mid-tween,
@@ -3485,6 +3538,7 @@ function DiagramCanvasInner() {
                 },
                 interconnection: {
                     viewpointFilter,
+                    diagramType: selectedDiagram?.diagramType,
                     relationshipTypes: selectedDiagram?.relationshipTypes,
                     nesting: embed?.nesting,
                     collapsedNodes: collapsedInterconnectionNodes,
@@ -3512,7 +3566,7 @@ function DiagramCanvasInner() {
                     // boxes sit — and left the SysML legend drawing a key that
                     // coloured nothing.
                     legendColorOf: (element: MemoElement) => activeLegend?.colorFor(element),
-                    legendColorOfRelationship: relationship => activeLegend?.colorForRelationship(relationship),
+                    legendSwatchOfRelationship: relationship => activeLegend?.swatchForRelationship(relationship),
                     onPortMove: readOnly ? undefined : moveInterconnectionPort,
                     onPortCommit: readOnly ? undefined : commitInterconnectionPort,
                     onPortCancel: readOnly ? undefined : cancelInterconnectionPort,
@@ -3527,11 +3581,11 @@ function DiagramCanvasInner() {
                     onNavigateToView: navigateToView,
                     canDrillIn: (partId: string) => !!model && childrenOf(model, partId).length > 0,
                     childViewIds: childViewIndex,
+                    connectedViewsByElement: connectedViewsIndex,
                 },
                 actionflow: {
                     viewpointFilter,
                     swimlanes: swimlanesOn,
-                    usePerformers: !!embed?.previewDiagram,
                     laneGrouping: actionFlowLaneGrouping,
                     laneStyle: actionFlowLaneStyle,
                     displayLevel: actionFlowDisplayLevel,
@@ -3564,6 +3618,7 @@ function DiagramCanvasInner() {
                 general: {
                     mode: generalMode, viewpointFilter, expandedNodes, nodeDirections,
                     viewElement: viewElementOf(model, selectedDiagram),
+                    byPackage: isPackageDiagram(selectedDiagram),
                     callbacks: treeCallbacks,
                     positionCache: positionCacheRef.current,
                     hierarchyRelationshipTypes: selectedDiagram?.relationshipTypes,
@@ -3807,6 +3862,8 @@ function DiagramCanvasInner() {
                 redoLastDiagramEdit();
             }
             if (e.key === 'Escape') {
+                setExportMenuOpen(false);
+                useModelStore.setState({ canvasPortSelection: null });
                 dismissSelectionTools();
             }
             if (e.key === 'g' && (e.metaKey || e.ctrlKey) && e.shiftKey) {
@@ -4774,21 +4831,18 @@ function DiagramCanvasInner() {
 
     // ─── Edge context menu actions ─────────────────────────────────────────────
 
-    const handleEdgeStyleChange = useCallback((edgeId: string, style: EdgeLineStyle) => {
-        const strokeDasharray = style === 'dashed' ? '6 3' : style === 'dotted' ? '2 3' : undefined;
+    /** What a person chose for a connector goes in the view's layout, and the line is redrawn from it. */
+    const styleEdge = useCallback((edgeId: string, chosen: Partial<SavedLine>) => {
+        if (!selectedDiagramId) return;
+        const layouts = useModelStore.getState().diagramLayouts[selectedDiagramId] ?? { nodes: {}, edges: {} };
+        const saved = { ...layouts.edges?.[edgeId], ...chosen };
+        mergeDiagramLayouts({ [selectedDiagramId]: { ...layouts, edges: { ...layouts.edges, [edgeId]: saved } } });
         setEdges(prev => prev.map(e => e.id === edgeId
-            ? { ...e, style: { ...e.style, strokeDasharray } } : e));
-    }, [setEdges]);
+            ? withSavedLine({ ...e, ...(e.data?.unstyledLine as DrawnLine | undefined) }, saved) : e));
+        setLayoutEditVersion(version => version + 1);
+    }, [mergeDiagramLayouts, selectedDiagramId, setEdges]);
 
-    const handleEdgeColorChange = useCallback((edgeId: string, color: string) => {
-        setEdges(prev => prev.map(e => e.id === edgeId
-            ? { ...e, style: { ...e.style, stroke: color || (REL_COLORS[String(e.label ?? '')] ?? '#6B7280') } } : e));
-    }, [setEdges]);
-
-    const handleEdgeLabelToggle = useCallback((edgeId: string) => {
-        setEdges(prev => prev.map(e => e.id === edgeId
-            ? { ...e, label: e.label ? '' : edgeId.split('_')[3] ?? '' } : e));
-    }, [setEdges]);
+    const parentView = parentViewId ? model?.diagrams?.find(diagram => diagram.id === parentViewId) : undefined;
 
     // ─── Non-canvas view kinds (KK-7 Grid, KK-8 Browser, KK-9 Geometry) ───────
 
@@ -4978,9 +5032,9 @@ function DiagramCanvasInner() {
                 {!toolbarCollapsed && !readOnly && toolbarPlacement === 'side' && <aside
                     aria-label="Diagram tools"
                     className="flex shrink-0 flex-col border-r"
-                    style={{ width: 126, background: '#FAFAF8', borderColor: '#E5E5E0' }}
+                    style={{ width: 136, background: '#FAFAF8', borderColor: '#E5E5E0' }}
                 >
-                    <div className="flex items-center justify-between px-3 py-2" style={{ background: '#F0F0ED', borderBottom: '1px solid #E5E5E0' }}>
+                    <div className="flex items-center justify-between px-2 py-2" style={{ background: '#F0F0ED', borderBottom: '1px solid #E5E5E0' }}>
                         <span style={{ fontSize: FONT.xs, fontWeight: 600, color: '#374151' }}>Toolbar</span>
                         <span className="flex items-center gap-1">
                             {placementButton}
@@ -4989,6 +5043,7 @@ function DiagramCanvasInner() {
                         </span>
                     </div>
                     {selectedDiagram && !isCanvasFullscreen && (
+                        <div className="memo-diagram-tools-scroll">
                         <div
                             className="memo-diagram-tools memo-diagram-tools--left m-3 grid content-start items-stretch justify-items-stretch rounded-lg text-xs"
                             style={{
@@ -4997,6 +5052,7 @@ function DiagramCanvasInner() {
                             }}
                         >
                             {toolbarBody}
+                        </div>
                         </div>
                     )}
                 </aside>}
@@ -5020,6 +5076,16 @@ function DiagramCanvasInner() {
                 {viewKind === 'interconnection' && toolbarCollapsed && !readOnly && (
                     <div className="memo-ibd-strip shrink-0 border-b bg-white px-3 py-2" aria-label="IBD routing controls">
                         {toolbarCtx.ibdRoutingControls}
+                    </div>
+                )}
+                {/* A row of its own, so it covers neither a table's first row nor a diagram's frame. */}
+                {parentView && !readOnly && (
+                    <div className="memo-diagram-strip shrink-0 border-b bg-white px-3 py-1.5">
+                        <button type="button" onClick={() => navigateToView(parentView.id)} title={`Back to ${parentView.name}`}
+                            className="flex items-center gap-1.5 text-xs" style={{ color: '#1B3A4B', cursor: 'pointer', fontWeight: 600 }}>
+                            <span style={{ fontSize: 14, lineHeight: 1 }}>←</span>
+                            <span>{parentView.name}</span>
+                        </button>
                     </div>
                 )}
                 {/* ── Drawing surface ── */}
@@ -5069,23 +5135,6 @@ function DiagramCanvasInner() {
                             Exit Focus
                         </button>
                     </div>
-                )}
-
-                {/* Parent-view breadcrumb: child action-flow views show a
-                    floating bar to navigate back to the parent diagram. */}
-                {parentViewId && !readOnly && (
-                    <button
-                        className="absolute top-3 left-3 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs"
-                        style={{
-                            background: '#FFFFFF', color: '#1B3A4B', border: '1px solid #D1D5DB',
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.10)', cursor: 'pointer', fontWeight: 600,
-                        }}
-                        onClick={() => navigateToView(parentViewId)}
-                        title={`Back to ${model?.diagrams?.find(d => d.id === parentViewId)?.name ?? 'parent diagram'}`}
-                    >
-                        <span style={{ fontSize: 14, lineHeight: 1 }}>←</span>
-                        <span>{model?.diagrams?.find(d => d.id === parentViewId)?.name ?? 'Parent view'}</span>
-                    </button>
                 )}
 
                 {/* Drill-in breadcrumb: always visible when focused on
@@ -5221,31 +5270,93 @@ function DiagramCanvasInner() {
                         elements, or usages typed by them.
                     </div>
                 )}
-                {activeLegend && !isLayouting && (
-                    <div style={{
-                        position: 'absolute', right: 12, bottom: 12, zIndex: 5,
-                        background: '#FFFFFF', border: '1px solid #E5E5E0', borderRadius: 8,
-                        padding: '8px 10px', boxShadow: '0 1px 3px rgba(0,0,0,.08)',
-                        maxWidth: 220, pointerEvents: 'none',
-                    }}>
-                        <div style={{ fontSize: 10, fontWeight: 700, color: '#374151', marginBottom: 5 }}>
-                            {activeLegend.name}
+                {!isLayouting && (activeLegend || legendPanelOpen || !embed) && (
+                    <div
+                        aria-label="Diagram legend"
+                        style={{
+                            // Beside the zoom strip in the corner, so no button is under it.
+                            position: 'absolute', right: 56, bottom: 12, zIndex: 15,
+                            background: 'rgba(255,255,255,0.96)', border: '1px solid #CBD5E1', borderRadius: 8,
+                            padding: activeLegend || legendPanelOpen ? '8px 10px' : '4px 8px',
+                            boxShadow: '0 2px 8px rgba(15,23,42,0.10)',
+                            maxWidth: 260, minWidth: activeLegend || legendPanelOpen ? 200 : undefined,
+                        }}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                            <span style={{ fontSize: 10, fontWeight: 700, color: '#334155', letterSpacing: '0.02em' }}>
+                                {activeLegend ? activeLegend.name : 'Legend'}
+                            </span>
+                            <button
+                                type="button"
+                                aria-label={legendPanelOpen ? 'Hide legend selector' : 'Choose active legend'}
+                                onClick={() => setLegendPanelOpen(open => !open)}
+                                style={{
+                                    border: '1px solid #E2E8F0', background: '#F8FAFC', color: '#475569',
+                                    borderRadius: 4, fontSize: 9, fontWeight: 600, padding: '1px 5px', cursor: 'pointer',
+                                }}
+                            >
+                                {legendPanelOpen ? 'Done' : activeLegend ? 'Switch' : 'Attach'}
+                            </button>
                         </div>
-                        {/* The key says what the colour is OF, not just what each
-                            colour is: a legend tied to nothing is a palette. */}
-                        <div style={{ fontSize: 9, color: '#9CA3AF', marginBottom: 6 }}>
-                            {activeLegend.attributeName ?? activeLegend.enumerationName}
-                        </div>
-                        {activeLegend.swatches.map(entry => (
-                            <div key={entry.value}
-                                style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-                                <span style={{
-                                    width: 10, height: 10, borderRadius: 3, flexShrink: 0,
-                                    background: entry.color, border: '1px solid rgba(0,0,0,.12)',
-                                }} />
-                                <span style={{ fontSize: 10, color: '#4B5563' }}>{entry.label}</span>
+                        {legendPanelOpen && (
+                            <div style={{ marginTop: 6 }}>
+                                <select
+                                    aria-label="Active diagram legend"
+                                    value={selectedLegendId ?? (declaredLegend?.id ?? '__none__')}
+                                    onChange={e => setSelectedLegendId(e.target.value)}
+                                    style={{
+                                        width: '100%', fontSize: 10, padding: '3px 6px', borderRadius: 4,
+                                        border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#0F172A',
+                                    }}
+                                >
+                                    <option value="__none__">Default (Layer colours)</option>
+                                    {availableLegends.filter(l => !l.isPreset).length > 0 && (
+                                        <optgroup label="Model Legends">
+                                            {availableLegends.filter(l => !l.isPreset).map(l => (
+                                                <option key={l.id} value={l.id}>{l.name}</option>
+                                            ))}
+                                        </optgroup>
+                                    )}
+                                    <optgroup label="Built-in Presets">
+                                        {availableLegends.filter(l => l.isPreset).map(l => (
+                                            <option key={l.id} value={l.id}>{l.name}</option>
+                                        ))}
+                                    </optgroup>
+                                </select>
                             </div>
-                        ))}
+                        )}
+                        {activeLegend && (
+                            <>
+                                {(activeLegend.attributeName || activeLegend.enumerationName || activeLegend.description) && (
+                                    <div style={{ fontSize: 9, color: '#64748B', marginTop: 4, marginBottom: 6 }}>
+                                        {activeLegend.description ?? activeLegend.attributeName ?? activeLegend.enumerationName}
+                                    </div>
+                                )}
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                    {activeLegend.swatches.map(entry => (
+                                        <div key={entry.value} style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+                                            {entry.lineStyle ? (
+                                                <span style={{
+                                                    width: 16, height: 0, marginTop: 6, flexShrink: 0,
+                                                    borderTop: `2px ${entry.lineStyle} ${entry.color}`,
+                                                }} />
+                                            ) : (
+                                                <span style={{
+                                                    width: 10, height: 10, marginTop: 2, borderRadius: 3, flexShrink: 0,
+                                                    background: entry.color, border: '1px solid rgba(0,0,0,.14)',
+                                                }} />
+                                            )}
+                                            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                                                <span style={{ fontSize: 10, fontWeight: 600, color: '#1E293B', lineHeight: 1.25 }}>{entry.label}</span>
+                                                {entry.description && (
+                                                    <span style={{ fontSize: 9, color: '#64748B', lineHeight: 1.25 }}>{entry.description}</span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </>
+                        )}
                     </div>
                 )}
                 {bddMixedKinds && !isLayouting && (
@@ -5453,7 +5564,7 @@ function DiagramCanvasInner() {
                     onEdgesChange={readOnly ? undefined : onEdgesChange}
                     onNodeClick={embed?.onExplore ? (_, node) => { if (Date.now() >= suppressInspectUntilRef.current) embed.onExplore?.({ type: 'element', id: node.id }); }
                         : embedReadOnly ? undefined : onNodeClick}
-                    onNodeDoubleClick={readOnly ? undefined : onNodeDoubleClick}
+                    onNodeDoubleClick={onNodeDoubleClick}
                     // A box reached with Tab opens with Enter, as a click opens it.
                     onKeyDown={embed?.onExplore ? event => {
                         const id = event.key === 'Enter' ? (event.target as Element).closest?.('.react-flow__node')?.getAttribute('data-id') : null;
@@ -5520,6 +5631,44 @@ function DiagramCanvasInner() {
                     } : RF_STYLE}
                 >
                     {gridVisible && <Background color="#C5C7C2" gap={20} size={1.5} />}
+                    {embed && viewKind === 'interconnection' && interconnectionPath.length > 0 && (
+                        <Panel position="top-left">
+                            <nav aria-label="IBD drill-down path" style={{
+                                display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap',
+                                padding: '5px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.95)',
+                                border: '1px solid #CBD5E1', boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
+                                fontSize: 11, color: '#334155',
+                            }}>
+                                <button
+                                    type="button"
+                                    onClick={() => focusInterconnection(null)}
+                                    style={{ border: 'none', background: 'transparent', color: '#2563EB', cursor: 'pointer', fontWeight: 600, padding: '1px 4px', borderRadius: 4 }}
+                                >
+                                    All
+                                </button>
+                                {interconnectionPath.map((itemId, idx) => {
+                                    const isLast = idx === interconnectionPath.length - 1;
+                                    const label = model?.elements[itemId]?.name ?? itemId;
+                                    return (
+                                        <span key={itemId} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                            <span style={{ color: '#94A3B8' }}>›</span>
+                                            {isLast ? (
+                                                <span style={{ fontWeight: 700, color: '#0F172A', padding: '1px 4px' }}>{label}</span>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => focusInterconnection(itemId)}
+                                                    style={{ border: 'none', background: 'transparent', color: '#2563EB', cursor: 'pointer', fontWeight: 500, padding: '1px 4px', borderRadius: 4 }}
+                                                >
+                                                    {label}
+                                                </button>
+                                            )}
+                                        </span>
+                                    );
+                                })}
+                            </nav>
+                        </Panel>
+                    )}
                     <ConnectorHoverStyles />
                     {/* The minimap moved to the opposite corner, so the zoom
                         stack no longer needs to be lifted clear of it. The old
@@ -5534,7 +5683,8 @@ function DiagramCanvasInner() {
                         const port = ((owner?.data.ports ?? []) as PortInfo[]).find(port => port.id === canvasPortSelection);
                         if (!owner || !port) return null;
                         return <div className="nodrag nopan nowheel" style={{
-                            position: 'absolute', left: '50%', transform: 'translateX(-50%)', top: 12, zIndex: 10000,
+                            // Below the canvas search, which has the top centre.
+                            position: 'absolute', left: '50%', transform: 'translateX(-50%)', top: 56, zIndex: 10000,
                             display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px',
                             background: 'rgba(255,255,255,0.98)', border: '1px solid #CBD5E1', borderRadius: 999,
                             boxShadow: '0 4px 12px rgba(15,23,42,0.12)', fontSize: FONT.xs,
@@ -5790,9 +5940,13 @@ function DiagramCanvasInner() {
                     relType={edgeCtx.relType}
                     onClose={() => setEdgeCtx(null)}
                     onShowProperties={model?.relationships.some(relationship => relationship.id === edgeCtx.edgeId) ? () => inspectRelationship(edgeCtx.edgeId) : undefined}
-                    onChangeStyle={(s) => handleEdgeStyleChange(edgeCtx.edgeId, s)}
-                    onChangeColor={(c) => handleEdgeColorChange(edgeCtx.edgeId, c)}
-                    onToggleLabel={() => handleEdgeLabelToggle(edgeCtx.edgeId)}
+                    onChangeStyle={style => styleEdge(edgeCtx.edgeId, { style })}
+                    onChangeColor={color => styleEdge(edgeCtx.edgeId, { color: color || undefined })}
+                    onToggleLabel={() => {
+                        const saved = selectedDiagramId ? useModelStore.getState().diagramLayouts[selectedDiagramId]?.edges?.[edgeCtx.edgeId] : undefined;
+                        const shown = saved?.labelVisible ?? edges.find(edge => edge.id === edgeCtx.edgeId)?.data?.showLabel !== false;
+                        styleEdge(edgeCtx.edgeId, { labelVisible: !shown });
+                    }}
                     onDelete={() => setEdges(prev => prev.filter(e => e.id !== edgeCtx.edgeId))}
                     onDeleteFromModel={!readOnly && model?.relationships.some(relationship => relationship.id === edgeCtx.edgeId)
                         ? () => { void deleteConnectorsFromModel([edgeCtx.edgeId]); } : undefined}
@@ -5806,6 +5960,11 @@ function DiagramCanvasInner() {
 }
 
 export function DiagramCanvas() {
+    const embed = useDiagramEmbed();
+    const model = useModelStore(s => s.model);
+    const selectedDiagramId = useModelStore(s => s.selectedDiagramId);
+    const diagram = embed?.previewDiagram ?? getDiagram(model, embed ? embed.diagramId : selectedDiagramId);
+    if (diagram && isDrawnFromSubject(diagram)) return <SubjectView diagram={diagram} />;
     return (
         <ReactFlowProvider>
             <DiagramCanvasInner />

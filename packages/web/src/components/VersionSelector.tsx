@@ -40,7 +40,8 @@ export function VersionSelector({ tone = 'dark' }: { tone?: 'dark' | 'light' }) 
             title={pinned ? 'You are looking at a pinned version, read only. Choose Working to edit.' : 'Show the working model, a release, or an unreleased ref (read only).'}
             style={{ display: 'flex', alignItems: 'center', gap: 8, color: light ? '#324E67' : 'rgba(255,255,255,0.62)', fontSize: light ? '14px' : '12px' }}
         >
-            Version
+            {/* On a light page the row around it names it already. */}
+            {!light && 'Version'}
             <select
                 aria-label="Version"
                 value={current}

@@ -125,6 +125,8 @@ export interface GenerateOptions {
 export function renderAttributeValue(value: string): string {
     const trimmed = String(value).trim();
     if (/^(?:true|false|-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|[A-Za-z_]\w*::(?:[A-Za-z_]\w*|'(?:[^'\\]|\\.)*'))$/.test(trimmed)) return trimmed;
+    // Several literals of one enumeration, which the model gives without their parentheses.
+    if (/^([A-Za-z_]\w*)::(?:\w+|'[^',]+')(?:,\s*\1::(?:\w+|'[^',]+'))+$/.test(trimmed)) return `(${trimmed})`;
     if (looksLikeQuantity(trimmed)) return trimmed;
     if (trimmed.startsWith('(') && trimmed.endsWith(')')) return trimmed;
     return `"${escapeString(String(value))}"`;

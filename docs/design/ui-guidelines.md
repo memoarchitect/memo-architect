@@ -32,11 +32,21 @@ defect even when each one looks fine on its own.
 | A row of things to open (favorites, recents, dashboards) | `Rail` and `RailCard` in `components/ui/Rail.tsx` (sideways, snapping, arrows at the edges) | a stacked list or a wrapping grid of cards |
 | A section of a page that folds (each `##` of a dashboard) | `Shelf` in `components/ui/Shelf.tsx`: a light bordered lane, chevron and title, and for a rail inside it "Show all" (a grid) and ‹ › paging | a heading with a rail under it and nothing to fold, page or expand |
 | Cards in a dashboard's rails: rows of three, a tinted-top card, a wide card, a page's title over its first line, bars, the next step | `ListColumn`/`ListRow`, `ArtCard`, `WideCard`, `PreviewCard`, `Bars`/`Bar` and `NextCard` in `components/ui/Cards.tsx`, toned 0–4 by `toneOf` | cards styled inline per widget |
+| Something read page by page (a viewpoint book, a procedure, a use case, a workflow) | `BookFrame`, `BookContents`, `BookChapter` and `BookTurn` in `components/ui/BookFrame.tsx`: numbered contents on the left, one page at a time, previous and next below it, Book or Tiles | tabs across the top, or every section on one long page |
 | A count beside a section's title (`9 viewpoints`) | `useShelfNote` from `components/ui/Shelf.tsx`, called by the widget | a count written into the heading |
 | Choosing one item from a large tree, where the choice changes the page's question (a part on Interfaces) | `PartField` + `PartChooser` in `components/PartPicker.tsx`: the chooser takes the main column, a click marks, **Confirm**/**Cancel** (`ActionButton`) | a Sheet that applies each click |
 | Choices that slide in over the page (Arrange Home) | `Sheet`, `SheetList`, `SheetRow` and `Switch` in `components/ui/Sheet.tsx` | a modal dialog or a dropdown of checkboxes |
 | A dashboard number, list or card | the `.hd-*` classes in `views/home-dashboard.css` | inline colours and borders; dark blocks in the page body |
 | A sidebar icon | `SidebarIcon` (`components/sidebar-icons.tsx`) | an emoji or inline SVG |
+| A page that is not the Home, a canvas or a book: its title, a sentence on what it is for, a light picture, its tools, its sections and its empty state | `PageFrame`, `PageSection` and `PageEmpty` in `components/ui/PageFrame.tsx` | a page's own header, background or width |
+| A list of things as cover tiles, a table or the explorer's tree, and the icons that switch it | `TileList` and `ViewSwitch` in `components/TileViews.tsx`, with `useTileView`, which keeps the choice for each page. The switch stands at the right of the page's or section's heading, so no view moves it | a switch of its own, or one beside a search field that not every view has |
+| What an element is made of, or the functions allocated to it, as a tree | `PartTree` and `FunctionTree` in `views/ElementTree.tsx`, drawn by `GrowingTree` in `components/ui/DecompositionTree.tsx`: any depth, each box folds, and **+ Part** or **+ Function** on a box or the root adds a child of it. An empty branch opens to the same tree, so the first child can be added. A system's first hardware or software is its one Hardware system or Software system; more goes under that. A model that cannot be written shows the tree without the adds | a tree that only reads, or a greyed card where the first child could be added |
+| What an element is related to, and the numbers and titled sections of its page | `RelationTables`, `PageStats` and `PageSection` in `components/ui/PageSections.tsx`: one table for each kind, with a type filter and a search; one line of numbers, each opening its list, with what is missing said in words | a relations list of its own, boxed cards for plain text or numbers |
+| A page's list, sheet, inspector, book, matrix, toolbar or line of numbers, for any data | `components/ui-core/`: `TreeExplorer`, `DataSheet`, `TabbedInspector` (with `PropertyGrid`, `FoldingSections`), `BookReader` (with `AnnotatedFigure`), `MatrixGrid`, `FilterToolbar`, `KpiStrip`. They know nothing of the model: the page gives them rows and hears what was chosen | a tree, table or tab bar built inside a page |
+| A drawing that is read and navigated | `CanvasShell` in `diagram/core/`, given a `CoreGraph` of nodes, ports and edges; `DrillDownCanvas` in `components/ui-core/` where the reader goes down level by level | a `<ReactFlow>` with node types of its own |
+| A SysML diagram as such a drawing | the functions in `diagram/adapters/`: `bddGraph`, `ibdGraph`, `activityGraph`, `stateMachineGraph`, `behaviorTreeGraph`, `contextGraph`, `riskGraph`. Each reads the model and gives a `CoreGraph` | reading the model inside a drawing component |
+| A table as a CSV file | `csvText` and `downloadCsv` in `lib/csv.ts` | quoting and a download link written by hand |
+| A share's colour (good, warn, bad) | `STAT_COLOR` and `statTone` in `styles/tokens.ts` | thresholds and colours per page |
 
 If what you need is not in the table, look for it (`grep` the component folder and the CSS) before
 writing it. If it truly does not exist and will be used twice, build it as a component under
@@ -55,6 +65,17 @@ Every colour, font size, radius, shadow and transition comes from `src/styles/to
   for, then use it.
 - **Element and layer colours come from the ontology**, through `lib/element-colors.ts`. Never pick a
   colour for a kind or a layer (see "Code is shared, never copied" in the workspace `AGENTS.md`).
+- **The colour of a page, tool, book, view or document comes from `lib/item-colors.ts`, and shows its group.** The
+  items of a group take slight variations of its colour, and their icon tells them apart. Architecture runs from blue
+  to purple (behavioral, structural, software, hardware) and assurance from red to orange, a layer at a time. What
+  displays information from the model (books, viewpoints, views, tables, documents) is yellow-green, the tools are teal,
+  and the app itself and its settings are grey. Put a new item in its group in `GROUPS`; `itemColor(id)` is its colour.
+- **A layer has its menu item's colour**, so a diagram, a tree and the menu show the same grouping. An element is drawn
+  in its kind's colour (`lib/element-colors.ts`), and a swimlane in the colour of who does it. Words in a colour use
+  `inkColor`.
+- **An item's icon looks the same everywhere: white on a solid tile of the item's colour** (`IconTile`), as in the app
+  menu. Pale tints (`.ui-tone-*`) are for the ground of a picture. Both take the colour of the page they are on, or of
+  the `ItemColors` around them.
 - Status, severity, flow kind and port direction keep their own colours, also as tokens.
 
 ## Navigation (sidebar)
@@ -183,6 +204,11 @@ listed there with the reason.
 - **A system is chosen in a dialog, not a dropdown.** `SystemSelect` is a button naming the chosen system;
   it opens the app's Sheet with the systems nested as above, a search when the list is long, the current
   one ticked. Choosing one closes it. The dialog is titled as the button is labelled.
+- **Where the scope is the page's subject, the picker draws a tree** (`SystemSelect tree`, as on Guided
+  Pathways): a wide sheet with the Breakdown tree, the system in focus at the top and what it holds below.
+  Clicking a system that holds others focuses it; clicking one that holds nothing chooses it; the button
+  under the tree chooses the system in focus, or the whole model at the top. The search lists matches as the
+  plain dialog does.
 
 ### Choosing a part
 
@@ -215,6 +241,16 @@ listed there with the reason.
   all. The page shows what memo-tools writes (`interfacesDocument`, `readPort`): what a port carries and the verb
   for its direction come from the port type's items and `@MemoDirectionWords` in the ontology, never from a list
   in the app. The Port type choice lists only the types the chosen part holds (`portTypesOfPart`).
+
+## Guided Pathways
+
+Every Guided Pathways page, the map and each layer, opens with `GuidedHeading`
+(`components/GuidedHeading.tsx`), in the same place: a small line naming Guided Pathways and the
+layer's axis, the layer's label as the method declares it as the page's one `h1`, the layer's
+purpose under it, and on the right the system the work is for with the page's own buttons. A page
+inside a layer never draws a second `h1`: its own title is an `h2`, and a title that only repeats
+the layer's label is left out. The breadcrumb draws no trail on these pages, so the heading does
+not move. The feature has one name, Guided Pathways, in the menu, the heading and the text.
 
 ## Interaction
 

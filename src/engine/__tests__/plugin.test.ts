@@ -1,3 +1,8 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
     PluginRegistry,
@@ -348,6 +353,48 @@ describe('scaffoldPlugin', () => {
         const source = files.find(f => f.path === 'src/index.ts');
         expect(source?.content).toContain('GeneratorPlugin');
         expect(source?.content).toContain('generate');
+    });
+
+    // Compiled where a person's project is: outside this repository, with the package installed beside the plugin.
+    it.each(['export', 'analysis', 'validation', 'generator'] as const)('writes %s plugin files that compile on their own', type => {
+        const repository = fileURLToPath(new URL('../../..', import.meta.url));
+        const project = mkdtempSync(join(tmpdir(), 'memo-plugin-'));
+        try {
+            for (const { path, content } of scaffoldPlugin({ name: 'my-plugin', type })) {
+                mkdirSync(dirname(join(project, path)), { recursive: true });
+                writeFileSync(join(project, path), content);
+            }
+            const install = (name: string, from: string) => {
+                mkdirSync(dirname(join(project, 'node_modules', name)), { recursive: true });
+                symlinkSync(from, join(project, 'node_modules', name));
+            };
+            // The package's `plugin` entry, read from its source, so the test needs no build first.
+            const architect = join(project, 'node_modules/@memoarchitect/architect');
+            mkdirSync(architect, { recursive: true });
+            const { exports } = JSON.parse(readFileSync(join(repository, 'package.json'), 'utf8'));
+            const source = exports['./plugin'].types.replace('./lib/', './src/').replace('.d.ts', '.ts');
+            writeFileSync(join(architect, 'package.json'), JSON.stringify({ name: '@memoarchitect/architect', type: 'module', exports: { './plugin': source } }));
+            symlinkSync(join(repository, 'src'), join(architect, 'src'));
+            install('vitest', join(repository, 'node_modules/vitest'));
+            install('@types/node', join(repository, 'node_modules/@types/node'));
+
+            const { config } = ts.readConfigFile(join(project, 'tsconfig.json'), ts.sys.readFile);
+            const { options, fileNames } = ts.parseJsonConfigFileContent({ ...config, compilerOptions: { ...config.compilerOptions, noEmit: true, declaration: false, rootDir: undefined } }, ts.sys, project);
+            const program = ts.createProgram(fileNames, options);
+            const own = fileNames.flatMap(name => {
+                const file = program.getSourceFile(name)!;
+                return [...program.getSyntacticDiagnostics(file), ...program.getSemanticDiagnostics(file)];
+            });
+            expect(own.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual([]);
+            expect(fileNames).toHaveLength(2);
+        } finally {
+            rmSync(project, { recursive: true, force: true });
+        }
+    }, 60_000);
+
+    it('asks for no package that only this repository has', () => {
+        const pkg = JSON.parse(scaffoldPlugin({ name: 'my-plugin', type: 'export' }).find(f => f.path === 'package.json')!.content);
+        expect(Object.values({ ...pkg.dependencies, ...pkg.devDependencies }).filter(v => String(v).startsWith('workspace:'))).toEqual([]);
     });
 
     it('generates test file', () => {

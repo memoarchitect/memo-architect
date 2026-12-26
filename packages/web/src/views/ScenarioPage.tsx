@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { canonicalFunctionId, functionalFlowSteps, operationalConforms, operationalWorkLevel, workflowCases, type MemoModelDTO, type OperationalWorkLevel } from '@engine/browser';
 import { COLOR } from '../styles/tokens';
+import { useOpenLevel } from './WorkReader';
 import { ElementChip } from '../components/ElementChip';
+import { stepLinks } from '../lib/operational-steps';
+import { scenarioSteps } from '../lib/scenario-steps';
 import './pathway-workbench.css';
 
 type Element = MemoModelDTO['elements'][string];
@@ -9,13 +12,13 @@ type Element = MemoModelDTO['elements'][string];
 // One scenario on one page: its steps in order and its diagram, which has the focus. A click selects, and the
 // app's properties panel shows the selection as it does on any diagram; the bar above the diagram keeps what that
 // panel cannot do here: the performer, the links between levels, and the fields the operational writer edits.
-// A scenario is a path with a start and an end, so its own fields are the trigger, the pre- and
-// postcondition and the expected result; a step says what happens and who performs it. The link
+// A workflow says where the work begins and ends: the trigger, the pre- and postcondition and the expected
+// result. Its nominal scenario is the steps in between and has no condition of its own; an alternate states
+// what differs for it. A step says what happens and who performs it. The link
 // between the clinical and the operational level reads "Realized by" from the clinical end and
 // "Realizes" from the operational end; the words for the two levels come from the method.
 
-const PERFORMER_KINDS = ['User', 'MemoActor', 'OperationalEntity', 'System', 'SystemOfSystems'];
-const SCENARIO_FIELDS = [['trigger', 'Trigger'], ['preCondition', 'Precondition'], ['postCondition', 'Postcondition'], ['expectedResult', 'Expected result']] as const;
+const CONDITION_FIELDS = [['trigger', 'Trigger'], ['preCondition', 'Precondition'], ['expectedResult', 'Expected result'], ['postCondition', 'Postcondition']] as const;
 
 const panel = { background: 'white', border: `1px solid ${COLOR.border}`, borderRadius: 12, minWidth: 0 } as const;
 const label = { fontSize: 13, fontWeight: 600 } as const;
@@ -26,7 +29,7 @@ export interface ScenarioPageProps {
     model: MemoModelDTO;
     scenario: Element;
     selectedId?: string;
-    /** The method's word for a level ("Clinical", "Operational"). */
+    /** The word before a kind of work ("Clinical", "Operational"). */
     levelName: (level?: OperationalWorkLevel) => string;
     writable: boolean;
     diagram: ReactNode;
@@ -39,6 +42,8 @@ export interface ScenarioPageProps {
     onNewStep: () => void;
     onExistingStep: () => void;
     onPerformer: () => void;
+    /** Leaves the step with nobody performing it. */
+    onClearPerformer: () => void;
     onLink: () => void;
     /** Operational steps only: link and open the functions that realize the step. */
     onLinkFunction?: () => void;
@@ -48,23 +53,20 @@ export interface ScenarioPageProps {
     onSave: (element: Element, fields: Record<string, string>) => Promise<string | undefined>;
 }
 
-export function ScenarioPage({ model, scenario, selectedId, levelName, writable, diagram, form, notice, onSelect, onOpenWork, onBack, onNewStep, onExistingStep, onPerformer, onLink, onLinkFunction, onOpenFunction, onAllProperties, onSave }: ScenarioPageProps) {
+export function ScenarioPage({ model, scenario, selectedId, levelName, writable, diagram, form, notice, onSelect, onOpenWork, onBack, onNewStep, onExistingStep, onPerformer, onClearPerformer, onLink, onLinkFunction, onOpenFunction, onAllProperties, onSave }: ScenarioPageProps) {
     const [view, setView] = useState<'diagram' | 'table'>('diagram');
     const level = operationalWorkLevel(model, scenario.id);
     const otherLevel: OperationalWorkLevel | undefined = level === 'clinical' ? 'operational' : level === 'operational' ? 'clinical' : undefined;
     const own = levelName(level);
+    const openLevel = useOpenLevel();
     const other = levelName(otherLevel);
-    const steps = useMemo(() => functionalFlowSteps(model, scenario.id).steps.map(item => item.step as Element), [model, scenario.id]);
+    const steps = useMemo(() => scenarioSteps(model, scenario.id).steps as Element[], [model, scenario.id]);
     const selected = (selectedId && selectedId !== scenario.id && steps.some(step => step.id === selectedId)) ? model.elements[selectedId] : scenario;
     const workflow = model.elements[scenario.owner ?? scenario.parentAction ?? ''];
-    // The breadcrumb skips the workflow: it has no page; the use case lists its scenarios.
+    // The breadcrumb skips the workflow: the editor lists its scenarios on the use case, and its page is in the reader.
     const useCase = workflow ? model.elements[workflowCases(model, workflow.id)[0] ?? ''] : undefined;
-    // Who performs a step: a performer that `perform`s it, or one the step is allocated to (`allocate step to actor`).
-    const performersOf = (id: string) => [...new Map(model.relationships.flatMap(edge => {
-        const performer = edge.type === 'performs' && edge.targetId === id ? model.elements[edge.sourceId]
-            : edge.type === 'allocatedTo' && edge.sourceId === id ? model.elements[edge.targetId] : undefined;
-        return performer && PERFORMER_KINDS.some(kind => operationalConforms(model, performer.id, kind)) ? [[performer.id, performer] as const] : [];
-    })).values()];
+    const links = useMemo(() => stepLinks(model), [model]);
+    const performersOf = links.performers;
     // Realization runs between the two levels, on the canonical step a usage stands for.
     const counterpartsOf = (id: string) => {
         if (!otherLevel) return [];
@@ -79,7 +81,7 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
         let at = model.elements[id]?.owner ?? model.elements[id]?.parentAction;
         for (const seen = new Set<string>(); at && !seen.has(at); at = model.elements[at]?.owner ?? model.elements[at]?.parentAction) {
             seen.add(at);
-            if (operationalConforms(model, at, 'OperativeScenario')) return model.elements[at];
+            if (operationalConforms(model, at, 'Scenario')) return model.elements[at];
         }
         return undefined;
     };
@@ -95,67 +97,65 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
     };
     const linkWord = level === 'clinical' ? 'Realized by' : 'Realizes';
     const isStep = selected.id !== scenario.id;
-    const editable = writable && selected.provenance?.declaration.writable !== false;
+    const alternate = scenario.attributes.scenarioKind?.split('::').at(-1) === 'alternate';
+    const writableHere = (element: Element) => writable && element.provenance?.declaration.writable !== false;
+    const editable = writableHere(selected);
 
     // The step list folds to a rail of numbers: the diagram walks through the steps too, so the list is optional.
     const [stepsOpen, setStepsOpen] = useState(() => { try { return localStorage.getItem('memo.scenarioPage.stepsOpen') !== 'false'; } catch { return true; } });
     const toggleSteps = () => setStepsOpen(open => { try { localStorage.setItem('memo.scenarioPage.stepsOpen', String(!open)); } catch { /* the choice is a convenience */ } return !open; });
-    const [editing, setEditing] = useState(false);
-    useEffect(() => { setEditing(false); }, [selected.id]);
+    const [editing, setEditing] = useState<'selection' | 'workflow'>();
+    useEffect(() => { setEditing(undefined); }, [selected.id]);
+    const edited = editing === 'workflow' && workflow ? workflow : selected;
     const [draft, setDraft] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
-    useEffect(() => { setDraft({}); setError(''); }, [selected.id]);
-    const value = (key: string) => draft[key] ?? (key === 'doc' ? selected.doc ?? '' : selected.attributes[key] ?? '');
-    const keys = isStep ? ['doc'] : ['doc', ...SCENARIO_FIELDS.map(([key]) => key)];
-    const dirty = keys.some(key => draft[key] !== undefined && draft[key] !== (key === 'doc' ? selected.doc ?? '' : selected.attributes[key] ?? ''));
+    useEffect(() => { setDraft({}); setError(''); }, [edited.id]);
+    const written = (key: string) => key === 'doc' ? edited.doc ?? '' : edited.attributes[key] ?? '';
+    const value = (key: string) => draft[key] ?? written(key);
+    // A condition the nominal scenario still states stays editable here, so it can be moved to the workflow.
+    const conditions = edited === workflow || !isStep && (alternate || !workflow) ? CONDITION_FIELDS
+        : isStep ? [] : CONDITION_FIELDS.filter(([key]) => scenario.attributes[key]);
+    const keys = ['doc', ...conditions.map(([key]) => key)];
+    const changed = keys.filter(key => draft[key] !== undefined && draft[key] !== written(key));
     const save = async () => {
-        const fields = Object.fromEntries(keys.filter(key => draft[key] !== undefined && draft[key] !== (key === 'doc' ? selected.doc ?? '' : selected.attributes[key] ?? '')).map(key => [key, draft[key]]));
+        const fields = Object.fromEntries(changed.map(key => [key, draft[key]]));
         setSaving(true); setError('');
-        const failure = await onSave(selected, fields);
+        const failure = await onSave(edited, fields);
         setSaving(false);
-        if (failure) setError(failure); else { setDraft({}); setEditing(false); }
+        if (failure) setError(failure); else { setDraft({}); setEditing(undefined); }
     };
     const input = (key: string, text: string, rows = 2) => <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <label htmlFor={`scenario-field-${key}`} style={label}>{text}</label>
-        <textarea id={`scenario-field-${key}`} rows={rows} style={{ ...field, resize: 'vertical' }} value={value(key)} disabled={!editable}
+        <textarea id={`scenario-field-${key}`} rows={rows} style={{ ...field, resize: 'vertical' }} value={value(key)} disabled={!writableHere(edited)}
             onChange={event => setDraft(previous => ({ ...previous, [key]: event.target.value }))} />
     </div>;
     const counterparts = counterpartsOf(selected.id);
 
     const stepRows = steps.map((step, index) => ({ step, index, performers: performersOf(step.id), counterparts: counterpartsOf(step.id) }));
-    const realizingFunctions = (() => {
-        if (!isStep || level !== 'operational') return [];
-        // A step performs a function directly, or a step of a functional flow, which stands for the
-        // function it subsets or performs.
-        const isFunction = (id: string) => operationalConforms(model, id, 'SystemFunction');
-        const performed = (id: string) => model.relationships.filter(edge => edge.type === 'performs' && edge.sourceId === id).map(edge => edge.targetId);
-        return [...new Map(performed(selected.id).flatMap(target => {
-            const canonical = canonicalFunctionId(model, target) ?? target;
-            const ids = isFunction(canonical) ? [canonical] : performed(target).map(id => canonicalFunctionId(model, id) ?? id).filter(isFunction);
-            return ids.flatMap(id => model.elements[id] ? [[id, model.elements[id]] as const] : []);
-        })).values()];
-    })();
-    const fieldsForm = <form aria-label="Edit the selection" className="pathway-scenario-edit" onSubmit={event => { event.preventDefault(); void save(); }}>
-        {isStep ? input('doc', 'What happens', 3) : <>{SCENARIO_FIELDS.map(([key, text]) => input(key, text))}{input('doc', 'Description')}</>}
+    const realizingFunctions = isStep && level === 'operational' ? [...links.functions(selected.id), ...links.flows(selected.id)] : [];
+    const fieldsForm = <form aria-label={edited === workflow ? 'Edit the workflow' : 'Edit the selection'} className="pathway-scenario-edit" onSubmit={event => { event.preventDefault(); void save(); }}>
+        {conditions.map(([key, text]) => input(key, text))}{edited !== workflow && isStep ? input('doc', 'What happens', 3) : input('doc', 'Description')}
         {error && <p role="alert" style={{ ...muted, color: '#9B1C1C' }}>{error}</p>}
         <div style={{ display: 'flex', gap: 8 }}>
-            <button type="submit" className="pathway-button pathway-button--primary" disabled={!editable || !dirty || saving}>{saving ? 'Saving…' : 'Save'}</button>
-            <button type="button" className="pathway-button" disabled={saving} onClick={() => { setDraft({}); setEditing(false); }}>Cancel</button>
+            <button type="submit" className="pathway-button pathway-button--primary" disabled={!writableHere(edited) || !changed.length || saving}>{saving ? 'Saving…' : 'Save'}</button>
+            <button type="button" className="pathway-button" disabled={saving} onClick={() => { setDraft({}); setEditing(undefined); }}>Cancel</button>
         </div>
     </form>;
     const selectionBar = <section aria-label="Selection" className="pathway-scenario-selection">
         <div className="pathway-scenario-selection-line">
-            <span className="pathway-scenario-selection-kind">{isStep ? `${own} step ${steps.findIndex(step => step.id === selected.id) + 1} of ${steps.length}` : `${own} scenario · ${(scenario.attributes.scenarioKind ?? 'nominal').split('::').at(-1) === 'alternate' ? 'alternate' : 'nominal'}`}</span>
+            <span className="pathway-scenario-selection-kind">{isStep ? `${own} step ${steps.findIndex(step => step.id === selected.id) + 1} of ${steps.length}` : `${own} scenario · ${alternate ? 'alternate' : 'nominal'}`}</span>
             <strong>{selected.name}</strong>
             {isStep && <button type="button" className="pathway-button" onClick={() => onSelect(scenario.id)}>Back to the scenario</button>}
             <span style={{ flex: 1 }} />
-            <button type="button" className="pathway-button" aria-expanded={editing} disabled={!editable} onClick={() => setEditing(open => !open)}>Edit {isStep ? 'step' : 'scenario'}…</button>
+            <button type="button" className="pathway-button" aria-expanded={editing === 'selection'} disabled={!editable} onClick={() => setEditing(open => open === 'selection' ? undefined : 'selection')}>Edit {isStep ? 'step' : 'scenario'}…</button>
             <button type="button" className="pathway-button" onClick={() => onAllProperties(selected.id)}>Properties</button>
         </div>
         <dl className="pathway-scenario-selection-facts">
+            {!isStep && CONDITION_FIELDS.filter(([key]) => scenario.attributes[key]).map(([key, text]) => <div key={key}><dt>{text}</dt><dd>{scenario.attributes[key]}</dd></div>)}
             {isStep && <div><dt>Performed by</dt><dd>{performersOf(selected.id).length ? performersOf(selected.id).map(item => <ElementChip key={item.id} model={model} element={item} />) : 'No one yet'}
-                <button type="button" className="pathway-link-button" disabled={!editable} onClick={onPerformer}>Set…</button></dd></div>}
+                <button type="button" className="pathway-link-button" disabled={!editable} onClick={onPerformer}>Set…</button>
+                {performersOf(selected.id).length > 0 && <button type="button" className="pathway-link-button" disabled={!editable} onClick={onClearPerformer}>Clear</button>}</dd></div>}
             {otherLevel && <div aria-label={`${linkWord} ${other.toLowerCase()} ${isStep ? 'steps' : 'work'}`}><dt>{linkWord} {other.toLowerCase()}</dt><dd>
                 {counterparts.length ? counterparts.map(item => <ElementChip key={item.id} model={model} element={item} title={scenarioOf(item.id)?.name} onClick={() => onOpenWork(item.id)} />)
                     : isStep || !stepRows.some(row => row.counterparts.length) ? 'Nothing yet'
@@ -196,7 +196,9 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
                     <button type="button" className="pathway-steps-toggle" aria-expanded={true} aria-label="Hide the steps" title="Hide the steps" onClick={toggleSteps} style={{ position: 'absolute', top: 10, right: 10 }}>«</button>
                     <p style={{ ...muted, fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{own} scenario</p>
                     <button type="button" className="pathway-operational-case-link" aria-pressed={!isStep} onClick={() => onSelect(scenario.id)} style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>{scenario.name}</button>
-                    {workflow && <p style={{ ...muted, fontSize: 13, marginTop: 4 }}>In workflow: {workflow.name}</p>}
+                    {workflow && <p style={{ ...muted, fontSize: 13, marginTop: 4 }}>In workflow: {level ? <button type="button" className="pathway-operational-case-link" onClick={() => openLevel(level, { workflow: workflow.id })}>{workflow.name}</button> : workflow.name}</p>}
+                    {workflow && <dl aria-label="Workflow conditions" className="pathway-workflow-conditions">{CONDITION_FIELDS.filter(([key]) => workflow.attributes[key]).map(([key, text]) => <div key={key}><dt>{text}</dt><dd>{workflow.attributes[key]}</dd></div>)}</dl>}
+                    {workflow && <button type="button" className="pathway-link-button" aria-expanded={editing === 'workflow'} disabled={!writableHere(workflow)} onClick={() => setEditing(open => open === 'workflow' ? undefined : 'workflow')}>Edit workflow…</button>}
                 </div>
                 <p style={{ ...muted, padding: '0 16px 6px', fontWeight: 600 }}>Steps, in order</p>
                 <ol aria-label="Steps in order" style={{ listStyle: 'none', margin: 0, padding: '0 8px', display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
@@ -220,7 +222,7 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
                     <p style={{ ...muted, fontSize: 12 }}>An existing step comes from another scenario and stays one step: edit it once, both scenarios change.</p>
                 </div>
             </aside>}
-            <main aria-label={view === 'diagram' ? 'Scenario diagram area' : 'Scenario table'} style={{ ...panel, flex: '999 1 520px', padding: 12, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 'calc(100vh - 230px)' }}>
+            <section aria-label={view === 'diagram' ? 'Scenario diagram area' : 'Scenario table'} style={{ ...panel, flex: '1 1 360px', padding: 12, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 'calc(100vh - 230px)' }}>
                 {selectionBar}
                 {view === 'diagram' ? diagram : <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
                     <thead><tr style={{ textAlign: 'left', color: COLOR.muted }}>
@@ -235,7 +237,7 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
                             <ElementChip key={item.id} model={model} element={item} onClick={() => onOpenWork(item.id)} />)}</span> : '—'}</td>}
                     </tr>)}</tbody>
                 </table>}
-            </main>
+            </section>
         </div>
     </section>;
 }

@@ -19,14 +19,12 @@ package infusion_pump {
     requirement needSafeDelivery : Need {
         attribute :>> needKind = NeedKind::'stakeholder';
         @MemoIdentity { :>> providedId = "NEED-001"; :>> label = "SafeDelivery"; }
-        attribute :>> statement =
-            "The patient needs medication delivered without unintended over-infusion.";
+        doc /* The patient needs medication delivered without unintended over-infusion. */
     }
     requirement reqDetectOverDelivery : Requirement {
         attribute :>> requirementType = RequirementTypeKind::system;
         @MemoIdentity { :>> providedId = "REQ-001"; :>> label = "DetectOverDelivery"; }
-        attribute :>> statement =
-            "The pump shall detect flow above the configured limit within 2 s.";
+        doc /* The pump shall detect flow above the configured limit within 2 s. */
     }
 
     // Functional and logical layers

@@ -11,10 +11,18 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useSystemScopedElements } from '../hooks/useSystemScopedElements';
 import { useModelStore, type ActiveView } from '../store/model-store';
 import { useNavigation } from '../navigation/use-navigation';
 import { readReleaseDhf, requestReleaseDhf } from '../store/ws-client';
+import { ShownSystem } from '../components/ShownSystem';
 import { SearchField, Segmented } from '../components/ui/Controls';
+import { TileList, ViewSwitch } from '../components/TileViews';
+import { SystemSelect } from '../components/ui/SystemSelect';
+import { DecompositionTree, type DecompositionNode } from '../components/ui/DecompositionTree';
+import { GLYPHS } from '../components/ui/Cards';
+import { DataSheet, FilterToolbar, type SheetColumn } from '../components/ui-core';
 import { DocumentSheetReader, type SheetDocumentMeta } from './DocumentSheetReader';
 import { attributeLabel } from '../lib/ontology-labels';
 import type { DocumentRow, DocumentState, ReleaseDhf } from '../lib/design-history-view';
@@ -23,13 +31,17 @@ import {
     filterSoupLibrary,
     soupForSystem,
     soupLibrary,
+    type SoupCall,
     type SoupEntry,
+    type SoupFunction,
     type SoupPageData,
     type SoupRequirement,
     type SoupSystemItem,
     type SoupSystemView,
 } from '../lib/soup-page';
-import type { SoupLink } from '../lib/soup-view';
+import { SOUP_KIND, type SoupLink } from '../lib/soup-view';
+import { NewElementForm } from './NewElementForm';
+import { PageEmpty } from '../components/ui/PageFrame';
 import { COLOR } from '../styles/tokens';
 import './design-history.css';
 import './soup-page.css';
@@ -43,9 +55,12 @@ const TOP_TABS: readonly { value: SoupTab; label: string; title: string }[] = [
 ];
 
 const SYSTEM_SECTIONS: readonly { value: SystemSection; label: string; title: string }[] = [
-    { value: 'by-soup', label: 'By SOUP', title: 'Each SOUP, its shipped version, requirements, tests, evidence, and risk' },
-    { value: 'by-requirement', label: 'By requirement', title: 'Each requirement, the SOUP that meets it, tests and evidence' },
-    { value: 'dhf', label: 'DHF documents', title: 'The SOUP documents in this system’s design history' },
+    { value: 'by-soup', label: 'By SOUP', title: 'Each SOUP, its shipped version, requirements, tests, evidence, and risk (IEC 62304 §8.1.2)' },
+    { value: 'by-requirement', label: 'SOUP requirements', title: 'Each SOUP functional, performance, and hardware/software requirement (IEC 62304 §5.3.3)' },
+    { value: 'defects', label: 'SOUP defects', title: 'Published supplier anomalies and defect evaluations (IEC 62304 §7.1.3, §8.1.2)' },
+    { value: 'traceability', label: 'Traceability', title: 'SOUP requirement → SOUP component → SOUP API / function → unit & verification tests (IEC 62304 §5.3.3, §5.5.5, §5.6)' },
+    { value: 'risk', label: 'Risk & segregation', title: 'Safety classification, integration/segregation, failure modes, risk controls and acceptance (IEC 62304 §5.3.5, §7.1.2, §7.1.3)' },
+    { value: 'dhf', label: 'DHF documents', title: 'The SOUP documents in this system’s design history (IEC 62304 §8.1)' },
 ];
 
 const DOC_STATE: Record<DocumentState, string> = {
@@ -83,6 +98,16 @@ export function SoupPage({
     const [section, setSection] = useState<SystemSection>(initialSection ?? 'by-soup');
     const [focusedSoupId, setFocusedSoupId] = useState<string | null>(initialItem ?? null);
     const [openDoc, setOpenDoc] = useState<{ meta: SheetDocumentMeta; content?: string } | null>(null);
+    const connected = useModelStore(s => s.connected);
+    /** The new-SOUP form is open: the one form every "+ <kind>" opens, held to the ontology's SOUP kind. */
+    const [adding, setAdding] = useState(false);
+    const [addingVersion, setAddingVersion] = useState(false);
+
+    const systemScope = useSystemScopedElements({
+        scope: 'sos-and-system',
+        systemId: systemId ?? undefined,
+        onSystem: id => { setSystemId(id); setReleaseId(null); setFocusedSoupId(null); },
+    });
 
     useEffect(() => {
         if (initialSystem) {
@@ -102,11 +127,20 @@ export function SoupPage({
 
     if (!model || !data) return <div style={{ padding: 40, color: COLOR.muted }}>Loading the model…</div>;
 
+    const concreteIds = new Set(systemScope.choices.map(c => c.value));
+    const scopedSystems = concreteIds.size > 0
+        ? data.systems.filter(s => concreteIds.has(s.id))
+        : data.systems;
+    const effectiveSystems = scopedSystems.length > 0 ? scopedSystems : data.systems;
+    const scopedData: SoupPageData = effectiveSystems === data.systems ? data : { ...data, systems: effectiveSystems };
+
     const activeSystemId =
-        data.systems.find(s => s.id === systemId)?.id
-        ?? data.systems.find(s => s.id === workspace)?.id
-        ?? data.systems.find(s => s.releases.length > 0)?.id
-        ?? data.systems[0]?.id
+        effectiveSystems.find(s => s.id === systemId)?.id
+        ?? effectiveSystems.find(s => s.id === systemScope.systemId && (s.soupCount > 0 || s.releases.length > 0))?.id
+        ?? effectiveSystems.find(s => s.soupCount > 0 && s.releases.length > 0)?.id
+        ?? effectiveSystems.find(s => s.soupCount > 0)?.id
+        ?? effectiveSystems.find(s => s.releases.length > 0)?.id
+        ?? effectiveSystems[0]?.id
         ?? null;
 
     const openInSystem = (targetSystemId: string, soupId: string) => {
@@ -133,6 +167,7 @@ export function SoupPage({
 
     return (
         <div className="soup-shell" data-testid="soup-page">
+            <ShownSystem id={tab === 'system' ? activeSystemId : null} />
             <div className="soup-top">
                 <h1>SOUP</h1>
                 <Segmented
@@ -141,11 +176,28 @@ export function SoupPage({
                     value={tab}
                     onChange={next => show({ type: 'soup', ...(next === 'library' ? {} : { tab: next }) })}
                 />
+                <button type="button" className="ui-pill soup-add" disabled={!connected || !model || adding} onClick={() => { setAdding(true); setAddingVersion(false); }}
+                    title={connected ? 'Declare a SOUP item in the model' : 'Connect to the project to add SOUP'}>Add SOUP</button>
+                <button type="button" className="ui-pill soup-add" disabled={!connected || !model || addingVersion} onClick={() => { setAddingVersion(true); setAdding(false); }}
+                    title={connected ? 'Declare a SOUP version record in the model' : 'Connect to the project to add a SOUP version'}>Add SOUP version</button>
             </div>
+            {adding && model && (
+                <div className="soup-adding">
+                    <NewElementForm model={model} kinds={[SOUP_KIND]} addLabel="Add SOUP" inside={workspace ?? undefined} initiallyOpen
+                        onCreated={id => { setAdding(false); setSelectedItemId(id); show({ type: 'soup', item: id }); }} onCancel={() => setAdding(false)} />
+                </div>
+            )}
+            {addingVersion && model && (
+                <div className="soup-adding">
+                    <NewElementForm model={model} kinds={['SOUPVersion']} addLabel="Add SOUP version" inside={workspace ?? undefined} initiallyOpen
+                        onCreated={() => { setAddingVersion(false); }} onCancel={() => setAddingVersion(false)} />
+                </div>
+            )}
 
             {data.entries.length === 0 ? (
                 <div style={{ padding: '28px 36px' }}>
-                    <p className="dh-muted">The model has no SOUP yet.</p>
+                    <PageEmpty title="The model has no SOUP yet"
+                        text="SOUP is software of unknown provenance: a library or component the device uses but did not develop. Add each one with Add SOUP, then link the software that depends on it." />
                 </div>
             ) : tab === 'library' ? (
                 <SoupLibraryPane
@@ -156,12 +208,12 @@ export function SoupPage({
                 />
             ) : (
                 <SoupSystemPane
-                    data={data}
+                    data={scopedData}
                     systemId={activeSystemId}
                     releaseId={releaseId}
                     section={section}
                     focusedSoupId={focusedSoupId}
-                    onSystemChange={next => { setSystemId(next); setReleaseId(null); setFocusedSoupId(null); }}
+                    onSystemChange={next => { systemScope.setSystem(next); }}
                     onReleaseChange={next => setReleaseId(next)}
                     onSectionChange={setSection}
                     onOpenDoc={setOpenDoc}
@@ -185,57 +237,156 @@ function SoupLibraryPane({
     onOpenInSystem: (systemId: string, soupId: string) => void;
 }) {
     const [search, setSearch] = useState('');
+    const [viewMode, setViewMode] = useState<'tiles' | 'table' | 'explorer' | 'diagram'>('explorer');
     const filtered = useMemo(() => filterSoupLibrary(entries, search), [entries, search]);
     const selected = filtered.find(e => e.id === selectedId) ?? filtered[0] ?? null;
 
-    return (
-        <div className="soup-library" data-testid="soup-library">
-            <aside className="soup-list-pane" aria-label="SOUP items">
-                <div className="soup-list-search">
-                    <SearchField value={search} onChange={setSearch} placeholder="Find SOUP, version, supplier…" />
-                    <div className="soup-list-count">
-                        {filtered.length === entries.length
-                            ? `${entries.length} SOUP item${entries.length === 1 ? '' : 's'}`
-                            : `${filtered.length} of ${entries.length} SOUP items`}
-                    </div>
-                </div>
-                <div className="soup-list-items">
-                    {filtered.length === 0 ? (
-                        <p className="dh-muted" style={{ padding: '12px 8px' }}>No SOUP matches that search.</p>
-                    ) : filtered.map(entry => {
-                        const active = selected?.id === entry.id;
-                        const shippedCount = entry.versions.filter(v => v.shipped).length;
-                        return (
-                            <button
-                                key={entry.id}
-                                type="button"
-                                data-testid="soup-library-item"
-                                className={active ? 'soup-list-row soup-list-row--active' : 'soup-list-row'}
-                                aria-current={active ? 'true' : undefined}
-                                onClick={() => onSelect(entry.id)}
-                            >
-                                <div className="soup-list-row-head">
-                                    <span className="soup-list-row-name">{entry.name}</span>
-                                    {entry.ref && <span className="soup-code">{entry.ref}</span>}
-                                </div>
-                                <div className="soup-list-row-meta">
-                                    <span>{entry.versions.length} version{entry.versions.length === 1 ? '' : 's'}</span>
-                                    {shippedCount > 0 && <span>· {shippedCount} shipped</span>}
-                                    <span>· {entry.systems.length === 0 ? 'unused' : `${entry.systems.length} system${entry.systems.length === 1 ? '' : 's'}`}</span>
-                                </div>
-                            </button>
-                        );
-                    })}
-                </div>
-            </aside>
+    const openDetail = (id: string) => {
+        onSelect(id);
+        setViewMode('explorer');
+    };
 
-            <section className="soup-detail-pane" aria-label="SOUP details">
-                {!selected ? (
-                    <p className="dh-muted">Select a SOUP item on the left to inspect its details and versions.</p>
-                ) : (
-                    <SoupLibraryDetail entry={selected} onOpenInSystem={onOpenInSystem} />
-                )}
-            </section>
+    const treeBranches: DecompositionNode[] = useMemo(() => filtered.map(entry => ({
+        id: entry.id,
+        label: entry.name,
+        meta: [
+            entry.ref,
+            `${entry.versions.length} version${entry.versions.length === 1 ? '' : 's'}`,
+            entry.systems.length ? `${entry.systems.length} system${entry.systems.length === 1 ? '' : 's'}` : 'unused',
+        ].filter((v): v is string => Boolean(v)),
+        children: entry.versions.map(v => ({
+            id: v.id,
+            label: v.revision,
+            meta: [
+                v.shipped ? 'Shipped' : 'Not shipped',
+                v.defects.length ? `${v.defects.length} defect${v.defects.length === 1 ? '' : 's'}` : undefined,
+            ].filter((x): x is string => Boolean(x)),
+        })),
+    })), [filtered]);
+
+    const libraryColumns = useMemo<SheetColumn<SoupEntry>[]>(() => [
+        { id: 'name', label: 'SOUP', value: entry => entry.name },
+        { id: 'ref', label: 'ID', value: entry => entry.ref ?? '—' },
+        { id: 'versions', label: 'Versions', value: entry => entry.versions.map(v => v.revision).join(', ') || 'None' },
+        { id: 'shipped', label: 'Shipped', align: 'right', value: entry => entry.versions.filter(v => v.shipped).length },
+        { id: 'systems', label: 'Used by systems', value: entry => entry.systems.map(s => s.name).join(', ') || 'Unused' },
+    ], []);
+
+    return (
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }} data-testid="soup-library">
+            <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--color-border, #e2e8f0)', background: 'var(--color-surface, #fff)' }}>
+                <FilterToolbar
+                    label="SOUP library filters"
+                    search={{ value: search, onChange: setSearch, placeholder: 'Find SOUP, version, supplier…' }}
+                    end={
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                            <span className="soup-list-count" style={{ margin: 0 }}>
+                                {filtered.length === entries.length
+                                    ? `${entries.length} SOUP item${entries.length === 1 ? '' : 's'}`
+                                    : `${filtered.length} of ${entries.length} SOUP items`}
+                            </span>
+                            <ViewSwitch
+                                views={['tiles', 'table', 'explorer', 'diagram'] as const}
+                                labels={{ tiles: 'Tiles', table: 'Table', explorer: 'Detailed', diagram: 'Tree' }}
+                                value={viewMode}
+                                onChange={setViewMode}
+                            />
+                        </div>
+                    }
+                />
+            </div>
+
+            {viewMode === 'explorer' ? (
+                <div className="soup-library" style={{ flex: 1, minHeight: 0 }}>
+                    <aside className="soup-list-pane" aria-label="SOUP items">
+                        <div className="soup-list-items">
+                            {filtered.length === 0 ? (
+                                <p className="dh-muted" style={{ padding: '12px 8px' }}>No SOUP matches that search.</p>
+                            ) : filtered.map(entry => {
+                                const active = selected?.id === entry.id;
+                                const shippedCount = entry.versions.filter(v => v.shipped).length;
+                                return (
+                                    <button
+                                        key={entry.id}
+                                        type="button"
+                                        data-testid="soup-library-item"
+                                        className={active ? 'soup-list-row soup-list-row--active' : 'soup-list-row'}
+                                        aria-current={active ? 'true' : undefined}
+                                        onClick={() => onSelect(entry.id)}
+                                    >
+                                        <div className="soup-list-row-head">
+                                            <span className="soup-list-row-name">{entry.name}</span>
+                                            {entry.ref && <span className="soup-code">{entry.ref}</span>}
+                                        </div>
+                                        <div className="soup-list-row-meta">
+                                            <span>{entry.versions.length} version{entry.versions.length === 1 ? '' : 's'}</span>
+                                            {shippedCount > 0 && <span>· {shippedCount} shipped</span>}
+                                            <span>· {entry.systems.length === 0 ? 'unused' : `${entry.systems.length} system${entry.systems.length === 1 ? '' : 's'}`}</span>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </aside>
+
+                    <section className="soup-detail-pane" aria-label="SOUP details">
+                        {!selected ? (
+                            <p className="dh-muted">Select a SOUP item on the left to inspect its details and versions.</p>
+                        ) : (
+                            <SoupLibraryDetail entry={selected} onOpenInSystem={onOpenInSystem} />
+                        )}
+                    </section>
+                </div>
+            ) : (
+                <div style={{ flex: 1, overflow: 'auto', padding: '18px 24px' }}>
+                    {filtered.length === 0 ? (
+                        <p className="dh-muted">No SOUP matches that search.</p>
+                    ) : viewMode === 'tiles' ? (
+                        <TileList
+                            view="tiles"
+                            label="SOUP library"
+                            columns={['SOUP', 'Versions']}
+                            glyph={GLYPHS.element}
+                            items={filtered.map(entry => {
+                                const shippedCount = entry.versions.filter(v => v.shipped).length;
+                                const meta = [
+                                    entry.ref,
+                                    `${entry.versions.length} version${entry.versions.length === 1 ? '' : 's'}`,
+                                    shippedCount ? `${shippedCount} shipped` : undefined,
+                                    entry.systems.length ? `${entry.systems.length} system${entry.systems.length === 1 ? '' : 's'}` : 'unused',
+                                ].filter(Boolean).join(' · ');
+                                return {
+                                    id: entry.id,
+                                    title: entry.name,
+                                    meta,
+                                    glyph: GLYPHS.element,
+                                    cells: [entry.name, String(entry.versions.length)],
+                                    onOpen: () => openDetail(entry.id),
+                                };
+                            })}
+                        />
+                    ) : viewMode === 'table' ? (
+                        <DataSheet
+                            label="SOUP library"
+                            columns={libraryColumns}
+                            rows={filtered}
+                            rowId={entry => entry.id}
+                            onOpen={entry => openDetail(entry.id)}
+                            exportName="soup-library"
+                        />
+                    ) : (
+                        <DecompositionTree
+                            fit
+                            rootLabel="SOUP library"
+                            branches={treeBranches}
+                            onSelect={id => {
+                                const parent = filtered.find(e => e.id === id || e.versions.some(v => v.id === id));
+                                if (parent) openDetail(parent.id);
+                            }}
+                        />
+                    )}
+                </div>
+            )}
         </div>
     );
 }
@@ -247,6 +398,10 @@ function SoupLibraryDetail({
     entry: SoupEntry;
     onOpenInSystem: (systemId: string, soupId: string) => void;
 }) {
+    const model = useModelStore(s => s.model);
+    const connected = useModelStore(s => s.connected);
+    const { show } = useNavigation();
+    const [addingVersion, setAddingVersion] = useState(false);
     const inspect = useModelStore(s => s.inspectElement);
 
     return (
@@ -278,69 +433,47 @@ function SoupLibraryDetail({
             )}
 
             <div>
-                <h3 className="soup-section-title">Versions ({entry.versions.length})</h3>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
+                    <h3 className="soup-section-title" style={{ margin: 0 }}>Versions ({entry.versions.length})</h3>
+                    {connected && model && !addingVersion && (
+                        <button type="button" className="ui-pill" onClick={() => setAddingVersion(true)}>+ Add SOUP version</button>
+                    )}
+                </div>
+                {addingVersion && model && (
+                    <div className="soup-adding" style={{ marginBottom: 12 }}>
+                        <NewElementForm model={model} kinds={['SOUPVersion']} addLabel="Add SOUP version" inside={entry.id} initiallyOpen
+                            onCreated={() => setAddingVersion(false)} onCancel={() => setAddingVersion(false)} />
+                    </div>
+                )}
                 {entry.versions.length === 0 ? (
                     <p className="dh-muted">No version is recorded for this SOUP yet.</p>
                 ) : (
-                    <div className="soup-version-grid">
-                        {entry.versions.map(version => {
-                            const hasDraftRelease = !version.shipped && version.releases.length > 0;
-                            return (
-                                <article key={version.id} className="soup-version-card" data-testid="soup-version-card">
-                                    <div className="soup-version-card-head">
-                                        <span className="soup-version-rev">
-                                            <Open to={{ id: version.id, name: version.revision }} strong />
-                                        </span>
-                                        {version.shipped ? (
-                                            <span className="soup-badge soup-badge--ok">Shipped</span>
-                                        ) : hasDraftRelease ? (
-                                            <span className="soup-badge soup-badge--warn">In preparation</span>
-                                        ) : (
-                                            <span className="soup-badge">Not in a release</span>
-                                        )}
-                                    </div>
-
-                                    {version.description && <div className="soup-muted">{version.description}</div>}
-
-                                    <div className="soup-version-block">
-                                        <span className="soup-version-label">Releases</span>
-                                        {version.releases.length === 0 ? (
-                                            <Muted>Not contained in any product release</Muted>
-                                        ) : (
-                                            version.releases.map(rel => (
-                                                <div key={rel.id}>
-                                                    <Open to={rel} />
-                                                    {rel.systemName && <Muted> · {rel.systemName}</Muted>}
-                                                    {rel.status && <Muted> · {attributeLabel(rel.status)}</Muted>}
-                                                </div>
-                                            ))
-                                        )}
-                                    </div>
-
-                                    <div className="soup-version-block">
-                                        <span className="soup-version-label">Supplier defects</span>
-                                        {version.defects.length === 0 ? (
-                                            <Muted>None recorded</Muted>
-                                        ) : (
-                                            version.defects.map(defect => (
-                                                <div key={defect.id}>
-                                                    {defect.ref && <span className="soup-code">{defect.ref} </span>}
-                                                    <Open to={defect} />
-                                                </div>
-                                            ))
-                                        )}
-                                    </div>
-
-                                    {version.facts.length > 0 && (
-                                        <div className="soup-version-block">
-                                            {version.facts.map(f => (
-                                                <div key={f.label} className="soup-muted">{f.label}: {f.value}</div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </article>
-                            );
-                        })}
+                    <div data-testid="soup-versions">
+                        <TileList
+                            view="tiles"
+                            label="Versions"
+                            columns={['Version', 'Status']}
+                            glyph={GLYPHS.element}
+                            items={entry.versions.map(version => {
+                                const hasDraftRelease = !version.shipped && version.releases.length > 0;
+                                const statusLabel = version.shipped ? 'Shipped' : hasDraftRelease ? 'In preparation' : 'Not in a release';
+                                const defectLabel = version.defects.length === 0
+                                    ? 'No defects'
+                                    : `${version.defects.length} defect${version.defects.length === 1 ? '' : 's'}`;
+                                const callLabel = version.calls.length === 0
+                                    ? undefined
+                                    : `${version.calls.length} API call${version.calls.length === 1 ? '' : 's'}`;
+                                const releaseLabel = version.releases.length === 0
+                                    ? undefined
+                                    : version.releases.map(r => r.name).join(', ');
+                                return {
+                                    id: version.id,
+                                    title: version.revision,
+                                    meta: [statusLabel, defectLabel, callLabel, releaseLabel].filter(Boolean).join(' · '),
+                                    onOpen: () => show({ type: 'element-detail', elementId: version.id }),
+                                };
+                            })}
+                        />
                     </div>
                 )}
             </div>
@@ -350,23 +483,22 @@ function SoupLibraryDetail({
                 {entry.systems.length === 0 ? (
                     <p className="dh-muted">Not used by any system yet.</p>
                 ) : (
-                    <div className="soup-used-by">
-                        {entry.systems.map(sys => (
-                            <button
-                                key={sys.id}
-                                type="button"
-                                data-testid="soup-used-by-system"
-                                className="soup-system-chip"
-                                onClick={() => onOpenInSystem(sys.id, entry.id)}
-                                title={`Open ${entry.name} inside ${sys.name}`}
-                            >
-                                <span className="soup-system-chip-name">{sys.name} →</span>
-                                <span className="soup-system-chip-meta">
-                                    {sys.versions.length > 0 ? `Version ${sys.versions.join(', ')}` : 'No version in a release'}
-                                    {sys.software.length > 0 && ` · ${sys.software.map(s => s.name).join(', ')}`}
-                                </span>
-                            </button>
-                        ))}
+                    <div data-testid="soup-used-by">
+                        <TileList
+                            view="tiles"
+                            label="Used by"
+                            columns={['System', 'Usage']}
+                            glyph={GLYPHS.element}
+                            items={entry.systems.map(sys => ({
+                                id: sys.id,
+                                title: sys.name,
+                                meta: [
+                                    sys.versions.length > 0 ? `Version ${sys.versions.join(', ')}` : 'No version in a release',
+                                    sys.software.length > 0 ? sys.software.map(s => s.name).join(', ') : undefined,
+                                ].filter(Boolean).join(' · '),
+                                onOpen: () => onOpenInSystem(sys.id, entry.id),
+                            }))}
+                        />
                     </div>
                 )}
             </div>
@@ -401,7 +533,7 @@ function SoupLibraryDetail({
                                             {fn.description && <div className="soup-muted">{fn.description}</div>}
                                         </td>
                                         <td>
-                                            <Lines of={fn.apiFunctions.map(api => <Open key={api.id} to={api} />)} none="—" />
+                                            <Lines of={fn.apiFunctions.map(api => <ApiCall key={api.id} call={api} />)} none="—" />
                                         </td>
                                     </tr>
                                 ))}
@@ -442,6 +574,9 @@ function SoupSystemPane({
     const connected = useModelStore(s => s.connected);
     const [dhf, setDhf] = useState<ReleaseDhf | undefined>();
     const [search, setSearch] = useState('');
+    const [viewMode, setViewMode] = useState<'tiles' | 'table' | 'explorer' | 'diagram'>('table');
+    const [addingKind, setAddingKind] = useState<{ label: string; kinds: string[] } | null>(null);
+    const navigate = useNavigate();
 
     const activeSystem = data.systems.find(s => s.id === systemId) ?? data.systems[0];
     const activeRelease = activeSystem
@@ -480,6 +615,22 @@ function SoupSystemPane({
     const unverifiedReqs = summary.requirementsTotal - summary.requirementsWithEvidence;
     const unevaluatedDefects = summary.defectsTotal - summary.defectsEvaluated;
     const missingDocs = summary.documentsTotal - summary.documentsWithRevision;
+    const activeViewMode = section === 'by-soup'
+        ? viewMode
+        : (viewMode === 'tiles' ? 'tiles' : 'table');
+
+    const contextualAdd: { label: string; kinds: string[] } | null =
+        section === 'by-soup' ? { label: 'Add SOUP', kinds: [SOUP_KIND, 'OTSSoftwareModule'] }
+        : section === 'by-requirement' ? { label: 'Add SOUP requirement', kinds: ['SoftwareRequirement', 'Requirement'] }
+        : section === 'defects' ? { label: 'Add SOUP defect', kinds: ['FailureCause', 'ChangeRequest'] }
+        : section === 'risk' ? { label: 'Add failure mode', kinds: ['FailureMode'] }
+        : null;
+    const openAddRelease = () => {
+        const state = useModelStore.getState();
+        state.setActiveMode('dashboard');
+        state.setActiveView({ type: 'releases' });
+        navigate(`/releases?system=${encodeURIComponent(view.system.id)}&create=1`);
+    };
 
     return (
         <div className="soup-system-scroll" data-testid="soup-system-view">
@@ -487,23 +638,45 @@ function SoupSystemPane({
                 <div className="soup-system-bar">
                     <label>
                         <span>System</span>
-                        <select
-                            data-testid="soup-system-select"
+                        <SystemSelect
+                            tree
+                            label="System"
+                            searchable
+                            choices={data.systems.map(sys => {
+                                const hasSos = data.systems.some(s => s.scope === 'sos');
+                                const tags = [
+                                    sys.soupCount === 0 ? '0 SOUP' : `${sys.soupCount} SOUP`,
+                                    ...(sys.releases.length === 0 ? ['no release'] : []),
+                                ];
+                                return {
+                                    key: sys.id,
+                                    value: sys.id,
+                                    label: sys.name,
+                                    depth: hasSos && sys.scope !== 'sos' ? 1 : 0,
+                                    tag: tags.join(' · '),
+                                };
+                            })}
                             value={view.system.id}
-                            onChange={e => onSystemChange(e.target.value)}
-                        >
-                            {data.systems.map(sys => (
-                                <option key={sys.id} value={sys.id}>
-                                    {sys.name}{sys.releases.length === 0 ? ' (no release)' : ''}
-                                </option>
-                            ))}
-                        </select>
+                            onChange={onSystemChange}
+                        />
                     </label>
 
                     <label>
                         <span>Release</span>
                         {view.system.releases.length === 0 ? (
-                            <span className="soup-badge soup-badge--gap" data-testid="soup-no-release-badge">No release yet</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                                <span className="soup-badge soup-badge--gap" data-testid="soup-no-release-badge">No release yet</span>
+                                <button
+                                    type="button"
+                                    onClick={openAddRelease}
+                                    style={{
+                                        border: 'none', background: 'none', padding: 0, cursor: 'pointer',
+                                        color: COLOR.accent, fontSize: '13px', fontWeight: 600,
+                                    }}
+                                >
+                                    Add release →
+                                </button>
+                            </span>
                         ) : (
                             <select
                                 data-testid="soup-release-select"
@@ -523,7 +696,17 @@ function SoupSystemPane({
                         <strong>{view.system.name} has no release record yet.</strong>{' '}
                         {view.items.length === 0
                             ? 'No SOUP is linked to this system’s software either.'
-                            : `${view.items.length} SOUP item${view.items.length === 1 ? ' is' : 's are'} used by its software, but none can be pinned to a shipped version until a release record exists.`}
+                            : `${view.items.length} SOUP item${view.items.length === 1 ? ' is' : 's are'} used by its software, but none can be pinned to a shipped version until a release record exists.`}{' '}
+                        <button
+                            type="button"
+                            onClick={openAddRelease}
+                            style={{
+                                border: 'none', background: 'none', padding: 0, cursor: 'pointer',
+                                color: COLOR.accent, font: 'inherit', fontWeight: 600, textDecoration: 'underline',
+                            }}
+                        >
+                            Create a release for {view.system.name} →
+                        </button>
                     </div>
                 )}
 
@@ -549,7 +732,7 @@ function SoupSystemPane({
                         </span>
                     </button>
 
-                    <button type="button" className="soup-kpi" onClick={() => onSectionChange('by-soup')}>
+                    <button type="button" className="soup-kpi" onClick={() => onSectionChange('defects')}>
                         <span className="soup-kpi-label">Supplier defects evaluated</span>
                         <span className="soup-kpi-value">{summary.defectsEvaluated} / {summary.defectsTotal}</span>
                         <span className={!view.release || unevaluatedDefects > 0 ? 'soup-kpi-sub soup-kpi-sub--gap' : 'soup-kpi-sub soup-kpi-sub--ok'}>
@@ -576,24 +759,66 @@ function SoupSystemPane({
                         label="System SOUP view"
                         options={SYSTEM_SECTIONS}
                         value={section}
-                        onChange={onSectionChange}
+                        onChange={next => { setAddingKind(null); onSectionChange(next); }}
                     />
-                    {section !== 'dhf' && (
-                        <div className="soup-search">
-                            <SearchField
-                                value={search}
-                                onChange={setSearch}
-                                placeholder={section === 'by-requirement' ? 'Find requirement or SOUP…' : 'Find SOUP, requirement, risk…'}
-                            />
-                        </div>
-                    )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <ViewSwitch
+                            views={section === 'by-soup' ? (['tiles', 'table', 'explorer', 'diagram'] as const) : (['tiles', 'table'] as const)}
+                            labels={section === 'by-soup'
+                                ? { tiles: 'Tiles', table: 'Table', explorer: 'Detailed cards', diagram: 'Tree' }
+                                : { tiles: 'Tiles', table: 'Table' }}
+                            value={activeViewMode}
+                            onChange={setViewMode}
+                        />
+                        {contextualAdd && connected && model && (
+                            <button
+                                type="button"
+                                className="ui-pill"
+                                onClick={() => setAddingKind(contextualAdd)}
+                            >
+                                + {contextualAdd.label}
+                            </button>
+                        )}
+                        {section !== 'dhf' && (
+                            <div className="soup-search">
+                                <SearchField
+                                    value={search}
+                                    onChange={setSearch}
+                                    placeholder={section === 'by-requirement' ? 'Find requirement or SOUP…' : 'Find SOUP, requirement, risk…'}
+                                />
+                            </div>
+                        )}
+                    </div>
                 </div>
 
+                {addingKind && model && (
+                    <div className="soup-adding" style={{ marginBottom: 14 }}>
+                        <NewElementForm
+                            model={model}
+                            kinds={addingKind.kinds}
+                            addLabel={addingKind.label}
+                            inside={view.system.id}
+                            initiallyOpen
+                            onCreated={() => setAddingKind(null)}
+                            onCancel={() => setAddingKind(null)}
+                        />
+                    </div>
+                )}
+
                 {section === 'by-soup' && (
-                    <SystemBySoup view={view} search={search} focusedSoupId={focusedSoupId} />
+                    <SystemBySoup view={view} search={search} focusedSoupId={focusedSoupId} mode={activeViewMode} />
                 )}
                 {section === 'by-requirement' && (
-                    <SystemByRequirement view={view} search={search} />
+                    <SystemByRequirement view={view} search={search} mode={activeViewMode === 'tiles' ? 'tiles' : 'table'} />
+                )}
+                {section === 'defects' && (
+                    <SystemSoupDefects view={view} search={search} mode={activeViewMode === 'tiles' ? 'tiles' : 'table'} />
+                )}
+                {section === 'traceability' && (
+                    <SystemSoupTraceability view={view} search={search} mode={activeViewMode === 'tiles' ? 'tiles' : 'table'} />
+                )}
+                {section === 'risk' && (
+                    <SystemSoupRisk view={view} search={search} mode={activeViewMode === 'tiles' ? 'tiles' : 'table'} />
                 )}
                 {section === 'dhf' && (
                     <SystemDhfDocuments
@@ -604,6 +829,7 @@ function SoupSystemPane({
                         onDhfChange={setDhf}
                         documents={view.documents}
                         onOpenDoc={onOpenDoc}
+                        mode={activeViewMode === 'tiles' ? 'tiles' : 'table'}
                     />
                 )}
             </div>
@@ -615,11 +841,15 @@ function SystemBySoup({
     view,
     search,
     focusedSoupId,
+    mode,
 }: {
     view: SoupSystemView;
     search: string;
     focusedSoupId: string | null;
+    mode: 'tiles' | 'table' | 'explorer' | 'diagram';
 }) {
+    const { show } = useNavigation();
+    const openElement = (id: string) => show({ type: 'element-detail', elementId: id });
     const term = search.trim().toLowerCase();
     const matches = (item: SoupSystemItem) => {
         if (!term) return true;
@@ -643,8 +873,95 @@ function SystemBySoup({
         return <p className="dh-muted">Nothing in {view.system.name} matches that search.</p>;
     }
 
+    const treeBranches: DecompositionNode[] = shown.map(item => {
+        const versionText = item.shippedVersions.length > 0
+            ? item.shippedVersions.map(v => `v${v.revision}`).join(', ')
+            : (view.release ? 'No version' : 'No release');
+        const componentNodes: DecompositionNode[] = item.entry.components.map(comp => ({
+            id: comp.id,
+            label: comp.name,
+            meta: comp.libraryName ? [comp.libraryName] : ['SOUP component'],
+        }));
+        const fnNodes: DecompositionNode[] = item.entry.functions.map(fn => ({
+            id: fn.id,
+            label: fn.name,
+            meta: fn.apiFunctions.length > 0 ? [`${fn.apiFunctions.length} API`] : ['Function'],
+            children: fn.apiFunctions.map(api => ({ id: api.id, label: api.name, meta: ['SOUP API', ...api.versions.map(revision => `v${revision}`)] })),
+        }));
+        return {
+            id: item.entry.id,
+            label: item.entry.name,
+            meta: [
+                versionText,
+                `${item.requirements.length} req`,
+                ...(item.defects.length > 0 ? [`${item.defects.length} defect${item.defects.length === 1 ? '' : 's'}`] : []),
+            ],
+            children: [...componentNodes, ...fnNodes],
+        };
+    });
+
     return (
-        <div className="soup-cards" data-testid="soup-by-soup">
+        <div data-testid="soup-by-soup">
+            {mode === 'diagram' ? (
+                <DecompositionTree
+                    fit
+                    rootLabel={view.system.name}
+                    branches={treeBranches}
+                    onSelect={id => openElement(id)}
+                />
+            ) : mode === 'tiles' ? (
+                <div data-testid="soup-tiles">
+                    <TileList
+                        view="tiles"
+                        label="SOUP"
+                        columns={['SOUP', 'Summary']}
+                        glyph={GLYPHS.element}
+                        items={shown.map(item => {
+                            const versionText = item.shippedVersions.length > 0
+                                ? item.shippedVersions.map(v => `v${v.revision}`).join(', ')
+                                : (view.release ? 'No version in release' : 'No release yet');
+                            return {
+                                id: item.entry.id,
+                                title: item.entry.name,
+                                meta: [
+                                    item.entry.ref,
+                                    versionText,
+                                    `${item.requirements.length} req${item.requirements.length === 1 ? '' : 's'}`,
+                                    `${item.defects.length} defect${item.defects.length === 1 ? '' : 's'}`,
+                                ].filter(Boolean).join(' · '),
+                                onOpen: () => openElement(item.entry.id),
+                            };
+                        })}
+                    />
+                </div>
+            ) : mode === 'table' ? (
+                <div data-testid="soup-by-soup-table">
+                    <DataSheet
+                        label="SOUP in system"
+                        columns={[
+                            { id: 'name', label: 'SOUP', value: (item: SoupSystemItem) => item.entry.name },
+                            { id: 'ref', label: 'Ref', value: (item: SoupSystemItem) => item.entry.ref ?? '' },
+                            { id: 'library', label: 'Library', value: (item: SoupSystemItem) => item.entry.libraryName ?? '' },
+                            {
+                                id: 'version',
+                                label: 'Shipped version',
+                                value: (item: SoupSystemItem) => item.shippedVersions.length > 0
+                                    ? item.shippedVersions.map(v => `v${v.revision}`).join(', ')
+                                    : (view.release ? 'No version' : 'No release yet'),
+                            },
+                            { id: 'software', label: 'Used by', value: (item: SoupSystemItem) => item.software.map(s => s.name).join(', ') },
+                            { id: 'requirements', label: 'Requirements', align: 'right', value: (item: SoupSystemItem) => item.requirements.length },
+                            { id: 'defects', label: 'Defects', align: 'right', value: (item: SoupSystemItem) => item.defects.length },
+                            { id: 'failureModes', label: 'Failure modes', align: 'right', value: (item: SoupSystemItem) => item.failureModes.length },
+                        ]}
+                        rows={shown}
+                        rowId={item => item.entry.id}
+                        onOpen={item => openElement(item.entry.id)}
+                        exportName={`soup-${view.system.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                    />
+                </div>
+            ) : (
+        <div className="soup-cards">
             {shown.map(item => {
                 const focused = item.entry.id === focusedSoupId;
                 const shippedRevs = item.shippedVersions.map(v => v.revision);
@@ -768,10 +1085,13 @@ function SystemBySoup({
                 );
             })}
         </div>
+            )}
+        </div>
     );
 }
 
-function SystemByRequirement({ view, search }: { view: SoupSystemView; search: string }) {
+function SystemByRequirement({ view, search, mode }: { view: SoupSystemView; search: string; mode: 'tiles' | 'table' }) {
+    const { show } = useNavigation();
     const term = search.trim().toLowerCase();
     const versionBySoup = new Map(view.items.map(i => [i.entry.id, i.shippedVersions.map(v => v.revision)]));
     const shown = view.requirements.filter(req => {
@@ -785,6 +1105,28 @@ function SystemByRequirement({ view, search }: { view: SoupSystemView; search: s
     }
     if (shown.length === 0) {
         return <p className="dh-muted">No requirement matches that search.</p>;
+    }
+
+    if (mode === 'tiles') {
+        return (
+            <div data-testid="soup-by-requirement-tiles">
+                <TileList
+                    view="tiles"
+                    label="SOUP requirements"
+                    columns={['Requirement', 'Summary']}
+                    glyph={GLYPHS.page}
+                    items={shown.map(req => ({
+                        id: req.id,
+                        title: req.ref ? `${req.ref} ${req.name}` : req.name,
+                        meta: [
+                            req.soup.map(s => s.name).join(', '),
+                            req.tests.length === 0 ? 'No test' : `${req.tests.length} test${req.tests.length === 1 ? '' : 's'}`,
+                        ].filter(Boolean).join(' · '),
+                        onOpen: () => show({ type: 'element-detail', elementId: req.id }),
+                    }))}
+                />
+            </div>
+        );
     }
 
     return (
@@ -831,6 +1173,7 @@ function SystemDhfDocuments({
     onDhfChange,
     documents,
     onOpenDoc,
+    mode,
 }: {
     systemName: string;
     release?: ReleaseRecordRow;
@@ -839,6 +1182,7 @@ function SystemDhfDocuments({
     onDhfChange: (next: ReleaseDhf | undefined) => void;
     documents: DocumentRow[];
     onOpenDoc: (doc: { meta: SheetDocumentMeta; content?: string } | null) => void;
+    mode: 'tiles' | 'table';
 }) {
     const writtenDocs = useModelStore(s => s.dhfDocuments);
     const { show } = useNavigation();
@@ -936,6 +1280,30 @@ function SystemDhfDocuments({
 
             {problem && <p className="dh-problem">{problem}</p>}
 
+            {mode === 'tiles' ? (
+                <div data-testid="soup-dhf-tiles">
+                    <TileList
+                        view="tiles"
+                        label="DHF documents"
+                        columns={['Document', 'Status']}
+                        glyph={GLYPHS.book}
+                        items={documents.map(doc => {
+                            const hasRevision = doc.revisions.length > 0;
+                            const stateLabel = hasRevision ? DOC_STATE.recorded : DOC_STATE[doc.state];
+                            const revText = hasRevision ? doc.revisions.map(r => r.revision).join(', ') : (hasRelease ? 'No revision yet' : 'No release yet');
+                            return {
+                                id: doc.id,
+                                title: doc.number ? `${doc.number} ${doc.title}` : doc.title,
+                                meta: [doc.kind ? attributeLabel(doc.kind) : undefined, revText, stateLabel].filter(Boolean).join(' · '),
+                                onOpen: () => {
+                                    if (doc.builtId) void read(doc);
+                                    else show({ type: 'element-detail', elementId: doc.id });
+                                },
+                            };
+                        })}
+                    />
+                </div>
+            ) : (
             <table className="dh-table soup-table">
                 <thead>
                     <tr><th>Number</th><th>Document</th><th>Kind</th><th>Revision</th><th>Status</th><th>State</th><th></th></tr>
@@ -1000,11 +1368,28 @@ function SystemDhfDocuments({
                     })}
                 </tbody>
             </table>
+            )}
         </div>
     );
 }
 
 // ─── Shared helpers ──────────────────────────────────────────────────────────
+
+/** An API call with the versions it was checked against, and a warning when a release ships another one. */
+function ApiCall({ call, shipped = [] }: { call: SoupCall; shipped?: readonly string[] }) {
+    const missing = shipped.filter(revision => !call.versions.includes(revision));
+    return (
+        <>
+            <Open to={call} />{' '}
+            <span className="soup-muted">
+                {call.versions.length > 0 ? call.versions.map(revision => `v${revision}`).join(', ') : 'No version stated'}
+            </span>
+            {call.versions.length > 0 && missing.length > 0 && (
+                <> <span className="soup-badge soup-badge--gap">Not checked against {missing.map(revision => `v${revision}`).join(', ')}</span></>
+            )}
+        </>
+    );
+}
 
 function Open({ to, strong }: { to: SoupLink; strong?: boolean }) {
     const inspect = useModelStore(s => s.inspectElement);
@@ -1066,4 +1451,317 @@ function testRows(
             </td>
         </tr>
     ));
+}
+
+function SystemSoupDefects({ view, search, mode }: { view: SoupSystemView; search: string; mode: 'tiles' | 'table' }) {
+    const { show } = useNavigation();
+    const term = search.trim().toLowerCase();
+    const rows = view.items.flatMap(item =>
+        item.defects.map(d => ({ item, ...d })),
+    ).filter(({ item, defect, versions, evaluations }) => {
+        if (!term) return true;
+        return [
+            item.entry.name, item.entry.ref, defect.name, defect.ref, defect.description,
+            ...versions, ...evaluations.flatMap(e => [e.name, e.decision, e.defectStatus, ...e.causes.map(c => c.name)]),
+        ].some(t => t?.toLowerCase().includes(term));
+    });
+
+    if (rows.length === 0) {
+        return <p className="dh-muted">{term ? 'No SOUP defect matches that search.' : `No supplier anomalies or defects recorded for ${view.system.name}.`}</p>;
+    }
+
+    if (mode === 'tiles') {
+        return (
+            <div data-testid="soup-defects-tiles">
+                <TileList
+                    view="tiles"
+                    label="SOUP defects"
+                    columns={['Defect', 'Status']}
+                    glyph={GLYPHS.element}
+                    items={rows.map(({ item, defect, versions, evaluations }) => {
+                        const status = evaluations.length === 0
+                            ? 'Not evaluated'
+                            : evaluations.map(ev => [ev.decision, ev.defectStatus].filter(Boolean).join(' · ') || 'Evaluated').join(', ');
+                        return {
+                            id: `${item.entry.id}:${defect.id}`,
+                            title: defect.ref ? `${defect.ref} ${defect.name}` : defect.name,
+                            meta: [item.entry.name, versions.length > 0 ? `v${versions.join(', v')}` : undefined, status].filter(Boolean).join(' · '),
+                            onOpen: () => show({ type: 'element-detail', elementId: defect.id }),
+                        };
+                    })}
+                />
+            </div>
+        );
+    }
+
+    return (
+        <div className="soup-card" data-testid="soup-defects-table">
+            <table className="dh-table soup-table">
+                <thead>
+                    <tr>
+                        <th>SOUP</th>
+                        <th>Affected version(s)</th>
+                        <th>Supplier defect / anomaly</th>
+                        <th>Evaluation &amp; status (IEC 62304 §7.1.3)</th>
+                        <th>Linked causes / risks</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map(({ item, defect, versions, evaluations }) => (
+                        <tr key={`${item.entry.id}:${defect.id}`}>
+                            <td>
+                                <Open to={item.entry} strong />
+                                {item.entry.ref && <div className="soup-code">{item.entry.ref}</div>}
+                            </td>
+                            <td>
+                                {versions.length > 0 ? versions.map(v => `v${v}`).join(', ') : <span className="soup-muted">—</span>}
+                            </td>
+                            <td>
+                                {defect.ref && <span className="soup-code">{defect.ref} </span>}
+                                <Open to={defect} strong />
+                                {defect.description && <div className="soup-muted">{defect.description}</div>}
+                            </td>
+                            <td>
+                                {evaluations.length === 0 ? (
+                                    <span className="soup-badge soup-badge--gap">Not evaluated</span>
+                                ) : (
+                                    evaluations.map(ev => (
+                                        <div key={ev.id}>
+                                            <span className={ev.defectStatus?.toLowerCase() === 'closed' ? 'soup-badge soup-badge--ok' : 'soup-badge soup-badge--warn'}>
+                                                {[ev.decision, ev.defectStatus].filter(Boolean).join(' · ') || 'Evaluated'}
+                                            </span>
+                                            <div className="soup-muted"><Open to={ev} /></div>
+                                        </div>
+                                    ))
+                                )}
+                            </td>
+                            <td>
+                                {evaluations.flatMap(e => e.causes).length === 0 ? (
+                                    <span className="soup-muted">—</span>
+                                ) : (
+                                    evaluations.flatMap(e => e.causes).map(cause => (
+                                        <div key={cause.id}><Open to={cause} /></div>
+                                    ))
+                                )}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+function SystemSoupTraceability({ view, search, mode }: { view: SoupSystemView; search: string; mode: 'tiles' | 'table' }) {
+    const { show } = useNavigation();
+    const term = search.trim().toLowerCase();
+    const rows = view.items.flatMap(item => {
+        const components = item.entry.components.length > 0 ? item.entry.components : [item.entry];
+        const apiFunctions = item.entry.functions.flatMap((fn): (SoupCall | SoupFunction)[] =>
+            fn.apiFunctions.length > 0 ? fn.apiFunctions : [fn],
+        );
+        const shippedRevs = item.shippedVersions.map(v => v.revision);
+        return item.requirements.map(req => ({ item, req, components, apiFunctions, shippedRevs }));
+    }).filter(({ item, req, components, apiFunctions }) => {
+        if (!term) return true;
+        return [
+            item.entry.name, item.entry.ref, req.name, req.ref, req.text,
+            ...components.map(c => c.name),
+            ...apiFunctions.map(f => f.name),
+            ...req.tests.map(t => t.name),
+        ].some(t => t?.toLowerCase().includes(term));
+    });
+
+    if (rows.length === 0) {
+        return <p className="dh-muted">{term ? 'No traceability row matches that search.' : `No SOUP requirements linked in ${view.system.name} yet.`}</p>;
+    }
+
+    if (mode === 'tiles') {
+        return (
+            <div data-testid="soup-traceability-tiles">
+                <TileList
+                    view="tiles"
+                    label="SOUP traceability"
+                    columns={['Requirement', 'Coverage']}
+                    glyph={GLYPHS.workflow}
+                    items={rows.map(({ item, req, apiFunctions }) => ({
+                        id: `${item.entry.id}:${req.id}`,
+                        title: req.ref ? `${req.ref} ${req.name}` : req.name,
+                        meta: [
+                            item.entry.name,
+                            apiFunctions.length > 0 ? `${apiFunctions.length} API` : 'No API',
+                            req.tests.length > 0 ? `${req.tests.length} test${req.tests.length === 1 ? '' : 's'}` : 'No test',
+                        ].join(' · '),
+                        onOpen: () => show({ type: 'element-detail', elementId: req.id }),
+                    }))}
+                />
+            </div>
+        );
+    }
+
+    return (
+        <div className="soup-card" data-testid="soup-traceability-table">
+            <table className="dh-table soup-table">
+                <thead>
+                    <tr>
+                        <th>SOUP requirement</th>
+                        <th>SOUP component</th>
+                        <th>SOUP API / function</th>
+                        <th>Unit / verification tests</th>
+                        <th>Evidence</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.flatMap(({ item, req, components, apiFunctions, shippedRevs }) =>
+                        testRows(`${item.entry.id}:${req.id}`, req, shippedRevs, rowSpan => (
+                            <>
+                                <td rowSpan={rowSpan}><RequirementLabel of={req} /></td>
+                                <td rowSpan={rowSpan}>
+                                    <Open to={item.entry} strong />
+                                    {components.filter(c => c.id !== item.entry.id).map(comp => (
+                                        <div key={comp.id} className="soup-muted"><Open to={comp} /></div>
+                                    ))}
+                                </td>
+                                <td rowSpan={rowSpan}>
+                                    {apiFunctions.length === 0 ? (
+                                        <span className="soup-badge soup-badge--gap">No API / function</span>
+                                    ) : (
+                                        apiFunctions.map(fn => (
+                                            <div key={fn.id}>{'versions' in fn ? <ApiCall call={fn} shipped={shippedRevs} /> : <Open to={fn} />}</div>
+                                        ))
+                                    )}
+                                </td>
+                            </>
+                        ), true),
+                    )}
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+function SystemSoupRisk({ view, search, mode }: { view: SoupSystemView; search: string; mode: 'tiles' | 'table' }) {
+    const { show } = useNavigation();
+    const term = search.trim().toLowerCase();
+    const factOf = (item: SoupSystemItem, pattern: RegExp) =>
+        item.entry.facts.find(f => pattern.test(f.label))?.value;
+
+    const failureRows = view.items.flatMap(item =>
+        item.failureModes.map(fm => ({
+            item,
+            fm,
+            safetyClass: factOf(item, /safety class/i),
+            integration: factOf(item, /integration/i),
+            acceptance: factOf(item, /risk acceptance/i),
+        })),
+    ).filter(({ item, fm, safetyClass, integration, acceptance }) => {
+        if (!term) return true;
+        return [
+            item.entry.name, item.entry.ref, fm.name, fm.ref, fm.effect,
+            safetyClass, integration, acceptance,
+            ...fm.mitigations.map(m => m.name),
+        ].some(t => t?.toLowerCase().includes(term));
+    });
+
+    const unclassifiedCount = view.items.filter(item => !factOf(item, /safety class/i)).length;
+    const withoutRiskCount = view.items.filter(item => item.failureModes.length === 0).length;
+
+    if (failureRows.length === 0) {
+        return (
+            <div data-testid="soup-risk-empty">
+                <p className="dh-muted">
+                    {term
+                        ? 'No SOUP failure mode or risk matches that search.'
+                        : `No SOUP failure modes recorded in ${view.system.name} yet.`}
+                </p>
+                {!term && view.items.length > 0 && (
+                    <p className="soup-muted">
+                        {withoutRiskCount} of {view.items.length} SOUP item{view.items.length === 1 ? '' : 's'} have no failure mode linked; {unclassifiedCount} have no safety class set. Use <strong>+ Add failure mode</strong> above to record SOUP failure modes and risk controls (IEC 62304 §7.1.2).
+                    </p>
+                )}
+            </div>
+        );
+    }
+
+    if (mode === 'tiles') {
+        return (
+            <div data-testid="soup-risk-tiles">
+                <TileList
+                    view="tiles"
+                    label="SOUP failure modes & risks"
+                    columns={['Failure mode', 'Summary']}
+                    glyph={GLYPHS.element}
+                    items={failureRows.map(({ item, fm, safetyClass }) => ({
+                        id: `${item.entry.id}:${fm.id}`,
+                        title: fm.ref ? `${fm.ref} ${fm.name}` : fm.name,
+                        meta: [
+                            item.entry.name,
+                            safetyClass,
+                            fm.mitigations.length > 0 ? `${fm.mitigations.length} mitigation${fm.mitigations.length === 1 ? '' : 's'}` : 'No mitigation',
+                        ].filter(Boolean).join(' · '),
+                        onOpen: () => show({ type: 'element-detail', elementId: fm.id }),
+                    }))}
+                />
+                {withoutRiskCount > 0 && (
+                    <p className="soup-muted" style={{ marginTop: 12 }}>
+                        {withoutRiskCount} other SOUP item{withoutRiskCount === 1 ? '' : 's'} in {view.system.name} have no failure modes recorded yet.
+                    </p>
+                )}
+            </div>
+        );
+    }
+
+    return (
+        <div className="soup-card" data-testid="soup-risk-table">
+            <table className="dh-table soup-table">
+                <thead>
+                    <tr>
+                        <th>Failure mode (IEC 62304 §7.1.2)</th>
+                        <th>SOUP</th>
+                        <th>Safety class &amp; segregation (§5.3.5)</th>
+                        <th>Mitigations / risk controls</th>
+                        <th>Risk acceptance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {failureRows.map(({ item, fm, safetyClass, integration, acceptance }) => (
+                        <tr key={`${item.entry.id}:${fm.id}`}>
+                            <td>
+                                {fm.ref && <span className="soup-code">{fm.ref} </span>}
+                                <Open to={fm} strong />
+                                {fm.effect && <div className="soup-muted">{fm.effect}</div>}
+                            </td>
+                            <td>
+                                <Open to={item.entry} strong />
+                                {item.entry.ref && <div className="soup-code">{item.entry.ref}</div>}
+                            </td>
+                            <td>
+                                {!safetyClass && !integration ? (
+                                    <span className="soup-badge soup-badge--gap">Not classified</span>
+                                ) : (
+                                    <div>
+                                        {safetyClass && <div><strong>{safetyClass}</strong></div>}
+                                        {integration && <div className="soup-muted">{integration}</div>}
+                                    </div>
+                                )}
+                            </td>
+                            <td>
+                                {fm.mitigations.length === 0 ? (
+                                    <span className="soup-badge soup-badge--gap">No mitigation</span>
+                                ) : (
+                                    fm.mitigations.map(m => <div key={m.id}><Open to={m} /></div>)
+                                )}
+                            </td>
+                            <td>{acceptance || <span className="soup-muted">—</span>}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+            {withoutRiskCount > 0 && (
+                <p className="soup-muted" style={{ marginTop: 10 }}>
+                    {withoutRiskCount} other SOUP item{withoutRiskCount === 1 ? '' : 's'} in {view.system.name} have no failure modes recorded yet.
+                </p>
+            )}
+        </div>
+    );
 }

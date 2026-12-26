@@ -29,10 +29,14 @@ export interface SoupRequirement extends SoupLink {
     tests: SoupTest[];
     soup: SoupLink[];
 }
+/** A call to the API of a SOUP item, with the revisions of it the call was checked against. */
+export interface SoupCall extends SoupLink {
+    versions: string[];
+}
 export interface SoupFunction extends SoupLink {
     ref?: string;
     description?: string;
-    apiFunctions: SoupLink[];
+    apiFunctions: SoupCall[];
 }
 export interface SoupDefect extends SoupLink {
     ref?: string;
@@ -56,6 +60,8 @@ export interface SoupEntryVersion {
     shipped: boolean;
     /** Supplier defects affecting this version (`affectsRelease`). */
     defects: SoupDefect[];
+    /** The API calls checked against this version (`callsVersion`). */
+    calls: SoupLink[];
     systems: string[];
 }
 export interface SoupSystemUsage extends SoupLink {
@@ -119,6 +125,7 @@ export interface SoupSystemSummary {
 export interface SoupSystemChoice {
     id: string;
     name: string;
+    scope?: 'sos' | 'system';
     releases: ReleaseRecordRow[];
     soupCount: number;
 }
@@ -210,12 +217,16 @@ export function soupLibrary(model: MemoModelDTO): SoupPageData {
     const link = (id: string): SoupLink => ({ id, name: model.elements[id]?.name || last(id) });
     const refOf = (id: string) => model.elements[id]?.displayId ?? model.elements[id]?.shortId;
 
+    const revisionOf = (id: string) => model.elements[id]?.attributes?.revision || link(id).name;
+    const byRevision = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+
     const allocated = ends('allocatedTo').to;
     const performs = ends('performs').from;
     const satisfying = ends('satisfiedBy').to;
     const tests = ends('verifiedBy').from;
     const evidence = ends('producesEvidence').from;
     const affects = ends('affectsRelease').to;
+    const callsVersion = ends('callsVersion');
 
     const allReleases = releaseRecords(model, null, null);
     const releaseById = new Map(allReleases.map(r => [r.id, r]));
@@ -223,11 +234,18 @@ export function soupLibrary(model: MemoModelDTO): SoupPageData {
     const sysReleasesById = new Map(sysReleases.map(s => [s.systemId, s]));
 
     const systemNames = new Map<string, string>();
+    const systemScopes = new Map<string, 'sos' | 'system'>();
     for (const w of model.workspaceMembership?.workspaces ?? []) {
-        if (w.scope === 'system') systemNames.set(w.root, w.name);
+        if (w.scope === 'sos' || w.scope === 'system') {
+            systemNames.set(w.root, w.name);
+            systemScopes.set(w.root, w.scope);
+        }
     }
     for (const s of sysReleases) {
-        if (s.systemId && !systemNames.has(s.systemId)) systemNames.set(s.systemId, s.systemName);
+        if (s.systemId && !systemNames.has(s.systemId)) {
+            systemNames.set(s.systemId, s.systemName);
+            systemScopes.set(s.systemId, 'system');
+        }
     }
 
     const requirementCache = new Map<string, SoupRequirement>();
@@ -281,7 +299,10 @@ export function soupLibrary(model: MemoModelDTO): SoupPageData {
                 ...link(id),
                 ref: refOf(id),
                 description: model.elements[id]?.doc,
-                apiFunctions: follow(performs, [id]).map(link).sort(byName),
+                apiFunctions: follow(performs, [id]).map(callId => ({
+                    ...link(callId),
+                    versions: follow(callsVersion.from, [callId]).map(revisionOf).sort(byRevision),
+                })).sort(byName),
             }))
             .sort(byName);
 
@@ -306,6 +327,7 @@ export function soupLibrary(model: MemoModelDTO): SoupPageData {
                 releases: rels,
                 shipped: rels.some(r => r.shipped),
                 defects: follow(affects, [v.id]).map(defect).sort(byName),
+                calls: follow(callsVersion.to, [v.id]).map(link).sort(byName),
                 systems: [...(use.get(v.id) ?? [])],
             };
         });
@@ -356,6 +378,7 @@ export function soupLibrary(model: MemoModelDTO): SoupPageData {
     }
 
     const choiceIds = new Set<string>([
+        ...systemNames.keys(),
         ...soupCountBySystem.keys(),
         ...sysReleases.map(s => s.systemId).filter(Boolean),
     ]);
@@ -367,11 +390,12 @@ export function soupLibrary(model: MemoModelDTO): SoupPageData {
             return {
                 id,
                 name: systemNames.get(id)!,
+                scope: systemScopes.get(id) ?? 'system',
                 releases,
                 soupCount: soupCountBySystem.get(id) ?? 0,
             };
         })
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .sort((a, b) => Number(b.scope === 'sos') - Number(a.scope === 'sos') || a.name.localeCompare(b.name, undefined, { numeric: true }));
 
     return { entries, systems };
 }

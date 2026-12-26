@@ -13,7 +13,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { resolve, join } from 'node:path';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import type { MemoPlugin, PluginEntry, PluginManifest } from './plugin-types.js';
 import { PluginRegistry } from './plugin-registry.js';
 
@@ -106,10 +106,10 @@ function resolveModulePath(moduleName: string, projectDir: string): string {
     // Local path: starts with . or /
     if (moduleName.startsWith('.') || moduleName.startsWith('/')) {
         const absolute = resolve(projectDir, moduleName);
-        // Check for .js, .ts, .mjs variants
-        for (const ext of ['', '.js', '.mjs', '/index.js', '/index.mjs']) {
+        // A file, or the folder of a plugin: its index, or the built entry `new plugin` sets up
+        for (const ext of ['', '.js', '.mjs', '/index.js', '/index.mjs', '/lib/index.js']) {
             const candidate = absolute + ext;
-            if (existsSync(candidate)) return candidate;
+            if (statSync(candidate, { throwIfNoEntry: false })?.isFile()) return candidate;
         }
         return absolute; // Let import() fail with a clear error
     }

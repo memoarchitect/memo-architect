@@ -1,4 +1,5 @@
 import { useModelStore } from '../store/model-store';
+import { PageFrame } from '../components/ui/PageFrame';
 import { ImportSources } from '../components/ImportSources';
 
 interface ImportOption {
@@ -24,21 +25,8 @@ export function ImportView() {
     ];
 
     return (
-        <div
-            style={{
-                flex: 1, overflow: 'auto', padding: '40px 48px',
-                background: 'linear-gradient(135deg, #F0F4F7 0%, #E8EFF3 100%)',
-                minHeight: 0,
-            }}
-        >
-            <div style={{ maxWidth: 720, margin: '0 auto' }}>
-                <h1 style={{ fontSize: '22px', fontWeight: 700, color: '#1B3A4B', marginBottom: 6 }}>
-                    Import
-                </h1>
-                <p style={{ fontSize: '14px', color: '#6B7280', marginBottom: 36 }}>
-                    Bring data into your model from external sources.
-                </p>
-
+        <PageFrame title="Import" tone={1} about="Bring data into your model from other tools and files.">
+            <div style={{ maxWidth: 760 }}>
                 <ImportSources />
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -93,6 +81,6 @@ export function ImportView() {
                     })}
                 </div>
             </div>
-        </div>
+        </PageFrame>
     );
 }

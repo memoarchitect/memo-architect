@@ -18,6 +18,8 @@ type Model = MemoModelDTO | null | undefined;
 export interface ElementPresentation {
     /** What the element is called. */
     name: string;
+    /** The SysML v2 construct keyword («part», «action», «requirement», ...). */
+    construct: string;
     /** The ontology kind it is, by label («System function»), past any project definition it is typed by. */
     stereotype: string;
     /** The type it is declared with (`: InfusionSystem`), by label: the project's definition when it has one. */
@@ -69,10 +71,19 @@ export function usageDisplayName(model: MemoModelDTO, usage: Element): string {
     return (definitionId && model.elements[definitionId]?.attributes?.label) || usage.name;
 }
 
-/** An element's name, stereotype, declared type and colour. */
+/** The SysML v2 construct keyword for an element's ontology kind (`part`, `action`, `requirement`, ...). */
+export function constructOf(model: MemoModelDTO, element: Pick<Element, 'kind'>): string {
+    const baseKind = ontologyKindOf(model, model.registries, element.kind);
+    const raw = model.registries?.kinds.find(k => k.name === baseKind)?.construct;
+    if (!raw) return 'part';
+    return raw.replace(/\s+def$/, '').trim() || 'part';
+}
+
+/** An element's name, SysML construct, stereotype, declared type and colour. */
 export function presentElement(model: Model, element: Pick<Element, 'kind' | 'name'>): ElementPresentation {
     return {
         name: element.name,
+        construct: model ? constructOf(model, element) : 'part',
         stereotype: model ? stereotypeOf(model, element) : element.kind,
         typeName: typeLabel(model, element.kind),
         color: elementColor(element, model),

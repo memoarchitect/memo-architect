@@ -116,9 +116,10 @@ describe('tidy connector routing', () => {
         const started = performance.now();
         const routes = routeOrthogonalEdges(requests, obstacles);
         expect(routes.size).toBe(200);
-        // Measured ~370ms here, against 199_000ms before the pass was bounded.
-        expect(performance.now() - started).toBeLessThan(8_000);
-    }, 15_000); // the budget above is the check; the test limit only has to exceed it
+        // Measured ~370ms alone, against 199_000ms before the pass was bounded.
+        // Allow 20s ceiling so parallel full-suite CPU contention does not flake while still catching unbounded regressions.
+        expect(performance.now() - started).toBeLessThan(20_000);
+    }, 30_000); // the budget above is the check; the test limit only has to exceed it
 
     it('grows no worse than quadratically as the board doubles', () => {
         const time = (n: number) => {

@@ -46,6 +46,7 @@ consider.
 |---|---|
 | `TracesRisk` | One risk element leads to the next in the chain. |
 | `Causes` | A cause produces an effect; `causeKind` says how (for example, use error leads to hazard). |
+| `HazardArisesIn` | This hazard arises in this scenario, step or function. |
 | `LeadsToHarm` | A situation leads to a harm. |
 | `EstimatedFor` | This risk is estimated for this harm or situation. |
 | `AssessedAgainst` | This risk is assessed against this matrix. |
@@ -73,12 +74,15 @@ connection : Mitigates connect control ::> lockoutControl to mitigatedElement ::
 
 ## In Architect
 
+- **Apps & Tools › Safety and risk** shows the hazard libraries, the risk estimates,
+  the hardware and software failure modes, the use-related risks and the clinical harms, each as a sheet
+  or in the explorer.
 - A **risk chain** diagram (`risk`) is a [general view](../views/general.md)
   laid out along the chain.
 - An **FMEA** view (`fmea`) is a [grid view](../views/grid.md).
-- **Sidebar › Views › Traceability Matrix** relates risk items to requirements and
+- **Apps & Tools › Traceability** relates risk items to requirements and
   verification.
-- **Sidebar › Views › Documents** generates the risk management file from this layer.
+- **Apps & Tools › Documents** generates the risk management file from this layer.
 
 ## Review checklist
 

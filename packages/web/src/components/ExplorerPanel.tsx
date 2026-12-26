@@ -60,6 +60,7 @@ import { kindExtensionTag } from '../lib/extensions';
 import { useOpenDomain } from '../lib/open-domain';
 import { operationalLevelLabel } from '../lib/pathways';
 import * as elementColors from '../lib/element-colors';
+import { itemColor } from '../lib/item-colors';
 import { placeOf } from '../navigation/nav-sections';
 
 const ScenarioExplorer = lazy(() => import('../views/ScenarioEditor').then(module => ({ default: module.ScenarioEditor })));
@@ -703,9 +704,6 @@ export function folderMenuTarget(id: string): { type: 'kind'; kind: string; pack
     return { type: 'folder', packageName: folderPackage(id) };
 }
 
-/** A folded usage is tinted so it reads as an instance, not a peer definition. */
-const USAGE_TINT = '#7C3AED';
-
 /** Which group a subtree sits in, so a row listed under two groups (a shared element) expands in one only. */
 const ExpandScopeContext = createContext('');
 /** The elements more than one system holds. They carry a Shared badge in every explorer mode. */
@@ -768,8 +766,7 @@ export function RecursiveTree({
                                 expanded={isExpanded}
                                 onToggle={() => toggleExpand(keyOf(node.id))}
                                 onContextMenu={e => onContextMenu(e, 'folder', node.id)}
-                                color={node.isUsagesFolder ? USAGE_TINT : baseColor}
-                                tint={node.isUsagesFolder ? USAGE_TINT : undefined}
+                                color={baseColor}
                                 pkg={node.id.startsWith('f:') || node.id.startsWith('sf:')}
                                 tag={<KindTag extension={node.tag} />}
                             />
@@ -785,7 +782,7 @@ export function RecursiveTree({
                                     selectedElementIds={selectedElementIds}
                                     toggleElementSelection={toggleElementSelection}
                                     violationCounts={violationCounts}
-                                    baseColor={node.isUsagesFolder ? USAGE_TINT : baseColor}
+                                    baseColor={baseColor}
                                     onContextMenu={onContextMenu}
                                     onDragStart={onDragStart}
                                     onDrop={onDrop}
@@ -799,7 +796,7 @@ export function RecursiveTree({
                     const isSelected = selectedElementId === el.id;
                     const isChecked = selectedElementIds.has(el.id);
                     const vCount = violationCounts.get(el.id) || 0;
-                    const layerClr = node.isUsage ? USAGE_TINT : elementColors.elementColor(el);
+                    const layerClr = elementColors.elementColor(el);
                     // An element row now carries children of its own — the parts
                     // it composes, and its Usages folder — so it needs the same
                     // disclosure control a package folder has.
@@ -811,7 +808,7 @@ export function RecursiveTree({
                         <ExplorerTreeRow
                             id={el.id}
                             ariaLabel={el.name}
-                            label={<ExplorerElementIdentity element={el} selected={isSelected} tint={node.isUsage ? USAGE_TINT : undefined} />}
+                            label={<ExplorerElementIdentity element={el} selected={isSelected} />}
                             depth={compose}
                             // Folders already indent what they hold; only a part composed under an element steps in further.
                             indent={4 + compose * ELEMENT_INDENT + (node.isUsage ? 16 : 0)}
@@ -2607,7 +2604,19 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
     const allFeatures = useMemo(() => featureViewpoints(wholeModel), [wholeModel]);
     const sections = useMemo(() => {
         if (!model || !bySystem) return [];
-        const views = systemSections(model.diagrams ?? [], view => homeOfView(view, membership), membership);
+        const scoped = model.diagrams ?? [];
+        const scopedIds = new Set(scoped.map(v => v.id));
+        const unlinked = (wholeModel?.diagrams ?? []).filter(v =>
+            !scopedIds.has(v.id) && !homeOfView(v, wholeModel?.workspaceMembership),
+        );
+        const allViews = [...scoped, ...unlinked];
+        const homeOf = (view: DiagramDTO): string | undefined => {
+            if (view.matrix?.system) return homeOfView(view, membership);
+            const hasSystemElement = (view.elementIds ?? []).some(id => Boolean(membership?.home?.[id]));
+            if (!hasSystemElement) return undefined;
+            return homeOfView(view, membership);
+        };
+        const views = systemSections(allViews, homeOf, membership);
         // A feature that shows no view yet is listed at its own home, which may have no view either.
         const bare = allFeatures.features.filter(feature => feature.diagrams.length === 0 && model.elements[feature.featureId]);
         const homes = systemSections(bare, feature => membership?.home?.[feature.featureId], membership);
@@ -2615,7 +2624,7 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
             [...views, ...homes.filter(home => !views.some(section => section.key === home.key)).map(home => ({ ...home, items: [] as DiagramDTO[] }))],
             section => section.root, membership,
         ).map(({ items: [section] }) => ({ ...section, model: { ...model, diagrams: section.items } }));
-    }, [model, bySystem, membership, allFeatures]);
+    }, [model, wholeModel, bySystem, membership, allFeatures]);
 
     const tree = (sectionModel: MemoModelDTO | null, scope: string, keepFeature: (id: string) => boolean) => (
         <ViewpointTree
@@ -2623,15 +2632,34 @@ function ViewExplorerContent({ searchTerm }: { searchTerm: string }) {
             features={featureViewpointsAmong(allFeatures, sectionModel?.diagrams ?? [], keepFeature)}
         />
     );
+    const setActiveView = useModelStore(s => s.setActiveView);
+    const activeView = useModelStore(s => s.activeView);
+    const showTablesRow = !searchTerm || 'tables tabular views'.includes(searchTerm.trim().toLowerCase());
+    const tablesRow = showTablesRow && (
+        <div className="mb-1 pb-1" style={{ borderBottom: `1px solid ${COLOR.borderLight}` }}>
+            <ExplorerTreeRow
+                id="view-explorer-tables"
+                depth={0}
+                hasChildren={false}
+                expanded={false}
+                label="Tables"
+                icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M9 3v18" /></svg>}
+                selected={activeView.type === 'tabular'}
+                onClick={() => setActiveView({ type: 'tabular' })}
+            />
+        </div>
+    );
     if (!bySystem) {
         return (
             <div className="flex-1 overflow-y-auto py-1" style={{ fontSize: FONT.explorer.item }}>
+                {tablesRow}
                 {tree(model, '', id => !workspace || Boolean(model?.elements[id]))}
             </div>
         );
     }
     return (
         <div className="flex-1 overflow-y-auto py-1" style={{ fontSize: FONT.explorer.item }}>
+            {tablesRow}
             {sections.map(section => {
                 const count = viewsMatching(section.items, searchTerm).length;
                 if (searchTerm && count === 0) return null;
@@ -2942,7 +2970,7 @@ function ViewpointTree({ searchTerm, model, scope, features, expanded, toggle }:
     const renderViewpoint = (vp: ViewpointDTO, depth: number): React.ReactNode => {
                 const children = viewpointChildren.get(vp.id) ?? [];
                 const isExpanded = isOpen(vp.id);
-                const vpColor = vp.visibleLayers?.[0] ? elementColors.layerColor(vp.visibleLayers[0]) : COLOR.muted;
+                const vpColor = itemColor('viewpoints');
                 const allDiagrams = globalDiagramsFor(vp.id);
                 const displayedDiags = filterDiagrams(allDiagrams);
                 const familyCount = (function total(node: ViewpointDTO): number {
@@ -3394,7 +3422,7 @@ function PackageFoldersToggle() {
     );
 }
 
-export function ExplorerPanel() {
+export function ExplorerPanel({ browser }: { browser?: 'catalog' | 'diagram' }) {
     // Re-render when a feature is switched on or off in Settings: isFeatureEnabled reads the saved list.
     useModelStore(state => state.features);
     const explorerTab = useModelStore(s => s.explorerTab);
@@ -3415,13 +3443,13 @@ export function ExplorerPanel() {
     // opening a use case from Use Cases keeps it "Use Cases"; the page's name bar reads the same.
     // What the panel holds, chosen once: the tree below and the title both follow it. The title is the menu's name
     // for that mode (navigation/nav-sections.ts, placeOf), so opening a use case from Use Cases keeps "Use Cases".
-    const content = activeView.type === 'diagram' && !viewpointDiagram ? 'catalog'
+    const content = browser ?? (activeView.type === 'diagram' && !viewpointDiagram ? 'catalog'
         : activeMode === 'dashboard' ? 'dashboard'
         : documentsOpen ? 'dhf'
         : activeMode === 'diagram' || viewpointDiagram ? 'diagram'
         : activeMode === 'ontology' ? 'ontology'
         : activeMode === 'scenario' ? 'scenario'
-        : 'catalog';
+        : 'catalog');
     const explorerLabel = placeOf({ type: 'welcome' }, content)?.label ?? 'Model Explorer';
     // Keep explorerTab store in sync for components that read it (CommandPalette, WorkspaceManager, etc.)
     useEffect(() => {

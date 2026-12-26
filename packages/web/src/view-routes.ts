@@ -25,6 +25,16 @@ import type { ActiveView } from './store/model-store';
  */
 const STATIC_VIEW_PATHS: Record<string, string> = {
     dashboard: '/',
+    systems: '/systems',
+    logical: '/logical',
+    software: '/software',
+    hardware: '/hardware',
+    sbom: '/sbom',
+    bom: '/bom',
+    context: '/context',
+    clinical: '/clinical',
+    operational: '/operational',
+    functional: '/functional',
     explore: '/explore',
     dsm: '/dsm',
     ontology: '/ontology',
@@ -32,11 +42,15 @@ const STATIC_VIEW_PATHS: Record<string, string> = {
     interfaces: '/interfaces',
     'suspect-links': '/suspect-links',
     variability: '/variability',
+    capabilities: '/capabilities',
+    features: '/features',
+    'capabilities-features': '/capabilities-features',
     'scenario-editor': '/use-cases',
     'model-diff': '/diff',
     statistics: '/statistics',
     'dhf-dashboard': '/documents',
     'dhf-dashboard-legacy': '/documents/legacy',
+    glossary: '/glossary',
     ai: '/ai',
     ask: '/ask',
     'sysml-generator': '/generate',
@@ -48,9 +62,17 @@ const STATIC_VIEW_PATHS: Record<string, string> = {
     'ui-screens': '/ui-screens',
     rules: '/rules',
     dashboards: '/dashboards',
+    'apps-directory': '/apps',
+    'nested-system-explorer': '/nested-system-explorer',
     change: '/projects',
     releases: '/releases',
     soup: '/soup',
+    requirements: '/requirements',
+    risk: '/risk',
+    'human-factors': '/human-factors',
+    cybersecurity: '/cybersecurity',
+    verification: '/verification',
+    functions: '/functions',
     settings: '/settings',
 };
 
@@ -74,6 +96,35 @@ const PATH_TO_STATIC_VIEW: Record<string, string> = {
     ),
     ...ALIAS_PATHS,
 };
+
+/** What each level is called, in the menus, on Home and on its own page. */
+export const LEVEL_NAMES = { clinical: 'Clinical Procedures', operational: 'Operational', functional: 'Functional' } as const;
+
+/** The pages that read the work at one level: clinical, operational or functional. */
+export function isWorkLevel(view: string | undefined): view is 'clinical' | 'operational' | 'functional' {
+    return view === 'clinical' || view === 'operational' || view === 'functional';
+}
+
+/** Pages that show the whole model whatever system is chosen, such as Home, Systems and the levels. */
+const WHOLE_MODEL_VIEWS: ReadonlySet<string> = new Set(['dashboard', 'apps-directory', 'nested-system-explorer', 'glossary', 'systems', 'logical', 'context', 'requirements', 'risk', 'human-factors', 'cybersecurity', 'verification', 'functions', 'clinical', 'operational', 'functional', 'capabilities', 'features', 'capabilities-features', 'software', 'hardware', 'sbom', 'bom', 'dhf-dashboard', 'ui-screens',
+    'ontology', 'rules', 'model-diff', 'import', 'settings']);
+
+/** The chosen system, on a page that narrows to it. On one that shows the whole model it is kept for the next
+ * scoped page, and an old link to such a page must not overwrite it. */
+export function workspaceForRoute(pathname: string, workspace: string | null): string | null {
+    const path = pathname.replace(/\/+$/, '') || '/';
+    const view = PATH_TO_STATIC_VIEW[path] ?? pathToView(path)?.type;
+    return view && WHOLE_MODEL_VIEWS.has(view) ? null : workspace;
+}
+
+/** The system a page shows, for the name in the top bar; null for the whole model. Books names its system in its address. */
+export function systemOnPage(pathname: string, search: string, workspace: string | null): string | null {
+    const params = new URLSearchParams(search);
+    if (pathname.replace(/\/+$/, '') !== '/viewpoints') return workspaceForRoute(pathname, workspace);
+    const named = params.get('bookSystem');
+    if (named) return named.replace(/^ws:/, '');
+    return ['subsystem', 'library', 'book'].some(name => params.has(name)) ? workspace : null;
+}
 
 /** Lower-case and hyphenate a segment so it survives a round trip through a URL. */
 export function slug(value: string): string {
@@ -130,6 +181,13 @@ export function viewToPath(view: ActiveView): string | null {
         // The tab rides in the path, so each settings page can be linked to.
         case 'settings':
             return view.section ? `/settings/${encodeURIComponent(view.section)}` : '/settings';
+        // Each reading of the page can be linked to.
+        case 'risk':
+            return view.view ? `/risk/${encodeURIComponent(view.view)}` : '/risk';
+        case 'cybersecurity':
+            return view.view ? `/cybersecurity/${encodeURIComponent(view.view)}` : '/cybersecurity';
+        case 'verification':
+            return view.view ? `/verification/${encodeURIComponent(view.view)}` : '/verification';
         case 'soup':
             return view.tab === 'system' ? '/soup/system' : '/soup';
         case 'ontology-detail':
@@ -241,12 +299,28 @@ export function pathToView(pathname: string, search = ''): ActiveView | null {
         return { type: 'settings', section: decodeURIComponent(segments[1]) };
     }
 
+    // /risk/:view
+    if (segments[0] === 'risk' && segments.length === 2) {
+        return { type: 'risk', view: decodeURIComponent(segments[1]) };
+    }
+    // /cybersecurity/:view
+    if (segments[0] === 'cybersecurity' && segments.length === 2) {
+        return { type: 'cybersecurity', view: decodeURIComponent(segments[1]) };
+    }
+    // /verification/:view
+    if (segments[0] === 'verification' && segments.length === 2) {
+        return { type: 'verification', view: decodeURIComponent(segments[1]) };
+    }
+
     // /soup/:tab
     if (segments[0] === 'soup' && segments.length === 2) {
         const seg = segments[1];
         if (seg === 'system' || seg === 'systems') return { type: 'soup', tab: 'system' };
         if (seg === 'requirements') return { type: 'soup', tab: 'system', section: 'by-soup' };
         if (seg === 'by-requirement') return { type: 'soup', tab: 'system', section: 'by-requirement' };
+        if (seg === 'defects') return { type: 'soup', tab: 'system', section: 'defects' };
+        if (seg === 'traceability') return { type: 'soup', tab: 'system', section: 'traceability' };
+        if (seg === 'risk') return { type: 'soup', tab: 'system', section: 'risk' };
         return { type: 'soup' };
     }
 

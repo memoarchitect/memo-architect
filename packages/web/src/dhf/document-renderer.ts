@@ -29,9 +29,9 @@
 
 import { columnCell, columnLabel } from './query-columns';
 import { documentRows } from './query-context';
-import { executeQuery, interfacesDocument, interfacesLayout, parseColumn, parseInterfacesDirective, parseMemoQuery, resolveColumns, rowField, type QueryRow, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
+import { exchangesDocument, executeQuery, selectsExchanges, validateExchangesSpec, interfacesDocument, interfacesLayout, parseColumn, parseInterfacesDirective, parseMemoQuery, resolveColumns, rowField, type QueryRow, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
-import { effectiveProductName, resolveDocumentSystem } from './document-chrome';
+import { effectiveVersion, effectiveProductName, resolveDocumentSystem } from './document-chrome';
 import { extractFrontmatterScalar } from './template-utils';
 import {
     diagramDrawsPicture, diagramEmbedFromDirective, diagramTextMarkdown, parseDiagramQuery, resolveDiagramRef, splitDirectiveOptions,
@@ -236,7 +236,7 @@ function resolveDirectives(
             '| IEC 62304:2006+AMD1:2015 | Medical device software life cycle |',
             '| IEC 62366-1:2015+AMD1:2020 | Usability engineering for medical devices |',
             '| ISO 13485:2016 | Quality management systems for medical devices |',
-            '| 21 CFR Part 820 | Quality System Regulation |',
+            '| 21 CFR Part 820 | Quality Management System Regulation |',
             '| IEC 81001-5-1:2021 | Health software and health IT systems security |',
         ].join('\n'),
     );
@@ -264,13 +264,12 @@ function resolveDirectives(
     // {{project.*}} — frontmatter overrides → system-aware product → global settings
     const fmCompany = extractFrontmatterScalar(rawSource, 'company');
     const fmDeviceType = extractFrontmatterScalar(rawSource, 'device_type') ?? extractFrontmatterScalar(rawSource, 'deviceType');
-    const fmVersion = extractFrontmatterScalar(rawSource, 'version');
     const fmPhase = extractFrontmatterScalar(rawSource, 'phase');
     const projectMap: Record<string, string> = {
         company: fmCompany || settings.company,
         product: effectiveProductName(doc, model, settings, rawSource),
         device_type: fmDeviceType || settings.deviceType,
-        version: fmVersion || settings.version,
+        version: effectiveVersion(doc, model, settings, rawSource),
         phase: fmPhase || settings.phase,
         authors: doc.authors?.split('\n').map(l => l.split('|')[0]?.trim()).filter(Boolean).join(', ') || '—',
     };
@@ -281,7 +280,7 @@ function resolveDirectives(
     });
 
     // {{system.*}} — resolved from doc.systemId in the live model
-    const sys = resolveDocumentSystem(doc, model);
+    const sys = resolveDocumentSystem(doc, model, settings);
     content = content.replace(/\{\{system\.([^}]+)\}\}/g, (_m, key: string) => {
         const cleanKey = key.trim();
         let val: string | undefined;
@@ -408,6 +407,13 @@ function resolveDirectives(
         // The rows are the export's own (query-rows.ts), so the two cannot disagree on what a document contains.
         const spec = parseMemoQuery(block);
         if (!spec) return '<span class="directive-error">⚠ memo-query — this block is not a list of `key: value` lines</span>';
+        // `select: exchanges`: the table the export writes, cut to the preview's length.
+        if (selectsExchanges(spec)) {
+            const problems = validateExchangesSpec(spec);
+            const result = problems.length ? { error: problems.join('; '), count: 0, markdown: '' } : exchangesDocument(model, { of: spec.of?.trim(), limit: spec.limit === undefined ? opts.previewLimit : Math.min(spec.limit, opts.previewLimit ?? spec.limit) });
+            if (result.error) return `<span class="directive-error">⚠ memo-query select: exchanges — ${escapeHtml(result.error)}</span>`;
+            return `\n\n${result.count === 0 ? `_${emptyMsg}_` : result.markdown}\n\n`;
+        }
         const ctx = documentRows(model);
         let rows: QueryRow[];
         try {
@@ -415,7 +421,7 @@ function resolveDirectives(
         } catch (e) {
             return `<span class="directive-error">⚠ memo-query — ${escapeHtml(e instanceof Error ? e.message : String(e))}</span>`;
         }
-        if (rows.length === 0) return `<div class="query-preview empty"><em>${escapeHtml(emptyMsg)}</em></div>`;
+        if (rows.length === 0 && (get('empty:') || displayStr !== 'count')) return `<div class="query-preview empty"><em>${escapeHtml(emptyMsg)}</em></div>`;
         if (displayStr === 'count') {
             return `<div class="query-preview count"><strong>${rows.length}</strong><span>${escapeHtml(labelStr)}</span></div>`;
         }

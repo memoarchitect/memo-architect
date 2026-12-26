@@ -3,6 +3,7 @@
 // ─── The method map (Pathways) ───────────────────────────────────────────────
 
 import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
+import { setUserFeatures } from '../config/feature-flags';
 import { createRoot, type Root } from 'react-dom/client';
 import { createElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -124,14 +125,22 @@ beforeEach(() => {
         guide: null, preferencesLoaded: true, role: null, workspace: 'c::Arm', connected: true, lastStep: null,
     });
 });
-afterEach(() => { act(() => root?.unmount()); container?.remove(); root = null; container = null; });
+afterEach(() => { act(() => root?.unmount()); container?.remove(); root = null; container = null; setUserFeatures([]); });
+
+/** Clicks the button whose own text is `text`, inside `scope`. */
+const clickText = (scope: Element, text: string) => {
+    const button = [...scope.querySelectorAll('button')].find(item => item.textContent?.trim().replace(/\s+/g, ' ').startsWith(text));
+    if (!button) throw new Error(`no button "${text}"`);
+    act(() => button.click());
+};
 
 describe('the method map page', () => {
     it('asks for the chosen system\'s method and shows its rows on Qt-style tabs, starting anywhere', async () => {
         const view = render();
         await settle();
         expect(asked).toEqual(['Arm']);
-        expect(view.querySelector('[data-testid="map-scope"]')!.textContent).toContain('Cell ▸ Arm');
+        expect(view.querySelector('[data-testid="map-scope"]')!.textContent).toContain('Arm');
+        expect(view.querySelector('button[aria-label="Working on"]')!.getAttribute('title')).toBe('Cell ▸ Arm');
         const rows = [...view.querySelectorAll('[data-testid="map-row"]')];
         expect(rows.map(r => r.getAttribute('data-row'))).toEqual(['Context', 'Logical']);
         expect(rows[1].textContent).toContain('views: logical architecture');
@@ -144,71 +153,56 @@ describe('the method map page', () => {
         expect(risk.querySelector('[data-testid="row-open"]')!.textContent).toBe('Start here');
     });
 
-    it('does not claim systems are absent while the model snapshot is loading', async () => {
+    it('keeps the picker shut while the model snapshot is loading', async () => {
         useModelStore.setState({ model: null });
         const view = render(); await settle();
-        expect(view.textContent).toContain('Loading system choices…');
-        expect(view.textContent).not.toContain('The model declares no system yet.');
+        expect((view.querySelector('button[aria-label="Working on"]') as HTMLButtonElement).disabled).toBe(true);
         act(() => useModelStore.getState().setModel(model())); await settle();
-        expect(view.querySelectorAll('[data-testid="scope-node"]').length).toBeGreaterThan(0);
-        expect(view.textContent).not.toContain('Loading system choices…');
+        expect((view.querySelector('button[aria-label="Working on"]') as HTMLButtonElement).disabled).toBe(false);
     });
 
-    it('returns from a system to the whole model and re-evaluates the guide', async () => {
+    it('chooses in a tree: the whole model from the top, a system that holds nothing by clicking it', async () => {
         const view = render();
         await settle();
-        click(view, 'scope-whole-model');
+        act(() => (view.querySelector('button[aria-label="Working on"]') as HTMLButtonElement).click());
+        const tree = () => document.querySelector('[data-testid="system-tree"]') as HTMLElement;
+        // Arm holds nothing, so the tree opens on the system of systems that holds it.
+        expect(tree().querySelector('.dt-root')!.textContent).toContain('Cell');
+        expect(tree().textContent).toContain('chosen');
+        clickText(tree(), 'All systems');
+        expect(tree().querySelector('.dt-root')!.textContent).toContain('All systems');
+        expect(tree().textContent).toContain('external');
+        act(() => (tree().querySelector('[data-value=""]') as HTMLButtonElement).click());
         await settle();
         expect(useModelStore.getState().workspace).toBeNull();
         expect(asked.at(-1)).toBeNull();
         expect(saved.at(-1)).not.toHaveProperty('workspace');
-        expect(view.querySelector('[data-testid="scope-whole-model"]')!.getAttribute('aria-pressed')).toBe('true');
-        expect(view.querySelector('[data-testid="map-scope"]')!.textContent).toContain('the whole model');
-        act(() => (view.querySelector('[data-testid="scope-node"] [data-tree-id="c::Eye"]') as HTMLElement).click());
+        expect(document.querySelector('[data-testid="system-tree"]')).toBeNull();
+        expect(view.querySelector('[data-testid="map-scope"]')!.textContent).toContain('Whole model');
+        act(() => (view.querySelector('button[aria-label="Working on"]') as HTMLButtonElement).click());
+        clickText(tree(), 'Cell');
+        clickText(tree(), 'Eye');
         await settle();
         expect(useModelStore.getState().workspace).toBe('c::Eye');
         expect(saved.at(-1)).toMatchObject({ workspace: 'c::Eye' });
-        expect(view.querySelectorAll('[data-testid="scope-node"] [aria-selected="true"]')).toHaveLength(1);
-        expect(view.querySelector('[data-testid="scope-whole-model"]')!.getAttribute('aria-pressed')).toBe('false');
     });
 
-    it('filters system choices with ancestor context and keeps Whole model available', async () => {
+    it('finds a system by name and works on a system of systems from the tree', async () => {
         const view = render();
         await settle();
-        const input = view.querySelector('input[aria-label="Filter systems"]') as HTMLInputElement;
-        const filter = (value: string) => act(() => { input.value = value; Simulate.change(input); });
-        filter(' eYe ');
-        expect([...view.querySelectorAll('[data-testid="scope-node"]')].map(node => node.querySelector('[data-tree-id]')?.getAttribute('data-tree-id'))).toEqual(['c::Cell', 'c::Eye']);
-        expect(useModelStore.getState().workspace).toBe('c::Arm');
-        expect(view.querySelector('[data-testid="map-scope"]')!.textContent).toContain('Arm');
-        filter('LAB');
-        expect(view.querySelectorAll('[data-testid="scope-node"]')).toHaveLength(0);
-        expect(view.querySelector('[data-testid="scope-external"]')!.textContent).toContain('Lab');
-        filter('missing system');
-        expect(view.querySelector('[role="status"]')!.textContent).toBe('No systems match.');
-        click(view, 'scope-whole-model');
-        expect(useModelStore.getState().workspace).toBeNull();
-    });
-
-    it('minimizes the selector without changing scope and reopens it from the current choice', async () => {
-        const view = render();
+        act(() => (view.querySelector('button[aria-label="Working on"]') as HTMLButtonElement).click());
+        const input = document.querySelector('input[aria-label="Search Working on"]') as HTMLInputElement;
+        act(() => { input.value = ' eYe '; Simulate.change(input); });
+        expect([...document.querySelectorAll('[role="option"]')].map(option => option.getAttribute('data-value'))).toEqual(['c::Eye']);
+        act(() => { input.value = ''; Simulate.change(input); });
+        act(() => (document.querySelector('[data-testid="system-tree"] [data-value="c::Cell"]') as HTMLButtonElement).click());
         await settle();
-        const input = view.querySelector('input[aria-label="Filter systems"]') as HTMLInputElement;
-        act(() => { input.value = 'arm'; Simulate.change(input); });
-        click(view, 'scope-minimize');
-        expect(view.querySelector('[data-testid="scope-tree"]')).toBeNull();
-        const choice = view.querySelector('[data-testid="map-scope"]')!;
-        expect(choice.textContent).toContain('Arm');
-        expect(choice.getAttribute('aria-expanded')).toBe('false');
-        expect(document.activeElement).toBe(choice);
-        expect(useModelStore.getState().workspace).toBe('c::Arm');
-        click(view, 'map-scope');
-        expect(view.querySelector('[data-testid="scope-tree"]')).not.toBeNull();
-        expect((view.querySelector('input[aria-label="Filter systems"]') as HTMLInputElement).value).toBe('arm');
-        expect(choice.getAttribute('aria-expanded')).toBe('true');
+        expect(useModelStore.getState().workspace).toBe('c::Cell');
     });
 
     it('continues at the next step and remembers the step opened', async () => {
+        // The continue card is what the map shows with the Next step panel turned off.
+        setUserFeatures([], ['next-step']);
         const view = render();
         await settle();
         expect(view.querySelector('[data-testid="continue-card"]')!.textContent).toContain('Logical · step 2 of 2: Connect the components');
@@ -248,11 +242,9 @@ describe('the method map page', () => {
         expect([...view.querySelectorAll('[data-testid="map-row"]')].map(r => r.getAttribute('data-row'))).toEqual(['Risk']);
     });
 
-    it('lists the boundary and the supplied parts, and ends the confidence strip in the design history', async () => {
+    it('ends the confidence strip in the design history', async () => {
         const view = render();
         await settle();
-        expect(view.querySelector('[data-testid="scope-external"]')!.textContent).toContain('Lab');
-        expect(view.querySelector('[data-testid="scope-supplied"]')!.textContent).toContain('Relay');
         expect(view.querySelector('[data-testid="strip-history"]')!.textContent).toContain('of Arm · no approval yet');
         click(view, 'strip-history');
         expect(view.querySelector('[data-testid="history-empty"]')!.textContent).toContain('Arm has no approval yet');

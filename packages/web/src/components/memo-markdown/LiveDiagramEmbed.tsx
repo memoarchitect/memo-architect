@@ -14,7 +14,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { DiagramActionSubject } from '../../diagram/display-scope';
 import type { DiagramDTO, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../../store/model-store';
-import { DiagramEmbedContext } from '../../diagram/diagram-embed-context';
+import { DiagramEmbedContext, type DiagramEmbed } from '../../diagram/diagram-embed-context';
 import { resolveDiagramRef } from '@engine/browser';
 
 // The ReactFlow canvas directly, not DiagramSurface: it is the renderer with a
@@ -44,8 +44,11 @@ function useNearViewport<T extends Element>(): [React.RefObject<T>, boolean] {
     return [ref, near];
 }
 
-export function LiveDiagramEmbed({ diagramRef, model, options, preview, showOpenButton = !preview }: {
+export function LiveDiagramEmbed({ diagramRef, model, options, preview, showOpenButton = !preview, openings, onExplore }: {
     preview?: DiagramDTO;
+    openings?: DiagramEmbed['openings'];
+    /** A box or a line clicked, for a page that opens what the drawing shows. */
+    onExplore?: DiagramEmbed['onExplore'];
     showOpenButton?: boolean;
     diagramRef: string;
     model: MemoModelDTO | null;
@@ -121,7 +124,7 @@ export function LiveDiagramEmbed({ diagramRef, model, options, preview, showOpen
                 )}
                 {near ? (
                     <Suspense fallback={<div className="memo-embed-note" style={{ margin: 'auto' }}>Loading diagram…</div>}>
-                        <DiagramEmbedContext.Provider value={{ diagramId: diagram.id, readOnly: true, previewDiagram: preview }}>
+                        <DiagramEmbedContext.Provider value={{ diagramId: diagram.id, readOnly: true, previewDiagram: preview, openings, onExplore }}>
                             {preview?.viewKind === 'actionflow'
                                 ? <DiagramActionSubject.Provider value={preview.properties?.subjectElement ?? null}><DiagramCanvas /></DiagramActionSubject.Provider>
                                 : <DiagramCanvas />}

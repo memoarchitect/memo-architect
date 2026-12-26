@@ -37,7 +37,7 @@ describe('ActionFlowNode parameter pins', () => {
     it('renders one addressable handle per declared port', () => {
         const container = renderNode({
             label: 'validate', nodeType: 'action',
-            laneColor: '#000000', layerColor: '#000000',
+            layerColor: '#000000',
             inPorts: ['received'], outPorts: ['validated'],
             flowDirection: 'horizontal',
         });
@@ -54,7 +54,7 @@ describe('ActionFlowNode title', () => {
     const title = (flowDirection: string) => {
         const container = renderNode({
             label: 'Establish pneumoperitoneum and access', nodeType: 'action',
-            laneColor: '#000000', layerColor: '#000000', inPorts: [], outPorts: [], flowDirection,
+            layerColor: '#000000', inPorts: [], outPorts: [], flowDirection,
         });
         // the span that holds the text itself, and the white-space it ends up with
         const text = [...container.querySelectorAll('span')]
@@ -72,7 +72,7 @@ describe('ActionFlowNode title', () => {
         expect(title('horizontal')).not.toBe('nowrap');
     });
 
-    it('keeps one line when reading top to bottom, where the name widens its card', () => {
-        expect(title('vertical')).toBe('nowrap');
+    it('wraps when reading top to bottom too, where the cards are kept narrow', () => {
+        expect(title('vertical')).not.toBe('nowrap');
     });
 });

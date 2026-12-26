@@ -9,7 +9,7 @@
 
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
 import type { ActivityNodeType, DiagramLayout, MemoElement, MemoModelDTO, MemoRelationship, OntologyRegistriesDTO } from '@engine/browser';
-import { activityNodeType, carriedItem, isControlNode } from '@engine/browser';
+import { activityNodeType, canonicalFunctionId, carriedItem, isControlNode } from '@engine/browser';
 
 import { EDGE, FONT } from '../../styles/tokens';
 import { elk, type LayoutResult } from '../layout';
@@ -266,11 +266,6 @@ export function parameterOfHandle(handleId: string | null | undefined): string |
 
 // ─── Swimlanes ───────────────────────────────────────────────────────────────
 
-const LANE_COLORS = [
-    '#4A90D9', '#E67E22', '#2ECC71', '#9B59B6',
-    '#E74C3C', '#1ABC9C', '#F39C12', '#7B68EE',
-];
-
 export const UNALLOCATED_LANE = 'Unallocated';
 export const UNSTAGED_LANE = 'Unstaged';
 export type ActionFlowLaneGrouping = 'allocation' | 'stage' | 'allocation-stage';
@@ -291,6 +286,28 @@ export function laneBoxRect(members: readonly { x: number; y: number; width: num
         width: maxX - minX + (column ? 72 : 156) + outerBy * 2 + (column ? 0 : strip),
         height: maxY - minY + (column ? 68 : 72) + outerBy * 2 + (column ? strip : 0),
     };
+}
+
+/** Room a lane keeps along the flow, before its first step and after its last, for the start and done circles. */
+export interface LaneFlowRoom { before: number; after: number }
+
+/**
+ * The rectangle of a lane that runs the whole length of the flow: across the flow it holds its own members, along the
+ * flow it holds every step (`all`) and the room for the start and done circles.
+ */
+export function laneTrackRect(
+    members: readonly { x: number; y: number; width: number; height: number }[],
+    all: readonly { x: number; y: number; width: number; height: number }[],
+    orientation: 'row' | 'column',
+    room: LaneFlowRoom = { before: 0, after: 0 },
+) {
+    const column = orientation === 'column';
+    const sideways = column ? members : all, downwards = column ? all : members;
+    const minX = Math.min(...sideways.map(m => m.x)), maxX = Math.max(...sideways.map(m => m.x + m.width));
+    const minY = Math.min(...downwards.map(m => m.y)), maxY = Math.max(...downwards.map(m => m.y + m.height));
+    return column
+        ? { position: { x: minX - LANE_PADDING, y: minY - LANE_LABEL_HEIGHT - room.before }, width: maxX - minX + LANE_PADDING * 2, height: maxY - minY + LANE_LABEL_HEIGHT + LANE_PADDING + room.before + room.after }
+        : { position: { x: minX - LANE_LABEL_WIDTH, y: minY - LANE_PADDING }, width: maxX - minX + LANE_LABEL_WIDTH + LANE_PADDING, height: maxY - minY + LANE_PADDING * 2 };
 }
 
 /** How far a group around groups stands out from them. */
@@ -356,35 +373,70 @@ export interface LaneInfo {
     group?: { id: string; label: string };
 }
 
+/** Who or what does each of these actions, in model order: whoever performs it and whatever it is allocated to. A step can be done by a person and a system together. */
+export function allocationTargets(actions: MemoElement[], model: MemoModelDTO): Map<string, string[]> {
+    const direct = new Map<string, Set<string>>();
+    const performedActions = new Map<string, string[]>();
+    const addDirect = (actionId: string, targetId: string) => {
+        let set = direct.get(actionId);
+        if (!set) direct.set(actionId, set = new Set());
+        set.add(targetId);
+    };
+    for (const edge of model.relationships) {
+        if (edge.type === 'allocatedTo' && model.elements[edge.targetId]) addDirect(edge.sourceId, edge.targetId);
+        if (edge.type === 'performs' && model.elements[edge.sourceId]) {
+            if (model.elements[edge.sourceId].construct !== 'action') {
+                addDirect(edge.targetId, edge.sourceId);
+            } else if (model.elements[edge.targetId]?.construct === 'action') {
+                let list = performedActions.get(edge.sourceId);
+                if (!list) performedActions.set(edge.sourceId, list = []);
+                list.push(edge.targetId);
+            }
+        }
+    }
+    return new Map(actions.map(el => {
+        const own = [...(direct.get(el.id) ?? [])];
+        if (own.length > 0) return [el.id, own];
+        if (el.allocatedTo) return [el.id, [el.allocatedTo]];
+        // A step that reuses a canonical activity (`action prescribe { perform oaPrescribe; }`) inherits its
+        // canonical activity's performer/allocation when the usage itself has none.
+        const seen = new Set<string>([el.id]);
+        const inherited = new Set<string>();
+        for (const at of seen) {
+            const canonical = canonicalFunctionId(model, at);
+            if (canonical && canonical !== at) seen.add(canonical);
+            for (const target of performedActions.get(at) ?? []) seen.add(target);
+            if (at === el.id) continue;
+            for (const target of direct.get(at) ?? []) inherited.add(target);
+            const targetEl = model.elements[at];
+            if (!direct.get(at)?.size && targetEl?.allocatedTo) inherited.add(targetEl.allocatedTo);
+        }
+        return [el.id, [...inherited]];
+    }));
+}
+
 /**
- * Group actions into swimlanes by their allocation target. Lane labels
- * resolve to the allocated element's display name when it exists.
+ * Group actions into swimlanes by their allocation target. A step several
+ * performers share gets a lane that names them all. Lane labels resolve to the
+ * allocated element's display name when it exists.
  */
 export function assignLanes(
     actions: MemoElement[],
     model: MemoModelDTO,
     grouping: ActionFlowLaneGrouping = 'allocation',
     displayLevel: ActionFlowDisplayLevel = 'all',
-    usePerformers = false,
 ): { laneOf: Map<string, string>; lanes: LaneInfo[] } {
     const laneOf = new Map<string, string>();
     const lanes: LaneInfo[] = [];
     const seen = new Map<string, LaneInfo>();
-    const performers = new Map<string, Set<string>>();
-    if (usePerformers) for (const edge of model.relationships) {
-        if (edge.type !== 'performs' || !model.elements[edge.sourceId] || model.elements[edge.sourceId].construct === 'action') continue;
-        const sources = performers.get(edge.targetId) ?? new Set<string>();
-        sources.add(edge.sourceId);
-        performers.set(edge.targetId, sources);
-    }
+    const allocations = allocationTargets(actions, model);
     for (const el of actions) {
         // Fork/join bars sit between lanes; they never define one of their own.
         if (isControlNode(el, model.registries)) continue;
-        const actors = performers.get(el.id);
-        const responsibility = actors?.size === 1 ? actors.values().next().value : el.allocatedTo;
-        const allocatedLane = responsibility
-            ? displayElementAtLevel(responsibility, model, displayLevel).id
-            : UNALLOCATED_LANE;
+        const responsible = [...new Set(allocations.get(el.id)!
+            .map(id => displayElementAtLevel(id, model, displayLevel).id))].sort();
+        const allocatedLane = responsible.join(' + ') || UNALLOCATED_LANE;
+        const allocatedLabel = responsible.map(id => model.elements[id]?.name ?? id).join(', ') || UNALLOCATED_LANE;
         const stage = el.attributes['stage'] || el.attributes['phase'] || UNSTAGED_LANE;
         const nested = grouping === 'allocation-stage';
         const laneId = grouping === 'stage' ? stage : nested ? `${allocatedLane} / ${stage}` : allocatedLane;
@@ -392,15 +444,12 @@ export function assignLanes(
         if (!seen.has(laneId)) {
             const lane: LaneInfo = {
                 id: laneId,
-                label: nested ? stage : grouping === 'allocation' && laneId !== UNALLOCATED_LANE
-                    ? (model.elements[laneId]?.name ?? laneId)
-                    : laneId,
-                ...(nested ? { group: { id: allocatedLane, label: model.elements[allocatedLane]?.name ?? allocatedLane } } : {}),
-                color: LANE_COLORS[seen.size % LANE_COLORS.length],
-                inspectElementId: nested && allocatedLane !== UNALLOCATED_LANE
-                    ? allocatedLane
-                    : grouping === 'allocation' && laneId !== UNALLOCATED_LANE
-                    ? laneId
+                label: nested || grouping === 'stage' ? stage : allocatedLabel,
+                ...(nested ? { group: { id: allocatedLane, label: allocatedLabel } } : {}),
+                // The colour of who does it; a stage and an unallocated lane, of the steps they hold.
+                color: elementColors.elementColor(grouping === 'stage' ? el : model.elements[responsible[0]] ?? el, model),
+                inspectElementId: grouping !== 'stage' && responsible.length > 0
+                    ? responsible[0]
                     : Object.values(model.elements).find(candidate => candidate.id === laneId || candidate.name === laneId)?.id
                         ?? el.id,
             };
@@ -468,8 +517,14 @@ function laneLabelNode(
 
 /** Card geometry: one dimension is uniform, the other absorbs the name. */
 const CARD_MIN_WIDTH = 140;
-/** Where a name stops widening the card and starts wrapping instead. */
+/** Where a name stops widening the card and starts wrapping instead. Reading down, the lanes stand side by side, so a
+ * card is kept narrower for the drawing to be legible on a page. */
 const CARD_MAX_WIDTH = 240;
+const CARD_MAX_WIDTH_DOWN = 190;
+/** Room one button beside the title takes. */
+const TITLE_BUTTON_WIDTH = 22;
+/** The decision and merge glyph. */
+const DIAMOND_SIZE = 64;
 /** Width of one character of the card's title, near enough for line counting. */
 const TITLE_CHAR_WIDTH = 9;
 /** Height of one wrapped title line beyond the first. */
@@ -482,15 +537,18 @@ function preferredCardWidth(el: MemoElement): number {
     return Math.max(el.name.length * TITLE_CHAR_WIDTH + TITLE_PADDING, CARD_MIN_WIDTH);
 }
 
+/** Lines a name takes on a card of this width, beside its buttons. */
+const titleLines = (el: MemoElement, width: number, buttons: number) => Math.max(1, Math.ceil(
+    (el.name.length * 7.5) / Math.max(1, width - TITLE_PADDING - buttons * TITLE_BUTTON_WIDTH)));
+const cardWidthDown = (el: MemoElement, buttons: number) => Math.min(CARD_MAX_WIDTH_DOWN, preferredCardWidth(el) + buttons * TITLE_BUTTON_WIDTH);
+
 /**
  * The card dimension every action shares, and which one it is.
  *
- * Cards are uniform *across* the reading direction and free along it: reading
- * left-to-right, every card is the same width and a long name wraps onto more
- * lines, making that card taller; reading top-to-bottom it is flipped, so
- * heights match and a long name widens its card instead. Either way the steps
- * line up on the axis the eye follows, and the lane grows to fit whichever
- * dimension varies.
+ * Reading left-to-right, every card is the same width and a long name makes its
+ * card taller. Reading top-to-bottom every card is the same height, that of the
+ * tallest, and a short name keeps a narrower card. Either way the steps line up
+ * on the axis the eye follows.
  */
 function uniformCardExtent(
     actions: MemoElement[],
@@ -498,6 +556,7 @@ function uniformCardExtent(
     direction: 'horizontal' | 'vertical',
     registries?: OntologyRegistriesDTO,
     variantRows: ReadonlyMap<string, number> = new Map(),
+    buttonsOf: (id: string) => number = () => 0,
 ): number {
     const cards = actions.filter(el => {
         const type = activityNodeType(el, registries);
@@ -508,10 +567,8 @@ function uniformCardExtent(
     if (direction === 'horizontal') {
         return Math.min(CARD_MAX_WIDTH, Math.max(...cards.map(preferredCardWidth)));
     }
-    // Vertical: the shared dimension is height, so take the tallest card at its
-    // own natural width — no wrapping, since wrapping is what would make a card
-    // taller than the height they all share.
-    return Math.max(...cards.map(el => cardBodyHeight(portsByAction.get(el.id), el, variantRows.get(el.id)) + HEADER_HEIGHT));
+    return Math.max(...cards.map(el => cardBodyHeight(portsByAction.get(el.id), el, variantRows.get(el.id)) + HEADER_HEIGHT
+        + (titleLines(el, cardWidthDown(el, buttonsOf(el.id)), buttonsOf(el.id)) - 1) * TITLE_LINE_HEIGHT));
 }
 
 /** Height below the title: port rows and the allocation badge. */
@@ -533,6 +590,7 @@ function nodeSize(
     registries?: OntologyRegistriesDTO,
     uniformExtent?: number,
     variantRows = 0,
+    buttons = 0,
 ) {
     const type = activityNodeType(el, registries);
     // The diamond is 64×64; the name is drawn below it (6px gap + ~16px per
@@ -561,9 +619,8 @@ function nodeSize(
     }
     const body = cardBodyHeight(ports, el, variantRows);
     if (direction === 'vertical') {
-        // Flipped: heights match and the name widens its own card.
         return {
-            width: preferredCardWidth(el),
+            width: cardWidthDown(el, buttons),
             height: uniformExtent ?? HEADER_HEIGHT + body,
         };
     }
@@ -582,8 +639,6 @@ export interface ActionFlowViewOptions {
     viewpointFilter?: (el: MemoElement) => boolean;
     /** Band the layout into responsibility/stage lanes, including a single resolved lane. */
     swimlanes?: boolean;
-    /** Use a unique authored performer before an allocation in Operational previews. */
-    usePerformers?: boolean;
     /** Group/highlight actions by performer/component or modeled stage. */
     laneGrouping?: ActionFlowLaneGrouping;
     laneStyle?: ActionFlowLaneStyle;
@@ -615,6 +670,23 @@ export interface ActionFlowViewOptions {
     onNavigateToView?: (diagramId: string) => void;
     /** Map from element ID to the diagram ID of a child view about that element. */
     childViewIds?: ReadonlyMap<string, string>;
+}
+
+/**
+ * The way a saved arrangement reads: across when most steps that follow another stand to its right, down when they
+ * stand below it. Undefined when the view saved no two steps in a row.
+ */
+export function savedFlowDirection(saved: DiagramLayout['nodes'] | undefined, model: MemoModelDTO): 'horizontal' | 'vertical' | undefined {
+    let across = 0, down = 0;
+    const steps = relationshipsOfType(model, 'succession'), back = findFeedbackSuccessionIds(steps, new Set(Object.keys(saved ?? {})));
+    for (const edge of steps) {
+        if (back.has(edge.id)) continue;
+        const from = saved?.[edge.sourceId], to = saved?.[edge.targetId];
+        if (!from || !to || from.parent !== to.parent) continue;
+        if (to.x >= from.x + (from.width ?? CARD_MIN_WIDTH)) across++;
+        if (to.y >= from.y + (from.height ?? 0)) down++;
+    }
+    return across + down === 0 ? undefined : down > across ? 'vertical' : 'horizontal';
 }
 
 export type ActionFlowKind = 'control' | 'data' | 'energy' | 'material';
@@ -709,7 +781,8 @@ export async function computeActionFlowViewLayout(
     if (actions.length === 0) return { nodes: [], edges: [] };
 
     const actionIds = new Set(actions.map(a => a.id));
-    const { laneOf, lanes } = assignLanes(actions, model, options?.laneGrouping, options?.displayLevel, options?.usePerformers);
+    const allocations = allocationTargets(actions, model);
+    const { laneOf, lanes } = assignLanes(actions, model, options?.laneGrouping, options?.displayLevel);
     // A selected display level can legitimately roll every responsibility up
     // to one common system. Keep that single lane visible instead of dropping
     // the contextual background when the level changes.
@@ -829,14 +902,20 @@ export async function computeActionFlowViewLayout(
     // One shared card dimension for the whole diagram, so steps line up on the
     // axis the flow is read along.
     // Variants that refine a step show as rows on its card, so the card reserves them.
-    const overlay = variantOverlay(model, actions.map(action => action.id));
+    const refined = variantOverlay(model, actions.map(action => action.id));
+    // One variant is nothing to compare, so its name would only repeat on every step.
+    const overlay = refined.variants.length > 1 ? refined : { variants: [], rows: new Map() as typeof refined.rows };
     const variantRowCount = new Map([...overlay.rows].map(([id, rows]) => [id, rows.length] as const));
+    const composites = new Set(Object.values(model.elements).flatMap(element => element.parentAction ? [element.parentAction] : []));
+    const buttonsOf = (id: string) => Number(Boolean(options?.childViewIds?.has(id) && options.onNavigateToView))
+        + Number(Boolean(options?.onDrillInAction && (composites.has(id) || options.canDrillIn?.(id))))
+        + Number(Boolean(options?.onToggleAction && composites.has(id)));
     const cardExtent = compact && direction === 'horizontal' ? CARD_MIN_WIDTH
-        : uniformCardExtent(actions, portsByAction, direction, model.registries, variantRowCount);
+        : uniformCardExtent(actions, portsByAction, direction, model.registries, variantRowCount, buttonsOf);
     const leafBox = (id: string) => {
         const el = actionById.get(id);
         return el
-            ? nodeSize(el, portsByAction.get(id)!, direction, model.registries, cardExtent, variantRowCount.get(id))
+            ? nodeSize(el, portsByAction.get(id)!, direction, model.registries, cardExtent, variantRowCount.get(id), buttonsOf(id))
             : { width: PSEUDO_NODE_SIZE, height: PSEUDO_NODE_SIZE };
     };
     const allElkEdges: ElkEdge[] = [...visibleFlows, ...layoutSuccs].map((rel, i) => ({
@@ -980,7 +1059,6 @@ export async function computeActionFlowViewLayout(
     }
 
     // ── Swimlane banding: rows for horizontal flow, columns for vertical flow ──
-    const laneColor = new Map(lanes.map(l => [l.id, l.color]));
     const laneNodes: Node[] = [];
     const verticalLaneBounds = new Map<string, { left: number; width: number }>();
     // In a top-to-bottom activity, initial/final markers belong to the same
@@ -1094,6 +1172,7 @@ export async function computeActionFlowViewLayout(
                 data: {
                     label: lane.label, color: lane.color, orientation: 'column',
                     inspectElementId: lane.inspectElementId, memberIds: members.map(member => member.id), isFrame: true,
+                    flowRoom: { before: verticalStartRoom, after: verticalDoneRoom } satisfies LaneFlowRoom,
                 },
                 style: {
                     width: columnWidth,
@@ -1233,6 +1312,12 @@ export async function computeActionFlowViewLayout(
         }
     }
 
+    // Reading down, a decision reserved the width of the name under it. The node is the diamond, in the middle of that.
+    if (direction === 'vertical') for (const action of actions) {
+        const type = activityNodeType(action, model.registries), p = positions.get(action.id);
+        if (p && p.width > DIAMOND_SIZE && (type === 'decision' || type === 'merge')) positions.set(action.id, { ...p, x: p.x + (p.width - DIAMOND_SIZE) / 2, width: DIAMOND_SIZE });
+    }
+
     // ── Retained boundaries for flat-mode expanded composites ──
     // Derived from the steps' final positions rather than laid out by ELK: a
     // swimlane pass rewrites absolute positions, so a real container and a lane
@@ -1257,7 +1342,6 @@ export async function computeActionFlowViewLayout(
                 element: composite,
                 label: composite.name,
                 nodeType: 'action',
-                laneColor: '#9CA3AF',
                 layerColor: elementColors.elementColor(composite, model),
                 inPorts: [], outPorts: [],
                 hasChildren: true,
@@ -1337,7 +1421,7 @@ export async function computeActionFlowViewLayout(
         const data: ActionFlowNodeData = {
             label: isStart ? 'Start' : 'Done',
             nodeType: isStart ? 'start' : 'done',
-            laneColor: '#374151', layerColor: '#374151',
+            layerColor: '#374151',
             inPorts: [], outPorts: [],
             flowDirection: direction,
         };
@@ -1365,7 +1449,7 @@ export async function computeActionFlowViewLayout(
                 element: el,
                 label: el.name,
                 nodeType: activityType!,
-                laneColor: '#374151', layerColor: '#374151',
+                layerColor: '#374151',
                 inPorts: [], outPorts: [],
                 flowDirection: direction,
             };
@@ -1380,9 +1464,8 @@ export async function computeActionFlowViewLayout(
         }
         const ports = portsByAction.get(el.id)!;
         const laneId = laneOf.get(el.id)!;
-        const allocatedName = el.allocatedTo
-            ? displayNameAtLevel(el.allocatedTo, model, options?.displayLevel)
-            : undefined;
+        const allocatedName = [...new Set(allocations.get(el.id)!
+            .map(id => displayNameAtLevel(id, model, options?.displayLevel)))].join(', ') || undefined;
         const isFrame = (frameChildren.get(el.id)?.length ?? 0) > 0;
         const data: ActionFlowNodeData = {
             element: el,
@@ -1390,7 +1473,6 @@ export async function computeActionFlowViewLayout(
             nodeType: activityType ?? 'action',
             parameters: el.parameters,
             allocatedTo: allocatedName,
-            laneColor: laneColor.get(laneId) ?? '#9CA3AF',
             layerColor: elementColors.elementColor(el, model),
             inPorts: ports.inPorts,
             outPorts: ports.outPorts,
@@ -1458,9 +1540,11 @@ export async function computeActionFlowViewLayout(
     const edgeAnchor = (nodeId: string, side: Side) => {
         const p = positions.get(nodeId);
         if (!p) return undefined;
+        const type = model.elements[nodeId] && activityNodeType(model.elements[nodeId], model.registries);
+        const middle = direction === 'vertical' && (type === 'decision' || type === 'merge') ? DIAMOND_SIZE / 2 : p.height / 2;
         switch (side) {
-            case 'left': return { x: 0, y: p.height / 2 };
-            case 'right': return { x: p.width, y: p.height / 2 };
+            case 'left': return { x: 0, y: middle };
+            case 'right': return { x: p.width, y: middle };
             case 'top': return { x: p.width / 2, y: 0 };
             case 'bottom': return { x: p.width / 2, y: p.height };
         }
@@ -1514,7 +1598,19 @@ export async function computeActionFlowViewLayout(
             },
         });
     }
+    // A step back leaves and returns on one side, so its line runs neither through the steps between nor along the line
+    // that enters the step it leaves. The side is the target's near one when the target is in a later lane.
+    const [beforeSide, afterSide]: Side[] = direction === 'vertical' ? ['left', 'right'] : ['top', 'bottom'];
+    const across = (id: string) => {
+        const p = positions.get(id);
+        return p ? direction === 'vertical' ? [p.x, p.x + p.width] : [p.y, p.y + p.height] : [0, 0];
+    };
+    const backSides = ({ sourceId, targetId }: MemoRelationship): [Side, Side] => {
+        const side = across(targetId)[0] >= across(sourceId)[1] ? beforeSide : afterSide;
+        return [side, side];
+    };
     for (const rel of drawConnectors ? visibleSuccs : []) {
+        const [from, to] = feedbackSuccessionIds.has(rel.id) ? backSides(rel) : [outSide, inSide];
         edges.push({
             id: rel.id,
             source: rel.sourceId,
@@ -1529,10 +1625,10 @@ export async function computeActionFlowViewLayout(
             label: rel.sourceEnd?.startsWith('[') ? rel.sourceEnd : undefined,
             data: {
                 flowCategory: 'control' satisfies ActionFlowKind,
-                sourceOffset: edgeAnchor(rel.sourceId, outSide),
-                targetOffset: edgeAnchor(rel.targetId, inSide),
-                sourceSide: outSide,
-                targetSide: inSide,
+                sourceOffset: edgeAnchor(rel.sourceId, from),
+                targetOffset: edgeAnchor(rel.targetId, to),
+                sourceSide: from,
+                targetSide: to,
             },
         });
     }

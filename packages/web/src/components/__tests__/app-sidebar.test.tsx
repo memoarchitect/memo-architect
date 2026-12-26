@@ -269,6 +269,6 @@ describe('the sidebar', () => {
             expect({ label, menu: Boolean(container.querySelector('[data-testid="app-sidebar"]')) }).toEqual({ label, menu: false });
             chosen.push(label);
         }
-        expect(chosen).toEqual(expect.arrayContaining(['Dashboard', 'Context', 'Functional', 'Overview', 'Functional tree', 'Functional flows', 'Safety and risk', 'Traceability Matrix', 'Architecture']));
+        expect(chosen).toEqual(expect.arrayContaining(['Dashboard', 'Context', 'Functional', 'Overview', 'Functional tree', 'Functional flows', 'Safety and risk', 'Traceability', 'Architecture']));
     });
 });

@@ -551,7 +551,7 @@ export function ScenarioEditor({ explorerOnly = false }: { explorerOnly?: boolea
                                             <span style={{ color: '#374151' }}>{other?.name || otherId}</span>
                                             {other && (
                                                 <span className="ml-auto px-1.5 py-0.5 rounded text-xs"
-                                                    style={{ background: elementColors.elementColor(other) + '18', color: elementColors.elementColor(other) }}>
+                                                    style={{ background: elementColors.elementColor(other) + '18', color: elementColors.inkColor(elementColors.elementColor(other)) }}>
                                                     {other.kind}
                                                 </span>
                                             )}

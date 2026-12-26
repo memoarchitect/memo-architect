@@ -247,9 +247,9 @@ export class BaseDiagramToolbar {
                     <div
                         role="menu"
                         aria-label="Export diagram"
-                        className="absolute z-20 rounded-lg overflow-hidden"
+                        className="memo-diagram-tools__export absolute z-20 rounded-lg overflow-hidden"
                         style={{
-                            top: 'calc(100% + 6px)', left: 0, minWidth: 128,
+                            minWidth: 128,
                             background: '#FFFFFF', border: '1px solid #E2E1DB',
                             boxShadow: '0 4px 14px rgba(0,0,0,0.12)',
                         }}
@@ -274,9 +274,9 @@ export class BaseDiagramToolbar {
                 {ctx.exportError && (
                     <div
                         role="alert"
-                        className="absolute z-20 rounded-lg px-3 py-1.5 text-xs"
+                        className="memo-diagram-tools__export absolute z-20 rounded-lg px-3 py-1.5 text-xs"
                         style={{
-                            top: 'calc(100% + 6px)', left: 0, minWidth: 200,
+                            minWidth: 200,
                             background: '#FEF2F2', color: '#B91C1C', border: '1px solid #FECACA',
                         }}
                     >

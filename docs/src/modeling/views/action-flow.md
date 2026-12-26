@@ -102,5 +102,5 @@ action patientBolus {
 
 - [Operational layer](../layers/operational.md) — scenarios and operative actions.
 - [Functional layer](../layers/functional.md) — functions, exchanges and allocation.
-- [Clinical and anatomy extensions](../extensions/clinical-anatomy.md) — procedure
+- [Clinical extension](../extensions/clinical.md) and [Anatomy extension](../extensions/anatomy.md) — procedure
   steps in swimlanes per role.

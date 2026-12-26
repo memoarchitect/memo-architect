@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiagramDTO, MemoElement, MemoModelDTO, MemoRelationship, WorkspaceMembershipDTO } from '@engine/browser';
 import { explorerTaxonomy } from '../components/ExplorerPanel';
-import { guideWorkspaceName, idsInWorkspace, scopeModel, validationForWorkspace, workspaceOptions } from '../lib/workspace-scope';
+import { guideWorkspaceName, idsInWorkspace, scopeModel, unlinkedPackageElements, validationForWorkspace, workspaceOptions } from '../lib/workspace-scope';
 
 const el = (id: string): MemoElement => ({
     id, name: id, kind: 'LogicalComponent', construct: 'part', layer: 'logical', file: 'm.sysml', attributes: {},
@@ -57,6 +57,18 @@ describe('which part of the model a workspace shows', () => {
         const scoped = scopeModel(model, 'Pump');
         expect(Object.keys(scoped.elements).sort()).toEqual(['Pump', 'cable', 'pumpPart']);
         expect(scoped.relationships.map(r => r.id)).toEqual(['r1']);
+    });
+
+    it('includes elements from a system package home in its workspace and reports unlinked ones', () => {
+        const withHome: MemoModelDTO = {
+            ...model,
+            elements: { ...model.elements, pumpDraft: el('pumpDraft') },
+            workspaceMembership: { ...membership, home: { pumpDraft: 'Pump', pumpPart: 'Pump' } },
+        };
+        const scoped = scopeModel(withHome, 'Pump');
+        expect(Object.keys(scoped.elements).sort()).toEqual(['Pump', 'cable', 'pumpDraft', 'pumpPart']);
+        expect(unlinkedPackageElements(withHome, 'Pump')).toEqual(['pumpDraft']);
+        expect(unlinkedPackageElements(withHome, 'Gen')).toEqual([]);
     });
 
     it('shows the system of systems its own elements and the Unassigned group', () => {

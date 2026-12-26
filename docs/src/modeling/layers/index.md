@@ -16,11 +16,11 @@ then grow each of them.
 | [Context](context.md) | Who uses the device, where, and alongside what? | `IntendedUse`, `User`, `UseContext`, `UseEnvironment`, `MemoStakeholder` |
 | [Operational](operational.md) | What work do people do, and which outcomes matter? | `UseCase`, `Workflow`, `OperativeScenario`, `OperativeAction`, `OperationalCapability` |
 | [Requirements](requirements.md) | What must be true, measurably? | `Need`, `Requirement`, `SystemConstant`, `TimingConstraint` |
-| [Functional](functional.md) | What does the system do, and in what order? | `SystemFunction`, `ComponentFunction`, `FunctionalFlow`, `FunctionalTransfer`, `StateMachine` |
-| [Logical](logical.md) | Which implementation-neutral parts carry the responsibility? | `System`, `Subsystem`, `LogicalComponent`, `LogicalPort`, `LogicalInterface` |
+| [Functional](functional.md) | What does the system do, and in what order? | `SystemFunction`, `ComponentFunction`, `FunctionalFlow`, `FunctionalTransfer` |
+| [Logical](logical.md) | Which implementation-neutral parts carry the responsibility? | `System`, `Subsystem`, `LogicalComponent`, `LogicalPort`, `LogicalInterface`, `StateMachine` |
 | [Software](software.md) | Which code realizes the design? | `SoftwareSystem`, `SoftwareModule`, `SOUPSoftwareModule`, `SoftwareComponent`, `SoftwareBillOfMaterials` |
 | [Hardware and physical](hardware-physical.md) | Which physical parts realize the design, and how are they wired? | `HardwareAssembly`, `Sensor`, `Actuator`, `ProcessingNode`, `PhysicalPort`, `PhysicalInterface` |
-| [Deployment and realization](deployment.md) | What runs where, and what realizes what? | `SoftwareDeploymentUnit`, `RuntimeEnvironment`, `DeploysTo`, `BuildsInto`, `RealizedBy` |
+| [Deployment and realization](deployment.md) | What runs where, and what realizes what? | `SoftwareDeploymentUnit`, `RuntimeEnvironment`, `DeployedOn`, `PackagedIn`, `RealizedBy` |
 | [Risk](risk.md) | What could cause harm, and how is it controlled? | `HazardCause`, `Hazard`, `HazardousSituation`, `Harm`, `Risk`, `RiskControlMeasure` |
 | [Cybersecurity](cybersecurity.md) | What could be attacked, and how is it protected? | `CybersecurityAsset`, `Threat`, `Vulnerability`, `CyberRisk`, `CyberMitigation` |
 | [Human factors](human-factors.md) | How could a user get it wrong, and where in the UI? | `UseError`, `TaskDifficultyAssessment`, `UserInterface`, `UIElement` |
@@ -45,8 +45,8 @@ requirement while exercising the control.
 
 In Architect:
 
-1. Find the element in the **Model Explorer** (Sidebar › Architecture › All
-   architecture elements, or the same under Assurance).
+1. Find the element in the **Model Explorer** (**Apps & Tools › Model Explorer**),
+   in its Architecture or Assurance domain.
 2. Read its incoming and outgoing relationships in the Properties panel.
 3. Open a view that shows the neighborhood you care about—a risk chain, a
    requirements trace, an interconnection diagram.

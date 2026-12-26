@@ -196,6 +196,16 @@ describe('interfacesDocument', () => {
         expect(markdown).toContain('- Port **spare**: it is not connected to anything.');
         expect(markdown).toContain('- **Remote_Monitor**: a description of the part.');
     });
+    it('names the inner port a boundary port is bound to, instead of calling it not connected', () => {
+        const bound = model();
+        bound.elements['gen::board'] = element('gen::board', 'part', { name: 'Board', owner: 'gen' });
+        bound.elements['gen::board::usb'] = element('gen::board::usb', 'port', { name: 'usb', owner: 'gen::board', kind: 'UsbJack' });
+        bound.relationships.push({ id: 'delegate', type: 'bind', sourceId: 'gen::spare', targetId: 'gen::board::usb', sourceEnd: '', targetEnd: '', file: '' });
+        const { markdown } = interfacesDocument(bound, { of: 'gen' });
+        expect(markdown).toContain('| spare | USB jack | — | — | Bound to usb of Board |');
+        expect(markdown).toContain('It is bound to **usb** of **Board**.');
+        expect(markdown).not.toContain('not connected');
+    });
     it('between two parts, keeps only the ports that reach the other', () => {
         const { markdown, count } = interfacesDocument(model(), { of: 'gen', with: 'pump' });
         expect(count).toBe(1);

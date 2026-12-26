@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LinkCoverageTable, type LinkCoverageRow } from './LinkCoverage';
-import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO, type RelationshipDirection } from '@engine/browser';
+import { indexKinds, kindConformsTo, relationshipsOfType, type MemoElement, type MemoModelDTO, type RelationshipDirection } from '@engine/browser';
 import type { DisciplineMode } from '../lib/discipline-guides';
 import { pathwayRelationship } from '../lib/pathway-relationship';
 import { PathwayRelationship } from './PathwayRelationship';
@@ -16,34 +16,34 @@ const categories = [
     { kind: ENVIRONMENT, label: 'Runtime environment' },
 ];
 
-// What builds into a unit is the ontology's to say (`BuildsInto`'s source end); the recipe's kind is the fallback
+// What is packaged in a unit is the ontology's to say (`PackagedIn`'s source end); the recipe's kind is the fallback
 // for a registry that states no end type.
-const buildsInto = {
-    type: 'buildsInto', sourceKind: 'SoftwareElement', targetKind: UNIT,
-    outgoing: { heading: 'Builds into', peerLabel: 'Deployment unit', linkLabel: 'Link deployment unit' },
+const packagedIn = {
+    type: 'packagedIn', sourceKind: 'SoftwareElement', targetKind: UNIT,
+    outgoing: { heading: 'Packaged in', peerLabel: 'Deployment unit', linkLabel: 'Link deployment unit' },
     incoming: { heading: 'Software items', peerLabel: 'Software item', linkLabel: 'Link software item' },
 } as const;
-const deploysTo = {
-    type: 'deploysTo', sourceKind: UNIT, targetKind: NODE,
-    outgoing: { heading: 'Deploys to', peerLabel: 'Processing node', linkLabel: 'Link processing node' },
+const deployedOn = {
+    type: 'deployedOn', sourceKind: UNIT, targetKind: NODE,
+    outgoing: { heading: 'Deployed on', peerLabel: 'Processing node', linkLabel: 'Link processing node' },
     incoming: { heading: 'Deployed units', peerLabel: 'Deployment unit', linkLabel: 'Link deployment unit' },
 } as const;
-const hostedBy = {
-    type: 'hostedBy', sourceKind: NODE, targetKind: 'PhysicalElement',
-    outgoing: { heading: 'Hosted by', peerLabel: 'Board or assembly', linkLabel: 'Link host' },
-    incoming: { heading: 'Hosts', peerLabel: 'Processing node', linkLabel: 'Link processing node' },
+const containsPart = {
+    type: 'containsPart', sourceKind: 'PhysicalElement', targetKind: NODE,
+    outgoing: { heading: 'Contains', peerLabel: 'Processing node', linkLabel: 'Link processing node' },
+    incoming: { heading: 'Contained by', peerLabel: 'Board or assembly', linkLabel: 'Link board or assembly' },
 } as const;
-const deployedOn = {
-    type: 'deployedOn',
+const runsOn = {
+    type: 'runsOn',
     sourceKinds: ['SoftwareComponent', ENVIRONMENT] as readonly string[],
     targetKinds: [ENVIRONMENT, NODE] as readonly string[],
-    outgoing: { heading: 'Deployed on', peerLabel: 'Execution host', linkLabel: 'Link execution host' },
-    incoming: { heading: 'Runs', peerLabel: 'Software or environment', linkLabel: 'Link deployed element' },
+    outgoing: { heading: 'Runs on', peerLabel: 'Execution host', linkLabel: 'Link execution host' },
+    incoming: { heading: 'Runs', peerLabel: 'Software or environment', linkLabel: 'Link runtime element' },
 } as const;
 
 /**
  * The kinds a recipe's relation admits at one end, as the ontology declares it. A recipe may narrow an end the
- * ontology leaves open (`HostedBy` takes any part at both ends; `DeployedOn` declares `AADL::Component` ends
+ * ontology leaves open (`HostedBy` takes any part at both ends; `RunsOn` declares `AADL::Component` ends
  * narrowed by CR-ONT-127/128), never widen one.
  */
 function endKinds(model: MemoModelDTO, recipe: DeploymentRecipe, side: 'source' | 'target'): readonly string[] {
@@ -76,10 +76,24 @@ type LinkProps = {
 };
 
 export function DeploymentLinks(props: LinkProps) {
-    return <DeploymentRelationship {...props} recipe={buildsInto} />;
+    return <DeploymentRelationship {...props} recipe={packagedIn} />;
 }
 
-type DeploymentRecipe = typeof buildsInto | typeof deploysTo | typeof hostedBy | typeof deployedOn;
+/** What contains a node: the physical part it is nested in, else the one a ContainsPart link names. */
+function NodeContainer(props: Omit<LinkProps, 'direction'>) {
+    const { model, selected } = props;
+    const registry = indexKinds(model.registries?.kinds ?? []);
+    const owner = relationshipsOfType(model, 'composes')
+        .filter(edge => edge.targetId === selected.id).map(edge => model.elements[edge.sourceId])
+        .find(element => element && kindConformsTo(element.kind, containsPart.sourceKind, registry));
+    if (!owner || !isDeploymentPart(selected, NODE, registry)) return <DeploymentRelationship {...props} recipe={containsPart} direction="incoming" />;
+    return <section className="pathway-related" aria-label={containsPart.incoming.heading}>
+        <h4>{containsPart.incoming.heading}</h4>
+        <p>{owner.name}</p>
+    </section>;
+}
+
+type DeploymentRecipe = typeof packagedIn | typeof deployedOn | typeof containsPart | typeof runsOn;
 
 function deploymentPeerRules(model: MemoModelDTO, workspace: string | null, selected: MemoElement, peerKinds: readonly string[],
     registry: ReturnType<typeof indexKinds>, admittedKinds?: readonly string[]) {
@@ -104,13 +118,13 @@ function DeploymentRelationship({ model, workspace, selected, canWrite, directio
     const { isPeer, allowed } = deploymentPeerRules(model, workspace, selected, endKinds(model, recipe, outgoing ? 'target' : 'source'), registry, admittedKinds);
     return <PathwayRelationship model={model} selected={selected} canWrite={canWrite} type={recipe.type} direction={direction}
         {...recipe[direction]} peerAllowed={allowed} onPeer={onPeer} canOpenPeer={isPeer}
-        placementNoun="allocation" />;
+        placementNoun={recipe === containsPart ? 'link' : 'allocation'} />;
 }
 
 const coverageChecks = [
-    { kind: UNIT, recipe: buildsInto, direction: 'incoming', label: 'Software items' },
-    { kind: UNIT, recipe: deploysTo, direction: 'outgoing', label: 'Processing node deployment' },
-    { kind: ENVIRONMENT, recipe: deployedOn, direction: 'outgoing', label: 'Execution host' },
+    { kind: UNIT, recipe: packagedIn, direction: 'incoming', label: 'Software items' },
+    { kind: UNIT, recipe: deployedOn, direction: 'outgoing', label: 'Processing node deployment' },
+    { kind: ENVIRONMENT, recipe: runsOn, direction: 'outgoing', label: 'Execution host' },
 ] as const;
 
 function DeploymentCoverage({ model, workspace, items, realizationKinds, onSelect }: {
@@ -122,7 +136,7 @@ function DeploymentCoverage({ model, workspace, items, realizationKinds, onSelec
         .filter(check => realizationKinds.includes(check.kind) && isDeploymentPart(item, check.kind, registry))
         .map(check => {
             const peerKinds = endKinds(model, check.recipe, check.direction === 'incoming' ? 'source' : 'target');
-            const kinds = check.recipe.type === 'buildsInto' ? undefined : realizationKinds;
+            const kinds = check.recipe.type === 'packagedIn' ? undefined : realizationKinds;
             const { allowed } = deploymentPeerRules(model, workspace, item, peerKinds, registry, kinds);
             return { key: `${item.id}:${check.recipe.type}`, item, relationship: check.label, coverage: pathwayRelationship(model, item, check.recipe.type, check.direction, allowed) };
         }));
@@ -159,7 +173,7 @@ export function DeploymentWorkbench({ model, workspace, artifactId, canWrite, re
                             {choices.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
                         </select>
                     </label>
-                    {canWrite && <NewElementForm model={model} kinds={[kind]} addLabel={`Add ${label.toLowerCase()}`}
+                    {canWrite && <NewElementForm model={model} kinds={[kind]} preferredFile={workspace ? model.elements[workspace]?.file : undefined} addLabel={`Add ${label.toLowerCase()}`}
                         saveLabel={`Save ${label.toLowerCase()}`} onCreated={onSelect} />}
                 </section>;
             })}
@@ -167,13 +181,13 @@ export function DeploymentWorkbench({ model, workspace, artifactId, canWrite, re
         {links && <>
             <h3>{links.selected.name}</h3>
             <DeploymentLinks {...links} direction="incoming" onPeer={onModule} />
-            <DeploymentRelationship {...links} recipe={deploysTo} direction="outgoing" onPeer={onSelect} admittedKinds={realizationKinds} />
-            <DeploymentRelationship {...links} recipe={deploysTo} direction="incoming" onPeer={onSelect} admittedKinds={realizationKinds} />
             <DeploymentRelationship {...links} recipe={deployedOn} direction="outgoing" onPeer={onSelect} admittedKinds={realizationKinds} />
-            {/* Software components deployed on an environment or node live in Implementation, so incoming DeployedOn is not narrowed to Realization kinds. */}
-            <DeploymentRelationship {...links} recipe={deployedOn} direction="incoming" onPeer={onSelect} />
-            {/* The board a node is mounted on is Implementation's, so it is offered whatever the layer's own kinds. */}
-            <DeploymentRelationship {...links} recipe={hostedBy} direction="outgoing" />
+            <DeploymentRelationship {...links} recipe={deployedOn} direction="incoming" onPeer={onSelect} admittedKinds={realizationKinds} />
+            <DeploymentRelationship {...links} recipe={runsOn} direction="outgoing" onPeer={onSelect} admittedKinds={realizationKinds} />
+            {/* Software components running on an environment or node live in Implementation, so incoming RunsOn is not narrowed to Realization kinds. */}
+            <DeploymentRelationship {...links} recipe={runsOn} direction="incoming" onPeer={onSelect} />
+            {/* The board that contains a node is Implementation's, so it is offered whatever the layer's own kinds. */}
+            <NodeContainer {...links} />
             <details><summary>Source</summary><code>{links.selected.file}</code></details>
         </>}
     </section>;

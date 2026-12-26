@@ -5,9 +5,8 @@ import { FEATURE_FLAGS, featureFlagStatus, isFeatureEnabled, setUserFeatures } f
 
 // ─── Feature flags ──────────────────────────────────────────────────────────
 //
-// The guard that matters: an experimental surface must be invisible unless the
-// CLI granted it. A feature that ships on by default because someone forgot the
-// stage, or a gate that a deep link can walk around, fails here.
+// Every feature ships on today; a person may turn one off in Settings. A gate
+// that a deep link can walk around, or an off switch that does nothing, fails here.
 
 function grant(grants: unknown): void {
     (globalThis as any).window = { __MEMO_FLAGS__: grants };
@@ -18,43 +17,15 @@ afterEach(() => {
 });
 
 describe('feature flag registry', () => {
-    it('hides experimental features when nothing was granted', () => {
+    it('ships every feature on, with no CLI grant', () => {
         grant(undefined);
-        expect(isFeatureEnabled('import')).toBe(false);
+        expect(FEATURE_FLAGS.filter(flag => flag.stage === 'experimental').map(flag => flag.id)).toEqual([]);
+        for (const flag of FEATURE_FLAGS) expect(isFeatureEnabled(flag.id)).toBe(true);
     });
 
-    it('hides experimental features when the grant is absent from an existing object', () => {
-        grant({});
-        expect(isFeatureEnabled('import')).toBe(false);
-    });
-
-    it('reveals experimental features once --experimental granted them', () => {
-        grant({ experimental: true });
-        expect(isFeatureEnabled('import')).toBe(true);
-    });
-
-    it('keeps advanced workspace surfaces hidden by default and enables them together experimentally', () => {
-        grant(undefined);
-        expect(isFeatureEnabled('ontology')).toBe(false);
-        expect(isFeatureEnabled('import')).toBe(false);
-        expect(isFeatureEnabled('model-tools')).toBe(false);
-        expect(isFeatureEnabled('analysis')).toBe(true);
-        expect(isFeatureEnabled('guide')).toBe(true);
-        expect(isFeatureEnabled('custom-dashboards')).toBe(true);
-        expect(isFeatureEnabled('ai-tools')).toBe(true);
-
-        grant({ experimental: true });
-        expect(isFeatureEnabled('ontology')).toBe(true);
-        expect(isFeatureEnabled('import')).toBe(true);
-        expect(isFeatureEnabled('model-tools')).toBe(true);
-        expect(isFeatureEnabled('analysis')).toBe(true);
-        expect(isFeatureEnabled('guide')).toBe(true);
-        expect(isFeatureEnabled('custom-dashboards')).toBe(true);
-    });
-
-    it('treats a non-true grant as absent, so a truthy string cannot unlock a feature', () => {
+    it('treats a non-true grant as absent, so a truthy string changes nothing', () => {
         grant({ experimental: 'false' });
-        expect(isFeatureEnabled('import')).toBe(false);
+        expect(isFeatureEnabled('import')).toBe(true);
     });
 
     it('hides a feature that needs a server in a static viewer', () => {
@@ -127,11 +98,13 @@ describe('AI tools go through their flag', () => {
 
 describe('features a person switches on in Settings', () => {
     afterEach(() => setUserFeatures([]));
-    it('turn on only the experimental feature named, with no CLI grant', () => {
+    it('turn off the Model Tools, Ontology, Import and Next step features one at a time', () => {
+        setUserFeatures([], ['import']);
         expect(isFeatureEnabled('import')).toBe(false);
-        setUserFeatures(['import']);
-        expect(isFeatureEnabled('import')).toBe(true);
-        expect(isFeatureEnabled('ontology')).toBe(false);
+        expect(isFeatureEnabled('ontology')).toBe(true);
+        setUserFeatures([], ['model-tools', 'next-step']);
+        expect(isFeatureEnabled('model-tools')).toBe(false);
+        expect(isFeatureEnabled('next-step')).toBe(false);
     });
     it('turn a default feature off for this person, and only one that may be', () => {
         setUserFeatures([], ['ai-tools', 'guide', 'analysis']);

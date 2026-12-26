@@ -105,6 +105,28 @@ describe('project file watcher', () => {
         await expect.poll(() => changedFile, { timeout: 2000, interval: 20 }).toBe(file);
     });
 
+    it('does not relaunch for a document template', async () => {
+        const root = project({
+            'memo.package.yaml': 'name: demo\n',
+            'reusable-src/kinds.sysml': 'package Kinds {}\n',
+            'reusable-src/templates/plan.md': '# Plan\n',
+        });
+        const sourceRoot = join(root, 'reusable-src');
+        const seen: string[] = [];
+        watchers.push(createOntologyWatcher(root, [sourceRoot], file => { seen.push(file); }, 10));
+
+        // The system can report the files written above late; those events are not what this test asks about.
+        await new Promise(resolve => setTimeout(resolve, 500));
+        seen.length = 0;
+        writeFileSync(join(sourceRoot, 'templates/plan.md'), '# Changed\n', 'utf8');
+        writeFileSync(join(sourceRoot, 'templates/report.md'), '# New\n', 'utf8');
+        await new Promise(resolve => setTimeout(resolve, 300));
+        expect(seen).toEqual([]);
+
+        writeFileSync(join(sourceRoot, 'kinds.sysml'), 'package Kinds { /* changed */ }\n', 'utf8');
+        await expect.poll(() => seen, { timeout: 2000, interval: 20 }).toEqual([join(sourceRoot, 'kinds.sysml')]);
+    });
+
     it('ignores files the build does not read', async () => {
         const root = project({ 'model/a.sysml': 'package A {}\n', 'notes.md': '# notes\n' });
 

@@ -25,6 +25,14 @@ const REACHED_FROM_A_PAGE = new Set([
     'rules', 'pathway',
     // Custom dashboards live in the Dashboard page: its switcher opens the list of all of them.
     'dashboards',
+    // The three level pages are reached from Home, the App Launcher and each other's tabs.
+    'clinical', 'operational', 'functional',
+    // The systems page is Home's System button, and the App Launcher's Systems entry.
+    'systems',
+    // Software, Hardware and their bills of materials are the App Launcher's.
+    'software', 'hardware', 'sbom', 'bom',
+    // So are the pages of the Context, Logical and assurance work, and of functions and features.
+    'context', 'logical', 'functions', 'capabilities', 'features', 'requirements', 'risk', 'human-factors', 'cybersecurity', 'verification',
 ]);
 
 const opens = (entry: (typeof NAV_ENTRIES)[number]): string | undefined =>

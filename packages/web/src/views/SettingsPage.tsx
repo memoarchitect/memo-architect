@@ -1,3 +1,4 @@
+import { DefaultDocumentScope } from '../dhf/DocumentScopeFields';
 // ─── Settings ────────────────────────────────────────────────────────────────
 //
 // One place for the choices a person makes about how Architect shows the model, in sections down the
@@ -24,8 +25,13 @@ import { experimentalGrantedByCli, FEATURE_FLAGS, isFeatureEnabled } from '../co
 import { COLOR, FONT } from '../styles/tokens';
 import { useSidePanel } from '../components/side-panel';
 import { LogoField } from '../dhf/LogoField';
+import {
+    clearKindColorOverride, clearLayerColorOverride, resetAllColorOverrides,
+    setKindColorOverride, setLayerColorOverride, useColorOverrides,
+} from '../lib/color-overrides';
+import { kindColor, layerColor } from '../lib/element-colors';
 
-type SectionId = 'model' | 'rules' | 'methodology' | 'explorer' | 'features' | 'compiler' | 'documents' | 'assistant' | 'integrations';
+type SectionId = 'model' | 'rules' | 'methodology' | 'explorer' | 'colors' | 'features' | 'compiler' | 'documents' | 'assistant' | 'integrations';
 
 /** The sections, grouped by what they act on: the model itself, the workbench around it, and what comes out of it. */
 const SECTION_GROUPS: { label: string; sections: { id: SectionId; label: string; icon: string }[] }[] = [
@@ -37,6 +43,7 @@ const SECTION_GROUPS: { label: string; sections: { id: SectionId; label: string;
     { label: 'Workbench', sections: [
         { id: 'compiler', label: 'Compiler', icon: '⚙' },
         { id: 'explorer', label: 'Explorer', icon: '▤' },
+        { id: 'colors', label: 'Colors', icon: '◐' },
         { id: 'features', label: 'Features', icon: '✦' },
     ] },
     { label: 'Output and assistance', sections: [
@@ -205,9 +212,10 @@ function DocumentsSection() {
                     These values fill the {'{{project.*}}'} tokens in every template and the AI drafting context.
                 </p>
                 <Row title="Company" hint="The manufacturer named on documents.">{text('company', 'Acme Medical Devices Inc.')}</Row>
-                <Row title="Program / Default product" hint="Model-wide default; system-scoped documents automatically use their SysML System name for {{project.product}} and {{system.name}}.">{text('product', 'Program or default device name')}</Row>
+                <Row title="Default system and version" hint="New documents start with this system and release.">
+                    <DefaultDocumentScope value={settings} update={update} />
+                </Row>
                 <Row title="Device type" hint="Its class or kind.">{text('deviceType', 'Class II active implantable')}</Row>
-                <Row title="Document version" hint="The version stamped on documents.">{text('version', '1.0.0')}</Row>
                 <Row title="Development phase" hint="Where the product is in its lifecycle.">
                     <select aria-label="Development phase" value={settings.phase} onChange={e => update({ phase: e.target.value as DhfSettings['phase'] })} style={selectStyle}>
                         {PHASES.map(phase => <option key={phase.value} value={phase.value}>{phase.label}</option>)}
@@ -565,6 +573,117 @@ function ExplorerSection() {
     );
 }
 
+const COLOR_LAYERS: readonly { id: string; label: string; hint: string }[] = [
+    { id: 'operational', label: 'Operational', hint: 'Context, clinical procedures, workflows, and actors' },
+    { id: 'functional', label: 'Functional', hint: 'System functions and the flows between them' },
+    { id: 'logical', label: 'Logical', hint: 'Systems, logical components, interfaces, boundaries, state machines, and behavior trees' },
+    { id: 'software', label: 'Software (Implementation)', hint: 'Software modules, processes, runtimes, UI, and SOUP' },
+    { id: 'hardware', label: 'Hardware (Realization)', hint: 'Physical assemblies, boards, nodes, and deployment' },
+    { id: 'requirements', label: 'Requirements', hint: 'Stakeholder needs and system requirements' },
+    { id: 'safety-risk', label: 'Safety & Risk', hint: 'Hazards, hazardous situations, harms, FMEA, and controls' },
+    { id: 'cybersecurity', label: 'Cybersecurity', hint: 'Assets, threats, vulnerabilities, and mitigations' },
+    { id: 'human-factors', label: 'Human Factors', hint: 'Use errors and task difficulty assessments' },
+    { id: 'verification-validation', label: 'Verification & Validation', hint: 'Verification cases, evidence, and clinical evaluations' },
+    { id: 'artifacts', label: 'Views, Books & Documents', hint: 'Views, DHF documents, glossary, and standards' },
+];
+
+function ColorsSection() {
+    const model = useModelStore(s => s.model);
+    const overrides = useColorOverrides();
+    const [kindSearch, setKindSearch] = useState('');
+
+    const kinds = useMemo(() => {
+        const list = [...(model?.registries?.kinds ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+        const q = kindSearch.trim().toLowerCase();
+        if (!q) return list.slice(0, 80);
+        return list.filter(k =>
+            k.name.toLowerCase().includes(q)
+            || (k.label ?? '').toLowerCase().includes(q)
+            || (k.layer ?? '').toLowerCase().includes(q),
+        ).slice(0, 80);
+    }, [model, kindSearch]);
+
+    const overrideCount = Object.keys(overrides.layers).length + Object.keys(overrides.kinds).length;
+
+    return (
+        <>
+            <Group title="Layer colors">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 12 }}>
+                    <p style={{ fontSize: FONT.md, color: COLOR.muted, margin: 0, lineHeight: 1.45 }}>
+                        Customize layer and menu colors locally. Changes apply across menus, trees, tables, and diagrams immediately.
+                    </p>
+                    {overrideCount > 0 && (
+                        <button type="button" style={buttonStyle} onClick={resetAllColorOverrides}>
+                            Reset all ({overrideCount})
+                        </button>
+                    )}
+                </div>
+                {COLOR_LAYERS.map(layer => {
+                    const current = layerColor(layer.id, model);
+                    const isCustom = Boolean(overrides.layers[layer.id]);
+                    return (
+                        <Row key={layer.id} title={layer.label} hint={layer.hint}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <input
+                                    type="color"
+                                    aria-label={`${layer.label} color`}
+                                    value={/^#[0-9a-f]{6}$/i.test(current) ? current : '#6B7888'}
+                                    onChange={e => setLayerColorOverride(layer.id, e.target.value)}
+                                    style={{ width: 32, height: 28, padding: 2, border: `1px solid ${COLOR.border}`, borderRadius: 6, background: '#fff', cursor: 'pointer' }}
+                                />
+                                <code style={{ fontSize: 12, color: COLOR.muted, minWidth: 64 }}>{current}</code>
+                                {isCustom && (
+                                    <button type="button" onClick={() => clearLayerColorOverride(layer.id)}
+                                        style={{ ...buttonStyle, padding: '4px 10px', fontSize: 12 }}>
+                                        Reset
+                                    </button>
+                                )}
+                            </div>
+                        </Row>
+                    );
+                })}
+            </Group>
+            <Group title="Element kind colors">
+                <p style={{ fontSize: FONT.md, color: COLOR.muted, margin: '0 0 12px', lineHeight: 1.45 }}>
+                    Override individual ontology element kinds (e.g. <code>HardwareAssembly</code>, <code>Hazard</code>, <code>SoftwareModule</code>).
+                </p>
+                <input
+                    type="search"
+                    aria-label="Filter element kinds"
+                    placeholder="Filter element kinds by name or layer…"
+                    value={kindSearch}
+                    onChange={e => setKindSearch(e.target.value)}
+                    style={{ ...inputStyle, width: '100%', marginBottom: 12 }}
+                />
+                {kinds.map(k => {
+                    const current = kindColor(k.name, model);
+                    const isCustom = Boolean(overrides.kinds[k.name]);
+                    return (
+                        <Row key={k.name} title={k.label || k.name} hint={`${k.name} · ${k.layer}`}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <input
+                                    type="color"
+                                    aria-label={`${k.name} color`}
+                                    value={/^#[0-9a-f]{6}$/i.test(current) ? current : '#9CA3AF'}
+                                    onChange={e => setKindColorOverride(k.name, e.target.value)}
+                                    style={{ width: 32, height: 28, padding: 2, border: `1px solid ${COLOR.border}`, borderRadius: 6, background: '#fff', cursor: 'pointer' }}
+                                />
+                                <code style={{ fontSize: 12, color: COLOR.muted, minWidth: 64 }}>{current}</code>
+                                {isCustom && (
+                                    <button type="button" onClick={() => clearKindColorOverride(k.name)}
+                                        style={{ ...buttonStyle, padding: '4px 10px', fontSize: 12 }}>
+                                        Reset
+                                    </button>
+                                )}
+                            </div>
+                        </Row>
+                    );
+                })}
+            </Group>
+        </>
+    );
+}
+
 export function SettingsPage() {
     useSidePanel();
     // The tab is part of the view, so it is in the address: /settings/rules.
@@ -601,6 +720,7 @@ export function SettingsPage() {
                     {section === 'rules' && <RulesSection />}
                     {section === 'compiler' && <Group><Row title="SysML compiler" hint="The model names one; your own setting overrides it for you."><CompilerSettings /></Row></Group>}
                     {section === 'explorer' && <ExplorerSection />}
+                    {section === 'colors' && <ColorsSection />}
                     {section === 'features' && <FeaturesSection />}
                     {section === 'documents' && <DocumentsSection />}
                     {section === 'assistant' && <AssistantSection />}

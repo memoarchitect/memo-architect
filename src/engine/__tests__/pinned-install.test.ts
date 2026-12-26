@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -87,7 +87,7 @@ describe('a pinned build reads the commit templates and standards', () => {
             mkdirSync(join(pkg, 'src', 'artifacts', 'standards'), { recursive: true });
         });
         const root = ontologyRootAt(dir)!;
-        expect(root).toBe(join(dir, 'node_modules', '@memoarchitect', 'ontology'));
+        expect(root).toBe(realpathSync.native(join(dir, 'node_modules', '@memoarchitect', 'ontology')));
 
         const outside = findVendorTemplatesDir();
         expect(withContentPackageRoot(root, () => findVendorTemplatesDir())).toBe(join(root, 'src/artifacts/templates/dhf'));

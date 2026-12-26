@@ -4,6 +4,7 @@ import { useScopedModel, useScopedValidation } from '../store/scoped-model';
 import { LAYER_LABELS } from '../constants';
 import { FONT, COLOR } from '../styles/tokens';
 import { buildPackageTree, countIn, type PackageNode } from '../lib/package-tree';
+import { unlinkedPackageElements } from '../lib/workspace-scope';
 
 // Inject keyframes for pulse animation once
 const PULSE_STYLE_ID = 'memo-gapbar-pulse';
@@ -31,7 +32,15 @@ export function GapBar() {
     const validation = useScopedValidation();
     const analysisIssues = useModelStore(s => s.analysisIssues);
     const selectElement = useModelStore(s => s.selectElement);
+    const wholeModel = useModelStore(s => s.model);
+    const workspace = useModelStore(s => s.workspace);
+    const connected = useModelStore(s => s.connected);
+    const pinned = useModelStore(s => s.pinned);
+    const createRelationship = useModelStore(s => s.createRelationship);
     const model = useScopedModel();
+    const unlinkedInPackage = unlinkedPackageElements(wholeModel, workspace);
+    const workspaceLabel = workspace && wholeModel ? (wholeModel.elements[workspace]?.name ?? workspace) : undefined;
+    const writable = connected && !pinned;
     const completeness = useModelStore(s => s.completeness);
     const gapBarExpanded = useModelStore(s => s.gapBarExpanded);
     const toggleGapBar = useModelStore(s => s.toggleGapBar);
@@ -123,6 +132,23 @@ export function GapBar() {
                         <span style={{ fontSize: '9px', opacity: 0.7 }}>DSM</span>
                         <span style={{ fontSize: '10px' }}>⚠</span> {analysisWarnings}
                     </span>
+                )}
+                {unlinkedInPackage.length > 0 && (
+                    <button
+                        type="button"
+                        onClick={e => {
+                            e.stopPropagation();
+                            selectElement(unlinkedInPackage[0]);
+                            if (!gapBarExpanded) toggleGapBar();
+                        }}
+                        title={`${unlinkedInPackage.length} element${unlinkedInPackage.length === 1 ? '' : 's'} declared in ${workspaceLabel ?? 'this system'}'s packages have no link to the system yet. Click to inspect or link.`}
+                        style={{
+                            fontSize: FONT.xs, color: '#1D4ED8', background: '#EFF6FF',
+                            border: '1px solid #BFDBFE', borderRadius: '999px', padding: '1px 8px', cursor: 'pointer',
+                        }}
+                    >
+                        {unlinkedInPackage.length} in package, not linked
+                    </button>
                 )}
                 {!hasAnyIssues && validation && (
                     <span style={{ color: '#10B981', fontSize: FONT.xs }}>✓ No problems</span>
@@ -285,9 +311,36 @@ export function GapBar() {
                                         </>
                                     )}
                                 </>
-                            ) : (
+                            ) : unlinkedInPackage.length === 0 ? (
                                 <div className="px-4 py-3" style={{ color: COLOR.faint, fontSize: FONT.xs }}>
                                     {validation ? '✓ No problems found' : 'Waiting for validation…'}
+                                </div>
+                            ) : null}
+                            {unlinkedInPackage.length > 0 && workspace && wholeModel && (
+                                <div style={{ borderTop: hasAnyIssues ? `1px solid ${COLOR.borderLight}` : undefined }}>
+                                    <div className="px-4 py-1.5 flex items-center justify-between" style={{ background: '#F8FAFC', fontSize: FONT.xs, color: COLOR.secondary, fontWeight: 600 }}>
+                                        <span>In {workspaceLabel}&apos;s packages, not yet linked ({unlinkedInPackage.length})</span>
+                                    </div>
+                                    {unlinkedInPackage.slice(0, 50).map(id => {
+                                        const el = wholeModel.elements[id];
+                                        if (!el) return null;
+                                        return (
+                                            <div key={id} className="px-4 py-1.5 flex items-center gap-2" style={{ borderTop: `1px solid ${COLOR.borderLight}`, fontSize: FONT.xs }}>
+                                                <button type="button" onClick={() => selectElement(id)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#1D4ED8', textAlign: 'left', flex: 1 }}>
+                                                    {el.name} <span style={{ color: COLOR.faint }}>({el.kind})</span>
+                                                </button>
+                                                {writable && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => createRelationship({ sourceId: id, targetId: workspace, type: 'allocatedTo', direction: 'outgoing' })}
+                                                        style={{ fontSize: FONT.xs, color: '#1B3A4B', background: '#E6F4F1', border: '1px solid #99D5C9', borderRadius: '4px', padding: '1px 8px', cursor: 'pointer' }}
+                                                    >
+                                                        Link to {workspaceLabel}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             )}
                         </div>

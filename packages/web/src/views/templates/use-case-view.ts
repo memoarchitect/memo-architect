@@ -1,5 +1,6 @@
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
 import type { MemoElement, MemoModelDTO } from '@engine/browser';
+import { elementColor } from '../../lib/element-colors';
 import {
     CONNECTOR_LABEL_HEIGHT, connectorLabelWidth, placeConnectorLabels,
     routeOrthogonalEdges, type LayoutResult, type RouteObstacle,
@@ -12,6 +13,18 @@ export type UseCaseEdgeStyle = 'straight' | 'elbow' | 'rounded' | 'curved' | 'ar
 
 const relationshipType = (type: string) => type.toLowerCase() === 'includesstep' ? 'includes' : type.toLowerCase();
 
+type Relationship = MemoModelDTO['relationships'][number];
+/** The use cases each one stands under: those that include it, and the more general ones it is a kind of. */
+function casesAbove(relationships: readonly Relationship[]): Map<string, string[]> {
+    const above = new Map<string, string[]>();
+    for (const rel of relationships) {
+        const type = relationshipType(rel.type);
+        const [parent, child] = type === 'includes' ? [rel.sourceId, rel.targetId] : type === 'specialization' ? [rel.targetId, rel.sourceId] : [];
+        if (parent && child) above.set(child, [...(above.get(child) ?? []), parent]);
+    }
+    return above;
+}
+
 export function isUseCaseActor(element: MemoElement): boolean {
     return ACTOR_KINDS.test(element.kind) || element.construct === 'actor';
 }
@@ -20,13 +33,10 @@ export function isUseCase(element: MemoElement): boolean {
     return USE_CASE_KINDS.has(element.kind) || element.construct === 'use case';
 }
 
-/** Highest include-hierarchy depth available for the UCD display-level control. */
+/** Highest hierarchy depth available for the UCD display-level control. */
 export function useCaseMaxDepth(model: MemoModelDTO): number {
     const ids = new Set(Object.values(model.elements).filter(isUseCase).map(element => element.id));
-    const parentIds = new Map<string, string[]>();
-    for (const rel of model.relationships.filter(rel => relationshipType(rel.type) === 'includes' && ids.has(rel.sourceId) && ids.has(rel.targetId))) {
-        parentIds.set(rel.targetId, [...(parentIds.get(rel.targetId) ?? []), rel.sourceId]);
-    }
+    const parentIds = casesAbove(model.relationships.filter(rel => ids.has(rel.sourceId) && ids.has(rel.targetId)));
     const depth = (id: string, seen = new Set<string>()): number => {
         if (seen.has(id)) return 0;
         const parents = parentIds.get(id) ?? [];
@@ -38,7 +48,7 @@ export function useCaseMaxDepth(model: MemoModelDTO): number {
 export interface UseCaseViewOptions {
     viewpointFilter?: (element: MemoElement) => boolean;
     systemName?: string;
-    /** The selected goal whose actual subject names the boundary; other subjects are labelled context. */
+    /** The selected use case whose actual subject names the boundary; other subjects are labelled context. */
     focusUseCaseId?: string;
     /** L0 shows roots; L1 includes direct children. "all" shows the full hierarchy. */
     level?: number | 'all';
@@ -114,14 +124,10 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
     const focusSubject = options.focusUseCaseId ? subjectOf(options.focusUseCaseId) : undefined;
     const normalizedSubject = (id?: string) => id ? model.workspaceMembership?.definitionOf[id] ?? id : undefined;
     const relationships = model.relationships.filter(rel => ASSOCIATION_TYPES.has(relationshipType(rel.type)));
-    // Includes creates the presentation hierarchy. An included use case has
-    // one parent; L0 therefore means a root use case with no parent.
-    const parentIds = new Map<string, string[]>();
-    for (const rel of relationships.filter(rel => relationshipType(rel.type) === 'includes')) {
-        const parents = parentIds.get(rel.targetId) ?? [];
-        parents.push(rel.sourceId);
-        parentIds.set(rel.targetId, parents);
-    }
+    // Includes and specializations create the presentation hierarchy: L0 means a
+    // use case nothing includes and that is a kind of no other shown here.
+    const caseIds = new Set(allUseCases.map(element => element.id));
+    const parentIds = casesAbove(relationships.filter(rel => caseIds.has(rel.sourceId) && caseIds.has(rel.targetId)));
     const depth = (id: string, seen = new Set<string>()): number => {
         if (seen.has(id)) return 0;
         const parents = parentIds.get(id) ?? [];
@@ -184,7 +190,7 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
         casesByLevel.set(caseLevel, [...(casesByLevel.get(caseLevel) ?? []), useCase]);
     }
     const levels = [...casesByLevel.keys()].sort((a, b) => a - b);
-    // Constrained layered placement: include depth owns the horizontal rank.
+    // Constrained layered placement: hierarchy depth owns the horizontal rank.
     // An extension joins its base's rank directly beneath it, so its dashed
     // relationship stays a short local hop and it can never land on the row of
     // a neighbouring case.
@@ -215,7 +221,7 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
     const extensionIds = new Set([...extensionsOfBase.values()].flat().map(element => element.id));
 
     // Crossing reduction: order each rank by the average row of what it is
-    // wired to — its actors and the cases it is included by — sweeping forward
+    // wired to — its actors and the cases it stands under — sweeping forward
     // and back so an order settles against both neighbours.
     const neighboursOf = (id: string): string[] => relationships
         .filter(rel => rel.sourceId === id || rel.targetId === id)
@@ -287,7 +293,7 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
             positions.set(element.id, position);
             nodes.push({
                 id: element.id, type: 'useCase', position,
-                data: { label: focusSubject && subjectOf(element.id) && normalizedSubject(subjectOf(element.id)) !== normalizedSubject(focusSubject) ? `${element.name}\n[${model.elements[subjectOf(element.id)!]?.name ?? 'Other subject'} context]` : element.name, kind: element.kind, color: '#E67E22', level: depth(element.id) },
+                data: { label: focusSubject && subjectOf(element.id) && normalizedSubject(subjectOf(element.id)) !== normalizedSubject(focusSubject) ? `${element.name}\n[${model.elements[subjectOf(element.id)!]?.name ?? 'Other subject'} context]` : element.name, kind: element.kind, color: elementColor(element, model), level: depth(element.id) },
                 style: { width: CASE_W, height: CASE_H },
             });
             cursor += CASE_H + ROW_GAP;
@@ -361,15 +367,18 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
         const sameRank = !sourceActor && !targetActor
             && rankOf.get(source) !== undefined && rankOf.get(source) === rankOf.get(target);
         const above = sameRank && (positions.get(source)?.y ?? 0) < (positions.get(target)?.y ?? 0);
+        // A specialization points back, from the special case to the general one before it.
+        const pointsBack = !sameRank && (rankOf.get(source) ?? 0) > (rankOf.get(target) ?? 0) && !sourceActor && !targetActor;
         const sourceSide: Face = sourceActor ? (rightActors.includes(sourceActor) ? 'left' : 'right')
-            : sameRank ? (above ? 'bottom' : 'top') : 'right';
+            : sameRank ? (above ? 'bottom' : 'top') : pointsBack ? 'left' : 'right';
         const targetSide: Face = targetActor ? (rightActors.includes(targetActor) ? 'left' : 'right')
-            : sameRank ? (above ? 'top' : 'bottom') : 'left';
+            : sameRank ? (above ? 'top' : 'bottom') : pointsBack ? 'right' : 'left';
         return {
             id: edge.id, source: endpoint(source, sourceSide), target: endpoint(target, targetSide),
             sourceNodeId: source, targetNodeId: target, sourceSide, targetSide,
         };
     });
+    const bends = groupBends(routeRequests.map((request, i) => ({ ...request, group: `${edgeDrafts[i].edge.data?.relType}:${/^(specialization|extends)$/.test(String(edgeDrafts[i].edge.data?.relType)) ? request.targetNodeId : request.sourceNodeId}` })));
     const obstacles: RouteObstacle[] = nodes
         .filter(node => node.type === 'useCase' || node.type === 'useCaseActor')
         .map(node => ({ id: node.id, x: node.position.x, y: node.position.y, ...dimensions(node) }));
@@ -393,6 +402,7 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
         data: {
             ...edge.data,
             points: routes.get(edge.id) ?? [],
+            bendAt: bends.get(edge.id),
             labelPoint: labelPoints.get(edge.id),
             // The shared drag scheduler uses these relative anchors to reroute
             // against current node positions after a user moves any endpoint.
@@ -403,4 +413,43 @@ export function computeUseCaseViewLayout(model: MemoModelDTO, options: UseCaseVi
         },
     }));
     return { nodes, edges };
+}
+
+/**
+ * Where each line between two columns turns, as a share of its way across. The lines of one group, such as the kinds
+ * of one use case, turn at one place and so read as one trunk. Groups that reach over the same rows turn at different
+ * places, ordered so that as few lines as possible cross: a trunk they shared would join cases that are not related.
+ */
+function groupBends(lines: readonly { id: string; group: string; source: { x: number; y: number }; target: { x: number; y: number }; sourceSide: string; targetSide: string }[]): Map<string, number> {
+    interface Trunk { left: number[]; right: number[]; top: number; bottom: number; ids: string[] }
+    const columns = new Map<string, Map<string, Trunk>>();
+    const byId = new Map(lines.map(line => [line.id, line]));
+    for (const { id, group, source, target, sourceSide, targetSide } of lines) {
+        const facing = sourceSide === 'left' && targetSide === 'right' || sourceSide === 'right' && targetSide === 'left';
+        if (!facing) continue;
+        const [left, right] = source.x < target.x ? [source, target] : [target, source];
+        const key = `${left.x}:${right.x}`, trunks = columns.get(key) ?? new Map<string, Trunk>();
+        const trunk = trunks.get(group) ?? { left: [], right: [], top: Infinity, bottom: -Infinity, ids: [] };
+        trunk.left.push(left.y); trunk.right.push(right.y); trunk.ids.push(id);
+        trunk.top = Math.min(trunk.top, left.y, right.y); trunk.bottom = Math.max(trunk.bottom, left.y, right.y);
+        columns.set(key, trunks.set(group, trunk));
+    }
+    const within = (trunk: Trunk, y: number) => y > trunk.top && y < trunk.bottom;
+    /** Lines that cross when `a` turns before `b`: what reaches b from the left meets a's trunk, what leaves a to the right meets b's. */
+    const crossings = (a: Trunk, b: Trunk) => new Set(b.left.filter(y => within(a, y))).size + new Set(a.right.filter(y => within(b, y))).size;
+    const bends = new Map<string, number>();
+    for (const found of columns.values()) {
+        const lanes: Trunk[] = [];
+        for (const trunk of [...found.values()].sort((a, b) => a.top - b.top)) {
+            const cost = (at: number) => lanes.reduce((sum, other, i) => sum + (i < at ? crossings(other, trunk) : crossings(trunk, other)), 0);
+            let best = lanes.length;
+            for (let at = lanes.length - 1; at >= 0; at--) if (cost(at) < cost(best)) best = at;
+            lanes.splice(best, 0, trunk);
+        }
+        lanes.forEach((trunk, i) => {
+            const share = (i + 1) / (lanes.length + 1);
+            for (const id of trunk.ids) bends.set(id, byId.get(id)!.source.x < byId.get(id)!.target.x ? share : 1 - share);
+        });
+    }
+    return bends;
 }

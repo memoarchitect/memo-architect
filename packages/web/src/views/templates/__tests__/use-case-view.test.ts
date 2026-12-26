@@ -28,6 +28,31 @@ describe('use-case view template', () => {
         expect(useCaseActorOptions(m)).toEqual([{ id: 'team', name: 'Care team' }]);
     });
 
+    it('puts the general use case first, with its kinds and what it includes to its right', () => {
+        const m = model({ treat: el('treat', 'UseCase'), vein: el('vein', 'UseCase'), assess: el('assess', 'UseCase') }, [
+            { id: 'kind', type: 'specialization', sourceId: 'vein', targetId: 'treat' },
+            { id: 'include', type: 'includesStep', sourceId: 'treat', targetId: 'assess' },
+        ]);
+        const layout = computeUseCaseViewLayout(m);
+        const x = (id: string) => layout.nodes.find(node => node.id === id)!.position.x;
+        expect(x('treat')).toBeLessThan(x('vein'));
+        expect(x('vein')).toBe(x('assess'));
+        expect(useCaseMaxDepth(m)).toBe(1);
+        const edge = layout.edges.find(item => item.id === 'kind')!;
+        expect([edge.source, edge.target]).toEqual(['vein', 'treat']);
+    });
+
+    it('turns the lines of each general use case at a place of their own', () => {
+        const names = ['root', 'a', 'b', 'a1', 'a2', 'a3', 'b1', 'b2'];
+        const m = model(Object.fromEntries(names.map(name => [name, el(name, 'UseCase')])), ([['a', 'root'], ['b', 'root'], ['a1', 'a'], ['a2', 'a'], ['a3', 'a'], ['b1', 'b'], ['b2', 'b']] as const)
+            .map(([sourceId, targetId]) => ({ id: sourceId, type: 'specialization', sourceId, targetId })));
+        const bend = (id: string) => computeUseCaseViewLayout(m, { edgeStyle: 'rounded' }).edges.find(edge => edge.id === id)!.data!.bendAt;
+        expect([bend('a2'), bend('a3')]).toEqual([bend('a1'), bend('a1')]);
+        expect(bend('b2')).toBe(bend('b1'));
+        expect(bend('b1')).not.toBe(bend('a1'));
+        expect(bend('a')).toBe(0.5);
+    });
+
     it('balances a flat set of root use cases into readable columns', () => {
         const actor = el('actor', 'Actor');
         const cases = Object.fromEntries(Array.from({ length: 8 }, (_, index) => {

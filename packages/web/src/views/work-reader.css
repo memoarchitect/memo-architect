@@ -1,0 +1,51 @@
+/* The clinical, operational and functional pages: rows of tiles or tables, and what fills a page of the book. */
+.wr-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.wr-main { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.wr-sheet { margin-top: 18px; }
+.wr-home .ui-filter { margin: 0 0 14px; }
+.wr-page { color: #112c49; font-size: 15px; line-height: 1.45; }
+:where(.wr-page button) { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+.wr-page h1 { font-size: clamp(28px, 3vw, 42px); margin: 0; line-height: 1.12; letter-spacing: -.03em; }
+.wr-page h3 { font-size: 12px; text-transform: uppercase; color: #0f766e; letter-spacing: .08em; margin: 0 0 8px; }
+.wr-lead { margin: 8px 0 0; color: #43576e; max-width: 68ch; font-size: 16px; }
+.wr-muted { color: #5b6f84; font-size: 14px; margin: 8px 0; }
+.wr-page .se-group { margin: 30px 0 0; }
+.wr-text, .wr-text p { margin: 0 0 6px; max-width: 68ch; font-size: 16px; line-height: 1.5; color: #1f364d; }
+.wr-text .wr-muted { margin: 0; font-size: 15px; }
+.wr-page .wr-text .wr-link { display: inline; font-size: 16px; }
+.wr-page .wr-title-link { font-size: 18px; margin-bottom: 4px; }
+.wr-page .wr-case { padding: 8px 14px; border-radius: 99px; font-size: 13.5px; font-weight: 600; border: 1px solid #c5d5df; background: #ffffff; color: #1e3a5f; }
+.wr-page .wr-case:hover { border-color: #0d9488; background: #f2fbfa; }
+.wr-props { margin: 0; border: 1px solid #d5e3ec; border-radius: 12px; overflow: hidden; background: #ffffff; }
+.wr-props div { display: grid; grid-template-columns: 200px 1fr; gap: 16px; padding: 11px 16px; border-bottom: 1px solid #eaf0f5; font-size: 14px; }
+.wr-props div:last-child { border-bottom: 0; }
+.wr-props div dt { font-weight: 650; color: #475d73; }
+.wr-props div dd { margin: 0; color: #112c49; }
+.wr-view-bar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.wr-page .wr-link { color: #075e96; padding: 2px 0; text-align: left; display: inline-block; font-size: 14px; font-weight: 550; }
+.wr-page .wr-link:hover { text-decoration: underline; }
+.wr-note { padding-top: 12px; font-size: 13px; color: #64748b; }
+.wr-heading { margin: 4px 0 18px; }
+.wr-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.wr-heading-row > .ui-segmented { flex-shrink: 0; }
+/* The groups share one height, so what is under them starts on one line. */
+.wr-tree .dt-branches { display: grid; grid-auto-flow: column; grid-auto-columns: 200px; grid-template-rows: auto auto; }
+.wr-tree .dt-branch { display: grid; width: auto; grid-row: span 2; grid-template-rows: subgrid; align-content: start; }
+.wr-tree .dt-children { align-self: start; }
+.wr-optional { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 22px 0 0; font-size: 13px; color: #64748b; }
+.wr-heading .wr-link { margin-top: 6px; }
+.wr-hero { margin-bottom: 26px; }
+.wr-hero--picture { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); gap: 36px; align-items: start; }
+.wr-hero-copy { min-width: 0; }
+.wr-page .se-kpi-row { margin: 4px 0 0; }
+.wr-hero { margin-top: 22px; }
+.wr-missing { margin: 12px 0 0; font-size: 13.5px; }
+.wr-figure { margin: 0; }
+.wr-figure img { display: block; width: 100%; border-radius: 14px; }
+.wr-figure figcaption { margin-top: 6px; font-size: 13px; color: #64748b; }
+@media (max-width: 760px) { .wr-hero--picture { grid-template-columns: minmax(0, 1fr); gap: 18px; } .wr-figure { max-width: 320px; } }
+.wr-others { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; font-size: 14px; color: #5b6f84; }
+.wr-page .fe-step small { padding: 0 11px 6px; font-size: 12px; color: #475569; }
+.wr-page .fe-step small.fe-step-actors { padding-top: 8px; color: #0f766e; }
+
+@media (max-width: 760px) { .wr-page .wr-props div { grid-template-columns: 1fr; gap: 4px; } }

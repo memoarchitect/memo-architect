@@ -193,7 +193,7 @@ export function ElementRelationships({ element, outgoing, incoming, density }: {
             {shownCards.length > 0 && (
                 <div style={{
                     display: 'grid', gap: 10,
-                    gridTemplateColumns: density === 'panel' ? '1fr' : 'repeat(auto-fill, minmax(300px, 1fr))',
+                    gridTemplateColumns: '1fr',
                 }}>
                     {shownCards.map(card => (
                         <KindCard key={card.kind} kind={card.kind} rows={card.rows} model={model}
@@ -264,48 +264,81 @@ function KindCard({ kind, rows, model, open, onNavigate, onRemove, busy }: {
     busy?: string;
 }) {
     const [all, setAll] = useState(false);
+    const [collapsed, setCollapsed] = useState(false);
+    const isCollapsed = !open && collapsed;
     const shown = all || open ? rows : rows.slice(0, FOLD_AT);
     const color = kind ? elementColor({ kind }, model) : COLOR.faint;
+    const label = kind ? ontologyLabel(model.registries, kind) : 'Not in the model';
     return (
-        <section data-testid={`links-${kind}`} aria-label={kind ? ontologyLabel(model.registries, kind) : 'Not in the model'} style={{
+        <section data-testid={`links-${kind}`} aria-label={label} style={{
             background: COLOR.surface, border: `1px solid ${COLOR.borderLight}`, borderRadius: 12,
             boxShadow: '0 1px 2px rgba(8,39,68,0.04)', overflow: 'hidden', minWidth: 0,
         }}>
-            <header style={{
-                display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
-                borderBottom: `1px solid ${COLOR.borderLight}`, background: `linear-gradient(90deg, ${color}12, transparent 70%)`,
-            }}>
+            <button
+                type="button"
+                onClick={() => setCollapsed(v => !v)}
+                aria-expanded={!isCollapsed}
+                style={{
+                    display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '8px 12px',
+                    border: 0, borderBottom: isCollapsed ? 0 : `1px solid ${COLOR.borderLight}`,
+                    background: `linear-gradient(90deg, ${color}12, transparent 70%)`,
+                    cursor: 'pointer', textAlign: 'left',
+                }}
+            >
+                <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    style={{
+                        color: COLOR.secondary,
+                        flexShrink: 0,
+                        transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
+                        transition: 'transform 120ms ease',
+                    }}
+                >
+                    <path d="M4 6l4 4 4-4" />
+                </svg>
                 <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: color, flexShrink: 0 }} />
                 <span style={{ fontSize: FONT.sm, fontWeight: 650, color: COLOR.primary, flex: 1, minWidth: 0 }} className="truncate">
-                    {kind ? ontologyLabel(model.registries, kind) : 'Not in the model'}
+                    {label}
                 </span>
                 <span style={{ fontSize: 11, fontWeight: 600, color: COLOR.muted, background: COLOR.surfaceAlt, borderRadius: 999, padding: '1px 8px' }}>{rows.length}</span>
-            </header>
-            <ul style={{ listStyle: 'none', margin: 0, padding: '4px 0' }}>
-                {shown.map(row => (
-                    <li key={row.relationshipId} className="group" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 12px', minWidth: 0 }}>
-                        <button type="button" onClick={() => onNavigate(row.otherId)} title={`Open ${row.name}`}
-                            style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}>
-                            <IdChip ids={row.ids} color={color} />
-                            <span className="truncate" style={{ fontSize: FONT.sm, color: '#0F6FDE', minWidth: 0 }}>{row.name}</span>
+            </button>
+            {!isCollapsed && (
+                <>
+                    <ul style={{ listStyle: 'none', margin: 0, padding: '4px 0' }}>
+                        {shown.map(row => (
+                            <li key={row.relationshipId} className="group" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 12px', minWidth: 0 }}>
+                                <button type="button" onClick={() => onNavigate(row.otherId)} title={`Open ${row.name}`}
+                                    style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}>
+                                    <IdChip ids={row.ids} color={color} />
+                                    <span className="truncate" style={{ fontSize: FONT.sm, color: '#0F6FDE', minWidth: 0 }}>{row.name}</span>
+                                </button>
+                                <RelationTag label={row.relationshipLabel} direction={row.direction} />
+                                {onRemove && isRemovable(row.relationshipRef) && (
+                                    <button type="button" onClick={() => onRemove(row.relationshipId)} disabled={busy === row.relationshipId}
+                                        aria-label={`Remove ${row.relationshipLabel} with ${row.name}`} title="Remove this link"
+                                        className="opacity-0 group-hover:opacity-100 focus:opacity-100"
+                                        style={{ flexShrink: 0, width: 20, height: 20, lineHeight: '18px', borderRadius: 6, border: `1px solid ${COLOR.border}`, background: COLOR.surface, color: COLOR.muted, cursor: 'pointer', padding: 0 }}>
+                                        ×
+                                    </button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                    {!open && rows.length > FOLD_AT && (
+                        <button type="button" onClick={() => setAll(v => !v)}
+                            style={{ display: 'block', width: '100%', padding: '6px 12px', border: 0, borderTop: `1px solid ${COLOR.borderLight}`, background: COLOR.surfaceAlt, cursor: 'pointer', fontSize: FONT.xs, color: COLOR.muted, textAlign: 'left' }}>
+                            {all ? 'Show fewer' : `Show ${rows.length - FOLD_AT} more`}
                         </button>
-                        <RelationTag label={row.relationshipLabel} direction={row.direction} />
-                        {onRemove && isRemovable(row.relationshipRef) && (
-                            <button type="button" onClick={() => onRemove(row.relationshipId)} disabled={busy === row.relationshipId}
-                                aria-label={`Remove ${row.relationshipLabel} with ${row.name}`} title="Remove this link"
-                                className="opacity-0 group-hover:opacity-100 focus:opacity-100"
-                                style={{ flexShrink: 0, width: 20, height: 20, lineHeight: '18px', borderRadius: 6, border: `1px solid ${COLOR.border}`, background: COLOR.surface, color: COLOR.muted, cursor: 'pointer', padding: 0 }}>
-                                ×
-                            </button>
-                        )}
-                    </li>
-                ))}
-            </ul>
-            {!open && rows.length > FOLD_AT && (
-                <button type="button" onClick={() => setAll(v => !v)}
-                    style={{ display: 'block', width: '100%', padding: '6px 12px', border: 0, borderTop: `1px solid ${COLOR.borderLight}`, background: COLOR.surfaceAlt, cursor: 'pointer', fontSize: FONT.xs, color: COLOR.muted, textAlign: 'left' }}>
-                    {all ? 'Show fewer' : `Show ${rows.length - FOLD_AT} more`}
-                </button>
+                    )}
+                </>
             )}
         </section>
     );

@@ -90,6 +90,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     const rules = useMemo(() => layerOpenItems(model, validation, workspace, itemKinds, rulePlacement), [model, validation, workspace, itemKinds, rulePlacement]);
     const family = tab.kind ? tab.label.toLowerCase() : undefined;
     const viewId = `layer-read:${layer.name}:${tab.kind ?? ''}:${workspace}`;
+    const sourceCoherence = useModelStore(s => s.sourceCoherence);
     const [message, setMessage] = useState<{ text: string; error?: boolean }>();
     const [placing, setPlacing] = useState<string>();
     const open = rules.reduce((sum, rule) => sum + rule.items.length, 0);
@@ -250,8 +251,8 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         try {
             const outcome = await declareInPart(placementTarget(model, selected), 'part', label, kind);
             if ('error' in outcome) { setMessage({ text: outcome.error, error: true }); return; }
-            // The new box is the one the reader works on next, where it was added.
-            setSelectedId(outcome.id);
+            // The new box is the one the reader works on next, unless they picked another while it was written.
+            setSelectedId(current => (current === selected.id ? outcome.id : current));
             setMessage({ text: `Added ${label} inside ${selected.name}.` });
         } finally {
             setAdding(false);
@@ -340,7 +341,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                 </select>
             </label>
             {precise[field] === NEW && <label>Name of the new {noun}{' '}
-                <input value={precise[named]} required placeholder={noun === 'port def' ? 'Servo drive port' : 'Servo drive link'}
+                <input value={precise[named]} required placeholder={`${nameOf(connection.sourceId)} ${noun === 'port def' ? 'port' : 'link'}`}
                     onChange={event => setPrecise({ ...precise, [named]: event.target.value })} />
             </label>}
         </>;
@@ -350,7 +351,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
         return <form className="layer-read-precise-form" aria-label={`Make ${nameOf(connection.sourceId)} → ${nameOf(connection.targetId)} precise`}
             onSubmit={event => { event.preventDefault(); void writePrecise(connection); }}>
             <label>Interface name{' '}
-                <input value={precise.label} required placeholder="Wrist drive link" onChange={event => setPrecise({ ...precise, label: event.target.value })} />
+                <input value={precise.label} required placeholder={`${nameOf(connection.sourceId)} to ${nameOf(connection.targetId)}`} onChange={event => setPrecise({ ...precise, label: event.target.value })} />
             </label>
             {options.length > 1 && <label>Kind{' '}
                 <select value={option.definition.name} onChange={event => setPrecise({ ...precise, kind: event.target.value, portDef: '', interfaceDef: '' })}>
@@ -428,7 +429,7 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     return <section aria-label={`${layer.label} read view`} className="layer-read">
         <header className="layer-read-head">
             <div>
-                <h1>{layer.label} architecture</h1>
+                <h2>{layer.label} architecture</h2>
                 <p>{placement
                     ? `What ${systemName} is deployed and built as: each item holds what is placed on it.`
                     : family
@@ -487,6 +488,20 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
                 </select>
             </label>}
         </div>
+        {sourceCoherence && (
+            <div
+                role="alert"
+                className="layer-read-error"
+                style={{
+                    margin: '0 0 10px', padding: '10px 14px', borderRadius: 8,
+                    background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: 12,
+                }}
+            >
+                <strong>Compile error — showing the last valid model.</strong>{' '}
+                Edits are held until the source compiles cleanly
+                {sourceCoherence.diagnostics[0]?.message ? `: ${sourceCoherence.diagnostics[0].message}` : '.'}
+            </div>
+        )}
         {marked && <p role="status" className="layer-read-notice layer-read-marks">Marked since {since}:{' '}
             {marked.marks.badges.size === 0 && marked.marks.links.size === 0 ? 'nothing drawn here changed or is affected.'
                 : `${marked.marks.badges.size} ${marked.marks.badges.size === 1 ? 'box' : 'boxes'}, ${marked.marks.links.size} ${marked.marks.links.size === 1 ? 'connector' : 'connectors'}.`}
@@ -603,11 +618,11 @@ export function LayerReadView({ model, layer, kinds, nestingLayers, workspace, s
     </section>;
 }
 
-/** An empty family tree: its root is named here and written inside the system's definition, with what it realizes. */
+/** An empty family tree: its root is named here and written beside the system's definition, with what it realizes. */
 function StartTree({ model, systemId, systemName, family, kind, onStarted }: {
     model: MemoModelDTO; systemId: string; systemName: string; family: string; kind: string; onStarted: (id: string) => void;
 }) {
-    const kinds = useMemo(() => rootKinds(model, kind), [model, kind]);
+    const kinds = useMemo(() => rootKinds(model, systemId, kind), [model, systemId, kind]);
     const [label, setLabel] = useState('');
     const [kindName, setKindName] = useState('');
     const [writing, setWriting] = useState(false);
@@ -637,7 +652,7 @@ function StartTree({ model, systemId, systemName, family, kind, onStarted }: {
             </label>}
             <button type="submit" disabled={writing || !label.trim()}>
                 {writing ? 'Starting…' : `Start the ${family} tree`}</button>
-            <p className="layer-read-rationale">Writes the root as a {chosen?.label.toLowerCase()} beside {systemName}'s definition, and {systemName} realized by it inside the definition.</p>
+            <p className="layer-read-rationale">Writes the root as a {chosen?.label.toLowerCase()} beside {systemName}'s definition, and {systemName} realized by it.</p>
         </>}
         {error && <p role="alert" className="layer-read-error">{error}</p>}
     </form>;

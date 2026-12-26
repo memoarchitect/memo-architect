@@ -4,7 +4,10 @@
 // `new plugin <name> --type export`
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { createRequire } from 'node:module';
 import type { PluginType } from './plugin-types.js';
+
+const { version: architectVersion } = createRequire(import.meta.url)('../../../package.json') as { version: string };
 
 /** Options for scaffolding a plugin */
 export interface ScaffoldOptions {
@@ -60,10 +63,9 @@ tags: [memo-plugin, ${type}]
                 test: 'vitest run',
                 dev: 'tsc --watch',
             },
-            dependencies: {
-                '@memoarchitect/tools': 'workspace:*',
-            },
             devDependencies: {
+                '@memoarchitect/architect': `^${architectVersion}`,
+                '@types/node': '^22.0.0',
                 typescript: '~5.5.0',
                 vitest: '^2.1.0',
             },
@@ -110,8 +112,7 @@ tags: [memo-plugin, ${type}]
 function generatePluginSource(id: string, name: string, type: PluginType): string {
     switch (type) {
         case 'export':
-            return `import type { ExportPlugin, PluginContext, ExportResult } from '../index.js';
-import type { DhfDocument, Violation } from '../index.js';
+            return `import type { DhfDocument, ExportPlugin, PluginContext, ExportResult } from '@memoarchitect/architect/plugin';
 
 const plugin: ExportPlugin = {
     id: '${id}',
@@ -146,7 +147,7 @@ export default plugin;
 `;
 
         case 'analysis':
-            return `import type { AnalysisPlugin, PluginContext, AnalysisResult } from '../index.js';
+            return `import type { AnalysisPlugin, PluginContext, AnalysisResult } from '@memoarchitect/architect/plugin';
 
 const plugin: AnalysisPlugin = {
     id: '${id}',
@@ -175,7 +176,7 @@ export default plugin;
 `;
 
         case 'validation':
-            return `import type { ValidationPlugin, PluginContext } from '../index.js';
+            return `import type { ValidationPlugin, PluginContext, Violation } from '@memoarchitect/architect/plugin';
 
 const plugin: ValidationPlugin = {
     id: '${id}',
@@ -210,7 +211,7 @@ export default plugin;
 `;
 
         case 'generator':
-            return `import type { GeneratorPlugin, PluginContext } from '../index.js';
+            return `import type { GeneratorPlugin, PluginContext } from '@memoarchitect/architect/plugin';
 
 const plugin: GeneratorPlugin = {
     id: '${id}',
@@ -237,7 +238,7 @@ export default plugin;
 
 function generatePluginTest(id: string, type: PluginType): string {
     return `import { describe, it, expect } from 'vitest';
-import plugin from '@memoarchitect/tools';
+import plugin from '../index.js';
 
 describe('${id} plugin', () => {
     it('has correct metadata', () => {

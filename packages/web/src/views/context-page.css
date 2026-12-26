@@ -1,0 +1,17 @@
+/* The system choice (SystemChooser.tsx) and the Context page (GuidedContextSetup.tsx), on the Operational page's styles. */
+
+.op-card .el-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cx-card--open .el-cover { opacity: 0.55; outline: 2px dashed #9db2c5; outline-offset: -2px; }
+.cx-card--open small:last-child { color: var(--el-action); font-weight: 600; }
+.cx-picker { margin: 4px 0 18px; max-width: 420px; }
+.cx-picker .fm-menu, .fm-panel .cx-picker .fm-menu { position: static; box-shadow: none; margin-top: 6px; }
+.cx-new { font-weight: 600 !important; color: var(--el-action) !important; }
+.cx-canvas { height: min(70vh, 640px); margin: 6px 0 26px; overflow: hidden; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-surface); }
+.cx-canvas--inline { height: min(46vh, 380px); margin: 4px 0 8px; }
+.cx-next { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 22px 0 0; }
+.cx-doc { white-space: pre-line; }
+.cx-ground { flex: 1; min-height: 0; overflow: auto; background: var(--color-surface); }
+.cx-ground > section { padding: 24px 28px 40px; }
+@media (max-width: 760px) { .cx-ground > section { padding: 16px 16px 90px; } }
+.cx-ground .op-card small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cx-ground .fm-panel { top: 58px; }

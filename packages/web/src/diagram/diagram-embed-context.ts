@@ -23,6 +23,8 @@ export interface DiagramEmbed {
     onExplore?: (selection: { type: 'element' | 'relationship'; id: string; members?: readonly string[] }) => void;
     /** Elements drawn as selected, such as the step a page has selected. */
     highlightIds?: readonly string[];
+    /** What the ↗ of a box opens, by element id, in place of the box's own view: a clinical step opens the operational work that does it. */
+    openings?: ReadonlyMap<string, () => void>;
     /** Counts a page puts on boxes, by element id (a read view's cross-layer allocations). */
     nodeBadges?: ReadonlyMap<string, readonly DiagramBadge[]>;
     /** A tag that names what it counts (`targets`) clicked, on the box with this element id. */

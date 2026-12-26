@@ -33,7 +33,7 @@ const baseGuide = (): GuideResult => ({ scope: 'system', workspace: 'Host', meth
 ], steps: [step('one', { inputKinds: ['Scenario'], guideViewpoint: 'vpWork' }), step('two', { outputKinds: ['Chain'] }), step('three'), step('risk', { stage: 'risk', inputKinds: ['Scenario'] })] });
 const element = (id: string, kind: string, name = id) => ({ id, kind, name, construct: 'action' as const, package: 'project', file: 'model/project.sysml', layer: 'work', attributes: {} });
 const model = (): MemoModelDTO => ({ elements: { host: element('host', 'System', 'Host'), other: element('other', 'System', 'Other'), fn: element('fn', 'Function', 'Compute signal'), scenario: element('scenario', 'Scenario', 'Measure a sample'), foreign: element('foreign', 'Function', 'Elsewhere') }, relationships: [], errors: [], revision: 1,
-    registries: { kinds: [{ name: 'Function', label: 'System function' }, { name: 'Scenario', label: 'Scenario' }, { name: 'Chain', label: 'Functional flow' }], relationships: [] },
+    registries: { kinds: [{ name: 'Function', label: 'System function' }, { name: 'Scenario', label: 'Scenario' }, { name: 'ScenarioStep' }, { name: 'OperativeAction', superType: 'ScenarioStep' }, { name: 'Chain', label: 'Functional flow' }], relationships: [] },
     viewpoints: [{ id: 'existing', name: 'vpExisting', label: 'Work', visibleKinds: [], visibleRelationships: [], visibleLayers: [] }],
     diagrams: [{ id: 'first', name: 'Existing decomposition', viewpointId: 'existing', diagramType: 'bdd', elementIds: ['fn'], auto: false }, { id: 'second', name: 'Existing exchanges', viewpointId: 'existing', diagramType: 'afd', elementIds: ['fn'], auto: false }, { id: 'foreign-view', name: 'Other system view', viewpointId: 'existing', diagramType: 'bdd', elementIds: ['foreign'], auto: false }],
     workspaceMembership: { workspaces: [{ root: 'host', name: 'Host', scope: 'system' }, { root: 'other', name: 'Other', scope: 'system' }], membership: { host: ['host'], other: ['other'], fn: ['host'], scenario: ['host'], foreign: ['other'] }, shared: [], unassigned: [], definitionOf: {}, missingSystem: false },
@@ -84,14 +84,38 @@ function prepareFunctionalWorkbench() {
         useModelStore.setState({ model: next });
 }
 describe('the guided layer workspace', () => {
+    it('asks which system when there are several, and takes the only one without asking', async () => {
+        prepareFunctionalWorkbench();
+        useModelStore.setState({ workspace: null });
+        await render();
+        // Every Guided Pathways page is headed the same way, the chooser included: the feature, the layer, one title.
+        const heading = container.querySelector('[data-testid="guided-heading"]')!;
+        expect(heading.querySelector('.gh-eyebrow')!.textContent).toMatch(/^Guided Pathways/);
+        expect([...container.querySelectorAll('h1')].map(node => node.textContent)).toEqual([heading.querySelector('h1')!.textContent]);
+        const chooser = () => container.querySelector('[aria-label="Choose a system"]');
+        expect([...chooser()!.querySelectorAll('.op-card strong')].map(node => node.textContent)).toEqual(['Host', 'Other']);
+        expect(useModelStore.getState().workspace).toBeNull();
+        act(() => [...chooser()!.querySelectorAll<HTMLButtonElement>('.op-card')].find(card => card.textContent?.includes('Other'))!.click()); await settle();
+        expect(useModelStore.getState().workspace).toBe('other');
+        expect(chooser()).toBeNull();
+        // A system already chosen can be changed from the same pictures.
+        await click('See all systems');
+        expect(chooser()).not.toBeNull();
+        await click('← Back to Other');
+        expect(chooser()).toBeNull();
+        const only = model();
+        only.workspaceMembership!.workspaces = only.workspaceMembership!.workspaces.slice(0, 1);
+        act(() => useModelStore.setState({ model: only, workspace: null })); await settle();
+        expect(useModelStore.getState().workspace).toBe('host');
+    });
     it('presents method-defined functional tasks and a contextual realization chain', async () => {
-        prepareFunctionalWorkbench(); await render();
+        prepareFunctionalWorkbench(); await render(); await click('List');
         expect(container.querySelector('[data-testid="functional-workbench"]')).not.toBeNull();
         expect(container.querySelector('[data-testid="guide-rail"]')).toBeNull();
         expect(container.querySelector('[aria-label="Functional tree"]')!.textContent).not.toContain('Measure here');
         await click('Compute signal');
         expect(container.querySelector('[aria-label="Current functional task"]')!.textContent).toContain('Calculate signal → Controller');
-        await click('Function flows'); await click('Run measurement');
+        await click('Function flows'); await click('Table'); await click('Run measurement');
         expect(container.querySelector('[aria-label="Current functional task"]')!.textContent).toContain('Compute signal');
         expect(useModelStore.getState().activeView).toMatchObject({ type: 'pathway', layer: 'layerWork' });
     });
@@ -115,7 +139,7 @@ describe('the guided layer workspace', () => {
     });
 
     it('records a selection made inside the workbench in the address without reopening the workbench', async () => {
-        prepareFunctionalWorkbench(); await render();
+        prepareFunctionalWorkbench(); await render(); await click('List');
         const filter = container.querySelector('input[aria-label="Filter functions"]') as HTMLInputElement;
         act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(filter, 'Compute'); filter.dispatchEvent(new Event('input', { bubbles: true })); }); await settle();
         await click('Compute signal');
@@ -126,7 +150,7 @@ describe('the guided layer workspace', () => {
     });
 
     it('reopens the workbench when the address returns to where it was opened', async () => {
-        prepareFunctionalWorkbench(); await render();
+        prepareFunctionalWorkbench(); await render(); await click('List');
         const opened = useModelStore.getState().activeView;
         await click('Compute signal');
         expect(container.querySelector('[aria-label="Current functional task"] h2')?.textContent).toBe('Compute signal');
@@ -142,7 +166,7 @@ describe('the guided layer workspace', () => {
             operationalLevels: { direct: 'operational', viaStep: 'operational' },
             relationships: [...before.relationships, { id: 'direct-performs', type: 'performs', sourceId: 'direct', targetId: 'fn' }, { id: 'step-performs', type: 'performs', sourceId: 'viaStep', targetId: 'step' }, { id: 'loose-performs', type: 'performs', sourceId: 'loose', targetId: 'fn' }],
         } as never });
-        await render(); await click('Compute signal');
+        await render(); await click('List'); await click('Compute signal');
         const related = container.querySelector('[aria-label="Related operational work"]')!;
         expect(related.textContent).toContain('Activities that perform this function directly');
         const occurrences = related.querySelector('[aria-label="Operational work linked to a flow step"]')!;
@@ -159,7 +183,7 @@ describe('the guided layer workspace', () => {
         const scoped = useModelStore.getState().model!;
         useModelStore.setState({ model: { ...scoped, elements: { ...scoped.elements, host: { ...scoped.elements.host, shortId: 'SYS-1' } } } });
         answer.layers.push({ ...answer.layers[0], id: 'logical', name: 'layerLogical', label: 'Logical', workbench: undefined, tasks: [] });
-        await render();
+        await render(); await click('List');
         await click('Compute signal');
         await click('Calculate signal');
         const logical = container.querySelector('[aria-label="Selected responsibility"]')!;
@@ -167,7 +191,7 @@ describe('the guided layer workspace', () => {
         expect(logical.textContent).toContain('Linked');
         expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/method/layerLogical?artifact=implementation&workspace=SYS-1');
         await click('Compute signal');
-        expect(container.querySelector('[aria-label="Current functional task"] h2')?.textContent).toBe('Compute signal');
+        expect(container.querySelector('[aria-label="About Compute signal"]')).not.toBeNull();
         expect(container.querySelector('[data-testid="location"]')?.textContent).toBe('/method/layerWork?artifact=fn&workspace=SYS-1');
     });
 
@@ -199,7 +223,7 @@ describe('the guided layer workspace', () => {
     });
 
     it('clears an existing allocation when starting a new component function', async () => {
-        prepareFunctionalWorkbench(); await render(); await click('Compute signal');
+        prepareFunctionalWorkbench(); await render(); await click('List'); await click('Compute signal');
         await click('Use existing component function');
         const implementation = container.querySelector('[aria-label="Current functional task"] select') as HTMLSelectElement;
         act(() => { implementation.value = 'implementation'; implementation.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
@@ -210,12 +234,12 @@ describe('the guided layer workspace', () => {
     });
 
     it('ignores late save selection after switching functional tasks', async () => {
-        prepareFunctionalWorkbench(); await render(); await click('+ Function');
+        prepareFunctionalWorkbench(); await render(); await click('List'); await click('+ Function');
         let finish!: (value: never) => void;
         vi.mocked(sendElementCreate).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
         const form = container.querySelector('[aria-label="Current functional task"] form')!;
         act(() => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); }); await settle();
-        await click('Function flows');
+        await click('Function flows'); await click('Table');
         await act(async () => { finish({ success: true, elementId: 'fn' } as never); }); await settle();
         expect(container.querySelector('[aria-label="Current functional task"]')!.textContent).not.toContain('Compute signal');
         expect(container.querySelector('[role="status"]')).toBeNull();
@@ -223,7 +247,7 @@ describe('the guided layer workspace', () => {
     });
 
     it('waits for the saved realization to arrive before enabling another write', async () => {
-        prepareFunctionalWorkbench(); await render(); await click('Compute signal'); await click('+ Component function');
+        prepareFunctionalWorkbench(); await render(); await click('List'); await click('Compute signal'); await click('+ Component function');
         const allocation = container.querySelector('[aria-label="Current functional task"] select') as HTMLSelectElement;
         act(() => { allocation.value = 'controller'; allocation.dispatchEvent(new Event('change', { bubbles: true })); }); await settle();
         vi.mocked(sendElementCreate).mockResolvedValueOnce({ success: true, elementId: 'newImplementation' } as never);
@@ -296,11 +320,32 @@ describe('the guided layer workspace', () => {
         expect(createRelationship).toHaveBeenCalledWith(expect.objectContaining({ type: 'allocatedTo', sourceId: 'loose', targetId: 'hostUnit', direction: 'outgoing' }));
     });
 
+    it('draws the function tree and shows a function beside it', async () => {
+        prepareFunctionalWorkbench(); await render();
+        expect(container.querySelector('[data-testid="functional-workbench"] h2')!.textContent).toBe('Function tree');
+        await click('Compute signal');
+        const panel = container.querySelector('[aria-label="About Compute signal"]')!;
+        expect(panel.textContent).toContain('Run measurement');
+        expect(panel.querySelector('[aria-label="Realized by"]')!.textContent).toContain('Calculate signal');
+        await click('Traces');
+        expect(container.querySelector('table')!.textContent).toContain('Compute signal');
+    });
+
+    it('opens a functional flow as its functions in order', async () => {
+        prepareFunctionalWorkbench(); await render(); await click('Function flows');
+        const card = [...container.querySelectorAll('.op-card')].find(item => item.textContent?.includes('Run measurement')) as HTMLButtonElement;
+        act(() => card.click()); await settle();
+        expect(container.querySelector('[aria-label="Functions in order"]')!.textContent).toContain('Compute signal');
+        await click('Compute signal'); await click('Show in the tree');
+        expect(container.querySelector('[aria-label="About Compute signal"]')).not.toBeNull();
+    });
+
     it('shows a function in tabs and lists every link to it under Traceability', async () => {
-        prepareFunctionalWorkbench(); await render(); await click('Compute signal');
+        prepareFunctionalWorkbench(); await render(); await click('List'); await click('Compute signal');
         expect(container.querySelector('[aria-label="Function details"]')!.textContent).toContain('Realization (1)');
-        await click('Traceability');
-        expect(container.querySelector('[aria-label="Traceability"]')!.textContent).toContain('Calculate signal');
+        // The tab in the function's details, not the menu's Traceability page of the same name.
+        act(() => buttons('Traceability').find(button => button.closest('[aria-label="Function details"]'))!.click()); await settle();
+        expect(container.querySelector(':not(button)[aria-label="Traceability"]')!.textContent).toContain('Calculate signal');
     });
 
     it('shows coverage of every function against what the method asks', async () => {
@@ -400,6 +445,13 @@ describe('the guided layer workspace', () => {
             expect(create.mock.calls[0][0]).not.toHaveProperty('id');
             expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerWork', diagramId: 'created' });
             expect(container.querySelector('[data-testid="editor"]')?.textContent).toBe('created:created:host,fn,scenario');
+        } finally { useModelStore.setState({ createDiagram: previous }); }
+    });
+    it('opens a view made on a layer\'s Edit page on that page', async () => {
+        const previous = useModelStore.getState().createDiagram;
+        useModelStore.setState({ createDiagram: async () => 'created', activeView: { type: 'pathway', layer: 'layerWork', page: 'edit' } });
+        try { await render(); await click('New work architecture view');
+            expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerWork', diagramId: 'created', page: 'edit' });
         } finally { useModelStore.setState({ createDiagram: previous }); }
     });
     it('shows a creation diagnostic without replacing the open editor', async () => {

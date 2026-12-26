@@ -42,7 +42,7 @@ export interface FeatureFlag {
     canTurnOff?: boolean;
 }
 
-export type FeatureId = 'ai-tools' | 'ontology' | 'import' | 'model-tools' | 'analysis' | 'guide' | 'custom-dashboards';
+export type FeatureId = 'ai-tools' | 'ontology' | 'import' | 'model-tools' | 'analysis' | 'guide' | 'next-step' | 'custom-dashboards';
 
 export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     {
@@ -58,25 +58,35 @@ export const FEATURE_FLAGS: readonly FeatureFlag[] = [
     {
         id: 'ontology',
         label: 'Ontology Explorer',
-        description: 'Direct ontology browsing is an advanced workbench surface and stays off in the default regulated workspace.',
-        stage: 'experimental',
+        description: 'Browse the ontology packages the model uses: their kinds, layers and rules.',
+        stage: 'stable',
+        canTurnOff: true,
     },
     {
         id: 'import',
         label: 'Import',
-        description: 'Model import is an advanced transformation surface and stays off in the default regulated workspace.',
-        stage: 'experimental',
+        description: 'Bring a model in from another tool or format.',
+        stage: 'stable',
+        canTurnOff: true,
     },
     {
         id: 'model-tools',
         label: 'Model Tools',
-        description: 'Matrices, diagnostics, review, and workflow tools are available together only in the experimental workbench.',
-        stage: 'experimental',
+        description: 'Design Review, Statistics and Model Diff.',
+        stage: 'stable',
+        canTurnOff: true,
     },
     {
         id: 'guide',
         label: 'Guided Pathways',
         description: 'Open the model’s method, its layer workbenches, and guidance for the next step.',
+        stage: 'stable',
+        canTurnOff: true,
+    },
+    {
+        id: 'next-step',
+        label: 'Next step',
+        description: 'Guided Pathways asks one question at a time about one element, picked from what the model holds, starting with the use case chain.',
         stage: 'stable',
         canTurnOff: true,
     },

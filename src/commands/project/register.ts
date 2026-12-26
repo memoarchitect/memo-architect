@@ -33,6 +33,8 @@ import { importCsvCommand, importRelCsvCommand, importTemplateCommand, importDif
 import { importEaCommand, importCameoCommand } from './import-ea.js';
 import { importSysandCommand } from './import-sysand.js';
 import { importOwlCommand } from './import-owl.js';
+import { exportSpectraCommand, importSpectraCommand, type SpectraExportOptions, type SpectraImportOptions } from './spectra.js';
+import { exportBehaviorTreeCommand, importBehaviorTreeCommand, type BehaviorTreeExportOptions, type BehaviorTreeImportOptions } from './behavior-tree.js';
 import { lockCommand } from './lock.js';
 import { upgradeCommand } from './upgrade.js';
 import { installCommand } from './install.js';
@@ -60,6 +62,13 @@ import {
     type ElementIdentitiesOptions,
     type ElementWriteOptions,
 } from './element.js';
+import {
+    LIFECYCLE_STATUSES,
+    statusGetCommand,
+    statusSetCommand,
+    type StatusGetOptions,
+    type StatusSetOptions,
+} from './status.js';
 import { convertCommand } from './convert.js';
 import { migrateLayoutCommand } from './migrate-layout.js';
 import { idsRebaseCommand } from './ids-rebase.js';
@@ -80,6 +89,14 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
     const before = new Set(program.commands);
     const withToolchainOptions = (command: Command): Command =>
         applyToolchainCliOptions(command, defaultRegistry);
+
+    /** A command that throws says why in one line, without a stack trace. */
+    const orExplain = async (command: Promise<void>): Promise<void> => {
+        try { await command; } catch (error) {
+            console.error(error instanceof Error ? error.message : String(error));
+            process.exit(1);
+        }
+    };
 
     // ─── memo-architect interfaces ─────────────────────────────────────────────
 
@@ -227,6 +244,25 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         await exportJsonCommand(options);
     });
 
+    withToolchainOptions(
+        exportCmd
+            .command('spectra')
+            .description('Export a system for a security assessment, as a draft based on SPECTRA 1.0 beta 1')
+            .option('--of <name>', 'The security assessment scope or system to export; needed when the model has several')
+            .option('-f, --format <format>', 'csv (one ZIP of tables), json or sysml', 'csv')
+            .option('-o, --output <file>', 'Output file; a file that is there is never overwritten')
+            .option('-C, --dir <dir>', 'Model directory', '.'),
+    ).action(async (options: SpectraExportOptions) => { await orExplain(exportSpectraCommand(options)); });
+
+    withToolchainOptions(
+        exportCmd
+            .command('behavior-tree')
+            .description('Export a behavior tree (and its referenced subtrees) as BehaviorTree.CPP 4.11 XML')
+            .option('--tree <name>', 'The behavior tree to export (id, treeId, or name); needed when the model has several')
+            .option('-o, --output <file>', 'Output .xml file; a file that is there is never overwritten')
+            .option('-C, --dir <dir>', 'Model directory', '.'),
+    ).action(async (options: BehaviorTreeExportOptions) => { await orExplain(exportBehaviorTreeCommand(options)); });
+
     exportCmd
         .command('dhf')
         .description('Export DHF documents (HTML, Markdown, DOCX, PDF)')
@@ -355,6 +391,28 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         .action(async (file: string, options: { output?: string; package?: string; dryRun?: boolean }) => {
             await importCsvCommand(file, options);
         });
+
+    withToolchainOptions(
+        importCmd
+            .command('spectra')
+            .description('Import SPECTRA 1.0 beta 1 tables (a folder or ZIP of CSV files, or a JSON file MEMO wrote) as a new SysML file')
+            .argument('<path>', 'Folder, ZIP or JSON file')
+            .option('-o, --output <file>', 'Output .sysml file; a file that is there is never overwritten')
+            .option('--package <name>', 'SysML package name')
+            .option('--dry-run', 'Print the SysML and the report without writing')
+            .option('-C, --dir <dir>', 'Model directory', '.'),
+    ).action(async (path: string, options: SpectraImportOptions) => { await orExplain(importSpectraCommand(path, options)); });
+
+    withToolchainOptions(
+        importCmd
+            .command('behavior-tree')
+            .description('Import a BehaviorTree.CPP 4.11 XML file as a new SysML file')
+            .argument('<file>', 'BehaviorTree.CPP XML file')
+            .option('-o, --output <file>', 'Output .sysml file; a file that is there is never overwritten')
+            .option('--package <name>', 'SysML package name')
+            .option('--dry-run', 'Print the SysML and notes without writing')
+            .option('-C, --dir <dir>', 'Model directory', '.'),
+    ).action(async (file: string, options: BehaviorTreeImportOptions) => { await orExplain(importBehaviorTreeCommand(file, options)); });
 
     importCmd
         .command('source')
@@ -726,6 +784,35 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
             await pluginCreateCommand(name, options);
         });
 
+
+    // ─── memo-architect status ─────────────────────────────────────────────────
+
+    const statusCmd = program
+        .command('status')
+        .description('Inspect or transition element lifecycle status (draft, inReview, approved, released, deprecated)');
+
+    statusCmd
+        .command('get')
+        .description('List element lifecycle statuses (defaults to all writable project elements)')
+        .argument('[ids...]', 'Element IDs or short names to inspect')
+        .option('-d, --dir <dir>', 'Model directory', '.')
+        .option('--status <status>', `Filter by status (${LIFECYCLE_STATUSES.join(', ')})`)
+        .option('--kind <kind>', 'Filter by ontology kind')
+        .option('--format <format>', 'Output format: text, json', 'text')
+        .action(async (ids: string[], opts: Record<string, unknown>) => {
+            await orExplain(statusGetCommand(ids, opts as StatusGetOptions).then(() => {}));
+        });
+
+    statusCmd
+        .command('set')
+        .description('Set lifecycle status on one or more elements (any later non-status edit resets status to draft)')
+        .argument('<status>', `Target status (${LIFECYCLE_STATUSES.join(', ')})`)
+        .argument('<ids...>', 'Element IDs or short names to update')
+        .option('-d, --dir <dir>', 'Model directory', '.')
+        .option('--format <format>', 'Output format: text, json', 'text')
+        .action(async (status: string, ids: string[], opts: Record<string, unknown>) => {
+            await orExplain(statusSetCommand(status, ids, opts as StatusSetOptions).then(() => {}));
+        });
 
     // ─── memo-architect validate, evaluate, pack, publish ─────────────────────────
 

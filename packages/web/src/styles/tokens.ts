@@ -49,6 +49,11 @@ export const COLOR = {
 } as const;
 
 /** Tree icons for file-explorer style */
+/** How well a share is going, as Home's donuts colour it: good from 70%, warn from 40%, bad below. */
+export type StatTone = 'good' | 'warn' | 'bad';
+export const STAT_COLOR: Record<StatTone, string> = { good: '#2DD4A8', warn: '#F5B041', bad: '#FF6B6B' };
+export const statTone = (percent: number): StatTone => percent >= 70 ? 'good' : percent >= 40 ? 'warn' : 'bad';
+
 export const ICON = {
     folderOpen: '📂',
     folderClosed: '📁',

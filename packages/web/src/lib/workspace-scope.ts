@@ -126,13 +126,44 @@ const cache = new WeakMap<MemoModelDTO, Map<string, MemoModelDTO>>();
 const sourceOf = new WeakMap<MemoModelDTO, MemoModelDTO>();
 
 /**
+ * All element ids a workspace shows: the elements MEMO Tools reached by links,
+ * plus any element whose home (`systemPackages` / `systemLayers`) is that workspace.
+ */
+export function workspaceIdsWithPackages(model: MemoModelDTO, workspace: string | null): Set<string> | undefined {
+    const linked = workspaceElementIds(model, workspace);
+    if (!linked || !workspace) return undefined;
+    const home = model.workspaceMembership?.home;
+    if (!home) return new Set(linked);
+    const merged = new Set(linked);
+    for (const [id, root] of Object.entries(home)) {
+        if (root === workspace && model.elements[id]) merged.add(id);
+    }
+    return merged;
+}
+
+/**
+ * Elements declared inside a workspace's packages (`home[id] === workspace`) that are
+ * not yet linked to the system by a model relationship. Used to prompt or link them.
+ */
+export function unlinkedPackageElements(model: MemoModelDTO | null | undefined, workspace: string | null): string[] {
+    if (!model || !workspace) return [];
+    const linked = workspaceElementIds(model, workspace);
+    const home = model.workspaceMembership?.home;
+    if (!linked || !home) return [];
+    return Object.entries(home)
+        .filter(([id, root]) => root === workspace && !linked.has(id) && Boolean(model.elements[id]))
+        .map(([id]) => id)
+        .sort();
+}
+
+/**
  * The model as a workspace shows it. The same object when no workspace is chosen, or the chosen
  * one is not in the model (a saved choice for a system that was since removed), so the pages
  * never go empty because of a stale preference.
  */
 export function scopeModel(model: MemoModelDTO, workspace: string | null): MemoModelDTO {
     model = sourceOf.get(model) ?? model;
-    const ids = workspaceElementIds(model, workspace);
+    const ids = workspaceIdsWithPackages(model, workspace);
     if (!ids || !workspace) return model;
     let byWorkspace = cache.get(model);
     if (!byWorkspace) cache.set(model, byWorkspace = new Map());

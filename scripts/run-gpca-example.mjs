@@ -11,7 +11,7 @@ const ontologyRoot = dirname(require.resolve('@memoarchitect/ontology/package.js
 
 // GPCA moved out of @memoarchitect/ontology into memoarchitect/memo-gpca-example.
 // Use a local checkout of that repository (MEMO_EXAMPLES_ROOT, or beside this
-// checkout as in memo-meta); ontology releases up to 0.26.2 still bundle it.
+// checkout beside this repo); ontology releases up to 0.26.2 still bundle it.
 const candidates = [
     process.env.MEMO_EXAMPLES_ROOT && resolve(process.env.MEMO_EXAMPLES_ROOT, 'memo-gpca-example'),
     resolve(repoRoot, '..', 'memo-gpca-example'),

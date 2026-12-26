@@ -80,8 +80,7 @@ The ontology ships a viewpoint for each layer, with ready-made views:
 - Each view lives in SysML source, so it is reviewed and versioned with the
   model. Its layout (positions, sizes, connector routes) is saved inside the
   view's own source too.
-- See [Viewpoints and Diagrams](../../users/viewpoints-diagrams.md) for how to add a
-  view, bind it to a viewpoint, edit layouts and export.
+- See [Define a Custom View & Viewpoint](custom-views.md) for how to specialize a `view def` / `viewpoint def`, add a new diagram, embed it in a book, or build a custom plugin renderer.
 
 !!! note "About the figures"
     The figures on these pages are illustrations, numbered so the text can refer

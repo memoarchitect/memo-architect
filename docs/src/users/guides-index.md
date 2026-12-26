@@ -36,13 +36,13 @@ from an empty folder to a design review with complete traceability.
 2. **Bring in what you have.** `memo-architect import csv` turns spreadsheet
    records into SysML source.
 3. **Connect the argument.** Add typed relationships in `.sysml` files—or from
-   the Traceability Matrix with **Edit trace** on.
+   the traceability matrix with **Edit trace** on.
 4. **Review visually.** `memo-architect dev` opens the workbench; the model
    reloads as you save.
 5. **Close the gaps.** `memo validate .` (and the Problems bar) report what the
    closure rules still expect.
 6. **Publish a review snapshot.** `memo-architect build` writes a static viewer;
-   **Sidebar › Views › Documents** produces the DHF documents.
+   **Apps & Tools › Documents** produces the DHF documents.
 
 !!! tip "Already have requirements in Excel?"
     Jump to [Import Existing Data](importing-data.md): generate a CSV template

@@ -220,9 +220,35 @@ export function ruleTitle(type: string): string {
     return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase().replace(/\b(iso|iec|soup|sw|hw|api|ui)\b/g, m => m.toUpperCase());
 }
 
-/** `memo_assurance_safety_risk` read as "Assurance safety risk". */
+const FRIENDLY_LAYER_LABELS: Record<string, string> = {
+    memo_architecture_operational: 'Operational',
+    memo_architecture_functional: 'Functional',
+    memo_architecture_logical: 'Logical',
+    memo_architecture_implementation: 'Implementation',
+    memo_architecture_implementation_software: 'Software',
+    memo_architecture_implementation_hardware: 'Hardware',
+    memo_architecture_implementation_ui: 'UI Screens',
+    memo_architecture_realization: 'Realization',
+    memo_assurance_requirements: 'Requirements',
+    memo_assurance_safety_risk: 'Safety & Risk',
+    memo_assurance_cybersecurity: 'Cybersecurity',
+    memo_assurance_human_factors: 'Human Factors',
+    memo_assurance_verification_validation: 'Verification & Validation',
+    memo_artifacts: 'Artifacts & DHF',
+    memo_core: 'Core Ontology',
+    memo_middleware_ros: 'ROS 2 Middleware',
+    memo_middleware_messaging: 'Messaging Middleware',
+};
+
+/** Human-readable group title for a rule layer namespace (e.g. `memo_assurance_safety_risk` → "Safety & Risk"). */
 export function layerLabel(layer: string): string {
-    const words = layer.replace(/^memo_/, '').replace(/_/g, ' ').trim();
+    const exact = FRIENDLY_LAYER_LABELS[layer];
+    if (exact) return exact;
+    const prefix = Object.keys(FRIENDLY_LAYER_LABELS)
+        .sort((a, b) => b.length - a.length)
+        .find(key => layer.startsWith(`${key}_`));
+    if (prefix) return FRIENDLY_LAYER_LABELS[prefix];
+    const words = layer.replace(/^memo_(architecture|assurance|artifacts|core)_/, '').replace(/^memo_/, '').replace(/_/g, ' ').trim();
     return words ? words.charAt(0).toUpperCase() + words.slice(1) : layer;
 }
 

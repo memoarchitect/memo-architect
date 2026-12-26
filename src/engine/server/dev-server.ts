@@ -5,6 +5,8 @@ import { isPreviewing, previewWrites, unifiedDiff } from './source-writes.js';
 import { writeOperationalWork } from './operational-writer.js';
 import { writeFunctionalFlow } from './functional-flow-writer.js';
 import { createFunction } from './function-writer.js';
+import { createRealizingPart } from './realization-writer.js';
+import { writeTriage } from './triage-writer.js';
 // ─── Dev Server ──────────────────────────────────────────────────────────────
 //
 // HTTP server with:
@@ -92,6 +94,8 @@ export interface DevServerOptions {
     pinned?: import('../protocol/messages.js').PinnedInfo;
     /** The model the last accepted build made, which the query engines read. */
     memoModel?: () => import('@memoarchitect/tools').MemoModel | undefined;
+    /** Whether the last accepted build read the package layout statements are typed by, so an import of it resolves. */
+    layoutPackageLoaded?: () => boolean;
     /** The scope of one workspace (a system or the system of systems), or undefined when it is not one. */
     workspaceScope?: (root: string) => Pick<import('@memoarchitect/tools').WorkspaceScope, 'subjects' | 'foreign'> | undefined;
     /** Where the person's role and workspace are read from: the working project, for a pinned one. */
@@ -157,6 +161,8 @@ export interface DevServer {
      * an editor).
      */
     refreshLayouts(files: readonly string[]): void;
+    /** Move the source ranges the published model holds for one file, after its layout statements moved the text. */
+    moveSourceRanges(file: string, move: (range: { offset: number; length: number }) => { offset: number; length: number }): void;
     /** Reject every model mutation until a clean runtime is relaunched. */
     lockMutations(message: RestartRequiredMessage): void;
     /**
@@ -345,7 +351,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     /** The newest layout message seen for each diagram. */
     const latestLayoutMessage = new Map<string, number>();
     const writeTransactions = new Map<string, {
-        id: string; hash: string; createdAt: number; unmatchedWrites: number;
+        id: string; hash: string; priorHashes: Set<string>; createdAt: number; unmatchedWrites: number;
     }>();
     let workspaceRevision = 1;
     let mutationLockout: RestartRequiredMessage | undefined;
@@ -392,9 +398,15 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     function recordWriteTransaction(sourceFile: string, text: string): string {
         const id = randomUUID();
         if (isPreviewing()) return id;
-        writeTransactions.set(sourceFile.replaceAll('\\', '/'), {
+        const key = sourceFile.replaceAll('\\', '/');
+        const existing = writeTransactions.get(key);
+        const priorHashes = new Set<string>(existing?.priorHashes ?? []);
+        if (existing?.hash) priorHashes.add(existing.hash);
+        const compiledHash = currentModel()?.sourceHashes?.[key];
+        if (compiledHash) priorHashes.add(compiledHash);
+        writeTransactions.set(key, {
             // The same revision the watcher's match is made with, which ignores layout.
-            id, hash: fileRevision(text),
+            id, hash: fileRevision(text), priorHashes,
             createdAt: Date.now(), unmatchedWrites: 0,
         });
         return id;
@@ -489,6 +501,15 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     function serveProjectAsset(req: any, res: any): boolean {
         const requestUrl = req.url ?? '/';
         const pathname = requestUrl.split('?')[0];
+        if (pathname === '/api/health') {
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+            res.end(JSON.stringify({
+                status: 'ok',
+                projectRoot: options.projectRoot,
+                timestamp: new Date().toISOString(),
+            }));
+            return true;
+        }
         if (pathname === '/api/project-assets') {
             res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
             res.end(JSON.stringify({ assets: listProjectImageAssets() }));
@@ -738,13 +759,26 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const sourcePath = resolve(projectPath, precondition.sourceFile);
         if (!sourcePath.startsWith(`${projectPath}/`)) return 'Mutation source is outside the project.';
         const currentHash = existsSync(sourcePath) ? fileRevision(readFileSync(sourcePath, 'utf8')) : '';
+        // If this session's own pending write produced the current file on disk and
+        // the client's precondition quotes a pre-write hash from before that write's
+        // rebuild landed, accept the follow-up write instead of misclassifying it as
+        // an external edit. Any real external edit changes `currentHash !== pendingTx.hash`.
+        const normalizedFile = precondition.sourceFile.replaceAll('\\', '/');
+        const pendingTx = writeTransactions.get(normalizedFile);
+        const effectiveExpectedHash = (
+            pendingTx
+            && currentHash === pendingTx.hash
+            && pendingTx.priorHashes.has(precondition.expectedSourceHash)
+        )
+            ? currentHash
+            : precondition.expectedSourceHash;
 
         // Section 13.5's two routes. The decision is in `conflict-policy.ts`
         // so it can be tested without driving a live server; this applies it.
         const decision = classifyConflict({
             commandSessionId: precondition.workspaceSessionId,
             currentSessionId: workspaceSessionId,
-            expectedSourceHash: precondition.expectedSourceHash,
+            expectedSourceHash: effectiveExpectedHash,
             currentSourceHash: currentHash,
             origin: originOf(sourcePath),
             // Source incoherence is deliberately NOT folded in here. It is held
@@ -830,13 +864,18 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const { findConfigFile, loadProjectSettings } = await import('../index.js');
         const configPath = findConfigFile(options.projectRoot);
         const config = configPath ? loadAndResolveConfig(configPath) : loadProjectSettings(options.projectRoot);
+        // One outline source for the whole session: it compiles again only when a file it read has changed since,
+        // and the recompile after each write hands it the text that write left, so the next write outlines for free.
+        const key = JSON.stringify(config);
+        if (outlineSource?.key !== key) outlineSource = { key, source: selectedOutlineSource(options.projectRoot, config) };
         return {
             projectDir: options.projectRoot,
             config,
             irIndex: irIndex(),
-            outlines: selectedOutlineSource(options.projectRoot, config),
+            outlines: outlineSource.source,
         };
     }
+    let outlineSource: { key: string; source: OutlineSource } | undefined;
 
     /**
      * Run a write request as a preview: every source write it makes is recorded, not made (`previewWrites`), so the
@@ -855,7 +894,10 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     async function recompileAfterWrite(): Promise<void> {
         if (isPreviewing()) return;
         try {
-            writeBackIndex = addressable((await recompileProject(await authoringContext())).index);
+            const context = await authoringContext();
+            const revision = await recompileProject(context);
+            writeBackIndex = addressable(revision.index);
+            if (outlineSource) outlineSource.source = revision.outlines;
         } catch (e) {
             // A recompile that fails leaves the previous index in place: the
             // write itself already succeeded, and refusing to answer would be
@@ -1152,6 +1194,21 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             : undefined;
 
         const placement = resolveRelationshipPlacement(payload, model, writerOptions);
+        // When featuring placement targets a different file than the client's
+        // `owningFile` precondition, guard the actual destination file too so an
+        // external edit to the destination is never silently overwritten.
+        if (placement.file && payload.precondition && placement.file !== payload.precondition.sourceFile) {
+            const placementConflict = checkMutationPrecondition(
+                {
+                    ...payload.precondition,
+                    sourceFile: placement.file,
+                    expectedSourceHash: model.sourceHashes?.[placement.file] ?? '',
+                },
+                requestId,
+                payload,
+            );
+            if (placementConflict) return reject(placementConflict);
+        }
         const validation = validateRelationshipMutation(payload, model, registries, {
             viewProfile,
             hasWritableOwner: isWritableRelationshipFile(placement.file, writerOptions),
@@ -1293,7 +1350,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             type: 'source-import:result', payload: { requestId, mode, success: false, errors },
         });
         const model = currentModel();
-        const registries = options.ontologyRegistries;
+        const registries = options.currentRegistries?.() ?? options.ontologyRegistries;
         if (!model) return fail('The model is not loaded yet.');
         if (!registries?.kindRegistry || !registries.relationshipRegistry) return fail('The ontology is not loaded yet.');
         if (!payload.system?.trim()) return fail('Name the system the export came from.');
@@ -1882,10 +1939,14 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             // the selected lowering provider so the identity the client
             // edits next is the one this write produced. The file
             // watcher still publishes the model.
-            if (msg.type === 'element:create' && (msg.payload?.functionContext || msg.payload?.operationalContext)) {
+            if (msg.type === 'element:create' && (msg.payload?.functionContext || msg.payload?.operationalContext || msg.payload?.realizationContext || msg.payload?.triageContext)) {
                 const writer = ['flow', 'update-flow'].includes(msg.payload.functionContext?.operation ?? '') ? writeFunctionalFlow : createFunction;
-                const result = msg.payload.operationalContext
-                    ? await writeOperationalWork(projectRoot, currentModel()!, msg.payload.operationalContext, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile)
+                const result = msg.payload.triageContext
+                    ? await writeTriage(projectRoot, currentModel()!, msg.payload.triageContext, (await authoringContext()).outlines, precondition.sourceFile)
+                    : msg.payload.realizationContext
+                    ? await createRealizingPart(projectRoot, currentModel()!, msg.payload.realizationContext, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile, options.kindDefinition)
+                    : msg.payload.operationalContext
+                    ? await writeOperationalWork(projectRoot, currentModel()!, msg.payload.operationalContext, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile, options.kindDefinition)
                     : await writer(projectRoot, currentModel()!, msg.payload.functionContext!, msg.payload.name ?? '', (await authoringContext()).outlines, precondition.sourceFile);
                 if (result.success && !isPreviewing()) {
                     const transactions = (result.sourceFiles ?? [result.filePath]).map(file => recordWriteTransaction(file, readFileSync(resolve(projectRoot, file), 'utf8')));
@@ -2183,7 +2244,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                     // diagram, and nowhere else. A diagram that is not a declared
                     // view keeps its layout for the session only.
                     const saved = diagram
-                        ? await saveViewLayout(options.projectRoot, diagram, layout, (await authoringContext()).outlines, portKeyCodec(currentModel()))
+                        ? await saveViewLayout(options.projectRoot, diagram, layout, (await authoringContext()).outlines, portKeyCodec(currentModel()), options.layoutPackageLoaded?.())
                         : { success: false, reason: `no view "${diagramId}" is declared` } as const;
                     if (!saved.success) {
                         if (requestId) ws.send(JSON.stringify({ type: 'diagram:layout:saved', payload: { diagramId, requestId, error: saved.reason } }));
@@ -2214,6 +2275,56 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                         const answer = await previewMutation(async () => (await handleRelationshipCreate(msg.payload)).payload as unknown as Record<string, unknown>);
                         ws.send(JSON.stringify({ type: 'relationship:create:result', payload: answer }));
                     } else ws.send(JSON.stringify(await handleRelationshipCreate(msg.payload)));
+                } else if (msg.type === 'relationship:create:batch') {
+                    // Batch relationship creation: write every requested link and recompile ONCE at the end
+                    // instead of triggering a full rebuild per allocation.
+                    const batchPayload = msg.payload as {
+                        requestId?: string;
+                        requests?: (RelationshipCreateRequest & { precondition?: ModelMutationPrecondition })[];
+                    };
+                    const batchRequestId = batchPayload?.requestId ?? '';
+                    const batchRequests = Array.isArray(batchPayload?.requests) ? batchPayload.requests : [];
+                    const model = currentModel();
+                    if (!model) {
+                        ws.send(JSON.stringify({ type: 'relationship:create:batch:result', payload: { requestId: batchRequestId, success: false, error: 'The model is not loaded yet.', results: [] } }));
+                    } else {
+                        const registries = serverRegistries();
+                        const writerOptions = await relationshipWriterOptions();
+                        const results: { sourceId: string; targetId: string; success: boolean; relationshipId?: string; sourceFile?: string; error?: string }[] = [];
+                        let wroteAny = false;
+                        for (const req of batchRequests) {
+                            const placement = resolveRelationshipPlacement(req, model, writerOptions);
+                            const validation = validateRelationshipMutation(req, model, registries, {
+                                hasWritableOwner: isWritableRelationshipFile(placement.file, writerOptions),
+                            });
+                            if (!validation.valid || !validation.definition) {
+                                const first = validation.diagnostics.find(d => d.severity === 'error');
+                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: false, error: first?.message ?? 'The relationship is not valid.' });
+                                continue;
+                            }
+                            const outcome = await writeRelationship(req, validation.definition, model, writerOptions);
+                            if (outcome.success) {
+                                wroteAny = true;
+                                if (outcome.sourceFile) {
+                                    recordWriteTransaction(outcome.sourceFile, readFileSync(resolve(options.projectRoot, outcome.sourceFile), 'utf8'));
+                                }
+                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: true, relationshipId: outcome.relationshipId, sourceFile: outcome.sourceFile });
+                            } else {
+                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: false, error: outcome.error ?? 'The relationship could not be written.' });
+                            }
+                        }
+                        if (wroteAny) await recompileAfterWrite();
+                        const allOk = results.every(r => r.success);
+                        ws.send(JSON.stringify({
+                            type: 'relationship:create:batch:result',
+                            payload: {
+                                requestId: batchRequestId,
+                                success: allOk,
+                                writtenCount: results.filter(r => r.success).length,
+                                results,
+                            },
+                        }));
+                    }
                 } else if (msg.type === 'release:create') {
                     ws.send(JSON.stringify(await handleReleaseCreate(msg.payload)));
                 } else if (msg.type === 'dhf:document:add') {
@@ -3179,6 +3290,38 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'dhf:asset:save:result', payload: { requestId, error: e?.message ?? String(e) } }));
                     }
+                } else if (msg.type === 'sbom:import') {
+                    const { requestId, fileName, sysml } = msg.payload ?? {};
+                    try {
+                        const base = String(fileName ?? '').replace(/[^A-Za-z0-9._-]/g, '_');
+                        if (!base || !base.endsWith('.sysml') || base.includes('..')) {
+                            throw new Error('Invalid SBOM file name.');
+                        }
+                        const { mkdirSync, writeFileSync } = await import('node:fs');
+                        const sbomDir = resolve(options.projectRoot, 'model', 'sbom');
+                        mkdirSync(sbomDir, { recursive: true });
+                        const target = resolve(sbomDir, base);
+                        writeFileSync(target, String(sysml ?? ''), 'utf-8');
+                        ws.send(JSON.stringify({ type: 'sbom:import:result', payload: { requestId, path: `model/sbom/${base}` } }));
+                    } catch (e: any) {
+                        ws.send(JSON.stringify({ type: 'sbom:import:result', payload: { requestId, error: e?.message ?? String(e) } }));
+                    }
+                } else if (msg.type === 'bom:import') {
+                    const { requestId, fileName, sysml } = msg.payload ?? {};
+                    try {
+                        const base = String(fileName ?? '').replace(/[^A-Za-z0-9._-]/g, '_');
+                        if (!base || !base.endsWith('.sysml') || base.includes('..')) {
+                            throw new Error('Invalid BOM file name.');
+                        }
+                        const { mkdirSync, writeFileSync } = await import('node:fs');
+                        const bomDir = resolve(options.projectRoot, 'model', 'bom');
+                        mkdirSync(bomDir, { recursive: true });
+                        const target = resolve(bomDir, base);
+                        writeFileSync(target, String(sysml ?? ''), 'utf-8');
+                        ws.send(JSON.stringify({ type: 'bom:import:result', payload: { requestId, path: `model/bom/${base}` } }));
+                    } catch (e: any) {
+                        ws.send(JSON.stringify({ type: 'bom:import:result', payload: { requestId, error: e?.message ?? String(e) } }));
+                    }
                 } else if (msg.type === 'ontology:remove') {
                     // Remove an installed ontology package
                     const { projectRoot } = options;
@@ -3284,6 +3427,14 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
             if (Object.keys(layouts).length === 0) return;
             const message = JSON.stringify({ type: 'diagram:layout', payload: { layouts } });
             for (const client of clients) if (client.readyState === 1) client.send(message);
+        },
+        moveSourceRanges(file, move) {
+            const model = currentModel();
+            if (!model) return;
+            // New objects: the compiler may give the same relationships to the next build of the text it read.
+            model.relationships = model.relationships.map(relationship =>
+                relationship.sourceRange && relationship.file.replaceAll('\\', '/') === file
+                    ? { ...relationship, sourceRange: move(relationship.sourceRange) } : relationship);
         },
         consumeWriteTransactions(files: readonly string[]) {
             const matched: Record<string, string> = {};

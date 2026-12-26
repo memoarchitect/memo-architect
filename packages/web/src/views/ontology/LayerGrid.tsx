@@ -22,17 +22,19 @@ import { useEffect, useRef, useState } from 'react';
 import type { OntologyKindInfo, OntologyLayerInfo } from '../../types/ontology';
 import { LAYER_ORDER } from '../../constants';
 import * as elementColors from '../../lib/element-colors';
+import { itemColor } from '../../lib/item-colors';
 
-// ─── Draw.io domain color palette ────────────────────────────────────────────
+// ─── The colour of a swimlane: its menu item's ───────────────────────────────
 
-const DOMAIN_COLORS: Record<string, { bg: string; header: string; text: string; border: string }> = {
-    'purpose-operational': { bg: '#f0f7ff', header: '#cce5ff', text: '#1e40af', border: '#93c5fd' },
-    'requirements':        { bg: '#f0f6ff', header: '#dae8fc', text: '#1d4ed8', border: '#93c5fd' },
-    'architecture':        { bg: '#f0faf0', header: '#d5e8d4', text: '#166534', border: '#86efac' },
-    'risk':                { bg: '#fff5f5', header: '#f8cecc', text: '#991b1b', border: '#fca5a5' },
-    'vv-evidence':         { bg: '#faf5ff', header: '#e1d5e7', text: '#6b21a8', border: '#c4b5fd' },
-    'dhf-outputs':         { bg: '#fffbeb', header: '#fff2cc', text: '#92400e', border: '#fcd34d' },
-    'other':               { bg: '#f9fafb', header: '#f3f4f6', text: '#374151', border: '#d1d5db' },
+const GROUP_ITEM: Record<string, string> = {
+    'purpose-operational': 'operational', requirements: 'requirements', architecture: 'structural', risk: 'risk',
+    'vv-evidence': 'verification', 'dhf-outputs': 'dhf', other: 'app',
+};
+
+const swimlaneColors = (group: string) => {
+    const color = itemColor(GROUP_ITEM[group] ?? 'app');
+    const tint = (share: number) => `color-mix(in srgb, ${color} ${share}%, #FFFFFF)`;
+    return { bg: tint(5), header: tint(16), text: elementColors.inkColor(color), border: tint(45) };
 };
 
 // ─── Swimlane group definitions ───────────────────────────────────────────────
@@ -185,7 +187,7 @@ function KindCard({ kind, layerColor, domainBg, selected, onClick, onContextMenu
                     style={{
                         fontSize: '9px',
                         fontFamily: 'monospace',
-                        color: layerColor,
+                        color: elementColors.inkColor(layerColor),
                         opacity: 0.8,
                         letterSpacing: '0.02em',
                         lineHeight: 1,
@@ -214,7 +216,7 @@ function KindCard({ kind, layerColor, domainBg, selected, onClick, onContextMenu
                 style={{
                     fontSize: '11px',
                     fontWeight: kind.derivesFrom ? 400 : 600,
-                    color: selected ? layerColor : '#1F2937',
+                    color: selected ? elementColors.inkColor(layerColor) : '#1F2937',
                     lineHeight: 1.3,
                     wordBreak: 'break-word',
                 }}
@@ -301,7 +303,7 @@ export function LayerGrid({ layers, selectedKind, onKindClick, activeLayerId, fl
         group: LayerGroup | { id: string; label: string; abbr: string; layerIds: string[]; subGroups?: never },
         groupLayers: OntologyLayerInfo[],
     ) => {
-        const palette = DOMAIN_COLORS[group.id] ?? DOMAIN_COLORS.other;
+        const palette = swimlaneColors(group.id);
         const totalKinds = groupLayers.reduce((s, l) => s + l.kindCount, 0);
         const isEmpty = totalKinds === 0;
         const isCollapsed = collapsedSwimlanes.has(group.id);

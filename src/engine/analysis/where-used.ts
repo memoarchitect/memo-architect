@@ -40,12 +40,15 @@ export function definitionUses<E extends DiffElement, R extends DiffRelationship
     };
 }
 
-/** The flows that run over an interface: between its two ends, or a feature inside them, in the same direction. */
+/** The flows that run over an interface: between its two ends, or a feature inside them. An interface has no direction, so a flow can run either way over it. */
 export function flowsOver<R extends DiffRelationship>(link: DiffRelationship, relationships: readonly R[]): R[] {
-    const within = (flowEnd: string | undefined, linkEnd: string | undefined) =>
-        !linkEnd || flowEnd === linkEnd || (flowEnd ?? '').startsWith(`${linkEnd}.`);
-    return relationships.filter(r => r.type === 'flow' && r.sourceId === link.sourceId && r.targetId === link.targetId
-        && within(r.sourceEnd, link.sourceEnd) && within(r.targetEnd, link.targetEnd));
+    // Where the link is drawn to the port itself, its end names the role in the link, not a feature of the port.
+    const source = { id: link.sourceId, feature: link.sourcePortId === link.sourceId ? undefined : link.sourceEnd };
+    const target = { id: link.targetId, feature: link.targetPortId === link.targetId ? undefined : link.targetEnd };
+    const at = (id: string, end: string | undefined, { id: linkId, feature }: { id: string; feature?: string }) =>
+        id === linkId && (!feature || end === feature || (end ?? '').startsWith(`${feature}.`));
+    return relationships.filter(r => r.type === 'flow' && [[source, target], [target, source]]
+        .some(([from, to]) => at(r.sourceId, r.sourceEnd, from) && at(r.targetId, r.targetEnd, to)));
 }
 
 export interface UsedElement { id: string; name: string; kind: string }

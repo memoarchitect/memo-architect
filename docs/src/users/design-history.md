@@ -1,9 +1,9 @@
-# Design History
+# Releases
 
 The design history of a release is its list of documents, and the document the release has for each. It works as a
 bill of materials does: the list says what is expected, and each line says which document this release has.
 
-Open **Sidebar › Views › Design History**, and choose a **system** and a **release**. The page shows the documents of
+Open **Apps & Tools › Releases**, and choose a **system** and a **release**. The page shows the documents of
 that release.
 
 Released versions are shown first, and can only be read. Releases that are not released yet are under **In
@@ -56,7 +56,8 @@ versions can show the item and the releases of each.
 
 ## Prepare and release
 
-1. **Create a release** writes a new release record for the system, and shows it under **In preparation**.
+1. **Create a release** writes a new release record for the system you choose, and shows it under **In preparation**.
+   Every system of the model is offered, those with no release yet included.
 2. Add its documents, and record the approved revision of each.
 3. **Mark as released** sets the status of the record to released. It needs the commit the release was made from. The
    release is then shown under **Released**, and its documents can only be read there. To correct one, change the

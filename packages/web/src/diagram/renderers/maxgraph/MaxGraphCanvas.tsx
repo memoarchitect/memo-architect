@@ -26,8 +26,10 @@ import { FONT } from '../../../styles/tokens';
 import { GridView } from '../../../views/GridView';
 import { BrowserView } from '../../../views/BrowserView';
 import { ScreenLayoutView } from '../../../views/ScreenLayoutView';
+import { SubjectView } from '../../../views/SubjectView';
+import { isDrawnFromSubject } from '../../drawn-views';
 import { selectedLayoutProviderId } from '../../layout-selection';
-import { commonDisplayLevels, type ActionFlowDisplayLevel, type ActionFlowKind, type ActionFlowLaneGrouping } from '../../../views/templates/actionflow-view';
+import { allocationTargets, commonDisplayLevels, type ActionFlowDisplayLevel, type ActionFlowKind, type ActionFlowLaneGrouping } from '../../../views/templates/actionflow-view';
 import {
     buildViewpointFilter, computeDiagramScene, nonCanvasKind, resolveViewKind,
 } from './scene-source';
@@ -193,20 +195,20 @@ export function MaxGraphCanvas() {
 
     const selectedDiagram = getDiagram(model, selectedDiagramId);
     const viewKind = resolveViewKind(selectedDiagram);
+    const fromSubject = isDrawnFromSubject(selectedDiagram);
     const nonCanvas = nonCanvasKind(viewKind);
     const currentLayout = selectedDiagramId ? diagramLayouts[selectedDiagramId] : undefined;
     const layoutProviderId = selectedLayoutProviderId(currentLayout);
     const actionFlowLevels = useMemo(() => {
         if (!model || !selectedDiagram) return [];
         const included = new Set(selectedDiagram.elementIds);
-        return commonDisplayLevels(Object.values(model.elements)
-            .filter(element => included.has(element.id) && element.allocatedTo)
-            .map(element => element.allocatedTo!), model);
+        const actions = Object.values(model.elements).filter(element => included.has(element.id));
+        return commonDisplayLevels([...allocationTargets(actions, model).values()].flat(), model);
     }, [model, selectedDiagram]);
 
     // ── Scene computation (same template pipeline as the ReactFlow canvas) ────
     useEffect(() => {
-        if (!model || nonCanvas) { setScene(null); return; }
+        if (!model || nonCanvas || fromSubject) { setScene(null); return; }
         const graph = graphRef.current;
         const modelRefresh = previousSceneModelRef.current !== model
             && previousSceneDiagramRef.current === selectedDiagramId;
@@ -251,7 +253,7 @@ export function MaxGraphCanvas() {
         });
         return () => { cancelled = true; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [model, selectedDiagram, selectedDiagramId, selectedViewpointId, hiddenLayers, layoutProviderId, nonCanvas, swimlanes, laneGrouping, displayLevel, expandedActionIds, focusedActionId, useCaseSubject, visibleFlowKinds, direction]);
+    }, [model, selectedDiagram, selectedDiagramId, selectedViewpointId, hiddenLayers, layoutProviderId, nonCanvas, fromSubject, swimlanes, laneGrouping, displayLevel, expandedActionIds, focusedActionId, useCaseSubject, visibleFlowKinds, direction]);
 
     // ── Persist node drags to the sidecar layout ──────────────────────────────
     const persistMovedCells = useCallback((cells: Cell[]) => {
@@ -524,6 +526,7 @@ export function MaxGraphCanvas() {
     }, [scene, selectedDiagram?.name]);
 
     // ── Non-canvas kinds reuse their dedicated surfaces ───────────────────────
+    if (selectedDiagram && fromSubject) return <SubjectView diagram={selectedDiagram} />;
     if (selectedDiagram && model && nonCanvas === 'grid') {
         return <GridView diagram={selectedDiagram} model={model} viewpointFilter={buildViewpointFilter({ model, diagram: selectedDiagram, selectedViewpointId, hiddenLayers })} />;
     }

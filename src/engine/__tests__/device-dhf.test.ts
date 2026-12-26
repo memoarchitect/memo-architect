@@ -81,13 +81,15 @@ empty: "none"
 
     it('lists in the standards section only the clauses its own jurisdiction requires', () => {
         const table = (result: DeviceDhfResult, release: string) =>
-            read(result, release, 'system/standards-checklist.md').split('## 2. Coverage Summary')[1].split('## 3.')[0];
+            read(result, release, 'system/standards-checklist.md').split(' Coverage Summary\n')[1].split('\n## ')[0];
         const euTable = table(eu, 'relOutputEu');
         const fdaTable = table(fda, 'relOutputUs');
         expect(euTable).toContain('ISO 13485:2016');
         expect(euTable).not.toContain('21 CFR');
+        expect(euTable).toContain('Regulation (EU) 2017/745');
+        expect(fdaTable).not.toContain('Regulation (EU) 2017/745');
         expect(fdaTable).toContain('21 CFR');
-        expect(fdaTable).not.toContain('ISO 13485:2016');
+        expect(fdaTable).toContain('ISO 13485:2016');
     });
 
     it('selects documents by the jurisdiction their templates are required for', async () => {
@@ -159,10 +161,12 @@ required_for: ["MDR"]
             },
         });
         const doc = read(result, 'relOutputEu', 'documents/pictured.md');
-        expect(doc).toContain('![someView](../diagrams/someView.svg)');
+        expect(doc).toContain('![Some view](../diagrams/someView.svg)');
         expect(seen).toHaveLength(1);
         // The pinned worktree, not the working project; the model excludes the variant the release does not build.
         expect(seen[0].root).not.toBe(repo.root);
+        // The canvas reads what holds what from the ontology's kinds.
+        expect((seen[0].model as { registries?: { kinds: unknown[] } }).registries?.kinds.length).toBeGreaterThan(0);
         const names = Object.values((seen[0].model as unknown as { elements: Record<string, { shortName?: string }> }).elements).map(e => e.shortName);
         expect(names).toContain('euOutput');
         expect(names).not.toContain('usOutput');

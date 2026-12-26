@@ -18,12 +18,12 @@
 // workspace chosen in the header.
 
 import { useCallback, useMemo, useState } from 'react';
-import { interfaceParts, interfacesDocument, interfacesFor, interfacesQueryBlock, portTypeList, portTypesOfPart } from '@engine/browser';
+import { homeOfView, interfaceParts, interfacesDocument, interfacesFor, interfacesQueryBlock, portTypeList, portTypesOfPart } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useWorkspaceTree } from '../store/system-choices';
 import {
     INTERFACE_GROUP, INTERFACE_TEMPLATE, defaultInterfacesTitle, documentSystemFor, interfaceDocumentContent, interfaceDocuments,
-    nextInterfaceDocumentId, sameQuery, savedInterfaces, type InterfacesQuery, type SavedInterfaces,
+    interfaceHome, nextInterfaceDocumentId, sameQuery, savedInterfaces, type InterfacesQuery, type SavedInterfaces,
 } from '../lib/interfaces-page';
 import { crossFamilyInterfaces, interfaceCompatibility, portFamiliesByPart } from '../lib/interface-compat';
 import { INTERFACES_PREVIEW_LIMIT, renderDashboardHtml, renderDhfDocumentHtml } from '../dhf/document-renderer';
@@ -32,9 +32,16 @@ import { viewFor } from './DashboardPage';
 import { InterfacesPanel } from '../components/InterfacesPanel';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { DocumentExportButton } from '../components/DocumentExportButton';
-import { PartChooser, PartField, PortTypeSelect } from '../components/PartPicker';
+import { PartChooser, PortTypeSelect } from '../components/PartPicker';
+import { PortCountsSection } from '../components/PortCountsSection';
 import { ActionButton, ControlIcon } from '../components/TraceControls';
 import { COLOR, FONT } from '../styles/tokens';
+import type { InterfacePart, InterfaceParts, MemoModelDTO } from '@engine/browser';
+import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
+import { SystemSelect, type SystemSelectLine } from '../components/ui/SystemSelect';
+import { relationshipsOfType } from '@engine/browser';
+import { GLYPHS, ListRow } from '../components/ui/Cards';
+import { ontologyLabel } from '../lib/ontology-labels';
 
 const ALERT = '#B91C1C';
 const CAUTION = '#B45309';
@@ -119,6 +126,9 @@ export function InterfacesPage() {
     // Which part is being chosen: the page gives its column to the chooser until it is confirmed or cancelled.
     const [choosing, setChoosing] = useState<'a' | 'b' | null>(null);
     const stopChoosing = useCallback(() => setChoosing(null), []);
+    // Only show the "New interface" picker form when the user clicks "New interface" (or opens a query URL with ?a=).
+    const [creating, setCreating] = useState(false);
+    const [filterSystem, setFilterSystem] = useState<string>('');
     const [copied, setCopied] = useState(false);
     const copyBlock = () => {
         void navigator.clipboard?.writeText(interfacesQueryBlock(query)).then(() => {
@@ -126,30 +136,134 @@ export function InterfacesPage() {
             window.setTimeout(() => setCopied(false), 1600);
         });
     };
+    const realSystems = useMemo(() => {
+        const ws = model?.workspaceMembership?.workspaces ?? [];
+        return ws
+            .filter(w => w.scope !== 'virtual' && Boolean(model?.elements[w.root]))
+            .sort((x, y) => Number(y.scope === 'sos') - Number(x.scope === 'sos') || x.name.localeCompare(y.name, undefined, { numeric: true }));
+    }, [model]);
+
+    const systemIds = useMemo(() => new Set(realSystems.map(w => w.root)), [realSystems]);
+    const partTreeChoices = useMemo<SystemSelectLine[]>(() => {
+        if (!model || !index) return [];
+        const hasSos = realSystems.some(w => w.scope === 'sos');
+        const membership = model.workspaceMembership?.membership ?? {};
+        const childrenOf = new Map<string, InterfacePart[]>();
+        const hasParentPart = new Set<string>();
+        for (const rel of relationshipsOfType(model, 'composes')) {
+            const child = index.parts[rel.targetId];
+            if (!child || systemIds.has(child.id)) continue;
+            if (!index.parts[rel.sourceId] && !systemIds.has(rel.sourceId)) continue;
+            (childrenOf.get(rel.sourceId) ?? childrenOf.set(rel.sourceId, []).get(rel.sourceId)!).push(child);
+            if (!systemIds.has(rel.sourceId)) hasParentPart.add(child.id);
+        }
+
+        const out: SystemSelectLine[] = [];
+        const appendParts = (parentId: string, depth: number, seen: Set<string>) => {
+            const kids = (childrenOf.get(parentId) ?? [])
+                .filter(p => !seen.has(p.id))
+                .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+            for (const part of kids) {
+                const nextSeen = new Set([...seen, part.id]);
+                out.push({
+                    key: `${parentId}::${part.id}`,
+                    value: part.id,
+                    label: part.name,
+                    depth,
+                    tag: ontologyLabel(model.registries, part.kind),
+                });
+                appendParts(part.id, depth + 1, nextSeen);
+            }
+        };
+
+        for (const ws of realSystems) {
+            const sysDepth = ws.scope === 'sos' ? 0 : (hasSos ? 1 : 0);
+            out.push({
+                key: ws.root,
+                value: ws.root,
+                label: ws.name,
+                depth: sysDepth,
+                tag: ws.scope === 'sos' ? 'System of Systems' : 'System',
+            });
+            // Direct composed parts of this system, plus any top-level member parts not already composed under another part.
+            const direct = new Set((childrenOf.get(ws.root) ?? []).map(p => p.id));
+            const topMembers = Object.values(index.parts)
+                .filter(p => p.id !== ws.root && !systemIds.has(p.id) && (membership[p.id]?.includes(ws.root) ?? false) && !hasParentPart.has(p.id) && !direct.has(p.id));
+            const allTop = [...(childrenOf.get(ws.root) ?? []), ...topMembers]
+                .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+            const seenInSys = new Set<string>([ws.root]);
+            for (const part of allTop) {
+                if (seenInSys.has(part.id)) continue;
+                seenInSys.add(part.id);
+                out.push({
+                    key: `${ws.root}::${part.id}`,
+                    value: part.id,
+                    label: part.name,
+                    depth: sysDepth + 1,
+                    tag: ontologyLabel(model.registries, part.kind),
+                });
+                appendParts(part.id, sysDepth + 2, seenInSys);
+            }
+        }
+        return out;
+    }, [model, index, realSystems, systemIds]);
+
+    const targetSystemId = useMemo(() => {
+        if (!model || !a) return undefined;
+        if (b) {
+            return homeOfView({ elementIds: [a, b] }, model.workspaceMembership) ?? documentSystemFor(model, a);
+        }
+        return documentSystemFor(model, a) ?? (systemIds.has(a) ? a : undefined);
+    }, [model, a, b, systemIds]);
+    const targetSystemName = targetSystemId ? (model?.elements[targetSystemId]?.name ?? realSystems.find(w => w.root === targetSystemId)?.name) : undefined;
+
     const createDocument = () => {
         if (!model) return;
         const id = nextInterfaceDocumentId(documents, dhfSettings.documentNumberingPrefix);
         const title = defaultInterfacesTitle(model, query);
-        const system = documentSystemFor(model, a);
         addDhfDocument({
-            id, title, group: INTERFACE_GROUP, templateId: INTERFACE_TEMPLATE, ...(system ? { systemId: system } : {}),
+            id, title, group: INTERFACE_GROUP, templateId: INTERFACE_TEMPLATE, ...(targetSystemId ? { systemId: targetSystemId } : {}),
             content: interfaceDocumentContent(model, query, id, title), createdAt: Date.now(), authors: '', approvers: '',
         });
+        setCreating(false);
         setActiveView({ type: 'interfaces', doc: id });
     };
     const select = (page: SavedInterfaces) => {
+        setCreating(false);
         if (page.source === 'document') setActiveView({ type: 'interfaces', doc: page.doc.id });
         else setActiveView({ type: 'interfaces', a: page.query.of, ...(page.query.with ? { b: page.query.with } : {}), ...(page.query.ports ? { ports: page.query.ports } : {}) });
     };
+    const startNew = (initialPartId?: string) => {
+        setCreating(true);
+        setActiveView({ type: 'interfaces', ...(initialPartId ? { a: initialPartId } : {}) });
+    };
+    const backToList = () => {
+        setCreating(false);
+        setActiveView({ type: 'interfaces' });
+    };
+    const showComposer = !openDoc && (creating || Boolean(a));
+    const systemFilterChoices = useMemo<SystemSelectLine[]>(() => {
+        const hasSos = realSystems.some(w => w.scope === 'sos');
+        return realSystems.map(w => ({
+            key: w.root,
+            value: w.root,
+            label: w.name,
+            depth: w.scope === 'sos' ? 0 : (hasSos ? 1 : 0),
+            tag: w.scope === 'sos' ? 'System of Systems' : 'System',
+        }));
+    }, [realSystems]);
 
     const SECOND = { label: 'Anything outside it', note: 'every interface across the first part\'s boundary' };
+    const stepLabel: React.CSSProperties = {
+        fontSize: FONT.xs, fontWeight: 650, color: COLOR.secondary, marginBottom: 4, display: 'block',
+    };
 
     return (
         <div className="flex-1 flex overflow-hidden" style={{ background: COLOR.surfaceAlt }}>
             <InterfacesPanel
                 saved={saved} selectedDoc={openDoc?.id} selected={query}
                 onSelect={select}
-                onNew={() => setActiveView({ type: 'interfaces' })}
+                onNew={() => startNew()}
             />
             {choosing && model && index ? (
                 <div style={{ flex: 1, minWidth: 0, minHeight: 0, padding: '24px 32px' }}>
@@ -172,37 +286,91 @@ export function InterfacesPage() {
                     </div>
                 </div>
             ) : (
-            <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '24px 32px' }}>
-                <div style={{ maxWidth: 980, margin: '0 auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' }}>
-                    <div>
-                        <h1 style={{ margin: 0, fontSize: FONT.lg, color: COLOR.primary }}>Interfaces</h1>
-                        <p style={{ margin: '4px 0 0', fontSize: FONT.sm, color: COLOR.muted }}>
-                            Choose a part to see its ports: what each carries, which way, and what it connects to. Choose a second part
-                            to keep only the ports that connect the two. A port of something nested inside a part that leads out of it counts as the part's.
-                        </p>
-                    </div>
+            <PageFrame title="Interfaces" tone={1}
+                about={showComposer
+                    ? 'Choose a system (and optionally a component inside it). Add a second system or component to focus on interfaces between the two, then generate an interface document filed under that system.'
+                    : 'Interface control documents and boundary interfaces grouped by System of Systems and constituent system.'}
+                tools={showComposer ? (
+                    <button type="button" className="ui-pill" onClick={backToList}>← All interfaces</button>
+                ) : openDoc ? (
+                    <>
+                        <button type="button" className="ui-pill" onClick={backToList}>← All interfaces</button>
+                        <button type="button" className="ui-pill" onClick={() => startNew()}>New interface</button>
+                    </>
+                ) : (
+                    <>
+                        {systemFilterChoices.length > 0 && (
+                            <SystemSelect
+                                tree
+                                label="Filter by system"
+                                choices={systemFilterChoices}
+                                leading={[{ value: '', label: 'All systems' }]}
+                                value={filterSystem}
+                                onChange={setFilterSystem}
+                            />
+                        )}
+                        <button type="button" className="ui-pill" onClick={() => startNew(filterSystem || undefined)}>New interface</button>
+                    </>
+                )}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px' }}>
 
-                    {model && index ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)', gap: '10px', alignItems: 'center' }}>
-                            <PartField label="Part" value={a || undefined} index={index} model={model} onOpen={() => setChoosing('a')} />
-                            <button
-                                type="button" aria-label="Swap the two parts" title={b ? 'Swap the two parts' : 'Choose a second part to swap'}
-                                disabled={!a || !b} onClick={() => ask({ a: b, b: a })}
-                                style={{ width: 32, height: 32, borderRadius: 16, border: `1px solid ${COLOR.border}`, background: COLOR.surface, color: COLOR.muted, cursor: a && b ? 'pointer' : 'default', opacity: a && b ? 1 : 0.5 }}
-                            >⇄</button>
-                            <PartField label="With (optional)" value={b || undefined} index={index} model={model} disabled={!a} none={SECOND}
-                                onOpen={() => setChoosing('b')} />
+                    {showComposer && (model && index ? (
+                        <div style={card}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px', alignItems: 'start' }}>
+                                {/* Step 1: Unified cascading System → Subsystem → Component tree picker */}
+                                <div>
+                                    <span style={stepLabel}>1. System or component</span>
+                                    <SystemSelect
+                                        tree
+                                        label="System or component"
+                                        itemNoun={['part', 'parts']}
+                                        searchPlaceholder="Find a system, subsystem, or component…"
+                                        leading={[{ value: '', label: 'Choose a system or component…' }]}
+                                        choices={partTreeChoices}
+                                        value={a}
+                                        onChange={next => ask({ a: next, b: next === b ? '' : b, ports: '' })}
+                                        style={{ width: '100%' }}
+                                    />
+                                </div>
+
+                                {/* Step 2: Optional second System → Subsystem → Component tree picker */}
+                                <div style={{ opacity: a ? 1 : 0.6 }}>
+                                    <span style={stepLabel}>2. Between two (optional)</span>
+                                    <SystemSelect
+                                        tree
+                                        label="Second system or component"
+                                        itemNoun={['part', 'parts']}
+                                        searchPlaceholder="Find a system, subsystem, or component…"
+                                        disabled={!a}
+                                        leading={[{ value: '', label: 'Anything outside it' }]}
+                                        choices={partTreeChoices.filter(c => c.value !== a)}
+                                        value={b}
+                                        onChange={next => ask({ b: next === a ? '' : next })}
+                                        style={{ width: '100%' }}
+                                    />
+                                </div>
+                            </div>
+
+                            <div style={{ ...toolbar, justifyContent: 'space-between', paddingTop: 4, borderTop: `1px solid ${COLOR.border}` }}>
+                                <div style={toolbar}>
+                                    {index.portTypes.length > 0 && (
+                                        <>
+                                            <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.secondary }}>Port type</span>
+                                            <PortTypeSelect index={index} model={model} part={a || undefined} value={ports} onChange={next => ask({ ports: next })} />
+                                        </>
+                                    )}
+                                    {a && b && (
+                                        <ActionButton onClick={() => ask({ a: b, b: a })} title="Swap the two sides">⇄ Swap</ActionButton>
+                                    )}
+                                </div>
+                                <div style={toolbar}>
+                                    <button type="button" style={{ ...linkButton, fontSize: FONT.xs }} onClick={() => setChoosing('a')}>Browse all parts…</button>
+                                </div>
+                            </div>
                         </div>
                     ) : (
                         <div style={{ fontSize: FONT.sm, color: COLOR.muted }}>Loading the model…</div>
-                    )}
-
-                    {index && index.portTypes.length > 0 && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: FONT.xs, fontWeight: 600, color: COLOR.secondary }}>Port type</span>
-                            <PortTypeSelect index={index} model={model ?? undefined} part={a || undefined} value={ports} onChange={next => ask({ ports: next })} />
-                        </div>
-                    )}
+                    ))}
 
                     {index && index.layers.length === 0 && (
                         <div style={{ fontSize: FONT.sm, color: COLOR.muted }}>No part in this model holds a port, so there is nothing an interface could join.</div>
@@ -245,12 +413,21 @@ export function InterfacesPage() {
                     )}
 
                     {!openDoc && ready && (!verdict || verdict.ok) && model && (
+                        <PortCountsSection key={`${a} ${b}`} model={model} part={a} other={b || undefined} onOpen={id => setActiveView({ type: 'explore', nodeId: id })} />
+                    )}
+
+                    {!openDoc && ready && (!verdict || verdict.ok) && model && (
                         <div style={card}>
                             <div style={toolbar}>
                                 <ActionButton variant="primary" icon={ControlIcon.plus} disabled={!connected} onClick={createDocument}
-                                    title="A document with your own write-up around this section, exportable to Word and PDF">
-                                    Create interface document
+                                    title="Generate an interface control document automatically associated with this system's docs">
+                                    Generate interface document
                                 </ActionButton>
+                                {targetSystemName && (
+                                    <span style={{ fontSize: FONT.xs, color: COLOR.secondary }}>
+                                        Filed under <strong>{targetSystemName}</strong> documents
+                                    </span>
+                                )}
                                 <DocumentExportButton
                                     doc={{
                                         id: 'interfaces-preview',
@@ -293,9 +470,132 @@ export function InterfacesPage() {
                             <MemoMarkdownView className="memo-doc" html={html} model={model} />
                         </div>
                     )}
+
+                    {!openDoc && !docId && !showComposer && model && index && index.layers.length > 0 && (
+                        <InterfacesBySystemList
+                            model={model}
+                            index={index}
+                            systems={filterSystem ? realSystems.filter(s => s.root === filterSystem) : realSystems}
+                            saved={saved}
+                            showUnassigned={!filterSystem}
+                            onOpenSaved={select}
+                            onNewForSystem={id => startNew(id)}
+                        />
+                    )}
                 </div>
-            </div>
+            </PageFrame>
             )}
         </div>
+    );
+}
+
+/**
+ * Default Interfaces home: lists interface documents and boundary interface summaries grouped by
+ * System of Systems and constituent System, matching the DHF structure.
+ */
+function InterfacesBySystemList({ model, index, systems, saved, showUnassigned, onOpenSaved, onNewForSystem }: {
+    model: MemoModelDTO;
+    index: InterfaceParts;
+    systems: readonly { root: string; name: string; scope: string }[];
+    saved: readonly SavedInterfaces[];
+    showUnassigned: boolean;
+    onOpenSaved: (page: SavedInterfaces) => void;
+    onNewForSystem: (systemId: string) => void;
+}) {
+    const { sections, unassigned } = useMemo(() => {
+        const wm = model.workspaceMembership;
+        const membership = wm?.membership ?? {};
+        const defOf = wm?.definitionOf ?? {};
+        const byRoot = new Map<string, SavedInterfaces[]>();
+        const knownRoots = new Set(systems.map(s => s.root));
+        const defToRoot = new Map<string, string>();
+        for (const s of systems) {
+            if (defOf[s.root]) defToRoot.set(defOf[s.root], s.root);
+        }
+        const rest: SavedInterfaces[] = [];
+        for (const page of saved) {
+            const rawHome = interfaceHome(page, wm);
+            const resolved = rawHome ? (knownRoots.has(rawHome) ? rawHome : defToRoot.get(rawHome)) : undefined;
+            if (resolved) {
+                (byRoot.get(resolved) ?? byRoot.set(resolved, []).get(resolved)!).push(page);
+            } else {
+                rest.push(page);
+            }
+        }
+        const rows = systems.map(w => {
+            const boundaryCount = interfacesFor(model, { of: w.root }).length;
+            const comps = Object.values(index.parts).filter(p => p.id !== w.root && (membership[p.id]?.includes(w.root) ?? false)).length;
+            const docs = (byRoot.get(w.root) ?? []).sort((x, y) => {
+                const tx = x.source === 'document' ? x.doc.title : x.dashboard.title;
+                const ty = y.source === 'document' ? y.doc.title : y.dashboard.title;
+                return tx.localeCompare(ty, undefined, { numeric: true });
+            });
+            return { ...w, boundaryCount, comps, docs };
+        });
+        return { sections: rows, unassigned: rest };
+    }, [model, index, systems, saved]);
+
+    if (sections.length === 0 && unassigned.length === 0) {
+        return <PageEmpty title="No systems yet" text="Add a system with ports, then come back to explore its interfaces." />;
+    }
+    return (
+        <>
+            {sections.map(sec => {
+                const scopeTag = sec.scope === 'sos' ? 'System of Systems' : 'System';
+                const note = `${scopeTag} · ${sec.docs.length} document${sec.docs.length === 1 ? '' : 's'} · ${sec.boundaryCount} boundary interface${sec.boundaryCount === 1 ? '' : 's'}`;
+                return (
+                    <PageSection key={sec.root} title={sec.name} note={note}>
+                        <div className="pf-grid">
+                            {sec.docs.map(page => {
+                                const id = page.source === 'document' ? page.doc.id : page.dashboard.id;
+                                const title = page.source === 'document' ? page.doc.title : page.dashboard.title;
+                                const caption = page.source === 'document' ? `${page.doc.id} · Interface document` : 'Saved interface page';
+                                return (
+                                    <ListRow
+                                        key={`${page.source}:${id}`}
+                                        icon={GLYPHS.page}
+                                        title={title}
+                                        caption={caption}
+                                        openLabel="Open"
+                                        onOpen={() => onOpenSaved(page)}
+                                    />
+                                );
+                            })}
+                            {sec.docs.length === 0 && (
+                                <ListRow
+                                    icon={GLYPHS.element}
+                                    title={`No interface documents yet`}
+                                    caption={`${sec.boundaryCount} boundary interface${sec.boundaryCount === 1 ? '' : 's'} · ${sec.comps} component${sec.comps === 1 ? '' : 's'} with ports`}
+                                    faded
+                                    openLabel="New interface"
+                                    onOpen={() => onNewForSystem(sec.root)}
+                                />
+                            )}
+                        </div>
+                    </PageSection>
+                );
+            })}
+            {showUnassigned && unassigned.length > 0 && (
+                <PageSection title="Other interfaces" note={`${unassigned.length} document${unassigned.length === 1 ? '' : 's'}`}>
+                    <div className="pf-grid">
+                        {unassigned.map(page => {
+                            const id = page.source === 'document' ? page.doc.id : page.dashboard.id;
+                            const title = page.source === 'document' ? page.doc.title : page.dashboard.title;
+                            const caption = page.source === 'document' ? `${page.doc.id} · Interface document` : 'Saved interface page';
+                            return (
+                                <ListRow
+                                    key={`${page.source}:${id}`}
+                                    icon={GLYPHS.page}
+                                    title={title}
+                                    caption={caption}
+                                    openLabel="Open"
+                                    onOpen={() => onOpenSaved(page)}
+                                />
+                            );
+                        })}
+                    </div>
+                </PageSection>
+            )}
+        </>
     );
 }

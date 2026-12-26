@@ -74,13 +74,22 @@ export function locateContainers(outline: SourceOutline): LocatedPackage[] {
 export function insertIntoBody(source: string, target: LocatedPackage, text: string): string {
     const lineStart = source.lastIndexOf('\n', target.start - 1) + 1;
     const lead = source.slice(lineStart, target.start);
-    const indent = (/^[ \t]*$/.test(lead) ? lead : '') + INDENT;
+    const baseIndent = /^([ \t]*)/.exec(lead)?.[1] ?? '';
+    const indent = baseIndent + INDENT;
     const body = text.replace(/\s+$/, '').split('\n')
         .map(line => (line ? indent + line : line)).join('\n');
+    const existingBody = source.slice(target.bodyStart, target.bodyEnd);
+    // Expand a one-line body cleanly so existing and inserted members share one
+    // indentation and the closing brace aligns with the enclosing declaration.
+    if (!existingBody.includes('\n')) {
+        const inline = existingBody.trim();
+        const existingLines = inline ? `${indent}${inline}\n` : '';
+        const prefix = source.slice(0, target.bodyStart).replace(/[ \t]*$/, '');
+        return `${prefix}\n${existingLines}${body}\n${baseIndent}${source.slice(target.bodyEnd)}`;
+    }
     const before = source.slice(0, target.bodyEnd).replace(/[ \t]*$/, '');
     const separator = before.endsWith('\n') ? '' : '\n';
-    const closingIndent = indent.slice(0, -INDENT.length);
-    return `${before}${separator}${body}\n${closingIndent}${source.slice(target.bodyEnd)}`;
+    return `${before}${separator}${body}\n${baseIndent}${source.slice(target.bodyEnd)}`;
 }
 
 /**

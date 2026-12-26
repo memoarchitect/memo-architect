@@ -80,6 +80,18 @@ function contentBounds(viewport: HTMLElement): DiagramContentBounds {
         maxX = Math.max(maxX, x + node.offsetWidth);
         maxY = Math.max(maxY, y + node.offsetHeight);
     }
+    // A line can run outside every node, and its name with it. Their place on screen is read back through the pan and
+    // zoom: a line has no size of its own to read, and a name carries more than one transform.
+    const origin = viewport.getBoundingClientRect();
+    const zoom = Number(/scale\(\s*([\d.]+)/.exec(viewport.style.transform)?.[1] ?? 1) || 1;
+    for (const drawn of viewport.querySelectorAll('.react-flow__edge-path, .react-flow__edgelabel-renderer *, .react-flow__edge-textwrapper')) {
+        const box = drawn.getBoundingClientRect();
+        if (!box.width && !box.height) continue;
+        minX = Math.min(minX, (box.left - origin.left) / zoom);
+        minY = Math.min(minY, (box.top - origin.top) / zoom);
+        maxX = Math.max(maxX, (box.right - origin.left) / zoom);
+        maxY = Math.max(maxY, (box.bottom - origin.top) / zoom);
+    }
     if (!Number.isFinite(minX)) {
         return { x: 0, y: 0, width: viewport.scrollWidth || 1, height: viewport.scrollHeight || 1 };
     }
@@ -128,8 +140,27 @@ export async function captureSvgDataUrl(
         },
     });
     // Every element arrives with its whole computed style; keep only what changes how it draws.
-    const svg = pruneStylesInBlankFrame(svgOfDataUrl(dataUrl), width, height);
+    const svg = pruneStylesInBlankFrame(withShapePaint(svgOfDataUrl(dataUrl), viewport), width, height);
     return { dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, width, height };
+}
+
+const SHAPES = 'path, rect, circle, ellipse, line, polygon, polyline, text';
+const PAINT = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity'];
+
+/**
+ * The capture with the paint of its shapes. html-to-image copies the computed style of an inline `svg`, not of the
+ * shapes in it, so one a style sheet paints (a port, a control node) comes out black. The shapes of the capture are
+ * those of `live`, in the same order; when they are not, the capture is left as it is.
+ */
+export function withShapePaint(svg: string, live: Element): string {
+    const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const drawn = [...live.querySelectorAll(SHAPES)], captured = [...parsed.querySelectorAll<SVGElement>(SHAPES)];
+    if (drawn.length !== captured.length || drawn.some((shape, i) => shape.localName !== captured[i].localName)) return svg;
+    drawn.forEach((shape, i) => {
+        const paint = getComputedStyle(shape);
+        for (const name of PAINT) if (paint.getPropertyValue(name)) captured[i].style.setProperty(name, paint.getPropertyValue(name));
+    });
+    return new XMLSerializer().serializeToString(parsed);
 }
 
 /** The SVG text inside a data URL, whichever way it was encoded. */

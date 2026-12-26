@@ -32,7 +32,28 @@ export const NAV_SECTIONS: readonly { id: NavSectionId; label: string; icon: str
 export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     dashboard: 'guide',
     explore: 'guide',
+    systems: 'guide',
+    logical: 'guide',
+    software: 'guide',
+    hardware: 'guide',
+    sbom: 'guide',
+    bom: 'guide',
+    context: 'guide',
+    requirements: 'guide',
+    risk: 'guide',
+    'human-factors': 'guide',
+    cybersecurity: 'guide',
+    verification: 'guide',
+    functions: 'guide',
+    clinical: 'guide',
+    operational: 'guide',
+    functional: 'guide',
+    capabilities: 'guide',
+    features: 'guide',
+    'capabilities-features': 'guide',
     dashboards: 'guide',
+    'apps-directory': 'guide',
+    'nested-system-explorer': 'guide',
     'custom-dashboard': 'guide',
     guide: 'guide',
     pathway: 'guide',
@@ -116,7 +137,9 @@ export interface NavEntry {
 /** What the drawer lists, in order within each section. */
 export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'explore', label: 'System Explorer', icon: '◈', section: 'guide', target: { view: { type: 'explore' } } },
+    { id: 'nested-system-explorer', label: 'Nested System Explorer', icon: '❖', section: 'guide', target: { view: { type: 'nested-system-explorer' } } },
     { id: 'dashboard', label: 'Dashboard', icon: '⌂', section: 'guide', target: { mode: 'dashboard' } },
+    { id: 'apps-directory', label: 'Apps & Tools Guide', icon: '⊞', section: 'guide', target: { view: { type: 'apps-directory' } } },
     { id: 'guide', label: 'Guided Pathways', icon: '🧭', section: 'guide', target: { view: { type: 'guide' } }, feature: 'guide' },
 
     // The Model Explorer section: each domain entry opens the explorer on that one top-level group
@@ -129,23 +152,24 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     { id: 'scenario', label: 'Use Cases', icon: '▶', section: 'views', target: { mode: 'scenario' } },
     { id: 'ui-screens', label: 'UI Screens', icon: '▣', section: 'views', target: { mode: 'ui-screens' } },
     { id: 'interfaces', label: 'Interfaces', icon: '⇌', section: 'views', target: { view: { type: 'interfaces' } } },
-    { id: 'traceability', label: 'Traceability Matrix', icon: '☷', section: 'views', target: { view: { type: 'traceability' } }, feature: 'analysis' },
+    { id: 'traceability', label: 'Traceability', icon: '☷', section: 'views', target: { view: { type: 'traceability' } }, feature: 'analysis' },
     { id: 'dhf', label: 'Documents', icon: '⊞', section: 'views', target: { mode: 'dhf' } },
-    { id: 'releases', label: 'Design History', icon: '⬢', section: 'views', target: { view: { type: 'releases' } } },
+    { id: 'releases', label: 'Releases', icon: '⬢', section: 'views', target: { view: { type: 'releases' } } },
     { id: 'soup', label: 'SOUP', icon: '⧉', section: 'views', group: 'Software', target: { view: { type: 'soup' } } },
 
     { id: 'variability', label: 'Variability', icon: '⑂', section: 'advanced', target: { view: { type: 'variability' } } },
+    { id: 'capabilities-features', label: 'Features & Capabilities', icon: '★', section: 'guide', target: { view: { type: 'capabilities-features' } } },
     { id: 'change', label: 'Projects and Impact', icon: '↔', section: 'advanced', target: { view: { type: 'change' } } },
     { id: 'suspect-links', label: 'Suspect Links', icon: '⚑', section: 'advanced', target: { view: { type: 'suspect-links' } } },
     { id: 'dsm', label: 'Design Structure Matrix', icon: '▤', section: 'advanced', target: { view: { type: 'dsm' } }, feature: 'analysis' },
-    { id: 'analysis', label: 'Analysis Notebooks', icon: '⌁', section: 'advanced', target: { view: { type: 'analysis' } }, feature: 'analysis' },
+    { id: 'analysis', label: 'Jupyter Notebooks', icon: '⌁', section: 'advanced', target: { view: { type: 'analysis' } }, feature: 'analysis' },
     { id: 'review-dashboard', label: 'Design Review', icon: '📋', section: 'advanced', target: { view: { type: 'review-dashboard' } }, feature: 'model-tools' },
     { id: 'statistics', label: 'Statistics', icon: '⊠', section: 'advanced', target: { view: { type: 'statistics' } }, feature: 'model-tools' },
     { id: 'ai', label: 'AI Tools', icon: '✦', section: 'advanced', target: { mode: 'ai' }, feature: 'ai-tools' },
 
     { id: 'settings', label: 'Settings', icon: '⚙', section: 'settings', target: { view: { type: 'settings' } } },
-    { id: 'import', label: 'Import Model', icon: '↓', section: 'settings', target: { view: { type: 'import' } }, feature: 'import' },
-    { id: 'ontology', label: 'Ontology Explorer', icon: '◉', section: 'settings', target: { view: { type: 'ontology' } }, feature: 'ontology' },
+    { id: 'import', label: 'Import', icon: '↓', section: 'settings', target: { view: { type: 'import' } }, feature: 'import' },
+    { id: 'ontology', label: 'Ontology', icon: '◉', section: 'settings', target: { view: { type: 'ontology' } }, feature: 'ontology' },
 ];
 
 /** The page a mode opens, for matching an entry against the current view. */

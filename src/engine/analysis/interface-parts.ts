@@ -89,6 +89,10 @@ interface RegistryKind { name: string; label?: string; construct?: string; super
 
 const registryKinds = (model: MemoModelDTO): RegistryKind[] => (model.registries?.kinds ?? []) as RegistryKind[];
 
+/** The root port definition is the one that specializes no other port definition (it may specialize an element type). */
+const isRootPort = (kind: RegistryKind, byName: Map<string, RegistryKind>) =>
+    !kind.superType || byName.get(kind.superType)?.construct !== 'port def';
+
 /** Per model, computed once: a picker asks for every row it draws. */
 const familyCache = new WeakMap<MemoModelDTO, Map<string, string>>();
 const typedCache = new WeakMap<MemoModelDTO, Set<string>>();
@@ -104,10 +108,10 @@ export function portFamilyByKind(model: MemoModelDTO): Map<string, string> {
         let current = kind;
         const seen = new Set<string>();
         // Walk up while the parent is itself a port definition that has a parent: stop one below the root.
-        while (current.superType && !seen.has(current.name)) {
+        while (!isRootPort(current, byName) && !seen.has(current.name)) {
             seen.add(current.name);
-            const parent = byName.get(current.superType);
-            if (!parent || parent.construct !== 'port def' || !parent.superType) break;
+            const parent = byName.get(current.superType!);
+            if (!parent || parent.construct !== 'port def' || isRootPort(parent, byName)) break;
             current = parent;
         }
         family.set(kind.name, current.name);
@@ -126,7 +130,7 @@ export function typedPortFamilies(model: MemoModelDTO): Set<string> {
     const byName = new Map(registryKinds(model).map(kind => [kind.name, kind]));
     const typed = new Set([...new Set(portFamilyByKind(model).values())].filter(name => {
         const kind = byName.get(name);
-        return kind !== undefined && kind.origin !== 'project' && Boolean(kind.superType);
+        return kind !== undefined && kind.origin !== 'project' && !isRootPort(kind, byName);
     }));
     typedCache.set(model, typed);
     return typed;
@@ -154,7 +158,7 @@ export function portTypesByKind(model: MemoModelDTO): Map<string, string[]> {
         if (kind.construct !== 'port def') continue;
         const chain: string[] = [];
         const seen = new Set<string>();
-        for (let current: RegistryKind | undefined = kind; current && current.construct === 'port def' && current.superType && !seen.has(current.name); current = byName.get(current.superType)) {
+        for (let current: RegistryKind | undefined = kind; current && current.construct === 'port def' && !isRootPort(current, byName) && !seen.has(current.name); current = byName.get(current.superType!)) {
             seen.add(current.name);
             chain.push(current.name);
         }

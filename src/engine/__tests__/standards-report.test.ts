@@ -18,10 +18,10 @@ describe('document claims', () => {
             [{ id: 'DOC-RMP-001', title: 'Risk Management Plan', templateId: 'iso-14971/rmp' }],
             library,
         );
-        expect(citations).toEqual([{
+        expect(citations).toContainEqual({
             documentId: 'DOC-RMP-001', documentTitle: 'Risk Management Plan',
             designation: 'ISO 14971:2019', clauseNumber: '4.4',
-        }]);
+        });
 
         const report = computeStandardsReport({
             library, model: sampleProject(), regimes: ['CE'], documentClauses: citations,

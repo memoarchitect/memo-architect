@@ -11,7 +11,7 @@ env:
   MEMO_TEST_COMPILER: sysml-toolkit
   MEMO_TOOLCHAIN_COMPILER: sysml-toolkit
   MEMO_VALIDATOR: sysml-toolkit
-  SYSML_TOOLKIT_VERSION: 0.13.1
+  SYSML_TOOLKIT_VERSION: 0.14.0
 
 jobs:
   test:

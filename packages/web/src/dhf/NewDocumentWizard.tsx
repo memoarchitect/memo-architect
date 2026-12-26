@@ -1,3 +1,4 @@
+import { DocumentScopeFields } from './DocumentScopeFields';
 // ─── New Document Wizard ──────────────────────────────────────────────────────
 //
 // Guided workflow for creating DHF documents and reusable project templates:
@@ -25,8 +26,6 @@ import {
 import type { WizardCategory } from './dhf-groups';
 import { getBuiltInTemplate } from './built-in-templates';
 import { extractFrontmatterScalar, insertMarkdownBlock, slugifyTemplatePath, stripFrontmatterBlock } from './template-utils';
-import { kindParents } from '../analysis/kind-hierarchy';
-import { isSystemKind } from '../lib/system-grouping';
 import { ExplorerFolderRow } from '../components/ExplorerFolderRow';
 import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
 import { InsertFromModelModal } from './InsertFromModelModal';
@@ -43,6 +42,7 @@ export interface NewDocSpec {
     groupLabel: string;
     /** System the document belongs to; absent means project-wide. */
     systemId?: string;
+    versionId?: string;
     /** Resolved markdown body; null → caller loads the built-in template */
     content: string | null;
 }
@@ -72,7 +72,7 @@ type Selection =
     | { kind: 'blank' };
 
 const MODAL_BG = {
-    position: 'fixed' as const, inset: 0, zIndex: 9999,
+    position: 'fixed' as const, inset: 0, zIndex: 49,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     background: 'rgba(0,0,0,0.4)',
 };
@@ -106,9 +106,12 @@ function categoryIdForLabel(label: string): string {
     return slug || 'uncategorized';
 }
 
-export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefix, onCreate, onClose, initialSystemId, initialDHF = true }: {
+export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefix, onCreate, onClose, initialSystemId, initialVersionId, initialDHF = true, initialTemplateId }: {
     initialSystemId?: string;
+    initialVersionId?: string;
     initialDHF?: boolean;
+    /** Start from this MEMO template, with only its title and system left to confirm. */
+    initialTemplateId?: string;
     /** Preselect/expand a category (right-click entry) */
     initialGroupId?: string;
     existingDocs: DhfDoc[];
@@ -155,19 +158,13 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
     const [tplInsertTab, setTplInsertTab] = useState<'diagram' | 'interface' | null>(null);
     const tplBodyRef = useRef<HTMLTextAreaElement>(null);
 
-    // A DHF is per-device, and a system-of-systems project has several devices
-    // in it. Project-wide is the default because most documents are, and it is
-    // the honest answer when the author has not decided.
-    const [systemId, setSystemId] = useState(initialSystemId ?? '');
+    const defaults = useModelStore(s => s.dhfSettings);
+    const [scope, setScope] = useState(() => ({
+        systemId: initialSystemId ?? defaults.systemId,
+        versionId: initialVersionId ?? (initialSystemId ? 'working' : defaults.versionId ?? 'working'),
+    }));
     const [dhf, setDHF] = useState(initialDHF);
     const model = useModelStore(s => s.model);
-    const availableOntologies = useModelStore(s => s.availableOntologies);
-    const systems = useMemo(() => {
-        const parents = kindParents(availableOntologies);
-        return Object.values(model?.elements ?? {})
-            .filter(element => isSystemKind(element.kind, parents))
-            .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
-    }, [model, availableOntologies]);
 
     // Load project templates immediately when connected.
     useEffect(() => {
@@ -204,6 +201,16 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
         }
         setExpandedIds(new Set());
     }, [categories, showMemoTemplates, initialGroupId]);
+
+    useEffect(() => {
+        const group = DHF_GROUPS.find(g => g.templates.some(t => t.id === initialTemplateId));
+        const template = group?.templates.find(t => t.id === initialTemplateId);
+        if (group && template) applySelection({
+            kind: 'memo', templateId: template.id, title: template.title, prefix: template.prefix,
+            categoryId: group.id, categoryLabel: group.label, color: group.color, standard: template.standard,
+        }, true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [initialTemplateId]);
 
     const query = filterText.trim().toLowerCase();
 
@@ -453,7 +460,6 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                     prefix: resolvedPrefix,
                     templateId: `repo:${selection.path}`,
                     groupLabel: resolvedGroupLabel,
-                    systemId: systemId || undefined,
                     content,
                 };
             } else if (selection.kind === 'memo') {
@@ -475,8 +481,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                         prefix: prefixFromTitle(finalTitle),
                         templateId: `repo:${saved.path}`,
                         groupLabel: resolvedGroupLabel,
-                        systemId: systemId || undefined,
-                        content: body || raw,
+                        content: raw || body,
                     };
                 } else {
                     spec = {
@@ -484,7 +489,6 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                         prefix: resolvedPrefix,
                         templateId: selection.templateId,
                         groupLabel: resolvedGroupLabel,
-                        systemId: systemId || undefined,
                         content: null,
                     };
                 }
@@ -494,11 +498,10 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                     prefix: resolvedPrefix,
                     templateId: 'blank',
                     groupLabel: resolvedGroupLabel,
-                    systemId: systemId || undefined,
                     content: `# ${finalTitle}\n\n_[TODO: Add content]_\n`,
                 };
             }
-            onCreate([initialDHF && dhf ? spec : { ...spec, dhf }]);
+            onCreate([{ ...spec, dhf, ...(scope.systemId ? scope : {}) }]);
         } catch (e: any) {
             setCreateError(e?.message ?? 'Could not create document.');
             setCreating(false);
@@ -510,7 +513,7 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
     const canNext = viewMode === 'tree'
         ? selection !== null
         : viewMode === 'confirm'
-            ? Boolean(selection && finalTitle && !creating)
+            ? Boolean(selection && finalTitle && !creating && (!dhf || scope.systemId))
             : Boolean(tplTitle.trim() && !tplSaving && !tplLoadingSource);
 
     return (
@@ -904,30 +907,12 @@ export function NewDocumentWizard({ initialGroupId, existingDocs, numberingPrefi
                             </div>
                         )}
 
-                        {/* A DHF belongs to a device. Offered whenever the model
-                            has systems in it; a single-system project can leave
-                            it project-wide and see no grouping at all. */}
                         <label className="flex items-center gap-2">
                             <input type="checkbox" checked={dhf} onChange={e => setDHF(e.target.checked)} />
                             Include in design history file (DHF)
                         </label>
-                        {systems.length > 0 && (
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#374151' }}>
-                                <span style={{ width: '64px', flexShrink: 0 }}>System</span>
-                                <select
-                                    value={systemId}
-                                    onChange={e => setSystemId(e.target.value)}
-                                    style={{ flex: 1, padding: '5px 8px', border: '1px solid #E5E7EB', borderRadius: '5px', fontSize: '12px', color: '#1B3A4B', background: '#fff' }}
-                                >
-                                    <option value="">Global — model-wide</option>
-                                    {initialSystemId && !systems.some(el => el.id === initialSystemId) &&
-                                        <option value={initialSystemId}>{model?.elements[initialSystemId]?.name ?? initialSystemId}</option>}
-                                    {systems.map(system => (
-                                        <option key={system.id} value={system.id}>{system.name || system.id}</option>
-                                    ))}
-                                </select>
-                            </label>
-                        )}
+                        <DocumentScopeFields value={scope} allowGlobal={!dhf}
+                            onChange={next => setScope({ systemId: next.systemId, versionId: next.versionId ?? 'working' })} />
 
                         {selection.kind === 'memo' && connected && (
                             <div style={{

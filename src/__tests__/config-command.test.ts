@@ -39,30 +39,30 @@ describe('memo-architect config', () => {
     });
 
     it('with --project, names the compiler in the project\'s file and keeps its comments and keys', () => {
-        configSetCommand('compiler', 'opensysml', { root: project });
+        configSetCommand('compiler', 'sysml-toolkit', { root: project });
         const text = readFileSync(join(project, 'memo.package.yaml'), 'utf8');
         expect(text).toContain('# the project');
         expect(text).toContain('packager: internal');
-        expect(text).toContain('compiler: opensysml');
+        expect(text).toContain('compiler: sysml-toolkit');
         expect(existsSync(userSettingsPath())).toBe(false);
         expect(out.join('\n')).toContain('commit it');
     });
 
     it('shows the layer that decided: the project\'s over yours', () => {
-        configSetCommand('compiler', 'opensysml', { root: project });
+        configSetCommand('compiler', 'sysml-toolkit', { root: project });
         configSetCommand('compiler', 'syside');
         out.length = 0;
         configGetCommand('compiler', { projectRoot: project });
-        expect(out.join('\n')).toMatch(/opensysml\s+\(project; overrides user settings: syside\)/);
+        expect(out.join('\n')).toMatch(/sysml-toolkit\s+\(project; overrides user settings: syside\)/);
     });
 
     it('lists the choice of compiler only, unless asked for the low-level overrides', () => {
         configGetCommand(undefined, { projectRoot: project });
         expect(out.join('\n')).toContain('toolchain.compiler');
-        expect(out.join('\n')).not.toContain('opensysml.binary');
+        expect(out.join('\n')).not.toContain('sysml-toolkit.wasm');
         out.length = 0;
         configGetCommand(undefined, { all: true, projectRoot: project });
-        expect(out.join('\n')).toContain('opensysml.binary');
+        expect(out.join('\n')).toContain('sysml-toolkit.wasm');
     });
 
     it('removes what it set', () => {
@@ -75,7 +75,7 @@ describe('memo-architect config', () => {
     });
 
     it('refuses a compiler nobody provides, a project-only setting for yourself, and a machine path for the project', () => {
-        expect(() => configSetCommand('compiler', 'nope')).toThrow(/syside, opensysml/);
+        expect(() => configSetCommand('compiler', 'nope')).toThrow(/syside, sysml-toolkit/);
         expect(() => configSetCommand('packager', 'internal')).toThrow(ConfigSettingError);
         expect(() => configSetCommand('syside.python', '/usr/bin/python3', { root: project })).toThrow(/one machine/);
         expect(existsSync(userSettingsPath())).toBe(false);

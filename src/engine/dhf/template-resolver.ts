@@ -61,13 +61,111 @@ export interface TemplateLoadResult {
     body: string;
 }
 
+export type DhfDiscipline =
+    | 'system'
+    | 'software'
+    | 'hardware'
+    | 'risk'
+    | 'cybersecurity'
+    | 'usability'
+    | 'verification'
+    | 'clinical'
+    | 'quality';
+
+export type VCycleStage =
+    | 'needs'
+    | 'requirements'
+    | 'architecture'
+    | 'design'
+    | 'implementation'
+    | 'verification'
+    | 'validation'
+    | 'risk'
+    | 'release';
+
 export interface TemplateFrontmatter {
     id?: string;
     title?: string;
     standard?: string;
     clauses?: string[];
     required_for?: string[];
+    /** Functional discipline group (system, software, hardware, risk, cybersecurity, usability, verification, clinical, quality). */
+    discipline?: DhfDiscipline;
+    /** V-cycle stage for grouping templates alongside functional discipline. */
+    v_cycle_stage?: VCycleStage;
     [key: string]: unknown;
+}
+
+/** Infer functional discipline and V-cycle stage when frontmatter omits them, so all templates group consistently. */
+export function classifyTemplateGrouping(
+    templateId: string,
+    frontmatter: TemplateFrontmatter = {},
+): { discipline: DhfDiscipline; vCycleStage: VCycleStage } {
+    const id = templateId.toLowerCase();
+    const discipline: DhfDiscipline = frontmatter.discipline ?? (
+        id.includes('iso-14971') || id.includes('risk') || id.includes('hazard') || id.includes('fmea') ? 'risk'
+        : id.includes('cyber') || id.includes('sbom') || id.includes('threat') ? 'cybersecurity'
+        : id.includes('62366') || id.includes('usability') || id.includes('summative') || id.includes('formative') ? 'usability'
+        : id.includes('62304') || id.includes('sw-') || id.includes('soup') ? 'software'
+        : id.includes('60601') || id.includes('hw-') || id.includes('hardware') ? 'hardware'
+        : id.includes('verif') || id.includes('valid') || id.includes('test') || id.includes('vv-') ? 'verification'
+        : id.includes('clinical') ? 'clinical'
+        : id.includes('dhf-index') || id.includes('design-review') || id.includes('change') || id.includes('transfer') ? 'quality'
+        : 'system'
+    );
+    const vCycleStage: VCycleStage = frontmatter.v_cycle_stage ?? (
+        id.includes('user-needs') || id.includes('use-spec') ? 'needs'
+        : id.includes('srs') || id.includes('syrs') || id.includes('design-input') || id.includes('req') ? 'requirements'
+        : id.includes('sad') || id.includes('arch') || id.includes('icd') ? 'architecture'
+        : id.includes('design-output') || id.includes('detail') ? 'design'
+        : id.includes('soup') || id.includes('sbom') ? 'implementation'
+        : id.includes('valid') || id.includes('summative') || id.includes('clinical') ? 'validation'
+        : id.includes('verif') || id.includes('test') || id.includes('vv-') || id.includes('trace') ? 'verification'
+        : id.includes('risk') || id.includes('hazard') || id.includes('fmea') || id.includes('14971') ? 'risk'
+        : 'release'
+    );
+    return { discipline, vCycleStage };
+}
+
+/**
+ * Unified DHF template selection:
+ * 1. Start from the jurisdiction's required templates (or explicit override).
+ * 2. Apply project-level `memo.dhf.yaml` manifest overrides: remove entries with
+ *    `enabled: false` and add enabled custom/project templates from active groups.
+ */
+export function selectEffectiveDhfTemplates(options: {
+    baseTemplates: readonly string[];
+    manifest?: {
+        groups?: Record<string, { documents?: Array<string | { id?: string; template?: string; enabled?: boolean }> }>;
+        default_groups?: string[];
+    };
+}): string[] {
+    const selected = new Set<string>(options.baseTemplates);
+    const groups = options.manifest?.groups;
+    if (!groups) return [...selected].sort();
+
+    const activeGroupNames = options.manifest?.default_groups && options.manifest.default_groups.length > 0
+        ? options.manifest.default_groups
+        : Object.keys(groups);
+
+    for (const groupName of Object.keys(groups)) {
+        const docs = groups[groupName]?.documents ?? [];
+        const isActive = activeGroupNames.includes(groupName);
+        for (const entry of docs) {
+            if (typeof entry === 'string') {
+                if (isActive) selected.add(entry);
+            } else {
+                const tpl = entry.template ?? entry.id;
+                if (!tpl) continue;
+                if (entry.enabled === false) {
+                    selected.delete(tpl);
+                } else if (isActive) {
+                    selected.add(tpl);
+                }
+            }
+        }
+    }
+    return [...selected].sort();
 }
 
 // ─── Frontmatter parser ───────────────────────────────────────────────────────

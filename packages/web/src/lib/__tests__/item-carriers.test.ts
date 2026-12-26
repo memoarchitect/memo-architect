@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { MemoModelDTO } from '@engine/browser';
-import { carrierIndex, resolveName, topicOfLink } from '../item-carriers';
+import { resolveName } from '@engine/browser';
+import { carrierIndex, topicOfLink } from '../item-carriers';
 import { dataTraceIndex, queryDataTrace } from '../data-trace';
 import { flowPayloads } from '../flow-payload';
 
@@ -47,6 +48,15 @@ it('reads a link\'s topic from its ports and a transfer\'s carrier from its allo
     const carriers = carrierIndex(m);
     expect(carriers.get('p::raw')?.map(c => c.topic?.id)).toEqual(['p::rawStream']);
     expect(carriers.has('p::filtered')).toBe(false);
+});
+
+it('reads the carrier of a transfer allocated to a plain connection', () => {
+    const m = model();
+    m.relationships.push(
+        { id: 'p::wire', type: 'connect', sourceId: 'p::sensor', targetId: 'p::filter' } as never,
+        { id: 'a5', type: 'allocatedTo', sourceId: 'p::filtered', targetId: 'p::wire' } as never,
+    );
+    expect(carrierIndex(m).get('p::filtered')?.map(c => c.link.id)).toEqual(['p::wire']);
 });
 
 it('traces an item by its type, names each topic, and marks a cross-node hop nothing carries', () => {

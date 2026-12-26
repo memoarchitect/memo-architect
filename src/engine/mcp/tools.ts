@@ -14,7 +14,21 @@ import { evaluateWorkspaceGuide } from '../methodology/guide-service.js';
 import { computeChangeImpact } from '../model/impact.js';
 import { architectAddress } from './architect-address.js';
 import type { QueryContext } from '../dhf/query-engine.js';
-import type { OntologyView, WorkspaceScopeKind, MemoElement, OntologyRegistriesDTO, DiagramDTO } from '@memoarchitect/tools';
+import { executeGqlQuery, formatGqlResult, type GqlDisplayFormat } from '../dhf/gql-engine.js';
+import { resolveTransitiveVerification } from '../model/test-trace.js';
+import {
+    parseRosIdl,
+    emitRosMessagesSysml,
+    exportRosMessageToIdl,
+    exportRosMessageToMsg,
+} from '../model/ros-idl.js';
+import type {
+    OntologyView,
+    WorkspaceScopeKind,
+    MemoElement,
+    OntologyRegistriesDTO,
+    DiagramDTO,
+} from '@memoarchitect/tools';
 import { stageProposal, writeTools } from '../llm/chat-engine.js';
 import type { GuideResult } from '../methodology/guide-service.js';
 import type { ImpactReport } from '../model/impact.js';
@@ -411,6 +425,244 @@ define({
     description: 'The systems and systems of systems this model declares, and the one your answers are scoped to, if any. Each is a workspace a team works in.',
     inputSchema: { type: 'object', properties: {} },
 }, (_input, { services }) => (services?.systems ? services.systems() : unavailable('The list of systems')));
+
+// ─── EventCatalog & PlotJuggler-inspired analysis & visualization tools ──────
+
+define({
+    name: 'memo_interface_impact',
+    description: 'EventCatalog-style interface and message impact analysis: given a DataItem, RosMessage, RosTopicInterface, ComponentExchange, or port/component id or name, returns producers, consumers, field mappings, and downstream dependents affected by a schema or contract change.',
+    inputSchema: {
+        type: 'object',
+        required: ['target'],
+        properties: {
+            target: { type: 'string', description: 'Element id, short id, or name of a DataItem, RosMessage, interface, exchange, or component.' },
+        },
+    },
+}, (input, { ctx, services }) => {
+    const query = String(input.target ?? '').trim().toLowerCase();
+    const all = ctx.allElements();
+    const el = ctx.element(String(input.target ?? ''))
+        ?? all.find(e => e.shortId?.toLowerCase() === query || e.name.toLowerCase() === query || e.id.toLowerCase().endsWith(`::${query}`));
+    if (!el) throw new Error(`No element "${input.target}".`);
+
+    const rels = ctx.allRelationships();
+    const producers: Record<string, unknown>[] = [];
+    const consumers: Record<string, unknown>[] = [];
+    const exchanges: Record<string, unknown>[] = [];
+    const mappings: Record<string, unknown>[] = [];
+    const seen = new Set<string>();
+
+    for (const rel of rels) {
+        const touchesTarget = rel.sourceId === el.id || rel.targetId === el.id
+            || rel.sourceId.startsWith(`${el.id}::`) || rel.targetId.startsWith(`${el.id}::`);
+        if (!touchesTarget) continue;
+        const otherId = (rel.sourceId === el.id || rel.sourceId.startsWith(`${el.id}::`)) ? rel.targetId : rel.sourceId;
+        const other = ctx.element(otherId);
+        if (!other) continue;
+        const key = `${rel.type}:${rel.sourceId}:${rel.targetId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        const entry = { relation: rel.type, ...brief(other, services) };
+        const normType = rel.type.toLowerCase();
+        if (normType.includes('mapping')) {
+            mappings.push(entry);
+        } else if (normType.includes('exchange') || normType.includes('interface') || normType.includes('flow') || normType.includes('topic')) {
+            exchanges.push(entry);
+            if (rel.sourceId === el.id || rel.sourceId.startsWith(`${el.id}::`)) consumers.push(entry);
+            else producers.push(entry);
+        } else if (rel.targetId === el.id || rel.targetId.startsWith(`${el.id}::`)) {
+            producers.push(entry);
+        } else {
+            consumers.push(entry);
+        }
+    }
+
+    const attrs = (el.attributes ?? {}) as Record<string, unknown>;
+    return {
+        target: brief(el, services),
+        rosTypeName: attrs.rosTypeName ?? undefined,
+        attributes: attrs,
+        producers,
+        consumers,
+        exchanges,
+        mappings,
+        breakingChangeRisk: producers.length + consumers.length + exchanges.length > 0 ? 'high' : 'low',
+    };
+});
+
+define({
+    name: 'memo_domain_glossary',
+    description: 'Ubiquitous-language glossary for the model (or a specific package/layer/query): returns domain terms, their MEMO kind, owning package, and definitions from @MemoIdentity and SysML doc comments.',
+    inputSchema: {
+        type: 'object',
+        properties: {
+            query: { type: 'string', description: 'Optional substring filter on term name or definition.' },
+            layer: { type: 'string', description: 'Optional layer filter (e.g. operational, functional, logical, implementation, assurance).' },
+            limit: { type: 'number', description: 'Maximum terms to return (default 50).' },
+        },
+    },
+}, (input, { ctx, services }) => {
+    const q = typeof input.query === 'string' ? input.query.trim().toLowerCase() : '';
+    const layer = typeof input.layer === 'string' ? input.layer.trim().toLowerCase() : '';
+    const limit = typeof input.limit === 'number' && input.limit > 0 ? Math.min(input.limit, 200) : 50;
+
+    const terms = ctx.allElements()
+        .filter(e => !layer || (e.layer ?? '').toLowerCase() === layer)
+        .map(e => {
+            const attrs = (e.attributes ?? {}) as Record<string, unknown>;
+            const definition = String(e.doc ?? attrs.shortDescription ?? attrs.rationale ?? '').trim();
+            return {
+                term: String(attrs.label ?? e.name),
+                name: e.name,
+                id: e.id,
+                shortId: e.shortId,
+                kind: e.kind,
+                layer: e.layer,
+                definition,
+                ...(services?.link ? { link: services.link(e) } : {}),
+            };
+        })
+        .filter(t => t.definition.length > 0 || (q.length > 0 && t.term.toLowerCase().includes(q)))
+        .filter(t => !q || t.term.toLowerCase().includes(q) || t.definition.toLowerCase().includes(q) || t.kind.toLowerCase().includes(q))
+        .slice(0, limit);
+
+    return { count: terms.length, terms };
+});
+
+define({
+    name: 'memo_test_coverage',
+    description: 'Direct (VerifiedBy) and transitive (TestWorkflow / TestScenario / VerificationCase -> Function -> Requirement) verification coverage, including telemetry log evidence attached to TestRun records.',
+    inputSchema: {
+        type: 'object',
+        properties: {
+            requirementId: { type: 'string', description: 'Optional requirement id to filter coverage.' },
+            testId: { type: 'string', description: 'Optional test element id to filter coverage.' },
+        },
+    },
+}, (input, { ctx }) => {
+    const allElements = ctx.allElements();
+    const allRelationships = ctx.allRelationships();
+    const result = resolveTransitiveVerification(allElements, allRelationships);
+    const reqFilter = typeof input.requirementId === 'string' ? input.requirementId : undefined;
+    const testFilter = typeof input.testId === 'string' ? input.testId : undefined;
+
+    const telemetryRuns = allElements
+        .filter(e => e.kind === 'TestRun')
+        .map(e => {
+            const attrs = (e.attributes ?? {}) as Record<string, unknown>;
+            return {
+                id: e.id,
+                name: e.name,
+                verdict: attrs.verdict,
+                telemetryUri: attrs.telemetryUri,
+                telemetryFormat: attrs.telemetryFormat,
+                plotLayoutRef: attrs.plotLayoutRef,
+                anomalySummary: attrs.anomalySummary,
+            };
+        })
+        .filter(r => r.telemetryUri || r.plotLayoutRef || r.anomalySummary);
+
+    return {
+        directCount: result.direct.length,
+        transitiveCount: result.transitive.length,
+        direct: result.direct.filter(l => (!reqFilter || l.requirementId === reqFilter) && (!testFilter || l.testId === testFilter)),
+        transitive: result.transitive.filter(l => (!reqFilter || l.requirementId === reqFilter) && (!testFilter || l.testId === testFilter)),
+        telemetryRuns,
+    };
+});
+
+define({
+    name: 'memo_query_visualize',
+    description: 'Run an ISO GQL / openCypher graph query against the MEMO model and render the result in the requested display format (auto, table, graph Mermaid flowchart, chart/bar/line Mermaid xychart-beta, matrix, list, json, csv).',
+    inputSchema: {
+        type: 'object',
+        required: ['query'],
+        properties: {
+            query: { type: 'string', description: 'ISO GQL query string, e.g. "MATCH (f:Function)-[:satisfies]->(r:Requirement) RETURN f.name, r.name".' },
+            display: { type: 'string', description: 'Display format: auto | table | graph | chart | bar | line | list | matrix | count | json | csv (default: auto).' },
+            title: { type: 'string', description: 'Optional chart/diagram title.' },
+        },
+    },
+}, (input, { ctx, registries }) => {
+    const query = String(input.query ?? '').trim();
+    if (!query) throw new Error('query is required.');
+    const display = (typeof input.display === 'string' ? input.display : 'auto') as GqlDisplayFormat;
+    const modelInput = {
+        elements: Object.fromEntries(ctx.allElements().map(e => [e.id, e])),
+        relationships: ctx.allRelationships(),
+        registries,
+    };
+    const result = executeGqlQuery(query, modelInput as any);
+    const rendered = formatGqlResult(result, display, {
+        ...(typeof input.title === 'string' ? { title: input.title } : {}),
+    });
+    return {
+        columns: result.columns,
+        rowCount: result.rows.length,
+        display,
+        rendered,
+        rows: result.rows.slice(0, 100),
+    };
+});
+
+define({
+    name: 'memo_ros_idl',
+    description: 'PlotJuggler/ROS 2 bridge: parse OMG IDL or ROS 2 .msg text into MEMO RosMessage SysML v2, or export RosMessage elements from the current model to OMG IDL or .msg format.',
+    inputSchema: {
+        type: 'object',
+        required: ['mode'],
+        properties: {
+            mode: { type: 'string', enum: ['import', 'export_idl', 'export_msg'], description: 'Operation mode.' },
+            source: { type: 'string', description: 'IDL or .msg source text (for mode=import).' },
+            format: { type: 'string', enum: ['auto', 'idl', 'msg'], description: 'Input format for mode=import (default: auto).' },
+            packageName: { type: 'string', description: 'ROS package name (default: custom_msgs).' },
+            messageName: { type: 'string', description: 'Message name when importing a .msg file.' },
+            elementId: { type: 'string', description: 'Optional RosMessage element id/name to export (defaults to all RosMessage elements).' },
+        },
+    },
+}, (input, { ctx }) => {
+    const mode = String(input.mode ?? 'import');
+    if (mode === 'import') {
+        const source = String(input.source ?? '');
+        if (!source.trim()) throw new Error('source is required for mode="import".');
+        const parsed = parseRosIdl(source, {
+            format: (input.format as 'auto' | 'idl' | 'msg' | undefined) ?? 'auto',
+            packageName: typeof input.packageName === 'string' ? input.packageName : undefined,
+            messageName: typeof input.messageName === 'string' ? input.messageName : undefined,
+        });
+        return {
+            parsed,
+            sysml: emitRosMessagesSysml(parsed),
+        };
+    }
+
+    const filter = typeof input.elementId === 'string' ? input.elementId.toLowerCase() : undefined;
+    const messages = ctx.allElements()
+        .filter(e => e.kind === 'RosMessage' || e.kind === 'DataItem')
+        .filter(e => !filter || e.id.toLowerCase() === filter || e.name.toLowerCase() === filter)
+        .map(e => {
+            const attrs = (e.attributes ?? {}) as Record<string, unknown>;
+            const rosTypeName = typeof attrs.rosTypeName === 'string' ? attrs.rosTypeName : `custom_msgs/msg/${e.name}`;
+            const pkg = rosTypeName.split('/')[0] || 'custom_msgs';
+            const fields = Object.entries(attrs)
+                .filter(([k]) => !['rosTypeName', 'label', 'shortDescription', 'providedId', 'status', 'sourceReference'].includes(k))
+                .map(([name, val]) => ({
+                    name,
+                    rawType: typeof val === 'number' ? 'float64' : typeof val === 'boolean' ? 'bool' : 'string',
+                    sysmlType: typeof val === 'number' ? 'Real' : typeof val === 'boolean' ? 'Boolean' : 'String',
+                    isArray: Array.isArray(val),
+                }));
+            const spec = { name: e.name, rosTypeName, fields };
+            return {
+                id: e.id,
+                name: e.name,
+                rosTypeName,
+                output: mode === 'export_msg' ? exportRosMessageToMsg(spec) : exportRosMessageToIdl(spec, pkg),
+            };
+        });
+    return { count: messages.length, messages };
+});
 
 // ─── Proposal tools (only with --write) ──────────────────────────────────────
 //

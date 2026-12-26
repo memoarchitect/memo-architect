@@ -23,6 +23,7 @@
 // something on a boundary.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { withConstraintBindings } from './parametric';
 import type { NotationLayoutNode as Node, NotationLayoutEdge as Edge } from '../../diagram/notation-scene';
 import type { DiagramLayout, MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 
@@ -36,6 +37,8 @@ import { answerOfAsync } from '../../diagram/layout-answers';
 import { planOffThread } from '../../diagram/route-off-thread';
 import { buildCompositionTree, COMPOSITION_REL_TYPES, nestedTree } from './composition-tree';
 import { edgeAttachment, toModelType } from '@engine/browser';
+import { dashOf } from '../../diagram/core/graph';
+import type { LegendSwatch } from './legend';
 import * as elementColors from '../../lib/element-colors';
 import { flowPayloads } from '../../lib/flow-payload';
 import { typeLabel } from '../../lib/ontology-labels';
@@ -318,6 +321,7 @@ const HEADER_BAND = INTERCONNECTION_HEADER_HEIGHT;
 const LEAF_HEADER = 44;   // one compact header; long names truncate with a tooltip
 const PAD_BOTTOM = 12;
 const SIDE_MIN = 14;      // inner padding on a side with no boundary ports
+const RETURN_LANE = 24;   // room for one line that runs back between a part and the frame
 /** Width of a boundary port's caption box (shared with InterconnectionNode). */
 export const PORT_LABEL_MAX = 104;
 /** Gap between the port square and its caption (shared with InterconnectionNode). */
@@ -798,6 +802,8 @@ export function savedEdgeStillAttached(
 
 export interface InterconnectionOptions {
     viewpointFilter?: (el: MemoElement) => boolean;
+    /** Diagram type (e.g. 'containment' nests GroupedIn components inside ComponentContainers). */
+    diagramType?: string;
     /** Relationship types declared by the view; when given, only these are drawn */
     relationshipTypes?: string[];
     /**
@@ -868,7 +874,7 @@ export interface InterconnectionOptions {
      */
     legendColorOf?: (element: MemoElement) => string | undefined;
     /** The colour a SysML legend gives a connector/relationship, or undefined when it says nothing. */
-    legendColorOfRelationship?: (relationship: MemoRelationship) => string | undefined;
+    legendSwatchOfRelationship?: (relationship: MemoRelationship) => Pick<LegendSwatch, 'color' | 'lineStyle'> | undefined;
     /** Interactive per-diagram port repositioning. */
     onPortMove?: (ownerId: string, portId: string, y: number, side?: PortSide) => void;
     onPortResize?: (ownerId: string, portId: string, size: number, axis: 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw') => void;
@@ -895,6 +901,8 @@ export interface InterconnectionOptions {
     onNavigateToView?: (diagramId: string) => void;
     /** Map from element ID to the diagram ID of a child view about that element. */
     childViewIds?: ReadonlyMap<string, string>;
+    /** Map from element ID to all connected authored views (for multi-view navigation popover). */
+    connectedViewsByElement?: ReadonlyMap<string, readonly { id: string; name: string; kind: string }[]>;
 }
 
 /** A count a page puts on a box (a read view's cross-layer allocations), with the names it counts. */
@@ -941,7 +949,9 @@ export function changeMarkLegend(badges: ReadonlyMap<string, readonly DiagramBad
  *      delegates to a pure-bind endpoint), propagated across multi-hop chains.
  *
  * Non-bind connectors touching a delegated endpoint are rewritten to connect the
- * terminal endpoints directly (preserving connector metadata/labels). Any part
+ * terminal endpoints directly (preserving connector metadata/labels). A `bind` to
+ * a port inside a port stays when the line runs to the outer port: that line
+ * carries the whole port, so it cannot stand for the one inside. Any part
  * whose endpoints were bypassed and that has no remaining connectors and no
  * remaining visible children (and is not the drilled-in `focusId`) is returned
  * in `hiddenPartIds` so the layout omits the intermediary box.
@@ -954,6 +964,7 @@ export function bypassBindingDelegates(
     partVisible: (id: string) => boolean,
     focusId?: string,
     bindTypeNames?: ReadonlySet<string>,
+    parentPort: ReadonlyMap<string, string> = new Map(),
 ): { connectors: MemoRelationship[]; hiddenPartIds: Set<string> } {
     const isBind = (rel: MemoRelationship): boolean => {
         const modelType = toModelType(rel.type);
@@ -1106,6 +1117,24 @@ export function bypassBindingDelegates(
         if (!delegatesTo.has(rel.sourceId) && !delegatesTo.has(rel.targetId)) {
             rewritten.push(rel);
         }
+    }
+
+    const reachedThroughOuterPort = (start: string): boolean => {
+        for (let port = parentPort.get(start); port; port = parentPort.get(port)) {
+            if (hasNonBind.has(port)) return true;
+        }
+        return false;
+    };
+    const kept = [...delegatesTo.keys()].filter(id => !bypassedEndpoints.has(id) && reachedThroughOuterPort(id));
+    const keptEnds = new Set(kept);
+    for (const id of kept) {
+        for (const next of delegatesTo.get(id) ?? []) {
+            if (!keptEnds.has(next)) { keptEnds.add(next); kept.push(next); }
+        }
+    }
+    for (const rel of bindRels) {
+        if (delegatesTo.get(rel.sourceId)?.has(rel.targetId) ? keptEnds.has(rel.sourceId)
+            : delegatesTo.get(rel.targetId)?.has(rel.sourceId) && keptEnds.has(rel.targetId)) rewritten.push(rel);
     }
 
     // Hide parts that only existed as bypassed delegate intermediaries (no remaining
@@ -1262,7 +1291,8 @@ export async function computeInterconnectionLayout(
     options?: InterconnectionOptions,
 ): Promise<LayoutResult> {
     const all = Object.values(model.elements);
-    const visible = options?.viewpointFilter ? all.filter(options.viewpointFilter) : all;
+    let visible = options?.viewpointFilter ? all.filter(options.viewpointFilter) : all;
+    if (options?.diagramType === 'par') ({ model, shown: visible } = withConstraintBindings(model, visible));
 
     const portEls = new Map<string, MemoElement>();
     const partEls: MemoElement[] = [];
@@ -1274,7 +1304,16 @@ export async function computeInterconnectionLayout(
 
     const portDisplay: PortDisplay = options?.portDisplay ?? 'all';
     const showPorts = portDisplay !== 'none';
-    const nesting = options?.nesting;
+    const nesting = options?.nesting ?? (options?.diagramType === 'containment' ? (() => {
+        const partSet = new Set(partEls.map(el => el.id));
+        const byGroup = new Map<string, string>();
+        for (const rel of model.relationships) {
+            if (rel.type === 'groupedIn' && partSet.has(rel.sourceId) && partSet.has(rel.targetId) && rel.sourceId !== rel.targetId) {
+                byGroup.set(rel.sourceId, rel.targetId);
+            }
+        }
+        return byGroup.size > 0 ? byGroup : undefined;
+    })() : undefined);
     const tree = nesting ? nestedTree(partEls, nesting) : buildCompositionTree(partEls, model.relationships);
 
     // ── Drill-down: restrict the visible parts to the focused subtree ──
@@ -1353,6 +1392,7 @@ export async function computeInterconnectionLayout(
             partVisible,
             focusId,
             bindTypeNames,
+            parentPort,
         );
         rawConnectors = bypassed.connectors;
         for (const id of bypassed.hiddenPartIds) {
@@ -1664,6 +1704,10 @@ export async function computeInterconnectionLayout(
         });
 
         const g = wallGutters(ownPorts);
+        // A port on the wall of a part inside stands half out of it, into the room this wall keeps for its captions.
+        for (const side of ['left', 'right'] as const) {
+            if (ownPorts.some(p => portSideOf(p) === side) && kids.some(kid => portsByOwner.get(kid)?.some(p => portSideOf(p) === side))) g[side] += PORT_SIZE / 2;
+        }
         const childPos = new Map<string, { x: number; y: number }>();
         let contentW = 0;
         let contentBottom = 0;
@@ -1890,6 +1934,28 @@ export async function computeInterconnectionLayout(
                 childPos.set(id, at);
                 contentW = Math.max(contentW, at.x - g.left + kidLayouts.get(id)!.width);
                 contentBottom = Math.max(contentBottom, at.y + kidLayouts.get(id)!.height + corridorPad);
+            }
+        }
+
+        // A line that runs back leaves a part by the wall that faces the frame, so
+        // the frame keeps a lane for each one there; without it they run outside.
+        if (!fromPrevious && !savedPlacement(kids, partId)) {
+            const right = g.left + contentW + g.right;
+            const roomOf = (kid: string, side: 'left' | 'right') => side === 'left' ? childPos.get(kid)!.x : right - childPos.get(kid)!.x - kidLayouts.get(kid)!.width;
+            for (const side of ['left', 'right'] as const) {
+                const returning = elkEdges.flatMap(edge => {
+                    if (!childPos.has(edge.source) || !childPos.has(edge.target)) return [];
+                    return ([[edge.source, edge.sourcePort, edge.target], [edge.target, edge.targetPort, edge.source]] as const)
+                        .filter(([kid, port, other]) => port !== undefined && portSideOf(port) === side && roomOf(other, side) >= roomOf(kid, side))
+                        .map(([kid]) => roomOf(kid, side));
+                });
+                if (returning.length === 0) continue;
+                const nearest = Math.min(...returning);
+                const lanes = returning.filter(room => room < nearest + 2 * RETURN_LANE).length;
+                const short = PORT_SIZE / 2 + RETURN_LANE * (lanes + 1) - nearest;
+                if (short <= 0) continue;
+                g[side] += short;
+                if (side === 'left') for (const [kid, at] of childPos) childPos.set(kid, { ...at, x: at.x + short });
             }
         }
 
@@ -2183,6 +2249,8 @@ export async function computeInterconnectionLayout(
                 onNavigateToView: options?.childViewIds?.has(partId) && options?.onNavigateToView
                     ? () => options.onNavigateToView!(options.childViewIds!.get(partId)!)
                     : undefined,
+                connectedViews: options?.connectedViewsByElement?.get(partId),
+                onOpenConnectedView: options?.onNavigateToView,
                 ports: portInfoByOwner.get(partId) ?? [],
                 showPortText: options?.showPortText !== false,
                 implicitIn: showPorts && implicitInParts.has(partId),
@@ -2293,7 +2361,9 @@ export async function computeInterconnectionLayout(
         // Colour precedence: SysML view legend → linked @MemoStyle ColorStyle → default flow-category palette.
         const relMemoStyle = resolveMemoStyle(rel.attributes, model);
         const flowKind = classifyIbdFlow(rel.flowItem, rel.type);
-        const flowColor = options?.legendColorOfRelationship?.(rel)
+        const swatch = options?.legendSwatchOfRelationship?.(rel);
+        const lineStyle = swatch?.lineStyle ?? relMemoStyle.lineStyle ?? (toModelType(rel.type) === 'bind' ? 'dashed' : 'solid');
+        const flowColor = swatch?.color
             || relMemoStyle.lineColor
             || IBD_FLOW_COLORS[flowKind];
         // `ibdEdgeLabel` falls back to the flow's TYPE REFERENCE, printed
@@ -2370,7 +2440,7 @@ export async function computeInterconnectionLayout(
             style: {
                 stroke: flowColor,
                 strokeWidth: Math.max(2, EDGE.defaultWidth),
-                ...(isBindEdge ? { strokeDasharray: '5 4' } : {}),
+                strokeDasharray: dashOf(lineStyle),
             },
             labelStyle: { fontSize: FONT.badge, fill: '#4B5563', fontWeight: 600 },
             labelBgPadding: EDGE.labelBgPadding,

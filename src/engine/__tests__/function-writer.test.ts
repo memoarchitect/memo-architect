@@ -120,6 +120,33 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
             expect(readFileSync(join(root, file), 'utf8')).toBe(before);
         });
     }, 180_000); // The transaction is followed by several independent full compiler reloads.
+    it('adds a function and its allocation to the system in one edit, wherever the function sits in the tree', async () => {
+        const targets = { componentKinds: ['System', 'LogicalComponent'] };
+        const bare = source.replace('    allocation allocate sharedResponsibility to monitor;\n', '')
+            .replace('action sharedResponsibility', 'action secondTree : SystemFunction;\n    allocation allocate secondTree to pump;\n    action sharedResponsibility');
+        await withExample({ [file]: bare, [otherFile]: otherSource }, async (project, root) => {
+            const outlines = selectedOutlineSource(root, config());
+            const reload = async () => dto(await loadProjectModel({ projectRoot: root, config: config(), cache: false }));
+            const allocated = (model: ReturnType<typeof dto>, id: string) => model.relationships.filter(edge => edge.type === 'allocatedTo' && edge.sourceId === id).map(edge => edge.targetId);
+            // Two top functions and no FunctionalRoot: a named parent is enough, and the tree gets no new root.
+            const pump = { workspace: 'function_creation::PumpSystem', operation: 'system-function' as const, componentId: 'function_creation::pump', ...targets };
+            const child = await createFunction(root, dto(project), { ...pump, parentFunctionId: 'function_creation::sharedResponsibility::measure' }, 'Read sensor', outlines, file);
+            expect(child).toMatchObject({ success: true, elementId: 'function_creation::sharedResponsibility::measure::readSensor' });
+            const text = readFileSync(join(root, file), 'utf8');
+            expect(text).toContain('allocate sharedResponsibility.measure.readSensor to pump;');
+            expect(text).not.toContain('FunctionalRoot');
+            const grown = await reload();
+            expect(allocated(grown, child.elementId!)).toEqual(['function_creation::pump']);
+            // A system with no functions: its first one starts the tree, and only the function named is allocated.
+            const first = await createFunction(root, grown, { workspace: 'function_creation::MonitorSystem', operation: 'system-function', componentId: 'function_creation::monitor', ...targets }, 'Show pressure', outlines, file);
+            expect(first, first.error).toMatchObject({ success: true, elementId: 'function_creation::rootFunction::showPressure' });
+            const started = await reload();
+            expect(functionalStructure(started, 'function_creation::MonitorSystem').root?.id).toBe('function_creation::rootFunction');
+            expect(allocated(started, first.elementId!)).toEqual(['function_creation::monitor']);
+            expect(allocated(started, 'function_creation::rootFunction')).toEqual([]);
+        });
+    }, 180_000);
+
     it('guides decomposition, cross-system flows and component realization without duplicating system functions', async () => {
         await withExample({ [file]: source.replace('private import component_template::*;', 'private import component_template::*; private import monitor_functions::TelemetrySystem;'), [otherFile]: otherSource, [monitorFile]: monitorSource }, async (project, root) => {
             const outlines = selectedOutlineSource(root, config());
@@ -204,9 +231,13 @@ describe.runIf(compilerConfigured && examplesPresent)('native functional structu
             const after = readFileSync(join(root, file), 'utf8');
             expect(after).toContain('flow measureToRegulate : FunctionalExchange from step1.flowRateOut to step2.flowRateIn;');
             expect(after).not.toContain('regulateToAssess');
+            // The parameters only that exchange used go with it, in both files; the kept exchange keeps its own.
+            expect(after).not.toContain('doseCommandOut');
+            expect(readFileSync(join(root, monitorFile), 'utf8')).not.toContain('doseCommandIn');
+            expect(after).toContain('in flowRateIn : FlowRate;');
             // Rewritten at the flow's depth, as a person would indent it, with the flow's own package left unnamed.
-            expect(after).toMatch(/\n {8}action regulateDelivery : FunctionalFlow \{\n {12}@MemoIdentity[^\n]*\n {12}perform action step1 : SystemFunction :> sharedResponsibility\.measure \{\n {16}@MemoIdentity[^\n]*\n {12}\}/);
-            expect(after).toMatch(/\n {12}first step3 then done;\n {12}flow measureToRegulate[^\n]*\n {8}\}/);
+            expect(after).toMatch(/\n {8}action regulateDelivery : FunctionalFlow \{\n {12}@MemoIdentity[^\n]*\n {12}action nominal\[0\.\.1\] : FunctionalScenario \{\n(?: {16}@MemoIdentity[^\n]*\n| {16}attribute[^\n]*\n)* {16}perform action step1 : SystemFunction :> sharedResponsibility\.measure \{\n {20}@MemoIdentity[^\n]*\n {16}\}/);
+            expect(after).toMatch(/\n {16}first step3 then done;\n {16}flow measureToRegulate[^\n]*\n {12}\}/);
             const last = await reload();
             const orderOnly = functionalLinks(last).filter(link => link.orderOnly && steps.some(step => step.step.id === link.from));
             expect(orderOnly.map(link => [link.from, link.to])).toEqual([[steps[1].step.id, steps[2].step.id]]);

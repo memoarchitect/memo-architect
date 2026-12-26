@@ -22,16 +22,16 @@ selects the minimum supported Node.js major.
 
 ## Where a change belongs
 
-Dependency direction is strictly `memo ← memo-tools ← memo-architect`;
-lower layers must not import from higher layers.
+Dependency direction is strictly `@memoarchitect/ontology ← @memoarchitect/tools ← @memoarchitect/architect`;
+lower packages must not import from higher packages.
 
 | You want to change… | Work in… |
 |---|---|
 | Diagram rendering, layout, or interaction | `packages/web/src/views/` |
 | UI components, panels, or navigation | `packages/web/src/components/` |
 | Client state or WebSocket handling | `packages/web/src/store/` |
-| Validation, operations, protocol, or anything the CLI also needs | `../memo/packages/tools` (Tools package in `memo-meta`) |
-| Element meanings, relationships, or rules | `../memo` |
+| Validation, compiler pipeline, or shared CLI logic | `packages/tools/` in the `memo` repository |
+| Element meanings, relationships, or rules | `src/` in the `memo` repository |
 
 Two boundaries are enforced:
 
@@ -58,10 +58,10 @@ pnpm run test
 
 ## Testing
 
-Local tests use `MEMO_TEST_COMPILER`, then `MEMO_TOOLCHAIN_COMPILER`, then the
-recommended compiler. To match CI, set `MEMO_TEST_COMPILER=sysml-toolkit` and
+Local tests use `MEMO_TEST_COMPILER`, then `MEMO_TOOLCHAIN_COMPILER`, then
+SysIDE. To match CI, set `MEMO_TEST_COMPILER=sysml-toolkit` and
 point `MEMO_SYSML_TOOLKIT_WASM` at the extracted WASM package directory.
-Shared tests run with the selected compiler. Dedicated OpenSysML suites are disabled.
+Shared tests run with the selected compiler.
 
 Run the Vitest suites from the Architect checkout.
 

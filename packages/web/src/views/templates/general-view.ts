@@ -112,6 +112,65 @@ export function hierarchyTypesFor(
 }
 
 /** Composition hierarchy over the view's visible elements. */
+/**
+ * The subject's tree, with the definitions the view names one by one beside it. Nothing composes such a definition,
+ * but the view asks for it, for what it specializes or for its ports. A definition stands before the one it specializes.
+ */
+function withSelectedDefinitions(subject: CompositionTree, full: CompositionTree, viewElement?: MemoElement): CompositionTree {
+    const named = new Set((viewElement?.attributes['selectionQuery.includeElementIds'] ?? '').split(',').map(id => id.trim()));
+    const beside = full.roots.filter(id => named.has(id) && !subject.elements.has(id) && full.elements.get(id)?.isDefinition);
+    if (beside.length === 0) return subject;
+    const roots = [...subject.roots];
+    const elements = new Map(subject.elements), childrenMap = new Map(subject.childrenMap);
+    const add = (id: string) => {
+        if (roots.includes(id)) return;
+        for (const special of beside) if (full.elements.get(special)!.specializes?.includes(id)) add(special);
+        const own = subtreeOf(full, id);
+        roots.push(id);
+        for (const [key, el] of own.elements) elements.set(key, el);
+        for (const [key, children] of own.childrenMap) childrenMap.set(key, children);
+    };
+    for (const id of beside) if (!full.elements.get(id)!.specializes?.some(general => beside.includes(general))) add(id);
+    return { roots, childrenMap, elements };
+}
+
+/** Whether a diagram shows which package owns what. */
+export const isPackageDiagram = (diagram?: { diagramType?: string } | null): boolean => diagram?.diagramType === 'pkg';
+
+/** The packages a tree from `inPackages` holds. */
+export const packageIds = (tree: CompositionTree): string[] =>
+    [...tree.elements.values()].filter(el => el.construct === 'package').map(el => el.id);
+
+/**
+ * The tree with each root inside the package that declares it, and a package inside the nearest package around it that
+ * is drawn. The model lists no packages, so a package here has only its name.
+ */
+function inPackages(tree: CompositionTree): CompositionTree {
+    const packages = new Map<string, MemoElement>();
+    const childrenMap = new Map(tree.childrenMap);
+    const roots: string[] = [];
+    const put = (parent: string | undefined, id: string) => {
+        if (parent === undefined) roots.push(id);
+        else childrenMap.set(parent, [...(childrenMap.get(parent) ?? []), id]);
+    };
+    for (const id of tree.roots) {
+        const owner = tree.elements.get(id)!;
+        const name = owner.package;
+        if (name && !packages.has(name)) {
+            packages.set(name, {
+                id: name, name: name.split('::').pop()!, kind: 'Package', construct: 'package',
+                layer: owner.layer, file: owner.file, attributes: {},
+            });
+        }
+        put(name || undefined, id);
+    }
+    for (const id of packages.keys()) {
+        const around = [...packages.keys()].filter(other => id.startsWith(`${other}::`)).sort((a, b) => b.length - a.length);
+        put(around[0], id);
+    }
+    return { roots, childrenMap, elements: new Map([...packages, ...tree.elements]) };
+}
+
 export function buildGeneralViewTree(
     model: MemoModelDTO,
     viewpointFilter?: (el: MemoElement) => boolean,
@@ -128,6 +187,8 @@ export function buildGeneralViewTree(
      * containment.
      */
     usageLevel?: boolean,
+    /** Put what the view shows inside the packages that declare it. */
+    byPackage?: boolean,
 ): CompositionTree {
     const types = hierarchyTypesFor(hierarchyRelationshipTypes);
     const definitions = definitionIndex(model.elements);
@@ -146,6 +207,8 @@ export function buildGeneralViewTree(
         buildOwnershipTest(model.registries?.kinds),
     );
     warnIfMixedKindFamilies(full, model.registries?.kinds, viewElement?.name);
+
+    if (byPackage) return inPackages(full);
 
     // A BDD is a BDD OF something: one root, and everything on it part of that
     // root. Whatever the subject does not reach was pulled in by a broad
@@ -166,7 +229,7 @@ export function buildGeneralViewTree(
     const rootId = subjectNode && full.elements.has(subjectNode.id)
         ? subjectNode.id
         : dominantRoot(full);
-    return rootId ? subtreeOf(full, rootId) : full;
+    return rootId ? withSelectedDefinitions(subtreeOf(full, rootId), full, viewElement) : full;
 }
 
 export interface GeneralViewOptions {
@@ -184,6 +247,8 @@ export interface GeneralViewOptions {
     };
     /** The view element, whose `expose` names the diagram's subject. */
     viewElement?: MemoElement;
+    /** Put what the view shows inside the packages that declare it. */
+    byPackage?: boolean;
     /** Sticky tree positions across re-layouts (canvas-owned) */
     positionCache?: Map<string, { x: number; y: number }>;
     layoutProviderId?: string;
@@ -206,7 +271,7 @@ export async function computeGeneralViewLayout(
     }
 
     const tree = buildGeneralViewTree(
-        model, options.viewpointFilter, options.hierarchyRelationshipTypes, options.viewElement, true);
+        model, options.viewpointFilter, options.hierarchyRelationshipTypes, options.viewElement, true, options.byPackage);
     const legend = resolveLegend(options.viewElement, model);
     if (options.mode === 'tree') {
         return computeDecompositionLayout(model, {

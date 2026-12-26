@@ -1,5 +1,7 @@
+import { RiskAnalysis } from './RiskAnalysis';
 import { DiagramKind } from '@engine/browser';
 import { ContextWorkbench } from './ContextWorkbench';
+import { SystemChooser } from './SystemChooser';
 import { savedRef } from '../lib/element-refs';
 import { OperationalWorkbench } from './OperationalWorkbench';
 import { FunctionalWorkbench } from './FunctionalWorkbench';
@@ -11,6 +13,7 @@ import { DeploymentLinks, DeploymentWorkbench } from './DeploymentWorkbench';
 import { LayerElementBrowser } from './LayerElementBrowser';
 import { NewElementForm } from './NewElementForm';
 import { LayerOpenItems } from './LayerOpenItems';
+import { ArchitecturePage } from './ArchitecturePage';
 import { LayerReadView } from './LayerReadView';
 import { indexKinds, kindConformsTo, type Violation, functionalDisplayIds, functionalScope, functionalStructure, functionalScopes, operationalConforms, operationalWorkLevel, functionalCatalog, functionalFlowsInScope } from '@engine/browser';
 import { createNativeFunction } from '../lib/functional-authoring';
@@ -31,6 +34,7 @@ import { diagramUrl, elementUrl } from '../router';
 import { PaletteKindsContext } from './DiagramPalette';
 import { DiagramDisplayScope } from '../diagram/display-scope';
 import { SystemSelect } from '../components/ui/SystemSelect';
+import { GUIDED_PATHWAYS, GuidedHeading } from '../components/GuidedHeading';
 import { useSystemChoices } from '../store/system-choices';
 import { useSidePanel } from '../components/side-panel';
 import { ExplorerActionRow, ExplorerTreeRow } from '../components/ExplorerTreeRow';
@@ -89,6 +93,8 @@ export function GuidedLayer({ layer }: { layer: string }) {
     // What a layer placing by allocation starts from: the layers read as nesting, each with its kinds.
     const nestingLayers = useMemo(() => guide ? guide.layers.filter(candidate => candidate.workbench === 'architecture' && !candidate.placedBy?.length)
         .map(candidate => ({ name: candidate.name, label: candidate.label, treeKinds: candidate.treeKinds, kinds: kindsOfLayer(guide, candidate) })) : [], [guide]);
+    const layerKinds = useMemo(() => guide && row ? kindsOfLayer(guide, row) : [], [guide, row]);
+    const placingRelations = useMemo(() => guide?.layers.find(candidate => candidate.placedBy?.length)?.placedBy ?? [], [guide]);
     const step = currentStep(steps, lastStep);
     const options = useMemo(() => workspaceOptions(model?.workspaceMembership), [model?.workspaceMembership]);
     const chosen = options.find(candidate => candidate.root === workspace);
@@ -137,10 +143,18 @@ export function GuidedLayer({ layer }: { layer: string }) {
     // Functions belong to a system or a system of systems; the Functional pages have no whole-model view.
     const requiresSystem = contextWorkbench || row?.workbench === 'functional' || readView || (operationalWorkbench && operationalMode === 'operational');
     const showScope = !operationalWorkbench || requiresSystem;
-    const defaultSystemScope = requiresSystem && !chosen ? options[0] : undefined;
+    // The only system is the one to work on; with several, the person says which, from their pictures.
+    const defaultSystemScope = requiresSystem && !chosen && options.length === 1 ? options[0] : undefined;
+    const [choosing, setChoosing] = useState(false);
+    useEffect(() => setChoosing(false), [workspace, layer, operationalMode]);
+    const choosesSystem = !!model?.workspaceMembership && (choosing || (requiresSystem && !chosen && options.length !== 1));
     useEffect(() => {
         if (defaultSystemScope) setWorkspace(defaultSystemScope.root);
     }, [defaultSystemScope, setWorkspace]);
+    // The heading names the layer as the method declares it; the Operational layer's clinical work is Clinical Procedures.
+    const clinicalWork = operationalWorkbench && operationalMode === 'clinical';
+    const headingTitle = !row ? (guide ? 'Unknown layer' : GUIDED_PATHWAYS) : clinicalWork ? row.tasks?.find(task => task.level === 'clinical')?.label ?? 'Clinical Procedures' : row.label;
+    const headingLead = clinicalWork ? 'What has to be achieved, and who does each step, independent of the selected product.' : row?.purpose;
     const scope = model && chosen ? scopePath(scopeTree(model), chosen.root).map(node => node.name).join(' › ') || chosen.name
         : requiresSystem ? defaultSystemScope?.name ?? 'Choose a system boundary' : pending ? 'Loading selected system…' : 'Whole model';
     const inScope = useMemo(() => { const ids = idsInWorkspace(model?.workspaceMembership, workspace); return model && workspace && ids ? functionalDisplayIds(model, workspace, ids) : ids; }, [model, workspace]);
@@ -162,34 +176,15 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const requestedArtifact = activeView.type === 'pathway' && activeView.layer === layer ? activeView.artifactId : undefined;
     const boundaryId = chosen?.root ?? boundaryChoice ?? requestedArtifact
         ?? (contextDiagrams?.length ? diagramBoundary(contextDiagrams[0]) : undefined);
-    // An authored product context can orient a reader working on a child system.
-    // Keep its subject explicit and prefer a diagram authored for the selected system.
-    const contextAncestors = new Map<string, number>();
-    if (contextWorkbench && model && boundaryId) {
-        const definitions = model.workspaceMembership?.definitionOf ?? {};
-        const paths = scopePath(scopeTree(model), boundaryId);
-        paths.slice(0, -1).reverse().forEach((node, index) => contextAncestors.set(node.root, index + 1));
-        for (const element of Object.values(model.elements)) {
-            if (element.id !== boundaryId && definitions[element.id] !== boundaryId) continue;
-            const seen = new Set([element.id]);
-            let parent = element.owner;
-            for (let distance = 1; parent && !seen.has(parent); distance++) {
-                seen.add(parent);
-                for (const id of [parent, definitions[parent]]) {
-                    if (id) contextAncestors.set(id, Math.min(contextAncestors.get(id) ?? Infinity, distance));
-                }
-                parent = model.elements[parent]?.owner;
-            }
-        }
-    }
+    // Context is per system: match only context diagrams whose subject/boundary is the selected system.
     const matchingContext = contextDiagrams?.flatMap(diagram => {
         const id = diagramBoundary(diagram);
-        if (!id) return [];
+        if (!id || !boundaryId) return [];
         const definition = model?.workspaceMembership?.definitionOf[id] ?? id;
-        const distance = id === boundaryId || definition === boundaryId ? 0
-            : Math.min(contextAncestors.get(id) ?? Infinity, contextAncestors.get(definition) ?? Infinity);
-        return Number.isFinite(distance) ? [{ diagram, distance, subject: model?.elements[id]?.name }] : [];
-    }).sort((a, b) => a.distance - b.distance);
+        return id === boundaryId || definition === boundaryId
+            ? [{ diagram, distance: 0, subject: model?.elements[id]?.name }]
+            : [];
+    });
     const contextView = matchingContext?.find(({ diagram }) => diagram.id === requested) ?? matchingContext?.[0];
     const contextDiagram = contextView?.diagram;
     const displayedDiagram = contextWorkbench ? contextDiagram : openView?.diagram;
@@ -202,7 +197,8 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const kindLabel = (kind: string) => model?.registries?.kinds.find(definition => definition.name === kind)?.label ?? words(kind);
     const canWrite = connected && !pinned;
     const goToRow = (name: string, diagramId?: string) => {
-        const view = { type: 'pathway' as const, layer: name, ...(diagramId ? { diagramId } : {}) };
+        // On a layer's Edit page, a view of that layer opens there too.
+        const view = { type: 'pathway' as const, layer: name, ...(diagramId ? { diagramId } : {}), ...(name === layer && requestedPage === 'edit' ? { page: requestedPage } : {}) };
         setActiveView(view); navigate(viewToPath(view)!);
     };
     // Source follows the editor prop; the visual canvas follows this shared selection.
@@ -229,7 +225,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
         try {
             const id = await createDiagram({ name, viewpointId: viewpoint.id,
                 viewKind: viewpoint.viewKind ?? 'general', diagramType: contextWorkbench ? 'context' : diagramTypeFor(viewpoint.viewKind),
-                elementIds: [subject.id], elementKinds: contextWorkbench ? contextPalette : paletteKinds, properties: { autoPopulate: 'false' }, activate: false, onError: message => { reason = message; } });
+                elementIds: [subject.id], elementKinds: contextWorkbench ? contextPalette : paletteKinds, properties: { autoPopulate: 'false', ...(contextWorkbench ? { subjectElement: subject.id } : {}) }, activate: false, onError: message => { reason = message; } });
             if (!id) { setNotice(reason ?? 'The view could not be created. Check Problems for the compiler diagnostics.'); return; }
             const current = useModelStore.getState();
             if (current.activeView.type === 'pathway' && current.activeView.layer === layer && current.workspace === targetWorkspace) goToRow(layer, id);
@@ -263,7 +259,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
         setActiveView(view);
         navigate(scope ? `${path}${path.includes('?') ? '&' : '?'}workspace=${encodeURIComponent(savedRef(model, scope))}` : path);
     };
-    const goToStructuralArtifact = (layerName: 'layerLogical' | 'layerImplementation' | 'layerRealization', artifactId: string, requested?: 'edit') => {
+    const goToStructuralArtifact = (layerName: 'layerLogical' | 'layerImplementation' | 'layerRealization', artifactId: string, requested?: 'edit' | 'diagram') => {
         // An item chosen on a layer's Edit page opens on that Edit page; a peer on another layer opens on its read view,
         // unless the caller asks for the page where its links are made.
         const page = requested ?? (layerName === layer && activeView.type === 'pathway' && activeView.layer === layer ? activeView.page : undefined);
@@ -328,12 +324,12 @@ export function GuidedLayer({ layer }: { layer: string }) {
             // The read view of the subject's layer, with the subject (an edge: its source part) selected.
             const id = subject ? subject.id : model.relationships.find(relationship => relationship.id === violation.elementId)?.sourceId;
             if (id) selectElement(id);
-            if (target.name === layer) { onPage(undefined); return; }
+            if (target.name === layer) { onPage('diagram'); return; }
         }
         if (target.name === 'layerLogical' || target.name === 'layerImplementation' || target.name === 'layerRealization') {
             // Allocations and realizations are made on the Edit page, beside the selected item; placing and
             // making precise on the read view.
-            goToStructuralArtifact(target.name, subject?.id ?? violation.elementId, fix === 'allocateTo' || fix === 'realizeBy' ? 'edit' : undefined);
+            goToStructuralArtifact(target.name, subject?.id ?? violation.elementId, fix === 'allocateTo' || fix === 'realizeBy' ? 'edit' : fix === 'placeUnder' || fix === 'makePrecise' ? 'diagram' : undefined);
             return;
         }
         openElement(violation.elementId);
@@ -346,6 +342,10 @@ export function GuidedLayer({ layer }: { layer: string }) {
     // "+ <kind>" opens the New element form for that kind, in the card it was asked from.
     const [adding, setAdding] = useState<{ step: string; kind: string }>();
     const [layerAdding, setLayerAdding] = useState<string>();
+    // The New form on the page now. A create can land after the reader opened another form: that one stays, with
+    // what was typed in it.
+    const openForm = useRef<{ step: string; kind: string } | string>();
+    openForm.current = adding ?? layerAdding;
     const validation = useModelStore(s => s.validation);
     // The layer's own kinds that can be made: concrete ones, as the ontology declares them.
     const creatableKinds = useMemo(() => (model?.registries?.kinds ?? []).filter(kind => paletteKinds.includes(kind.name) && !kind.isAbstract),
@@ -356,23 +356,29 @@ export function GuidedLayer({ layer }: { layer: string }) {
     const inputs = model && steps[0] ? elementsOfKinds(model, steps[0].inputKinds, workspace) : [];
     const linksFor = (item: GuideStepStatus) => <StepLinks key={item.id} step={item} steps={guide?.steps ?? []} elementName={id => model?.elements[id]?.name ?? id} onElement={openElement} onLink={canWrite ? setLinkFrom : undefined} />;
     return <main data-testid="guided-layer" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: 'var(--color-bg)', color: COLOR.primary }}>
-        {(showScope || (!contextWorkbench && !taskWorkbench)) && <header style={{ padding: '12px 18px', borderBottom: `1px solid ${COLOR.border}`, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, background: '#fff' }}>
-            {showScope && <><label style={{ fontSize: FONT.sm }}>Working on{' '}<SystemSelect label="Working on" disabled={!model?.workspaceMembership} style={{ ...button, maxWidth: 300 }}
+        <GuidedHeading title={headingTitle} lead={headingLead} trail={row?.axis ? [words(row.axis)] : []}
+            onPathways={() => { setActiveView({ type: 'guide' }); navigate('/method'); }}
+            side={<>{showScope && <><label className="gh-system" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: FONT.sm, color: COLOR.muted }}>Working on<SystemSelect label="Working on" disabled={!model?.workspaceMembership} style={{ maxWidth: 320 }}
                 choices={systemChoiceLines} value={workspace ?? ''} onChange={value => setWorkspace(value || null)}
                 leading={requiresSystem
                     ? (chosen ? [] : [{ value: workspace ?? '', label: defaultSystemScope ? 'Selecting system…' : 'Choose a system boundary' }])
                     : [{ value: '', label: 'Whole model' }, ...(pending && workspace ? [{ value: workspace, label: 'Selected system (loading…)' }] : [])]} /></label>
-            <span data-testid="layer-scope" style={{ fontSize: FONT.xs, color: COLOR.muted }}>{scope}</span></>}<span style={{ flex: 1 }} />
+            {scope.includes(' › ') && <span data-testid="layer-scope" style={{ fontSize: FONT.xs, color: COLOR.muted }}>{scope}</span>}
+            {options.length > 1 && !choosesSystem && <button type="button" style={link} onClick={() => setChoosing(true)}>See all systems</button>}</>}
             {!contextWorkbench && !taskWorkbench && steps.length > 0 && <button type="button" style={button} aria-expanded={railOpen} onClick={() => setRailOpen(value => !value)}>{railOpen ? 'Hide guidance' : 'Show guidance'}</button>}
-            {!contextWorkbench && !taskWorkbench && <button type="button" style={button} aria-expanded={viewpointsOpen} onClick={() => setViewpointsOpen(value => !value)}>{viewpointsOpen ? 'Hide layer browser' : 'Show layer browser'}</button>}
-        </header>}
+            {!contextWorkbench && !taskWorkbench && <button type="button" style={button} aria-expanded={viewpointsOpen} onClick={() => setViewpointsOpen(value => !value)}>{viewpointsOpen ? 'Hide layer browser' : 'Show layer browser'}</button>}</>} />
         {problem && <p role="alert" style={{ margin: 12, color: '#B42318' }}>{problem}</p>}{notice && <p role="status" style={{ margin: 12 }}>{notice}</p>}
-        {!guide || !model || pending ? <p style={{ padding: 20 }}>Reading the method…</p> : !row ? <p style={{ padding: 20 }}>This layer is not part of the selected method. Choose another layer in the sidebar.</p> : contextWorkbench ? <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
+        {!guide || !model || pending ? <p style={{ padding: 20 }}>Reading the method…</p> : !row ? <p style={{ padding: 20 }}>This layer is not part of the selected method. Choose another layer in the sidebar.</p> : choosesSystem ? <div className="cx-ground">
+            <SystemChooser model={model} tree={scopeTree(model)} current={workspace} canWrite={canWrite} onChoose={root => { setChoosing(false); setWorkspace(root); }}
+                purpose={options.length ? `${row.label} is worked out for one system at a time. Choose the one to work on.` : 'Everything here describes a system. Name the one you are designing.'}
+                back={choosing && chosen ? { label: `Back to ${chosen.name}`, onBack: () => setChoosing(false) }
+                    : operationalWorkbench && !chosen ? { label: 'Clinical Procedures, which need no system', onBack: () => goToOperational('clinical') } : undefined} />
+        </div> : contextWorkbench ? <div className="cx-ground">
             <ContextWorkbench key={workspace ?? ''} model={model} workspace={workspace} canWrite={canWrite} guided
                 boundaryId={boundaryId} onBoundary={setBoundaryChoice}
                 diagram={contextDiagram} diagramSubject={contextView?.distance ? contextView.subject : undefined}
                 diagramHref={contextDiagram ? `${diagramUrl(contextDiagram.diagramType ?? 'context', contextDiagram.id)}${workspace ? `?workspace=${encodeURIComponent(savedRef(model, workspace))}` : ''}` : undefined}
-                onOperational={operationalLayer ? goToOperational : undefined}
+                onOperational={operationalLayer ? goToOperational : undefined} onSystem={setWorkspace}
                 zooms={zooms.map(zoom => ({ label: zoom.label, parts: zoom.parts, onOpen: () => openOnReadView(zoom.layer, zoom.elementId) }))}
                 onView={!contextDiagram && canWrite && boundaryId && row.viewpoints[0] && !creating ? () => void newView(row.viewpoints[0]) : undefined}
                 canvas={contextDiagram ? <Suspense fallback={<p role="status">Opening context diagram…</p>}>
@@ -387,12 +393,15 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 setActiveView(view);
                 navigate(`${viewToPath(view)}?workspace=${encodeURIComponent(savedRef(model, systemId))}`);
             } : undefined} /> : row.workbench === 'functional' ? <FunctionalWorkbench key={operationalKey} model={model} row={row} workspace={workspace} canWrite={canWrite}
-            page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); } : undefined} /> : readView ? (chosen
-            ? <LayerReadView key={chosen.root} model={model} layer={row} kinds={kindsOfLayer(guide, row)} nestingLayers={nestingLayers} workspace={chosen.root} systemName={chosen.name}
-                canWrite={canWrite} onEdit={() => onPage('edit')} placement={rulePlacement} onGo={goToFix} onOpenElsewhere={goToCounterpart} requested={requestedArtifact} />
+            page={requestedPage} onPage={onPage} artifactId={requestedArtifact} onSelection={follow} onFunctional={goToFunctional} onLogical={guide.layers.some(candidate => candidate.name === 'layerLogical') ? goToLogical : undefined} onOperational={operationalLayer ? id => { const level = operationalWorkLevel(model, id); if (level) goToOperational(level, id); else openElement(id); } : undefined} /> : readView ? (chosen
+            ? <ArchitecturePage key={`${row.id}:${chosen.root}`} model={model} layer={row} kinds={layerKinds} nestingLayers={nestingLayers} placedBy={placingRelations} workspace={chosen.root} systemName={chosen.name}
+                canWrite={canWrite} page={requestedPage} onPage={onPage} requested={requestedArtifact} onSelection={follow} onOpenElsewhere={goToCounterpart}
+                onFunctional={guide.layers.some(candidate => candidate.workbench === 'functional') ? () => goToFunctional() : undefined}
+                diagram={<LayerReadView key={chosen.root} model={model} layer={row} kinds={layerKinds} nestingLayers={nestingLayers} workspace={chosen.root} systemName={chosen.name}
+                    canWrite={canWrite} onEdit={() => onPage('edit')} placement={rulePlacement} onGo={goToFix} onOpenElsewhere={goToCounterpart} requested={requestedArtifact} />} />
             : <p style={{ padding: 20 }}>Choose a system to read its {row.label.toLowerCase()} architecture.</p>) : <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
             {steps.length > 0 && railOpen && <aside aria-label="Layer guidance" data-testid="guide-rail" style={{ ...panel, width: 270, borderRight: `1px solid ${COLOR.border}` }}>
-                <h1 style={{ fontSize: 20, margin: '0 0 8px' }}>{row.label}</h1><p style={{ fontSize: FONT.sm, color: COLOR.muted }}>{row.purpose}</p>
+                
                 {starting && <section aria-label="Start here" style={{ padding: 12, background: '#eef8f5', borderRadius: 8, marginBottom: 16 }}>
                     <h2 style={{ fontSize: FONT.md, margin: '0 0 8px' }}>Start here</h2>
                     {row.importable && isFeatureEnabled('import') && <button type="button" style={button} onClick={() => { setActiveView({ type: 'import' }); navigate('/import'); }}>Import…</button>}
@@ -407,7 +416,9 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 </li>)}</ol>
             </aside>}
             <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
-                {(!railOpen || steps.length === 0) && <section aria-label="Your work" style={{ padding: 18 }}><h1 style={{ fontSize: 20, marginTop: 0 }}>{row.label}</h1><p>{row.purpose}</p><h2 style={{ fontSize: 18 }}>Your work</h2>
+                {row.standardReference === 'ISO 14971' && <RiskAnalysis key={workspace} model={model} workspace={workspace}
+                    kinds={paletteKinds} canWrite={canWrite} onOpen={openElement} />}
+                {(!railOpen || steps.length === 0) && <section aria-label="Your work" style={{ padding: 18 }}><h2 style={{ fontSize: 18, marginTop: 0 }}>Your work</h2>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>{steps.map(item => <article key={item.id} style={{ background: '#fff', border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: 14 }}>
                         <h3 style={{ fontSize: FONT.md, marginTop: 0 }}>{item.label ?? words(item.name)}</h3><p style={{ fontSize: FONT.sm }}>{item.objective}</p>
                         <div style={{ display: 'grid', maxHeight: 150, overflow: 'auto' }}>{elementsOfKinds(model, item.outputKinds, workspace).map(element => elementButton(element.id))}</div>
@@ -415,7 +426,7 @@ export function GuidedLayer({ layer }: { layer: string }) {
                             aria-pressed={adding?.step === item.id && adding.kind === kind} onClick={() => setAdding({ step: item.id, kind })}>+ {kindLabel(kind)}</button>)}</div>
                         {adding?.step === item.id && model && <NewElementForm key={adding.kind} model={model} kinds={[adding.kind]} inside={workspace ?? undefined} initiallyOpen
                             addLabel={`New ${kindLabel(adding.kind).toLowerCase()}`} onCancel={() => setAdding(undefined)}
-                            onCreated={id => { setAdding(undefined); openElement(id); }} />}
+                            onCreated={id => { if (openForm.current === adding) { setAdding(undefined); openElement(id); } }} />}
                         {row.viewpoints.find(viewpoint => viewpoint.name === item.guideViewpoint) && <div style={{ marginTop: 8 }}>{newViewButton(row.viewpoints.find(viewpoint => viewpoint.name === item.guideViewpoint)!)}</div>}
                     </article>)}</div><h2 style={{ fontSize: 18 }}>Links with other teams</h2>{steps.some(item => item.links.length > 0) ? steps.filter(item => item.links.length > 0).map(linksFor) : <p style={{ fontSize: FONT.sm }}>This layer declares no cross-team link checks.</p>}
                 </section>}
@@ -443,10 +454,10 @@ export function GuidedLayer({ layer }: { layer: string }) {
                 {admitsSystemFunctions && chosen && <section aria-label="Parent function" style={{ padding: '8px 12px', background: '#eef8f5', fontSize: FONT.sm }}>Parent function: {functionRoot ? elementButton(functionRoot.id) : <button style={button} disabled={!canWrite} onClick={() => void createNativeFunction(chosen.root)}>Set up parent function</button>}</section>}
                 {model && <LayerOpenItems model={model} validation={validation} workspace={workspace} kinds={paletteKinds} placement={rulePlacement} canWrite={canWrite} onOpen={openElement} onGo={goToFix} />}
                 {/* Every kind the layer lists, from the ontology, can be created here, through the one New element form. */}
-                {canWrite && model && creatableKinds.length > 0 && <section aria-label="Create in this layer" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 12px', borderBottom: `1px solid ${COLOR.border}`, background: '#fff' }}>
+                {row.standardReference !== 'ISO 14971' && canWrite && model && creatableKinds.length > 0 && <section aria-label="Create in this layer" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', padding: '8px 12px', borderBottom: `1px solid ${COLOR.border}`, background: '#fff' }}>
                     {creatableKinds.map(kind => <button type="button" key={kind.name} style={button} aria-pressed={layerAdding === kind.name} onClick={() => setLayerAdding(current => current === kind.name ? undefined : kind.name)}>+ {kind.label}</button>)}
                     {layerAdding && <div style={{ flexBasis: '100%' }}><NewElementForm key={layerAdding} model={model} kinds={[layerAdding]} inside={workspace ?? undefined} initiallyOpen
-                        addLabel={`New ${kindLabel(layerAdding).toLowerCase()}`} onCancel={() => setLayerAdding(undefined)} onCreated={id => { setLayerAdding(undefined); openElement(id); }} /></div>}
+                        addLabel={`New ${kindLabel(layerAdding).toLowerCase()}`} onCancel={() => setLayerAdding(undefined)} onCreated={id => { if (openForm.current === layerAdding) { setLayerAdding(undefined); openElement(id); } }} /></div>}
                 </section>}
                 <div role="tablist" aria-label="Views in this layer" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '8px 12px', borderBottom: `1px solid ${COLOR.border}`, background: '#fff' }}>{uniqueViews.map(({ diagram }) => <button type="button" key={diagram.id} role="tab" aria-selected={diagram.id === openView?.diagram.id} style={{ ...button, background: diagram.id === openView?.diagram.id ? '#e8f8f3' : '#fff' }} onClick={() => goToRow(layer, diagram.id)}>{diagram.name}</button>)}</div>
                 {openView ? <section aria-label={openView.diagram.name} style={{ display: 'flex', flex: 1, minHeight: 450, flexDirection: 'column' }}>{selectedDiagramId === openView.diagram.id && <Suspense fallback={<p style={{ padding: 18 }}>Opening view…</p>}><PaletteKindsContext.Provider value={paletteKinds}><DiagramDisplayScope.Provider value={workspace}><DiagramEditor key={`${openView.diagram.id}:${workspace ?? 'whole'}`} diagramId={openView.diagram.id} /></DiagramDisplayScope.Provider></PaletteKindsContext.Provider></Suspense>}</section> : <section style={{ padding: 24 }}>

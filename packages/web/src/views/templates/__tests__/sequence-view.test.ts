@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import type { MemoElement, MemoModelDTO, MemoRelationship } from '@engine/browser';
 import {
-    buildSequenceModel, itemShortName, resolveLifelineLabel, isStepElement, referenceKey,
+    buildSequenceModel, computeSequenceLayout, itemShortName, resolveLifelineLabel, isStepElement, referenceKey,
 } from '../sequence-view';
 
 function el(id: string, overrides: Partial<MemoElement> = {}): MemoElement {
@@ -94,6 +94,22 @@ describe('fragments', () => {
         const read = el('pkg::fc::read', { kind: 'ActionUsage', construct: 'action', parentAction: 'pkg::fc', attributes: { fragment: 'monitorLoop' } });
         const seq = buildSequenceModel(model([chain, loop, read]), e => e.id !== 'pkg::fc::read');
         expect(seq.sections[0].fragments.map(f => f.type)).toEqual(['loop']);
+    });
+});
+
+describe('room for names', () => {
+    it('leaves the guard and the title clear of the step below them, and one fragment clear of the next', () => {
+        const chain = el('pkg::fc', { kind: 'FunctionalFlow', construct: 'action' });
+        const fragments = ['opt', 'break'].map(type => el(`pkg::${type}1`, { shortName: `${type}1`, kind: 'Part', attributes: { fragmentType: type, guard: 'g' } }));
+        const steps = ['opt1', 'opt1', 'break1'].map((fragment, i) => el(`pkg::fc::s${i}`, {
+            kind: 'ActionUsage', construct: 'action', parentAction: 'pkg::fc', attributes: { fragment, stepOrder: String(i) },
+        }));
+        const { nodes } = computeSequenceLayout(model([chain, ...fragments, ...steps]), {} as never);
+        const of = (type: string) => nodes.filter(node => node.type === type).sort((a, b) => a.position.y - b.position.y);
+        const [first, second] = of('seqFragment'), dots = of('seqOccurrence'), NAME_ABOVE_DOT = 20, GUARD = 20;
+        expect(dots[0].position.y - NAME_ABOVE_DOT).toBeGreaterThanOrEqual(first.position.y + GUARD);
+        expect(dots[2].position.y - NAME_ABOVE_DOT).toBeGreaterThanOrEqual(second.position.y + GUARD);
+        expect(second.position.y).toBeGreaterThan(first.position.y + Number(first.style!.height));
     });
 });
 

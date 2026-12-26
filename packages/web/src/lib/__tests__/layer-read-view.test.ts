@@ -257,11 +257,11 @@ describe('making a connection precise', () => {
         expect(roughConnections(source, tree(source))).toEqual([]);
     });
 
-    it('offers the interfaces the ontology allows between a new port on each part, most specific first, the conjugated end conjugated', () => {
+    it('offers the interfaces the ontology allows between a new port on each part, most specific first, with the target end conjugated uniformly', () => {
         const source = connected();
         const options = interfaceOptions(source, 'p::PumpSystem::safety', 'p::PumpSystem::delivery');
         expect(options.map(o => [o.definition.name, o.sourcePort.kind.name, o.sourcePort.conjugated, o.targetPort.kind.name, o.targetPort.conjugated]))
-            .toEqual([['logicalInterface', 'LogicalPort', false, 'LogicalPort', true], ['componentExchange', 'LogicalPort', false, 'LogicalPort', false]]);
+            .toEqual([['logicalInterface', 'LogicalPort', false, 'LogicalPort', true], ['componentExchange', 'LogicalPort', false, 'LogicalPort', true]]);
     });
 
     it('reaches inside a part only to a part it declares itself', () => {
@@ -498,7 +498,7 @@ describe('a layer nested per family', () => {
 });
 
 describe('a layer placed by allocation', () => {
-    const placing = ['hostedBy', 'deploysTo', 'buildsInto'];
+    const placing = ['hostedBy', 'deployedOn', 'packagedIn'];
     const deployment = () => {
         const base = model();
         const extra = [
@@ -514,16 +514,16 @@ describe('a layer placed by allocation', () => {
             ...base,
             elements: { ...base.elements, ...Object.fromEntries(extra.map(item => [item.id, item])) },
             relationships: [...base.relationships,
-                link('buildsInto', 'p::PumpSystem::swModule', 'p::image'), link('buildsInto', 'p::otherModule', 'p::image'),
-                link('deploysTo', 'p::image', 'p::mcu'), link('hostedBy', 'p::mcu', 'p::controllerBoard')],
+                link('packagedIn', 'p::PumpSystem::swModule', 'p::image'), link('packagedIn', 'p::otherModule', 'p::image'),
+                link('deployedOn', 'p::image', 'p::mcu'), link('hostedBy', 'p::mcu', 'p::controllerBoard')],
             registries: {
                 kinds: [...kinds,
                     { name: 'SoftwareModule', label: 'Software module', layer: 'implementation', construct: 'part def', superType: 'SoftwareElement' },
                     { name: 'SoftwareDeploymentUnit', label: 'Software deployment unit', layer: 'realization', construct: 'part def', superType: 'MemoPart' },
                     { name: 'ProcessingNode', label: 'Processing node', layer: 'realization', construct: 'part def', superType: 'PhysicalElement' }],
                 relationships: [{ name: 'composes' },
-                    { name: 'buildsInto', label: 'Builds into', sourceEnd: { type: 'SoftwareElement' }, targetEnd: { type: 'SoftwareDeploymentUnit' } },
-                    { name: 'deploysTo', label: 'Deploys to', sourceEnd: { type: 'SoftwareDeploymentUnit' }, targetEnd: { type: 'ProcessingNode' } },
+                    { name: 'packagedIn', label: 'Packaged in', sourceEnd: { type: 'SoftwareElement' }, targetEnd: { type: 'SoftwareDeploymentUnit' } },
+                    { name: 'deployedOn', label: 'Deployed on', sourceEnd: { type: 'SoftwareDeploymentUnit' }, targetEnd: { type: 'ProcessingNode' } },
                     { name: 'hostedBy', label: 'Hosted by', sourceEnd: { type: 'MemoPart' }, targetEnd: { type: 'MemoPart' } }],
             },
         } as unknown as MemoModelDTO;
@@ -534,7 +534,7 @@ describe('a layer placed by allocation', () => {
     it('holds each target\'s sources, reached from the system\'s own parts, with the loose board as the root', () => {
         const forest = placementForest(deployment(), new Set(['p::pump', 'p::PumpSystem::swModule']), placing, ['SoftwareDeploymentUnit', 'ProcessingNode']);
         // What else is built into the image is in it, so it is shown; an image no part of the system reaches is not.
-        expect(forest.map(outline)).toEqual([{ 'root controllerBoard': [{ 'hostedBy mcu': [{ 'deploysTo image': ['buildsInto otherModule', 'buildsInto swModule'] }] }] }]);
+        expect(forest.map(outline)).toEqual([{ 'root controllerBoard': [{ 'hostedBy mcu': [{ 'deployedOn image': ['packagedIn otherModule', 'packagedIn swModule'] }] }] }]);
     });
 
     it('is drawn as a tree like any other layer, so Show only and the change marks work on it unchanged', () => {
@@ -542,7 +542,7 @@ describe('a layer placed by allocation', () => {
         const tree = placementTree(placementForest(source, new Set(['p::pump', 'p::PumpSystem::swModule']), placing, ['SoftwareDeploymentUnit', 'ProcessingNode']));
         expect(tree.parts.map(part => part.name)).toEqual(['controllerBoard', 'mcu', 'image', 'otherModule', 'swModule']);
         expect(Object.fromEntries(tree.parentOf)).toEqual({ 'p::mcu': 'p::controllerBoard', 'p::image': 'p::mcu', 'p::otherModule': 'p::image', 'p::PumpSystem::swModule': 'p::image' });
-        expect(tree.placedBy.get('p::image')).toBe('deploysTo');
+        expect(tree.placedBy.get('p::image')).toBe('deployedOn');
         expect(tree.frameId).toBeUndefined();
         expect(tree.depth).toBe(3);
         expect(partFilters(source, tree).map(filter => [filter.label, filter.partIds.length])).toContainEqual(['Software module', 2]);
@@ -556,7 +556,7 @@ describe('a layer placed by allocation', () => {
         expect(placementForest(deployment(), new Set(['p::pump']), placing, ['SoftwareDeploymentUnit', 'ProcessingNode'])).toEqual([]);
     });
 
-    it('chains recursive deployedOn allocations from software components through stacked runtime environments to a hosted node', () => {
+    it('chains recursive runsOn allocations from software components through stacked runtime environments to a hosted node', () => {
         const source = deployment();
         source.elements['p::linux'] = { id: 'p::linux', name: 'linux', kind: 'RuntimeEnvironment', construct: 'part', layer: 'realization', file: 'd.sysml', attributes: {} } as unknown as MemoModelDTO['elements'][string];
         source.elements['p::container'] = { id: 'p::container', name: 'container', kind: 'RuntimeEnvironment', construct: 'part', layer: 'realization', file: 'd.sysml', attributes: {} } as unknown as MemoModelDTO['elements'][string];
@@ -566,23 +566,23 @@ describe('a layer placed by allocation', () => {
             { name: 'SoftwareProcess', label: 'Software process', layer: 'implementation', construct: 'part' },
         );
         source.relationships.push(
-            { id: 'd1', type: 'deployedOn', sourceId: 'p::linux', targetId: 'p::mcu', sourceEnd: 'boundElement', targetEnd: 'executionHost', file: 'd.sysml' },
-            { id: 'd2', type: 'deployedOn', sourceId: 'p::container', targetId: 'p::linux', sourceEnd: 'boundElement', targetEnd: 'executionHost', file: 'd.sysml' },
-            { id: 'd3', type: 'deployedOn', sourceId: 'p::PumpSystem::ctrlProc', targetId: 'p::container', sourceEnd: 'boundElement', targetEnd: 'executionHost', file: 'd.sysml' },
+            { id: 'd1', type: 'runsOn', sourceId: 'p::linux', targetId: 'p::mcu', sourceEnd: 'boundElement', targetEnd: 'executionHost', file: 'd.sysml' },
+            { id: 'd2', type: 'runsOn', sourceId: 'p::container', targetId: 'p::linux', sourceEnd: 'boundElement', targetEnd: 'executionHost', file: 'd.sysml' },
+            { id: 'd3', type: 'runsOn', sourceId: 'p::PumpSystem::ctrlProc', targetId: 'p::container', sourceEnd: 'boundElement', targetEnd: 'executionHost', file: 'd.sysml' },
         );
         const forest = placementForest(
             source,
             new Set(['p::pump', 'p::PumpSystem::ctrlProc']),
-            [...placing, 'deployedOn'],
+            [...placing, 'runsOn'],
             ['SoftwareDeploymentUnit', 'ProcessingNode', 'RuntimeEnvironment'],
         );
         expect(forest.map(outline)).toEqual([{
             'root controllerBoard': [{
                 'hostedBy mcu': [
-                    { 'deploysTo image': ['buildsInto otherModule', 'buildsInto swModule'] },
+                    { 'deployedOn image': ['packagedIn otherModule', 'packagedIn swModule'] },
                     {
-                        'deployedOn linux': [{
-                            'deployedOn container': ['deployedOn ctrlProc'],
+                        'runsOn linux': [{
+                            'runsOn container': ['runsOn ctrlProc'],
                         }],
                     },
                 ],

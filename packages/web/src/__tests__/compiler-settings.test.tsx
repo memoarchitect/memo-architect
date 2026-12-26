@@ -26,7 +26,7 @@ const status = (value?: string, layer = 'user settings') => ({
     file: '/home/me/.config/memo/settings.yaml',
     compilerFromEnvironment: layer === 'environment',
     settings: [
-        { path: 'compiler', description: 'compiler', type: 'enum' as const, values: ['syside', 'opensysml'], value, layer: value ? layer : undefined, layers: (value ? [{ layer, value }] : []) as { layer: string; value: string }[] },
+        { path: 'compiler', description: 'compiler', type: 'enum' as const, values: ['syside', 'sysml-toolkit'], value, layer: value ? layer : undefined, layers: (value ? [{ layer, value }] : []) as { layer: string; value: string }[] },
     ],
 });
 
@@ -68,25 +68,25 @@ describe('CompilerSettings', () => {
         expect(view.textContent).toContain('syside');
         const select = view.querySelector('#memo-compiler') as HTMLSelectElement;
         await act(async () => {
-            select.value = 'opensysml';
+            select.value = 'sysml-toolkit';
             select.dispatchEvent(new Event('change', { bubbles: true }));
         });
-        expect(sent).toEqual([{ path: 'compiler', value: 'opensysml', scope: 'user' }]);
+        expect(sent).toEqual([{ path: 'compiler', value: 'sysml-toolkit', scope: 'user' }]);
         expect(view.textContent).toContain('applies when Architect is restarted');
     });
 
     it('names each compiler by its label and saves its id', () => {
-        const withLabels = status('opensysml');
+        const withLabels = status('sysml-toolkit');
         withLabels.settings[0] = {
             ...withLabels.settings[0],
-            values: ['syside', 'opensysml'],
-            valueLabels: { syside: 'SysIDE Pro', opensysml: 'OpenSysML' },
+            values: ['syside', 'sysml-toolkit'],
+            valueLabels: { syside: 'SysIDE Pro', 'sysml-toolkit': 'sysml-toolkit' },
         } as typeof withLabels.settings[0];
         useModelStore.setState({ toolchainSettings: withLabels });
         const options = [...render().querySelectorAll('select')[0].querySelectorAll('option')];
         expect(options.map(o => [o.value, o.textContent])).toEqual([
             ['', '(none named)'],
-            ['syside', 'SysIDE Pro'], ['opensysml', 'OpenSysML'],
+            ['syside', 'SysIDE Pro'], ['sysml-toolkit', 'sysml-toolkit'],
         ]);
     });
 
@@ -105,20 +105,20 @@ describe('CompilerSettings', () => {
         const project = view.querySelector('#memo-compiler-project') as HTMLSelectElement;
         expect(project.value).toBe('syside');
         await act(async () => {
-            project.value = 'opensysml';
+            project.value = 'sysml-toolkit';
             project.dispatchEvent(new Event('change', { bubbles: true }));
         });
-        expect(sent).toEqual([{ path: 'compiler', value: 'opensysml', scope: 'project' }]);
+        expect(sent).toEqual([{ path: 'compiler', value: 'sysml-toolkit', scope: 'project' }]);
         expect(view.textContent).toContain('Commit it');
         expect(view.textContent).toContain('commit the file');
     });
 
     it('shows what the project uses, which the user\'s choice overrides', () => {
         const s = status('syside');
-        s.settings[0].layers.push({ layer: 'project', value: 'opensysml' });
+        s.settings[0].layers.push({ layer: 'project', value: 'sysml-toolkit' });
         useModelStore.setState({ toolchainSettings: s });
         const view = render();
-        expect((view.querySelector('#memo-compiler-project') as HTMLSelectElement).value).toBe('opensysml');
+        expect((view.querySelector('#memo-compiler-project') as HTMLSelectElement).value).toBe('sysml-toolkit');
         expect((view.querySelector('#memo-compiler') as HTMLSelectElement).value).toBe('syside');
     });
 

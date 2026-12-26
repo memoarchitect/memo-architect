@@ -15,11 +15,12 @@ import { childKinds, declaredNameFor } from './table-authoring';
  * Declare a part or port named `label` in the body of `parentId`, of `kind` (else the likeliest), and give back its
  * id once the rebuilt model holds it. The id is the parent's with the declared name, so `parentId` must be the
  * declaration that will hold it: for a read view, where Place under writes. A port can be given a direction and be
- * typed by its kind's conjugate (`in port p : ~Sig;`).
+ * typed by its kind's conjugate (`in port p : ~Sig;`). It becomes the app's selection unless `select` is false.
  */
 export async function declareInPart(
     parentId: string, what: 'part' | 'port', label: string, kind?: KindDefinitionDTO,
     port: { direction?: 'in' | 'out' | 'inout'; conjugated?: boolean } = {},
+    options?: { select?: boolean },
 ): Promise<{ id: string } | { error: string }> {
     const current = useModelStore.getState().model;
     const parent = current?.elements[parentId];
@@ -32,7 +33,7 @@ export async function declareInPart(
         id: `${parentId}::${shortName}`, shortName, name: label, kind: chosen.name, construct: what, layer: chosen.layer,
         doc: '', attributes: {}, file: parent.file ?? '', package: parentId,
         ...(what === 'port' ? { owner: parentId, ...port } : {}),
-    } as Omit<MemoElement, 'id'> & { id: string; package?: string });
+    } as Omit<MemoElement, 'id'> & { id: string; package?: string }, options);
     try {
         return { id: await awaitSavedElement(id) };
     } catch (error) {

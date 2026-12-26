@@ -7,8 +7,10 @@
 
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { DashboardScope } from '@engine/browser';
+import { homeOfView, type DashboardScope } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
+import { useWorkspaceModel } from '../store/scoped-model';
+import { workspaceOptions } from '../lib/workspace-scope';
 import { useCreateDashboard } from '../store/create-dashboard';
 import {
     SCOPE_HINT,
@@ -78,11 +80,19 @@ function NewDashboardTile() {
     );
 }
 
+/** A viewpoint dashboard's caption: its views, and who wrote its page. With no page it shows its views as they are. */
+export function viewpointCaption(views: number, scope?: 'shared' | 'user' | string): string {
+    const count = `${views} view${views === 1 ? '' : 's'}`;
+    if (!scope) return count;
+    return `${count} · ${scope === 'shared' ? 'written by the team' : 'your notes'}`;
+}
+
 export function DashboardList() {
     const navigate = useNavigate();
     const dashboards = useModelStore(s => s.dashboards);
     const dashboardsLoaded = useModelStore(s => s.dashboardsLoaded);
-    const model = useModelStore(s => s.model);
+    const model = useWorkspaceModel();
+    const workspace = useModelStore(s => s.workspace);
     const setActiveView = useModelStore(s => s.setActiveView);
 
     const { others: rows } = useMemo(() => dashboardChoices(dashboards, model), [dashboards, model]);
@@ -92,6 +102,34 @@ export function DashboardList() {
     );
 
     const vpShelves = useMemo(() => {
+        const systems = workspaceOptions(model?.workspaceMembership);
+        // When viewing the whole model across multiple systems, group viewpoint cards by system.
+        if (!workspace && model && systems.length > 1) {
+            const all = listedViewpoints(model);
+            const bySystem = new Map<string, typeof all>();
+            const shared: typeof all = [];
+            for (const vp of all) {
+                const diagrams = (model.diagrams ?? []).filter(d => d.viewpointId === vp.id);
+                const homes = new Set(diagrams.map(d => homeOfView(d, model.workspaceMembership)).filter((h): h is string => Boolean(h)));
+                if (homes.size === 0) {
+                    shared.push(vp);
+                } else {
+                    for (const home of homes) {
+                        const list = bySystem.get(home);
+                        const count = diagrams.filter(d => homeOfView(d, model.workspaceMembership) === home).length;
+                        const entry = { ...vp, viewCount: count };
+                        if (list) list.push(entry); else bySystem.set(home, [entry]);
+                    }
+                }
+            }
+            const shelves: { title: string; viewpoints: typeof all }[] = [];
+            for (const sys of systems) {
+                const vps = bySystem.get(sys.root);
+                if (vps?.length) shelves.push({ title: sys.name, viewpoints: vps });
+            }
+            if (shared.length) shelves.push({ title: 'Shared & model viewpoints', viewpoints: shared });
+            if (shelves.length) return shelves;
+        }
         const groups = viewpointGroups(model);
         if (groups.length === 0) {
             const all = listedViewpoints(model);
@@ -104,7 +142,7 @@ export function DashboardList() {
             const catId = g.option.replace(/^category=/, '');
             return { title: g.title, viewpoints: viewpointsInCategory(model, catId) };
         }).filter(s => s.viewpoints.length > 0);
-    }, [model]);
+    }, [model, workspace]);
 
     return (
         <div className="ds-shell">
@@ -175,7 +213,7 @@ export function DashboardList() {
                                                 setActiveView({ type: 'custom-dashboard', dashboardId: id });
                                                 navigate(`/dashboards/${encodeURIComponent(id)}`);
                                             }}
-                                            caption={`${views} view${views === 1 ? '' : 's'} · ${file ? (file.scope === 'shared' ? 'written by the team' : 'your notes') : 'not written yet'}`}
+                                            caption={viewpointCaption(views, file?.scope)}
                                         />
                                     );
                                 })}

@@ -6,11 +6,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { memo } from 'react';
+import { inkColor } from '../lib/element-colors';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { MemoElement } from '@engine/browser';
 import { FONT } from '../styles/tokens';
 import { isPersonKind, PersonGlyph } from './PersonGlyph';
 import { useModelStore } from '../store/model-store';
+import type { CompartmentEntry } from './templates/composition-tree';
 import { boxTitleOverrides, type BoxTextStyle } from './label-style';
 import { kindStereotype } from '../lib/element-presentation';
 
@@ -27,6 +29,8 @@ export interface DecompositionNodeData extends BoxTextStyle {
     depthBgColor?: string;
     isContainer?: boolean;
     label?: string;
+    /** The ports of a definition. */
+    ports?: CompartmentEntry[];
 }
 
 function DecompositionNodeInner({ data }: NodeProps) {
@@ -34,7 +38,7 @@ function DecompositionNodeInner({ data }: NodeProps) {
     const {
         element, layerColor, isExpanded, hasChildren, childCount,
         direction, onToggleExpand, onToggleDirection, showDirectionButton,
-        depthBgColor, isContainer, label,
+        depthBgColor, isContainer, label, ports,
     } = d;
     const dirLabel = direction === 'vertical' ? 'H' : 'V';
     const isExpandedContainer = isContainer && isExpanded;
@@ -80,7 +84,7 @@ function DecompositionNodeInner({ data }: NodeProps) {
                             borderRadius: 2,
                             border: `1px solid ${layerColor}`,
                             background: isExpanded ? layerColor + '12' : '#FFFFFF',
-                            color: layerColor,
+                            color: inkColor(layerColor),
                             fontSize: FONT.md,
                             fontWeight: 700,
                             cursor: 'pointer',
@@ -129,7 +133,7 @@ function DecompositionNodeInner({ data }: NodeProps) {
                 <span style={{
                     fontSize: FONT.md,
                     fontWeight: 600,
-                    color: isExpandedContainer ? layerColor : '#1a1a1a',
+                    color: isExpandedContainer ? inkColor(layerColor) : '#1a1a1a',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -182,6 +186,16 @@ function DecompositionNodeInner({ data }: NodeProps) {
                             {childCount}
                         </span>
                     )}
+                </div>
+            )}
+
+            {!!ports?.length && (
+                <div aria-label="Ports" style={{ marginTop: 6, borderTop: '1px solid #E5E5E0', paddingTop: 2 }}>
+                    {ports.map(({ key, value }) => (
+                        <div key={key || value} style={{ height: 16, fontSize: FONT.badge, color: '#5B6470', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {key ? `${key} : ${value}` : value}
+                        </div>
+                    ))}
                 </div>
             )}
         </div>

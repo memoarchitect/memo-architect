@@ -12,10 +12,11 @@ truth about whether a model is valid.
 
 ![Where Architect sits](../images/modeling/dev-stack.svg)
 
-Dependency direction is strict — `memo ← memo-tools ← memo-architect` — and
-lower layers never import from higher ones. `@memoarchitect/tools` and
-`@memoarchitect/architect` release in lockstep at the same version;
-Architect pins Tools exactly.
+Dependency direction is strict — `@memoarchitect/ontology ← @memoarchitect/tools ← @memoarchitect/architect` — and
+lower packages never import from higher ones. The legacy standalone `memo-tools`
+repository is archived; `@memoarchitect/tools` now lives inside
+`memo/packages/tools/` alongside `@memoarchitect/ontology`, and Architect pins
+both exact versions.
 
 ## Repository layout
 
@@ -78,13 +79,11 @@ side.
 
 ## Local development
 
-1. `pnpm install` at the root (use the `memo-meta` workspace for coordinated
-   changes across repositories).
+1. `pnpm install` at the repository root.
 2. `pnpm run build` to compile the client and CLI.
 3. `pnpm run example:dev` to open the workbench on the GPCA example, or run
    `memo-architect dev` in any MEMO project.
 4. `pnpm run test` for the Vitest suite.
 
-Architecture decisions and planning records live in the private `memo-meta`
-workspace. For contribution guidelines, see
+For contribution guidelines, see
 [Contributing](development/contributing.md).

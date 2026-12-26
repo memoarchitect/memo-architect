@@ -3,11 +3,8 @@
 // Registry of 18 regulated document types for medical device Design History File.
 // Each document type has a unique ID, title, standard references, and section defs.
 //
-// Terminology note: "DHF" is the FDA's legacy QSR term (21 CFR 820.30(j)). Under
-// QMSR (effective Feb 2026), which incorporates ISO 13485:2016 by reference, the
-// equivalent record is the "design and development file" (ISO 13485 §7.3.10) —
-// the regulation text no longer says "DHF". Kept as "DHF" here since that's still
-// the term practitioners and eQMS tooling use; not a functional distinction.
+// Terminology note: "DHF" is the term practitioners and eQMS tooling use. In 21 CFR
+// Part 820, which applies ISO 13485:2016 by reference, the record is the "design and development file" (ISO 13485 §7.3.10).
 //
 // `standards` used to be a hardcoded array on every entry here — the second of
 // five places a clause reference lived, and one that disagreed with the others

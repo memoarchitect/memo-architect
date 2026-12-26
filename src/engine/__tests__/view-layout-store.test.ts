@@ -141,6 +141,12 @@ describe('a view\'s layout lives in the view', () => {
         expect(compiles).toBe(1);
     });
 
+    it('compiles nothing for the import when the last build read the package', async () => {
+        const root = project();
+        expect(await saveViewLayout(root, diagram(), layout, refusing, undefined, true)).toMatchObject({ success: true, changed: true });
+        expect(readFileSync(join(root, FILE), 'utf8')).toContain('import memo_viewpoints_definitions_layout::*;');
+    });
+
     it('writes nothing it could not state as SysML, whatever the client sent', async () => {
         const root = project();
         const hostile = {

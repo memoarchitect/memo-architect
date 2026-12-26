@@ -8,6 +8,9 @@ import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import * as elementColors from '../../lib/element-colors';
 
+/** How wide a package card is: the layout places cards this wide, so they never overlap. */
+export const PACKAGE_CARD_WIDTH = 260;
+
 
 export interface OntologyPackageNodeData {
     name: string;
@@ -47,8 +50,7 @@ function OntologyPackageNodeInner({ data }: NodeProps) {
                 border: d.selected ? '2px solid #2563EB' : '1px solid #E5E5E0',
                 borderRadius: '12px',
                 padding: '16px',
-                minWidth: '240px',
-                maxWidth: '300px',
+                width: PACKAGE_CARD_WIDTH, boxSizing: 'border-box',
                 cursor: 'pointer',
                 boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
                 transition: 'box-shadow 200ms ease, transform 200ms ease',

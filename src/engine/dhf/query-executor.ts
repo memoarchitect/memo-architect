@@ -37,18 +37,21 @@
 import { unitTable, convertQuantity, parseQuantity } from '@memoarchitect/tools';
 import type { QueryContext } from './query-engine.js';
 import { interfacesDocument } from '../analysis/interfaces-document.js';
+import { exchangesDocument } from '../analysis/spectra-document.js';
 import { diagramEmbedFromQuery, diagramNote, diagramTextMarkdown, resolveDiagramRef } from './diagram-embed.js';
 import {
-    MemoQueryError, executeQuery as selectRows, htmlCommentRanges, interfacesLayoutOf, isCommentedOut, parseColumn, parseMemoQuery,
-    resolveColumns, rowField, selectsDiagram, selectsInterfaces, selectsRelationships, validateInterfacesSpec,
+    MemoQueryError, executeQuery as selectRows, htmlCommentRanges, interfacesLayoutOf, isCommentedOut, parseColumn, parseMemoQuery, enumInWords,
+    resolveColumns, rowField, selectsDiagram, selectsExchanges, selectsInterfaces, selectsRelationships, validateExchangesSpec, validateInterfacesSpec,
     validateQuerySpec as validateRows, type MemoQuerySpec, type QueryRow, type RowContext,
 } from './query-rows.js';
+import { executeGqlQuery, formatGqlResult, parseGqlQuery, type GqlDisplayFormat } from './gql-engine.js';
 
 export * from './query-rows.js';
+export * from './gql-engine.js';
 
 /** The problems with the units a block's columns name, read against the library's unit table. */
 function unitProblems(spec: MemoQuerySpec): string[] {
-    if (selectsInterfaces(spec) || selectsDiagram(spec)) return [];
+    if (selectsInterfaces(spec) || selectsExchanges(spec) || selectsDiagram(spec)) return [];
     return resolveColumns(spec).flatMap(column => {
         const { unit } = parseColumn(column);
         if (unit === undefined) return [];
@@ -75,19 +78,22 @@ export function renderQueryResult(
     rows: QueryRow[],
     ctx: QueryContext,
 ): string {
-    if (rows.length === 0) {
-        return spec.empty ? `\n_${spec.empty}_\n` : '\n_No results found._\n';
+    const display = spec.display || 'table';
+    // None is a count too: "0 hazards" is an answer, unless the author wrote what to say instead.
+    if (rows.length === 0 && (spec.empty || display !== 'count')) {
+        return `\n_${spec.empty || 'No results found.'}_\n`;
     }
 
     const read = (row: QueryRow, field: string) => rowField(row, field, ctx);
-    const display = spec.display || 'table';
 
     switch (display) {
         case 'table': return renderTable(spec, rows, read);
         case 'list': return renderList(spec, rows, read);
         case 'grouped': return renderGrouped(spec, rows, read);
         case 'matrix': return renderMatrix(spec, rows, read);
-        case 'count': return `\n**${rows.length}** ${spec.kind || (selectsRelationships(spec) ? 'relationships' : 'elements')}\n`;
+        case 'count': return spec.label
+            ? `\n**${spec.label}:** ${rows.length}\n`
+            : `\n**${rows.length}** ${spec.kind || (selectsRelationships(spec) ? 'relationships' : 'elements')}\n`;
         case 'metric': return renderMetric(spec, rows, read);
         default: return renderTable(spec, rows, read);
     }
@@ -105,12 +111,6 @@ function inUnit(value: string, unit: string, field: string): string {
     }
 }
 
-function formatTableValue(raw: string): string {
-    return /^\w+Kind::/.test(raw)
-        ? raw.replace(/^\w+Kind::/, '').replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`)
-        : raw;
-}
-
 function renderTable(spec: MemoQuerySpec, rows: QueryRow[], read: ReadField): string {
     const cols = resolveColumns(spec).map(parseColumn);
     const header = '| ' + cols.map(c => columnHeader(c.field) + (c.unit ? ` (${c.unit})` : '')).join(' | ') + ' |';
@@ -119,7 +119,7 @@ function renderTable(spec: MemoQuerySpec, rows: QueryRow[], read: ReadField): st
         const cells = cols.map(c => {
             const val = read(row, c.field);
             if (!val) return '—';
-            const text = c.unit ? inUnit(String(val), c.unit, c.field) : formatTableValue(String(val));
+            const text = c.unit ? inUnit(String(val), c.unit, c.field) : enumInWords(String(val));
             return text.replace(/\|/g, '\\|');
         });
         return '| ' + cells.join(' | ') + ' |';
@@ -146,7 +146,7 @@ function renderGrouped(spec: MemoQuerySpec, rows: QueryRow[], read: ReadField): 
 
     const parts: string[] = [];
     for (const [key, group] of groups) {
-        parts.push(`\n**${key}** (${group.length})\n`);
+        parts.push(`\n**${enumInWords(key)}** (${group.length})\n`);
         parts.push(renderTable(spec, group, read));
     }
     return parts.join('');
@@ -159,7 +159,7 @@ function renderMatrix(spec: MemoQuerySpec, rows: QueryRow[], read: ReadField): s
     const rowVals = [...new Set(rows.map(r => String(read(r, rowField) ?? '?')))].sort();
     const colVals = [...new Set(rows.map(r => String(read(r, colField) ?? '?')))].sort();
 
-    const header = '| | ' + colVals.join(' | ') + ' |';
+    const header = '| | ' + colVals.map(enumInWords).join(' | ') + ' |';
     const sep = '| --- | ' + colVals.map(() => '---').join(' | ') + ' |';
     const body = rowVals.map(rv => {
         const cells = colVals.map(cv => {
@@ -169,7 +169,7 @@ function renderMatrix(spec: MemoQuerySpec, rows: QueryRow[], read: ReadField): s
             ).length;
             return count > 0 ? String(count) : '—';
         });
-        return `| **${rv}** | ${cells.join(' | ')} |`;
+        return `| **${enumInWords(rv)}** | ${cells.join(' | ')} |`;
     });
     return '\n' + [header, sep, ...body].join('\n') + '\n';
 }
@@ -231,6 +231,17 @@ function renderInterfacesQuery(spec: MemoQuerySpec, ctx: QueryContext, where: st
     return `\n${result.markdown}\n`;
 }
 
+/** A `select: exchanges` block, the same table as in the Architect preview. */
+function renderExchangesQuery(spec: MemoQuerySpec, ctx: QueryContext, where: string): string {
+    const problems = validateExchangesSpec(spec);
+    if (problems.length > 0) throw new MemoQueryError(problems.join('; '), where);
+    const model = ctx.modelView?.();
+    if (!model) throw new MemoQueryError('`select: exchanges` needs the model view, which this caller did not provide', where);
+    const result = exchangesDocument(model, { of: spec.of?.trim(), limit: spec.limit, foreign: ctx.foreign });
+    if (result.error) throw new MemoQueryError(result.error, where);
+    return result.count === 0 ? `\n_${spec.empty ?? 'No results found.'}_\n` : `\n${result.markdown}\n`;
+}
+
 /**
  * A `select: diagram` block. The picture is a note here (the command line draws
  * none); the description and elements table are the words every surface writes.
@@ -277,7 +288,19 @@ export function processMemoQueryBlocks(
         }
 
         try {
+            if (spec.query && /^\s*MATCH\b/i.test(spec.query)) {
+                const modelView = ctx.modelView?.();
+                const elements = modelView?.elements ?? Object.fromEntries(ctx.allElements().map(e => [e.id, e]));
+                const relationships = modelView?.relationships ?? ctx.allRelationships();
+                const gqlModel = { ...(modelView ?? {}), elements, relationships } as import('@memoarchitect/tools').MemoModelDTO;
+                const parsed = parseGqlQuery(spec.query);
+                const hasEdges = parsed.patterns.some(p => p.edges.length > 0);
+                const result = executeGqlQuery(spec.query, gqlModel);
+                const format = (spec.display && spec.display !== 'metric' ? spec.display : 'table') as GqlDisplayFormat;
+                return formatGqlResult(result, format, { empty: spec.empty, groupBy: spec.group_by, label: spec.label, hasEdges });
+            }
             if (selectsInterfaces(spec)) return renderInterfacesQuery(spec, ctx, where);
+            if (selectsExchanges(spec)) return renderExchangesQuery(spec, ctx, where);
             if (selectsDiagram(spec)) return renderDiagramQuery(spec, ctx, where);
             const elements = executeQuery(spec, ctx, where);
             return renderQueryResult(spec, elements, ctx);

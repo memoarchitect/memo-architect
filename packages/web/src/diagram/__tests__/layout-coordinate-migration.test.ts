@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     CONTEXT_CHILD_COORDINATES, hasContextChildCoordinates,
-    rebaseForFrameChange, rebaseLegacyContextChildPosition, withContextChildCoordinates,
+    rebaseForFrameChange, savedFrame, rebaseLegacyContextChildPosition, withContextChildCoordinates,
 } from '../layout-coordinate-migration';
 
 describe('context sidecar coordinate migration', () => {
@@ -62,5 +62,18 @@ describe('rebaseForFrameChange', () => {
     it('falls back to the saved position when a recorded parent is gone', () => {
         expect(rebaseForFrameChange({ x: 40, y: 20, parent: 'deleted' }, null, positionOf))
             .toEqual({ x: 40, y: 20 });
+    });
+});
+
+describe('savedFrame', () => {
+    const exists = (id: string) => id !== 'deleted';
+    it('keeps the saved frame of a node while that frame is not drawn', () => {
+        expect(savedFrame(undefined, 'pump', () => false, exists)).toBe('pump');
+    });
+    it('saves the frame a node is drawn in, and none for one taken out of a drawn or deleted frame', () => {
+        expect(savedFrame('valve', 'pump', () => true, exists)).toBe('valve');
+        expect(savedFrame(undefined, 'pump', () => true, exists)).toBeNull();
+        expect(savedFrame(undefined, 'deleted', () => false, exists)).toBeNull();
+        expect(savedFrame(undefined, undefined, () => false, exists)).toBeNull();
     });
 });

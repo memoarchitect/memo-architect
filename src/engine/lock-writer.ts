@@ -12,15 +12,25 @@ import {
     type LockableDependency, type LockableRoot, type OntologyLock,
 } from '@memoarchitect/tools';
 
+export interface LockCompilerInfo {
+    id: string;
+    version: string;
+}
+
 /**
  * Serialize an OntologyLock to YAML (hand-written to avoid yaml dependency).
  */
-function serializeLock(lock: OntologyLock): string {
+function serializeLock(lock: OntologyLock & { compiler?: LockCompilerInfo }): string {
     let out = `# memo.lock.yaml — Ontology lock file (auto-generated)\n`;
     out += `# Do not edit manually. Regenerate with the lock command.\n\n`;
     out += `ontology: "${lock.ontology}"\n`;
     out += `version: "${lock.version}"\n`;
     out += `lockedAt: "${lock.lockedAt}"\n`;
+    if (lock.compiler?.id) {
+        out += `compiler:\n`;
+        out += `  id: "${lock.compiler.id}"\n`;
+        out += `  version: "${lock.compiler.version}"\n`;
+    }
     out += `packages:\n`;
     for (const pkg of lock.packages) {
         out += `  - name: "${pkg.name}"\n`;
@@ -44,7 +54,8 @@ export function createLockFile(
     projectRoot: string,
     allRoots: readonly LockableRoot[],
     dependencies: readonly LockableDependency[] = [],
-): { lockPath: string; lock: OntologyLock } {
+    compiler?: LockCompilerInfo,
+): { lockPath: string; lock: OntologyLock & { compiler?: LockCompilerInfo } } {
     // A dependency is a model the project builds on, not the ontology: it has its own section, with the
     // range beside the version, and is never the lock's primary package.
     const dependencyDirs = new Set(dependencies.flatMap(d => d.root ? [d.root.dir] : []));
@@ -85,10 +96,11 @@ export function createLockFile(
         (a, b) => a.importDepth - b.importDepth || a.packageName.localeCompare(b.packageName),
     )[0];
 
-    const lock: OntologyLock = {
+    const lock: OntologyLock & { compiler?: LockCompilerInfo } = {
         ontology: primary.packageName,
         version: primary.packageVersion ?? '0.0.0',
         lockedAt: new Date().toISOString().split('T')[0],
+        ...(compiler?.id ? { compiler } : {}),
         packages: roots.map(root => ({
             name: root.packageName,
             version: root.packageVersion ?? '0.0.0',

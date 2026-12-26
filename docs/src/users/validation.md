@@ -2,7 +2,7 @@
 
 Validation runs in two stages:
 
-1. **Compile (stage 1).** The project's compiler—OpenSysML or SysIDE—checks
+1. **Compile (stage 1).** The selected compiler checks
    that the source is valid SysML v2 and that every name resolves. If it reports
    errors, stage 2 does not run.
 2. **Rules (stage 2).** MEMO's closure, coverage, cross-layer, lifecycle and
@@ -42,12 +42,12 @@ Examples of useful questions:
 
 ## Use the workbench
 
-The **Problems** bar at the bottom lists findings; select one to go to the
+The **Problems** button in the top bar opens the list of findings; select one to go to the
 affected element. Combine it with requirement, risk and verification views, or
 a [traceability matrix](../modeling/views/grid.md) filtered to missing links,
 to understand the gap in context.
 
-**Sidebar › Settings › Model › Rules** lists the rules by layer, each with its
+**Apps & Tools › Rules** lists the rules by layer, each with its
 obligation (required, recommended or best practice), and lets a methodology
 owner switch groups or individual rules on and off. `memo-architect new rule`
 writes a rule of the project's own, previewed against the model first.
@@ -61,6 +61,6 @@ according to your project process rather than creating a false trace.
 ## External portability checks
 
 The compiler's own diagnostics (stage 1) are the portability check: a model
-that compiles under OpenSysML or SysIDE is standard SysML v2. `memo-architect pack` can
+that compiles without errors is standard SysML v2. `memo-architect pack` can
 delegate packaging to SysAnd and produce a KPAR archive. These checks complement
 MEMO's rules; they do not replace them.

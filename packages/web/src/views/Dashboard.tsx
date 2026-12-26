@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
+import { openExplorer } from '../store/browser-mode';
 import './home-dashboard.css';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { guideWorkspaceName } from '../lib/workspace-scope';
@@ -26,8 +27,12 @@ import { useNavigation } from '../navigation/use-navigation';
 import { Donut } from '../components/ui/Donut';
 import { Sparkline } from '../components/ui/Sparkline';
 import { FavoritesWidget, JumpBackInWidget, RecentElementsWidget, RecentViewsWidget } from '../components/FavoritesWidgets';
-import * as elementColors from '../lib/element-colors';
+import { itemColor } from '../lib/item-colors';
+import { ITEM_GLYPHS } from '../lib/item-glyphs';
+import { ItemColors } from '../components/ItemColors';
+import { viewpointCaption } from './DashboardList';
 import { ExploreLandingPage } from './ExploreLandingPage';
+import { STAT_COLOR, statTone, type StatTone } from '../styles/tokens';
 
 // ─── Dashboard — Home View (#36 + #131) ────────────────────────────────────
 //
@@ -137,9 +142,8 @@ function computeDashboardStats(
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-type StatTone = 'good' | 'warn' | 'bad';
 
-const TONE_COLOR: Record<StatTone, string> = { good: '#2DD4A8', warn: '#F5B041', bad: '#FF6B6B' };
+const TONE_COLOR = STAT_COLOR;
 
 /** How a number moved since the last merge to the main line: the change, and whether that is good. */
 interface StatChange {
@@ -277,7 +281,7 @@ function StatRow() {
     const since = trend.since ? `${trend.since.subject} (${new Date(trend.since.date).toLocaleDateString()})` : '';
     const changeOf = (key: keyof HealthNumbers, extra: Partial<StatChange> = {}): StatChange | undefined =>
         trend.change && history ? { by: trend.change[key], branch: history.branch, since, ...extra } : undefined;
-    const percentTone: StatTone = now.completeness >= 70 ? 'good' : now.completeness >= 40 ? 'warn' : 'bad';
+    const percentTone = statTone(now.completeness);
     return (
         <div className="hd-stats">
             <StatCard label="Elements" value={now.elements.toLocaleString()} color="#3B7DD8"
@@ -321,10 +325,10 @@ function SystemCoverageTable() {
     return (
         <BarTable title="Coverage by system" unit="elements" rowsAre="System"
             columns={[
-                { key: 'requirements', label: 'Requirements', color: elementColors.kindColor('MemoRequirementElement'), onOpen: () => openDomain('assurance') },
-                { key: 'risk', label: 'Risk', color: elementColors.kindColor('RiskItem'), onOpen: () => openDomain('assurance') },
-                { key: 'architecture', label: 'Architecture', color: elementColors.kindColor('LogicalComponent'), onOpen: () => openDomain('architecture') },
-                { key: 'verification', label: 'Verification', color: elementColors.kindColor('MemoVerificationCase'), onOpen: () => openDomain('assurance') },
+                { key: 'requirements', label: 'Requirements', color: itemColor('requirements'), onOpen: () => openDomain('assurance') },
+                { key: 'risk', label: 'Risk', color: itemColor('risk'), onOpen: () => openDomain('assurance') },
+                { key: 'architecture', label: 'Architecture', color: itemColor('structural'), onOpen: () => openDomain('architecture') },
+                { key: 'verification', label: 'Verification', color: itemColor('verification'), onOpen: () => openDomain('assurance') },
             ]}
             rows={rows.map(row => ({ key: row.key, label: row.label, counts: row.coverage }))}
         />
@@ -340,10 +344,10 @@ function CoverageWidget() {
     const navigate = useNavigate();
     if (!stats) return null;
     const layers = [
-        { label: 'Requirements', count: stats.requirementsCount, color: elementColors.kindColor('MemoRequirementElement'), open: () => openDomain('assurance') },
-        { label: 'Risk', count: stats.riskCount, color: elementColors.kindColor('RiskItem'), open: () => openDomain('assurance') },
-        { label: 'Architecture', count: stats.architectureCount, color: elementColors.kindColor('LogicalComponent'), open: () => { setExplorerTab('views'); navigate('/viewpoints'); } },
-        { label: 'Verification', count: stats.verificationCount, color: elementColors.kindColor('MemoVerificationCase'), open: () => setActiveView({ type: 'traceability' }) },
+        { label: 'Requirements', count: stats.requirementsCount, color: itemColor('requirements'), open: () => openDomain('assurance') },
+        { label: 'Risk', count: stats.riskCount, color: itemColor('risk'), open: () => openDomain('assurance') },
+        { label: 'Architecture', count: stats.architectureCount, color: itemColor('structural'), open: () => { setExplorerTab('views'); navigate('/viewpoints'); } },
+        { label: 'Verification', count: stats.verificationCount, color: itemColor('verification'), open: () => setActiveView({ type: 'traceability' }) },
     ];
     if (bySystem) return <div className="memo-widget hd-coverage-card"><SystemCoverageTable /></div>;
     const most = Math.max(1, ...layers.map(layer => layer.count));
@@ -427,7 +431,7 @@ function NextStepsWidget() {
                         mounted, which is why these two did nothing at
                         all. The layer-coverage cards above always got
                         this right; these did not. */}
-                    <QuickActionButton icon="🗂️" label="Browse Model" onClick={() => { setExplorerTab('model'); navigate('/catalog'); }} />
+                    <QuickActionButton icon="🗂️" label="Browse Model" onClick={() => { setExplorerTab('model'); openExplorer(); navigate('/catalog'); }} />
                     <QuickActionButton icon="📖" label="Open Books" onClick={() => { setExplorerTab('views'); navigate('/viewpoints'); }} />
                     <QuickActionButton icon="↔️" label="Traceability Matrix" onClick={() => setActiveView({ type: 'traceability' })} />
                     <QuickActionButton icon="📋" label="First Review Dashboard" onClick={() => setActiveView({ type: 'review-dashboard' })} />
@@ -459,9 +463,9 @@ function ViewpointDashboardsWidget({ category, loose }: { category?: string; loo
                 const id = viewpointDashboardId(vp.id);
                 const file = dashboards.find(d => d.id === id);
                 const views = vp.viewCount;
-                return <ArtCard key={vp.id} icon={GLYPHS.viewpoint} tone={toneOf(index)} kicker="Viewpoint" title={vp.label}
+                return <ItemColors key={vp.id} of="information"><ArtCard icon={GLYPHS.viewpoint} tone={toneOf(index)} kicker="Viewpoint" title={vp.label}
                     onOpen={() => setActiveView({ type: 'custom-dashboard', dashboardId: id })}
-                    caption={`${views} view${views === 1 ? '' : 's'} · ${file ? (file.scope === 'shared' ? 'written by the team' : 'your notes') : 'not written yet'}`} />;
+                    caption={viewpointCaption(views, file?.scope)} /></ItemColors>;
             })}
         </Rail>
     );
@@ -556,7 +560,7 @@ function HealthWidget() {
 
 
 /** The pages in the navigation that Architect builds from the model, each switched on, as tiles. */
-const FEATURE_PAGES = ['traceability', 'review-dashboard', 'statistics', 'suspect-links', 'interfaces', 'releases', 'change', 'dsm'];
+const FEATURE_PAGES = ['traceability', 'review-dashboard', 'statistics', 'suspect-links', 'interfaces', 'releases', 'change', 'dsm'] as const;
 
 function FeatureDashboardsWidget() {
     const { openEntry } = useNavigation();
@@ -566,25 +570,14 @@ function FeatureDashboardsWidget() {
     if (entries.length === 0) return <p className="memo-widget hd-empty"><em>Switch on a feature in Settings to list its pages here.</em></p>;
     return (
         <Rail label="Feature dashboards" per={2.12}>
-            {entries.map((entry, index) => (
-                <WideCard key={entry.id} icon={FEATURE_GLYPHS[entry.id] ?? GLYPHS.page} tone={toneOf(index + 3)} title={entry.label}
+            {entries.map(entry => (
+                <ItemColors key={entry.id} of={entry.id}><WideCard icon={ITEM_GLYPHS[entry.id as typeof FEATURE_PAGES[number]]} title={entry.label}
                     caption={FEATURE_CAPTIONS[entry.id]} chips={[NAV_SECTIONS.find(section => section.id === entry.section)?.label ?? '']}
-                    onOpen={() => openEntry(entry)} />
+                    onOpen={() => openEntry(entry)} /></ItemColors>
             ))}
         </Rail>
     );
 }
-
-const FEATURE_GLYPHS: Record<string, string> = {
-    traceability: 'M3 4h18v16H3zM3 10h18M3 15h18M9 4v16M15 4v16',
-    'review-dashboard': 'M9 4h6v3H9zM6 6h12v15H6zM9 13l2 2 4-4',
-    statistics: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-    'suspect-links': 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
-    interfaces: 'M4 12h6M14 12h6M10 8v8M14 8v8',
-    releases: 'M12 2l9 5v10l-9 5-9-5V7z',
-    change: 'M4 7h13l-3-3M20 17H7l3 3',
-    dsm: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
-};
 
 const FEATURE_CAPTIONS: Record<string, string> = {
     traceability: 'What traces to what',
@@ -655,17 +648,12 @@ const DASHBOARD_PAGE_WIDGETS = { ...DASHBOARD_WIDGETS, ...PERSONAL_WIDGETS };
 export function Dashboard() {
     // Re-render when a feature is switched on or off in Settings: isFeatureEnabled reads the saved list.
     useModelStore(state => state.features);
-    const model = useModelStore(state => state.model);
     const hasRecent = useModelStore(state => !!(state.recentViews.length || state.recentlyVisited.length));
     const hasFavorites = useModelStore(state => state.favorites.length > 0);
-    const viewpoints = useMemo(() => listedViewpoints(model), [model]);
     return (
         <ExploreLandingPage>
             {(hasRecent || hasFavorites) && (
-                <section><h2>Jump back in</h2>{hasRecent ? <JumpBackInWidget /> : <FavoritesWidget />}</section>
-            )}
-            {isFeatureEnabled('custom-dashboards') && viewpoints.length > 0 && (
-                <section><h2>Viewpoint dashboards</h2><ViewpointDashboardsWidget /></section>
+                <section><h2>Recent and starred</h2>{hasRecent ? <JumpBackInWidget /> : <FavoritesWidget />}</section>
             )}
         </ExploreLandingPage>
     );

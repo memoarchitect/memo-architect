@@ -13,18 +13,20 @@
 // how it links to the layers. Nothing here names a kind, a stage or a row.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useModelStore } from '../store/model-store';
 import { useGuideEvaluation } from '../lib/use-guide';
 import { stepsForRole, words, type GuideStepStatus } from '../lib/guide-view';
-import { approvalsOf, axesOf, continuePoint, layerOfStep, scopePath, scopeTree, suppliedParts, type LayerRow, type ScopeNode, layerRows } from '../lib/pathways';
+import { approvalsOf, axesOf, continuePoint, layerOfStep, scopePath, scopeTree, type LayerRow, layerRows } from '../lib/pathways';
 import type { WorkspaceScope } from '../lib/workspace-scope';
 import { roleLabel } from '../lib/role-viewpoints';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { COLOR, FONT } from '../styles/tokens';
-import { useSidePanel } from '../components/side-panel';
-import { ExplorerTreeRow } from '../components/ExplorerTreeRow';
+import { SystemSelect } from '../components/ui/SystemSelect';
+import { useSystemChoices } from '../store/system-choices';
+import { NextStepPanel } from './NextStepPanel';
+import { GuidedHeading } from '../components/GuidedHeading';
 
 // Architect's tokens (index.css :root) where it has them; the teal shades are the mockup's.
 const INK = '#0f766e';
@@ -46,15 +48,12 @@ export function MethodMap() {
     const navigate = useNavigate();
     const problem = useGuideEvaluation();
     const [mine, setMine] = useState(false);
-    const [scopeOpen, setScopeOpen] = useState(true);
-    const [scopeFilter, setScopeFilter] = useState('');
-    const scopeToggle = useRef<HTMLButtonElement>(null);
+    const systemChoices = useSystemChoices();
     const axes = axesOf(guide);
     const [tab, setTab] = useState<string | null>(null);
     const current = tab ?? axes[0] ?? HISTORY;
 
     const tree = useMemo(() => (model ? scopeTree(model) : { roots: [], external: [] }), [model]);
-    const supplied = useMemo(() => (model ? suppliedParts(model, workspace) : []), [model, workspace]);
     const approvals = useMemo(() => (model ? approvalsOf(model, workspace) : { own: [], untied: [] }), [model, workspace]);
     const chosen = workspace ? model?.workspaceMembership?.workspaces.find(w => w.root === workspace) : undefined;
     const path = chosen ? scopePath(tree, chosen.root) : [];
@@ -89,25 +88,24 @@ export function MethodMap() {
     const systemName = chosen?.name ?? (workspace ? 'Selected system' : 'the whole model');
 
     return (
-        <div data-testid="method-map" style={{ flex: 1, display: 'flex', minHeight: 0, background: 'var(--color-bg)', color: 'var(--color-text)' }}>
-            {scopeOpen && <ScopeSelector tree={tree} loading={!model} hasScopeInfo={!!model?.workspaceMembership} workspace={workspace} supplied={supplied.map(part => part.name)}
-                filter={scopeFilter} onFilter={setScopeFilter} onSelect={setWorkspace} onClose={() => { setScopeOpen(false); scopeToggle.current?.focus(); }} />}
-
+        <div data-testid="method-map" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, background: 'var(--color-bg)', color: 'var(--color-text)' }}>
+            <GuidedHeading title="Layers" lead="Each layer of the method, with the steps done for the chosen system." side={<>
+                    {/* The app's one system picker, drawn as a tree: Working on names the system the steps are for. */}
+                    <span data-testid="map-scope" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: FONT.sm, border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: '3px 4px 3px 10px', background: '#fff' }}>
+                        <span style={{ color: COLOR.muted }}>Working on</span>
+                        <SystemSelect tree label="Working on" disabled={!model?.workspaceMembership} choices={systemChoices}
+                            leading={[{ value: '', label: 'Whole model' }]} value={workspace ?? ''} onChange={next => setWorkspace(next || null)}
+                            title={path.length > 1 ? path.map(node => node.name).join(' ▸ ') : systemName}
+                            style={{ border: 'none', background: SOFT_BLUE, borderRadius: 6, padding: '3px 10px', fontWeight: 600, color: TITLE, maxWidth: 420 }} />
+                        {chosen && <span style={{ fontSize: 10, fontWeight: 700, color: '#1D4ED8', padding: '1px 6px 1px 0' }}>{chosen.scope === 'sos' ? 'SYSTEM OF SYSTEMS' : chosen.scope === 'virtual' ? 'VIRTUAL SYSTEM' : 'SYSTEM'}</span>}
+                    </span></>} />
+            <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
             <div style={{ flex: 1, overflow: 'auto', padding: '20px 28px 32px', minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-                    <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0, color: TITLE }}>Guided Pathways</h1>
-                    <button ref={scopeToggle} type="button" data-testid="map-scope" aria-label="Choose working scope" aria-expanded={scopeOpen}
-                        aria-controls="method-scope-selector" onClick={() => setScopeOpen(open => !open)}
-                        style={{ cursor: 'pointer', textAlign: 'left', fontSize: FONT.sm, border: `1px solid ${COLOR.border}`, borderRadius: 6, padding: '2px 10px', background: '#fff' }}>
-                        <span style={{ color: COLOR.muted }}>Working on: </span>
-                        {path.length > 1 ? path.map(node => node.name).join(' ▸ ') : systemName}
-                        {chosen && <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 700, color: '#1D4ED8', background: SOFT_BLUE, padding: '1px 6px', borderRadius: 4 }}>{chosen.scope === 'sos' ? 'SYSTEM OF SYSTEMS' : chosen.scope === 'virtual' ? 'VIRTUAL SYSTEM' : 'SYSTEM'}</span>}
-                        <span aria-hidden style={{ marginLeft: 8 }}>{scopeOpen ? '▴' : '▾'}</span>
-                    </button>
-                </div>
                 {problem && <p data-testid="map-problem" style={{ fontSize: FONT.sm, color: '#B42318' }}>{problem}</p>}
 
-                {next && (
+                {isFeatureEnabled('next-step') && <NextStepPanel />}
+
+                {next && !isFeatureEnabled('next-step') && (
                     <div data-testid="continue-card" style={{ display: 'flex', alignItems: 'center', gap: 16, border: `1.5px solid ${COLOR.accent}`, background: '#fff', borderRadius: 10, padding: '12px 18px', margin: '0 0 14px', maxWidth: 1100 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 11, color: INK, fontWeight: 600, letterSpacing: '0.06em' }}>{next.step.id === lastStep ? 'CONTINUE WHERE YOU LEFT OFF' : 'A PLACE TO START'}</div>
@@ -163,81 +161,7 @@ export function MethodMap() {
                 )}
                 <p style={{ fontSize: FONT.xs, color: COLOR.muted, marginTop: 14 }}>Rows, their views and links are read from the ontology; steps and progress from the method.</p>
             </div>
-        </div>
-    );
-}
-
-/** A filtered hierarchy retains the path to every matching descendant. */
-function matchingScopes(nodes: ScopeNode[], query: string): ScopeNode[] {
-    if (!query) return nodes;
-    return nodes.flatMap(node => {
-        if (node.name.toLocaleLowerCase().includes(query)) return [node];
-        const children = matchingScopes(node.children, query);
-        return children.length ? [{ ...node, children }] : [];
-    });
-}
-
-function ScopeSelector({ tree, loading, hasScopeInfo, workspace, supplied, filter, onFilter, onSelect, onClose }: {
-    tree: ReturnType<typeof scopeTree>; loading: boolean; hasScopeInfo: boolean; workspace: string | null; supplied: string[];
-    filter: string; onFilter: (value: string) => void; onSelect: (root: string | null) => void; onClose: () => void;
-}) {
-    useSidePanel();
-    const query = filter.trim().toLocaleLowerCase();
-    const roots = matchingScopes(tree.roots, query);
-    const external = tree.external.filter(system => system.name.toLocaleLowerCase().includes(query));
-    return (
-        <aside id="method-scope-selector" data-testid="scope-tree" aria-label="Working scope"
-            style={{ width: 230, flexShrink: 0, borderRight: `1px solid ${COLOR.border}`, background: '#FFFFFF', padding: '14px 10px', overflow: 'auto' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 4px 8px' }}>
-                <span style={{ fontSize: 11, color: COLOR.faint, fontWeight: 600, letterSpacing: '0.06em' }}>WORK ON</span>
-                <button type="button" data-testid="scope-minimize" aria-label="Minimize system selector" onClick={onClose} style={quietLink}>‹</button>
-            </div>
-            <p style={{ fontSize: FONT.xs, color: COLOR.muted, margin: '0 4px 10px' }}>Choose one system, or the whole model.</p>
-            <input type="search" aria-label="Filter systems" placeholder="Filter systems…" value={filter}
-                onChange={event => onFilter(event.target.value)}
-                style={{ boxSizing: 'border-box', width: '100%', padding: '7px 8px', border: `1px solid ${COLOR.border}`, borderRadius: 6, marginBottom: 8, font: 'inherit', fontSize: FONT.sm }} />
-            <button type="button" data-testid="scope-whole-model" aria-pressed={workspace === null} onClick={() => onSelect(null)}
-                style={{ ...lightButton, width: '100%', textAlign: 'left', marginBottom: 8, background: workspace === null ? SOFT_TEAL : '#fff', color: workspace === null ? INK : COLOR.primary }}>
-                Whole model
-            </button>
-            {loading && <p role="status" style={{ fontSize: FONT.sm, color: COLOR.muted }}>Loading system choices…</p>}
-            {!loading && !hasScopeInfo && <p role="status" style={{ fontSize: FONT.sm, color: COLOR.muted }}>System scope information is not available in this snapshot.</p>}
-            {!loading && hasScopeInfo && tree.roots.length === 0 && tree.external.length === 0 && <p style={{ fontSize: FONT.xs, color: COLOR.muted }}>The model declares no system yet.</p>}
-            <div role="tree" aria-label="Systems" style={{ margin: '0 -6px' }}>{roots.map(node => <ScopeRow key={node.root} node={node} depth={0} selected={workspace} onSelect={onSelect} />)}</div>
-            {!loading && hasScopeInfo && query && roots.length === 0 && external.length === 0 && <p role="status" style={{ fontSize: FONT.sm, color: COLOR.muted }}>No systems match.</p>}
-            <div data-testid="scope-external" style={{ fontSize: FONT.xs, color: COLOR.muted, margin: '14px 4px 4px' }}>
-                Outside the boundary: {external.length === 0 ? (query ? 'no matches' : 'none yet') : external.map(system => (
-                    <button type="button" key={system.root} aria-pressed={workspace === system.root} onClick={() => onSelect(system.root)}
-                        style={{ ...quietLink, background: workspace === system.root ? SOFT_TEAL : 'transparent', fontWeight: workspace === system.root ? 600 : 400 }}>{system.name}</button>
-                ))}
-            </div>
-            <div data-testid="scope-supplied" style={{ fontSize: FONT.xs, color: COLOR.muted, margin: '6px 4px' }}>
-                Supplied: {supplied.length === 0 ? 'none' : supplied.join(', ')}
-            </div>
-        </aside>
-    );
-}
-
-function ScopeRow({ node, depth, selected, onSelect }: { node: ScopeNode; depth: number; selected: string | null; onSelect: (root: string) => void }) {
-    const [open, setOpen] = useState(true);
-    const note = node.scope === 'sos' ? 'system of systems' : node.scope === 'virtual' ? 'virtual system' : node.origin === 'external' ? 'external' : undefined;
-    return (
-        <>
-            <ExplorerTreeRow
-                testId="scope-node"
-                id={node.root}
-                label={node.name}
-                title={node.root}
-                depth={depth}
-                hasChildren={node.children.length > 0}
-                expanded={open}
-                onToggle={() => setOpen(value => !value)}
-                selected={node.root === selected}
-                onClick={() => onSelect(node.root)}
-                trailing={note && <span style={{ fontSize: 11, color: COLOR.faint, flexShrink: 0 }}>{note}</span>}
-            />
-            {open && node.children.map(child => <ScopeRow key={child.root} node={child} depth={depth + 1} selected={selected} onSelect={onSelect} />)}
-        </>
+        </div></div>
     );
 }
 
@@ -267,7 +191,7 @@ function LayerRowView({ row, number, continuing, onOpen, onImport }: {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: FONT.md, fontWeight: 700, color: TITLE }}>
-                    {number !== undefined && <span style={{ color: '#7C3AED', marginRight: 6 }}>{number}</span>}{layer.label}
+                    {number !== undefined && <span style={{ color: COLOR.muted, marginRight: 6 }}>{number}</span>}{layer.label}
                 </div>
                 <div style={{ fontSize: FONT.sm, color: COLOR.secondary }}>
                     {layer.purpose}{layer.standardReference ? ` · ${layer.standardReference}` : ''}
@@ -376,7 +300,6 @@ function ConfidenceStrip({ rows, system, approvals, onHistory }: { rows: LayerRo
 /** "State and mode" as "state and mode" in a sentence; "UI layout" keeps its acronym. */
 const lowerFirst = (text: string) => /^[A-Z]{2}/.test(text) ? text : text.charAt(0).toLowerCase() + text.slice(1);
 
-const quietLink: React.CSSProperties = { background: 'none', border: 0, padding: '0 4px 0 0', cursor: 'pointer', color: INK, fontSize: FONT.xs };
 const darkButton: React.CSSProperties = { background: TITLE, color: '#fff', border: 0, borderRadius: 6, padding: '6px 14px', fontSize: FONT.sm, fontWeight: 600, cursor: 'pointer' };
 const lightButton: React.CSSProperties = { background: '#fff', color: TITLE, border: `1px solid ${COLOR.border}`, borderRadius: 6, padding: '5px 12px', fontSize: FONT.sm, cursor: 'pointer' };
 const startButton: React.CSSProperties = { background: SOFT_TEAL, color: INK, border: '1px solid #bfe9dd', borderRadius: 6, padding: '5px 12px', fontSize: FONT.sm, fontWeight: 600, cursor: 'pointer' };

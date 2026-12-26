@@ -218,7 +218,7 @@ function buildStandardsList(profile: DeviceProfile): string[] {
         standards.push('21 CFR Part 820');
     }
     if (profile.cybersecurity) {
-        standards.push('IEC 81001-5-1:2021', 'FDA Cybersecurity Guidance 2023');
+        standards.push('IEC 81001-5-1:2021', 'FDA Cybersecurity Guidance');
     }
     if (profile.electrical) {
         standards.push('IEC 60601-1');

@@ -2,25 +2,35 @@
 //
 // The screens read the way the viewpoint book reads, and with its parts: contents on the left (the software heading
 // its screens, a screen as a chapter, its regions as sections), the page in the middle, previous and next at the
-// foot. A page shows its picture — the whole capture for a screen, the region cropped out of it for a region — with
-// the regions below it numbered on the picture, and the summary and description the model holds.
+// foot (`BookTurn`). Aggregated child-region relations use Layer 1 `FoldingSections` + `DataSheet`, and screen
+// navigation linking uses Layer 2 `linkOpensScreen` from `ElementInspector`.
 //
-// Nothing is written here. "Edit screen" hands over to the screen editor at the same place.
+// Nothing is written here except optional `NavigatesTo` links. "Edit screen" hands over to the screen editor.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { MemoElement, MemoModelDTO } from '@engine/browser';
+import { useNavigate } from 'react-router-dom';
+import { relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { isStaticViewer } from '../config/feature-flags';
-import { useModelStore } from '../store/model-store';
+import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
+import { ElementRelationships } from '../components/element-profile/ElementRelationships';
+import { BookTurn } from '../components/ui/BookFrame';
 import { DisclosureButton } from '../components/ui/DisclosureButton';
-import { SearchField } from '../components/ui/Controls';
+import { SearchField, Segmented } from '../components/ui/Controls';
+import { SystemSelect } from '../components/ui/SystemSelect';
+import { DataSheet, FoldingSections, type SheetColumn } from '../components/ui-core';
+import { describe, linkOpensScreen } from '../components/widgets/ElementInspector';
 import { MemoMarkdownView } from '../components/memo-markdown/MemoMarkdownView';
 import { renderDashboardHtml } from '../dhf/document-renderer';
 import { documentThemeCss } from '../dhf/document-theme';
-import { COLOR } from '../styles/tokens';
+import { ontologyKindOf } from '../lib/element-presentation';
+import { ontologyLabel } from '../lib/ontology-labels';
+import { elementUrl } from '../router';
+import { COLOR, FONT } from '../styles/tokens';
 import { citedId, figureCallouts, screenPages, type FigureCallout, type ScreenChapter, type ScreenFigure, type ScreenSection } from '../lib/ui-screen-book';
 import './viewpoint-book.css';
 
 export interface ScreenBookGroup {
     key: string;
+    systemId?: string;
     heading: string;
     chapters: ScreenChapter[];
 }
@@ -87,43 +97,267 @@ export function ScreenFigureView({ figure, callouts = [], label, onCallout, maxH
     </figure>;
 }
 
-export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onEdit }: {
+interface UiScreensBookProps {
     model: MemoModelDTO;
     groups: ScreenBookGroup[];
+    /** Preferred system/software group to open on when no explicit screen or group is chosen yet. */
+    defaultGroupKey?: string;
     /** The screen being read, by element id; the first screen when absent. */
     chapterId?: string;
     /** The region being read, by element id; the screen's own page when absent. */
     sectionId?: string;
     onRead: (screenId: string, regionId?: string) => void;
     onEdit: (chapter: ScreenChapter, section?: ScreenSection) => void;
-}) {
+    onAddScreen?: () => void;
+}
+
+interface AggregatedRelationRow {
+    key: string;
+    target: MemoElement;
+    relationLabel: string;
+    viaSection: ScreenSection;
+}
+
+const bookColors = { '--ink': COLOR.accentDark, '--sub': COLOR.secondary, '--muted': COLOR.muted,
+    '--line': COLOR.borderLight, '--spot': COLOR.accent, '--paper': COLOR.surface } as CSSProperties;
+
+export function UiScreensBook(props: UiScreensBookProps) {
+    const groups = useMemo(() => props.groups.filter(group => group.chapters.length > 0), [props.groups]);
+    if (groups.length === 0) return <div className="book-reader" style={bookColors}><div className="library-inner">
+        <p role="status">No UI screens yet. Add a screen in Edit to begin.</p>
+    </div></div>;
+    return <ScreenReader {...props} groups={groups} />;
+}
+
+/** The reader itself; `groups` has at least one, and each has at least one screen. */
+function ScreenReader({ model, groups, defaultGroupKey, chapterId, sectionId, onRead, onEdit, onAddScreen }: UiScreensBookProps) {
     const settings = useModelStore(s => s.dhfSettings);
+    const connected = useModelStore(s => s.connected);
+    const pinned = useModelStore(s => s.pinned);
+    const createRelationship = useModelStore(s => s.createRelationship);
     const theme = useMemo(() => documentThemeCss(settings), [settings]);
+    const navigate = useNavigate();
+    const [selectedGroupKey, setSelectedGroupKey] = useState<string>('');
     const [search, setSearch] = useState('');
     const [expanded, setExpanded] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
+    const [activeTab, setActiveTab] = useState<'description' | 'relations'>('description');
+    const [linkingScreen, setLinkingScreen] = useState(false);
+    const [linkBusy, setLinkBusy] = useState(false);
+    const [linkStatus, setLinkStatus] = useState<string | null>(null);
     const toc = useRef<HTMLElement>(null);
-    const chapters = useMemo(() => groups.flatMap(group => group.chapters), [groups]);
+
+    const allChapters = useMemo(() => groups.flatMap(group => group.chapters), [groups]);
+    const activeGroup = useMemo(() => {
+        if (selectedGroupKey) {
+            const found = groups.find(g => g.key === selectedGroupKey);
+            if (found) return found;
+        }
+        if (chapterId) {
+            const byChapter = groups.find(g => g.chapters.some(c => c.screen.id === chapterId));
+            if (byChapter) return byChapter;
+        }
+        if (defaultGroupKey) {
+            const byDefault = groups.find(g => g.key === defaultGroupKey);
+            if (byDefault) return byDefault;
+        }
+        return groups[0];
+    }, [groups, selectedGroupKey, chapterId, defaultGroupKey]);
+
+    const chapters = useMemo(() => activeGroup.chapters, [activeGroup]);
     const chapter = chapters.find(c => c.screen.id === chapterId) ?? chapters[0];
-    const section = chapter?.sections.find(s => s.element.id === sectionId);
+    const section = chapter.sections.find(s => s.element.id === sectionId);
     const query = search.trim().toLowerCase();
-    useEffect(() => setExpanded(null), [chapter?.screen.id]);
+    useEffect(() => { setExpanded(null); setLinkingScreen(false); setLinkStatus(null); }, [chapter.screen.id, section?.element.id]);
     useEffect(() => {
         if (!query) toc.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
     }, [chapter, section, query]);
-
-    const colors = { '--ink': COLOR.accentDark, '--sub': COLOR.secondary, '--muted': COLOR.muted,
-        '--line': COLOR.borderLight, '--spot': COLOR.accent, '--paper': COLOR.surface } as CSSProperties;
-    if (!chapter) return <div className="book-reader" style={colors}><div className="library-inner">
-        <p role="status">No UI screens yet. Add a screen in Edit to begin.</p>
-    </div></div>;
 
     const read = (screenId: string, regionId?: string) => { onRead(screenId, regionId); setOpen(false); setSearch(''); };
     const pages = screenPages(chapters);
     const index = pages.findIndex(page => page.chapter === chapter && page.section === section);
     const element = section?.element ?? chapter.screen;
-    const summary = element.attributes?.['shortDescription']?.trim() ?? '';
-    const description = element.doc?.trim() ?? '';
+    const relationships = useMemo(() => {
+        const all = getRelationshipsForElement(model, element.id);
+        return {
+            outgoing: all.filter(r => r.sourceId === element.id),
+            incoming: all.filter(r => r.targetId === element.id),
+        };
+    }, [model, element.id]);
+
+    const descendantSections = useMemo(() => {
+        if (!section) return chapter.sections;
+        const byId = new Map(chapter.sections.map(s => [s.element.id, s]));
+        const out: ScreenSection[] = [];
+        const walk = (ids: readonly string[], seen: Set<string>) => {
+            for (const id of ids) {
+                if (seen.has(id)) continue;
+                seen.add(id);
+                const s = byId.get(id);
+                if (!s) continue;
+                out.push(s);
+                walk(s.childIds, seen);
+            }
+        };
+        walk(section.childIds, new Set([section.element.id]));
+        return out;
+    }, [chapter.sections, section]);
+
+    const aggregatedChildRelations = useMemo(() => {
+        if (descendantSections.length === 0) return [];
+        const registries = getRegistries(model);
+        const scopeIds = new Set([element.id, ...descendantSections.map(s => s.element.id)]);
+        const byType = new Map<string, { kind: string; label: string; rows: AggregatedRelationRow[] }>();
+        for (const childSec of descendantSections) {
+            const rels = getRelationshipsForElement(model, childSec.element.id);
+            for (const rel of rels) {
+                const isOut = rel.sourceId === childSec.element.id;
+                const otherId = isOut ? rel.targetId : rel.sourceId;
+                if (scopeIds.has(otherId)) continue;
+                const other = model.elements[otherId];
+                if (!other) continue;
+                const kind = ontologyKindOf(model, registries, other.kind) || other.kind;
+                const label = ontologyLabel(model.registries, kind);
+                const dir = isOut ? '→' : '←';
+                const relationLabel = `${rel.type.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())} ${dir}`;
+                const entry = byType.get(label) ?? { kind, label, rows: [] };
+                const key = `${other.id}|${relationLabel}|${childSec.element.id}`;
+                if (!entry.rows.some(r => r.key === key)) {
+                    entry.rows.push({ key, target: other, relationLabel, viaSection: childSec });
+                }
+                byType.set(label, entry);
+            }
+        }
+        return [...byType.values()].sort((a, b) => a.label.localeCompare(b.label));
+    }, [model, element.id, descendantSections]);
+
+    const directRelCount = relationships.outgoing.length + relationships.incoming.length;
+    const aggRelCount = aggregatedChildRelations.reduce((sum, g) => sum + g.rows.length, 0);
+    const totalRelCount = directRelCount + aggRelCount;
+
+    const screenById = useMemo(() => new Map(allChapters.map(c => [c.screen.id, c])), [allChapters]);
+    const sectionOwnerById = useMemo(() => {
+        const map = new Map<string, { chapter: ScreenChapter; section: ScreenSection }>();
+        for (const c of allChapters) {
+            for (const s of c.sections) map.set(s.element.id, { chapter: c, section: s });
+        }
+        return map;
+    }, [allChapters]);
+
+    const navigation = useMemo(() => relationshipsOfType(model, 'navigatesTo'), [model]);
+    const opensScreens = useMemo(() => {
+        const seen = new Set<string>();
+        const out: ScreenChapter[] = [];
+        for (const rel of navigation) {
+            if (rel.sourceId !== element.id) continue;
+            const target = screenById.get(rel.targetId);
+            if (target && !seen.has(target.screen.id)) {
+                seen.add(target.screen.id);
+                out.push(target);
+            }
+        }
+        return out;
+    }, [navigation, element.id, screenById]);
+
+    const openedFrom = useMemo(() => {
+        const out: { id: string; label: string; screenId: string; regionId?: string }[] = [];
+        const seen = new Set<string>();
+        for (const rel of navigation) {
+            if (rel.targetId !== element.id || seen.has(rel.sourceId)) continue;
+            seen.add(rel.sourceId);
+            const sec = sectionOwnerById.get(rel.sourceId);
+            if (sec) {
+                out.push({
+                    id: rel.sourceId,
+                    label: `${titleOf(sec.chapter.screen)} › ${sec.section.number} ${titleOf(sec.section.element)}`,
+                    screenId: sec.chapter.screen.id,
+                    regionId: sec.section.element.id,
+                });
+            } else {
+                const srcScreen = screenById.get(rel.sourceId);
+                if (srcScreen) {
+                    out.push({ id: rel.sourceId, label: titleOf(srcScreen.screen), screenId: srcScreen.screen.id });
+                }
+            }
+        }
+        return out;
+    }, [navigation, element.id, sectionOwnerById, screenById]);
+
+    const writable = connected && !pinned && !isStaticViewer();
+    const linkAction = useMemo(() => {
+        const already = new Set([chapter.screen.id, ...opensScreens.map(c => c.screen.id)]);
+        return linkOpensScreen(allChapters.filter(c => !already.has(c.screen.id)).map(c => c.screen));
+    }, [allChapters, chapter.screen.id, opensScreens]);
+
+    const handleLinkScreen = async (targetScreenId: string) => {
+        setLinkBusy(true);
+        setLinkStatus(null);
+        const outcome = await createRelationship({
+            type: linkAction.type,
+            sourceId: element.id,
+            targetId: targetScreenId,
+            direction: linkAction.direction,
+            selectedElementId: element.id,
+        });
+        setLinkBusy(false);
+        if (outcome.success) {
+            setLinkingScreen(false);
+            setLinkStatus('Linked navigation target.');
+        } else {
+            setLinkStatus(outcome.error ?? 'Could not link screen.');
+        }
+    };
+
+    const openTargetProfile = (target: MemoElement) => {
+        const store = useModelStore.getState();
+        store.selectElement(target.id);
+        store.setActiveMode('catalog');
+        store.setActiveView({ type: 'element-detail', elementId: target.id });
+        navigate(elementUrl(target));
+    };
+
+    const aggColumns = useMemo<SheetColumn<AggregatedRelationRow>[]>(() => [
+        {
+            id: 'id',
+            label: 'ID',
+            width: 110,
+            value: row => row.target.shortId ?? String(row.target.attributes?.providedId ?? '—'),
+        },
+        {
+            id: 'name',
+            label: 'Name',
+            value: row => row.target.name,
+            render: row => (
+                <button type="button" className="uc-link" onClick={() => openTargetProfile(row.target)}>
+                    {row.target.name}
+                </button>
+            ),
+        },
+        {
+            id: 'relation',
+            label: 'Relation',
+            width: 145,
+            value: row => row.relationLabel,
+            render: row => (
+                <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, color: '#1D4ED8', background: '#EFF6FF', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>
+                    {row.relationLabel}
+                </span>
+            ),
+        },
+        {
+            id: 'fromRegion',
+            label: 'From region',
+            width: 180,
+            value: row => `${row.viaSection.number} ${titleOf(row.viaSection.element)}`,
+            render: row => (
+                <button type="button" className="uc-link" onClick={() => read(chapter.screen.id, row.viaSection.element.id)}>
+                    {row.viaSection.number} {titleOf(row.viaSection.element)}
+                </button>
+            ),
+        },
+    ], [chapter.screen.id]);
+
+    const { short: summary, long: description } = describe(element);
     const labelText = element.attributes?.['labelText']?.trim();
     const figure = section ? section.figure : chapter.figure;
     const childIds = section ? section.childIds : chapter.childIds;
@@ -133,7 +367,17 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
     const matches = (s: ScreenSection) => !query || [titleOf(s.element), s.number, citedId(s.element),
         s.element.attributes?.['shortDescription'], s.element.doc].join(' ').toLowerCase().includes(query);
 
-    return <div className="book-reader" style={colors} data-open={open}>
+    const turnTarget = (at: number) => {
+        const page = pages[at];
+        if (!page) return undefined;
+        const target = page.section?.element ?? page.chapter.screen;
+        return {
+            title: `${page.section?.number ?? page.chapter.number} ${titleOf(target)}`,
+            onOpen: () => read(page.chapter.screen.id, page.section?.element.id),
+        };
+    };
+
+    return <div className="book-reader" style={bookColors} data-open={open}>
         <style>{theme}{'.ui-screens-toolbar{display:none}@media (max-width:760px){.book-reader .ui-screens-toolbar{display:flex}}'}</style>
         <header className="book-toolbar ui-screens-toolbar" style={{ alignItems: 'center', gap: 12, padding: '10px 20px', borderBottom: `1px solid ${COLOR.borderLight}` }}>
             <strong style={{ flex: 1 }}>UI Screens</strong>
@@ -141,24 +385,51 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
         </header>
         <div className="book-body">
             <aside className="book-index">
-                <h2>Screens</h2>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                    <h2 style={{ margin: 0 }}>Screens</h2>
+                    {onAddScreen && !isStaticViewer() && (
+                        <button type="button" className="ui-pill" style={{ fontSize: 11.5, padding: '3px 9px' }} onClick={onAddScreen}>
+                            + Add screen
+                        </button>
+                    )}
+                </div>
+                {groups.length > 0 && (
+                    <div style={{ marginBottom: 8 }}>
+                        <SystemSelect
+                            label="Software system"
+                            choices={groups.map(g => ({
+                                key: g.key,
+                                value: g.key,
+                                label: g.heading,
+                                depth: 0,
+                            }))}
+                            value={activeGroup.key}
+                            onChange={nextKey => {
+                                setSelectedGroupKey(nextKey);
+                                const nextGroup = groups.find(g => g.key === nextKey);
+                                if (nextGroup?.chapters[0]) read(nextGroup.chapters[0].screen.id);
+                            }}
+                            style={{ width: '100%' }}
+                        />
+                    </div>
+                )}
                 <SearchField value={search} onChange={setSearch} placeholder="Search screens and regions" />
                 <nav ref={toc} aria-label="Screens and regions">
-                    {groups.map(group => {
-                        const shown = group.chapters.filter(c => !query
+                    {activeGroup && (() => {
+                        const shown = activeGroup.chapters.filter(c => !query
                             || [titleOf(c.screen), citedId(c.screen), c.screen.attributes?.['shortDescription']].join(' ').toLowerCase().includes(query)
                             || c.sections.some(matches));
                         if (!shown.length) return null;
-                        return <div key={group.key}>
-                            <h3>{group.heading}</h3>
-                            {shown.map(c => {
+                        return <div key={activeGroup.key}>
+                            <h3>{activeGroup.heading}</h3>
+                            {shown.map((c, idx) => {
                                 const active = c === chapter;
                                 const unfolded = !!query || (expanded ?? chapter.screen.id) === c.screen.id;
                                 return <div key={c.screen.id}>
                                     <DisclosureButton className="book-chapter" data-active={active} expanded={unfolded}
                                         aria-current={active && !section ? 'page' : undefined}
                                         onClick={() => { if (!active || section) read(c.screen.id); setExpanded(unfolded && active && !section ? '' : c.screen.id); }}>
-                                        <span>{c.number}.</span>{titleOf(c.screen)}
+                                        <span>{idx + 1}.</span>{titleOf(c.screen)}
                                     </DisclosureButton>
                                     {unfolded && c.sections.filter(matches).map(s =>
                                         <button key={s.element.id} className="book-section" style={{ paddingLeft: 24 + (s.depth - 1) * 14 }}
@@ -169,7 +440,7 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
                                 </div>;
                             })}
                         </div>;
-                    })}
+                    })()}
                     {query && <p className="book-empty">No matching screens or regions</p>}
                 </nav>
             </aside>
@@ -188,40 +459,184 @@ export function UiScreensBook({ model, groups, chapterId, sectionId, onRead, onE
                         </button>}
                     </div>
                     <div className="book-meta">{[citedId(element), formLabel(element), labelText && `Label “${labelText}”`].filter(Boolean).join(' · ')}</div>
-                    {summary && <Prose text={summary} model={model} />}
-                    {description && description.replace(/\s+/g, ' ') !== summary.replace(/\s+/g, ' ') && <Prose text={description} model={model} />}
-                    {!summary && !description && <p className="book-intro" style={{ fontStyle: 'italic' }}>
-                        No description yet.{!isStaticViewer() && ' Add one with Edit screen.'}</p>}
-                    {section?.visibilityNote && <p role="note" style={{ fontSize: 13, color: COLOR.warning, margin: '0 0 14px' }}>{section.visibilityNote}</p>}
-                    {figure
-                        ? <ScreenFigureView figure={figure} callouts={callouts} label={`${heading} ${titleOf(element)}`}
-                            onCallout={id => read(chapter.screen.id, id)} />
-                        : <p className="book-meta">{section && !section.rect && chapter.figure
-                            ? 'This region has no bounds yet, so it cannot be cut out of the capture. Draw it in Edit screen.'
-                            : 'No screen capture is attached to this screen.'}</p>}
-                    {children.length > 0 && <section>
-                        <h3 style={{ fontSize: 15, fontWeight: 650, margin: '8px 0 10px' }}>{section ? 'Parts of this region' : 'Regions of this screen'}</h3>
-                        <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
-                            {children.map(child => <li key={child.element.id} style={{ display: 'flex', gap: 12 }}>
-                                <span style={{ color: 'var(--teal)', fontVariantNumeric: 'tabular-nums', minWidth: 44 }}>{child.number}</span>
-                                <div>
-                                    <button style={{ background: 'none', border: 0, padding: 0, font: 'inherit', fontWeight: 600, color: 'var(--ink)', cursor: 'pointer', textAlign: 'left' }}
-                                        onClick={() => read(chapter.screen.id, child.element.id)}>{titleOf(child.element)}</button>
-                                    <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.5 }}>
-                                        {child.element.attributes?.['shortDescription']?.trim() || <em style={{ color: 'var(--muted)' }}>No description yet.</em>}
-                                    </div>
+                    <div style={{ margin: '12px 0 18px', paddingBottom: 10, borderBottom: `1px solid ${COLOR.borderLight}` }}>
+                        <Segmented
+                            label="Screen tabs"
+                            options={[
+                                { value: 'description' as const, label: 'Description' },
+                                { value: 'relations' as const, label: `Relations (${totalRelCount})` },
+                            ]}
+                            value={activeTab}
+                            onChange={setActiveTab}
+                        />
+                    </div>
+                    {activeTab === 'description' && <>
+                        {summary && <Prose text={summary} model={model} />}
+                        {description && description.replace(/\s+/g, ' ') !== summary.replace(/\s+/g, ' ') && <Prose text={description} model={model} />}
+                        {!summary && !description && <p className="book-intro" style={{ fontStyle: 'italic' }}>
+                            No description yet.{!isStaticViewer() && ' Add one with Edit screen.'}</p>}
+                        {section?.visibilityNote && <p role="note" style={{ fontSize: 13, color: COLOR.warning, margin: '0 0 14px' }}>{section.visibilityNote}</p>}
+                        {figure
+                            ? <ScreenFigureView figure={figure} callouts={callouts} label={`${heading} ${titleOf(element)}`}
+                                onCallout={id => read(chapter.screen.id, id)} />
+                            : <p className="book-meta">{section && !section.rect && chapter.figure
+                                ? 'This region has no bounds yet, so it cannot be cut out of the capture. Draw it in Edit screen.'
+                                : 'No screen capture is attached to this screen.'}</p>}
+                        <section style={{ marginTop: 12 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, margin: '8px 0 10px' }}>
+                                <h3 style={{ fontSize: 15, fontWeight: 650, margin: 0 }}>
+                                    {section ? 'Parts of this region' : 'Regions of this screen'} ({children.length})
+                                </h3>
+                                {!isStaticViewer() && (
+                                    <button type="button" className="ui-pill" style={{ fontSize: 12 }} onClick={() => onEdit(chapter, section)}>
+                                        + Define child region
+                                    </button>
+                                )}
+                            </div>
+                            {children.length > 0 ? (
+                                <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
+                                    {children.map(child => <li key={child.element.id} style={{ display: 'flex', gap: 12 }}>
+                                        <span style={{ color: 'var(--teal)', fontVariantNumeric: 'tabular-nums', minWidth: 44 }}>{child.number}</span>
+                                        <div>
+                                            <button style={{ background: 'none', border: 0, padding: 0, font: 'inherit', fontWeight: 600, color: 'var(--ink)', cursor: 'pointer', textAlign: 'left' }}
+                                                onClick={() => read(chapter.screen.id, child.element.id)}>{titleOf(child.element)}</button>
+                                            <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.5 }}>
+                                                {child.element.attributes?.['shortDescription']?.trim() || <em style={{ color: 'var(--muted)' }}>No description yet.</em>}
+                                            </div>
+                                        </div>
+                                    </li>)}
+                                </ol>
+                            ) : (
+                                <p style={{ margin: 0, fontSize: 13, color: COLOR.faint, fontStyle: 'italic' }}>
+                                    No child regions defined yet.
+                                </p>
+                            )}
+                        </section>
+
+                        {/* Screen / window navigation (`NavigatesTo`): clicking a region or menu item opens another screen */}
+                        {(opensScreens.length > 0 || openedFrom.length > 0 || writable) && (
+                            <section aria-label="Screen navigation" style={{ marginTop: 20, paddingTop: 14, borderTop: `1px solid ${COLOR.borderLight}`, display: 'grid', gap: 10 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                                    <h3 style={{ fontSize: 14, fontWeight: 650, margin: 0, color: COLOR.primary }}>Screen / window navigation</h3>
+                                    {writable && linkAction.candidates.length > 0 && (
+                                        <button type="button" className="ui-pill" style={{ fontSize: 12 }} onClick={() => setLinkingScreen(v => !v)}>
+                                            {linkingScreen ? 'Cancel' : linkAction.label}
+                                        </button>
+                                    )}
                                 </div>
-                            </li>)}
-                        </ol>
-                    </section>}
-                    <footer>{[-1, 1].map(delta => {
-                        const page = pages[index + delta];
-                        if (!page) return null;
-                        const target = page.section?.element ?? page.chapter.screen;
-                        return <button data-next={delta > 0} key={delta} onClick={() => read(page.chapter.screen.id, page.section?.element.id)}>
-                            <small>{delta < 0 ? '← Previous' : 'Next →'}</small>{page.section?.number ?? page.chapter.number} {titleOf(target)}
-                        </button>;
-                    })}</footer>
+                                {linkingScreen && (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 8, background: COLOR.surfaceAlt, border: `1px solid ${COLOR.borderLight}` }}>
+                                        <span style={{ fontSize: 12, color: COLOR.muted }}>Clicking this opens:</span>
+                                        <select
+                                            aria-label={linkAction.prompt}
+                                            disabled={linkBusy}
+                                            defaultValue=""
+                                            onChange={e => { if (e.target.value) void handleLinkScreen(e.target.value); }}
+                                            style={{ fontSize: 12.5, padding: '4px 8px', borderRadius: 6, border: `1px solid ${COLOR.border}`, background: '#FFFFFF' }}
+                                        >
+                                            <option value="" disabled>Choose a screen…</option>
+                                            {linkAction.candidates.map(candidate => (
+                                                <option key={candidate.id} value={candidate.id}>{titleOf(candidate)}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                )}
+                                {linkStatus && <div style={{ fontSize: 12, color: COLOR.muted }}>{linkStatus}</div>}
+                                {opensScreens.length > 0 && (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                        {opensScreens.map(target => (
+                                            <button
+                                                key={target.screen.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    const ownerGroup = groups.find(g => g.chapters.some(c => c.screen.id === target.screen.id));
+                                                    if (ownerGroup) setSelectedGroupKey(ownerGroup.key);
+                                                    read(target.screen.id);
+                                                }}
+                                                style={{
+                                                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                                                    padding: '6px 12px', borderRadius: 8,
+                                                    border: `1px solid ${COLOR.border}`, background: '#EFF6FF',
+                                                    color: '#0F628B', fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
+                                                }}
+                                            >
+                                                <span>Opens → {titleOf(target.screen)}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                                {openedFrom.length > 0 && (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 12, color: COLOR.muted }}>
+                                        <span>Opened from:</span>
+                                        {openedFrom.map(src => (
+                                            <button
+                                                key={src.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    const ownerGroup = groups.find(g => g.chapters.some(c => c.screen.id === src.screenId));
+                                                    if (ownerGroup) setSelectedGroupKey(ownerGroup.key);
+                                                    read(src.screenId, src.regionId);
+                                                }}
+                                                style={{
+                                                    border: `1px solid ${COLOR.borderLight}`, background: COLOR.surfaceAlt,
+                                                    borderRadius: 999, padding: '2px 9px', color: COLOR.secondary,
+                                                    fontSize: 12, cursor: 'pointer',
+                                                }}
+                                            >
+                                                ← {src.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </section>
+                        )}
+                    </>}
+                    {activeTab === 'relations' && (
+                        <div style={{ display: 'grid', gap: 20 }}>
+                            <section aria-label="Direct relations">
+                                <ElementRelationships
+                                    element={element}
+                                    outgoing={relationships.outgoing}
+                                    incoming={relationships.incoming}
+                                    density="page"
+                                />
+                            </section>
+                            {descendantSections.length > 0 && (
+                                <section aria-label="Aggregated child region relations" style={{ display: 'grid', gap: 8 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 650, color: COLOR.primary }}>
+                                            From child regions ({aggRelCount})
+                                        </h3>
+                                        <span style={{ fontSize: 12, color: COLOR.muted }}>
+                                            Aggregated across {descendantSections.length} child region{descendantSections.length === 1 ? '' : 's'}
+                                        </span>
+                                    </div>
+                                    {aggregatedChildRelations.length === 0 ? (
+                                        <p style={{ margin: 0, fontSize: FONT.sm, color: COLOR.faint, fontStyle: 'italic' }}>
+                                            No relationships linked on child regions yet.
+                                        </p>
+                                    ) : (
+                                        <FoldingSections
+                                            sections={aggregatedChildRelations.map(group => ({
+                                                id: group.label,
+                                                label: group.label,
+                                                count: group.rows.length,
+                                                content: (
+                                                    <DataSheet
+                                                        label={`${group.label} child region relations`}
+                                                        columns={aggColumns}
+                                                        rows={group.rows}
+                                                        rowId={row => row.key}
+                                                    />
+                                                ),
+                                            }))}
+                                        />
+                                    )}
+                                </section>
+                            )}
+                        </div>
+                    )}
+                    <BookTurn previous={turnTarget(index - 1)} next={turnTarget(index + 1)} />
                 </div>
             </article>
         </div>

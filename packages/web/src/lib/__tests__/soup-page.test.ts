@@ -18,7 +18,8 @@ const model = {
         el('roverSoftware', 'SoftwareSystem'),
         el('armSoftware', 'SoftwareSystem'),
         el('fnSort', 'ComponentFunction', {}, { displayId: 'FN-1', doc: 'Sort numbers.' }),
-        el('apiSort', 'MemoAction'),
+        el('apiSort', 'APICall'),
+        el('apiRank', 'APICall'),
         el('req', 'Requirement', {}, { displayId: 'R-1', doc: 'Sort numbers.' }),
         el('bare', 'Requirement'),
         el('test', 'VerificationCase'),
@@ -44,6 +45,9 @@ const model = {
         ['allocatedTo', 'fnSort', 'maths.linear'],
         ['allocatedTo', 'apiSort', 'maths.linear'],
         ['performs', 'fnSort', 'apiSort'],
+        ['performs', 'fnSort', 'apiRank'],
+        ['callsVersion', 'apiSort', 'v2'],
+        ['callsVersion', 'apiSort', 'v1'],
         ['satisfiedBy', 'req', 'fnSort'],
         ['satisfiedBy', 'req', 'maths'],
         ['satisfiedBy', 'bare', 'maths'],
@@ -98,7 +102,9 @@ describe('the SOUP library and system views', () => {
         expect(data.entries.map(e => e.name)).toEqual(['maths', 'unused']);
         expect(maths.ref).toBe('SOUP-1');
         expect(maths.libraryName).toBe('maths');
-        expect(maths.functions.map(f => [f.name, f.apiFunctions.map(a => a.name)])).toEqual([['fnSort', ['apiSort']]]);
+        expect(maths.functions.map(f => f.name)).toEqual(['fnSort']);
+        expect(maths.functions[0].apiFunctions.map(a => [a.name, a.versions])).toEqual([['apiRank', []], ['apiSort', ['1.9', '1.10']]]);
+        expect(maths.versions.map(v => v.calls.map(c => c.name))).toEqual([['apiSort'], ['apiSort']]);
         expect(maths.versions.map(v => [v.revision, v.shipped, v.releases.map(r => r.id), v.defects.map(d => d.id)])).toEqual([
             ['1.9', true, ['rover1'], ['defect1']],
             ['1.10', false, [], ['defect1']],

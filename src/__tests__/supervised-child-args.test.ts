@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runningArchitectsForProject, resolveArchitectClientRoot, supervisedChildArgs } from '../commands/dev.js';
+import { unexpectedExit, runningArchitectsForProject, resolveArchitectClientRoot, supervisedChildArgs } from '../commands/dev.js';
 
 // ─── Supervised child argv ──────────────────────────────────────────────────
 //
@@ -56,13 +56,14 @@ describe('runningArchitectsForProject', () => {
                 return {
                     stdout: [
                         '100 node /workspace/pump/node_modules/.bin/memo-architect dev --port 3111',
+                        '150 /bin/bash -c cd /workspace/pump && node node_modules/@memoarchitect/architect/lib/bin/memo-architect.js dev --port 3111',
                         '200 node /workspace/other/node_modules/.bin/memo-architect dev --port 3112',
                     ].join('\n'),
                     stderr: '',
                 };
             }
             expect(file).toBe('lsof');
-            return { stdout: args[2] === '100' ? 'pcwd\nn/workspace/pump\n' : 'pcwd\nn/workspace/other\n', stderr: '' };
+            return { stdout: args[2] !== '200' ? 'pcwd\nn/workspace/pump\n' : 'pcwd\nn/workspace/other\n', stderr: '' };
         };
 
         await expect(runningArchitectsForProject('/workspace/pump', run)).resolves.toEqual([
@@ -71,6 +72,14 @@ describe('runningArchitectsForProject', () => {
     });
 });
 
+
+describe('a runtime that stops by itself', () => {
+    it('says so, also when it was killed and has no exit code', () => {
+        expect(unexpectedExit(null, 'SIGKILL')).toContain('ended by SIGKILL, which is what running out of memory looks like');
+        expect(unexpectedExit(1, null)).toContain('exited with code 1');
+        expect(unexpectedExit(0, null)).toBeUndefined();
+    });
+});
 
 describe('stable production previews', () => {
     it('serves the built client even when development sources exist', () => {

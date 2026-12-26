@@ -8,8 +8,7 @@ import { computeWorkspaceMembership, selectWorkspace, type WorkspaceScope } from
 import type { MemoModelDTO } from '../../engine/index.js';
 import { narrowModel } from '../../engine/index.js';
 import { compileDeviceDhf, writeReleaseDhf } from '../../engine/index.js';
-import { documentModelView, viewerModel } from '../../engine/index.js';
-import type { BuilderRegistries } from '../../engine/index.js';
+import { documentModelView } from '../../engine/index.js';
 import { resolve, dirname } from 'node:path';
 import { writeFileSync, mkdirSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import chalk from 'chalk';
@@ -44,7 +43,6 @@ interface LoadedModel {
     queryCtx: ReturnType<typeof createQueryContext>;
     workspace: WorkspaceScope | undefined;
     projectRoot: string;
-    kindRegistry: BuilderRegistries['kindRegistry'] | undefined;
 }
 
 async function loadModel(workspaceName?: string): Promise<LoadedModel> {
@@ -90,7 +88,7 @@ async function loadModel(workspaceName?: string): Promise<LoadedModel> {
     let view: MemoModelDTO | undefined;
     queryCtx.modelView = () => view ??= documentModelView(model, ontologyRegistries);
 
-    return { model, config, validation, completeness, dhfConfig, queryCtx, workspace, projectRoot: dirname(configPath), kindRegistry: ontologyRegistries?.kindRegistry };
+    return { model, config, validation, completeness, dhfConfig, queryCtx, workspace, projectRoot: dirname(configPath) };
 }
 
 // ─── Resolve target documents ────────────────────────────────────────────────
@@ -215,7 +213,7 @@ export async function exportDhfCommand(options: {
         return;
     }
 
-    const { model, config, validation, completeness, dhfConfig, queryCtx, workspace, projectRoot, kindRegistry } = await loadModel(options.workspace);
+    const { model, config, validation, completeness, dhfConfig, queryCtx, workspace, projectRoot } = await loadModel(options.workspace);
 
     // ── V2: markdown-first pipeline (manifest docs + workbench documents) ────
     const dhfConfigV2 = loadDhfConfigV2(cwd);
@@ -256,7 +254,7 @@ export async function exportDhfCommand(options: {
 
         // Pictures are Markdown images. Markdown and HTML link the SVG; a Word file embeds the PNG of the same picture.
         const pictures = hooks.diagramRenderer && (!plugin || format === 'html' || pdf || format === 'docx')
-            ? new DiagramPictures(hooks.diagramRenderer, resolve(outputDir, 'diagrams'), { projectRoot, model: viewerModel(model, kindRegistry), validation, completeness })
+            ? new DiagramPictures(hooks.diagramRenderer, resolve(outputDir, 'diagrams'), { projectRoot, model: queryCtx.modelView!(), validation, completeness })
             : undefined;
         let exported = 0;
         const emit = async (compiled: string, id: string, title: string, group: string, warningCount: number) => {

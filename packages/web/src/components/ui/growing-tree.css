@@ -1,0 +1,54 @@
+/* The decomposition tree whose boxes fold and take new children. Lines and spacing are the decomposition tree's. */
+.gt-wrap .dt-branch { flex-basis: 208px; width: 208px; }
+.gt-wrap--rows .dt-canvas { width: 100%; }
+.gt-wrap--rows .dt-branches { flex-wrap: wrap; row-gap: 14px; }
+.gt-node { display: flex; flex-direction: column; gap: 8px; }
+.gt-box {
+    border: 1.5px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    overflow: hidden;
+}
+.gt-box:hover { border-color: var(--color-text-muted); }
+.gt-box--added { border-color: var(--el-action, var(--color-accent)); }
+.gt-name {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 13.5px;
+    line-height: 1.35;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.gt-box--top > .gt-name { font-weight: 650; }
+.gt-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gt-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px 6px; }
+.gt-fold, .gt-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 26px;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+.gt-add { margin-left: auto; }
+.gt-fold:not(:disabled):hover, .gt-add:not(:disabled):hover { background: var(--color-surface-alt); color: var(--color-text); }
+.gt-add:disabled { opacity: 0.45; cursor: default; }
+.dt-root > .gt-add { display: block; margin: 4px auto 0; }
+.gt-form { width: 100%; min-width: 180px; max-width: 280px; }
+.dt-canvas > .gt-form, .dt-canvas > .gt-saving { margin-top: 10px; }
+.gt-saving, .gt-empty { margin: 0; color: var(--color-text-secondary); font-size: 13px; }
+.gt-empty { margin-top: 14px; }
+.gt-error { margin: 0 0 12px; color: var(--color-danger); font-size: 13.5px; }

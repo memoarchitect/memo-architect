@@ -26,6 +26,7 @@ import { confirmElementDelete } from './confirm-destructive';
 import { ChevronIcon } from './ui/ChevronIcon';
 import { ElementKindIcon } from './ElementKindIcon';
 import { ExplorerCountBadge } from './ExplorerCountBadge';
+import { inkColor } from '../lib/ink-color';
 import { explorerTextClass, useExplorerTextMode } from './ExplorerTextMode';
 import { COLOR, FONT } from '../styles/tokens';
 import './explorer-row.css';
@@ -184,6 +185,6 @@ export function ExplorerActionRow({ label, onClick, depth = 0 }: { label: string
 /** A caption over a group of rows that does not fold (a group name, a layer). `color` marks it, as a layer's colour. */
 export function ExplorerCaption({ label, color, title }: { label: ReactNode; color?: string; title?: string }) {
     return (
-        <div className="ex-caption" title={title} style={color ? { color, borderLeft: `3px solid ${color}` } : undefined}>{label}</div>
+        <div className="ex-caption" title={title} style={color ? { color: inkColor(color), borderLeft: `3px solid ${color}` } : undefined}>{label}</div>
     );
 }

@@ -67,6 +67,9 @@ export function reusablePort(model: MemoModelDTO, partId: string, label: string,
     return model.relationships.some(rel => !owning.has(rel) && (rel.sourceId === port.id || rel.targetId === port.id)) ? undefined : port.id;
 }
 
+/** What Make precise writes on the way is not what the reader picked: the selection, and the address, stay on the part. */
+const UNSELECTED = { select: false };
+
 /** Write the ports, the interface and the binds that make one connection precise. */
 export async function makePrecise(request: MakePreciseRequest): Promise<MakePreciseOutcome> {
     const store = useModelStore.getState;
@@ -91,7 +94,7 @@ export async function makePrecise(request: MakePreciseRequest): Promise<MakePrec
             return left;
         }
         const outcome = await declareInPart(partId, 'port', `${request.label} ${direction}`, choice.kind,
-            choice.conjugated ? { conjugated: true } : { direction });
+            choice.conjugated ? { conjugated: true } : { direction }, UNSELECTED);
         if ('error' in outcome) throw new Error(outcome.error);
         written.push(`${choice.conjugated ? 'conjugated' : direction} port on ${nameOf(partId)}`);
         return outcome.id;
@@ -119,7 +122,7 @@ export async function makePrecise(request: MakePreciseRequest): Promise<MakePrec
         const id = store().createModelElement({
             id: `${scope.package}::${shortName}`, shortName, name: choice.newLabel, kind, construct, isDefinition: true, layer: '',
             doc: '', attributes: {}, file: scope.file, package: scope.package, ...(ends ? { ends } : {}),
-        } as Omit<MemoElement, 'id'> & { id: string; package?: string });
+        } as Omit<MemoElement, 'id'> & { id: string; package?: string }, UNSELECTED);
         const saved = await awaitSavedElement(id);
         written.push(`${what} ${choice.newLabel}`);
         return saved;

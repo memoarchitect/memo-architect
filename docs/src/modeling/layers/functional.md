@@ -15,25 +15,25 @@ reason about behavior first, and then check that every function has an owner.
 2. **Functional exchanges** — items passed between functions through pins
    (`in` / `out` parameters). A `FunctionalTransfer` is a flow of an item from one
    function's output to another's input.
-3. **Functional flow** — a `FunctionalFlow` orders functions into a chain for a
-   scenario, with successions, decisions and parallel branches.
+3. **Functional flow** — a `FunctionalFlow` is what an operative step calls. Its
+   `FunctionalScenario`s hold the functional steps, each performed by a function of the
+   system, with successions, decisions and parallel branches.
 4. **Allocation** — SysML's `allocate` gives each function a responsible
    logical component, software module or hardware element.
 
-Behavior beyond ordering lives here too: a `StateMachine` for modes,
-`ModeConfiguration` for what is active in each mode, and `Contract`,
-`BehaviorProperty` and constraint definitions (for example
-`MaxResponseTimeConstraint`) for properties a verification case can check.
+`Contract`, `BehaviorProperty` and constraint definitions (for example
+`MaxResponseTimeConstraint`) state properties a verification case can check.
+State machines and behavior trees belong to a component, so they are in the
+[logical layer](logical.md#states-and-behavior-trees).
 
 ## Kinds
 
 | Kind | Use it for |
 |---|---|
 | `SystemFunction`, `ComponentFunction` | A transformation the system or a component performs. |
-| `FunctionalFlow` | An ordered chain of functions for one scenario. |
+| `FunctionalFlow` | The system's own work for an operative step. |
+| `FunctionalScenario`, `FunctionalStep` | One path through a flow, and one step of it. |
 | `FunctionalTransfer` | An item flowing from one function to another. |
-| `ActivityAction`, `ActivityFlow` | Lower-level activities inside a function. |
-| `StateMachine`, `ModeConfiguration` | Modes and what each mode enables. |
 | `Contract`, `BehaviorProperty`, `TimingConstraint` | Assume/guarantee contracts and temporal properties. |
 
 ## Relationships
@@ -66,8 +66,8 @@ allocate infusionDeliveryFlow.acquireSensors to gpcaDevice.gpcaDeviceSensors;
 
 ## In Architect
 
-Choose a system in **Working on**, then open **Functional** from the method map.
-Choose a system in **Working on**. The page has four tabs:
+Open **Functional** from **Guided Pathways**, then choose a system in **Working on** at the right of the page heading.
+The page has four tabs:
 
 - **Overview**: how many functions the system has, how many are allocated, how many
   say what they must do, the flows, and the next steps the method asks for.
@@ -113,8 +113,6 @@ whole-model view. A layer can be opened by its plain name in the address
 
 - A **function flow diagram** (`ffd`) and an **activity diagram** (`act`, `afd`)
   are [action flow views](../views/action-flow.md).
-- A **state machine diagram** (`stm`) is a
-  [state transition view](../views/state-transition.md).
 - A **function allocation** grid (`alloc`) shows which element owns each
   function. See [Grid views](../views/grid.md).
 

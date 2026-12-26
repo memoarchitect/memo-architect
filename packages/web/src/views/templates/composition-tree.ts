@@ -54,7 +54,11 @@ export function definitionIndex(
     for (const el of Object.values(allElements)) {
         if (!el.isDefinition) continue;
         definitions.set(el.id, el);
-        if (!definitions.has(el.name)) definitions.set(el.name, el);
+        if (el.shortName && !definitions.has(el.shortName)) definitions.set(el.shortName, el);
+    }
+    // A usage names its definition as declared, so a label answers only where no declared name does.
+    for (const el of Object.values(allElements)) {
+        if (el.isDefinition && !definitions.has(el.name)) definitions.set(el.name, el);
     }
     return definitions;
 }
@@ -398,17 +402,19 @@ export interface SingleTreeIssue {
 /** BDD integrity: the selected elements must form one connected hierarchy. */
 export function validateSingleTree(tree: CompositionTree): SingleTreeIssue | null {
     if (tree.elements.size === 0) return null;
+    // A definition beside the tree is a type its blocks are drawn with, not a second hierarchy.
+    const roots = tree.roots.filter((id, index) => index === 0 || !tree.elements.get(id)?.isDefinition);
     const reached = new Set<string>();
     const visit = (id: string) => {
         if (reached.has(id)) return;
         reached.add(id);
         for (const childId of tree.childrenMap.get(id) ?? []) visit(childId);
     };
-    if (tree.roots[0]) visit(tree.roots[0]);
+    for (const id of tree.roots) if (id === roots[0] || !roots.includes(id)) visit(id);
     const disconnectedIds = [...tree.elements.keys()].filter(id => !reached.has(id));
-    return tree.roots.length === 1 && disconnectedIds.length === 0
+    return roots.length === 1 && disconnectedIds.length === 0
         ? null
-        : { rootIds: tree.roots, disconnectedIds };
+        : { rootIds: roots, disconnectedIds };
 }
 
 export interface MixedKindsIssue {
@@ -601,6 +607,25 @@ export function portCompartmentEntries(
         rows.push({ key: '', value: `+${owned.length - rows.length} more ports` });
     }
     return rows;
+}
+
+/** The ports of a definition: its own, then those of the definitions it specializes, marked `^` as SysML marks what is inherited. */
+export function definitionPortEntries(def: MemoElement, model: MemoModelDTO): CompartmentEntry[] {
+    const rows = new Map(portCompartmentEntries(def, model).map(row => [row.key, row]));
+    const seen = new Set([def.id]);
+    const visit = (el: MemoElement) => {
+        for (const id of el.specializes ?? []) {
+            const general = model.elements[id];
+            if (!general || seen.has(id)) continue;
+            seen.add(id);
+            for (const row of portCompartmentEntries(general, model)) {
+                if (!rows.has(row.key)) rows.set(row.key, { key: `^${row.key}`, value: row.value });
+            }
+            visit(general);
+        }
+    };
+    visit(def);
+    return [...rows.values()];
 }
 
 export function pickCompartmentEntries(el: MemoElement, max = 4): CompartmentEntry[] {

@@ -30,6 +30,7 @@ import { DiagramKind } from '@engine/browser';
 import { actionMembers } from './operational-presentation';
 import { allocationIndex } from './functional-allocation';
 import { ontologyLabel } from './ontology-labels';
+import { securityItems } from '@engine/browser';
 import { actionDrillSource, childrenOf, definitionSubtree, drillTarget } from './system-navigator';
 import { workspaceOptions, workspaceTree, type WorkspaceNode } from './workspace-scope';
 import type { DhfDoc } from '../store/model-store';
@@ -303,7 +304,7 @@ function computeBucket(model: MemoModelDTO, element: MemoElement): OntologyBucke
     if (conformsAny(kind, ['System'], model) && !lower.includes('subsystem') && !lower.includes('software')) return 'system';
 
     // Operational
-    if (conformsAny(kind, ['Workflow', 'ClinicalWorkflow', 'OperationalWorkflow', 'UseCase', 'OperativeScenario', 'OperativeAction', 'UserActivity', 'IntendedUse'], model)) {
+    if (conformsAny(kind, ['Workflow', 'ClinicalWorkflow', 'OperationalWorkflow', 'UseCase', 'Scenario', 'ScenarioStep', 'UserActivity', 'IntendedUse'], model)) {
         return 'operational';
     }
 
@@ -786,8 +787,15 @@ export function exploreNodeInfo(model: MemoModelDTO, nodeId: string, summaryLimi
             if (!target) continue;
             if (rel.type === 'allocatedTo') addLink(`Allocated to ${displayNameOf(target)}`, target.id, 'allocatedTo');
             else if (rel.type === 'realizedBy') addLink(`Realized by ${displayNameOf(target)}`, target.id, 'realizedBy');
-            else if (rel.type === 'deployedOn' || rel.type === 'deploysTo' || rel.type === 'hostedBy') {
+            else if (rel.type === 'deployedOn') {
                 addLink(`Deployed on ${displayNameOf(target)}`, target.id, rel.type);
+            } else if (rel.type === 'runsOn') {
+                addLink(`Runs on ${displayNameOf(target)}`, target.id, rel.type);
+            } else if (rel.type === 'packagedIn') {
+                addLink(`Packaged in ${displayNameOf(target)}`, target.id, rel.type);
+            }
+            else if (rel.type === 'contains' || rel.type === 'containsPart') {
+                addLink(`Contains ${displayNameOf(target)}`, target.id, rel.type);
             }
         }
         if (scopeIds.has(rel.targetId) && (bucket === 'realization' || bucket === 'hardware' || bucket === 'software-module' || bucket === 'software-runtime')) {
@@ -1055,8 +1063,14 @@ export function exploreDirectChildren(model: MemoModelDTO, nodeId: string): Expl
             && sameLayerFamily(bucket, classifyBucket(model, item)),
         );
 
+    const hasSubsystemKid = rawKids.some(k => classifyTier(model, k) === 'subsystem');
+    const hasComponentKid = rawKids.some(k => classifyTier(model, k) !== 'subsystem');
+    const systemHeading = hasSubsystemKid
+        ? (hasComponentKid ? 'Subsystems & components' : 'Subsystems')
+        : 'Components';
+
     const heading =
-        bucket === 'system' ? 'Subsystems'
+        bucket === 'system' ? systemHeading
             : tier === 'subsystem' ? 'Components'
                 : bucket === 'hardware' ? 'Hardware assemblies & parts'
                     : bucket === 'software-module' ? 'Software modules & units'
@@ -1147,7 +1161,8 @@ export function exploreFunctionsTreeForNode(model: MemoModelDTO, nodeId: string)
 
 // ─── Hardware Overview (Breakdown, Immediate IBD, Interfaces, Rolled-up BOM) ─
 
-export interface HardwareBomRow {
+/** One line of a bill: a part or component, and how many of it the model uses. */
+export interface BillRow {
     id: string;
     targetId: string;
     shortId?: string;
@@ -1155,16 +1170,68 @@ export interface HardwareBomRow {
     kind: string;
     kindLabel: string;
     qty: number;
+    version?: string;
     parentName?: string;
     doc?: string;
     attributes: Record<string, string>;
 }
 
+/**
+ * The parts among `ids` that `belongs` takes, one row for each definition; `byName` keeps usages with different names
+ * apart. The quantity counts the usages; a definition nothing uses is one.
+ */
+function billRows(model: MemoModelDTO, ids: Iterable<string>, belongs: (element: MemoElement) => boolean, byName: boolean): BillRow[] {
+    const defOf = model.workspaceMembership?.definitionOf ?? {};
+    const members = [...new Set(ids)].map(id => model.elements[id]).filter(element => element && element.construct !== 'port' && belongs(element));
+    const used = new Set(members.map(element => defOf[element.id]));
+    const groups = new Map<string, MemoElement[]>();
+    for (const element of members) {
+        if (used.has(element.id)) continue;
+        const definition = model.elements[defOf[element.id]];
+        const key = !definition ? element.id : byName ? `${definition.id} ${displayNameOf(element)}` : definition.id;
+        (groups.get(key) ?? groups.set(key, []).get(key)!).push(element);
+    }
+    return [...groups.values()].map(usages => {
+        const first = usages[0];
+        const target = (!byName && model.elements[defOf[first.id]]) || first;
+        const oneName = usages.every(usage => displayNameOf(usage) === displayNameOf(first));
+        const parent = first.owner ? model.elements[first.owner] : undefined;
+        const attributes = { ...(target.attributes ?? {}), ...(first.attributes ?? {}) };
+        return {
+            id: first.id,
+            targetId: target.id,
+            shortId: target.displayId ?? target.shortId ?? first.displayId ?? first.shortId,
+            name: displayNameOf(oneName ? first : target),
+            kind: first.kind,
+            kindLabel: kindDisplayLabel(model, first.kind),
+            qty: usages.length,
+            version: attributes.version || attributes.softwareVersion || attributes.releaseVersion || undefined,
+            parentName: parent ? displayNameOf(parent) : undefined,
+            doc: target.doc ? firstSentence(target.doc, '') : (first.doc ? firstSentence(first.doc, '') : undefined),
+            attributes,
+        };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Whether an element is of these kinds as the ontology says, or by its bucket where the model carries no registry. */
+const isFamily = (model: MemoModelDTO, element: MemoElement, kinds: string[], buckets: OntologyBucket[]) =>
+    model.registries?.kinds?.length ? conformsAny(element.kind, kinds, model) : buckets.includes(classifyBucket(model, element));
+
+/** The bill of materials of these elements: every physical element, processing nodes and memory devices included. */
+export const hardwareBill = (model: MemoModelDTO, ids: Iterable<string>): BillRow[] =>
+    billRows(model, ids, element => isFamily(model, element, ['PhysicalElement'], ['hardware']), false);
+
+/** The software bill of materials of these elements: every software element, SOUP included. A screen is part of the software that shows it. */
+export const softwareBill = (model: MemoModelDTO, ids: Iterable<string>): BillRow[] =>
+    billRows(model, ids, element => isFamily(model, element, ['SoftwareElement'], ['software-module', 'software-runtime']) && !conformsAny(element.kind, ['UIElement'], model), true);
+
+const isSoupKind = (kind: string) => /soup|thirdpartysoftware/i.test(kind) && !/requirement/i.test(kind);
+
 export interface ExploreHardwareOverview {
     directBreakdown: ExploreCardItem[];
     hardwareIbds: DiagramDTO[];
     hardwareInterfaces: ExploreInterfaceItem[];
-    bomRows: HardwareBomRow[];
+    bomRows: BillRow[];
 }
 
 export function exploreHardwareOverview(model: MemoModelDTO, nodeId: string): ExploreHardwareOverview {
@@ -1200,45 +1267,7 @@ export function exploreHardwareOverview(model: MemoModelDTO, nodeId: string): Ex
     const subtreeIds = bucket === 'sos'
         ? Object.keys(model.elements)
         : Array.from(definitionSubtree(model, defId));
-    const bomCandidates: MemoElement[] = [];
-    const seenEl = new Set<string>();
-    for (const id of subtreeIds) {
-        if (id === nodeId || id === defId) continue;
-        const c = model.elements[id];
-        if (!c || seenEl.has(c.id)) continue;
-        if (classifyBucket(model, c) !== 'hardware') continue;
-        // Prefer usages / concrete instances in BOM, or standalone definitions when no usages exist
-        seenEl.add(c.id);
-        bomCandidates.push(c);
-    }
-
-    // Roll up identical definitions (count qty) while keeping distinct parts readable
-    const byKey = new Map<string, HardwareBomRow>();
-    for (const c of bomCandidates) {
-        const resolvedDef = defOf[c.id];
-        const key = resolvedDef ?? c.id;
-        const existing = byKey.get(key);
-        if (existing) {
-            existing.qty += 1;
-        } else {
-            const target = resolvedDef && model.elements[resolvedDef] ? model.elements[resolvedDef] : c;
-            const parentEl = c.owner ? model.elements[c.owner] : undefined;
-            byKey.set(key, {
-                id: c.id,
-                targetId: target.id,
-                shortId: target.displayId ?? target.shortId ?? c.displayId ?? c.shortId,
-                name: displayNameOf(target),
-                kind: target.kind,
-                kindLabel: kindDisplayLabel(model, target.kind),
-                qty: 1,
-                parentName: parentEl ? displayNameOf(parentEl) : undefined,
-                doc: target.doc ? firstSentence(target.doc, '') : (c.doc ? firstSentence(c.doc, '') : undefined),
-                attributes: { ...(target.attributes ?? {}), ...(c.attributes ?? {}) },
-            });
-        }
-    }
-
-    const bomRows = [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
+    const bomRows = hardwareBill(model, subtreeIds.filter(id => id !== nodeId && id !== defId));
 
     return { directBreakdown, hardwareIbds, hardwareInterfaces, bomRows };
 }
@@ -1299,7 +1328,7 @@ export function exploreBehaviorOverview(model: MemoModelDTO, nodeId: string): Ex
     for (const fn of directFunctions) fnIds.add(fn.id);
     const functionalFlows = diagrams.filter(d => d.diagramType === 'ffd' && d.diagramKind === DiagramKind.Activity
         && (!d.viewKind || d.viewKind === 'actionflow') && inScope(d, fnIds)
-        && !d.elementIds?.some(id => model.elements[id]?.kind === 'OperativeScenario'));
+        && !d.elementIds?.some(id => conformsAny(model.elements[id]?.kind ?? '', ['Scenario'], model)));
     for (const flow of flows) {
         const elementIds = actionMembers(model, flow.id);
         if (elementIds.length < 2 || functionalFlows.some(d => d.properties?.subjectElement === flow.id
@@ -1349,7 +1378,7 @@ export function exploreBehaviorOverview(model: MemoModelDTO, nodeId: string): Ex
 
     // 2. Scenario elements linked via relationships to this node or its direct children / functions
     const scenarioElements = Object.values(model.elements).filter(el =>
-        conformsAny(el.kind, ['OperativeScenario', 'ClinicalScenario', 'Scenario'], model)
+        conformsAny(el.kind, ['Scenario'], model)
         || el.kind.toLowerCase().includes('scenario'),
     );
     for (const sc of scenarioElements) {
@@ -1443,20 +1472,6 @@ export function exploreLogicalOverview(model: MemoModelDTO, nodeId: string): Exp
 
 // ─── Software Overview (Modules, Breakdown, Block diagram, Interfaces, SBOM, Roll-ups, SOUP) ─
 
-export interface SoftwareSbomRow {
-    id: string;
-    targetId: string;
-    shortId?: string;
-    name: string;
-    kind: string;
-    kindLabel: string;
-    qty: number;
-    version?: string;
-    parentName?: string;
-    doc?: string;
-    attributes: Record<string, string>;
-}
-
 export interface SoftwareDeploymentRow {
     id: string;
     swId: string;
@@ -1472,7 +1487,7 @@ export interface ExploreSoftwareOverview {
     directBreakdown: ExploreCardItem[];
     blockDiagram: DiagramDTO | null;
     interfaces: ExploreInterfaceItem[];
-    sbomRows: SoftwareSbomRow[];
+    sbomRows: BillRow[];
     soupItems: MemoElement[];
     cybersecurityItems: MemoElement[];
     deploymentRows: SoftwareDeploymentRow[];
@@ -1567,64 +1582,18 @@ export function exploreSoftwareOverview(model: MemoModelDTO, nodeId: string): Ex
     for (const id of subtreeIds) {
         const c = model.elements[id];
         if (!c || seenSoup.has(c.id)) continue;
-        const k = c.kind.toLowerCase();
-        if ((k.includes('soup') || k.includes('thirdpartysoftware')) && !k.includes('requirement')) {
+        if (isSoupKind(c.kind)) {
             seenSoup.add(c.id);
             soupItems.push(c);
         }
     }
     soupItems.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
 
-    const sbomMap = new Map<string, SoftwareSbomRow>();
-    for (const c of [...swElements, ...soupItems]) {
-        const resolvedDef = defOf[c.id];
-        const key = resolvedDef ?? c.id;
-        const existing = sbomMap.get(key);
-        if (existing) {
-            existing.qty += 1;
-        } else {
-            const target = resolvedDef && model.elements[resolvedDef] ? model.elements[resolvedDef] : c;
-            const parentEl = c.owner ? model.elements[c.owner] : undefined;
-            const attrs = { ...(target.attributes ?? {}), ...(c.attributes ?? {}) };
-            sbomMap.set(key, {
-                id: c.id,
-                targetId: target.id,
-                shortId: target.displayId ?? target.shortId ?? c.displayId ?? c.shortId,
-                name: displayNameOf(target),
-                kind: target.kind,
-                kindLabel: kindDisplayLabel(model, target.kind),
-                qty: 1,
-                version: attrs.version || attrs.softwareVersion || attrs.releaseVersion,
-                parentName: parentEl ? displayNameOf(parentEl) : undefined,
-                doc: target.doc ? firstSentence(target.doc, '') : (c.doc ? firstSentence(c.doc, '') : undefined),
-                attributes: attrs,
-            });
-        }
-    }
-    const sbomRows = [...sbomMap.values()].sort((a, b) => a.name.localeCompare(b.name));
+    const sbomRows = softwareBill(model, subtreeIds.filter(id => id !== nodeId && id !== defId));
 
-    // 6. Cybersecurity items (threats, security controls, security requirements, trust boundaries)
-    const cybersecurityItems: MemoElement[] = [];
-    const seenCyber = new Set<string>();
-    for (const id of subtreeIds) {
-        const c = model.elements[id];
-        if (!c || seenCyber.has(c.id)) continue;
-        const k = c.kind.toLowerCase();
-        const cid = c.id.toLowerCase();
-        if (
-            conformsAny(c.kind, ['SecurityRequirement', 'Threat', 'SecurityControl', 'TrustBoundary', 'CyberAsset'], model)
-            || k.includes('cyber')
-            || k.includes('security')
-            || k.includes('threat')
-            || k.includes('vulnerab')
-            || k.includes('trustboundary')
-            || cid.includes('cybersecurity')
-        ) {
-            seenCyber.add(c.id);
-            cybersecurityItems.push(c);
-        }
-    }
-    cybersecurityItems.sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
+    // 6. Cybersecurity items: inside this software, or about something of it.
+    const cybersecurityItems = securityItems(model, new Set([...scopeIds, ...subtreeIds]))
+        .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
 
     // 7. HW deployment (software → hardware allocations, execution environments, running tasks)
     const swIdSet = new Set<string>(swElements.map(c => c.id));
@@ -2134,7 +2103,7 @@ export function exploreOperational(model: MemoModelDTO, scopeRoot: string | null
         .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
 
     const scenarioElements = all
-        .filter(el => conformsAny(el.kind, ['OperativeScenario', 'Scenario'], model) || el.kind.toLowerCase().includes('scenario'))
+        .filter(el => conformsAny(el.kind, ['Scenario'], model) || el.kind.toLowerCase().includes('scenario'))
         .sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b)));
 
     const toScenario = (sc: MemoElement): ExploreOperationalScenario => {
@@ -2164,7 +2133,7 @@ export function exploreOperational(model: MemoModelDTO, scopeRoot: string | null
     const primaryWorkflow = workflows[0];
     const activityElements = primaryWorkflow
         ? operationalChildren(model, primaryWorkflow.id)
-        : all.filter(el => conformsAny(el.kind, ['UserActivity', 'OperativeAction'], model) || el.kind.toLowerCase().includes('activity'));
+        : all.filter(el => conformsAny(el.kind, ['UserActivity', 'ScenarioStep'], model) || el.kind.toLowerCase().includes('activity'));
 
     const scenariosByActivity: Record<string, ExploreOperationalScenario[]> = {};
     const activities: ExploreOperationalStep[] = activityElements.map((act, idx) => {

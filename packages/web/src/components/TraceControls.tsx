@@ -21,7 +21,7 @@ const icon = (paths: ReactNode) => (
 );
 
 export const ControlIcon = {
-    goal: icon(<><circle cx="8" cy="8" r="5.4" /><circle cx="8" cy="8" r="2" /></>),
+    useCase: icon(<><circle cx="8" cy="8" r="5.4" /><circle cx="8" cy="8" r="2" /></>),
     workflow: icon(<><path d="M8 3v4m-4 0h8M4 7v3m8-3v3" /><rect x="2.5" y="10" width="3" height="3" rx=".4" /><rect x="10.5" y="10" width="3" height="3" rx=".4" /></>),
     scenario: icon(<><rect x="2.5" y="2.5" width="11" height="11" rx="2" /><path d="m6.5 5.2 4 2.8-4 2.8z" /></>),
     person: icon(<><circle cx="8" cy="5" r="2.2" /><path d="M3.3 13v-1.2a3 3 0 0 1 3-3h3.4a3 3 0 0 1 3 3V13" /></>),

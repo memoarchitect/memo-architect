@@ -159,6 +159,16 @@ export type ActiveView =
     | { type: 'interfaces'; a?: string; b?: string; ports?: string; doc?: string }   // the interfaces of a part, or between two (qualified ids), on one port family or all; `doc` is the interface document showing them
     | { type: 'feature'; featureId: string }   // one feature: what it is, its analysis, the views it shows
     | { type: 'variability' }          // features, design options and what each release selects (A7)
+    | { type: 'capabilities' }            // dedicated Operational Capabilities viewer
+    | { type: 'features' }                // dedicated Product Features viewer
+    | { type: 'capabilities-features' }   // legacy alias for capabilities
+    | { type: 'context'; system?: string } // dedicated System Context viewpoint page
+    | { type: 'requirements' }            // dedicated Requirements viewer (tree, tiles, table, filters)
+    | { type: 'risk'; view?: string }     // dedicated Safety & Risk (ISO 14971) page; `view` is one of its parts: FMEA, libraries, documents…
+    | { type: 'human-factors' }           // dedicated Human Factors (IEC 62366-1) page
+    | { type: 'cybersecurity'; view?: string }   // the cybersecurity layer; `view` is one of its readings: STRIDE, attack surface, triage…
+    | { type: 'verification'; view?: string } // dedicated Verification & Validation page
+    | { type: 'functions' }               // dedicated System Functions page
     | { type: 'suspect-links' }       // links to imported records that moved or left their source (A9)
     | { type: 'tabular'; viewpointId?: string; diagramId?: string }  // #14: element spreadsheet
     | { type: 'scenario-editor' }
@@ -172,8 +182,19 @@ export type ActiveView =
     | { type: 'sysml-generator' }        // E: NL → SysML (#54) (gated: ai-tools)
     | { type: 'ai-pending' }             // E: proposals from AI coding tools, waiting for approval (gated: ai-tools)
     | { type: 'dashboard' }           // N1: home dashboard (replaces welcome after model loads)
+    | { type: 'systems' }     // the systems of the model: each system of systems with its constituent systems
+    | { type: 'logical' }     // the logical architecture of the model, separate from Guided Pathways
+    | { type: 'software' }    // the software of the model, as designed and as deployed
+    | { type: 'hardware' }    // the same page for its hardware
+    | { type: 'sbom' }        // the software bill of materials of the whole model
+    | { type: 'bom' }         // the bill of materials of its hardware
+    | { type: 'clinical' }    // the care team's work, whatever system it uses, read like a book
+    | { type: 'operational' } // the same page for the work done with the system as a black box
+    | { type: 'functional' }  // the same page for what the system does inside
     | { type: 'explore'; nodeId?: string; tab?: 'overview' | 'functions' | 'interfaces' | 'views' | 'assurance'; mode?: 'architecture' | 'operational' | 'assurance' | 'documents'; domain?: 'hardware' | 'software' | 'deployment' } // hierarchical SoS & systems explorer
     | { type: 'dashboards' }          // custom dashboards: list
+    | { type: 'apps-directory' }      // all apps & tools directory with guidance
+    | { type: 'nested-system-explorer' } // infinite-depth HW/SW/Logical drill-down IBD explorer
     | { type: 'custom-dashboard'; dashboardId: string; scope?: DashboardScope } // one markdown dashboard
     | { type: 'review-dashboard' }    // N1: first-review "money shot" view (#132)
     | { type: 'pathway'; layer: string; diagramId?: string; work?: 'clinical' | 'operational'; artifactId?: string; createCase?: boolean; /** A page of the layer's workbench (`layerPages`). */ page?: string }
@@ -184,7 +205,7 @@ export type ActiveView =
     | { type: 'rules' }                // the rules the project is checked against, and the means to change them
     | { type: 'change' }               // projects and their impact (placeholder until A10)
     | { type: 'releases' }             // the design history of each release
-    | { type: 'soup'; tab?: 'library' | 'system'; system?: string; item?: string; section?: 'by-soup' | 'by-requirement' | 'dhf' }   // SOUP library and SOUP in one system's release
+    | { type: 'soup'; tab?: 'library' | 'system'; system?: string; item?: string; section?: 'by-soup' | 'by-requirement' | 'defects' | 'traceability' | 'risk' | 'dhf' }   // SOUP library and SOUP in one system's release
     | { type: 'settings'; section?: string }  // the choices about how Architect shows the model; `section` is the tab
     | { type: 'welcome' };
 
@@ -228,6 +249,7 @@ export interface DhfDoc {
      * Absent means project-wide; the explorer files those under "Global".
      */
     systemId?: string;
+    versionId?: string;
     templateId: string; // e.g. "iso-14971/rmp"
     content: string;
     createdAt: number;
@@ -241,6 +263,8 @@ export interface DhfDoc {
  * Values resolve {{project.*}} directives in templates.
  */
 export interface DhfSettings {
+    systemId?: string;
+    versionId?: string;
     // Project identity
     company: string;
     product: string;
@@ -521,7 +545,7 @@ export interface ModelState {
      */
     deletePackage: (qualifiedName: string, options?: { deleteContents?: boolean }) => Promise<PackageMutationResult>;
     addElement: (kind: string, name: string, targetPackage: string) => void;
-    createModelElement: (element: Omit<MemoElement, 'id'> & { id?: string; package?: string }) => string;
+    createModelElement: (element: Omit<MemoElement, 'id'> & { id?: string; package?: string }, options?: { select?: boolean }) => string;
     /** Why a created element's write failed, by element id. The optimistic copy is gone by then. */
     failedCreates: Record<string, string>;
     persistElementAttributes: (elementId: string, attributes: Record<string, string>) => void;
@@ -684,7 +708,7 @@ export interface ModelState {
     updateDhfSettings: (patch: Partial<DhfSettings>) => void;
     /** Merge settings loaded from the server (no persistence echo) */
     hydrateDhfSettings: (patch: Partial<DhfSettings>) => void;
-    updateDhfDocumentMeta: (docId: string, patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'title' | 'systemId'>>) => void;
+    updateDhfDocumentMeta: (docId: string, patch: Partial<Pick<DhfDoc, 'authors' | 'approvers' | 'title' | 'systemId' | 'versionId'>>) => void;
 
     // ─── Bulk import state ────────────────────────────────────────────
     bulkImportOpen: boolean;
@@ -840,7 +864,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     selectedViewpointId: null,
     selectedDiagramId: restoredActiveView.type === 'diagram' ? restoredActiveView.diagramId : null,
     searchTerm: '',
-    sidebarCollapsed: false,
+    sidebarCollapsed: true,
     propertiesPanelCollapsed: true,
     hiddenLayers: new Set<string>(),
     ontologyGroupBy: 'layer' as GroupBy,
@@ -1603,7 +1627,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
 
         sendElementCreate(newElement);
     },
-    createModelElement: (element) => {
+    createModelElement: (element, { select = true } = {}) => {
         const named = element.id === undefined && get().model ? newElementName(get().model!, element) : undefined;
         const id = element.id ?? named?.id ?? element.name;
         const created: MemoElement = { ...element, id, ...(named ? { shortName: named.shortName } : {}) };
@@ -1611,7 +1635,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
             model: state.model
                 ? { ...state.model, elements: { ...state.model.elements, [id]: created } }
                 : null,
-            selectedElementId: id,
+            ...(select ? { selectedElementId: id } : {}),
             failedCreates: Object.fromEntries(Object.entries(state.failedCreates).filter(([key]) => key !== id)),
         }));
         // The write is asynchronous and can be refused or never sent. Roll the optimistic copy back and record

@@ -308,7 +308,7 @@ function packageHome(name: string, homeOf: (name: string) => string | undefined)
  * or more is the system of systems'. Read from the DTO, so a view just made has a home at once.
  */
 export function homeOfView(
-    view: Pick<DiagramDTO, 'package' | 'elementIds' | 'matrix'>, membership: WorkspaceMembershipDTO | undefined,
+    view: Pick<DiagramDTO, 'package' | 'elementIds' | 'matrix'> & { properties?: DiagramDTO['properties'] }, membership: WorkspaceMembershipDTO | undefined,
 ): string | undefined {
     if (!membership?.home) return undefined;
     const traced = view.matrix?.system;
@@ -322,6 +322,14 @@ export function homeOfView(
     if (systems.length === 1) return systems[0];
     if (systems.length > 1) return commonSos(workspaces, systems);
     if (declared) return declared;
+    // An emptied manual view keeps its system scope via its persisted semantic subject (`properties.subjectElement`).
+    const subject = view.properties?.subjectElement;
+    if (subject) {
+        const subjectHome = workspaces.some(workspace => workspace.root === subject && workspace.scope !== 'virtual')
+            ? subject
+            : membership.home[subject];
+        if (subjectHome) return subjectHome;
+    }
     const sos = [...shown].filter(home => workspaces.some(workspace => workspace.root === home && workspace.scope === 'sos')).sort();
     return sos[0] ?? (shown.size === 1 ? [...shown][0] : undefined);
 }

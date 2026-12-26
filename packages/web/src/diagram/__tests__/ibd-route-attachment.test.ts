@@ -5,6 +5,11 @@ import { shortenAutomaticPortRoutes, improvesPlacement } from '../ibd-port-place
 
 const points = [{ x: 10.25, y: 11.5 }, { x: 75.75, y: 90.125 }, { x: 170, y: 60 }];
 describe('authored points and derived attachment geometry', () => {
+    it('ends in a stretch with a direction when an end names no wall, so its arrowhead points along the line', () => {
+        const route = attachedRoute([{ x: 0, y: 0 }, { x: 0, y: 40 }], 'orthogonal');
+        expect(route).toEqual([{ x: 0, y: 0 }, { x: 0, y: 40 }]);
+    });
+
     it('keeps authored interiors with perpendicular outward endpoint stubs on all walls', () => {
         for (const type of ['manhattan','orthogonal','elbow','rounded'] as const) {
             for (const side of ['left','right','top','bottom'] as const) {

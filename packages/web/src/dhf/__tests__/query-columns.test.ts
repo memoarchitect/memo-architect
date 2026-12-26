@@ -22,5 +22,6 @@ describe('preview columns', () => {
         expect(columnCell('fast', unit, table)).toMatch(/not a quantity/);
         expect(columnCell('2 [kilogram]', unit, table)).toMatch(/not a quantity in milli\*second/);
         expect(columnCell('Loop', { field: 'name' }, table)).toBe('Loop');
+        expect(columnCell('ThreatCategoryKind::informationDisclosure', { field: 'cat' }, table)).toBe('information disclosure');
     });
 });

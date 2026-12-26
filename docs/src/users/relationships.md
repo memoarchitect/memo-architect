@@ -32,7 +32,7 @@ connections for what SysML has no word for.
 | `ProducesEvidence` | This verification case produced this evidence. | [Verification](../modeling/layers/verification.md) |
 | `Validates` | This validation case validates this need. | [Verification](../modeling/layers/verification.md) |
 | `RealizesUseCase` | This workflow realizes this use case. | [Operational](../modeling/layers/operational.md) |
-| `BuildsInto`, `DeploysTo`, `RealizedBy` | What builds into what, runs where, realizes what. | [Deployment](../modeling/layers/deployment.md) |
+| `PackagedIn`, `DeployedOn`, `RunsOn`, `RealizedBy` | What is built into what, installed where, runs where, and realizes what. | [Deployment](../modeling/layers/deployment.md) |
 | `ThreatenedBy`, `Exploits`, `ImpactsSafety` | The threat model and its safety impact. | [Cybersecurity](../modeling/layers/cybersecurity.md) |
 | `CommitsUseError`, `ErrorAtElement` | Use errors, the tasks and UI elements involved. | [Human factors](../modeling/layers/human-factors.md) |
 

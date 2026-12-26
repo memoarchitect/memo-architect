@@ -39,7 +39,7 @@ import type { DiagramDTO, MatrixAxisDTO, MatrixDefinitionDTO, MemoElement, MemoM
 import { insertIntoBody, locatePackages } from './package-source.js';
 import { commitSource } from './persistor.js';
 import type { OutlineSource } from '../authoring/outline-source.js';
-import { outlineNodes } from '../authoring/source-outline.js';
+import { type OutlineNode, outlineNodes } from '../authoring/source-outline.js';
 
 export interface ViewWriteResult {
     success: boolean;
@@ -454,24 +454,41 @@ export async function updateViewDeclaration(
     if (!node) return { success: false, reason: `${view.id} was not found in ${view.file}` };
 
     let declaration = source.slice(node.start, node.end);
+    if (change.name !== undefined) {
+        const label = `:>> label = "${escape(change.name)}";`;
+        // A metadata body may leave `:>>` out, and then `label = "…"` is the same field.
+        const existing = /(?:(?::>>|redefines)\s*|(?<=[{;]\s*))label\s*=\s*"(?:[^"\\]|\\.)*"\s*;/;
+        declaration = replaceOwn(declaration, node, existing, label)
+            ?? replaceOwn(declaration, node, /@MemoIdentity\s*\{/, `@MemoIdentity { ${label}`)
+            ?? declaration;
+    }
     if (change.matrix) {
         // The declaration is spliced from its first character, so the indentation
         // of the line it sits on is what the new statements must be offset by.
         const baseIndent = /^[ \t]*/.exec(source.slice(source.lastIndexOf('\n', node.start - 1) + 1, node.start))![0];
         declaration = replaceMatrixStatements(declaration, change.matrix, baseIndent);
     }
-    if (change.name !== undefined) {
-        const label = `:>> label = "${escape(change.name)}";`;
-        // A metadata body may leave `:>>` out, and then `label = "…"` is the same field.
-        const existing = /(?:(?::>>|redefines)\s*|(?<=[{;]\s*))label\s*=\s*"(?:[^"\\]|\\.)*"\s*;/;
-        declaration = existing.test(declaration)
-            ? declaration.replace(existing, () => label)
-            : declaration.replace(/@MemoIdentity\s*\{/, () => `@MemoIdentity { ${label}`);
-    }
     const updated = source.slice(0, node.start) + declaration + source.slice(node.end);
     const committed = await commitSource(absolute, view.file, updated, outlines);
     if (!committed.success) return { success: false, reason: committed.error };
     return { success: true, filePath: view.file };
+}
+
+/**
+ * Replace the first match in a view's own statements (every match of a global pattern), leaving the views declared
+ * inside it as they are. `node` outlines the declaration. Undefined when nothing matched.
+ */
+function replaceOwn(declaration: string, node: OutlineNode, pattern: RegExp, replacement: string): string | undefined {
+    const inner = node.members.filter(member => member.metaclass === 'ViewUsage');
+    const own = [...declaration.matchAll(new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`))]
+        .filter(({ index }) => !inner.some(({ start, end }) => index >= start - node.start && index < end - node.start));
+    if (own.length === 0) return undefined;
+    let result = '', from = 0;
+    for (const match of pattern.global ? own : own.slice(0, 1)) {
+        result += declaration.slice(from, match.index) + replacement;
+        from = match.index + match[0].length;
+    }
+    return result + declaration.slice(from);
 }
 
 /**
@@ -499,8 +516,12 @@ export async function updateViewExpose(
         if (!checked.success) return checked;
         elementIds = checked.diagram.elementIds;
     }
+    // What a view inside this one shows is that view's to change; this one's own `expose` members hold the rest.
+    const contained = new Set(diagram.containedElementIds);
+    const dropped = elementIds && [...contained].find(id => !elementIds!.includes(id));
+    if (dropped) return { success: false, reason: `"${model.elements[dropped]?.name ?? dropped}" is shown by a view inside this one; change that view` };
     const manual = view.attributes.autoPopulate === 'false';
-    const packages = [...new Set((elementIds ?? [])
+    const packages = [...new Set((elementIds ?? []).filter(id => !contained.has(id))
         .map(id => manual ? model.elements[id]?.id : model.elements[id]?.package)
         .filter((reference): reference is string => !!reference))];
     if (!manual && packages.length === 0) {
@@ -526,7 +547,7 @@ export async function updateViewExpose(
     const exposeLines = packages.map(reference => `${indent}expose ${reference}${manual ? '' : '::*'};`).join('\n');
     // Drop the existing expose members, then re-state the set just inside the
     // opening brace, where every authored view puts them.
-    const withoutExpose = declaration.replace(/^[ \t]*expose\s+[^;]+;[ \t]*\r?\n/gm, '');
+    const withoutExpose = replaceOwn(declaration, node, /^[ \t]*expose\s+[^;]+;[ \t]*\r?\n/gm, '') ?? declaration;
     const brace = withoutExpose.indexOf('{');
     if (brace < 0) return { success: false, reason: `${view.id} has no body to expose into` };
     const rewritten = `${withoutExpose.slice(0, brace + 1)}\n${exposeLines}${withoutExpose.slice(brace + 1)}`;

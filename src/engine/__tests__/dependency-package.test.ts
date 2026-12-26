@@ -1,7 +1,7 @@
 // A model builds on another package: its elements are built into the model, owned
 // by that package, read-only, and a reference into them resolves.
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { satisfiesRange, loadProjectModel } from '../index.js';
@@ -72,6 +72,17 @@ describe('the write guard', () => {
         expect(() => assertWritable('/m/memo_packages/robot-platform/model/platform.sysml')).toThrow(/depends on/);
         expect(() => assertWritable('/m/memo_packages/robot-platform-other/x.sysml')).not.toThrow();
         expect(() => assertWritable('/m/model/own.sysml')).not.toThrow();
+    });
+    it('refuses it through a link too, for a file that does not exist yet', () => {
+        const base = mkdtempSync(join(tmpdir(), 'memo-guard-'));
+        try {
+            mkdirSync(join(base, 'real/platform/model'), { recursive: true });
+            symlinkSync(join(base, 'real'), join(base, 'linked'));
+            for (const [root, file] of [['real', 'linked'], ['linked', 'real']]) {
+                setReadOnlyRoots([join(base, root, 'platform')]);
+                expect(() => assertWritable(join(base, file, 'platform/model/new.sysml'))).toThrow(/depends on/);
+            }
+        } finally { rmSync(base, { recursive: true, force: true }); }
     });
 });
 

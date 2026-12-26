@@ -3,7 +3,11 @@ import { operationalConforms, operationalWorkLevel, type MemoModelDTO, type Oper
 import { ControlIcon } from '../components/TraceControls';
 import { COLOR } from '../styles/tokens';
 import { ElementChip } from '../components/ElementChip';
+import { Shelf } from '../components/ui/Shelf';
+import { UseCaseArtwork } from './OperationalArtwork';
+import './explore-landing.css';
 import './pathway-workbench.css';
+import './operational-pages.css';
 
 type Element = MemoModelDTO['elements'][string];
 
@@ -11,7 +15,7 @@ type Element = MemoModelDTO['elements'][string];
 // workflows that accomplish it. Fields are written in place by the operational writer; actors and
 // included use cases are lines in the use case's own body, so they are added and removed there.
 
-const FIELDS = [['goalStatement', 'Goal'], ['successOutcome', 'Observable result'], ['failureOutcome', 'Failure outcome'],
+const FIELDS = [['useCaseStatement', 'What it achieves'], ['successOutcome', 'Observable result'], ['failureOutcome', 'Failure outcome'],
     ['trigger', 'Trigger'], ['preCondition', 'Precondition'], ['postCondition', 'Postcondition']] as const;
 const muted = { color: COLOR.muted, fontSize: 13, lineHeight: 1.5, margin: 0 } as const;
 const field = { font: 'inherit', fontSize: 14, padding: '8px 10px', border: `1px solid ${COLOR.border}`, borderRadius: 8, width: '100%', boxSizing: 'border-box', resize: 'vertical' } as const;
@@ -19,11 +23,15 @@ const field = { font: 'inherit', fontSize: 14, padding: '8px 10px', border: `1px
 export interface UseCaseProfileProps {
     model: MemoModelDTO;
     useCase: Element;
-    /** The method's word for a level ("Clinical", "Operational"). */
+    /** The word before a kind of work ("Clinical", "Operational"). */
     levelName: (level?: OperationalWorkLevel) => string;
     writable: boolean;
     busy: boolean;
-    /** The workflows that accomplish the goal, with their scenarios. */
+    /** How it is done: its paths, a row per person. */
+    lanes: ReactNode;
+    /** The use cases beside it, and what supports it. */
+    around?: ReactNode;
+    /** The workflows that carry out the use case, with their scenarios. */
     workflows: ReactNode;
     onSaveFields: (fields: Record<string, string>) => Promise<string | undefined>;
     onAddActor: () => void;
@@ -38,10 +46,11 @@ export interface UseCaseProfileProps {
     onContext?: (id: string) => void;
 }
 
-export function UseCaseProfile({ model, useCase, levelName, writable, busy, workflows, onSaveFields, onAddActor, onInclude, onNewIncluded, onRemove, onOpenCase, onLinkOther, onOpenWork, onDiagram, onProperties, onContext }: UseCaseProfileProps) {
+export function UseCaseProfile({ model, useCase, levelName, writable, busy, lanes, around, workflows, onSaveFields, onAddActor, onInclude, onNewIncluded, onRemove, onOpenCase, onLinkOther, onOpenWork, onDiagram, onProperties, onContext }: UseCaseProfileProps) {
     const level = operationalWorkLevel(model, useCase.id);
     const otherLevel: OperationalWorkLevel | undefined = level === 'clinical' ? 'operational' : level === 'operational' ? 'clinical' : undefined;
     const [editing, setEditing] = useState(false);
+    const [detailsOpen, setDetailsOpen] = useState(false);
     const [draft, setDraft] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -71,14 +80,16 @@ export function UseCaseProfile({ model, useCase, levelName, writable, busy, work
             onRemove={remove?.(item)} removeDisabled={!writable || busy} /></li>)}</ul> : <p style={muted}>{empty}</p>;
 
     return <section aria-label="Use case profile" className="pathway-profile">
-        <header className="pathway-operational-hero">
-            <span className="pathway-icon" aria-hidden="true">{ControlIcon.goal}</span>
-            <div><h2>{useCase.name}</h2><p>{useCase.attributes.goalStatement || useCase.doc}</p>
-                {useCase.attributes.successOutcome && <p><strong>Observable result</strong> · {useCase.attributes.successOutcome}</p>}</div>
-            <button type="button" className="pathway-button" aria-expanded={editing} disabled={!writable} onClick={() => setEditing(open => !open)}>{ControlIcon.edit} Edit…</button>
-            <button type="button" className="pathway-button" onClick={onDiagram}>Use case diagram</button>
-            <button type="button" className="pathway-button" onClick={onProperties}>Properties</button>
+        <div className="el-page op-page">
+        <header className="op-hero">
+            <div><h2>{useCase.name}</h2><p>{useCase.attributes.useCaseStatement || useCase.doc}</p></div>
+            <span className="op-hero-art ui-tone-0"><UseCaseArtwork variant={3} people={2} /></span>
         </header>
+        <div className="op-tools">
+            <button type="button" className="op-link" aria-expanded={editing} disabled={!writable} onClick={() => setEditing(open => !open)}>Edit…</button>
+            <button type="button" className="op-link" onClick={onDiagram}>Use case diagram</button>
+            <button type="button" className="op-link" onClick={onProperties}>Properties</button>
+        </div>
         {editing && <form aria-label="Edit the use case" className="pathway-operational-panel pathway-profile-edit" onSubmit={event => { event.preventDefault(); void save(); }}>
             {[...FIELDS, ['doc', 'Description'] as const].map(([key, text]) => <label key={key}>{text}
                 <textarea rows={key === 'doc' ? 3 : 2} style={field} value={draft[key] ?? stored(key)} onChange={event => setDraft(previous => ({ ...previous, [key]: event.target.value }))} /></label>)}
@@ -88,18 +99,21 @@ export function UseCaseProfile({ model, useCase, levelName, writable, busy, work
                 <button type="button" className="pathway-button" disabled={saving} onClick={() => { setDraft({}); setEditing(false); }}>Cancel</button>
             </div>
         </form>}
-        {!editing && <dl className="pathway-operational-facts">
-            {FIELDS.filter(([key]) => key !== 'goalStatement' && key !== 'successOutcome' && useCase.attributes[key]).map(([key, text]) =>
+        {lanes}
+        {around}
+        <Shelf title="Details and links" open={detailsOpen} onToggle={() => setDetailsOpen(open => !open)}>
+        <dl className="pathway-operational-facts">
+            {FIELDS.filter(([key]) => key !== 'useCaseStatement' && useCase.attributes[key]).map(([key, text]) =>
                 <div key={key}><dt>{text}</dt><dd>{useCase.attributes[key]}</dd></div>)}
-            {useCase.doc && useCase.doc !== useCase.attributes.goalStatement && <div><dt>Description</dt><dd>{useCase.doc}</dd></div>}
-        </dl>}
+            {useCase.doc && useCase.doc !== useCase.attributes.useCaseStatement && <div><dt>Description</dt><dd>{useCase.doc}</dd></div>}
+        </dl>
         <div className="pathway-profile-grid">
             <section aria-label="Actors" className="pathway-operational-panel pathway-profile-card">
                 <header><h3>{ControlIcon.person} Actors</h3><button type="button" className="pathway-button" disabled={!writable || busy} onClick={onAddActor}>{ControlIcon.plus} Actor</button></header>
                 {list(actors, 'No actor takes part yet.', undefined, item => () => onRemove('participatesIn', item.id))}
             </section>
             <section aria-label="Related use cases" className="pathway-operational-panel pathway-profile-card">
-                <header><h3>{ControlIcon.goal} Related use cases</h3>
+                <header><h3>{ControlIcon.useCase} Related use cases</h3>
                     <span style={{ display: 'flex', gap: 6 }}>
                         <button type="button" className="pathway-button" disabled={!writable || busy} onClick={onInclude}>{ControlIcon.plus} Include existing</button>
                         <button type="button" className="pathway-button" disabled={!writable || busy} onClick={onNewIncluded}>{ControlIcon.plus} New</button>
@@ -118,5 +132,7 @@ export function UseCaseProfile({ model, useCase, levelName, writable, busy, work
             </section>
         </div>
         {workflows}
+        </Shelf>
+        </div>
     </section>;
 }

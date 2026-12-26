@@ -16,6 +16,7 @@
 // a system on its own.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { itemColor } from './item-colors';
 import type { MemoElement, WorkspaceMembershipDTO } from '@engine/browser';
 import { listsBySystem, sectionRank, UNCATEGORIZED } from './system-sections';
 
@@ -64,7 +65,7 @@ export function partitionOf(el: MemoElement, options: ExplorerModeOptions): Expl
             const root = membership.home?.[el.id];
             const home = membership.workspaces.find(candidate => candidate.root === root);
             return home ? {
-                id: `ws:${home.root}`, label: home.name, color: home.scope === 'sos' ? '#6366F1' : '#0EA5E9', rank: sectionRank(root, membership),
+                id: `ws:${home.root}`, label: home.name, color: itemColor('explore-home'), rank: sectionRank(root, membership),
             } : NO_SYSTEM;
         }
         case 'definitionUsage':
