@@ -44,6 +44,7 @@ import {
 import { writeRelease, type ReleaseCreateRequest } from './release-writer.js';
 import { writeDocument, type DocumentAddRequest } from './document-writer.js';
 import { assertSingleDomainMutation, isReadOnlyMessage, MixedMutationDomainError } from './mutation-domain.js';
+import { OwnWrites } from './own-writes.js';
 import { classifyConflict } from './conflict-policy.js';
 import type { SemanticOrigin } from '@memoarchitect/tools';
 import { checkRulePolicy, insertRulePolicy, renderRulePolicy } from './rule-policy-writer.js';
@@ -351,8 +352,12 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     /** The newest layout message seen for each diagram. */
     const latestLayoutMessage = new Map<string, number>();
     const writeTransactions = new Map<string, {
-        id: string; hash: string; priorHashes: Set<string>; createdAt: number; unmatchedWrites: number;
+        id: string; hash: string; createdAt: number; unmatchedWrites: number;
     }>();
+    /** The sources one page's own writes separate, so its next write is not taken for an external change. */
+    const ownWrites = new OwnWrites<MemoModelDTO['elements'][string]>();
+    /** The model write being handled: the page that sent it, and each file it checked, with the source found there. */
+    let handling: { client: unknown; found: Map<string, string> } = { client: undefined, found: new Map() };
     let workspaceRevision = 1;
     let mutationLockout: RestartRequiredMessage | undefined;
     /** Set while the project source does not compile; cleared by the next clean rebuild. */
@@ -395,20 +400,19 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     initialMessages.length = 0;
     initialMessages.push(...initialSnapshot);
 
-    function recordWriteTransaction(sourceFile: string, text: string): string {
+    /** Remember a write. `element` is the element it updated, as the model the page read (`quoted`) held it. */
+    function recordWriteTransaction(
+        sourceFile: string, text: string, element?: { quoted: string; id: string; held: MemoModelDTO['elements'][string] },
+    ): string {
         const id = randomUUID();
         if (isPreviewing()) return id;
         const key = sourceFile.replaceAll('\\', '/');
-        const existing = writeTransactions.get(key);
-        const priorHashes = new Set<string>(existing?.priorHashes ?? []);
-        if (existing?.hash) priorHashes.add(existing.hash);
-        const compiledHash = currentModel()?.sourceHashes?.[key];
-        if (compiledHash) priorHashes.add(compiledHash);
-        writeTransactions.set(key, {
-            // The same revision the watcher's match is made with, which ignores layout.
-            id, hash: fileRevision(text), priorHashes,
-            createdAt: Date.now(), unmatchedWrites: 0,
-        });
+        // The same revision the watcher's match is made with, which ignores layout.
+        const hash = fileRevision(text);
+        const found = handling.found.get(key);
+        if (found !== undefined) ownWrites.record(key, found, hash, handling.client, element);
+        handling.found.set(key, hash);
+        writeTransactions.set(key, { id, hash, createdAt: Date.now(), unmatchedWrites: 0 });
         return id;
     }
 
@@ -749,6 +753,14 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         return 'project';
     }
 
+    /** The source a write expects: the current one, when only this page's own writes lie between it and the one quoted. */
+    function sourceExpected(precondition: ModelMutationPrecondition, currentHash: string): string {
+        const key = precondition.sourceFile.replaceAll('\\', '/');
+        handling.found.set(key, currentHash);
+        return ownWrites.follows(key, precondition.expectedSourceHash, currentHash, handling.client)
+            ? currentHash : precondition.expectedSourceHash;
+    }
+
     function checkMutationPrecondition(
         precondition: ModelMutationPrecondition | undefined,
         rejectedCommandId: string,
@@ -759,26 +771,12 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const sourcePath = resolve(projectPath, precondition.sourceFile);
         if (!sourcePath.startsWith(`${projectPath}/`)) return 'Mutation source is outside the project.';
         const currentHash = existsSync(sourcePath) ? fileRevision(readFileSync(sourcePath, 'utf8')) : '';
-        // If this session's own pending write produced the current file on disk and
-        // the client's precondition quotes a pre-write hash from before that write's
-        // rebuild landed, accept the follow-up write instead of misclassifying it as
-        // an external edit. Any real external edit changes `currentHash !== pendingTx.hash`.
-        const normalizedFile = precondition.sourceFile.replaceAll('\\', '/');
-        const pendingTx = writeTransactions.get(normalizedFile);
-        const effectiveExpectedHash = (
-            pendingTx
-            && currentHash === pendingTx.hash
-            && pendingTx.priorHashes.has(precondition.expectedSourceHash)
-        )
-            ? currentHash
-            : precondition.expectedSourceHash;
-
         // Section 13.5's two routes. The decision is in `conflict-policy.ts`
         // so it can be tested without driving a live server; this applies it.
         const decision = classifyConflict({
             commandSessionId: precondition.workspaceSessionId,
             currentSessionId: workspaceSessionId,
-            expectedSourceHash: effectiveExpectedHash,
+            expectedSourceHash: sourceExpected(precondition, currentHash),
             currentSourceHash: currentHash,
             origin: originOf(sourcePath),
             // Source incoherence is deliberately NOT folded in here. It is held
@@ -1914,7 +1912,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 }
                 const currentHash = existsSync(sourcePath)
                     ? fileRevision(readFileSync(sourcePath, 'utf8')) : '';
-                if (precondition.expectedSourceHash !== currentHash) {
+                if (sourceExpected(precondition, currentHash) !== currentHash) {
                     // A stale preview is answered, never announced: nothing was being written.
                     if (!isPreviewing()) broadcastEditConflict({
                         sourceFile: precondition.sourceFile,
@@ -1957,7 +1955,11 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 return;
             }
             // An update is told what the model holds now, so it rewrites only the members this edit changed.
-            const held = msg.type === 'element:update' ? currentModel()?.elements[msg.payload?.renamedFrom ?? id] : undefined;
+            // A page that has not received its last write yet is told what the model it read held.
+            const heldId = msg.payload?.renamedFrom ?? id;
+            const quoted = precondition.expectedSourceHash;
+            const held = msg.type === 'element:update'
+                ? ownWrites.heldAt(precondition.sourceFile.replaceAll('\\', '/'), quoted, heldId) ?? currentModel()?.elements[heldId] : undefined;
             const request = msg.type === 'element:create' && msg.payload?.kind && options.kindDefinition
                 ? { ...msg.payload, kindDefinition: options.kindDefinition(msg.payload.kind) }
                 : held ? { ...msg.payload, current: { name: held.name, kind: held.kind, direction: held.portSpec?.direction, conjugated: held.portSpec?.isConjugated, doc: held.doc, attributes: held.attributes } } : msg.payload;
@@ -1965,7 +1967,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
             let transactionId: string | undefined;
             if (result.success && !isPreviewing()) {
                 transactionId = recordWriteTransaction(
-                    result.filePath, readFileSync(resolve(projectRoot, result.filePath), 'utf8'));
+                    result.filePath, readFileSync(resolve(projectRoot, result.filePath), 'utf8'), held ? { quoted, id: heldId, held } : undefined);
                 if (result.revision) writeBackIndex = addressable(result.revision.index);
                 const renamedFrom = msg.type === 'element:update' ? msg.payload?.renamedFrom : undefined;
                 if (typeof renamedFrom === 'string' && renamedFrom !== id) options.onIdentitiesMoved?.([{ from: renamedFrom, to: id }]);
@@ -3366,6 +3368,10 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
         // order they arrived. A layout message names the whole layout of its
         // diagram, so one that a newer message for the same diagram has overtaken
         // is dropped rather than written.
+        const handleMutation = (data: any) => {
+            handling = { client: ws, found: new Map() };
+            return handleMessage(data);
+        };
         ws.on('message', (data: any) => {
             let type: string | undefined;
             let layoutOf: string | undefined;
@@ -3378,7 +3384,7 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
             const seq = layoutOf === undefined ? 0 : (latestLayoutMessage.get(layoutOf) ?? 0) + 1;
             if (layoutOf !== undefined) latestLayoutMessage.set(layoutOf, seq);
             const run = mutationQueue.then(() =>
-                layoutOf !== undefined && latestLayoutMessage.get(layoutOf) !== seq ? undefined : handleMessage(data));
+                layoutOf !== undefined && latestLayoutMessage.get(layoutOf) !== seq ? undefined : handleMutation(data));
             mutationQueue = run.then(() => undefined, () => undefined);
         });
     });
@@ -3401,6 +3407,8 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
             writeBackIndex = undefined;
             initialMessages.length = 0;
             initialMessages.push(...publication);
+            const published = currentModel();
+            if (published) ownWrites.published(published.sourceHashes ?? {}, published.elements);
 
             for (const client of clients) {
                 if (client.readyState === 1) { // WebSocket.OPEN
