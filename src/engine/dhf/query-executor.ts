@@ -292,7 +292,8 @@ export function processMemoQueryBlocks(
                 const modelView = ctx.modelView?.();
                 const elements = modelView?.elements ?? Object.fromEntries(ctx.allElements().map(e => [e.id, e]));
                 const relationships = modelView?.relationships ?? ctx.allRelationships();
-                const gqlModel = { ...(modelView ?? {}), elements, relationships } as import('@memoarchitect/tools').MemoModelDTO;
+                const registries = modelView?.registries ?? { kinds: ctx.kindDefinitions?.() ?? [] };
+                const gqlModel = { ...(modelView ?? {}), registries, elements, relationships } as import('@memoarchitect/tools').MemoModelDTO;
                 const parsed = parseGqlQuery(spec.query);
                 const hasEdges = parsed.patterns.some(p => p.edges.length > 0);
                 const result = executeGqlQuery(spec.query, gqlModel);

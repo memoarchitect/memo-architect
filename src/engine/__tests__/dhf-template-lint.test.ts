@@ -304,6 +304,11 @@ describe('ontology-aware rules', () => {
         expect(findings[0].message).toMatch(/Activity/);
     });
 
+    it('rejects an `except:` kind that is not in the ontology', () => {
+        const findings = lint(template(query('kind: FailureMode', 'except: CyberHazzard')), ONTOLOGY);
+        expect(findings.find(f => f.rule === 'unknown-kind')?.message).toMatch(/except: CyberHazzard/);
+    });
+
     it('accepts an abstract kind that other kinds specialize', () => {
         const registry = new KindRegistry();
         (registry as unknown as { entries: () => unknown[] }).entries = () => ([

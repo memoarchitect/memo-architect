@@ -39,7 +39,7 @@ export function documentRows(model: MemoModelDTO): RowContext {
         incoming: id => into.get(id) ?? [],
         related: (id, type, direction) => ((direction === 'outgoing' ? out : into).get(id) ?? []).filter(r => r.type === type),
         ...(kinds ? { kindConforms: (kind: string, base: string) => kindConformsTo(kind, base, kinds),
-            kindsRead: (kind: string, subtypes?: boolean) => kindsRead(kind, model.registries!.kinds, subtypes) } : {}),
+            kindsRead: (kind: string) => kindsRead(kind, model.registries!.kinds, kinds) } : {}),
     };
     contexts.set(model, context);
     return context;

@@ -44,8 +44,10 @@ export interface QueryContext {
      * kind registry; a query that needs it then fails rather than matching the one name.
      */
     kindConforms?: (kind: string, base: string) => boolean;
-    /** The kinds a query on `kind` reads: itself, or every kind under it too when `subtypes` is set or it is abstract. */
-    kindsRead?: (kind: string, subtypes?: boolean) => readonly string[];
+    /** The kinds a query on `kind` reads: itself and every kind that specializes it, the project's own included. */
+    kindsRead?: (kind: string) => readonly string[];
+    /** The kinds the model was built with, for a graph query where there is no `modelView`. */
+    kindDefinitions?: () => ReturnType<KindRegistry['toDefinitionDTOs']>;
 
     // ─── Gap & coverage queries ──────────────────────────────────────────
     /** Violations for a specific element */
@@ -124,6 +126,9 @@ export function createQueryContext(
     kindRegistry?: Pick<KindRegistry, 'toDefinitionDTOs'>,
 ): QueryContext {
     let kinds: ReturnType<typeof indexKinds> | undefined;
+    let definitions: ReturnType<KindRegistry['toDefinitionDTOs']> | undefined;
+    const kindDefinitions = () => definitions ??= kindRegistry!.toDefinitionDTOs();
+    const kindIndex = () => kinds ??= indexKinds(kindDefinitions());
     const member = (e: MemoElement) => !workspace || workspace.subjects.has(e.id);
     const kept = (rel: MemoRelationship) => !workspace || (!workspace.foreign.has(rel.sourceId) && !workspace.foreign.has(rel.targetId));
     const extent = (kind: string) => (model.elementsByKind.get(kind) || []).filter(member);
@@ -164,8 +169,8 @@ export function createQueryContext(
         },
         outgoing: (elementId: string) => edgesFrom(elementId),
         incoming: (elementId: string) => edgesTo(elementId),
-        ...(kindRegistry ? { kindConforms: (kind: string, base: string) => kindConformsTo(kind, base, kinds ??= indexKinds(kindRegistry.toDefinitionDTOs())),
-            kindsRead: (kind: string, subtypes?: boolean) => kindsRead(kind, kindRegistry.toDefinitionDTOs(), subtypes) } : {}),
+        ...(kindRegistry ? { kindConforms: (kind: string, base: string) => kindConformsTo(kind, base, kindIndex()),
+            kindsRead: (kind: string) => kindsRead(kind, kindDefinitions(), kindIndex()), kindDefinitions } : {}),
 
         // ─── Gap & coverage queries ──────────────────────────────────────
         violationsFor: (elementId: string) => violationsByElement.get(elementId) || [],

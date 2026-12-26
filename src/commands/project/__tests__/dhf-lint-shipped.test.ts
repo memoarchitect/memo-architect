@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { dhfLintCommand } from '../dhf-lint.js';
 import {
-    createQueryContext, executeQuery, lintTemplates, loadTemplate, parseMemoQuery, renderQueryResult, templateVocabulary, type MemoQuerySpec,
+    createQueryContext, executeQuery, lintTemplates, loadTemplate, parseMemoQuery, processMemoQueryBlocks, renderQueryResult, templateVocabulary, type MemoQuerySpec,
 } from '../../../engine/index.js';
 import { compilerConfigured, examplesPresent, withExample } from '@memoarchitect/tools/testing';
 
@@ -37,6 +37,7 @@ describe.runIf(compilerConfigured && examplesPresent)('a query over the compiled
     it('reads the ports of every type through MemoPort, once each, and the element a reference names', async () => {
         const model = `package lint_rows {
     private import memo::*;
+    port def DockPort :> Usb2Port;
     part sideA : IsolationBoundary { @MemoIdentity { :>> providedId = "X-IB-1"; :>> label = "Side A"; } }
     part controller : LogicalComponent {
         @MemoIdentity { :>> providedId = "X-LC-1"; :>> label = "Controller"; }
@@ -46,6 +47,7 @@ describe.runIf(compilerConfigured && examplesPresent)('a query over the compiled
         @MemoIdentity { :>> providedId = "X-HC-1"; :>> label = "Board"; }
         port link : Usb2Port { @MemoIdentity { :>> providedId = "X-P-1"; :>> label = "Link"; } }
         port supply : DcSupplyPort { @MemoIdentity { :>> providedId = "X-P-2"; :>> label = "Supply"; } }
+        port dock : DockPort { @MemoIdentity { :>> providedId = "X-P-4"; :>> label = "Dock"; } }
     }
     part task : SoftwareComponent {
         @MemoIdentity { :>> providedId = "X-SC-1"; :>> label = "Task"; }
@@ -54,14 +56,20 @@ describe.runIf(compilerConfigured && examplesPresent)('a query over the compiled
 }`;
         await withExample({ 'model/catalog/lint_rows.sysml': model }, project => {
             const ctx = createQueryContext(project.model, { violations: [] } as never, {} as never, {} as never, undefined, undefined, project.registries!.kindRegistry!);
-            const ports = (spec: MemoQuerySpec) => executeQuery(spec, ctx).map(row => (row as { name: string }).name)
-                .filter(name => ['Link', 'Supply', 'Feed'].includes(name)).sort();
-            expect(ports({ kind: ['MemoPort', 'Usb2Port'] })).toEqual(['Feed', 'Link', 'Supply']);
-            // A concrete kind reads its own elements, and the kinds under it when the block asks.
-            expect(ports({ kind: 'PhysicalPort' })).toEqual([]);
-            expect(ports({ kind: 'PhysicalPort', subtypes: true })).toEqual(['Link', 'Supply']);
+            const mine = ['Link', 'Supply', 'Feed', 'Dock'];
+            const ports = (spec: MemoQuerySpec) => executeQuery(spec, ctx).map(row => (row as { name: string }).name).filter(name => mine.includes(name)).sort();
+            expect(ports({ kind: ['MemoPort', 'Usb2Port'] })).toEqual(['Dock', 'Feed', 'Link', 'Supply']);
+            // A kind reads the kinds that specialize it, the project's own `DockPort` included, in each way of asking.
+            const physical = ['Dock', 'Link', 'Supply'];
+            expect(ports({ kind: 'PhysicalPort' })).toEqual(physical);
+            expect(ports({ where: 'kind is PhysicalPort' })).toEqual(physical);
+            const graph = processMemoQueryBlocks('```memo-query\nquery: MATCH (p:PhysicalPort) RETURN p.name AS Name\n```', ctx);
+            expect(mine.filter(name => graph.includes(`| ${name} |`)).sort()).toEqual(physical);
+            // `except:` leaves out a kind and the project's kinds under it.
+            expect(ports({ kind: 'PhysicalPort', except: 'Usb2Port' })).toEqual(['Supply']);
+            expect(ports({ where: 'kind is PhysicalPort', except: ['Usb2Port', 'PowerPort'] })).toEqual([]);
             const boundary = loadTemplate('iec-62366/task-analysis')!.body.split('Operator-Facing Boundary Elements')[1].match(/```memo-query\n([\s\S]*?)```/)![1];
-            expect(ports(parseMemoQuery(boundary)!)).toEqual(['Link', 'Supply']);
+            expect(ports(parseMemoQuery(boundary)!)).toEqual(physical);
             const spec = { kind: 'LogicalComponent', columns: ['name', 'safetyPartition'], display: 'table' } as never;
             expect(renderQueryResult(spec, executeQuery(spec, ctx), ctx)).toMatch(/Controller.*\| sideA \|/);
         });

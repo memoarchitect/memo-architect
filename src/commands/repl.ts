@@ -378,7 +378,7 @@ async function defaultLoadContext(cwd: string = process.cwd()): Promise<QueryCon
     const project = await loadProjectModel({ projectRoot, config });
     const { validation } = await validateProject(projectRoot, project);
     const completeness = computeCompleteness(project.model, validation);
-    return createQueryContext(project.model, validation, completeness, config);
+    return createQueryContext(project.model, validation, completeness, config, undefined, undefined, project.registries?.kindRegistry);
 }
 
 export interface ExportStaticReplResult {

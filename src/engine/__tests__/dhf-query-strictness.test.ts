@@ -204,11 +204,14 @@ describe('select: relationships', () => {
         expect(executeQuery({ select: 'relationships' }, ctx())).toHaveLength(5);
     });
 
-    it('has no use for `subtypes:`, which is about element kinds', () => {
-        expect(validateQuerySpec({ select: 'relationships', kind: 'conformsTo', subtypes: true })).toHaveLength(1);
-        expect(validateQuerySpec({ subtypes: true })).toHaveLength(1);
-        expect(validateQuerySpec({ kind: 'PhysicalPort', subtypes: 'yes' } as never)).toHaveLength(1);
-        expect(validateQuerySpec({ kind: 'PhysicalPort', subtypes: true })).toEqual([]);
+    it('has no use for `except:`, which is about element kinds', () => {
+        expect(validateQuerySpec({ select: 'relationships', kind: 'conformsTo', except: 'Hazard' })).toHaveLength(1);
+        expect(validateQuerySpec({ kind: 'PhysicalPort', except: [] })).toHaveLength(1);
+        expect(validateQuerySpec({ kind: 'PhysicalPort', except: 'Usb2Port' })).toEqual([]);
+    });
+
+    it('refuses `except:` where the kinds are not known, rather than leaving out the exact name only', () => {
+        expect(() => executeQuery({ kind: 'Hazard', except: 'CyberHazard' }, ctx())).toThrow(/except/);
     });
 
     it('rejects the PascalCase type instead of matching nothing', () => {

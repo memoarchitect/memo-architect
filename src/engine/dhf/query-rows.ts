@@ -30,10 +30,10 @@ export interface MemoQuerySpec {
      * `kind:` names relationship types.
      */
     select?: QuerySelect;
-    /** Element kind(s) — or relationship type(s) under `select: relationships` */
+    /** Element kind(s), each with every kind that specializes it — or relationship type(s) under `select: relationships` */
     kind?: string | string[];
-    /** `true`: each `kind:` stands for itself and every kind that specializes it. An abstract kind always does. */
-    subtypes?: boolean;
+    /** Element kind(s) to leave out, each with every kind that specializes it. */
+    except?: string | string[];
     /** Filter expression: "field op value" (==, !=, contains), or "kind is Kind" for a kind and its specializations */
     where?: string;
     /** Traverse relationships: "outgoing|incoming <relType>", further steps after `then` */
@@ -133,7 +133,7 @@ export class MemoQueryError extends Error {
 }
 
 const KNOWN_KEYS = new Set([
-    'select', 'kind', 'subtypes', 'where', 'traverse', 'display', 'columns', 'sort', 'empty',
+    'select', 'kind', 'except', 'where', 'traverse', 'display', 'columns', 'sort', 'empty',
     'group_by', 'limit', 'row_kind', 'col_kind', 'label', 'value',
 ]);
 
@@ -350,10 +350,9 @@ export function validateQuerySpec(spec: MemoQuerySpec): string[] {
         }
     }
 
-    if (spec.subtypes !== undefined) {
-        if (typeof spec.subtypes !== 'boolean') problems.push('`subtypes:` must be `true` or `false`');
-        else if (relationships) problems.push('`subtypes:` is about element kinds, so it cannot be combined with `select: relationships`');
-        else if (spec.subtypes && !spec.kind) problems.push('`subtypes:` needs a `kind:`');
+    if (spec.except !== undefined) {
+        if (relationships) problems.push('`except:` is about element kinds, so it cannot be combined with `select: relationships`');
+        else if (exceptList(spec).length === 0) problems.push('`except:` must name the kinds to leave out');
     }
 
     if (spec.where !== undefined) {
@@ -427,6 +426,11 @@ export function kindList(spec: MemoQuerySpec): string[] {
     return Array.isArray(spec.kind) ? spec.kind : [spec.kind];
 }
 
+/** `except:` as a list, in the same two spellings. */
+export function exceptList(spec: MemoQuerySpec): string[] {
+    return [spec.except ?? []].flat().filter(kind => typeof kind === 'string' && kind !== '');
+}
+
 const pascalToCamel = toModelType;
 
 /** `incoming satisfiedBy then outgoing verifiedBy` as its steps. */
@@ -468,10 +472,8 @@ export function assertExecutable(spec: MemoQuerySpec, source?: string): void {
 type SpecializedKind = Pick<KindDefinitionDTO, 'name' | 'superType' | 'additionalSuperTypes' | 'isAbstract'>;
 
 /** The kinds a query on `kind` reads (`QueryContext.kindsRead`). */
-export function kindsRead(kind: string, definitions: readonly SpecializedKind[], subtypes = false): readonly string[] {
-    if (!subtypes && !definitions.some(({ name, isAbstract }) => name === kind && isAbstract)) return [kind];
-    const index = indexKinds([...definitions] as KindDefinitionDTO[]);
-    return definitions.filter(({ name, isAbstract }) => !isAbstract && kindConformsTo(name, kind, index)).map(({ name }) => name);
+export function kindsRead(kind: string, definitions: readonly SpecializedKind[], index = indexKinds([...definitions] as KindDefinitionDTO[])): readonly string[] {
+    return [kind, ...definitions.filter(({ name }) => name !== kind && kindConformsTo(name, kind, index)).map(({ name }) => name)];
 }
 
 // ─── Execute a query against the model context ────────────────────────────────
@@ -486,11 +488,16 @@ export function executeQuery(spec: MemoQuerySpec, ctx: RowContext, source?: stri
 
 function executeElementQuery(spec: MemoQuerySpec, ctx: RowContext): MemoElement[] {
     // 1. Select by kind(s)
-    if (spec.subtypes && !ctx.kindsRead) throw new MemoQueryError('`subtypes:` needs the kinds the model was built with');
     // Kinds that overlap (`[MemoPort, PhysicalPort]`) give an element once.
     let elements = spec.kind
-        ? ctx.elementsByKinds([...new Set(kindList(spec).flatMap(kind => ctx.kindsRead?.(kind, spec.subtypes) ?? [kind]))])
+        ? ctx.elementsByKinds([...new Set(kindList(spec).flatMap(kind => ctx.kindsRead?.(kind) ?? [kind]))])
         : ctx.allElements();
+    if (spec.except) {
+        const conforms = ctx.kindConforms;
+        if (!conforms) throw new MemoQueryError('`except:` needs the kinds the model was built with');
+        const left = exceptList(spec);
+        elements = elements.filter(({ kind }) => !left.some(base => conforms(kind, base)));
+    }
 
     // 2. Apply where filter
     if (spec.where) elements = applyFilter(elements, spec.where, ctx);

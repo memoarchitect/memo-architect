@@ -15,6 +15,7 @@ First stable release of MEMO Architect under [Semantic Versioning](https://semve
 - SOUP and SBOM are separate pages. SOUP has the library, and the SOUP in each system with its requirements, defects, traceability, and risk and segregation.
 - **Design History** is now **Releases**.
 - Architect reads and writes the new relationship names `PackagedIn`, `DeployedOn` and `RunsOn`. The Deployment page offers the part that contains a processing node, in place of `HostedBy`.
+- **Breaking:** `kind:` in a `memo-query` block reads a kind and every kind that specializes it, the kinds your own model declares included. It read elements of exactly that kind, so a table on `PhysicalPort` left out a `Usb2Port`. A graph query and `where: kind is` already read specializations. Tables and counts in your own templates can get more rows: name the kinds a table must leave out in the new `except:`, such as `except: SOUPSoftwareModule`.
 - **Breaking:** The `opensysml` compiler provider is removed. Architect supports `sysml-toolkit` and `syside`.
 
 ### Added
@@ -42,7 +43,6 @@ First stable release of MEMO Architect under [Semantic Versioning](https://semve
 
 - Lines in a diagram go around the boxes in their way, and names stay clear of lines and of each other.
 - Opening a diagram no longer rewrites its saved layout.
-- A `memo-query` on an abstract kind, such as `MemoPort`, reads every kind under it. The FMEA and the vulnerability assessment left ports out. A kind that overlaps another in one query gives an element once. With `subtypes: true`, a query on any kind also reads the kinds that specialize it.
 - A count in an exported document keeps its `label:`, and a count of nothing reads 0.
 - Documents write the values of an enumeration in plain words, in the preview and in the export: `information disclosure`, not `ThreatCategoryKind::informationDisclosure`.
 

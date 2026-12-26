@@ -21,7 +21,7 @@ import { join, dirname } from 'node:path';
 import { parseFrontmatter, findVendorTemplatesDir, listBuiltinTemplates } from './template-resolver.js';
 import {
     parseMemoQuery, validateQuerySpec, parseWhereClause, unqualifyEnum, selectsInterfaces,
-    selectsDiagram, selectsExchanges, htmlCommentRanges, isCommentedOut, selectsRelationships, kindList,
+    selectsDiagram, selectsExchanges, htmlCommentRanges, isCommentedOut, selectsRelationships, kindList, exceptList,
     endpointOf, RELATIONSHIP_FIELDS, type MemoQuerySpec,
 } from './query-executor.js';
 import { kindsRead } from './query-rows.js';
@@ -286,9 +286,14 @@ function lintQueryBlock(
             const entry = entries.find(e => e.name === kind);
             if (!entry) {
                 add('error', 'unknown-kind', `\`kind: ${kind}\` is not a definition in the ontology`);
-            } else if (entry.isAbstract && kindsRead(kind, registry.entries()).length === 0) {
+            } else if (entry.isAbstract && kindsRead(kind, entries).length === 1) {
                 add('warning', 'abstract-kind',
                     `\`kind: ${kind}\` is abstract and no kind specializes it — this query can only ever be empty`);
+            }
+        }
+        for (const kind of exceptList(spec)) {
+            if (!entries.some(e => e.name === kind)) {
+                add('error', 'unknown-kind', `\`except: ${kind}\` is not a definition in the ontology`);
             }
         }
 

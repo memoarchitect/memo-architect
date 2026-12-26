@@ -132,7 +132,7 @@ export async function pluginRunCommand(
     const { model, registries: ontologyRegistries } = project;
     const { validation } = await validateProject(dirname(configPath), project);
     const completeness = computeCompleteness(model, validation);
-    const query = createQueryContext(model, validation, completeness, config);
+    const query = createQueryContext(model, validation, completeness, config, undefined, undefined, ontologyRegistries?.kindRegistry);
 
     const ctx: PluginContext = {
         model, config, validation, completeness, query, projectDir: cwd,
