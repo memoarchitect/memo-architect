@@ -61,6 +61,20 @@ describe.runIf(compilerConfigured && examplesPresent)('the Guide on a model (T10
         }, 'multi-system');
     }, 180_000);
 
+    it('counts a hazard scoped to a usage of the system of systems, and not one scoped to its constituent', async () => {
+        await withExample({ 'model/catalog/sos/emergent_hazard.sysml': `package emergent_hazard {
+            private import memo::*;
+            private import robot_cell_family_sos::*;
+            item systemsDisagreeOnPosition : Hazard { @MemoIdentity { :>> label = "The systems disagree on the position"; } }
+            connection systemsDisagreeOnPositionToCell : ScopedTo connect systemsDisagreeOnPosition to robotCell;
+        }` }, project => {
+            // The arm's hazard, scoped to the lab's `manipulation` slot, is the arm's and is not counted here.
+            const result = evaluate(project, 'RoboticCell');
+            expect(result.error).toBeUndefined();
+            expect(result.steps.find(step => step.name === 'stepSosHazards')!.outputs).toEqual([{ kind: 'Hazard', count: 1, untracedImports: 0 }]);
+        }, 'multi-system');
+    }, 180_000);
+
     it('reads one system\'s steps against its own elements, not the family\'s', async () => {
         await withExample({}, project => {
             const navigation = evaluate(project, 'NavigationSystem');

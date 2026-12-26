@@ -59,6 +59,8 @@ export function evaluateWorkspaceGuide(input: GuideServiceInput): GuideResult {
         // A system of systems' hazard step is judged on emergent hazards scoped to the SoS itself,
         // not on constituent hazards that reach it only through a constituent's slot.
         if (selection.scope.scope === 'sos') {
+            // A link names a usage of the system of systems (`to robotCell`), whose definition is the workspace's root.
+            const { root } = selection.scope;
             const kindIndex = registries.kindRegistry ? indexKinds(registries.kindRegistry.toDefinitionDTOs()) : undefined;
             for (const id of [...subjects]) {
                 const el = model.elements.get(id);
@@ -66,7 +68,7 @@ export function evaluateWorkspaceGuide(input: GuideServiceInput): GuideResult {
                 const isHazard = kindIndex ? kindConformsTo(el.kind, 'Hazard', kindIndex) : el.kind === 'Hazard';
                 if (!isHazard) continue;
                 const scopes = model.relationships.filter(r => r.type === 'scopedTo' && r.sourceId === id).map(r => r.targetId);
-                if (scopes.length > 0 && !scopes.includes(selection.scope.root)) {
+                if (scopes.length > 0 && !scopes.some(target => target === root || membership.definitionOf.get(target) === root)) {
                     subjects.delete(id);
                 }
             }
