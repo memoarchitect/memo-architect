@@ -4,7 +4,7 @@
 // answers it from the model the app holds. The indexes are built once per model.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO, type MemoRelationship, type RowContext } from '@engine/browser';
+import { indexKinds, kindConformsTo, kindsRead, type MemoElement, type MemoModelDTO, type MemoRelationship, type RowContext } from '@engine/browser';
 
 const contexts = new WeakMap<MemoModelDTO, RowContext>();
 
@@ -38,7 +38,8 @@ export function documentRows(model: MemoModelDTO): RowContext {
         outgoing: id => out.get(id) ?? [],
         incoming: id => into.get(id) ?? [],
         related: (id, type, direction) => ((direction === 'outgoing' ? out : into).get(id) ?? []).filter(r => r.type === type),
-        ...(kinds ? { kindConforms: (kind: string, base: string) => kindConformsTo(kind, base, kinds) } : {}),
+        ...(kinds ? { kindConforms: (kind: string, base: string) => kindConformsTo(kind, base, kinds),
+            kindsRead: (kind: string, subtypes?: boolean) => kindsRead(kind, model.registries!.kinds, subtypes) } : {}),
     };
     contexts.set(model, context);
     return context;

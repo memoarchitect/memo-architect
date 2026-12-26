@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { dhfLintCommand } from '../dhf-lint.js';
-import { lintTemplates, templateVocabulary } from '../../../engine/index.js';
+import {
+    createQueryContext, executeQuery, lintTemplates, loadTemplate, parseMemoQuery, renderQueryResult, templateVocabulary, type MemoQuerySpec,
+} from '../../../engine/index.js';
 import { compilerConfigured, examplesPresent, withExample } from '@memoarchitect/tools/testing';
 
 // ─── The shipped DHF templates agree with the ontology they query ────────────
@@ -27,6 +29,41 @@ describe.runIf(compilerConfigured && examplesPresent)('the shipped DHF templates
             });
             expect(report.ontologyAware).toBe(true);
             expect(report.findings.map(f => `${f.template}: ${f.rule}: ${f.message}`)).toEqual([]);
+        });
+    }, 300_000);
+});
+
+describe.runIf(compilerConfigured && examplesPresent)('a query over the compiled model', () => {
+    it('reads the ports of every type through MemoPort, once each, and the element a reference names', async () => {
+        const model = `package lint_rows {
+    private import memo::*;
+    part sideA : IsolationBoundary { @MemoIdentity { :>> providedId = "X-IB-1"; :>> label = "Side A"; } }
+    part controller : LogicalComponent {
+        @MemoIdentity { :>> providedId = "X-LC-1"; :>> label = "Controller"; }
+        ref :>> safetyPartition = sideA;
+    }
+    part board : HardwareComponent {
+        @MemoIdentity { :>> providedId = "X-HC-1"; :>> label = "Board"; }
+        port link : Usb2Port { @MemoIdentity { :>> providedId = "X-P-1"; :>> label = "Link"; } }
+        port supply : DcSupplyPort { @MemoIdentity { :>> providedId = "X-P-2"; :>> label = "Supply"; } }
+    }
+    part task : SoftwareComponent {
+        @MemoIdentity { :>> providedId = "X-SC-1"; :>> label = "Task"; }
+        port feed : SoftwareDataPort { @MemoIdentity { :>> providedId = "X-P-3"; :>> label = "Feed"; } }
+    }
+}`;
+        await withExample({ 'model/catalog/lint_rows.sysml': model }, project => {
+            const ctx = createQueryContext(project.model, { violations: [] } as never, {} as never, {} as never, undefined, undefined, project.registries!.kindRegistry!);
+            const ports = (spec: MemoQuerySpec) => executeQuery(spec, ctx).map(row => (row as { name: string }).name)
+                .filter(name => ['Link', 'Supply', 'Feed'].includes(name)).sort();
+            expect(ports({ kind: ['MemoPort', 'Usb2Port'] })).toEqual(['Feed', 'Link', 'Supply']);
+            // A concrete kind reads its own elements, and the kinds under it when the block asks.
+            expect(ports({ kind: 'PhysicalPort' })).toEqual([]);
+            expect(ports({ kind: 'PhysicalPort', subtypes: true })).toEqual(['Link', 'Supply']);
+            const boundary = loadTemplate('iec-62366/task-analysis')!.body.split('Operator-Facing Boundary Elements')[1].match(/```memo-query\n([\s\S]*?)```/)![1];
+            expect(ports(parseMemoQuery(boundary)!)).toEqual(['Link', 'Supply']);
+            const spec = { kind: 'LogicalComponent', columns: ['name', 'safetyPartition'], display: 'table' } as never;
+            expect(renderQueryResult(spec, executeQuery(spec, ctx), ctx)).toMatch(/Controller.*\| sideA \|/);
         });
     }, 300_000);
 });

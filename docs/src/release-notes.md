@@ -42,6 +42,7 @@ First stable release of MEMO Architect under [Semantic Versioning](https://semve
 
 - Lines in a diagram go around the boxes in their way, and names stay clear of lines and of each other.
 - Opening a diagram no longer rewrites its saved layout.
+- A `memo-query` on an abstract kind, such as `MemoPort`, reads every kind under it. The FMEA and the vulnerability assessment left ports out. A kind that overlaps another in one query gives an element once. With `subtypes: true`, a query on any kind also reads the kinds that specialize it.
 - A count in an exported document keeps its `label:`, and a count of nothing reads 0.
 - Documents write the values of an enumeration in plain words, in the preview and in the export: `information disclosure`, not `ThreatCategoryKind::informationDisclosure`.
 

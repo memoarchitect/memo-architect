@@ -24,6 +24,7 @@ import {
     selectsDiagram, selectsExchanges, htmlCommentRanges, isCommentedOut, selectsRelationships, kindList,
     endpointOf, RELATIONSHIP_FIELDS, type MemoQuerySpec,
 } from './query-executor.js';
+import { kindsRead } from './query-rows.js';
 import { parseMemoStandards, validateStandardsSpec } from './standards-block.js';
 import { parseDiagramDirective } from './diagram-embed.js';
 import type { ApiElement, ApiModel, KindRegistry, RelationshipRegistry } from '@memoarchitect/tools';
@@ -141,9 +142,9 @@ function attributesForKind(
     if (seen.has(kind)) return found;
     seen.add(kind);
 
-    // `attribute [redefines|:>>] name [: Type]`
+    // `attribute [redefines|:>>] name [: Type]`, and `ref name : Type`, whose value is the element it names.
     for (const m of definitionBody(kind, registry).matchAll(
-        /^\s*attribute\s+(?:redefines\s+|:>>\s*)?(\w+)\s*(?::\s*([\w:]+))?/gm,
+        /^\s*(?:attribute|ref)\s+(?:redefines\s+|:>>\s*)?(\w+)\s*(?::\s*([\w:]+))?/gm,
     )) {
         found.set(m[1], m[2]);
     }
@@ -285,9 +286,9 @@ function lintQueryBlock(
             const entry = entries.find(e => e.name === kind);
             if (!entry) {
                 add('error', 'unknown-kind', `\`kind: ${kind}\` is not a definition in the ontology`);
-            } else if (entry.isAbstract) {
+            } else if (entry.isAbstract && kindsRead(kind, registry.entries()).length === 0) {
                 add('warning', 'abstract-kind',
-                    `\`kind: ${kind}\` is abstract, so no project can instantiate it — this query can only ever be empty`);
+                    `\`kind: ${kind}\` is abstract and no kind specializes it — this query can only ever be empty`);
             }
         }
 

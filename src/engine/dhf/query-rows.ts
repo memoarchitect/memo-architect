@@ -5,7 +5,7 @@
 // in query-executor.ts, which renders the rows as Markdown.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { toModelType, type MemoElement, type MemoRelationship } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, toModelType, type KindDefinitionDTO, type MemoElement, type MemoRelationship } from '@memoarchitect/tools/browser';
 import type { QueryContext } from './query-engine.js';
 import * as yaml from 'yaml';
 import { interfacesLayout } from '../analysis/interfaces-document.js';
@@ -13,7 +13,7 @@ import { diagramEmbedFromQuery, type DiagramInclude } from './diagram-embed.js';
 
 /** What selecting rows reads from a model: the element and link queries of a `QueryContext`, and no more. */
 export type RowContext = Pick<QueryContext, 'allElements' | 'elementsByKinds' | 'element' | 'elementName'
-    | 'allRelationships' | 'relationshipsByType' | 'related' | 'outgoing' | 'incoming' | 'kindConforms'>;
+    | 'allRelationships' | 'relationshipsByType' | 'related' | 'outgoing' | 'incoming' | 'kindConforms' | 'kindsRead'>;
 
 // ─── Query Block Schema ───────────────────────────────────────────────────────
 
@@ -32,6 +32,8 @@ export interface MemoQuerySpec {
     select?: QuerySelect;
     /** Element kind(s) — or relationship type(s) under `select: relationships` */
     kind?: string | string[];
+    /** `true`: each `kind:` stands for itself and every kind that specializes it. An abstract kind always does. */
+    subtypes?: boolean;
     /** Filter expression: "field op value" (==, !=, contains), or "kind is Kind" for a kind and its specializations */
     where?: string;
     /** Traverse relationships: "outgoing|incoming <relType>", further steps after `then` */
@@ -131,7 +133,7 @@ export class MemoQueryError extends Error {
 }
 
 const KNOWN_KEYS = new Set([
-    'select', 'kind', 'where', 'traverse', 'display', 'columns', 'sort', 'empty',
+    'select', 'kind', 'subtypes', 'where', 'traverse', 'display', 'columns', 'sort', 'empty',
     'group_by', 'limit', 'row_kind', 'col_kind', 'label', 'value',
 ]);
 
@@ -348,6 +350,12 @@ export function validateQuerySpec(spec: MemoQuerySpec): string[] {
         }
     }
 
+    if (spec.subtypes !== undefined) {
+        if (typeof spec.subtypes !== 'boolean') problems.push('`subtypes:` must be `true` or `false`');
+        else if (relationships) problems.push('`subtypes:` is about element kinds, so it cannot be combined with `select: relationships`');
+        else if (spec.subtypes && !spec.kind) problems.push('`subtypes:` needs a `kind:`');
+    }
+
     if (spec.where !== undefined) {
         if (typeof spec.where !== 'string') {
             problems.push('`where:` must be a string');
@@ -457,6 +465,15 @@ export function assertExecutable(spec: MemoQuerySpec, source?: string): void {
     }
 }
 
+type SpecializedKind = Pick<KindDefinitionDTO, 'name' | 'superType' | 'additionalSuperTypes' | 'isAbstract'>;
+
+/** The kinds a query on `kind` reads (`QueryContext.kindsRead`). */
+export function kindsRead(kind: string, definitions: readonly SpecializedKind[], subtypes = false): readonly string[] {
+    if (!subtypes && !definitions.some(({ name, isAbstract }) => name === kind && isAbstract)) return [kind];
+    const index = indexKinds([...definitions] as KindDefinitionDTO[]);
+    return definitions.filter(({ name, isAbstract }) => !isAbstract && kindConformsTo(name, kind, index)).map(({ name }) => name);
+}
+
 // ─── Execute a query against the model context ────────────────────────────────
 
 export function executeQuery(spec: MemoQuerySpec, ctx: RowContext, source?: string): QueryRow[] {
@@ -469,7 +486,11 @@ export function executeQuery(spec: MemoQuerySpec, ctx: RowContext, source?: stri
 
 function executeElementQuery(spec: MemoQuerySpec, ctx: RowContext): MemoElement[] {
     // 1. Select by kind(s)
-    let elements = spec.kind ? ctx.elementsByKinds(kindList(spec)) : ctx.allElements();
+    if (spec.subtypes && !ctx.kindsRead) throw new MemoQueryError('`subtypes:` needs the kinds the model was built with');
+    // Kinds that overlap (`[MemoPort, PhysicalPort]`) give an element once.
+    let elements = spec.kind
+        ? ctx.elementsByKinds([...new Set(kindList(spec).flatMap(kind => ctx.kindsRead?.(kind, spec.subtypes) ?? [kind]))])
+        : ctx.allElements();
 
     // 2. Apply where filter
     if (spec.where) elements = applyFilter(elements, spec.where, ctx);

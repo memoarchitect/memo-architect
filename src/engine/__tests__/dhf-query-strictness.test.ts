@@ -204,6 +204,13 @@ describe('select: relationships', () => {
         expect(executeQuery({ select: 'relationships' }, ctx())).toHaveLength(5);
     });
 
+    it('has no use for `subtypes:`, which is about element kinds', () => {
+        expect(validateQuerySpec({ select: 'relationships', kind: 'conformsTo', subtypes: true })).toHaveLength(1);
+        expect(validateQuerySpec({ subtypes: true })).toHaveLength(1);
+        expect(validateQuerySpec({ kind: 'PhysicalPort', subtypes: 'yes' } as never)).toHaveLength(1);
+        expect(validateQuerySpec({ kind: 'PhysicalPort', subtypes: true })).toEqual([]);
+    });
+
     it('rejects the PascalCase type instead of matching nothing', () => {
         // `AllocatedTo` is stored as `allocatedTo`; the def-name spelling is a
         // silent empty table, so it is an error naming the fix.

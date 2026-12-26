@@ -304,7 +304,16 @@ describe('ontology-aware rules', () => {
         expect(findings[0].message).toMatch(/Activity/);
     });
 
-    it('warns that an abstract kind can only ever return nothing', () => {
+    it('accepts an abstract kind that other kinds specialize', () => {
+        const registry = new KindRegistry();
+        (registry as unknown as { entries: () => unknown[] }).entries = () => ([
+            { name: 'MemoPort', label: 'Port', layer: 'core', isAbstract: true },
+            { name: 'PhysicalPort', label: 'Physical port', layer: 'implementation', superType: 'MemoPort' },
+        ]);
+        expect(rules(lint(template(query('kind: MemoPort')), { kindRegistry: registry }))).not.toContain('abstract-kind');
+    });
+
+    it('warns that an abstract kind nothing specializes can only ever return nothing', () => {
         const raw = template(query('kind: SoftwareElement'));
         const findings = lint(raw, ONTOLOGY);
         const warning = findings.find(f => f.rule === 'abstract-kind');

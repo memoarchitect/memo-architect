@@ -9,6 +9,7 @@ import type {
     MEMOConfig, StandardsReport, KindRegistry,
 } from '@memoarchitect/tools';
 import { indexKinds, kindConformsTo } from '@memoarchitect/tools';
+import { kindsRead } from './query-rows.js';
 
 /** Query context — the interface templates use to access model data */
 export interface QueryContext {
@@ -43,6 +44,8 @@ export interface QueryContext {
      * kind registry; a query that needs it then fails rather than matching the one name.
      */
     kindConforms?: (kind: string, base: string) => boolean;
+    /** The kinds a query on `kind` reads: itself, or every kind under it too when `subtypes` is set or it is abstract. */
+    kindsRead?: (kind: string, subtypes?: boolean) => readonly string[];
 
     // ─── Gap & coverage queries ──────────────────────────────────────────
     /** Violations for a specific element */
@@ -161,7 +164,8 @@ export function createQueryContext(
         },
         outgoing: (elementId: string) => edgesFrom(elementId),
         incoming: (elementId: string) => edgesTo(elementId),
-        ...(kindRegistry ? { kindConforms: (kind: string, base: string) => kindConformsTo(kind, base, kinds ??= indexKinds(kindRegistry.toDefinitionDTOs())) } : {}),
+        ...(kindRegistry ? { kindConforms: (kind: string, base: string) => kindConformsTo(kind, base, kinds ??= indexKinds(kindRegistry.toDefinitionDTOs())),
+            kindsRead: (kind: string, subtypes?: boolean) => kindsRead(kind, kindRegistry.toDefinitionDTOs(), subtypes) } : {}),
 
         // ─── Gap & coverage queries ──────────────────────────────────────
         violationsFor: (elementId: string) => violationsByElement.get(elementId) || [],
