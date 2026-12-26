@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import type { HealthHistory, MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../../store/model-store';
-import { DASHBOARD_WIDGETS } from '../Dashboard';
+import { DASHBOARD_WIDGETS, StatRow } from '../Dashboard';
+
+const { requestHealthHistory } = vi.hoisted(() => ({ requestHealthHistory: vi.fn(async (_record?: boolean) => {}) }));
+vi.mock('../../store/ws-client', async original => ({ ...await original<object>(), requestHealthHistory }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -21,7 +24,7 @@ let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 afterEach(() => { act(() => root?.unmount()); container?.remove(); });
 
-function show(history: HealthHistory | null) {
+function show(history: HealthHistory | null, page = DASHBOARD_WIDGETS.stats({})) {
     useModelStore.setState({
         model, workspace: null, connected: false, healthHistory: history,
         validation: { violations: [1, 2] } as never, completeness: { overall: 80 } as never,
@@ -29,7 +32,7 @@ function show(history: HealthHistory | null) {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
-    act(() => root!.render(<MemoryRouter>{DASHBOARD_WIDGETS.stats({})}</MemoryRouter>));
+    act(() => root!.render(<MemoryRouter>{page}</MemoryRouter>));
     return [...container.querySelectorAll('.hd-stat')] as HTMLElement[];
 }
 
@@ -53,6 +56,16 @@ describe('the Home\'s numbers', () => {
         // One merge with numbers and now: a line of two points; the merge that did not build is not on it.
         expect(cards[0].querySelector('svg.ui-sparkline')).not.toBeNull();
         expect(cards[2].querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Completeness: 80%');
+    });
+
+    it('are read when the page opens, and saved when a person asks', async () => {
+        show(null, <StatRow canRecord />);
+        expect(container!.querySelector('.hd-record')).toBeNull();
+        await act(async () => useModelStore.setState({ connected: true }));
+        expect(requestHealthHistory).toHaveBeenLastCalledWith();
+        await act(async () => container!.querySelector<HTMLButtonElement>('.hd-record button')!.click());
+        expect(requestHealthHistory).toHaveBeenLastCalledWith(true);
+        expect(container!.querySelector('.hd-record [role="status"]')!.textContent).toContain('memo.health.yaml');
     });
 
     it('show the numbers alone while no merge has numbers', () => {

@@ -10,6 +10,7 @@ import type {
 
 
 export type { PinnedInfo };
+import type { HealthHistory } from '@memoarchitect/tools/browser';
 import type { ChatMessage } from '../llm/llm-provider.js';
 import type { ProposedChange } from '../llm/chat-engine.js';
 import type { QueuedProposal } from '../llm/proposal-queue.js';
@@ -123,6 +124,7 @@ export type ServerMessage =
     | DeviceDhfResultMessage
     | ReleaseDhfResultMessage
     | GuideResultMessage
+    | HealthResultMessage
     | ImpactResultMessage;
 
 export interface PinnedInfoMessage {
@@ -146,6 +148,12 @@ export interface ReleaseCreateResultMessage {
 export interface DocumentAddResultMessage {
     type: 'dhf:document:add:result';
     payload: import('../server/document-writer.js').DocumentAddResult & { requestId?: string };
+}
+
+/** The model's numbers at each commit of the main branch that recorded them (`health:history`, `health:record`). */
+export interface HealthResultMessage {
+    type: 'health:result';
+    payload: { requestId?: string; history?: HealthHistory; error?: string };
 }
 
 /** Where the model stands against its method (`guide:evaluate`): each step done, open or waiting on another team, and the next. */

@@ -12,7 +12,7 @@ import { useModelStore } from './model-store';
 import type { DhfDoc, DhfSettings } from './model-store';
 import { isReadOnlyMessage } from '@engine/browser';
 import type { DefinitionVersion } from '@engine/browser';
-import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SbomImportResultMessage, BomImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, ReleaseDhfResultMessage, DocumentAddResultMessage, DocumentAddRequest, GuideResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@engine/browser';
+import type { ServerMessage, RestartRequiredMessage, SourceCoherenceMessage, EditConflictMessage, ModelMutationPrecondition, DiagramCreateMessage, DiagramUpdateMessage, DiagramDeleteMessage, DiagramParseMessage, DiagramLayout, CsvImportMessage, DiagramSourceResultMessage, DhfDocDTO, DhfRepoTemplateInfo, ScreenCaptureUploadResultMessage, WorkspaceRevision, ElementMutationResultMessage, ElementSourceResultMessage, PackageMutationResultMessage, MethodologySourceResultMessage, DashboardScope, RuleFormPayload, RulePreviewResultMessage, RuleCreateResultMessage, SourceImportPayload, SourceImportResultMessage, SbomImportResultMessage, BomImportResultMessage, SuspectReviewResultMessage, ReleaseCreateResultMessage, ReleaseDiffResultMessage, DeviceDhfResultMessage, ReleaseDhfResultMessage, DocumentAddResultMessage, DocumentAddRequest, GuideResultMessage, HealthResultMessage, ImpactResultMessage, DiagramResultMessage, QueryResultMessage } from '@engine/browser';
 import type {
     RelationshipCreateRequest, RelationshipCreateBatchResultMessage, RelationshipCreateResultMessage,
     RelationshipDeleteRequest, RelationshipDeleteResultMessage,
@@ -137,6 +137,7 @@ const bomImportRequests = new Map<string, PendingRequest<{ requestId: string; pa
 const suspectReviewRequests = new Map<string, PendingRequest<SuspectReviewResultMessage['payload']>>();
 const releaseCreateRequests = new Map<string, PendingRequest<ReleaseCreateResultMessage['payload'] & { requestId: string }>>();
 const documentAddRequests = new Map<string, PendingRequest<DocumentAddResultMessage['payload'] & { requestId: string }>>();
+const healthRequests = new Map<string, PendingRequest<HealthResultMessage['payload'] & { requestId: string }>>();
 const guideRequests = new Map<string, PendingRequest<GuideResultMessage['payload'] & { requestId: string }>>();
 const impactRequests = new Map<string, PendingRequest<ImpactResultMessage['payload'] & { requestId: string }>>();
 const diagramRequests = new Map<string, PendingRequest<DiagramResultMessage['payload'] & { requestId: string }>>();
@@ -184,7 +185,7 @@ const WRITE_REQUEST_TIMEOUT_MS = 300_000;
 
 /** Fail every in-flight mutation, so no pending row is left waiting forever. */
 function rejectRelationshipRequests(message: string): void {
-    for (const map of [definitionHistoryRequests, elementSourceRequests, relationshipCreateRequests, relationshipBatchRequests, relationshipDeleteRequests, relationshipUpdateRequests, elementDeleteRequests, screenCaptureUploadRequests, packageMutationRequests, sourceImportRequests, sbomImportRequests, bomImportRequests, suspectReviewRequests, releaseCreateRequests, documentAddRequests, releaseDiffRequests, deviceDhfRequests, releaseDhfRequests, guideRequests, impactRequests, diagramRequests, queryRequests] as Map<string, PendingRequest<any>>[]) {
+    for (const map of [healthRequests, definitionHistoryRequests, elementSourceRequests, relationshipCreateRequests, relationshipBatchRequests, relationshipDeleteRequests, relationshipUpdateRequests, elementDeleteRequests, screenCaptureUploadRequests, packageMutationRequests, sourceImportRequests, sbomImportRequests, bomImportRequests, suspectReviewRequests, releaseCreateRequests, documentAddRequests, releaseDiffRequests, deviceDhfRequests, releaseDhfRequests, guideRequests, impactRequests, diagramRequests, queryRequests] as Map<string, PendingRequest<any>>[]) {
         for (const pending of map.values()) {
             clearTimeout(pending.timer);
             pending.reject(new Error(message));
@@ -217,7 +218,7 @@ function rejectRelationshipRequests(message: string): void {
 
 function sendRelationshipRequest<T extends { requestId: string }>(
     type: 'relationship:create' | 'relationship:create:batch' | 'relationship:delete' | 'relationship:update' | 'element:delete'
-        | 'import:preview' | 'import:apply' | 'sbom:import' | 'bom:import' | 'suspect:review' | 'release:create' | 'dhf:document:add' | 'release:diff' | 'definition:history' | 'dhf:device:generate' | 'dhf:release:generate' | 'dhf:release:read' | 'guide:evaluate' | 'impact:compute'
+        | 'import:preview' | 'import:apply' | 'sbom:import' | 'bom:import' | 'suspect:review' | 'release:create' | 'dhf:document:add' | 'release:diff' | 'definition:history' | 'dhf:device:generate' | 'dhf:release:generate' | 'dhf:release:read' | 'guide:evaluate' | 'health:history' | 'health:record' | 'impact:compute'
         | 'diagram:create' | 'diagram:update' | 'query:run' | 'element:source:request' | 'element:source:save',
     request: Record<string, unknown>,
     pending: Map<string, PendingRequest<T>>,
@@ -448,6 +449,9 @@ function handleMessage(msg: ExtendedServerMessage): void {
             break;
         case 'impact:result':
             settleRelationshipRequest(msg.payload as ImpactResultMessage['payload'] & { requestId: string }, impactRequests);
+            break;
+        case 'health:result':
+            settleRelationshipRequest(msg.payload as HealthResultMessage['payload'] & { requestId: string }, healthRequests);
             break;
         case 'guide:result':
             settleRelationshipRequest(msg.payload as GuideResultMessage['payload'] & { requestId: string }, guideRequests);
@@ -1038,6 +1042,13 @@ export function requestDocumentAdd(request: DocumentAddRequest): Promise<Documen
  */
 export function requestImpact(target?: string): Promise<ImpactResultMessage['payload'] & { requestId: string }> {
     return sendRelationshipRequest('impact:compute', { target: target || undefined }, impactRequests);
+}
+
+/** Read the model's numbers over time; with `record`, first save today's in `memo.health.yaml`. Kept in the store for the Home. */
+export async function requestHealthHistory(record = false): Promise<void> {
+    const { history, error } = await sendRelationshipRequest(record ? 'health:record' : 'health:history', {}, healthRequests);
+    if (error) throw new Error(error);
+    useModelStore.getState().setHealthHistory(history ?? null);
 }
 
 /**

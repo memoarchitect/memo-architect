@@ -1,3 +1,4 @@
+import { currentHealth, readHealthHistoryFromGit, writeHealthSnapshot } from '../model/health-history.js';
 import { diagramNotations, DiagramKind, contextRelationTypes } from '@memoarchitect/tools';
 import { elementPath } from '../serializer/element-reference.js';
 import { readElementDeclaration, writeElementDeclaration } from './element-source.js';
@@ -3141,6 +3142,19 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                         ws.send(JSON.stringify({ type: 'impact:result', payload: { requestId, report: await options.impact.compute(msg.payload?.target || undefined) } }));
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'impact:result', payload: { requestId, error: e?.message ?? String(e) } }));
+                    }
+                } else if (msg.type === 'health:history' || msg.type === 'health:record') {
+                    const requestId = msg.payload?.requestId;
+                    try {
+                        if (msg.type === 'health:record') {
+                            const payload = (type: string) => (initialMessages.find(m => m.type === type) as any)?.payload;
+                            const model = payload('model:update');
+                            if (!model) throw new Error('The model is not loaded yet.');
+                            writeHealthSnapshot(options.projectRoot, currentHealth(model, payload('validation:update') ?? null, payload('completeness:update') ?? null));
+                        }
+                        ws.send(JSON.stringify({ type: 'health:result', payload: { requestId, history: readHealthHistoryFromGit(options.projectRoot) } }));
+                    } catch (e: any) {
+                        ws.send(JSON.stringify({ type: 'health:result', payload: { requestId, error: e?.message ?? String(e) } }));
                     }
                 } else if (msg.type === 'guide:evaluate') {
                     const requestId = msg.payload?.requestId;
