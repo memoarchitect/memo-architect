@@ -34,12 +34,10 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const architectRoot = resolve(here, '..');
-const toolsRoot = dirname(createRequire(import.meta.url).resolve('@memoarchitect/tools/package.json'));
-const cli = resolve(toolsRoot, 'scripts/model-export.mjs');   // loads the project and writes its model export
+const cli = resolve(architectRoot, 'lib/bin/memo-architect.js');
 
 const report = process.argv.includes('--report');
 const RUNS = 3;
@@ -65,7 +63,7 @@ function measureColdBootstrap() {
     for (let i = 0; i < RUNS; i++) {
         const out = resolve(tmpdir(), `memo-budget-${i}.json`);
         const start = process.hrtime.bigint();
-        execFileSync('node', [cli, out], {
+        execFileSync('node', [cli, 'export', 'json', '--output', out], {
             cwd: root, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024,
         });
         samples.push(Number(process.hrtime.bigint() - start) / 1e6);
