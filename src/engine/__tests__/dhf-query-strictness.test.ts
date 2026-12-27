@@ -586,6 +586,21 @@ describe('how counts and enum values read in a document', () => {
         }
     });
 
+    it('groups ports by the component that has them, past the ports they are nested in', () => {
+        const at = (id: string, name: string, construct: MemoElement['construct'], owner?: string) =>
+            makeElement({ id, name, construct, kind: construct === 'port' ? 'LogicalPort' : 'Part', ...(owner ? { owner } : {}) });
+        const parts = makeCtx([
+            at('p', 'model', 'package'), at('a', 'Arm', 'part', 'p'), at('b', 'Base', 'part', 'p'),
+            at('a.m', 'Motor', 'part', 'a'), at('b.m', 'Motor', 'part', 'b'),
+            at('a.m.x', 'power', 'port', 'a.m'), at('a.m.x.y', 'pin', 'port', 'a.m.x'),
+            at('b.m.x', 'power', 'port', 'b.m'), at('b.z', 'signal', 'port', 'b'), at('l', 'loose', 'port', 'p'), at('t', 'taken', 'port', 'p'),
+        ], [{ id: 'c', type: 'composes', sourceId: 'b', targetId: 't' } as MemoRelationship]);
+        const text = processMemoQueryBlocks('```memo-query\nkind: LogicalPort\ndisplay: grouped\ngroup_by: component\ncolumns: name, component\nsort: name\n```', parts);
+        expect(text.match(/\*\*.+?\*\* \(\d+\)/g)).toEqual(['**Base** (2)', '**Motor (Arm)** (2)', '**Motor (Base)** (1)', '**In no component** (1)']);
+        expect(text).toContain('| pin | Motor |');
+        expect(text).toContain('| loose | — |');
+    });
+
     it('leaves prose that names an enum value alone', () => {
         expect(enumInWords('Use ThreatCategoryKind::tampering here')).toBe('Use ThreatCategoryKind::tampering here');
         expect(enumInWords('AKind::one, AKind::twoThree')).toBe('one, two three');

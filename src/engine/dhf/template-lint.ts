@@ -94,7 +94,7 @@ const REQUIRED_FRONTMATTER = ['id', 'title', 'standard', 'clauses', 'required_fo
 
 /** Fields `getField()` resolves without consulting an element's attribute map. */
 // `status` is declared once for every metaclass (MemoElement), above the kinds the registry holds.
-const BUILT_IN_FIELDS = new Set(['name', 'id', 'kind', 'layer', 'doc', 'description', 'status']);
+const BUILT_IN_FIELDS = new Set(['name', 'id', 'kind', 'layer', 'doc', 'description', 'status', 'component']);
 
 const QUERY_BLOCK_RE = /```memo-query\r?\n([\s\S]*?)```/g;
 const STANDARDS_BLOCK_RE = /```memo-standards\r?\n([\s\S]*?)```/g;

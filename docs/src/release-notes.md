@@ -2,6 +2,16 @@
 
 Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
+## Next
+
+### Added
+
+- **`group_by: component`** in a `memo-query` block with `display: grouped` lists ports and interfaces under the component that has them. `component` also works as a column. Two components with the same name are told apart by the part that holds them.
+
+### Fixed
+
+- The document preview shows the groups of a grouped table. It showed one plain table, while the exported document had the groups.
+
 ## 1.1.0
 
 Uses MEMO Ontology and Tools 1.1.0 exactly. Update from 1.0.0: that version accepts MEMO 1.1.0 but cannot read its document templates.
