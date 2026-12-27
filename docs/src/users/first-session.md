@@ -4,7 +4,7 @@ Use the GPCA pump to follow one concern through the model.
 
 ## 1. Launch the example
 
-Clone the [GPCA repository](https://github.com/memoarchitect/memo-gpca-example) and run `memo-architect dev` in its root. Open the local URL printed in the terminal. Edits are saved in that checkout. Use a separate branch for experiments.
+Clone the [GPCA repository](https://github.com/memoarchitect/memo-gpca-example) and run `memo dev` in its root. Open the local URL printed in the terminal. Edits are saved in that checkout. Use a separate branch for experiments.
 
 ## 2. Orient yourself
 

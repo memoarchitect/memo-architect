@@ -10,8 +10,8 @@
 // marked `canTurnOff` is on for everyone and a person may switch it off there
 // (`featuresOff` in memo.user.yaml; a project may set that default for its team).
 //
-// Grants arrive from the CLI. `memo-architect --experimental` (and
-// `memo-architect dev --experimental`, `build --experimental`) makes the server
+// Grants arrive from the CLI. `memo --experimental` (and
+// `memo dev --experimental`, `build --experimental`) makes the server
 // splice `window.__MEMO_FLAGS__` into index.html before the bundle runs, so the
 // first paint already knows what to show — no flicker, no round trip.
 //
@@ -28,14 +28,14 @@ export type FeatureStage = 'stable' | 'experimental';
 export interface FeatureFlag {
     /** Stable id used by `isFeatureEnabled` and in the `--experimental` docs. */
     id: FeatureId;
-    /** Human label, for the flag listing in `memo-architect features`. */
+    /** Human label, for the flag listing in `memo features`. */
     label: string;
     /** Why the feature is gated. */
     description: string;
     stage: FeatureStage;
     /**
-     * Works only against a running server (`memo-architect dev`), so it is hidden in a static viewer built
-     * by `memo-architect build`, which has the model but nothing to answer a request.
+     * Works only against a running server (`memo dev`), so it is hidden in a static viewer built
+     * by `memo build`, which has the model but nothing to answer a request.
      */
     needsServer?: boolean;
     /** A stable feature a person may switch off for themselves in Settings › Features. */
@@ -117,7 +117,7 @@ declare global {
     }
 }
 
-/** A viewer built by `memo-architect build` carries its model inline and has no server behind it. */
+/** A viewer built by `memo build` carries its model inline and has no server behind it. */
 export function isStaticViewer(): boolean {
     return typeof window !== 'undefined' && Boolean((window as { __MEMO_DATA__?: unknown }).__MEMO_DATA__);
 }
@@ -131,7 +131,7 @@ function grants(): FeatureGrants {
  * Whether `id` is available in this session.
  *
  * Read at render time rather than cached at module load: a static viewer built
- * by `memo-architect build` inlines the grants ahead of the bundle, but tests
+ * by `memo build` inlines the grants ahead of the bundle, but tests
  * and stories set them per case.
  */
 export function isFeatureEnabled(id: FeatureId): boolean {
@@ -162,7 +162,7 @@ export function experimentalGrantedByCli(): boolean {
     return grants().experimental === true;
 }
 
-/** Every flag with its resolved state, for `memo-architect features` and diagnostics. */
+/** Every flag with its resolved state, for `memo features` and diagnostics. */
 export function featureFlagStatus(): { flag: FeatureFlag; enabled: boolean }[] {
     return FEATURE_FLAGS.map(flag => ({ flag, enabled: isFeatureEnabled(flag.id) }));
 }

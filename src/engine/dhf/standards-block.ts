@@ -198,12 +198,21 @@ function renderSummary(rows: StandardRow[], spec: MemoStandardsSpec): string {
     return out.join('\n');
 }
 
+/** The citations that count for nothing because the library does not have them; a mistyped clause is one. */
+function unknownCitations(report: StandardsReport, spec: MemoStandardsSpec): string {
+    const cites = report.unknownCitations.filter(({ designation }) =>
+        !spec.standard || designation.toLowerCase().includes(spec.standard.toLowerCase()));
+    return cites.map(cite => `\n> ⚠️ _${escapeCell(cite.documentTitle)}_ \`${cite.documentId}\` cites ${cite.designation} §${cite.clauseNumber}, `
+        + 'which the clause library does not have. It is not counted.\n').join('');
+}
+
 export function renderStandardsBlock(
     spec: MemoStandardsSpec,
     report: StandardsReport,
     ctx: QueryContext,
 ): string {
     const rows = selectStandards(report, spec);
+    const unknown = unknownCitations(report, spec);
     const anyClause = rows.some(row => selectClauses(row, spec).length > 0);
     if (!anyClause) {
         // Not "nothing is claimed" — nothing was SELECTED. See the header.
@@ -211,11 +220,11 @@ export function renderStandardsBlock(
             ? `No standard matching "${spec.standard}" is in the clause library.`
             : spec.scope === 'unrequired'
                 ? 'Every standard in the library is required by the declared regimes.'
-                : 'No standards are in scope for the declared regimes.')}_\n`;
+                : 'No standards are in scope for the declared regimes.')}_\n${unknown}`;
     }
-    return (spec.display ?? 'checklist') === 'summary'
+    return ((spec.display ?? 'checklist') === 'summary'
         ? renderSummary(rows, spec)
-        : renderChecklist(rows, spec, ctx);
+        : renderChecklist(rows, spec, ctx)) + unknown;
 }
 
 // ─── Block processing ─────────────────────────────────────────────────────────

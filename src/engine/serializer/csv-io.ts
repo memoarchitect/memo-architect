@@ -8,7 +8,9 @@
 import { parseCsvText } from './csv-text.js';
 import type { MemoElement, MemoRelationship, MemoModel, KindDefinition, OntologyView } from '@memoarchitect/tools';
 import { createHash } from 'node:crypto';
-import { SYSML_RESERVED_KEYWORDS } from '@memoarchitect/tools';
+import { deriveElementName } from './element-name.js';
+
+export { deriveElementName };
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -260,24 +262,6 @@ export interface ParseElementsOptions {
 }
 
 /**
- * The MEMO name for a source id: lowerCamelCase, a basic name (SysML-textual-bnf.kebnf:22),
- * not a reserved word. `REQ-CS-01` is `reqCs01`.
- */
-export function deriveElementName(sourceId: string): string {
-    const words = sourceId.split(/[^A-Za-z0-9]+/).filter(Boolean);
-    let name = words
-        .map((w, i) => {
-            const lower = w.toLowerCase();
-            return i === 0 ? lower : lower.charAt(0).toUpperCase() + lower.slice(1);
-        })
-        .join('');
-    if (name === '') name = 'imported';
-    if (/^[0-9]/.test(name)) name = `item${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-    if (SYSML_RESERVED_KEYWORDS.has(name)) name = `${name}Record`;
-    return name;
-}
-
-/**
  * The revision of a record whose source states none: a hash over what the
  * import reads of it, so the same record always has the same revision and a
  * changed one has another.
@@ -451,6 +435,7 @@ function sysmlConstructToUsage(sysmlConstruct: string): string {
     const map: Record<string, string> = {
         'part def': 'part',
         'item def': 'item',
+        'occurrence def': 'occurrence',
         'requirement def': 'requirement',
         'action def': 'action',
         'port def': 'port',

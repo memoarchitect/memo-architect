@@ -27,9 +27,9 @@ viewer, and checks both command entry points.
 npm install ./memo-ontology-*.tgz ./memo-tools-*.tgz ./memo-architect-*.tgz
 
 mkdir my-device && cd my-device
-memo-architect init .
+memo init .
 memo validate .
-memo-architect dev   # http://127.0.0.1:3000
+memo dev   # http://127.0.0.1:3000
 ```
 
 The user's folder holds only their model and normal npm metadata. Tools finds

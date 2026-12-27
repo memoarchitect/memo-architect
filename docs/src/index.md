@@ -5,7 +5,7 @@ hide:
 
 <div class="memo-hero" markdown>
 
-<p class="memo-kicker">MEMO Architect · Version 1.0.0</p>
+<p class="memo-kicker">MEMO Architect · Version 1.1.0</p>
 
 # MEMO Architect
 
@@ -13,7 +13,7 @@ hide:
 
 Anchor every requirement, ISO 14971 risk control, interface, test, and Design History File (DHF) document directly to your real system architecture — versioned as code in Git, reviewed visually in the browser.
 
-**Version: 1.0.0** (currently 1.0.0) · [Features & Capabilities](features-capabilities.md) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
+**Version** (currently 1.1.0) · [Features & Capabilities](features-capabilities.md) · [Get Started](getting-started/installation.md) · [5-Minute Quickstart](getting-started/quickstart.md) · [Apps & Tools](workbench/overview.md) · [Release Notes](release-notes.md)
 
 </div>
 
@@ -44,7 +44,7 @@ Install `@memoarchitect/architect` (which includes `@memoarchitect/tools`), pick
 
 ### [2. 5-Minute Quickstart](getting-started/quickstart.md)
 
-Clone the public GPCA Infusion Pump model, launch `memo-architect dev`, and tour the core review path.
+Clone the public GPCA Infusion Pump model, launch `memo dev`, and tour the core review path.
 
 </div>
 
@@ -76,7 +76,7 @@ SysML v2 layers, middleware (ROS 2, Messaging), clinical & anatomy extensions, a
 
 ### [6. CLI & Scripts](cli/commands.md)
 
-Every `memo-architect` and `memo` CLI command, CI change-impact gate, and repository build script.
+Every `memo` command, CI change-impact gate, and repository build script.
 
 </div>
 
@@ -85,10 +85,10 @@ Every `memo-architect` and `memo` CLI command, CI change-impact gate, and reposi
 ## Five-Minute Launch
 
 ```bash
-npm install -g @memoarchitect/architect
+npm install -g @memoarchitect/tools @memoarchitect/architect
 git clone https://github.com/memoarchitect/memo-gpca-example.git
 cd memo-gpca-example
-memo-architect dev
+memo dev
 ```
 
 Open `http://localhost:3000` in your browser, then continue to the [5-Minute Quickstart](getting-started/quickstart.md).

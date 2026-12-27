@@ -224,8 +224,8 @@ describe('draftDocument', () => {
         const docType: DhfDocumentType = {
             id: 'rmp',
             title: 'Risk Management Plan',
+            template: 'iso-14971/rmp',
             standards: ['ISO 14971:2019 §4.4'],
-            layers: ['risk'],
             relevantKinds: ['Hazard', 'RiskControlMeasure'],
             relevantRelationships: ['mitigates'],
             group: 'risk',
@@ -252,8 +252,8 @@ describe('draftDocument', () => {
         const docType: DhfDocumentType = {
             id: 'rmp',
             title: 'Risk Management Plan',
+            template: 'iso-14971/rmp',
             standards: ['ISO 14971:2019'],
-            layers: ['risk'],
             relevantKinds: ['Hazard'],
             relevantRelationships: ['mitigates'],
             group: 'risk',
@@ -290,8 +290,8 @@ describe('draftDocument', () => {
         const docType: DhfDocumentType = {
             id: 'rmp',
             title: 'Risk Management Plan',
+            template: 'iso-14971/rmp',
             standards: ['ISO 14971:2019'],
-            layers: ['risk'],
             relevantKinds: ['Hazard'],
             relevantRelationships: ['mitigates'],
             group: 'risk',

@@ -46,8 +46,8 @@ const suspects = (revision: string, extra?: string) =>
             .map(s => `${s.relationshipType}:${s.reason}`).sort(),
     }));
 
-// sysml-toolkit 0.13.x does not attach metadata bodies on `dependency` statements yet
-// (only `satisfy` and `connection` bodies), so dependency baselines are checked under SysIDE/OpenSysML.
+// sysml-toolkit (checked on 0.14.0) does not attach metadata bodies on `dependency` statements
+// (only `satisfy` and `connection` bodies), so dependency baselines are checked under SysIDE.
 const expectedTypes = process.env.MEMO_TOOLCHAIN_COMPILER === 'sysml-toolkit'
     ? ['derivesFrom', 'satisfiedBy']
     : ['dependency', 'derivesFrom', 'satisfiedBy'];

@@ -1,6 +1,9 @@
 #!/usr/bin/env node
+// The whole `memo` command line: MEMO Tools' commands and Architect's. The `memo` of MEMO Tools runs this file where
+// Architect is installed beside it (package.json, `memo.commandLine`). `memo-architect` runs the same commands.
 
 import { createRequire } from 'node:module';
+import { basename } from 'node:path';
 import { Command } from 'commander';
 import { architectBuildCommand } from '../commands/build.js';
 import { ConfigSettingError, configGetCommand, configSetCommand, configUnsetCommand } from '../commands/config.js';
@@ -19,7 +22,7 @@ import { EXPERIMENTAL_FLAG_DESCRIPTION, resolveFeatureGrants } from '../feature-
 import { registerProjectCommands } from '../commands/project/register.js';
 import { resolveOption } from '../commands/resolve-option.js';
 import {
-    applyToolchainCliOptions, defaultRegistry, pinnedTarget, ProjectNamesUserSettingError, toolchainOptionName, ToolchainNotConfiguredError, UnknownProviderError,
+    applyToolchainCliOptions, defaultRegistry, registerToolsCommands, Stage1RejectedError, pinnedTarget, ProjectNamesUserSettingError, toolchainOptionName, ToolchainNotConfiguredError, UnknownProviderError,
 } from '../engine/index.js';
 import { nodeSecurityWarning } from '../engine/index.js';
 
@@ -49,13 +52,13 @@ function toolchainOptionsFrom(options: Record<string, unknown>): Record<string, 
 /** Every bundled example, with the command that runs it. */
 function printExamples(): void {
     console.log('Available examples:\n');
-    for (const id of listArchitectExamples()) console.log(`  memo-architect --example ${id}`);
-    console.log('\nAn example opens in the workbench; `memo-architect init <name>` creates a new project.');
+    for (const id of listArchitectExamples()) console.log(`  memo --example ${id}`);
+    console.log('\nAn example opens in the workbench; `memo init <name>` creates a new project.');
 }
 
 program
-    .name('memo-architect')
-    .description('MEMO Architect — interactive and distributable model workbench')
+    .name('memo')
+    .description('MEMO — Model-Based Systems Engineering for Medical Devices, with the MEMO Architect workbench')
     .version(version)
     .option('--example <name>', 'Open an example project (e.g. gpca, standard-sysml-diagrams). A local checkout is opened in place; an installed package is opened read-only in a disposable copy')
     .option('--list', 'List the bundled examples and how to run each')
@@ -67,6 +70,8 @@ program
     .action(async (options: {
         example?: string; list?: boolean; port: string; open: boolean; readOnly?: boolean; experimental?: boolean; keepAlive?: boolean;
     }) => {
+        const [unknown] = program.args;
+        if (unknown) program.error(`error: unknown command '${unknown}'. \`memo --help\` lists the commands.`);
         if (options.list) {
             printExamples();
             return;
@@ -315,8 +320,13 @@ program
 const nodeWarning = nodeSecurityWarning();
 if (nodeWarning) console.warn(`⚠️  ${nodeWarning}`);
 
+// Said to a person at a terminal only, so a script and an MCP client read what they expect.
+if (/^memo-architect(\.js)?$/.test(basename(process.argv[1] ?? '')) && process.stderr.isTTY) {
+    console.error('`memo-architect` is now `memo`; both work. If `memo` is not found: npm install -g @memoarchitect/tools');
+}
+
 program.parseAsync().catch((error: unknown) => {
-    if (error instanceof OpenModeError || error instanceof ToolchainNotConfiguredError || error instanceof UnknownProviderError || error instanceof ProjectNamesUserSettingError || error instanceof ConfigSettingError
+    if (error instanceof OpenModeError || error instanceof Stage1RejectedError || error instanceof ToolchainNotConfiguredError || error instanceof UnknownProviderError || error instanceof ProjectNamesUserSettingError || error instanceof ConfigSettingError
         || (error instanceof Error && error.name === 'ViewerExportError')) {
         console.error(`\n❌ ${error.message}\n`);
         process.exit(1);

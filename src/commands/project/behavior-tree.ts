@@ -1,4 +1,4 @@
-// ─── memo-architect export behavior-tree ─────────────────────────────────────
+// ─── memo export behavior-tree ─────────────────────────────────────
 //
 // Exports a MEMO behavior tree (and any subtrees it references) as BehaviorTree.CPP 4.11 XML (`BTCPP_format="4"`).
 // Never overwrites an existing output file.

@@ -4,7 +4,7 @@
 // a standard MEMO elements CSV ready for parseElementsCsv().
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { OntologyView } from '@memoarchitect/tools';
+import { deriveElementName } from '../serializer/element-name.js';
 import type { ImportRecipe, ColumnMapping } from './recipes.js';
 
 export type { ColumnMapping };
@@ -84,13 +84,13 @@ export interface MappedCsvResult {
  *
  * @param rawRows    Rows from the source spreadsheet (header → cell value)
  * @param mappings   Mappings returned by inferColumnMappings()
- * @param config     Resolved MEMO config (used to auto-set kind if not mapped)
+ * @param ontology   The kinds the project has; with none, no kind is checked
  * @param defaultKind  Kind to use when no kind column is present
  */
 export function applyColumnMappings(
     rawRows: Record<string, string>[],
     mappings: ColumnMapping[],
-    ontology: OntologyView,
+    ontology: { kinds: Readonly<Record<string, unknown>> },
     defaultKind?: string
 ): MappedCsvResult {
     const warnings: string[] = [];
@@ -120,6 +120,12 @@ export function applyColumnMappings(
     if (!hasName) warnings.push("No column mapped to 'name'");
     if (!hasKind && !defaultKind) warnings.push("No column mapped to 'kind' and no defaultKind set");
 
+    // An id the import has to respell is kept as the id the person gave the record.
+    const idColumn = activeMap.find((m) => m.targetAttribute === 'id' && m.transform === 'sanitize-id')?.sourceColumn;
+    const keepsId = idColumn !== undefined && !targetAttrs.has('providedId')
+        && rawRows.some((row) => sanitizeId(row[idColumn] ?? '') !== (row[idColumn] ?? '').trim());
+    if (keepsId) targetAttrs.add('providedId');
+
     // Build output column order: fixed cols first, then dynamic attrs
     const FIXED = ['id', 'name', 'kind', 'construct', 'doc'];
     const dynamicTargets = Array.from(targetAttrs).filter((t) => !FIXED.includes(t));
@@ -143,9 +149,11 @@ export function applyColumnMappings(
             out[m.targetAttribute] = applyTransform(raw, m.transform);
         }
 
+        if (keepsId) out['providedId'] = (row[idColumn] ?? '').trim();
+
         // Auto-generate id if missing
         if (!out['id'] || out['id'].trim() === '') {
-            out['id'] = `row_${rowIdx + 1}`;
+            out['id'] = `row${rowIdx + 1}`;
         }
 
         // Apply defaultKind if kind not mapped or empty
@@ -178,25 +186,15 @@ function applyTransform(value: string, transform?: ColumnMapping['transform']): 
     }
 }
 
-/**
- * Sanitize a raw cell value into a valid SysML identifier.
- * - Strips leading/trailing whitespace
- * - Replaces spaces and hyphens with underscores
- * - Removes remaining non-identifier characters
- * - Prepends 'e_' if the result starts with a digit
- * - Lowercases the result
- */
+/** The cell's own id where it is already a name as MEMO writes one, else the name made from it. */
 function sanitizeId(raw: string): string {
-    let s = raw.trim()
-        .replace(/[\s\-]+/g, '_')
-        .replace(/[^a-zA-Z0-9_]/g, '')
-        .toLowerCase();
-    if (/^\d/.test(s)) s = 'e_' + s;
-    return s;
+    const id = raw.trim();
+    return id === '' || /^[a-z][A-Za-z0-9]*$/.test(id) ? id : deriveElementName(id);
 }
 
-/** Convert a string to camelCase for use as an attribute name */
+/** A header as an attribute name: `safetyClass` already is one, `Safety class` becomes one. */
 function toCamelCase(s: string): string {
+    if (/^[a-z][A-Za-z0-9]*$/.test(s.trim())) return s.trim();
     return s
         .trim()
         .replace(/[^a-zA-Z0-9 _-]/g, '')

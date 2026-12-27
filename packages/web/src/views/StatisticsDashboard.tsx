@@ -1,6 +1,7 @@
+import { StatRow } from './Dashboard';
 import { useMemo } from 'react';
 import { useModelStore } from '../store/model-store';
-import { useScopedModel, useScopedValidation } from '../store/scoped-model';
+import { useScopedModel } from '../store/scoped-model';
 import type { MemoModelDTO, MemoElement, CompletenessReport } from '@engine/browser';
 import { ontologyLabel } from '../lib/ontology-labels';
 import { PageEmpty, PageFrame, PageSection } from '../components/ui/PageFrame';
@@ -126,7 +127,6 @@ function computeStats(model: MemoModelDTO, defined: readonly { id: string; label
 
 export function StatisticsDashboard() {
     const model = useScopedModel();
-    const validation = useScopedValidation();
     const completeness = useModelStore(s => s.completeness);
 
     const defined = useMemo(() => ontologyLayers(completeness), [completeness]);
@@ -134,20 +134,19 @@ export function StatisticsDashboard() {
 
     if (!stats) return <PageFrame title="Statistics"><PageEmpty title="The model is not loaded yet" /></PageFrame>;
 
-    const violationCount = validation?.violations?.length ?? 0;
     const registries = model?.registries;
     const widestLayer = Math.max(1, ...stats.layers.map(l => l.count));
     const widestKind = Math.max(1, ...stats.topKinds.map(k => k.count));
     const widestRel = Math.max(1, ...stats.relTypes.map(r => r.count));
     const numbers: [string, string | number, string?][] = [
-        ['Elements', stats.totalElements], ['Relationships', stats.totalRelationships], ['Diagrams', stats.totalDiagrams],
-        ['Violations', violationCount], ['Links per element', stats.avgRelsPerElement], ['Not linked', stats.orphanCount, 'elements'],
+        ['Diagrams', stats.totalDiagrams], ['Links per element', stats.avgRelsPerElement], ['Not linked', stats.orphanCount, 'elements'],
         ['Layers used', stats.layers.length, defined.length ? `of ${defined.length}` : undefined], ['Kinds used', stats.topKinds.length],
     ];
 
     return (
         <PageFrame title="Statistics" tone={3} art={<SystemArtwork compact variant={3} />}
             about="How big the model is and how it is spread: elements and links by layer and kind, and how complete each layer is.">
+            <StatRow canRecord />
             <div className="hd-stats rv-numbers">{numbers.map(([label, value, note]) =>
                 <div key={label} className="hd-stat"><span className="hd-stat-label">{label}</span><span className="hd-stat-value">{value}</span>{note && <span className="hd-stat-note">{note}</span>}</div>)}
             </div>

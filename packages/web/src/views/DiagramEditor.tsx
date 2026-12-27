@@ -519,7 +519,7 @@ export function DiagramEditor({ diagramId }: DiagramEditorProps) {
                     style={{ background: '#F9F9F8', color: COLOR.faint, borderTop: `1px solid ${COLOR.border}` }}
                 >
                     {diagram.sourceFile && window.__MEMO_DATA__
-                        ? 'Static build — run memo-architect dev to edit the SysML source'
+                        ? 'Static build — run memo dev to edit the SysML source'
                         : diagram.sourceFile
                             ? 'The SysML source could not be loaded'
                             : 'Generated model view — no editable SysML source file'}

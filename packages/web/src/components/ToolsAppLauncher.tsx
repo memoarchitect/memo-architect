@@ -634,7 +634,7 @@ export function useToolMenu(explorerTool?: 'explore-home' | 'risk-analysis') {
 function toolPath(pathname: string) {
     const root = '/' + pathname.split('/')[1];
     switch (root) {
-        case '/ask': case '/generate': case '/ai-pending': return '/ai';
+        case '/ask': case '/generate': case '/ai/pending': return '/ai';
         case '/guide': case '/workflow': return '/method';
         case '/scenarios': return '/use-cases';
         case '/features': return '/variability';

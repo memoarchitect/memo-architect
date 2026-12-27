@@ -1,10 +1,47 @@
 # Release notes
 
-Versioned under [semantic versioning](https://semver.org/). Before 1.0 a breaking change to the ontology raises the minor number; any other release raises the patch. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
+Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
+
+## 1.1.0
+
+Uses MEMO Ontology and Tools 1.1.0 exactly. Update from 1.0.0: that version accepts MEMO 1.1.0 but cannot read its document templates.
+
+### Changed
+
+- **Every command starts with `memo`.** `memo-architect dev` is now `memo dev`. `memo-architect` still works and runs the same commands. On a computer with a global install, run `npm install -g @memoarchitect/tools @memoarchitect/architect` once: `memo` comes with MEMO Tools.
+- **Existing project templates can show more rows.** `kind:` in a `memo-query` block now reads a kind and every kind that specializes it, the kinds your own model declares included. Before, it read only elements of exactly that kind, so a table on `PhysicalPort` left out a `Usb2Port`. This corrects the missing rows. `memo-query` is a [draft feature](https://memoarchitect.com/memo/reference/stability/), so its behavior can change in a 1.x release. To leave kinds out of a table, name them in the new `except:`, such as `except: SOUPSoftwareModule`.
+- **Breaking:** `memo dhf review-packet`, and `memo export dhf` in a project without documents, write no files and say how to start a document. They wrote documents that left out part of the model. `memo export dhf` writes every document that you started from a template, and `memo export doc <id>` writes one.
+- The import of a BehaviorTree.CPP file names each part it cannot carry over, and refuses format 3, a `DOCTYPE` and a node that it cannot tell apart.
+- This release depends on one exact version of MEMO, so `memo upgrade` writes exact versions into a project.
+
+### Added
+
+- `memo dhf lint` reports a template whose `disciplines:` or `document_kind:` names something the ontology does not declare. Such a document was missing from its page without a message.
+
+### Fixed
+
+- **Security:** a website open in the same browser could connect to a running Architect, read the model and change it. Every page that Architect starts on your computer now answers only its own page. `memo dhf preview` could also be opened from other computers; it now listens on this computer only. Architect no longer opens through a proxy with another host name; a port forwarded to `localhost` works.
+- **AI edits:** the changes that an AI assistant proposes can be reviewed, applied and discarded again, on **Pending changes** beside the Model Assistant. No page showed them.
+- **Bulk import** never writes over a file. The import of a spreadsheet writes a new file in `model/imports/`, and stops when the package name is taken. The import of an SBOM or a hardware BOM asks before it replaces an earlier one. An imported ID becomes a name in the MEMO spelling (`REQ-001` becomes `req001`) and the original is kept as `providedId`. A column that the kind does not have is named in a warning and left out, and the file imports the packages it needs.
+- **Graph queries** in a `memo-query` block count elements: `COUNT(r)` counted two elements with one name as one. A kind, a relationship, an attribute, a variable or a column that nothing declares is an error; it gave an empty table. A comparison with a missing value selects nothing, so `r.status <> 'draft'` leaves out an element without a status. The live preview of a document and `memo dhf lint` accept graph queries; both refused them.
+- **Standards:** a clause that a document cites and the clause library does not have is named, in `memo validate --standards`, in the standards tables of a document and in `memo dhf lint`. It disappeared without a message.
+- **`memo dhf preview`** shows the documents, as `memo export dhf --format html` writes them. Every document read “Template not found”, and `--port` had no effect.
+- **`dhf status`, `snapshot`, `diff`, `redline` and `draft`** read the kinds and relations that each document template reads, so they no longer ask for kinds that MEMO does not have. The count of untraced requirements, also shown in the console, over MCP and to the AI assistant, follows the relations of the model; it counted every requirement as untraced.
+- **Regulated devices** are on the Documents page. They were on an older page that nothing linked to, which is gone.
+- **Numbers over time.** **Record these numbers** on **Statistics** saves the number of elements, relationships and violations, and the completeness, in `memo.health.yaml`. Once the file is committed, the page shows the change since the last recorded commit on the main branch, and a line through the earlier ones. A dashboard with `{{widget:stats}}` shows them too.
+- **What passes between two steps.** On a scenario's page, select a step and use **Passes on** to name what it hands to another step. The page also shows what a step receives. The model gets an output, an input and the flow between them.
+- **Allocate several functions at once.** On an **Allocation** page, pick functions one by one or with **Pick all**, then a target. They are saved together, with one rebuild, and so are the components and parts of the Implementation and Realization layers. What cannot go there is named and stays picked.
+- **Import** knows `status` and the other attributes that every element has. An imported `status` column was left out with a warning.
+- A list in columns has no line above its first row, and the tabs of the risk and cybersecurity pages stay on one row at about 1200 px.
+- Properties no longer offers to change the kind of an element, a save does not move the fields, and an edit that is refused is not sent again with the next one.
+- Several quick edits to one element are all saved. The second edit could be refused until the page had the result of the first. A change made outside Architect still gives a warning.
+- The export of a behavior tree writes port values and blackboard entries, and the import keeps every port. Both lost some.
+- A hazard that is linked to a usage of the system of systems counts in the hazard step of the guide.
+- A step in Operational reuses a performer that the model shares, and keeps the performer's kind.
 
 ## 1.0.0
 
-First stable release of MEMO Architect under [Semantic Versioning](https://semver.org/). Includes breaking ontology updates from `0.30.x`: read the [MEMO Ontology 1.0 release notes](https://memoarchitect.com/memo/release-notes/) before migrating an existing model.
+The first stable release. It uses MEMO Ontology and Tools 1.0.0. The ontology has breaking changes: [Move a model to MEMO 1.0](https://memoarchitect.com/memo/reference/migration-1.0/) gives the steps, and [What stays the same in 1.x](https://memoarchitect.com/memo/reference/stability/) says what later releases can change.
 
 ### Changed
 
@@ -16,6 +53,8 @@ First stable release of MEMO Architect under [Semantic Versioning](https://semve
 - **Design History** is now **Releases**.
 - Architect reads and writes the new relationship names `PackagedIn`, `DeployedOn` and `RunsOn`. The Deployment page offers the part that contains a processing node, in place of `HostedBy`.
 - **Breaking:** The `opensysml` compiler provider is removed. Architect supports `sysml-toolkit` and `syside`.
+- The heading of a box in a diagram uses the SysML notation, such as `«part» pump : InfusionPump`.
+- Saving a document template no longer relaunches the app.
 
 ### Added
 
@@ -30,8 +69,15 @@ First stable release of MEMO Architect under [Semantic Versioning](https://semve
 - An exported diagram keeps the colours of its ports. They came out black.
 - **BOM** lists the hardware parts of a system, and **SBOM** imports a CycloneDX file.
 - **Capabilities** and **Features** list what systems provide, and which systems realize it.
-- Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes.
+- Behavior trees and state machines are drawn from the logical layer, with the function each state or node invokes. A `MemoBehaviorTreeView` opens one tree from the view list.
+- `memo-architect export behavior-tree` and `import behavior-tree` exchange a behavior tree with BehaviorTree.CPP. Both are a draft.
+- The SOUP page shows the versions that each API call was checked against, and adds a version of a SOUP item.
+- **Glossary** (`/glossary`) lists the terms and abbreviations of the model.
+- A `memo-query` block accepts graph queries, and shows the result as a table, a graph or a chart. This is a draft.
+- **Verification & Validation** has **Add test run**.
+- `memo-architect status` reads and sets the lifecycle status of an element.
 - **Settings › Colors** sets the color of a layer or an element kind. Diagrams have a legend.
+- **Risk** and **Cybersecurity** each have a **Documents** part. It lists the documents of the chosen system that belong to that page, and the MEMO templates that no document was started from yet. A document that belongs to both, such as the threat model, shows on both pages.
 - Documents number their sections, views and tables, and can include a glossary, abbreviations and standards.
 - The document templates have a **Reports & Studies** group and a **Labeling & User Documentation** group.
 - The `standard-sysml-diagrams` example has a sample of each kind of diagram.

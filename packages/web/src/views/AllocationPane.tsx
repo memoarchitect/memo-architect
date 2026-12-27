@@ -22,7 +22,8 @@ export interface AllocationPaneProps {
     inUse: (targetId: string) => boolean;
     accepts: (source: Element, target: Element) => boolean;
     writable: boolean; busy: boolean;
-    onPut: (sourceIds: readonly string[], targetId: string) => void;
+    /** Put them there together. Answers the ones that were refused, which stay picked. */
+    onPut: (sourceIds: readonly string[], targetId: string) => Promise<readonly string[]>;
     onOpen: (targetId: string) => void;
     /** What to do when there is nothing to give out yet. */
     start?: ReactNode;
@@ -74,7 +75,7 @@ export function AllocationPane(props: AllocationPaneProps) {
                 <div className="ar-group"><span>{trail || props.targetTitle}</span></div>
                 {items.map(item => { const held = picks.length > 0 && picks.every(pick => props.has(item.id, pick.id));
                     return <button key={item.id} type="button" className="ar-row" disabled={busy || held} onClick={() => { if (!picks.length) { props.onOpen(item.id); return; }
-                        props.onPut(picks.filter(pick => !props.has(item.id, pick.id)).map(pick => pick.id), item.id); setPicked(new Set()); }}>
+                        void props.onPut(picks.filter(pick => !props.has(item.id, pick.id)).map(pick => pick.id), item.id).then(refused => setPicked(new Set(refused))); }}>
                         <span>{item.name}<small>{props.holds(item.id)}</small></span>{picks.length > 0 && <strong>{held ? 'Already here' : 'Put here'}</strong>}</button>; })}</div>)}
                 {!right.length && <p className="op-quiet">{picks.length ? `Nothing here can take ${picks.length === 1 ? 'this' : `these ${many(picks.length, source)} together`}.` : 'Nothing here yet. Add it on the Tree page.'}</p>}{more(right.length)}</div>
         </section>

@@ -13,11 +13,21 @@
 //   [ORDER BY <col> [ASC|DESC]]
 //   [LIMIT <n>]
 //
+// COUNT(r) counts each element or link once, COUNT(r.attribute) those that have a value,
+// COUNT(DISTINCT r.attribute) the different values and COUNT(*) the rows.
+// As in ISO GQL, a comparison with a missing value is neither true nor false, so it selects nothing.
+//
+// A name that nothing declares is an error: an empty table would read as if the model had none.
+//
 // Node labels respect ontology specialization (`kindConformsTo`), so
 // `(r:Requirement)` matches `SafetyRequirement`, `SystemRequirement`, etc.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { indexKinds, kindConformsTo, type MemoElement, type MemoModelDTO, type MemoRelationship } from '@memoarchitect/tools';
+import {
+    indexKinds, kindAttributes, kindConformsTo,
+    type KindDefinitionDTO, type MemoElement, type MemoModelDTO, type MemoRelationship,
+} from '@memoarchitect/tools/browser';
+import { MemoQueryError, unknownDirectives, type MemoQuerySpec } from './query-rows.js';
 
 export class GqlQueryError extends Error {
     constructor(message: string) {
@@ -61,6 +71,8 @@ export interface GqlReturnItem {
     expr: string;
     alias: string;
     aggregate?: 'count';
+    /** `COUNT(DISTINCT …)`. */
+    distinct?: boolean;
 }
 
 export interface ParsedGqlQuery {
@@ -190,7 +202,10 @@ export function parseGqlQuery(query: string): ParsedGqlQuery {
         const expr = (asMatch ? asMatch[1] : item).trim();
         const alias = (asMatch ? asMatch[2] : expr).trim().replace(/^["'`]|["'`]$/g, '');
         const countMatch = /^COUNT\s*\(\s*([^)]+)\s*\)$/i.exec(expr);
-        if (countMatch) return { expr: countMatch[1].trim(), alias, aggregate: 'count' };
+        if (countMatch) {
+            const distinctCount = /^DISTINCT\s+/i.test(countMatch[1]);
+            return { expr: countMatch[1].replace(/^DISTINCT\s+/i, '').trim(), alias, aggregate: 'count', distinct: distinctCount };
+        }
         return { expr, alias };
     });
 
@@ -224,16 +239,19 @@ function readProp(target: MemoElement | MemoRelationship | undefined, prop: stri
     if (prop === 'name') return target.name;
     if (prop === 'kind') return target.kind;
     if (prop === 'layer') return target.layer;
-    if (prop === 'doc') return target.doc ?? '';
+    if (prop === 'doc') return target.doc || null;
     if (prop === 'file') return target.file;
-    if (prop === 'package') return target.package ?? '';
+    if (prop === 'package') return target.package || null;
     if (prop === 'shortId') return target.shortId ?? target.id;
     const raw = target.attributes?.[prop];
-    if (raw === undefined) return null;
-    // Strip enum qualifier for ergonomic equality checks (`r.safetyClass = 'C'` matches `SafetyClassKind::C`).
-    const trimmed = String(raw).trim();
-    const sep = trimmed.lastIndexOf('::');
-    return sep >= 0 ? trimmed.slice(sep + 2).replace(/^'|'$/g, '') : trimmed;
+    if (raw === undefined || String(raw).trim() === '') return null;
+    return unqualified(String(raw).trim());
+}
+
+/** `SafetyClassKind::C` as `C`, and each value of a list of them; any other text as it is. */
+function unqualified(value: string): string {
+    if (!value.includes('::') || !/^[\w:']+(?:\s*,\s*[\w:']+)*$/.test(value)) return value;
+    return value.split(/\s*,\s*/).map(one => one.split('::').pop()!.replace(/^'|'$/g, '')).join(', ');
 }
 
 function evalAtom(expr: string, binding: Binding, params: Record<string, string | number | boolean>): string | number | boolean | null {
@@ -260,7 +278,8 @@ function evalAtom(expr: string, binding: Binding, params: Record<string, string 
     return 'name' in bound ? bound.name : bound.type;
 }
 
-function evalWhere(expr: string, binding: Binding, params: Record<string, string | number | boolean>): boolean {
+/** Whether the condition holds; null when a value it compares is missing. */
+function evalWhere(expr: string, binding: Binding, params: Record<string, string | number | boolean>): boolean | null {
     const trimmed = expr.trim();
     if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
         let depth = 0;
@@ -275,20 +294,26 @@ function evalWhere(expr: string, binding: Binding, params: Record<string, string
 
     // Split on top-level OR, then AND
     const orParts = splitKeywordTopLevel(trimmed, 'OR');
-    if (orParts.length > 1) return orParts.some(p => evalWhere(p, binding, params));
+    if (orParts.length > 1) {
+        const values = orParts.map(p => evalWhere(p, binding, params));
+        return values.includes(true) ? true : values.includes(null) ? null : false;
+    }
 
     const andParts = splitKeywordTopLevel(trimmed, 'AND');
-    if (andParts.length > 1) return andParts.every(p => evalWhere(p, binding, params));
+    if (andParts.length > 1) {
+        const values = andParts.map(p => evalWhere(p, binding, params));
+        return values.includes(false) ? false : values.includes(null) ? null : true;
+    }
 
     if (/^NOT\s+/i.test(trimmed)) {
-        return !evalWhere(trimmed.replace(/^NOT\s+/i, ''), binding, params);
+        const value = evalWhere(trimmed.replace(/^NOT\s+/i, ''), binding, params);
+        return value === null ? null : !value;
     }
 
     const isNull = /^([\s\S]+?)\s+IS\s+(NOT\s+)?NULL$/i.exec(trimmed);
     if (isNull) {
         const val = evalAtom(isNull[1], binding, params);
-        const empty = val === null || val === '';
-        return isNull[2] ? !empty : empty;
+        return isNull[2] ? val !== null : val === null;
     }
 
     const cmp = /^([\s\S]+?)\s*(==|!=|<>|<=|>=|=|<|>|\bCONTAINS\b|\bSTARTS\s+WITH\b|\bENDS\s+WITH\b)\s*([\s\S]+)$/i.exec(trimmed);
@@ -299,11 +324,15 @@ function evalWhere(expr: string, binding: Binding, params: Record<string, string
     const op = cmp[2].toUpperCase().replace(/\s+/g, ' ');
     const right = evalAtom(cmp[3], binding, params);
 
-    if (op === '=' || op === '==') return String(left ?? '') === String(right ?? '');
-    if (op === '!=' || op === '<>') return String(left ?? '') !== String(right ?? '');
-    if (op === 'CONTAINS') return String(left ?? '').toLowerCase().includes(String(right ?? '').toLowerCase());
-    if (op === 'STARTS WITH') return String(left ?? '').toLowerCase().startsWith(String(right ?? '').toLowerCase());
-    if (op === 'ENDS WITH') return String(left ?? '').toLowerCase().endsWith(String(right ?? '').toLowerCase());
+    if (left === null || right === null) return null;
+
+    // A literal may name the enumeration too (`'SafetyClassKind::C'`).
+    const equal = () => String(left) === String(right) || (/^\w+Kind::/.test(String(right)) && String(left) === unqualified(String(right)));
+    if (op === '=' || op === '==') return equal();
+    if (op === '!=' || op === '<>') return !equal();
+    if (op === 'CONTAINS') return String(left).toLowerCase().includes(String(right).toLowerCase());
+    if (op === 'STARTS WITH') return String(left).toLowerCase().startsWith(String(right).toLowerCase());
+    if (op === 'ENDS WITH') return String(left).toLowerCase().endsWith(String(right).toLowerCase());
 
     const ln = Number(left);
     const rn = Number(right);
@@ -313,6 +342,18 @@ function evalWhere(expr: string, binding: Binding, params: Record<string, string
     if (op === '>') return ln > rn;
     if (op === '>=') return ln >= rn;
     return false;
+}
+
+/** What tells two values apart: the element or link itself for a variable, else the value. Two elements can share a name. */
+function identityOf(expr: string, binding: Binding, params: Record<string, string | number | boolean>): string | number | boolean | null {
+    return binding[expr.trim()]?.id ?? evalAtom(expr, binding, params);
+}
+
+function countOf(item: GqlReturnItem, group: Binding[], params: Record<string, string | number | boolean>): number {
+    if (item.expr === '*') return group.length;
+    const valued = group.filter(b => identityOf(item.expr, b, params) !== null);
+    const counted = item.distinct ? item.expr : item.expr.split('.')[0];
+    return new Set(valued.map(b => identityOf(counted, b, params))).size;
 }
 
 function splitKeywordTopLevel(input: string, keyword: 'AND' | 'OR'): string[] {
@@ -345,12 +386,104 @@ function splitKeywordTopLevel(input: string, keyword: 'AND' | 'OR'): string[] {
     return parts;
 }
 
+// ─── Names ───────────────────────────────────────────────────────────────────
+
+/** What a query may name: the kinds and relationships of the ontology and the project. Either may be unknown. */
+export interface GqlVocabulary {
+    kinds?: readonly KindDefinitionDTO[];
+    relationships?: readonly { name: string }[];
+}
+
+const ELEMENT_FIELDS = ['id', 'name', 'kind', 'layer', 'doc', 'file', 'package', 'shortId'];
+const LINK_FIELDS = ['id', 'type', 'source', 'sourceId', 'target', 'targetId'];
+// Every element has these, and no kind in the registry declares them: `MemoElement` and `@MemoIdentity` do.
+const SHARED_ATTRIBUTES = ['status', 'label', 'shortDescription', 'providedId'];
+const WHERE_WORDS = /^(?:AND|OR|NOT|IS|NULL|CONTAINS|STARTS|ENDS|WITH|TRUE|FALSE)$/i;
+
+/** The variables, properties and `$parameters` an expression names. */
+function namesIn(expr: string): string[] {
+    const text = expr.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, ' ');
+    return [...text.matchAll(/(?<![\w.])\$?[A-Za-z_]\w*(?:\.\w+)*/g)].map(m => m[0]).filter(name => !WHERE_WORDS.test(name));
+}
+
+/**
+ * The names a query uses that nothing declares. `model`, when there is one, adds the attributes and links its
+ * elements have, and `params` the parameters that have a value.
+ */
+export function gqlNameProblems(
+    parsed: ParsedGqlQuery, vocabulary: GqlVocabulary,
+    model?: Pick<MemoModelDTO, 'elements' | 'relationships'>, params?: Record<string, unknown>,
+): string[] {
+    const problems = new Set<string>();
+    const kinds = vocabulary.kinds ?? [];
+    const kindNames = new Set(kinds.map(kind => kind.name));
+    const kindIndex = indexKinds([...kinds]);
+    const links = new Set([
+        ...(vocabulary.relationships ?? []).map(({ name }) => name.toLowerCase()), ...(model?.relationships ?? []).map(({ type }) => type.toLowerCase()),
+    ]);
+
+    const labels = new Map<string, Set<string>>();
+    const edges = new Set<string>();
+    for (const { nodes, edges: hops } of parsed.patterns) {
+        for (const { variable, label } of nodes) {
+            const known = labels.get(variable) ?? new Set();
+            labels.set(variable, label ? known.add(label) : known);
+            if (label && kinds.length && !kindNames.has(label)) problems.add(`\`${label}\` is not a kind in the ontology or the project`);
+        }
+        for (const { variable, type } of hops) {
+            if (variable) edges.add(variable);
+            if (type && vocabulary.relationships?.length && !links.has(type.toLowerCase())) problems.add(`\`${type}\` is not a relationship in the ontology or the project`);
+        }
+    }
+
+    // A query on a kind reads its specializations too, so it may name what one of them declares.
+    const attributesOf = new Map<string, ReadonlySet<string>>();
+    const declaredFor = (variable: string): ReadonlySet<string> => {
+        let names = attributesOf.get(variable) as Set<string> | undefined;
+        if (names) return names;
+        attributesOf.set(variable, names = new Set([...ELEMENT_FIELDS, ...SHARED_ATTRIBUTES]));
+        const wanted = [...labels.get(variable)!];
+        const reads = (kind: string) => wanted.every(label => kind === label || kindConformsTo(kind, label, kindIndex));
+        for (const kind of kinds) {
+            if (!reads(kind.name)) continue;
+            for (const { attribute } of kindAttributes(kinds, kind.name)) names.add(attribute.name);
+            for (let at: KindDefinitionDTO | undefined = kind, seen = new Set<string>(); at && !seen.has(at.name); at = kindIndex.get(at.superType ?? '')) {
+                seen.add(at.name);
+                for (const { name } of [...(at.items ?? []), ...(at.parts ?? [])]) names.add(name);
+            }
+        }
+        for (const element of Object.values(model?.elements ?? {})) {
+            if (reads(element.kind)) for (const key of Object.keys(element.attributes ?? {})) names.add(key).add(key.split('.')[0]);
+        }
+        return names;
+    };
+    const describesAttributes = kinds.some(kind => kind.attributes?.length);
+
+    for (const name of [...parsed.returns.filter(({ expr }) => expr !== '*').flatMap(({ expr }) => namesIn(expr)), ...namesIn(parsed.where ?? '')]) {
+        if (name.startsWith('$')) {
+            if (params && !(name.slice(1) in params)) problems.add(`the parameter \`${name}\` has no value`);
+            continue;
+        }
+        const [variable, ...path] = name.split('.');
+        if (!labels.has(variable) && !edges.has(variable)) {
+            problems.add(`\`${variable}\` is not a variable of the MATCH pattern; write a text in quotes`);
+        } else if (path.length && labels.has(variable) && describesAttributes && !declaredFor(variable).has(path[0]) && !declaredFor(variable).has(path.join('.'))) {
+            problems.add(`\`${name}\`: no ${[...labels.get(variable)!].join(' or ') || 'kind'} has an attribute \`${path[0]}\``);
+        }
+    }
+    const order = parsed.orderBy?.field;
+    if (order && !parsed.returns.some(({ alias, expr }) => alias === order || expr === order)) problems.add(`ORDER BY \`${order}\` is not a column of RETURN`);
+    return [...problems];
+}
+
 export function executeGqlQuery(
     query: string,
     model: MemoModelDTO,
     params: Record<string, string | number | boolean> = {},
 ): GqlQueryResult {
     const parsed = parseGqlQuery(query);
+    const problems = gqlNameProblems(parsed, model.registries ?? {}, model, params);
+    if (problems.length) throw new GqlQueryError(problems.join('; '));
     const kinds = indexKinds(model.registries?.kinds ?? []);
     const allElements = Object.values(model.elements).filter(el => el.provenance?.declaration.origin !== 'dependency');
 
@@ -410,7 +543,7 @@ export function executeGqlQuery(
     }
 
     if (parsed.where) {
-        bindings = bindings.filter(b => evalWhere(parsed.where!, b, params));
+        bindings = bindings.filter(b => evalWhere(parsed.where!, b, params) === true);
     }
 
     const columns = parsed.returns.map(r => r.alias);
@@ -421,7 +554,7 @@ export function executeGqlQuery(
         const groupKeys = parsed.returns.filter(r => !r.aggregate);
         const groups = new Map<string, Binding[]>();
         for (const b of bindings) {
-            const key = JSON.stringify(groupKeys.map(g => evalAtom(g.expr, b, params)));
+            const key = JSON.stringify(groupKeys.map(g => identityOf(g.expr, b, params)));
             const list = groups.get(key) ?? [];
             list.push(b);
             groups.set(key, list);
@@ -433,9 +566,7 @@ export function executeGqlQuery(
             const row: Record<string, string | number | boolean | null> = {};
             for (const item of parsed.returns) {
                 if (item.aggregate === 'count') {
-                    row[item.alias] = item.expr === '*'
-                        ? group.length
-                        : new Set(group.map(b => evalAtom(item.expr, b, params)).filter(v => v !== null)).size;
+                    row[item.alias] = countOf(item, group, params);
                 } else {
                     row[item.alias] = group[0] ? evalAtom(item.expr, group[0], params) : null;
                 }
@@ -443,6 +574,13 @@ export function executeGqlQuery(
             return row;
         });
     } else {
+        if (parsed.distinct) {
+            const seen = new Set<string>();
+            bindings = bindings.filter(b => {
+                const key = JSON.stringify(parsed.returns.map(({ expr }) => identityOf(expr, b, params)));
+                return seen.has(key) ? false : seen.add(key);
+            });
+        }
         rows = bindings.map(b => {
             const row: Record<string, string | number | boolean | null> = {};
             for (const item of parsed.returns) {
@@ -452,19 +590,9 @@ export function executeGqlQuery(
         });
     }
 
-    if (parsed.distinct) {
-        const seen = new Set<string>();
-        rows = rows.filter(row => {
-            const key = JSON.stringify(columns.map(c => row[c]));
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-        });
-    }
-
     if (parsed.orderBy) {
         const { field, desc } = parsed.orderBy;
-        const col = columns.includes(field) ? field : parsed.returns.find(r => r.expr === field)?.alias ?? columns[0];
+        const col = columns.includes(field) ? field : parsed.returns.find(r => r.expr === field)!.alias;
         rows.sort((a, b) => {
             const av = a[col];
             const bv = b[col];
@@ -578,10 +706,14 @@ export function formatGqlResult(
             return renderMermaidChart(result, 'bar', options);
         case 'line':
             return renderMermaidChart(result, 'line', options);
-        case 'count':
+        case 'count': {
+            // A query that already counted says the number; any other is counted by its rows.
+            const only = rows.length === 1 && columns.length === 1 ? rows[0][columns[0]] : undefined;
+            const count = typeof only === 'number' ? only : rows.length;
             return options.label
-                ? `\n**${options.label}:** ${rows.length}\n`
-                : `\n**${rows.length}** result(s)\n`;
+                ? `\n**${options.label}:** ${count}\n`
+                : `\n**${count}** result(s)\n`;
+        }
         case 'json':
             return `\n\`\`\`json\n${JSON.stringify(rows, null, 2)}\n\`\`\`\n`;
         case 'csv': {
@@ -637,5 +769,48 @@ export function formatGqlResult(
             const body = rows.map(r => `| ${columns.map(c => String(r[c] ?? '—').replace(/\|/g, '\\|')).join(' | ')} |`);
             return `\n${header}\n${sep}\n${body.join('\n')}\n`;
         }
+    }
+}
+
+// ─── A graph query in a memo-query block ─────────────────────────────────────
+
+const GRAPH_KEYS = new Set(['query', 'display', 'empty', 'group_by', 'label']);
+const GRAPH_DISPLAYS = new Set<string>(['auto', 'table', 'list', 'grouped', 'matrix', 'cards', 'graph', 'chart', 'bar', 'line', 'count', 'json', 'csv'] satisfies GqlDisplayFormat[]);
+
+/** True when a block holds a graph query. */
+export const selectsGraph = (spec: MemoQuerySpec): spec is MemoQuerySpec & { query: string } => typeof spec.query === 'string';
+
+/** Why a graph query block cannot be done as written. With a vocabulary, the names it uses are checked too. */
+export function validateGraphSpec(spec: MemoQuerySpec & { query: string }, vocabulary?: GqlVocabulary): string[] {
+    const problems = unknownDirectives(spec, GRAPH_KEYS);
+    if (spec.display !== undefined && !GRAPH_DISPLAYS.has(spec.display)) {
+        problems.push(`unknown \`display: ${spec.display}\` for a graph query (known: ${[...GRAPH_DISPLAYS].sort().join(', ')})`);
+    }
+    try {
+        const parsed = parseGqlQuery(spec.query);
+        if (vocabulary) problems.push(...gqlNameProblems(parsed, vocabulary));
+        if (spec.group_by !== undefined && !parsed.returns.some(({ alias }) => alias === spec.group_by)) {
+            problems.push(`\`group_by: ${spec.group_by}\` is not a column of RETURN`);
+        }
+    } catch (error) {
+        problems.push(error instanceof Error ? error.message : String(error));
+    }
+    return problems;
+}
+
+/** A graph query block as Markdown: what the export writes and the preview shows. */
+export function renderGraphQuery(
+    spec: MemoQuerySpec & { query: string }, model: Pick<MemoModelDTO, 'elements' | 'relationships' | 'registries'>, source?: string,
+): string {
+    const problems = validateGraphSpec(spec);
+    if (problems.length) throw new MemoQueryError(problems.join('; '), source);
+    try {
+        const result = executeGqlQuery(spec.query, model as MemoModelDTO);
+        return formatGqlResult(result, (spec.display ?? 'table') as GqlDisplayFormat, {
+            empty: spec.empty, groupBy: spec.group_by, label: spec.label,
+            hasEdges: parseGqlQuery(spec.query).patterns.some(({ edges }) => edges.length > 0),
+        });
+    } catch (error) {
+        throw error instanceof GqlQueryError ? new MemoQueryError(error.message, source) : error;
     }
 }

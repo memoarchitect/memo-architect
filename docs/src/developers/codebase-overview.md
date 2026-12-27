@@ -35,7 +35,7 @@ both exact versions.
 
 ## How the runtime fits together
 
-`memo-architect dev` calls `startProjectServer` (`src/engine/commands/dev.ts`),
+`memo dev` calls `startProjectServer` (`src/engine/commands/dev.ts`),
 which compiles and validates through MEMO Tools, as `memo` does, and points it
 at the web client:
 
@@ -63,8 +63,10 @@ The published `@memoarchitect/architect` package contains the compiled CLI
 (`lib/`) and the prebuilt web app (`dist/`) — the UI is served as static
 assets, so installing the package requires no frontend toolchain.
 `@memoarchitect/tools` owns the `memo` bin; this package owns `memo-architect`.
-Neither re-exposes the other's bin, so both can be installed globally side by
-side.
+Neither provides the other's bin: npm refuses to install two packages globally
+that provide the same command. `memo` finds the Architect installed beside it and
+runs the file that `memo.commandLine` in this `package.json` names, which is the
+one `memo-architect` runs. MEMO Tools does not depend on this package.
 
 ## Key technologies
 
@@ -82,7 +84,7 @@ side.
 1. `pnpm install` at the repository root.
 2. `pnpm run build` to compile the client and CLI.
 3. `pnpm run example:dev` to open the workbench on the GPCA example, or run
-   `memo-architect dev` in any MEMO project.
+   `memo dev` in any MEMO project.
 4. `pnpm run test` for the Vitest suite.
 
 For contribution guidelines, see

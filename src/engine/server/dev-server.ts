@@ -1,3 +1,4 @@
+import { currentHealth, readHealthHistoryFromGit, writeHealthSnapshot } from '../model/health-history.js';
 import { diagramNotations, DiagramKind, contextRelationTypes } from '@memoarchitect/tools';
 import { elementPath } from '../serializer/element-reference.js';
 import { readElementDeclaration, writeElementDeclaration } from './element-source.js';
@@ -21,7 +22,7 @@ import { isAbsolute, relative, resolve, extname } from 'node:path';
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync, mkdirSync, createReadStream, statSync } from 'node:fs';
 import type {
     OntologyView, ServerMessage, ModelUpdateMessage, DiagramDTO, MemoModelDTO, RelationshipCreateRequest,
-    RelationshipCreateResultMessage, RelationshipDeleteRequest, RelationshipDeleteResultMessage,
+    RelationshipCreateBatchResultMessage, RelationshipCreateResultMessage, RelationshipDeleteRequest, RelationshipDeleteResultMessage,
     RelationshipUpdateRequest, RelationshipUpdateResultMessage, ElementDeleteResultMessage, RelationshipDiagnostic,
     OntologyRegistriesDTO, QueryContext, MEMOConfig, ProposedChange, RestartRequiredMessage, EditConflictMessage,
     SourceCoherenceMessage, ModelMutationPrecondition, BuilderRegistries, OntologyPackageInfo,
@@ -44,6 +45,8 @@ import {
 import { writeRelease, type ReleaseCreateRequest } from './release-writer.js';
 import { writeDocument, type DocumentAddRequest } from './document-writer.js';
 import { assertSingleDomainMutation, isReadOnlyMessage, MixedMutationDomainError } from './mutation-domain.js';
+import { OwnWrites } from './own-writes.js';
+import { isAllowedRequest, refuseForeign } from './request-origin.js';
 import { classifyConflict } from './conflict-policy.js';
 import type { SemanticOrigin } from '@memoarchitect/tools';
 import { checkRulePolicy, insertRulePolicy, renderRulePolicy } from './rule-policy-writer.js';
@@ -180,9 +183,9 @@ export interface DevServer {
 const MODEL_MUTATION_MESSAGES = new Set([
     'element:update', 'element:create', 'element:delete', 'element:remap-kinds', 'element:move-package',
     'package:create', 'package:rename', 'package:delete', 'package:move',
-    'relationship:create', 'relationship:delete', 'relationship:update', 'release:create', 'dhf:document:add',
+    'relationship:create', 'relationship:create:batch', 'relationship:delete', 'relationship:update', 'release:create', 'dhf:document:add',
     'diagram:create', 'diagram:update', 'diagram:display:update', 'diagram:delete', 'diagram:layout:update', 'diagram:source:save', 'element:source:save',
-    'methodology:source:save', 'csv:import', 'import:apply', 'suspect:review', 'screen-capture:upload',
+    'methodology:source:save', 'csv:import', 'import:apply', 'sbom:import', 'bom:import', 'suspect:review', 'screen-capture:upload',
     'ontology:install', 'ontology:remove', 'ontology:save-selection',
     'dhf:doc:save', 'dhf:doc:delete', 'dhf:settings:save', 'dhf:template:save',
     'llm:chat:apply', 'llm:settings:save',
@@ -351,8 +354,12 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     /** The newest layout message seen for each diagram. */
     const latestLayoutMessage = new Map<string, number>();
     const writeTransactions = new Map<string, {
-        id: string; hash: string; priorHashes: Set<string>; createdAt: number; unmatchedWrites: number;
+        id: string; hash: string; createdAt: number; unmatchedWrites: number;
     }>();
+    /** The sources one page's own writes separate, so its next write is not taken for an external change. */
+    const ownWrites = new OwnWrites();
+    /** While a page's model write is handled: the page, and each file it checked, with the source found there. */
+    let handling: { client: unknown; found: Map<string, string> } | undefined;
     let workspaceRevision = 1;
     let mutationLockout: RestartRequiredMessage | undefined;
     /** Set while the project source does not compile; cleared by the next clean rebuild. */
@@ -399,16 +406,12 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const id = randomUUID();
         if (isPreviewing()) return id;
         const key = sourceFile.replaceAll('\\', '/');
-        const existing = writeTransactions.get(key);
-        const priorHashes = new Set<string>(existing?.priorHashes ?? []);
-        if (existing?.hash) priorHashes.add(existing.hash);
-        const compiledHash = currentModel()?.sourceHashes?.[key];
-        if (compiledHash) priorHashes.add(compiledHash);
-        writeTransactions.set(key, {
-            // The same revision the watcher's match is made with, which ignores layout.
-            id, hash: fileRevision(text), priorHashes,
-            createdAt: Date.now(), unmatchedWrites: 0,
-        });
+        // The same revision the watcher's match is made with, which ignores layout.
+        const hash = fileRevision(text);
+        const found = handling?.found.get(key);
+        if (handling && found !== undefined) ownWrites.record(key, found, hash, handling.client);
+        handling?.found.set(key, hash);
+        writeTransactions.set(key, { id, hash, createdAt: Date.now(), unmatchedWrites: 0 });
         return id;
     }
 
@@ -585,6 +588,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         });
 
         server = createHttpServer((req, res) => {
+            if (refuseForeign(req, res)) return;
             if (serveProjectAsset(req, res)) return;
             if (serveHelp(req, res)) return;
             viteServer.middlewares(req, res);
@@ -592,6 +596,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     } else if (hasWebDist) {
         // Packaged install: serve the prebuilt web app statically
         server = createHttpServer((req, res) => {
+            if (refuseForeign(req, res)) return;
             if (serveProjectAsset(req, res)) return;
             if (serveHelp(req, res)) return;
             serveWebDist(req, res);
@@ -599,6 +604,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
     } else {
         // Fallback: serve a basic page that connects via WebSocket
         server = createHttpServer((req, res) => {
+            if (refuseForeign(req, res)) return;
             if (serveProjectAsset(req, res)) return;
             res.writeHead(200, { 'Content-Type': 'text/html' });
             res.end(`
@@ -624,7 +630,10 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
 
     // WebSocket setup
     const { WebSocketServer } = await import('ws');
-    const wss = new WebSocketServer({ server });
+    const wss = new WebSocketServer({
+        server,
+        verifyClient: ({ req }, answer) => answer(isAllowedRequest(req.headers), 403),
+    });
     const clients = new Set<any>();
 
     const broadcastDashboards = () => {
@@ -749,6 +758,14 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         return 'project';
     }
 
+    /** The source a write expects: the current one, when only this page's own writes lie between it and the one quoted. */
+    function sourceExpected(precondition: ModelMutationPrecondition, currentHash: string): string {
+        const key = precondition.sourceFile.replaceAll('\\', '/');
+        handling?.found.set(key, currentHash);
+        return handling && ownWrites.follows(key, precondition.expectedSourceHash, currentHash, handling.client)
+            ? currentHash : precondition.expectedSourceHash;
+    }
+
     function checkMutationPrecondition(
         precondition: ModelMutationPrecondition | undefined,
         rejectedCommandId: string,
@@ -759,26 +776,12 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         const sourcePath = resolve(projectPath, precondition.sourceFile);
         if (!sourcePath.startsWith(`${projectPath}/`)) return 'Mutation source is outside the project.';
         const currentHash = existsSync(sourcePath) ? fileRevision(readFileSync(sourcePath, 'utf8')) : '';
-        // If this session's own pending write produced the current file on disk and
-        // the client's precondition quotes a pre-write hash from before that write's
-        // rebuild landed, accept the follow-up write instead of misclassifying it as
-        // an external edit. Any real external edit changes `currentHash !== pendingTx.hash`.
-        const normalizedFile = precondition.sourceFile.replaceAll('\\', '/');
-        const pendingTx = writeTransactions.get(normalizedFile);
-        const effectiveExpectedHash = (
-            pendingTx
-            && currentHash === pendingTx.hash
-            && pendingTx.priorHashes.has(precondition.expectedSourceHash)
-        )
-            ? currentHash
-            : precondition.expectedSourceHash;
-
         // Section 13.5's two routes. The decision is in `conflict-policy.ts`
         // so it can be tested without driving a live server; this applies it.
         const decision = classifyConflict({
             commandSessionId: precondition.workspaceSessionId,
             currentSessionId: workspaceSessionId,
-            expectedSourceHash: effectiveExpectedHash,
+            expectedSourceHash: sourceExpected(precondition, currentHash),
             currentSourceHash: currentHash,
             origin: originOf(sourcePath),
             // Source incoherence is deliberately NOT folded in here. It is held
@@ -1139,6 +1142,8 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         };
     }
 
+    type GuardedRelationshipCreate = RelationshipCreateRequest & { precondition?: ModelMutationPrecondition };
+
     async function relationshipWriterOptions(): Promise<RelationshipWriterOptions> {
         return {
             projectRoot: options.projectRoot,
@@ -1158,15 +1163,44 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
      * file is touched. A stale or hand-crafted request fails with the same
      * REL-xxx diagnostics the UI uses.
      */
-    async function handleRelationshipCreate(
-        payload: RelationshipCreateRequest & { precondition?: ModelMutationPrecondition },
+    async function handleRelationshipCreate(payload: GuardedRelationshipCreate): Promise<RelationshipCreateResultMessage> {
+        const answer = await writeOneRelationship(payload);
+        if (answer.payload.success) await recompileAfterWrite();
+        return answer;
+    }
+
+    /**
+     * Create several relationships and compile once. Each is checked and written as a single one is, so one that is
+     * refused is named and the others stand.
+     */
+    async function handleRelationshipCreateBatch(
+        payload: { requestId?: string; requests?: GuardedRelationshipCreate[] },
+    ): Promise<RelationshipCreateBatchResultMessage> {
+        const written = new Set<string>();
+        const results: RelationshipCreateBatchResultMessage['payload']['results'] = [];
+        for (const request of payload?.requests ?? []) {
+            const { payload: { success, error, relationshipId, sourceFile } } = await writeOneRelationship(request, written);
+            if (sourceFile) written.add(sourceFile);
+            results.push({ sourceId: request.sourceId, targetId: request.targetId, success, error, relationshipId, sourceFile });
+        }
+        if (written.size > 0) await recompileAfterWrite();
+        return {
+            type: 'relationship:create:batch:result',
+            payload: { requestId: payload?.requestId ?? '', success: results.length > 0 && results.every(result => result.success), results },
+        };
+    }
+
+    /** Check and write one relationship. `written` holds the files the same request wrote before: their change is its own. */
+    async function writeOneRelationship(
+        payload: GuardedRelationshipCreate, written: ReadonlySet<string> = new Set(),
     ): Promise<RelationshipCreateResultMessage> {
         const requestId = payload?.requestId ?? '';
         const reject = (error: string, diagnostics?: RelationshipDiagnostic[]): RelationshipCreateResultMessage => ({
             type: 'relationship:create:result',
             payload: { requestId, success: false, error, diagnostics },
         });
-        const conflict = checkMutationPrecondition(payload.precondition, requestId, payload);
+        const conflict = payload.precondition && written.has(payload.precondition.sourceFile)
+            ? undefined : checkMutationPrecondition(payload.precondition, requestId, payload);
         if (conflict) return reject(conflict);
 
         const model = currentModel();
@@ -1197,7 +1231,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         // When featuring placement targets a different file than the client's
         // `owningFile` precondition, guard the actual destination file too so an
         // external edit to the destination is never silently overwritten.
-        if (placement.file && payload.precondition && placement.file !== payload.precondition.sourceFile) {
+        if (placement.file && !written.has(placement.file) && payload.precondition && placement.file !== payload.precondition.sourceFile) {
             const placementConflict = checkMutationPrecondition(
                 {
                     ...payload.precondition,
@@ -1232,7 +1266,6 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
         if (result.sourceFile) {
             recordWriteTransaction(result.sourceFile, readFileSync(resolve(options.projectRoot, result.sourceFile), 'utf8'));
         }
-        await recompileAfterWrite();
 
         // The file watcher rebuilds and broadcasts the canonical model; this
         // response only confirms the write and carries the IDs the client needs
@@ -1914,7 +1947,13 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 }
                 const currentHash = existsSync(sourcePath)
                     ? fileRevision(readFileSync(sourcePath, 'utf8')) : '';
-                if (precondition.expectedSourceHash !== currentHash) {
+                // Only a write that takes nothing from the published model can follow the page's own last one: a plain new
+                // element, or an edit that says what it was made from. The other writers name and place by that model.
+                const { functionContext, operationalContext, realizationContext, triageContext } = msg.payload;
+                const mayFollow = msg.type === 'element:update' ? msg.payload.editedFrom
+                    : !(functionContext || operationalContext || realizationContext || triageContext);
+                const expected = sourceExpected(precondition, currentHash);
+                if ((mayFollow ? expected : precondition.expectedSourceHash) !== currentHash) {
                     // A stale preview is answered, never announced: nothing was being written.
                     if (!isPreviewing()) broadcastEditConflict({
                         sourceFile: precondition.sourceFile,
@@ -1956,11 +1995,14 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 } else reply({ ...result, sourceFile: result.filePath });
                 return;
             }
-            // An update is told what the model holds now, so it rewrites only the members this edit changed.
+            // An update is told what its page edited from, or else what the model holds now, so it rewrites only the members
+            // this edit changed. The page may show an edit that is not in the model yet, or one that was refused.
             const held = msg.type === 'element:update' ? currentModel()?.elements[msg.payload?.renamedFrom ?? id] : undefined;
+            const current = msg.type === 'element:update' && msg.payload.editedFrom
+                || held && { name: held.name, kind: held.kind, direction: held.portSpec?.direction, conjugated: held.portSpec?.isConjugated, doc: held.doc, attributes: held.attributes };
             const request = msg.type === 'element:create' && msg.payload?.kind && options.kindDefinition
                 ? { ...msg.payload, kindDefinition: options.kindDefinition(msg.payload.kind) }
-                : held ? { ...msg.payload, current: { name: held.name, kind: held.kind, direction: held.portSpec?.direction, conjugated: held.portSpec?.isConjugated, doc: held.doc, attributes: held.attributes } } : msg.payload;
+                : current ? { ...msg.payload, current } : msg.payload;
             const result = await writeElement(await authoringContext(), request);
             let transactionId: string | undefined;
             if (result.success && !isPreviewing()) {
@@ -2276,55 +2318,7 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                         ws.send(JSON.stringify({ type: 'relationship:create:result', payload: answer }));
                     } else ws.send(JSON.stringify(await handleRelationshipCreate(msg.payload)));
                 } else if (msg.type === 'relationship:create:batch') {
-                    // Batch relationship creation: write every requested link and recompile ONCE at the end
-                    // instead of triggering a full rebuild per allocation.
-                    const batchPayload = msg.payload as {
-                        requestId?: string;
-                        requests?: (RelationshipCreateRequest & { precondition?: ModelMutationPrecondition })[];
-                    };
-                    const batchRequestId = batchPayload?.requestId ?? '';
-                    const batchRequests = Array.isArray(batchPayload?.requests) ? batchPayload.requests : [];
-                    const model = currentModel();
-                    if (!model) {
-                        ws.send(JSON.stringify({ type: 'relationship:create:batch:result', payload: { requestId: batchRequestId, success: false, error: 'The model is not loaded yet.', results: [] } }));
-                    } else {
-                        const registries = serverRegistries();
-                        const writerOptions = await relationshipWriterOptions();
-                        const results: { sourceId: string; targetId: string; success: boolean; relationshipId?: string; sourceFile?: string; error?: string }[] = [];
-                        let wroteAny = false;
-                        for (const req of batchRequests) {
-                            const placement = resolveRelationshipPlacement(req, model, writerOptions);
-                            const validation = validateRelationshipMutation(req, model, registries, {
-                                hasWritableOwner: isWritableRelationshipFile(placement.file, writerOptions),
-                            });
-                            if (!validation.valid || !validation.definition) {
-                                const first = validation.diagnostics.find(d => d.severity === 'error');
-                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: false, error: first?.message ?? 'The relationship is not valid.' });
-                                continue;
-                            }
-                            const outcome = await writeRelationship(req, validation.definition, model, writerOptions);
-                            if (outcome.success) {
-                                wroteAny = true;
-                                if (outcome.sourceFile) {
-                                    recordWriteTransaction(outcome.sourceFile, readFileSync(resolve(options.projectRoot, outcome.sourceFile), 'utf8'));
-                                }
-                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: true, relationshipId: outcome.relationshipId, sourceFile: outcome.sourceFile });
-                            } else {
-                                results.push({ sourceId: req.sourceId, targetId: req.targetId, success: false, error: outcome.error ?? 'The relationship could not be written.' });
-                            }
-                        }
-                        if (wroteAny) await recompileAfterWrite();
-                        const allOk = results.every(r => r.success);
-                        ws.send(JSON.stringify({
-                            type: 'relationship:create:batch:result',
-                            payload: {
-                                requestId: batchRequestId,
-                                success: allOk,
-                                writtenCount: results.filter(r => r.success).length,
-                                results,
-                            },
-                        }));
-                    }
+                    ws.send(JSON.stringify(await handleRelationshipCreateBatch(msg.payload)));
                 } else if (msg.type === 'release:create') {
                     ws.send(JSON.stringify(await handleReleaseCreate(msg.payload)));
                 } else if (msg.type === 'dhf:document:add') {
@@ -2763,17 +2757,16 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                 } else if (msg.type === 'csv:import') {
                     // Bulk import elements and/or relationships from CSV text.
                     // Generates a .sysml file; the file watcher broadcasts a model update.
-                    const { projectRoot } = options;
-                    const { elementsCsv, relationshipsCsv, packageName, targetFile } = msg.payload ?? {};
+                    const { elementsCsv, relationshipsCsv, packageName } = msg.payload ?? {};
                     try {
                         const {
                             parseElementsCsv,
                             parseRelationshipsCsv,
-                            generateFile,
-                            loadProjectSettings,
+                            bulkImportFile, bulkPackageName, renderBulkImport, writeImportFile, ImportFileExistsError,
                         } = await import('../index.js');
-                        const config = loadProjectSettings(projectRoot);
                         const { ontology } = await llmQueryContext();
+                        const kinds = (options.currentRegistries?.() ?? options.ontologyRegistries)?.kindRegistry;
+                        if (!kinds) throw new Error('The ontology is not loaded yet.');
 
                         const errors: string[] = [];
                         const warnings: string[] = [];
@@ -2810,12 +2803,18 @@ export async function createDevServer(options: DevServerOptions): Promise<DevSer
                             return;
                         }
 
-                        const pkgName = (packageName || 'imported').replace(/[^a-zA-Z0-9_]/g, '_');
-                        const sysml = generateFile(elements, relationships, pkgName);
-
-                        const outFile = targetFile || `${pkgName}.sysml`;
-                        const outPath = resolve(projectRoot, outFile);
-                        writeFileSync(outPath, sysml, 'utf-8');
+                        const pkgName = bulkPackageName(packageName);
+                        const outFile = bulkImportFile(pkgName);
+                        const { text, dropped } = renderBulkImport(elements, relationships, pkgName, kinds);
+                        warnings.push(...dropped.map(name => `${name} was left out: the ontology lists no such attribute for the kind`));
+                        try {
+                            writeImportFile(options.projectRoot, outFile, text);
+                        } catch (e) {
+                            if (e instanceof ImportFileExistsError) throw new Error(`${e.message} Give the package another name.`);
+                            throw e;
+                        }
+                        recordWriteTransaction(outFile, text);
+                        await recompileAfterWrite();
                         console.log(`[Import] Wrote ${elementsImported} element(s) + ${relationshipsImported} rel(s) → ${outFile}`);
 
                         ws.send(JSON.stringify({
@@ -3144,6 +3143,19 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'impact:result', payload: { requestId, error: e?.message ?? String(e) } }));
                     }
+                } else if (msg.type === 'health:history' || msg.type === 'health:record') {
+                    const requestId = msg.payload?.requestId;
+                    try {
+                        if (msg.type === 'health:record') {
+                            const payload = (type: string) => (initialMessages.find(m => m.type === type) as any)?.payload;
+                            const model = payload('model:update');
+                            if (!model) throw new Error('The model is not loaded yet.');
+                            writeHealthSnapshot(options.projectRoot, currentHealth(model, payload('validation:update') ?? null, payload('completeness:update') ?? null));
+                        }
+                        ws.send(JSON.stringify({ type: 'health:result', payload: { requestId, history: readHealthHistoryFromGit(options.projectRoot) } }));
+                    } catch (e: any) {
+                        ws.send(JSON.stringify({ type: 'health:result', payload: { requestId, error: e?.message ?? String(e) } }));
+                    }
                 } else if (msg.type === 'guide:evaluate') {
                     const requestId = msg.payload?.requestId;
                     try {
@@ -3290,37 +3302,30 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
                     } catch (e: any) {
                         ws.send(JSON.stringify({ type: 'dhf:asset:save:result', payload: { requestId, error: e?.message ?? String(e) } }));
                     }
-                } else if (msg.type === 'sbom:import') {
-                    const { requestId, fileName, sysml } = msg.payload ?? {};
+                } else if (msg.type === 'sbom:import' || msg.type === 'bom:import') {
+                    const { requestId, fileName, sysml, replace } = msg.payload ?? {};
+                    const folder = msg.type === 'sbom:import' ? 'sbom' : 'bom';
+                    const answer = (payload: object) =>
+                        ws.send(JSON.stringify({ type: `${folder}:import:result`, payload: { requestId, ...payload } }));
                     try {
+                        const { ImportFileExistsError, writeImportFile } = await import('../index.js');
                         const base = String(fileName ?? '').replace(/[^A-Za-z0-9._-]/g, '_');
-                        if (!base || !base.endsWith('.sysml') || base.includes('..')) {
-                            throw new Error('Invalid SBOM file name.');
+                        if (!base.endsWith('.sysml') || base.includes('..')) {
+                            throw new Error(`Invalid ${folder.toUpperCase()} file name.`);
                         }
-                        const { mkdirSync, writeFileSync } = await import('node:fs');
-                        const sbomDir = resolve(options.projectRoot, 'model', 'sbom');
-                        mkdirSync(sbomDir, { recursive: true });
-                        const target = resolve(sbomDir, base);
-                        writeFileSync(target, String(sysml ?? ''), 'utf-8');
-                        ws.send(JSON.stringify({ type: 'sbom:import:result', payload: { requestId, path: `model/sbom/${base}` } }));
-                    } catch (e: any) {
-                        ws.send(JSON.stringify({ type: 'sbom:import:result', payload: { requestId, error: e?.message ?? String(e) } }));
-                    }
-                } else if (msg.type === 'bom:import') {
-                    const { requestId, fileName, sysml } = msg.payload ?? {};
-                    try {
-                        const base = String(fileName ?? '').replace(/[^A-Za-z0-9._-]/g, '_');
-                        if (!base || !base.endsWith('.sysml') || base.includes('..')) {
-                            throw new Error('Invalid BOM file name.');
+                        const path = `model/${folder}/${base}`;
+                        const text = String(sysml ?? '');
+                        try {
+                            writeImportFile(options.projectRoot, path, text, replace === true);
+                        } catch (e) {
+                            if (e instanceof ImportFileExistsError) return answer({ exists: e.file, error: e.message });
+                            throw e;
                         }
-                        const { mkdirSync, writeFileSync } = await import('node:fs');
-                        const bomDir = resolve(options.projectRoot, 'model', 'bom');
-                        mkdirSync(bomDir, { recursive: true });
-                        const target = resolve(bomDir, base);
-                        writeFileSync(target, String(sysml ?? ''), 'utf-8');
-                        ws.send(JSON.stringify({ type: 'bom:import:result', payload: { requestId, path: `model/bom/${base}` } }));
+                        recordWriteTransaction(path, text);
+                        await recompileAfterWrite();
+                        answer({ path });
                     } catch (e: any) {
-                        ws.send(JSON.stringify({ type: 'bom:import:result', payload: { requestId, error: e?.message ?? String(e) } }));
+                        answer({ error: e?.message ?? String(e) });
                     }
                 } else if (msg.type === 'ontology:remove') {
                     // Remove an installed ontology package
@@ -3366,6 +3371,10 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
         // order they arrived. A layout message names the whole layout of its
         // diagram, so one that a newer message for the same diagram has overtaken
         // is dropped rather than written.
+        const handleMutation = async (data: any) => {
+            handling = { client: ws, found: new Map() };
+            try { await handleMessage(data); } finally { handling = undefined; }
+        };
         ws.on('message', (data: any) => {
             let type: string | undefined;
             let layoutOf: string | undefined;
@@ -3378,7 +3387,7 @@ Return ONLY a JSON array of strings. Each string is a concise, actionable sugges
             const seq = layoutOf === undefined ? 0 : (latestLayoutMessage.get(layoutOf) ?? 0) + 1;
             if (layoutOf !== undefined) latestLayoutMessage.set(layoutOf, seq);
             const run = mutationQueue.then(() =>
-                layoutOf !== undefined && latestLayoutMessage.get(layoutOf) !== seq ? undefined : handleMessage(data));
+                layoutOf !== undefined && latestLayoutMessage.get(layoutOf) !== seq ? undefined : handleMutation(data));
             mutationQueue = run.then(() => undefined, () => undefined);
         });
     });

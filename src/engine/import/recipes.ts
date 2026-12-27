@@ -18,7 +18,7 @@ export interface ColumnMapping {
     targetAttribute: string;
     /**
      * Optional transform applied to the raw cell value before writing.
-     * - 'sanitize-id': strip non-identifier chars, lowercase, prepend letter if starts with digit
+     * - 'sanitize-id': a name as MEMO writes one; the original is kept as `providedId`
      * - 'upper': UPPERCASE
      * - 'lower': lowercase
      */

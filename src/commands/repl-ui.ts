@@ -1,5 +1,5 @@
 /**
- * Single-page interactive Web REPL UI for `memo-architect repl`.
+ * Single-page interactive Web REPL UI for `memo repl`.
  *
  * Uses MEMO Architect's navy (#0b1e2d) and mint (#2dd4a8) palette,
  * self-contained with zero external dependencies.

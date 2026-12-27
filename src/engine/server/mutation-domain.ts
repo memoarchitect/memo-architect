@@ -43,6 +43,7 @@ const MUTATION_DOMAINS: Record<string, MutationDomain> = {
     'element:delete': 'semantic',
     'element:remap-kinds': 'semantic',
     'relationship:create': 'semantic',
+    'relationship:create:batch': 'semantic',
     'relationship:delete': 'semantic',
     'diagram:source:save': 'semantic',
     'element:source:save': 'semantic',
@@ -50,6 +51,8 @@ const MUTATION_DOMAINS: Record<string, MutationDomain> = {
     'element:source:request': 'neither',
     'methodology:source:save': 'semantic',
     'csv:import': 'semantic',
+    'sbom:import': 'semantic',
+    'bom:import': 'semantic',
     // A preview writes nothing; the apply and the review each write the source files they name.
     'import:preview': 'neither',
     // Writes the generated documents of one device under dhf-output/, which is output and not model source.
@@ -57,6 +60,9 @@ const MUTATION_DOMAINS: Record<string, MutationDomain> = {
     'dhf:release:generate': 'neither',
     'dhf:release:read': 'neither',
     'guide:evaluate': 'neither',
+    'health:history': 'neither',
+    // Writes memo.health.yaml: numbers about the model, which are no part of it.
+    'health:record': 'neither',
     // Evaluates a query against the model and writes nothing.
     'query:run': 'neither',
     // Reads the working tree against the commit it branched from and writes nothing. Not a read a pinned view can answer.
@@ -129,6 +135,7 @@ export const READ_ONLY_MESSAGES: ReadonlySet<string> = new Set([
     'versions:list', 'version:open', 'release:diff', 'definition:history',
     // Evaluating the method against the model reads it and writes nothing.
     'guide:evaluate',
+    'health:history',
     // Sizing a matrix axis reads the model.
     'query:run',
 ]);

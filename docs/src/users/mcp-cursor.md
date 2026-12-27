@@ -12,7 +12,7 @@ check its own work afterwards.
 
 ## Setup
 
-A model created with `memo-architect init` is already connected to all three tools, read-only.
+A model created with `memo init` is already connected to all three tools, read-only.
 Open the project in the tool and it finds the `memo` server.
 
 To change that, open **Settings › Jupyter and AI tools** in Architect. Under **AI coding tools** each tool
@@ -35,7 +35,7 @@ on the team. Restart the tool after changing a switch.
 The same switches are available from a terminal, for scripts:
 
 ```bash
-memo-architect mcp init
+memo mcp init
 ```
 
 !!! note "No API key needed"
@@ -111,7 +111,7 @@ goes through the same checks as an edit you make by hand. The waiting proposals 
 Useful when debugging a tool that will not connect:
 
 ```bash
-memo-architect mcp
+memo mcp
 ```
 
 The server speaks JSON-RPC on stdout and logs to stderr, so a bare run looks like it has

@@ -5,7 +5,7 @@
 // in query-executor.ts, which renders the rows as Markdown.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { toModelType, type MemoElement, type MemoRelationship } from '@memoarchitect/tools/browser';
+import { indexKinds, kindConformsTo, toModelType, type KindDefinitionDTO, type MemoElement, type MemoRelationship } from '@memoarchitect/tools/browser';
 import type { QueryContext } from './query-engine.js';
 import * as yaml from 'yaml';
 import { interfacesLayout } from '../analysis/interfaces-document.js';
@@ -13,7 +13,7 @@ import { diagramEmbedFromQuery, type DiagramInclude } from './diagram-embed.js';
 
 /** What selecting rows reads from a model: the element and link queries of a `QueryContext`, and no more. */
 export type RowContext = Pick<QueryContext, 'allElements' | 'elementsByKinds' | 'element' | 'elementName'
-    | 'allRelationships' | 'relationshipsByType' | 'related' | 'outgoing' | 'incoming' | 'kindConforms'>;
+    | 'allRelationships' | 'relationshipsByType' | 'related' | 'outgoing' | 'incoming' | 'kindConforms' | 'kindsRead'>;
 
 // ─── Query Block Schema ───────────────────────────────────────────────────────
 
@@ -30,18 +30,16 @@ export interface MemoQuerySpec {
      * `kind:` names relationship types.
      */
     select?: QuerySelect;
-    /** Element kind(s) — or relationship type(s) under `select: relationships` */
+    /** Element kind(s), each with every kind that specializes it — or relationship type(s) under `select: relationships` */
     kind?: string | string[];
+    /** Element kind(s) to leave out, each with every kind that specializes it. */
+    except?: string | string[];
     /** Filter expression: "field op value" (==, !=, contains), or "kind is Kind" for a kind and its specializations */
     where?: string;
     /** Traverse relationships: "outgoing|incoming <relType>", further steps after `then` */
     traverse?: string;
     /** ISO GQL / openCypher graph query (`MATCH ... [WHERE ...] RETURN ...`). */
     query?: string;
-    /** Standard clause IDs this template section covers (e.g. `STD-IEC-62304-5-3`). */
-    clauses?: string | string[];
-    /** Software/product safety classes this section applies to (e.g. `["B", "C"]`). */
-    safety_classes?: string | string[];
     /** Output display format (`auto` chooses table, graph, chart, or count based on the returned data shape). */
     display?: 'auto' | 'table' | 'list' | 'matrix' | 'grouped' | 'cards' | 'graph' | 'chart' | 'bar' | 'line' | 'count' | 'metric' | 'json' | 'csv';
     /** Columns to include (for table/grouped) */
@@ -131,7 +129,7 @@ export class MemoQueryError extends Error {
 }
 
 const KNOWN_KEYS = new Set([
-    'select', 'kind', 'where', 'traverse', 'display', 'columns', 'sort', 'empty',
+    'select', 'kind', 'except', 'where', 'traverse', 'display', 'columns', 'sort', 'empty',
     'group_by', 'limit', 'row_kind', 'col_kind', 'label', 'value',
 ]);
 
@@ -316,6 +314,12 @@ function diagnoseDottedPath(path: string, relationships: boolean): string | unde
     return undefined;
 }
 
+/** The directives of a block that are not among the known ones. */
+export function unknownDirectives(spec: MemoQuerySpec, known: ReadonlySet<string>): string[] {
+    return Object.keys(spec).filter(key => !known.has(key))
+        .map(key => `unknown directive \`${key}:\` (known: ${[...known].sort().join(', ')})`);
+}
+
 /**
  * Validate a query spec against what the engine can execute.
  * Returns a list of human-readable problems; empty means executable.
@@ -324,14 +328,8 @@ export function validateQuerySpec(spec: MemoQuerySpec): string[] {
     if (selectsInterfaces(spec)) return validateInterfacesSpec(spec);
     if (selectsExchanges(spec)) return validateExchangesSpec(spec);
     if (selectsDiagram(spec)) return diagramEmbedFromQuery(spec as Record<string, unknown>).problems;
-    const problems: string[] = [];
+    const problems = unknownDirectives(spec, KNOWN_KEYS);
     const relationships = selectsRelationships(spec);
-
-    for (const key of Object.keys(spec)) {
-        if (!KNOWN_KEYS.has(key)) {
-            problems.push(`unknown directive \`${key}:\` (known: ${[...KNOWN_KEYS].sort().join(', ')})`);
-        }
-    }
 
     if (spec.select !== undefined && !KNOWN_SELECTS.has(spec.select)) {
         problems.push(`unknown \`select: ${spec.select}\` (known: ${[...KNOWN_SELECTS].sort().join(', ')})`);
@@ -346,6 +344,11 @@ export function validateQuerySpec(spec: MemoQuerySpec): string[] {
                 problems.push(`\`kind: ${type}\` names a relationship type in PascalCase — use \`${pascalToCamel(type)}\``);
             }
         }
+    }
+
+    if (spec.except !== undefined) {
+        if (relationships) problems.push('`except:` is about element kinds, so it cannot be combined with `select: relationships`');
+        else if (exceptList(spec).length === 0) problems.push('`except:` must name the kinds to leave out');
     }
 
     if (spec.where !== undefined) {
@@ -419,6 +422,11 @@ export function kindList(spec: MemoQuerySpec): string[] {
     return Array.isArray(spec.kind) ? spec.kind : [spec.kind];
 }
 
+/** `except:` as a list, in the same two spellings. */
+export function exceptList(spec: MemoQuerySpec): string[] {
+    return [spec.except ?? []].flat().filter(kind => typeof kind === 'string' && kind !== '');
+}
+
 const pascalToCamel = toModelType;
 
 /** `incoming satisfiedBy then outgoing verifiedBy` as its steps. */
@@ -457,6 +465,13 @@ export function assertExecutable(spec: MemoQuerySpec, source?: string): void {
     }
 }
 
+type SpecializedKind = Pick<KindDefinitionDTO, 'name' | 'superType' | 'additionalSuperTypes' | 'isAbstract'>;
+
+/** The kinds a query on `kind` reads (`QueryContext.kindsRead`). */
+export function kindsRead(kind: string, definitions: readonly SpecializedKind[], index = indexKinds([...definitions] as KindDefinitionDTO[])): readonly string[] {
+    return [kind, ...definitions.filter(({ name }) => name !== kind && kindConformsTo(name, kind, index)).map(({ name }) => name)];
+}
+
 // ─── Execute a query against the model context ────────────────────────────────
 
 export function executeQuery(spec: MemoQuerySpec, ctx: RowContext, source?: string): QueryRow[] {
@@ -469,7 +484,16 @@ export function executeQuery(spec: MemoQuerySpec, ctx: RowContext, source?: stri
 
 function executeElementQuery(spec: MemoQuerySpec, ctx: RowContext): MemoElement[] {
     // 1. Select by kind(s)
-    let elements = spec.kind ? ctx.elementsByKinds(kindList(spec)) : ctx.allElements();
+    // Kinds that overlap (`[MemoPort, PhysicalPort]`) give an element once.
+    let elements = spec.kind
+        ? ctx.elementsByKinds([...new Set(kindList(spec).flatMap(kind => ctx.kindsRead?.(kind) ?? [kind]))])
+        : ctx.allElements();
+    if (spec.except) {
+        const conforms = ctx.kindConforms;
+        if (!conforms) throw new MemoQueryError('`except:` needs the kinds the model was built with');
+        const left = exceptList(spec);
+        elements = elements.filter(({ kind }) => !left.some(base => conforms(kind, base)));
+    }
 
     // 2. Apply where filter
     if (spec.where) elements = applyFilter(elements, spec.where, ctx);

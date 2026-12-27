@@ -114,7 +114,7 @@ function listManifestKeys(ontologyRoot: string, section: 'examples'): string[] {
     return keys;
 }
 
-/** An example `memo-architect --example <id>` opens, as the launcher and `--list` show it. */
+/** An example `memo --example <id>` opens, as the launcher and `--list` show it. */
 export interface ArchitectExample {
     id: string;
     title: string;
@@ -174,7 +174,7 @@ export function listExamples(): ArchitectExample[] {
     return entries;
 }
 
-/** IDs accepted by `memo-architect --example`. */
+/** IDs accepted by `memo --example`. */
 export function listArchitectExamples(): string[] {
     return listExamples().map(example => example.id);
 }

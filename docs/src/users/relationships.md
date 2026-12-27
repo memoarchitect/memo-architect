@@ -54,7 +54,7 @@ connection : ProducesEvidence
     to producedEvidence ::> evidenceLockout;
 ```
 
-`memo-architect ontology show` lists every relationship the project's ontology
+`memo ontology show` lists every relationship the project's ontology
 provides, with its ends.
 
 ## Inspecting a relationship

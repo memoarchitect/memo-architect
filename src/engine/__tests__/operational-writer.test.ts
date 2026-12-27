@@ -64,6 +64,21 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             expect(written).not.toMatch(/: memo_architecture_|@memo_core_common::/);
             expect(written).not.toMatch(/\n[ \t]+\n/);
             expect(written).not.toMatch(/\b(use case|action|part) [A-Za-z0-9]*_/);
+            // What one step passes to the next is an output, an input and the flow that joins them.
+            const passes = () => current.relationships.filter(edge => edge.type === 'flow').map(edge => [edge.sourceId, edge.sourceEnd, edge.targetId, edge.targetEnd]);
+            await write({ operation: 'flow', level: 'operational', sourceId: step, targetId: second }, 'Signal reading');
+            await write({ operation: 'flow', level: 'operational', sourceId: step, targetId: second }, 'Signal quality');
+            expect(passes()).toEqual([[step, 'signalReading', second, 'signalReading'], [step, 'signalQuality', second, 'signalQuality']]);
+            expect(readFileSync(join(root, file), 'utf8')).toContain('flow readSignalToReportSignal from readSignal.signalReading to reportSignal.signalReading;');
+            for (const [context, passed, why] of [
+                [{ sourceId: step, targetId: second }, 'Signal reading', 'already passes this'],
+                [{ sourceId: second, targetId: step }, 'Signal reading', 'as its input'],
+                [{ sourceId: step, targetId: step }, 'Anything', 'two different steps'],
+                [{ sourceId: step, targetId: second }, ' ', 'Say what passes'],
+            ] as const) {
+                const refused = await writeOperationalWork(root, current, { workspace, operation: 'flow', level: 'operational', ...context }, passed, outlines, file);
+                expect(refused).toMatchObject({ success: false, error: expect.stringContaining(why) });
+            }
             await write({ operation: 'sequence', level: 'operational', scenarioId: scenario, stepIds: [second, step] });
             expect(functionalFlowSteps(current, scenario).steps.map(item => item.step.id)).toEqual([second, step]);
             expect(current.elements[workflow].attributes.preCondition).toBe('Ready to monitor');
@@ -213,6 +228,54 @@ describe.runIf(compilerConfigured && examplesPresent)('guided operational author
             expect(stale.success).toBe(false); expect(readFileSync(join(root, other), 'utf8')).toBe(otherBefore); expect(readFileSync(join(root, file), 'utf8')).toBe(before);
             await write({ operation: 'performer', level: 'operational', sourceId: activity, performerId: workspace, relatedSourceHashes: { [other]: layoutBlindRevision(otherBefore) } });
             expect(current.relationships.some(edge => edge.type === 'performs' && edge.sourceId === workspace && edge.targetId === activity)).toBe(true);
+        });
+    }, 240_000);
+
+    it('writes a shared performer beside the step, never into the package the systems share', async () => {
+        const common = 'model/catalog/common_people.sysml';
+        const people = 'package common_people {\n    private import memo::*;\n    part cellOperator : OperationalEntity;\n    part def Pendant specializes System;\n}\n';
+        await withExample({ [file]: source, [common]: people }, async (project, root) => {
+            const workspace = 'operational_authoring::ControllerSystem'; const outlines = selectedOutlineSource(root, config());
+            const shared = (built: typeof project, sharedPackages: string[]) => {
+                const model = dto(built);
+                return { ...model, workspaceMembership: { ...model.workspaceMembership!, sharedPackages } };
+            };
+            let current = shared(project, ['common_people']);
+            const write = async (context: Omit<OperationalWriteContext, 'workspace' | 'level'>, name = '') => {
+                const result = await writeOperationalWork(root, current, { workspace, level: 'operational', ...context }, name, outlines, file);
+                expect(result.success, result.error).toBe(true);
+                current = shared(await loadProjectModel({ projectRoot: root, config: config(), cache: false }), ['common_people']);
+                return result.elementId!;
+            };
+            const useCaseId = await write({ operation: 'use-case', subjectId: workspace }, 'Teach the cell');
+            const workflowId = await write({ operation: 'workflow', useCaseId }, 'Teaching');
+            const scenarioId = await write({ operation: 'scenario', workflowId }, 'Normal teaching');
+            const first = await write({ operation: 'step', scenarioId }, 'Teach a point');
+            const second = await write({ operation: 'step', scenarioId }, 'Store the point');
+            const performerId = 'common_people::cellOperator';
+            // Choosing the same performer again adds nothing, and a second step uses the same stand-in.
+            for (const sourceId of [first, first, second]) await write({ operation: 'performer', sourceId, performerId });
+            for (const sourceId of [first, second]) await write({ operation: 'performer', sourceId, performerId: 'common_people::Pendant' });
+
+            expect(readFileSync(join(root, common), 'utf8')).toBe(people);
+            const performing = current.relationships.filter(edge => edge.type === 'performs' && [first, second].includes(edge.targetId));
+            const performed = performing.filter(edge => current.elements[edge.sourceId].kind === 'OperationalEntity');
+            expect(performed.map(edge => edge.targetId)).toEqual([first, second]);
+            expect(new Set(performed.map(edge => edge.sourceId)).size).toBe(1);
+            const standIn = current.elements[performed[0].sourceId];
+            expect(standIn).toMatchObject({ file, kind: 'OperationalEntity' });
+            expect(readFileSync(join(root, file), 'utf8').match(/:> common_people::cellOperator/g)).toHaveLength(1);
+            // A shared definition is stood for by one part it types.
+            const pendants = performing.filter(edge => !performed.includes(edge));
+            expect(pendants.map(edge => edge.targetId)).toEqual([first, second]);
+            expect(new Set(pendants.map(edge => current.elements[edge.sourceId].typedBy))).toEqual(new Set(['common_people::Pendant']));
+            expect(readFileSync(join(root, file), 'utf8').match(/: common_people::Pendant/g)).toHaveLength(1);
+
+            // Only the model's own list makes a package shared.
+            current = shared(await loadProjectModel({ projectRoot: root, config: config(), cache: false }), []);
+            const third = await writeOperationalWork(root, current, { workspace, level: 'operational', operation: 'performer', sourceId: first, performerId, relatedSourceHashes: { [common]: layoutBlindRevision(people) } }, '', outlines, file);
+            expect(third.success, third.error).toBe(true);
+            expect(readFileSync(join(root, common), 'utf8')).toContain('perform ');
         });
     }, 240_000);
 

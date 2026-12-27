@@ -12,13 +12,14 @@ export * from '../analysis/attack-surface.js';
 export * from '../analysis/vulnerability-triage.js';
 export * from '../analysis/vex.js';
 export * from '../analysis/behavior-tree.js';
+export * from '../analysis/behavior-tree-format.js';
 export * from '../analysis/behavior-tree-xml.js';
 export * from '../analysis/behavior-tree-import.js';
 export * from '../analysis/spectra.js';
 export { exchangesDocument } from '../analysis/spectra-document.js';
 export { spectraFileName, spectraJson, spectraZip, SPECTRA_BASIS } from '../analysis/spectra-files.js';
 export { spectraSysml } from '../analysis/spectra-sysml.js';
-export { csvText } from '../serializer/csv-text.js';
+export { csvText, parseCsvText } from '../serializer/csv-text.js';
 export * from '../analysis/security-items.js';
 export * from '../analysis/interface-parts.js';
 export * from '../analysis/port-counts.js';
@@ -59,6 +60,7 @@ export * from '../dhf/diagram-embed.js';
 
 // The rows a document's query block selects: the preview shows what the export writes.
 export * from '../dhf/query-rows.js';
+export * from '../dhf/gql-engine.js';
 
 // The list of documents a release's design history has, and where each is held.
 export * from '../dhf/design-history.js';

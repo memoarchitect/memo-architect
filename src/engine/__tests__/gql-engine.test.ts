@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MemoElement, MemoModelDTO } from '@memoarchitect/tools';
-import { executeGqlQuery, formatGqlResult, GqlQueryError, inferDisplayFormat } from '../dhf/gql-engine.js';
+import { executeGqlQuery, formatGqlResult, GqlQueryError, inferDisplayFormat, renderGraphQuery, validateGraphSpec } from '../dhf/gql-engine.js';
 
 function el(id: string, kind: string, name: string, attributes: Record<string, string> = {}): MemoElement {
     return {
@@ -108,5 +108,54 @@ describe('ISO GQL / openCypher in-memory query engine', () => {
         );
         expect(inferDisplayFormat(edgeRes, { hasEdges: true })).toBe('graph');
         expect(formatGqlResult(edgeRes, 'auto', { hasEdges: true })).toContain('-->|"satisfiedBy"|');
+    });
+
+    it('counts elements, not their names', () => {
+        const model = sampleModel();
+        model.elements['m::req3'] = el('m::req3', 'SystemRequirement', 'Display battery level', { safetyClass: 'SafetyClassKind::A' });
+        const one = (query: string) => executeGqlQuery(query, model).rows;
+        expect(one('MATCH (r:Requirement) RETURN COUNT(r) AS N')).toEqual([{ N: 3 }]);
+        expect(one('MATCH (r:Requirement) RETURN COUNT(DISTINCT r) AS N')).toEqual([{ N: 3 }]);
+        expect(one('MATCH (r:Requirement) RETURN COUNT(r.status) AS N')).toEqual([{ N: 2 }]);
+        expect(one('MATCH (r:Requirement) RETURN COUNT(DISTINCT r.safetyClass) AS N')).toEqual([{ N: 2 }]);
+        expect(one('MATCH (r:Requirement) RETURN DISTINCT r AS R')).toHaveLength(3);
+        expect(one('MATCH (r:Requirement) RETURN DISTINCT r.name AS R')).toHaveLength(2);
+        // Joined twice, still one requirement.
+        expect(one('MATCH (r:Requirement)-[]->(x) RETURN r.name AS R, COUNT(r) AS N, COUNT(*) AS Links')).toEqual([{ R: 'Prevent over-infusion', N: 1, Links: 2 }]);
+        expect(renderGraphQuery({ query: 'MATCH (r:Requirement) RETURN COUNT(r) AS N', display: 'count', label: 'Requirements' }, model)).toContain('**Requirements:** 3');
+    });
+
+    it('selects nothing by comparing a value that is missing', () => {
+        const names = (where: string) => executeGqlQuery(`MATCH (e) WHERE ${where} RETURN e.name AS N`, sampleModel()).rows.map(r => r.N);
+        expect(names("e.status <> 'draft'")).toEqual(['Prevent over-infusion', 'Flow Controller']);
+        expect(names("NOT (e.status = 'draft')")).toEqual(['Prevent over-infusion', 'Flow Controller']);
+        expect(names("e.status <> 'draft' OR e.status IS NULL")).toHaveLength(3);
+        expect(names("e.safetyClass = 'SafetyClassKind::C'")).toEqual(['Prevent over-infusion']);
+    });
+
+    it.each([
+        ['MATCH (r:Requirment) RETURN r.name', '`Requirment` is not a kind'],
+        ['MATCH (r:Requirement)-[:satisfiedBi]->(c) RETURN r.name', '`satisfiedBi` is not a relationship'],
+        ['MATCH (r:Requirement) RETURN r.saftyClass', 'no Requirement has an attribute `saftyClass`'],
+        ["MATCH (r:Requirement) WHERE r.saftyClass = 'C' RETURN r.name", 'no Requirement has an attribute `saftyClass`'],
+        ['MATCH (r:Requirement) RETURN q.name', '`q` is not a variable'],
+        ['MATCH (r:Requirement) WHERE r.status = draft RETURN r.name', '`draft` is not a variable of the MATCH pattern; write a text in quotes'],
+        ['MATCH (r:Requirement) WHERE r.status = $state RETURN r.name', '`$state` has no value'],
+        ['MATCH (r:Requirement) RETURN r.name AS N ORDER BY Nam', '`Nam` is not a column'],
+    ])('refuses %s', (query, message) => {
+        const model = sampleModel();
+        const registries = model.registries as unknown as { kinds: object[]; relationships: object[] };
+        Object.assign(registries.kinds[0], { attributes: [{ name: 'safetyClass', multiplicity: { lower: 0, upper: 1 } }] });
+        registries.relationships = [{ name: 'SatisfiedBy' }, { name: 'VerifiedBy' }];
+        expect(() => executeGqlQuery(query, model)).toThrow(message);
+        // What is declared is accepted, whether or not an element states it.
+        expect(() => executeGqlQuery("MATCH (r:SystemRequirement)-[:verifiedBy]->(v) WHERE r.safetyClass = 'draft and q.x' RETURN r.safetyClass, r.providedId ORDER BY r.safetyClass", model)).not.toThrow();
+    });
+
+    it('refuses a directive that does nothing in a graph query', () => {
+        const query = 'MATCH (r:Requirement) RETURN r.name AS Name';
+        expect(validateGraphSpec({ query, display: 'grouped', group_by: 'Name' })).toEqual([]);
+        expect(validateGraphSpec({ query, clauses: ['5.3'] } as never)[0]).toContain('unknown directive `clauses:`');
+        expect(validateGraphSpec({ query, display: 'metric', group_by: 'Nme' })).toHaveLength(2);
     });
 });

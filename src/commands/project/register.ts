@@ -9,7 +9,7 @@
 import { Command, Option } from 'commander';
 import {
     applyToolchainCliOptions, defaultRegistry, importKpar, initializeProject, inspectKpar, offerNpmInstall,
-    projectDocumentClaims, registerValidateCommand, setCommandLineToolchain, toolchainOverridesFromCliOptions, warnOnPinMismatch,
+    projectDocumentClaims, registerToolsCommands, registerValidateCommand, setCommandLineToolchain, toolchainOverridesFromCliOptions, warnOnPinMismatch,
     type DiagramRenderer,
 } from '../../engine/index.js';
 import { exportJsonCommand, exportDotCommand } from './export.js';
@@ -98,7 +98,7 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         }
     };
 
-    // ─── memo-architect interfaces ─────────────────────────────────────────────
+    // ─── memo interfaces ─────────────────────────────────────────────
 
     withToolchainOptions(
         program
@@ -211,7 +211,7 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
             };
             // An example is run, not created: `init` makes a new project.
             if (options.example) {
-                console.error(`✖ \`init --example\` was removed: \`init\` creates a new project. Run an example with \`memo-architect --example ${options.example}\`; \`memo-architect --list\` lists them.`);
+                console.error(`✖ \`init --example\` was removed: \`init\` creates a new project. Run an example with \`memo --example ${options.example}\`; \`memo --list\` lists them.`);
                 process.exit(1);
             }
             await initializeProject(name, { ...options, aiClientServer: MCP_SERVER_ENTRY });
@@ -267,7 +267,7 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         .command('dhf')
         .description('Export DHF documents (HTML, Markdown, DOCX, PDF)')
         .option('-o, --output <dir>', 'Output directory', 'dhf-output')
-        .option('-t, --target <id>', 'Target document ID or template (e.g., rmp, DOC-ICD-001, interfaces/icd)')
+        .option('-t, --target <id>', 'Target document ID or template (e.g., DOC-ICD-001, iso-14971/rmp)')
         .option('-f, --format <fmt>', 'Output format: html, md, docx, pdf', 'html')
         .option('-g, --group <group>', 'Document group: risk, design, verification, compliance, all')
         .option('--workspace <name>', 'Document one workspace: a System or the SystemOfSystems definition')
@@ -373,7 +373,7 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
 
     importCmd
         .command('kpar')
-        .description('Add a KPAR archive (as `memo-architect pack` writes) to the project as a library, under .memo/libraries/kpar; --inspect only reads it')
+        .description('Add a KPAR archive (as `memo pack` writes) to the project as a library, under .memo/libraries/kpar; --inspect only reads it')
         .argument('<archive>', 'KPAR archive path')
         .option('-C, --project <dir>', 'Model directory', '.')
         .option('--inspect', 'Print the archive\'s name, version, checksum and files, and import nothing')
@@ -606,8 +606,8 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         .command('preview')
         .description('Start local DHF preview server with live reload')
         .option('-p, --port <port>', 'Server port', '3001')
-        .action(async (options: { port: string }) => {
-            await dhfPreviewCommand({ port: parseInt(options.port, 10) });
+        .action(async function (this: Command, options: { port: string }) {
+            await dhfPreviewCommand({ port: Number.parseInt(resolveOption(this, 'port', options.port), 10) });
         });
 
     dhfCmd
@@ -670,12 +670,10 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
 
     dhfCmd
         .command('review-packet')
-        .description('Generate a complete review packet of all DHF documents')
-        .option('-f, --format <fmt>', 'Output format: html, md, docx', 'html')
-        .option('-o, --output <dir>', 'Output directory')
-        .action(async (options: { format?: string; output?: string }) => {
-            await dhfReviewPacketCommand(options);
-        });
+        .description('Writes no documents; says how to export them')
+        .option('-f, --format <fmt>', 'Not used')
+        .option('-o, --output <dir>', 'Not used')
+        .action(() => dhfReviewPacketCommand());
 
     // ─── memo rules ────────────────────────────────────────────────────────────
 
@@ -711,7 +709,7 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
             await rulesTailorCommand(dir, opts as RulesTailorOptions);
         });
 
-    // ─── memo-architect new ─────────────────────────────────────────────────────
+    // ─── memo new ─────────────────────────────────────────────────────
     //
     // One verb to create a thing; the kind is the subcommand.
 
@@ -785,7 +783,7 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
         });
 
 
-    // ─── memo-architect status ─────────────────────────────────────────────────
+    // ─── memo status ─────────────────────────────────────────────────
 
     const statusCmd = program
         .command('status')
@@ -814,10 +812,11 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
             await orExplain(statusSetCommand(status, ids, opts as StatusSetOptions).then(() => {}));
         });
 
-    // ─── memo-architect validate, evaluate, pack, publish ─────────────────────────
+    // ─── memo validate, evaluate, pack, publish ─────────────────────────
 
     // MEMO Tools' validate, with the clauses the project's documents claim counted in `--standards`.
     registerValidateCommand(program, { documentClauses: projectDocumentClaims });
+    registerToolsCommands(program);
 
     withToolchainOptions(
         program
@@ -841,7 +840,7 @@ export function registerProjectCommands(program: Command, hooks: ProjectCommandH
     withToolchainOptions(
         program
             .command('publish')
-            .description('Dry run of publishing the package or model you are in: stages what `memo-architect pack` stages and reports the artifact; writes and uploads nothing')
+            .description('Dry run of publishing the package or model you are in: stages what `memo pack` stages and reports the artifact; writes and uploads nothing')
             .option('-p, --package <name>', 'Check that this is the package named (by name or directory)'),
     ).action(async (options: Record<string, unknown>) => {
         await sysandPublishCommand({ ...options, dryRun: true });

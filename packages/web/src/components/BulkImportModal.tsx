@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useModelStore } from '../store/model-store';
 import { sendCsvImport } from '../store/ws-client';
 import type { ColumnMapping, ImportRecipe } from '@engine/browser';
-import { BUILTIN_RECIPES, inferColumnMappings, applyColumnMappings } from '@engine/browser';
+import { BUILTIN_RECIPES, inferColumnMappings, applyColumnMappings, parseCsvText } from '@engine/browser';
 import { FONT } from '../styles/tokens';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -32,23 +32,9 @@ interface ParsedPreviewRow {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function parseTsvToRows(text: string): { headers: string[]; rows: Record<string, string>[] } {
-    const lines = text.trim().split(/\r?\n/).filter(Boolean);
-    if (lines.length < 2) return { headers: [], rows: [] };
-
-    // Detect delimiter: tab or comma
-    const firstLine = lines[0];
-    const delimiter = firstLine.includes('\t') ? '\t' : ',';
-
-    const parse = (line: string): string[] =>
-        line.split(delimiter).map((f) => f.replace(/^"(.*)"$/, '$1').replace(/""/g, '"').trim());
-
-    const headers = parse(lines[0]);
-    const rows = lines.slice(1).map((line) => {
-        const vals = parse(line);
-        const row: Record<string, string> = {};
-        headers.forEach((h, i) => { row[h] = vals[i] ?? ''; });
-        return row;
-    });
+    const source = text.replace(/^\uFEFF/, '');
+    const [headers = [], ...lines] = parseCsvText(source, source.split('\n', 1)[0].includes('\t') ? '\t' : ',');
+    const rows = lines.map(cells => Object.fromEntries(headers.map((header, i) => [header, cells[i] ?? ''])));
     return { headers, rows };
 }
 
@@ -63,6 +49,8 @@ export function BulkImportModal(): React.ReactElement | null {
     const importResult    = useModelStore((s) => s.importResult);
     const clearImportResult = useModelStore((s) => s.clearImportResult);
     const model           = useModelStore((s) => s.model);
+
+    const registeredKinds = model?.registries?.kinds;
 
     const overlayRef = useRef<HTMLDivElement>(null);
 
@@ -145,7 +133,14 @@ export function BulkImportModal(): React.ReactElement | null {
             setInputError('Paste CSV data or upload a file first.');
             return;
         }
-        const { headers: h, rows: r } = parseTsvToRows(rawText);
+        let parsed: ReturnType<typeof parseTsvToRows>;
+        try {
+            parsed = parseTsvToRows(rawText);
+        } catch (error) {
+            setInputError(error instanceof Error ? error.message : String(error));
+            return;
+        }
+        const { headers: h, rows: r } = parsed;
         if (h.length === 0) {
             setInputError('Could not parse headers. Make sure the first row contains column names.');
             return;
@@ -164,24 +159,22 @@ export function BulkImportModal(): React.ReactElement | null {
     // ── Step 2 → 3: apply mappings and produce preview ────────────────────────
     const handleNextFromMapping = useCallback(() => {
         const defaultKind = selectedRecipe?.defaultKind;
-        const result = applyColumnMappings(rawRows, mappings, {} as any, defaultKind);
+        const result = applyColumnMappings(rawRows, mappings, { kinds: Object.fromEntries((registeredKinds ?? []).map(kind => [kind.name, kind])) }, defaultKind);
         setFinalCsv(result.csv);
         setPreviewWarn(result.warnings);
 
         // Parse CSV for preview
-        const lines = result.csv.trim().split('\n');
-        if (lines.length < 2) {
+        const [hdrs, ...lines] = parseCsvText(result.csv);
+        if (lines.length === 0) {
             setPreviewErrors(['No rows to preview after applying mappings.']);
             setPreviewRows([]);
             setStep('preview');
             return;
         }
-        const hdrs = lines[0].split(',').map((h) => h.replace(/^"|"$/g, '').trim());
         const preview: ParsedPreviewRow[] = [];
         const errs: string[] = [];
 
-        lines.slice(1, 21).forEach((line, idx) => {
-            const vals = line.split(',').map((v) => v.replace(/^"|"$/g, '').trim());
+        lines.slice(0, 20).forEach((vals, idx) => {
             const row: ParsedPreviewRow = { rowIndex: idx + 1, id: '', name: '', kind: '', doc: '' };
             hdrs.forEach((h, i) => { row[h] = vals[i] ?? ''; });
             if (!row['id']) errs.push(`Row ${idx + 2}: missing id`);
@@ -193,7 +186,7 @@ export function BulkImportModal(): React.ReactElement | null {
         setPreviewRows(preview);
         setPreviewErrors(errs);
         setStep('preview');
-    }, [rawRows, mappings, selectedRecipe]);
+    }, [rawRows, mappings, selectedRecipe, registeredKinds]);
 
     // ── Step 3: send import ───────────────────────────────────────────────────
     const handleImport = useCallback(() => {

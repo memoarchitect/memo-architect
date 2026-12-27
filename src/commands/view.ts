@@ -1,4 +1,4 @@
-// `memo-architect view`: the companion viewer, a reader's book of the model.
+// `memo view`: the companion viewer, a reader's book of the model.
 //
 // It is not `build`. `build` ships the Architect workbench itself with the model
 // embedded; the viewer is a separate, plain page (viewer/ in this package) that
@@ -11,6 +11,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { refuseForeign } from '../engine/server/request-origin.js';
 
 export interface ArchitectViewOptions {
     /** Project folders to export; the current one when empty. */
@@ -71,6 +72,7 @@ export async function architectViewCommand(options: ArchitectViewOptions): Promi
     report(await exportViewer(out, projects));
 
     const server = createServer((request, response) => {
+        if (refuseForeign(request, response)) return;
         const path = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
         const file = resolve(out, `.${path.endsWith('/') ? `${path}index.html` : path}`);
         if (file !== out && !file.startsWith(out + sep)) { response.writeHead(403).end(); return; }

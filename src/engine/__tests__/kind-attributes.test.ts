@@ -39,14 +39,12 @@ describe.runIf(compilerConfigured && examplesPresent)('a kind\'s attributes', ()
             expect(risk.find(item => item.attribute.name === 'residualProbabilityEstimate')?.required).toBe(false);
             expect(risk.find(item => item.attribute.name === 'estimationBasis')?.attribute.valueKind).toBe('string');
             expect(risk.find(item => item.attribute.name === 'foreseeableMisuseIncluded')?.attribute.valueKind).toBe('boolean');
+            expect(risk.find(item => item.attribute.name === 'status')?.declaredBy).toBe('MemoElement');
             // An inherited attribute is offered once, from the supertype that declares it.
             expect(risk.some(item => item.declaredBy !== 'Risk')).toBe(true);
             expect(new Set(risk.map(item => item.attribute.name)).size).toBe(risk.length);
             const timing = kindAttributes(kinds, 'TimingConstraint').find(item => item.attribute.name === 'minMs')!;
-            // sysml-toolkit 0.13.x does not resolve ISQ::DurationValue metadata to quantity dimensions yet.
-            if (process.env.MEMO_TOOLCHAIN_COMPILER !== 'sysml-toolkit') {
-                expect(timing.attribute).toMatchObject({ valueKind: 'quantity', quantity: { unit: 's', powers: { s: 1 } } });
-            }
+            expect(timing.attribute).toMatchObject({ valueKind: 'quantity', quantity: { unit: 's', powers: { s: 1 } } });
             // A redefinition fixes an inherited value; it is not offered as an attribute of its own.
             expect(kinds.every(kind => (kind.attributes ?? []).every(attribute => attribute.name))).toBe(true);
         });

@@ -204,6 +204,16 @@ describe('select: relationships', () => {
         expect(executeQuery({ select: 'relationships' }, ctx())).toHaveLength(5);
     });
 
+    it('has no use for `except:`, which is about element kinds', () => {
+        expect(validateQuerySpec({ select: 'relationships', kind: 'conformsTo', except: 'Hazard' })).toHaveLength(1);
+        expect(validateQuerySpec({ kind: 'PhysicalPort', except: [] })).toHaveLength(1);
+        expect(validateQuerySpec({ kind: 'PhysicalPort', except: 'Usb2Port' })).toEqual([]);
+    });
+
+    it('refuses `except:` where the kinds are not known, rather than leaving out the exact name only', () => {
+        expect(() => executeQuery({ kind: 'Hazard', except: 'CyberHazard' }, ctx())).toThrow(/except/);
+    });
+
     it('rejects the PascalCase type instead of matching nothing', () => {
         // `AllocatedTo` is stored as `allocatedTo`; the def-name spelling is a
         // silent empty table, so it is an error naming the fix.

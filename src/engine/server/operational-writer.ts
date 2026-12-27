@@ -10,6 +10,7 @@ import {
 import type { OperationalWriteContext } from '@memoarchitect/tools';
 import { resolve, relative, sep } from 'node:path';
 import type { MemoModelDTO } from '@memoarchitect/tools';
+import { isShared, type WorkspaceMembershipDTO } from '../model/system-home.js';
 import { layoutBlindRevision } from '../model/view-layout-block.js';
 import { bodyMembers, outlineNodes, type OutlineNode, type SourceOutline } from '../authoring/source-outline.js';
 import type { OutlineSource } from '../authoring/outline-source.js';
@@ -169,41 +170,48 @@ export async function writeOperationalWork(projectRoot: string, model: MemoModel
             const performer = model.elements[context.performerId ?? ''];
             if (!sourceElement || !atLevel(sourceElement.id, 'ScenarioStep') || context.level === 'operational' && !inScope(sourceElement.id) || !performer || !['User', 'OperationalEntity', 'System', 'SystemOfSystems'].some(kind => conforms(model, performer.id, kind)) || context.level === 'clinical' && (conforms(model, performer.id, 'System') || conforms(model, performer.id, 'SystemOfSystems'))) return fail('Choose an appropriate performer for this step.');
             if (performer.provenance?.declaration.writable === false) return fail('The performer source is read-only.');
-            if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === performer.id && edge.targetId === sourceElement.id)) {
-                const sharedPackages = (model.workspaceMembership as { sharedPackages?: readonly string[] } | undefined)?.sharedPackages;
-                const isSharedPerformer = Boolean(
-                    performer.file !== home.file
-                    && (
-                        (performer.package && sharedPackages?.includes(performer.package))
-                        || performer.file.replaceAll('\\', '/').includes('/shared/')
-                        || /(?:^|::)shared(?:$|::)/i.test(performer.package ?? '')
-                    ),
-                );
-                if (isSharedPerformer) {
-                    // Never write a system-package reference into `shared/`; place the local performer subset in the step's own package.
-                    const localName = unique(home.package, `${performer.shortName ?? performer.name}_performer`);
-                    await add(home.file, home.package, block(
-                        `part ${localName} :> ${await ref(home.file, home.package, performer.id)}`,
-                        `perform ${await ref(home.file, home.package, sourceElement.id)};`,
-                    ));
-                } else {
-                    await add(performer.file, performer.id, `perform ${await ref(performer.file, performer.id, sourceElement.id)};`);
-                }
+            const sharedPackages = new Set((model.workspaceMembership as WorkspaceMembershipDTO | undefined)?.sharedPackages);
+            // A package the systems share names none of them: a part of the step's own package stands for its performer.
+            const standsIn = isShared(performer.package, sharedPackages) && !isShared(home.package, sharedPackages);
+            const named = await ref(home.file, home.package, performer.id);
+            // It states its type as well, as an untyped part has no kind; one that stands for a definition is typed by it.
+            const type = performer.isDefinition ? undefined : performer.typedBy ?? kindDefinition?.(performer.kind);
+            const typing = type ? ` : ${await ref(home.file, home.package, type, 'qualified')}` : '';
+            const stands = performer.isDefinition ? ` : ${named}` : `${typing} :> ${named}`;
+            const marker = performer.isDefinition ? ':' : ':>';
+            const standIn = standsIn ? [...outlineNodes(edit.outline)].find(node => model.elements[node.key]?.package === home.package
+                && new RegExp(`^\\s*part\\s+\\w+\\s*${performer.isDefinition ? '' : '(?::[^>{;]+)?'}${marker}\\s*${named.replaceAll('.', '\\.')}\\s*[{;]`).test(edit.source.slice(node.start, node.end))) : undefined;
+            const by = standsIn ? standIn && model.elements[standIn.key] : performer;
+            if (!by) {
+                await add(home.file, home.package, block(
+                    `part ${unique(home.package, `${performer.shortName ?? performer.name}_performer`)}${stands}`,
+                    `perform ${await ref(home.file, home.package, sourceElement.id)};`,
+                ));
+            } else if (!model.relationships.some(edge => edge.type === 'performs' && edge.sourceId === by.id && edge.targetId === sourceElement.id)) {
+                await add(by.file, by.id, `perform ${await ref(by.file, by.id, sourceElement.id)};`);
             }
         } else if (op === 'flow') {
-            // Write what passes between two operational steps (`flow <name> [of <item>] from <stepA> to <stepB>;`)
-            // inside the steps' owning scenario or parent step.
-            if (!sourceElement || !target || !atLevel(sourceElement.id, 'ScenarioStep') || !atLevel(target.id, 'ScenarioStep')) return fail('Choose two operational steps to connect with a flow.');
+            // What one step passes to another is an output of the first and an input of the second, and the flow joins
+            // the two: a flow end names the item, not the step alone. An item a step already has is passed on.
+            if (!sourceElement || !target || !atLevel(sourceElement.id, 'ScenarioStep') || !atLevel(target.id, 'ScenarioStep') || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose two steps at this level.');
             if (sourceElement.id === target.id) return fail('Choose two different steps.');
             const ownerId = sourceElement.owner ?? sourceElement.parentAction;
             if (!ownerId || ownerId !== (target.owner ?? target.parentAction)) return fail('Both steps must belong to the same scenario or parent step.');
-            const declared = unique(ownerId, name.trim() || `${sourceElement.shortName ?? sourceElement.name}_to_${target.shortName ?? target.name}`);
-            const item = context.itemId ? model.elements[context.itemId] : undefined;
-            const itemClause = item ? ` of ${await ref(home.file, ownerId, item.id)}` : '';
-            const fromRef = await ref(home.file, ownerId, sourceElement.id);
-            const toRef = await ref(home.file, ownerId, target.id);
-            await add(home.file, ownerId, `flow ${declared}${itemClause} from ${fromRef} to ${toRef};`);
-            resultId = `${ownerId}::${declared}`;
+            const item = usageNameFor(name.trim(), () => false);
+            if (!name.trim() || !item) return fail('Say what passes from one step to the other.');
+            const type = context.itemId ? model.elements[context.itemId] : undefined;
+            if (context.itemId && !type) return fail('Choose what kind of item passes, or leave it open.');
+            if (model.relationships.some(edge => edge.type === 'flow' && edge.sourceId === sourceElement.id && edge.targetId === target.id && edge.sourceEnd === item && edge.targetEnd === item)) return fail(`${sourceElement.name} already passes this to ${target.name}.`);
+            for (const [step, direction] of [[sourceElement, 'out'], [target, 'in']] as const) {
+                const has = step.parameters?.find(parameter => parameter.name === item);
+                if (has && has.direction !== direction && has.direction !== 'inout') return fail(`${step.name} already has “${item}” as its ${has.direction === 'in' ? 'input' : 'output'}. Give this another name.`);
+                if (!has) await add(step.file, step.id, `${direction} item ${item}${type ? ` : ${await ref(step.file, step.id, type.id, 'qualified')}` : ''};`);
+            }
+            const flowNames = new Set(model.relationships.filter(edge => edge.type === 'flow').map(edge => edge.id));
+            const end = (step: typeof target) => step.shortName ?? step.id.split('::').at(-1)!;
+            const declared = usageNameFor(`${end(sourceElement)} to ${end(target)}`, candidate => Boolean(model.elements[`${ownerId}::${candidate}`]) || flowNames.has(`${ownerId}::${candidate}`)) ?? 'flow';
+            await add(home.file, ownerId, `flow ${declared} from ${await ref(home.file, ownerId, sourceElement.id)}.${item} to ${await ref(home.file, ownerId, target.id)}.${item};`);
+            resultId = sourceElement.id;
         } else if (op === 'actor') {
             if (!sourceElement || !atLevel(sourceElement.id, `${prefix}UseCase`) || context.level === 'operational' && !inScope(sourceElement.id)) return fail('Choose a use case at this level.');
             if (!target || target.isDefinition || !conforms(model, target.id, 'OperationalParticipant')) return fail('Choose an actor: a user or an actor in the model.');

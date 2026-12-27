@@ -1,3 +1,4 @@
+import { mergeRefused, stillRefused, valuesBefore, withoutEdit, type RefusedEdit } from './refused-edits';
 import { prepareDiagramCreation } from '@engine/browser';
 import { retainRendererModel } from '../diagram/renderer-model';
 // ─── Model Store (Zustand) ────────────────────────────────────────────────────
@@ -32,7 +33,7 @@ import { FEATURE_FLAGS, setUserFeatures } from '../config/feature-flags';
 import { affectingFiles, changeAffects, definitionNameFor, findRelationshipDefinition, usageNameFor, type RelationshipEndScopes } from '@engine/browser';
 import {
     sendElementUpdate, sendElementCreate, sendDiagramCreate, sendDiagramUpdate, sendDiagramDelete,
-    requestRelationshipCreate, requestRelationshipDelete, requestElementDelete, sendPackageMutation,
+    requestRelationshipCreate, requestRelationshipCreateBatch, requestRelationshipDelete, requestElementDelete, sendPackageMutation,
     sendUserPreferencesSave, sendProjectPreferencesSave, requestDiagramCreate, requestDiagramUpdate,
 } from './ws-client';
 import type { OntologyPackageInfo, OntologySaveResult, OrphanedElement } from '../types/ontology';
@@ -176,7 +177,6 @@ export type ActiveView =
     | { type: 'statistics' }
     | { type: 'dhf-dashboard' }
     | { type: 'dhf-document'; docId: string; initialMode?: 'edit' | 'preview' | 'split' }
-    | { type: 'dhf-dashboard-legacy' }   // legacy grid view
     | { type: 'ai' }                     // E: AI workspace landing (gated: ai-tools)
     | { type: 'ask' }                    // E: model Q&A (#52) (gated: ai-tools)
     | { type: 'sysml-generator' }        // E: NL → SysML (#54) (gated: ai-tools)
@@ -445,6 +445,8 @@ export interface ModelState {
      */
     pendingRelationships: PendingRelationship[];
     createRelationship: (request: RelationshipCreateInput) => Promise<RelationshipCreateOutcome>;
+    /** Several relationships in one save. One that is refused does not stop the others. */
+    createRelationships: (requests: RelationshipCreateInput[]) => Promise<{ created: number; failed: { sourceId: string; targetId: string; error: string }[] }>;
     deleteRelationship: (relationshipId: string) => Promise<RelationshipDeleteOutcome>;
     deleteModelElement: (elementId: string) => Promise<{ success: boolean; error?: string }>;
     /**
@@ -550,7 +552,12 @@ export interface ModelState {
     failedCreates: Record<string, string>;
     persistElementAttributes: (elementId: string, attributes: Record<string, string>) => void;
     cancelEdit: (elementId: string) => void;
-    applyEdit: (elementId: string) => void;
+    /** Write what is pending for an element. Resolves to whether it was saved. */
+    applyEdit: (elementId: string) => Promise<boolean>;
+    /** Edits the server refused, by element: no longer pending, and kept with the reason until they are dealt with. */
+    refusedEdits: Record<string, RefusedEdit>;
+    retryRefusedEdit: (elementId: string) => Promise<void>;
+    dismissRefusedEdit: (elementId: string) => void;
     /**
      * The edit being written, or why it was refused. A write recompiles the model first, so on a large model it is
      * most of a minute: without this the panel says nothing while it runs, and nothing at all when it fails.
@@ -635,16 +642,8 @@ export interface ModelState {
     /** The method step this person last opened, by its qualified name, or null: where they continue. */
     lastStep: string | null;
     setLastStep: (step: string | null) => void;
-    /** The method layers this person hid from the sidebar, by declared name (memo.user.yaml). */
+    /** The method layers this person's memo.user.yaml lists as hidden, kept as it is when their other choices are saved. */
     hiddenMethodLayers: string[];
-    setLayerHidden: (layer: string, hidden: boolean) => void;
-    /**
-     * The sidebar groups folded or opened by hand during this visit, by key. Not saved: what a person keeps of the menu
-     * is only which method layers it shows (`hiddenMethodLayers`). A group with no entry here is folded: nothing opens
-     * on its own (docs/design/ui-guidelines.md).
-     */
-    groupFolds: Record<string, boolean>;
-    setGroupOpen: (group: string, open: boolean) => void;
     /** The dashboard sections this person folded, as `<dashboard id>/<section>` (memo.user.yaml); every other one is open. */
     foldedSections: string[];
     setSectionFolded: (section: string, folded: boolean) => void;
@@ -965,14 +964,6 @@ export const useModelStore = create<ModelState>((set, get) => ({
         saveChoices(get());
     },
     hiddenMethodLayers: [],
-    setLayerHidden: (layer, hidden) => {
-        const current = get().hiddenMethodLayers;
-        if (current.includes(layer) === hidden) return;
-        set({ hiddenMethodLayers: hidden ? [...current, layer] : current.filter(entry => entry !== layer) });
-        saveChoices(get());
-    },
-    groupFolds: {},
-    setGroupOpen: (group, open) => set({ groupFolds: { ...get().groupFolds, [group]: open } }),
     foldedSections: [],
     setSectionFolded: (section, folded) => {
         const current = get().foldedSections;
@@ -1142,6 +1133,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     editingElementId: null,
     pendingEdits: new Map(),
     elementSave: null,
+    refusedEdits: {},
 
     // Relationship authoring
     pendingRelationships: [],
@@ -1197,6 +1189,19 @@ export const useModelStore = create<ModelState>((set, get) => ({
             };
         } catch (e) {
             return fail(e instanceof Error ? e.message : String(e));
+        }
+    },
+
+    createRelationships: async (requests) => {
+        const refused = (error: string) => ({ created: 0, failed: requests.map(({ sourceId, targetId }) => ({ sourceId, targetId, error })) });
+        try {
+            const { results, error } = await requestRelationshipCreateBatch(requests);
+            if (error) return refused(error);
+            const failed = results.filter(result => !result.success)
+                .map(({ sourceId, targetId, error }) => ({ sourceId, targetId, error: error ?? 'The relationship could not be created.' }));
+            return { created: results.length - failed.length, failed };
+        } catch (e) {
+            return refused(e instanceof Error ? e.message : String(e));
         }
     },
 
@@ -1406,7 +1411,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
         set((s) => ({
             model: s.model ? { ...s.model, elements: { ...s.model.elements, [elementId]: updated } } : null
         }));
-        sendElementUpdate(updated);
+        sendElementUpdate(updated, el);
     },
     bulkUpdateAttributes: (elementIds, attributes) => {
         const { model } = get();
@@ -1417,7 +1422,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
             if (!el) continue;
             const updated = { ...el, attributes: { ...el.attributes, ...attributes } };
             newElements[id] = updated;
-            sendElementUpdate(updated);
+            sendElementUpdate(updated, el);
         }
         set((s) => ({
             model: s.model ? { ...s.model, elements: newElements } : null
@@ -1659,7 +1664,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
                 ? { ...state.model, elements: { ...state.model.elements, [elementId]: updated } }
                 : null,
         }));
-        sendElementUpdate(updated);
+        sendElementUpdate(updated, element);
     },
     addUserViewpoint: (vp) => set((s) => ({ userViewpoints: [...s.userViewpoints, vp] })),
     updateUserViewpoint: (vp) => set((s) => ({
@@ -1831,40 +1836,57 @@ export const useModelStore = create<ModelState>((set, get) => ({
     applyEdit: async (elementId) => {
         const { pendingEdits, model } = get();
         const edit = pendingEdits.get(elementId);
-        if (!edit || !model) return;
-
-        const el = model.elements[elementId];
-        if (!el) return;
+        const el = model?.elements[elementId];
+        if (!edit || !model || !el) return false;
         // One way to apply a change, the preview's: an attribute set to '' is removed, not stated empty.
         const updated = elementWithPatch(el, edit);
 
-        // 1. Optimistic local update
-        const optimisticModel = { ...model, elements: { ...model.elements, [elementId]: updated } };
-        set({ model: optimisticModel });
-
-        // 2. Sync to server
-        set({ elementSave: { elementId, state: 'saving', message: 'Saving: the model is rebuilt first, which can take a minute on a large model…' } });
+        // The page shows the edit at once. It is no longer pending: what is typed while it is on its way is an edit of its own.
+        const pending = new Map(pendingEdits);
+        pending.delete(elementId);
+        const mine = { elementId, state: 'saving' as const, message: 'Saving: the model is rebuilt first, which can take a minute on a large model…' };
+        set({ pendingEdits: pending, model: { ...model, elements: { ...model.elements, [elementId]: updated } }, elementSave: mine });
         let result: { success: boolean; error?: string };
         try {
             result = elementId.startsWith('new_')
                 ? await sendElementCreate(updated)
-                : await sendElementUpdate(updated);
+                : await sendElementUpdate(updated, el);
         } catch (error) {
             result = { success: false, error: error instanceof Error ? error.message : String(error) };
         }
 
-        if (!result.success) {
-            // Revert on failure, and say why: a refused edit that only disappears reads as "nothing happened".
-            set({ model, elementSave: { elementId, state: 'error', message: `Not saved. ${result.error ?? 'The server refused the edit.'}` } });
-            return;
-        }
-        set(state => (state.elementSave?.elementId === elementId ? { elementSave: null } : {}));
-
-        // 3. Clear pending edits on success
-        const newEdits = new Map(get().pendingEdits);
-        newEdits.delete(elementId);
-        set({ pendingEdits: newEdits });
+        set(state => {
+            const refused = state.refusedEdits[elementId];
+            const { [elementId]: _, ...others } = state.refusedEdits;
+            if (result.success) {
+                const left = refused && stillRefused(refused, edit);
+                return { refusedEdits: left ? { ...others, [elementId]: left } : others, ...(state.elementSave === mine ? { elementSave: null } : {}) };
+            }
+            const reason = result.error ?? 'The server refused the edit.';
+            const before = valuesBefore(el, edit, refused);
+            return {
+                // A model published since then never had the edit; its own values stand.
+                model: state.model && state.model.sourceHashes === model.sourceHashes ? withoutEdit(state.model, elementId, edit, before) : state.model,
+                refusedEdits: { ...others, [elementId]: mergeRefused(refused, { edit, before, reason }) },
+                ...(state.elementSave === mine ? { elementSave: { elementId, state: 'error' as const, message: `Not saved. ${reason}` } } : {}),
+            };
+        });
+        return result.success;
     },
+    retryRefusedEdit: async (elementId) => {
+        const refused = get().refusedEdits[elementId];
+        if (!refused) return;
+        get().dismissRefusedEdit(elementId);
+        const { name, doc, attributes } = refused.edit;
+        if (name !== undefined) get().updateElementField(elementId, 'name', name);
+        if (doc !== undefined) get().updateElementField(elementId, 'doc', doc);
+        for (const [key, value] of Object.entries(attributes ?? {})) get().updateElementAttribute(elementId, key, value);
+        await get().applyEdit(elementId);
+    },
+    dismissRefusedEdit: (elementId) => set(state => {
+        const { [elementId]: _, ...others } = state.refusedEdits;
+        return { refusedEdits: others, ...(state.elementSave?.elementId === elementId && state.elementSave.state === 'error' ? { elementSave: null } : {}) };
+    }),
 }));
 
 // ─── Derived selectors ──────────────────────────────────────────────────────

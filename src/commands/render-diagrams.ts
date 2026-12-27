@@ -115,7 +115,7 @@ export const renderDiagramsWithChromium: DiagramRenderer = async (refs, outDir, 
 
 // ─── Printing a document to PDF ──────────────────────────────────────────────
 //
-// `memo-architect export dhf|doc -f pdf`: MEMO Tools writes the document as HTML, with its pictures beside it, and
+// `memo export dhf|doc -f pdf`: MEMO Tools writes the document as HTML, with its pictures beside it, and
 // this prints that page as Chromium's own "Save as PDF" would, A4 with the document theme's print styles.
 
 /** Prints the HTML file at `htmlFile` to `pdfFile`. Relative links (the pictures) resolve beside the HTML. */

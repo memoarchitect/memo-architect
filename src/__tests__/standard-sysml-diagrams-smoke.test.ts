@@ -6,7 +6,7 @@ import { listArchitectExamples } from '../commands/example.js';
 
 const require = createRequire(import.meta.url);
 
-describe('memo-architect --example standard-sysml-diagrams', () => {
+describe('memo --example standard-sysml-diagrams', () => {
     it('ships the runnable action-flow model with its source identities', () => {
         expect(listArchitectExamples()).toContain('standard-sysml-diagrams');
         const ontologyRoot = dirname(require.resolve('@memoarchitect/ontology/package.json'));

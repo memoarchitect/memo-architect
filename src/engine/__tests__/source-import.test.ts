@@ -327,7 +327,7 @@ describe.runIf(compilerConfigured && examplesPresent)('the suspect queue', () =>
             expect(preview.changed.map(e => e.identifier)).toEqual(['REQ-1']);
             expect(preview.deleted.map(e => e.identifier)).toEqual(['REQ-2']);
             // Four links were made against REQ-1 at B; the one made against REQ-3 is not touched by REQ-1 moving.
-            // sysml-toolkit 0.13.x omits metadata bodies on `dependency` statements, leaving 3 of the 4 suspect links.
+            // sysml-toolkit (checked on 0.14.0) omits metadata bodies on `dependency` statements, leaving 3 of the 4 suspect links.
             const isToolkit = process.env.MEMO_TOOLCHAIN_COMPILER === 'sysml-toolkit';
             expect(preview.changed[0].linkCount).toBe(5);
             expect(preview.changed[0].suspectLinks).toHaveLength(isToolkit ? 3 : 4);

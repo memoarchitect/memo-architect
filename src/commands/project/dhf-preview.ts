@@ -1,147 +1,78 @@
 // ─── DHF Preview Command ──────────────────────────────────────────────────────
 //
 // Starts a local HTTP server that:
-//   - Serves rendered DHF markdown documents as styled HTML
+//   - Serves the project's documents as the HTML export writes them
 //   - Watches dhf/ directory and memo.dhf.yaml for changes (live reload)
 //   - Provides a document index at /
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { createServer } from 'node:http';
-import { readFileSync, readdirSync, existsSync, statSync, watch } from 'node:fs';
-import { resolve, join, extname, relative, dirname } from 'node:path';
+import { createServer, type Server } from 'node:http';
+import { readFileSync, readdirSync, existsSync, watch } from 'node:fs';
+import { resolve, join, relative } from 'node:path';
 import chalk from 'chalk';
-import {
-    findConfigFile, validateModel, computeCompleteness, createQueryContext,
-} from '../../engine/index.js';
-import { compileMarkdownDocument } from '../../engine/index.js';
-import { loadDhfConfigV2, extractProjectMeta } from '../../engine/index.js';
-import { loadAndResolveConfig } from '../../engine/index.js';
-import type { MemoModel, MEMOConfig, ValidationResult, CompletenessReport } from '../../engine/index.js';
-import { loadProjectModel } from '../../engine/index.js';
+import { compileMarkdownContent, findConfigFile, getPlugin, loadDhfConfigV2, parseFrontmatter } from '../../engine/index.js';
+import { documentIr, documentMeta, loadModel } from './dhf.js';
+import { refuseForeign } from '../../engine/server/request-origin.js';
 
 const PREVIEW_PORT_DEFAULT = 3001;
 
-// ─── Minimal markdown → HTML converter (no external dep) ─────────────────────
+const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function markdownToHtml(md: string): string {
-    // Very lightweight: headings, bold, italic, tables, code blocks, lists
-    let html = md
-        // Fenced code blocks
-        .replace(/```[\w-]*\n([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
-        // Headings
-        .replace(/^#{6}\s+(.+)$/gm, '<h6>$1</h6>')
-        .replace(/^#{5}\s+(.+)$/gm, '<h5>$1</h5>')
-        .replace(/^#{4}\s+(.+)$/gm, '<h4>$1</h4>')
-        .replace(/^#{3}\s+(.+)$/gm, '<h3>$1</h3>')
-        .replace(/^#{2}\s+(.+)$/gm, '<h2>$1</h2>')
-        .replace(/^#{1}\s+(.+)$/gm, '<h1>$1</h1>')
-        // Horizontal rule
-        .replace(/^---$/gm, '<hr>')
-        // Bold + italic
-        .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
-        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*(.+?)\*/g, '<em>$1</em>')
-        // Inline code
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
-        // Links
-        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
-        // Tables (simple pipe tables)
-        .replace(/^\|(.+)\|$/gm, (line) => {
-            const isHeader = false;
-            const cells = line.slice(1, -1).split('|').map(c => c.trim());
-            const td = cells.map(c => `<td>${c}</td>`).join('');
-            return `<tr>${td}</tr>`;
-        })
-        // Blockquotes
-        .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
-        // Lists
-        .replace(/^- (.+)$/gm, '<li>$1</li>')
-        .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
-        // Paragraphs (double newlines)
-        .replace(/\n\n(?!<[h|p|u|o|l|t|b|d|h])/g, '</p><p>');
+/** Reloads the page when the model or a document changes. */
+const RELOAD = `<script>
+  let last = '';
+  setInterval(async () => {
+    try {
+      const { hash } = await (await fetch('/__memo_reload')).json();
+      if (last && hash !== last) window.location.reload();
+      last = hash;
+    } catch {}
+  }, 1500);
+</script>`;
 
-    return `<p>${html}</p>`;
-}
-
-function wrapHtml(title: string, body: string): string {
+/** A page of the preview's own: the index, and what it says when a document cannot be shown. */
+function page(title: string, body: string): string {
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} — MEMO DHF Preview</title>
+<title>${escapeHtml(title)} — MEMO DHF Preview</title>
 <style>
-  * { box-sizing: border-box; }
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.6; color: #1B3A4B; background: #F7F7F5; margin: 0; padding: 0; }
-  .sidebar { position: fixed; top: 0; left: 0; width: 240px; height: 100vh; overflow-y: auto; background: #1B3A4B; color: #E5E7EB; padding: 20px 16px; }
-  .sidebar h2 { font-size: 13px; font-weight: 700; color: #2DD4A8; margin: 0 0 16px; text-transform: uppercase; letter-spacing: 0.05em; }
-  .sidebar a { display: block; color: #9CA3AF; text-decoration: none; padding: 4px 8px; border-radius: 4px; font-size: 12px; margin-bottom: 2px; }
-  .sidebar a:hover { background: rgba(255,255,255,0.08); color: #fff; }
-  .main { margin-left: 240px; padding: 40px 48px; max-width: 900px; }
-  h1 { font-size: 26px; font-weight: 700; color: #1B3A4B; border-bottom: 2px solid #2DD4A8; padding-bottom: 12px; margin-bottom: 24px; }
-  h2 { font-size: 18px; font-weight: 700; color: #1B3A4B; margin-top: 32px; }
-  h3 { font-size: 15px; font-weight: 600; color: #374151; }
-  h4 { font-size: 14px; font-weight: 600; color: #6B7280; }
-  table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 13px; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.6; color: #1B3A4B; margin: 0 auto; padding: 40px 48px; max-width: 900px; }
+  h1 { font-size: 26px; border-bottom: 2px solid #2DD4A8; padding-bottom: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
   th, td { border: 1px solid #e5e7eb; padding: 8px 12px; text-align: left; }
-  th { background: #f3f4f6; font-weight: 600; }
-  tr:nth-child(even) { background: #fafafa; }
-  code { background: #f3f4f6; padding: 2px 6px; border-radius: 3px; font-family: 'SF Mono', monospace; font-size: 12px; }
-  pre { background: #1e293b; color: #e2e8f0; padding: 16px; border-radius: 6px; overflow-x: auto; }
-  pre code { background: none; color: inherit; padding: 0; }
-  blockquote { border-left: 3px solid #2DD4A8; margin: 16px 0; padding: 8px 16px; background: #f0fdf9; color: #374151; font-style: italic; }
-  hr { border: none; border-top: 1px solid #e5e7eb; margin: 32px 0; }
-  .badge { display: inline-block; padding: 2px 6px; border-radius: 3px; font-size: 11px; font-weight: 600; }
   a { color: #2563eb; }
-  li { margin-bottom: 4px; }
-  .reload-banner { display: none; position: fixed; top: 0; left: 0; right: 0; background: #2DD4A8; color: #1B3A4B; text-align: center; padding: 8px; font-size: 13px; font-weight: 600; z-index: 100; }
+  pre { white-space: pre-wrap; }
 </style>
-<script>
-  // Live reload via polling
-  let lastHash = '';
-  setInterval(async () => {
-    try {
-      const r = await fetch('/__memo_reload');
-      const { hash } = await r.json();
-      if (lastHash && hash !== lastHash) { window.location.reload(); }
-      lastHash = hash;
-    } catch {}
-  }, 1500);
-</script>
 </head>
 <body>
-<div class="sidebar" id="sidebar">
-  <h2>MEMO DHF</h2>
-  <div id="nav-links">Loading...</div>
-</div>
-<div class="main">
 ${body}
-</div>
-<script>
-  fetch('/__memo_nav').then(r => r.json()).then(links => {
-    document.getElementById('nav-links').innerHTML = links
-      .map(l => \`<a href="/doc/\${l.id}">\${l.title}</a>\`)
-      .join('');
-  }).catch(() => {});
-</script>
+${RELOAD}
 </body>
 </html>`;
 }
 
 // ─── Find DHF markdown files ──────────────────────────────────────────────────
 
-function findDhfFiles(dhfDir: string): Array<{ id: string; path: string }> {
-    const results: Array<{ id: string; path: string }> = [];
+/** The documents under `dhf/`. The templates of the project are not documents. */
+function findDhfFiles(dhfDir: string): Array<{ id: string; path: string; title: string }> {
+    const results: Array<{ id: string; path: string; title: string }> = [];
 
     function scan(dir: string): void {
         try {
             for (const entry of readdirSync(dir, { withFileTypes: true })) {
                 const full = join(dir, entry.name);
                 if (entry.isDirectory()) {
-                    scan(full);
+                    if (full !== join(dhfDir, 'templates')) scan(full);
                 } else if (entry.name.endsWith('.md')) {
                     const rel = relative(dhfDir, full).replace(/\.md$/, '').replace(/\\/g, '/');
-                    results.push({ id: rel, path: full });
+                    const { title } = parseFrontmatter(readFileSync(full, 'utf8')).frontmatter;
+                    results.push({
+                        id: rel, path: full,
+                        title: title ? String(title) : entry.name.replace(/\.md$/, '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+                    });
                 }
             }
         } catch { /* skip */ }
@@ -153,7 +84,8 @@ function findDhfFiles(dhfDir: string): Array<{ id: string; path: string }> {
 
 // ─── Main preview server ──────────────────────────────────────────────────────
 
-export async function dhfPreviewCommand(options: { port?: number }): Promise<void> {
+/** Serves until the process ends. The server is returned once it listens. */
+export async function dhfPreviewCommand(options: { port?: number }): Promise<Server> {
     const cwd = process.cwd();
     const port = options.port ?? PREVIEW_PORT_DEFAULT;
 
@@ -166,18 +98,15 @@ export async function dhfPreviewCommand(options: { port?: number }): Promise<voi
         process.exit(1);
     }
 
-    let queryCtx: ReturnType<typeof createQueryContext> | null = null;
+    let loaded: Awaited<ReturnType<typeof loadModel>> | null = null;
     let dhfConfig = loadDhfConfigV2(cwd);
     let reloadHash = Date.now().toString();
 
     async function refreshModel(): Promise<void> {
         try {
-            const config = loadAndResolveConfig(configPath!);
-            const { model, registries } = await loadProjectModel({ projectRoot: dirname(configPath!), config });
-            const validation = validateModel(model);
-            const completeness = computeCompleteness(model, validation);
-            queryCtx = createQueryContext(model, validation, completeness, config, undefined, undefined, registries?.kindRegistry);
-            dhfConfig = loadDhfConfigV2(cwd) ?? {};
+            // The export's own model, checks and standards report, so the two write the same document.
+            const { model } = loaded = await loadModel();
+            dhfConfig = loadDhfConfigV2(cwd);
             reloadHash = Date.now().toString();
             console.log(chalk.gray(`  Model refreshed: ${model.elements.size} elements`));
         } catch (err) {
@@ -188,7 +117,6 @@ export async function dhfPreviewCommand(options: { port?: number }): Promise<voi
     await refreshModel();
 
     const dhfDir = resolve(cwd, 'dhf');
-    const navLinks: Array<{ id: string; title: string }> = [];
 
     // Watch for changes
     const watchDirs = [dhfDir, cwd].filter(d => existsSync(d));
@@ -204,6 +132,7 @@ export async function dhfPreviewCommand(options: { port?: number }): Promise<voi
     }
 
     const server = createServer(async (req, res) => {
+        if (refuseForeign(req, res)) return;
         const url = req.url ?? '/';
 
         // Live reload hash endpoint
@@ -213,67 +142,42 @@ export async function dhfPreviewCommand(options: { port?: number }): Promise<voi
             return;
         }
 
-        // Nav links endpoint
-        if (url === '/__memo_nav') {
-            const files = existsSync(dhfDir) ? findDhfFiles(dhfDir) : [];
-            const links = files.map(f => ({
-                id: encodeURIComponent(f.id),
-                title: f.id.split('/').pop()?.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) ?? f.id,
-            }));
-            res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify(links));
-            return;
-        }
+        const files = existsSync(dhfDir) ? findDhfFiles(dhfDir) : [];
+        const send = (status: number, html: string) => {
+            res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' });
+            res.end(html);
+        };
 
-        // Document render
+        // A document, as `export dhf --format html` writes it
         if (url.startsWith('/doc/')) {
-            const docId = decodeURIComponent(url.slice(5));
-            const files = existsSync(dhfDir) ? findDhfFiles(dhfDir) : [];
-            const file = files.find(f => f.id === docId);
-
-            if (!file || !queryCtx) {
-                res.writeHead(404, { 'Content-Type': 'text/html' });
-                res.end(wrapHtml('Not Found', '<h1>Document Not Found</h1>'));
-                return;
-            }
-
+            const file = files.find(f => f.id === decodeURIComponent(url.slice(5)));
+            if (!file) return send(404, page('Not found', '<h1>Document not found</h1><p><a href="/">All documents</a></p>'));
             try {
-                const result = await compileMarkdownDocument({
-                    templateId: file.path, // pass absolute path directly
-                    ctx: queryCtx,
-                    config: dhfConfig ?? {},
+                if (!loaded) throw new Error('The model did not load. The terminal says why.');
+                const extraMeta = documentMeta(cwd);
+                const { markdown } = await compileMarkdownContent({
+                    content: readFileSync(file.path, 'utf8'), ctx: loaded.queryCtx, config: dhfConfig ?? {}, extraMeta,
                 });
-                const html = wrapHtml(result.title, markdownToHtml(result.markdown));
-                res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-                res.end(html);
+                const { content } = await getPlugin('html')!.render(documentIr(markdown, file.id, file.title, extraMeta));
+                send(200, content.toString().replace(/<\/body>/, () => `<p><a href="/">All documents</a></p>${RELOAD}</body>`));
             } catch (err) {
-                const msg = err instanceof Error ? err.message : String(err);
-                res.writeHead(500, { 'Content-Type': 'text/html' });
-                res.end(wrapHtml('Error', `<h1>Error</h1><pre>${msg}</pre>`));
+                send(500, page('Error', `<h1>${escapeHtml(file.title)}</h1><pre>${escapeHtml(err instanceof Error ? err.message : String(err))}</pre><p><a href="/">All documents</a></p>`));
             }
             return;
         }
 
         // Index
         if (url === '/' || url === '/index.html') {
-            const files = existsSync(dhfDir) ? findDhfFiles(dhfDir) : [];
-            const product = dhfConfig?.project?.product ?? 'MEMO Project';
-            const docLinks = files.map(f => {
-                const title = f.id.split('/').pop()?.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) ?? f.id;
-                const group = f.id.split('/')[0] ?? 'general';
-                return `<tr><td><a href="/doc/${encodeURIComponent(f.id)}">${title}</a></td><td style="color:#6B7280">${group}</td></tr>`;
-            }).join('\n');
-
-            const body = `
-<h1>${product} — DHF Preview</h1>
-<p style="color:#6B7280">Live preview server — changes to .md and .sysml files are reflected automatically.</p>
-<h2>Documents</h2>
+            const settings = documentMeta(cwd);
+            const product = String(dhfConfig?.project?.product ?? (settings.product || 'MEMO Project'));
+            const rows = files.map(f => `<tr><td><a href="/doc/${encodeURIComponent(f.id)}">${escapeHtml(f.title)}</a></td><td>${escapeHtml(f.id)}</td></tr>`).join('\n');
+            send(200, page(product, `
+<h1>${escapeHtml(product)} — DHF Preview</h1>
+<p>A change to a document or to the model shows here by itself.</p>
 <table>
-<thead><tr><th>Document</th><th>Group</th></tr></thead>
-<tbody>${docLinks || '<tr><td colspan="2" style="color:#9CA3AF">No DHF documents found. Run <code>memo-architect dhf init</code> to scaffold.</td></tr>'}</tbody>
-</table>`;
-            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-            res.end(wrapHtml(product, body));
+<thead><tr><th>Document</th><th>File</th></tr></thead>
+<tbody>${rows || '<tr><td colspan="2">No documents in <code>dhf/</code>. Start one from a template on the Documents page of Architect.</td></tr>'}</tbody>
+</table>`));
             return;
         }
 
@@ -281,9 +185,14 @@ export async function dhfPreviewCommand(options: { port?: number }): Promise<voi
         res.end('Not found');
     });
 
-    server.listen(port, () => {
-        console.log(chalk.green(`DHF preview running at http://localhost:${port}`));
-        console.log(chalk.gray('  Watching for model and document changes...\n'));
-        console.log(chalk.gray('  Press Ctrl+C to stop\n'));
+    // This machine only: the project's documents are nobody else's to see.
+    await new Promise<void>((listening, failed) => {
+        server.once('error', failed);
+        server.listen(port, '127.0.0.1', () => listening());
     });
+    const { port: bound } = server.address() as { port: number };
+    console.log(chalk.green(`DHF preview running at http://127.0.0.1:${bound}`));
+    console.log(chalk.gray('  Watching for model and document changes...\n'));
+    console.log(chalk.gray('  Press Ctrl+C to stop\n'));
+    return server;
 }

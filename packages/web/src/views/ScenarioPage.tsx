@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { canonicalFunctionId, functionalFlowSteps, operationalConforms, operationalWorkLevel, workflowCases, type MemoModelDTO, type OperationalWorkLevel } from '@engine/browser';
 import { COLOR } from '../styles/tokens';
 import { useOpenLevel } from './WorkReader';
+import { attributeLabel } from '../lib/ontology-labels';
 import { ElementChip } from '../components/ElementChip';
 import { stepLinks } from '../lib/operational-steps';
 import { scenarioSteps } from '../lib/scenario-steps';
@@ -45,6 +46,8 @@ export interface ScenarioPageProps {
     /** Leaves the step with nobody performing it. */
     onClearPerformer: () => void;
     onLink: () => void;
+    /** Says what the selected step passes to another step of the scenario. */
+    onPass: () => void;
     /** Operational steps only: link and open the functions that realize the step. */
     onLinkFunction?: () => void;
     onOpenFunction?: (id: string) => void;
@@ -53,7 +56,7 @@ export interface ScenarioPageProps {
     onSave: (element: Element, fields: Record<string, string>) => Promise<string | undefined>;
 }
 
-export function ScenarioPage({ model, scenario, selectedId, levelName, writable, diagram, form, notice, onSelect, onOpenWork, onBack, onNewStep, onExistingStep, onPerformer, onClearPerformer, onLink, onLinkFunction, onOpenFunction, onAllProperties, onSave }: ScenarioPageProps) {
+export function ScenarioPage({ model, scenario, selectedId, levelName, writable, diagram, form, notice, onSelect, onOpenWork, onBack, onNewStep, onExistingStep, onPerformer, onClearPerformer, onLink, onPass, onLinkFunction, onOpenFunction, onAllProperties, onSave }: ScenarioPageProps) {
     const [view, setView] = useState<'diagram' | 'table'>('diagram');
     const level = operationalWorkLevel(model, scenario.id);
     const otherLevel: OperationalWorkLevel | undefined = level === 'clinical' ? 'operational' : level === 'operational' ? 'clinical' : undefined;
@@ -131,6 +134,10 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
             onChange={event => setDraft(previous => ({ ...previous, [key]: event.target.value }))} />
     </div>;
     const counterparts = counterpartsOf(selected.id);
+    // What passes between the steps, named by the item the flow leaves its step by.
+    const flows = model.relationships.filter(edge => edge.type === 'flow' && model.elements[edge.sourceId] && model.elements[edge.targetId]);
+    const received = flows.filter(edge => edge.targetId === selected.id), given = flows.filter(edge => edge.sourceId === selected.id);
+    const passed = (edge: MemoModelDTO['relationships'][number]) => <strong>{attributeLabel(edge.sourceEnd || edge.flowItem || edge.shortName || 'something')}</strong>;
 
     const stepRows = steps.map((step, index) => ({ step, index, performers: performersOf(step.id), counterparts: counterpartsOf(step.id) }));
     const realizingFunctions = isStep && level === 'operational' ? [...links.functions(selected.id), ...links.flows(selected.id)] : [];
@@ -166,6 +173,10 @@ export function ScenarioPage({ model, scenario, selectedId, levelName, writable,
                     ? <ElementChip key={item.id} model={model} element={item} onClick={() => onOpenFunction(item.id)} />
                     : <ElementChip key={item.id} model={model} element={item} />) : 'None yet'}
                 <button type="button" className="pathway-link-button" disabled={!editable} onClick={onLinkFunction}>Link…</button></dd></div>}
+            {isStep && received.length > 0 && <div aria-label="Receives"><dt>Receives</dt><dd>{received.map(edge => <span key={edge.id}>{passed(edge)} from {model.elements[edge.sourceId].name}</span>)}</dd></div>}
+            {isStep && steps.length > 1 && <div aria-label="Passes on"><dt>Passes on</dt><dd>
+                {given.length ? given.map(edge => <span key={edge.id}>{passed(edge)} to {model.elements[edge.targetId].name}</span>) : 'Nothing yet'}
+                <button type="button" className="pathway-link-button" disabled={!editable} onClick={onPass}>Add…</button></dd></div>}
             {isStep && usedIn(selected.id).length > 0 && <div aria-label="Where this step is used"><dt>Also used in</dt><dd>{usedIn(selected.id).map(item => <ElementChip key={item.id} model={model} element={item} />)} <span>One step: an edit changes it there too.</span></dd></div>}
         </dl>
         {form ?? (editing && fieldsForm)}

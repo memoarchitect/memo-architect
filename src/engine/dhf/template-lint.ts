@@ -21,13 +21,14 @@ import { join, dirname } from 'node:path';
 import { parseFrontmatter, findVendorTemplatesDir, listBuiltinTemplates } from './template-resolver.js';
 import {
     parseMemoQuery, validateQuerySpec, parseWhereClause, unqualifyEnum, selectsInterfaces,
-    selectsDiagram, selectsExchanges, htmlCommentRanges, isCommentedOut, selectsRelationships, kindList,
-    endpointOf, RELATIONSHIP_FIELDS, type MemoQuerySpec,
+    selectsDiagram, selectsExchanges, htmlCommentRanges, isCommentedOut, selectsRelationships, kindList, exceptList,
+    endpointOf, RELATIONSHIP_FIELDS, selectsGraph, validateGraphSpec, type MemoQuerySpec,
 } from './query-executor.js';
+import { kindsRead } from './query-rows.js';
 import { parseMemoStandards, validateStandardsSpec } from './standards-block.js';
 import { parseDiagramDirective } from './diagram-embed.js';
-import type { KindRegistry, RelationshipRegistry } from '@memoarchitect/tools';
-import { toModelType } from '@memoarchitect/tools';
+import type { ApiElement, ApiModel, KindRegistry, RelationshipRegistry, StandardsLibrary } from '@memoarchitect/tools';
+import { formatClauseReference, resolveClause, toModelType } from '@memoarchitect/tools';
 
 export type LintSeverity = 'error' | 'warning';
 
@@ -54,8 +55,30 @@ export interface LintOptions {
     relationshipRegistry?: RelationshipRegistry;
     /** Layer ids the ontology actually defines. Omit to skip layer checks. */
     knownLayers?: Set<string>;
+    /** The names `disciplines:` and `document_kind:` may use. Omit to skip those checks. */
+    vocabulary?: TemplateVocabulary;
+    /** The standards `clauses:` may cite. Omit to skip that check. */
+    standards?: StandardsLibrary;
     /** Restrict to templates whose id starts with this prefix. */
     filter?: string;
+}
+
+/** What a template's frontmatter may name in the model. */
+export interface TemplateVocabulary {
+    /** The method's layers, by name: `disciplineSafetyRisk`. */
+    disciplines: ReadonlySet<string>;
+    /** The literals of `ArtifactKind`. */
+    documentKinds: ReadonlySet<string>;
+}
+
+/** The vocabulary the compiled ontology declares. */
+export function templateVocabulary(api: ApiModel): TemplateVocabulary {
+    const names = (elements: readonly ApiElement[]) => new Set(elements.flatMap(element => api.declaredName(element['@id']) ?? []));
+    return {
+        disciplines: names(api.ofType('PartUsage').filter(usage => api.types(usage['@id']).some(type => api.name(type['@id']) === 'MethodLayer'))),
+        documentKinds: names(api.ofType('EnumerationDefinition').filter(definition => api.name(definition['@id']) === 'ArtifactKind')
+            .flatMap(definition => api.ownedMembers(definition['@id'])).filter(member => member['@type'] === 'EnumerationUsage')),
+    };
 }
 
 export interface LintReport {
@@ -121,9 +144,9 @@ function attributesForKind(
     if (seen.has(kind)) return found;
     seen.add(kind);
 
-    // `attribute [redefines|:>>] name [: Type]`
+    // `attribute [redefines|:>>] name [: Type]`, and `ref name : Type`, whose value is the element it names.
     for (const m of definitionBody(kind, registry).matchAll(
-        /^\s*attribute\s+(?:redefines\s+|:>>\s*)?(\w+)\s*(?::\s*([\w:]+))?/gm,
+        /^\s*(?:attribute|ref)\s+(?:redefines\s+|:>>\s*)?(\w+)\s*(?::\s*([\w:]+))?/gm,
     )) {
         found.set(m[1], m[2]);
     }
@@ -163,6 +186,8 @@ function lintFrontmatter(
     file: string,
     frontmatter: Record<string, unknown>,
     findings: LintFinding[],
+    vocabulary?: TemplateVocabulary,
+    standards?: StandardsLibrary,
 ): void {
     for (const key of REQUIRED_FRONTMATTER) {
         const value = frontmatter[key];
@@ -176,6 +201,34 @@ function lintFrontmatter(
                 message: `missing frontmatter \`${key}:\``,
             });
         }
+    }
+
+    if (standards?.standards.size && Array.isArray(frontmatter.clauses)) {
+        for (const entry of frontmatter.clauses) {
+            const resolution = resolveClause(standards, String(entry), typeof frontmatter.standard === 'string' ? frontmatter.standard : undefined);
+            if (resolution.ok) continue;
+            findings.push({
+                severity: 'error', template: templateId, file, rule: resolution.reason,
+                message: `\`clauses: ${String(entry)}\` — the clause library has no ${resolution.reason === 'unknown-standard'
+                    ? `standard "${resolution.ref.designation}"` : `clause ${formatClauseReference(resolution.ref)}`}`,
+            });
+        }
+    }
+
+    // The Risk and Cybersecurity pages list documents by these two names. One that names nothing leaves the
+    // document off its page, and nothing else shows that.
+    if (vocabulary) {
+        const check = (key: string, known: ReadonlySet<string>, what: string) => {
+            for (const name of [frontmatter[key] ?? []].flat()) {
+                if (typeof name === 'string' && known.has(name)) continue;
+                findings.push({
+                    severity: 'error', template: templateId, file, rule: `frontmatter-${key.replace('_', '-')}`,
+                    message: `\`${key}: ${String(name)}\` is not ${what}`,
+                });
+            }
+        };
+        check('disciplines', vocabulary.disciplines, 'a layer of the method');
+        check('document_kind', vocabulary.documentKinds, 'a value of `ArtifactKind`');
     }
 
     // Two designations joined by a slash ("IEC 60601 / IEC 62304") is the
@@ -203,6 +256,13 @@ function lintQueryBlock(
 ): void {
     const add = (severity: LintSeverity, rule: string, message: string) =>
         findings.push({ severity, template: templateId, file, block, rule, message });
+
+    // A graph query has its own directives, and names kinds, relationships and attributes itself.
+    if (selectsGraph(spec)) {
+        const vocabulary = { kinds: options.kindRegistry?.toDefinitionDTOs(), relationships: options.relationshipRegistry?.toDefinitionDTOs() };
+        for (const problem of validateGraphSpec(spec, vocabulary)) add('error', 'query-unexecutable', problem);
+        return;
+    }
 
     // 1. Executable as written (where/sort/columns shape/display/traverse/typos)
     for (const problem of validateQuerySpec(spec)) {
@@ -248,9 +308,14 @@ function lintQueryBlock(
             const entry = entries.find(e => e.name === kind);
             if (!entry) {
                 add('error', 'unknown-kind', `\`kind: ${kind}\` is not a definition in the ontology`);
-            } else if (entry.isAbstract) {
+            } else if (entry.isAbstract && kindsRead(kind, entries).length === 1) {
                 add('warning', 'abstract-kind',
-                    `\`kind: ${kind}\` is abstract, so no project can instantiate it — this query can only ever be empty`);
+                    `\`kind: ${kind}\` is abstract and no kind specializes it — this query can only ever be empty`);
+            }
+        }
+        for (const kind of exceptList(spec)) {
+            if (!entries.some(e => e.name === kind)) {
+                add('error', 'unknown-kind', `\`except: ${kind}\` is not a definition in the ontology`);
             }
         }
 
@@ -443,7 +508,7 @@ export function lintTemplateContent(
     // `snippets/approval-block` — matching only `shared/` reported all four
     // snippets as missing every required frontmatter key.
     if (!templateId.startsWith('shared/') && !templateId.startsWith('snippets/')) {
-        lintFrontmatter(templateId, file, frontmatter as Record<string, unknown>, findings);
+        lintFrontmatter(templateId, file, frontmatter as Record<string, unknown>, findings, options.vocabulary, options.standards);
     }
 
     // A block parked inside an HTML comment renders nothing, so it is not a

@@ -8,7 +8,6 @@ import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useDiagramDisplayModel } from '../diagram/display-scope';
 import { GuidedLayer } from '../views/GuidedLayer';
-import { AppSidebar } from '../components/AppSidebar';
 import { sendElementCreate } from '../store/ws-client';
 import type { GuideResult, GuideStepStatus } from '../lib/guide-view';
 
@@ -41,7 +40,7 @@ const model = (): MemoModelDTO => ({ elements: { host: element('host', 'System',
 let container: HTMLElement;
 let root: Root;
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
-function Page() { const view = useModelStore(s => s.activeView); const location = useLocation(); return <><span data-testid="location">{location.pathname}{location.search}</span><AppSidebar /><GuidedLayer layer={view.type === 'pathway' ? view.layer : 'layerWork'} /></>; }
+function Page() { const view = useModelStore(s => s.activeView); const location = useLocation(); return <><span data-testid="location">{location.pathname}{location.search}</span><GuidedLayer layer={view.type === 'pathway' ? view.layer : 'layerWork'} /></>; }
 const render = async () => { container = document.createElement('div'); document.body.append(container); root = createRoot(container); act(() => root.render(<MemoryRouter initialEntries={['/method/layerWork']}><Page /></MemoryRouter>)); await settle(); };
 const buttons = (text: string) => [...container.querySelectorAll('button')].filter(button => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === text);
 const click = async (text: string) => { act(() => buttons(text)[0].click()); await settle(); };
@@ -296,11 +295,11 @@ describe('the guided layer workspace', () => {
 
     it('allocates a function to a target from the matrix through the relationship write', async () => {
         prepareFunctionalWorkbench();
-        const createRelationship = vi.fn(async () => ({ success: true }));
-        useModelStore.setState({ createRelationship } as never);
+        const createRelationships = vi.fn(async () => ({ created: 1, failed: [] }));
+        useModelStore.setState({ createRelationships } as never);
         await render(); await click('Allocation'); await click('Matrix');
         await click('Allocate Compute signal to Host unit');
-        expect(createRelationship).toHaveBeenCalledWith(expect.objectContaining({ type: 'allocatedTo', sourceId: 'fn', targetId: 'hostUnit', direction: 'outgoing' }));
+        expect(createRelationships).toHaveBeenCalledWith([expect.objectContaining({ type: 'allocatedTo', sourceId: 'fn', targetId: 'hostUnit', direction: 'outgoing' })]);
     });
 
     it('gives a system with no tree an existing tree that no system has', async () => {
@@ -425,15 +424,9 @@ describe('the guided layer workspace', () => {
         expect(buttons('Next step ›')[0].disabled).toBe(true);
         expect(answer.steps[0].state).toBe('open');
     });
-    it('switches layers from the sidebar and offers import and existing input elements on an empty row', async () => {
-        // The person has opened the method's groups during this visit.
-        useModelStore.setState({ groupFolds: { 'guided-pathways': true, architecture: true, assurance: true } });
+    it('offers import and existing input elements on an empty row', async () => {
         await render();
-        // The layer's guidance stands beside the page, so the menu is put away to its strip: ☰ opens it over the page.
-        expect(container.querySelector('[data-testid="app-sidebar"]')).toBeNull();
-        act(() => (container.querySelector('[data-testid="app-sidebar-rail"] [aria-label="Show the menu"]') as HTMLButtonElement).click());
-        await click('Safety and risk');
-        expect(useModelStore.getState().activeView).toEqual({ type: 'pathway', layer: 'layerRisk' });
+        act(() => useModelStore.setState({ activeView: { type: 'pathway', layer: 'layerRisk' } })); await settle();
         expect(container.textContent).toContain('Start here'); expect(container.textContent).toContain('Measure a sample');
         await click('Import…'); expect(useModelStore.getState().activeView.type).toBe('import');
     });

@@ -105,15 +105,15 @@ MEMO uses a SysML relationship where SysML has one, and a typed connection where
 | `RunsOn` | Runtime software or environment | Runtime environment or processing node |
 | `DependsOnSoup` | Software component | SOUP item |
 
-Use `memo-architect ontology show` to inspect the complete relationship registry resolved
+Use `memo ontology show` to inspect the complete relationship registry resolved
 for a project.
 
 ## Project validation
 
 ```bash
-memo-architect ontology show
+memo ontology show
 memo validate .
-memo-architect validate --standards
+memo validate --standards
 ```
 
 Validation identifies unresolved source, unsupported kinds, relationship gaps,

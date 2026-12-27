@@ -1,22 +1,38 @@
 /**
  * Project health history persisted in `memo.health.yaml` and read from git history.
  *
- * Records the Home's four numbers (elements, relationships, completeness, problems)
- * for the whole model (`""`) and each workspace root, and reconstructs `HealthHistory`
- * across commits on the project's configured main line (`history.mainLine`).
+ * Records the Home's four numbers (elements, relationships, completeness, problems) for the whole model (`""`)
+ * and each workspace root when a person asks for it, never on an edit: a file that every edit changed would be in
+ * every commit and in every merge conflict. The history is that file at each commit of the main branch.
  */
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import YAML from 'yaml';
-import type { HealthHistory, HealthNumbers, HealthPoint } from '@memoarchitect/tools/browser';
+import { healthNumbers, type HealthHistory, type HealthNumbers, type HealthPoint, type MemoModelDTO } from '@memoarchitect/tools/browser';
 
 export const HEALTH_FILE_NAME = 'memo.health.yaml';
 
 export interface HealthSnapshotFile {
     version: 1;
     numbers: Record<string, HealthNumbers>;
+}
+
+/** The numbers of the whole model and of each workspace, as the Home shows them. */
+export function currentHealth(model: MemoModelDTO, validation: Parameters<typeof healthNumbers>[1], completeness: Parameters<typeof healthNumbers>[2]): Record<string, HealthNumbers> {
+    const of = (workspace: string | null) => healthNumbers(model, validation, completeness, workspace);
+    return Object.fromEntries([['', of(null)], ...(model.workspaceMembership?.workspaces ?? []).map(({ root }) => [root, of(root)])]);
+}
+
+/** The branch the project merges to: the remote's default, else `main` or `master`, else the one checked out. */
+function mainLineOf(projectRoot: string): string {
+    const git = (...args: string[]) => {
+        try { return execFileSync('git', args, { cwd: projectRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
+    };
+    return git('symbolic-ref', '--short', '-q', 'refs/remotes/origin/HEAD')
+        || ['main', 'master'].find(branch => git('rev-parse', '--verify', '-q', `refs/heads/${branch}`))
+        || git('symbolic-ref', '--short', '-q', 'HEAD') || 'HEAD';
 }
 
 /** Write the current model health numbers to `<projectRoot>/memo.health.yaml` only when changed. */
@@ -44,12 +60,13 @@ export function parseHealthSnapshot(raw: string): Record<string, HealthNumbers> 
     }
 }
 
-/** Read historical `HealthPoint`s from git history of `memo.health.yaml` on `mainLine` (or HEAD). */
+/** Read historical `HealthPoint`s from git history of `memo.health.yaml` on the main branch, or on `mainLine`. */
 export function readHealthHistoryFromGit(
     projectRoot: string,
     options?: { mainLine?: string; maxPoints?: number },
 ): HealthHistory {
-    const ref = options?.mainLine?.trim() || 'HEAD';
+    const ref = options?.mainLine?.trim() || mainLineOf(projectRoot);
+    const branch = ref.replace(/^origin\//, '');
     const maxPoints = options?.maxPoints ?? 25;
     const points: HealthPoint[] = [];
 
@@ -61,7 +78,7 @@ export function readHealthHistoryFromGit(
             { cwd: projectRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
         );
     } catch {
-        return { branch: ref, points: [] };
+        return { branch, points: [] };
     }
 
     for (const line of logOutput.split(/\r?\n/).filter(Boolean)) {
@@ -71,7 +88,7 @@ export function readHealthHistoryFromGit(
         try {
             const raw = execFileSync(
                 'git',
-                ['show', `${commit}:${HEALTH_FILE_NAME}`],
+                ['show', `${commit}:./${HEALTH_FILE_NAME}`],
                 { cwd: projectRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
             );
             const numbers = parseHealthSnapshot(raw);
@@ -87,5 +104,5 @@ export function readHealthHistoryFromGit(
 
     // Oldest first for sparkline plotting
     points.reverse();
-    return { branch: ref, points };
+    return { branch, points };
 }

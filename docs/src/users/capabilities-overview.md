@@ -13,7 +13,7 @@
 | **Architecture & Diagrams** | Author and inspect live interactive diagrams — Context, Functional Flows, Logical/Physical IBD, Interconnection, State Machines, Behavior Trees (XML import/export), and ISO 42010 Architecture Descriptions. | View Explorer, Architecture Description, Diagrams |
 | **Assurance & V&V** | Manage Requirements, ISO 14971 Risk (Hazards, FMEA, Fault Trees, Risk Controls), IEC 62366 Human Factors, FDA Cybersecurity (SPECTRA), and Verification (`TestWorkflow`, `TestScenario`, telemetry-backed `TestRun`, transitive `Test → Function → Spec` trace). | Requirements, Safety & Risk, Cybersecurity, Human Factors, V&V, Traceability |
 | **DHF & ISO GQL Queries** | Compile Design History File (DHF) documents per system/release with embedded live diagrams and ISO GQL graph queries rendered in **13 display formats** (tables, Mermaid graphs, bar/line charts, matrices, CSV/JSON). | Documents (DHF Workbench), Releases, Dashboards |
-| **AI & MCP Integration** | Connect Cursor, Claude Code, Windsurf, or the built-in Model Assistant over MCP (`memo_interface_impact`, `memo_domain_glossary`, `memo_test_coverage`, `memo_query_visualize`, `memo_ros_idl`, plus human-reviewed write proposals). | AI Tools, `memo-architect mcp` |
+| **AI & MCP Integration** | Connect Cursor, Claude Code, Windsurf, or the built-in Model Assistant over MCP (`memo_interface_impact`, `memo_domain_glossary`, `memo_test_coverage`, `memo_query_visualize`, `memo_ros_idl`, plus human-reviewed write proposals). | AI Tools, `memo mcp` |
 | **Analysis & Review** | Run Design Structure Matrix (DSM), Change Impact, Model Diff (against Git HEAD/branches), Suspect Links, Rules & Compliance checks, and Jupyter notebooks. | Rules, Model Diff, DSM, Design Review, Jupyter |
 
 ---
@@ -27,7 +27,7 @@
 
 ## 2. End-to-End Medical Device Assurance
 
-- **Requirements & Lifecycle Governance:** Every model element tracks its review lifecycle (`draft` / `proposed` / `inReview` / `approved` / `released`), automatically resetting to `draft` on edit; status can be updated in the UI or via `memo-architect status`.
+- **Requirements & Lifecycle Governance:** Every model element tracks its review lifecycle (`draft` / `proposed` / `inReview` / `approved` / `released`), automatically resetting to `draft` on edit; status can be updated in the UI or via `memo status`.
 - **Safety & Risk (ISO 14971):** Trace hazards through functions and activities transitively to systems, link risk control measures, evaluate pre/post-mitigation risk matrices, and generate FMEA/HAZOP/FTA views.
 - **Software & Cybersecurity (IEC 62304 & FDA):** Track `SOUPComponent` / `SOUPVersion`, SBOMs, trust boundaries, threat scenarios, and SPECTRA export/import.
 - **Verification & Validation (V&V):**
@@ -53,7 +53,7 @@
 ## 5. Compilers, Validation & Performance
 
 - **Swappable Two-Stage Toolchain:** Powered by **SysML Toolkit (`sysml-toolkit` 0.14.0)** as the fast default compiler and validator, with **SysIDE** supported as a named compatibility compiler.
-- **Server Health & Automation:** Exposes `/api/health` for container/CI checks, a full CLI (`memo-architect dev`, `export`, `status`, `mcp`, `lock`), and integrated Jupyter notebook support.
+- **Server Health & Automation:** Exposes `/api/health` for container/CI checks, a full CLI (`memo dev`, `export`, `status`, `mcp`, `lock`), and integrated Jupyter notebook support.
 
 ---
 

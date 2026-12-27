@@ -1,9 +1,9 @@
-// ─── memo-architect plugin CLI Commands (M78) ──────────────────────────────────────────
+// ─── memo plugin CLI Commands (M78) ──────────────────────────────────────────
 //
 // Plugin management commands:
-//   memo-architect plugin list              — List registered plugins
-//   memo-architect new plugin <name>     — Scaffold a new plugin
-//   memo-architect plugin run <id>          — Run a generator or analysis plugin
+//   memo plugin list              — List registered plugins
+//   memo new plugin <name>     — Scaffold a new plugin
+//   memo plugin run <id>          — Run a generator or analysis plugin
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { resolve, join, dirname } from 'node:path';
@@ -19,7 +19,7 @@ import { loadProjectModel } from '../../engine/index.js';
 import { validateProject } from '../../engine/index.js';
 
 
-// ─── memo-architect plugin list ───────────────────────────────────────────────────────
+// ─── memo plugin list ───────────────────────────────────────────────────────
 
 export async function pluginListCommand(): Promise<void> {
     const cwd = process.cwd();
@@ -68,7 +68,7 @@ export async function pluginListCommand(): Promise<void> {
     console.log('');
 }
 
-// ─── memo-architect new plugin ─────────────────────────────────────────────────────
+// ─── memo new plugin ─────────────────────────────────────────────────────
 
 export async function pluginCreateCommand(
     name: string,
@@ -111,7 +111,7 @@ export async function pluginCreateCommand(
     console.log('');
 }
 
-// ─── memo-architect plugin run ────────────────────────────────────────────────────────
+// ─── memo plugin run ────────────────────────────────────────────────────────
 
 export async function pluginRunCommand(
     pluginId: string,
@@ -122,7 +122,7 @@ export async function pluginRunCommand(
     // 1. Load model
     const configPath = findConfigFile(cwd);
     if (!configPath) {
-        console.error(chalk.red('No memo config found. Run `memo-architect init` first.'));
+        console.error(chalk.red('No memo config found. Run `memo init` first.'));
         process.exit(1);
     }
 
@@ -132,7 +132,7 @@ export async function pluginRunCommand(
     const { model, registries: ontologyRegistries } = project;
     const { validation } = await validateProject(dirname(configPath), project);
     const completeness = computeCompleteness(model, validation);
-    const query = createQueryContext(model, validation, completeness, config);
+    const query = createQueryContext(model, validation, completeness, config, undefined, undefined, ontologyRegistries?.kindRegistry);
 
     const ctx: PluginContext = {
         model, config, validation, completeness, query, projectDir: cwd,
@@ -195,7 +195,7 @@ export async function pluginRunCommand(
             break;
         }
         default:
-            console.error(chalk.red(`Plugin type "${plugin.type}" is not runnable via CLI. Use 'memo-architect export dhf' for export plugins.`));
+            console.error(chalk.red(`Plugin type "${plugin.type}" is not runnable via CLI. Use 'memo export dhf' for export plugins.`));
             process.exit(1);
     }
 

@@ -7,7 +7,7 @@ export interface ArchitectJupyterOptions {
 }
 
 /**
- * `memo-architect jupyter`: only JupyterLab, for the project in the current
+ * `memo jupyter`: only JupyterLab, for the project in the current
  * directory. It runs in the foreground, prints where it is, and stops Jupyter
  * when the process is interrupted or terminated. Resolves to the exit code.
  */

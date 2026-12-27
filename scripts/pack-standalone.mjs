@@ -70,7 +70,7 @@ try {
     const device = join(verify, 'device');
     sh(bin(verify, 'memo'), ['validate', '.'], device);
     sh(bin(verify, 'memo'), ['pack', '--output', 'device.kpar'], device);
-    sh(bin(verify, 'memo-architect'), ['build', '--output', 'viewer'], device);
+    sh(bin(verify, 'memo'), ['build', '--output', 'viewer'], device);
     for (const expected of [
         join(verify, 'node_modules', '@memoarchitect', 'ontology', 'memo.manifest.yaml'),
         join(verify, 'node_modules', '@memoarchitect', 'tools', 'packages', 'tools', 'lib', 'index.js'),

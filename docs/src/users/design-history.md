@@ -40,7 +40,7 @@ gets the documents in its `memo.dhf.yaml` and the Documents page instead.
 From the command line:
 
 ```bash
-memo-architect export dhf --release <record> -f md
+memo export dhf --release <record> -f md
 ```
 
 This writes `dhf-output/<system>/<release>/`, with an `index.md` that holds the list.

@@ -21,7 +21,7 @@ part liver : AnatomySelector {
 Generate the project's anatomy library from the union of its selectors:
 
 ```bash
-memo-architect anatomy generate
+memo anatomy generate
 ```
 
 Each generated `part def` specializes `AnatomyEntity`, carries its FMA code, and preserves its place in the anatomical hierarchy. In Architect, the element type picker presents generated anatomy as a hierarchy (anatomy → organ → part).

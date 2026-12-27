@@ -106,7 +106,7 @@ export async function upgradeCommand(target: string | undefined, options: Upgrad
             npm(projectRoot, ['install'], true);
         }
 
-        console.log(chalk.gray('> memo-architect lock'));
+        console.log(chalk.gray('> memo lock'));
         execFileSync('npx', ['memo-architect', 'lock'], { cwd: projectRoot, stdio: 'inherit' });
 
         console.log(chalk.green(`\n✅ Upgraded to ${versions.architect}`));

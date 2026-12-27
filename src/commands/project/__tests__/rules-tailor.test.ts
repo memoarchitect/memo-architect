@@ -1,6 +1,6 @@
 // ─── Switching off a whole standard, by one policy ───────────────────────────
 //
-// `memo-architect rules tailor` writes one policy that reaches every rule
+// `memo rules tailor` writes one policy that reaches every rule
 // enforcing a clause of the standard; `rules tailoring` records it as one
 // decision; `memo validate --rules` still lists every rule, switched off.
 // ─────────────────────────────────────────────────────────────────────────────

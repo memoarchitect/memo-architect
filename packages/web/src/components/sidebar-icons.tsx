@@ -1,6 +1,6 @@
-// ─── The sidebar's icons ─────────────────────────────────────────────────────
+// ─── The menu's icons ─────────────────────────────────────────────────────
 //
-// One line style for every page the sidebar opens, keyed by navigation entry id
+// One line style for every page the menu opens, keyed by navigation entry id
 // (`NAV_ENTRIES`). Presentation only: which pages exist is the navigation's.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -40,7 +40,7 @@ const PATHS: Record<string, string> = {
     chevron: 'M6 9l6 6 6-6',
 };
 
-export function SidebarIcon({ name, className = 'sb-icon' }: { name: string; className?: string }) {
+export function SidebarIcon({ name, className }: { name: string; className?: string }) {
     const path = PATHS[name] ?? PATHS.browse;
     return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name === 'more' ? 3 : 1.8}
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;

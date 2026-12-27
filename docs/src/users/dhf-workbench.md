@@ -58,15 +58,21 @@ You can generate documents individually or as a "Review Packet."
 **Using the CLI:**
 ```bash
 # Export one document, by the id the workbench shows, to Word or PDF
-memo-architect export doc DOC-ICD-001 -f docx
-memo-architect export doc DOC-ICD-001 -f pdf -o ./out
+memo export doc DOC-ICD-001 -f docx
+memo export doc DOC-ICD-001 -f pdf -o ./out
 
 # Export the Risk Management Plan to Word
-memo-architect export dhf --target rmp --format docx
+memo export dhf --target iso-14971/rmp --format docx
 
-# Generate a full review packet for a design review
-memo-architect dhf review-packet --output ./v1-baseline
+# Export every document for a design review
+memo export dhf --format docx --output ./v1-baseline
 ```
+
+!!! warning "Commands that leave out part of the model"
+    `memo dhf status`, `snapshot`, `diff`, `redline` and `draft` use an older document generator, not the
+    templates. It leaves out elements whose kind is a specialization of the one it looks for, and shows at most 100
+    elements in many tables. Do not use their output as a complete document. Start
+    your documents from templates, then use `export doc` or `export dhf`.
 
 ### Diagrams in a document
 
@@ -100,7 +106,7 @@ You can also use the inline shorthand when writing quickly:
 {{diagram:VIEW-ARCH-01 include=full height=420}}
 ```
 
-Both forms take the same three options and are checked the same way, in the preview and by `memo-architect export dhf`: an option a diagram does not take, an unknown `include`, a `caption` other than true or false, a `height` that is not a positive number, or a `ref` that names no view is shown as an error in every include mode, not ignored. The description is written as Markdown, so it reads the same in the preview, the exports and on the command line.
+Both forms take the same three options and are checked the same way, in the preview and by `memo export dhf`: an option a diagram does not take, an unknown `include`, a `caption` other than true or false, a `height` that is not a positive number, or a `ref` that names no view is shown as an error in every include mode, not ignored. The description is written as Markdown, so it reads the same in the preview, the exports and on the command line.
 
 In the workbench toolbar or project template editor, click **Insert from Model** to browse diagrams and parts interactively and insert either a `memo-query` block or the inline `{{…}}` form.
 
@@ -156,7 +162,7 @@ declares no items shows no Carries column.
 Where the model has no description of a part or port, the section says so in a short line and lists it under
 Gaps in the model. The preview and the Interfaces page describe the first 150 ports and say how many more the export writes;
 the export writes them all. It is read from the model each time the document is opened or exported, in the app and
-by `memo-architect export`, and both write the same text. A part that is not
+by `memo export`, and both write the same text. A part that is not
 in the model is named as an error rather than drawn as an empty table.
 
 **Views > Interfaces** writes such a document for you (**Create interface document**): one block per section,

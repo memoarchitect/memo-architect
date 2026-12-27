@@ -14,6 +14,7 @@
 //     name, the violations, and the source path all competed equally.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { ElementSaveNote } from '../components/ElementSaveNote';
 import { FavoriteToggle } from '../components/FavoriteToggle';
 import { useMemo, useState } from 'react';
 import { MarkdownDescription } from '../components/MarkdownDescription';
@@ -478,6 +479,7 @@ export function ElementDetailView({ elementId: requestedElementId }: { elementId
                 </ProfileSection>
                 </>}
             </div>
+            <ElementSaveNote elementId={elementId} />
         </div>
     );
 }

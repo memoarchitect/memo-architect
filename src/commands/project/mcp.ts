@@ -1,8 +1,8 @@
-// ─── memo-architect mcp CLI Command ────────────────────────────────────────────────────
+// ─── memo mcp CLI Command ────────────────────────────────────────────────────
 //
-//   memo-architect mcp              — serve the model over MCP on stdio (read-only)
-//   memo-architect mcp --write      — same, with the model-editing tools enabled
-//   memo-architect mcp init         — connect Claude Code, Cursor and VS Code to it
+//   memo mcp              — serve the model over MCP on stdio (read-only)
+//   memo mcp --write      — same, with the model-editing tools enabled
+//   memo mcp init         — connect Claude Code, Cursor and VS Code to it
 //
 // The serve path must keep stdout clean for JSON-RPC frames, so it prints
 // nothing there. `init` is an ordinary command and prints normally.
@@ -38,7 +38,7 @@ export async function mcpCommand(options: McpServeOptions): Promise<void> {
     if (!findConfigFile(projectRoot)) {
         // stderr, not stdout — an MCP client is reading stdout as protocol.
         console.error(chalk.red(`No MEMO project found at ${projectRoot}.`));
-        console.error(chalk.dim('Run `memo-architect init` there, or pass --project <path>.'));
+        console.error(chalk.dim('Run `memo init` there, or pass --project <path>.'));
         process.exit(1);
     }
 
@@ -65,7 +65,7 @@ export async function mcpInitCommand(options: McpInitOptions): Promise<void> {
 
     if (!findConfigFile(projectRoot)) {
         console.error(chalk.red(`No MEMO project found at ${projectRoot}.`));
-        console.error(chalk.dim('Run `memo-architect init` first.'));
+        console.error(chalk.dim('Run `memo init` first.'));
         process.exit(1);
     }
 

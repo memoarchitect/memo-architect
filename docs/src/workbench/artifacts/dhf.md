@@ -19,7 +19,6 @@ Because regulatory submissions are assembled per system (or for the System of Sy
 ## CLI Equivalent
 
 ```bash
-memo-architect export dhf --format docx
-memo-architect export doc DOC-ICD-001 -f pdf
-memo-architect dhf review-packet
+memo export dhf --format docx
+memo export doc DOC-ICD-001 -f pdf
 ```

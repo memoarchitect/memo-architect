@@ -69,9 +69,9 @@ export function ElementAttributes({ element, model, writable, violations }: {
         const store = useModelStore.getState();
         if (label !== undefined && label !== element.name) store.updateElementField(element.id, 'name', label);
         for (const [key, value] of Object.entries(draft)) store.updateElementAttribute(element.id, key, value);
-        await store.applyEdit(element.id);
+        const saved = await store.applyEdit(element.id);
         setSaving(false);
-        if (!useModelStore.getState().elementSave) { setDraft({}); setLabel(undefined); }
+        if (saved) { setDraft({}); setLabel(undefined); }
     };
 
     const valueOf = (name: string) => draft[name] ?? element.attributes[name] ?? '';

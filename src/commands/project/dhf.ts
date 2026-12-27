@@ -1,6 +1,6 @@
 // ─── DHF CLI Commands ────────────────────────────────────────────────────────
 //
-// Full DHF workbench CLI: export, status, snapshot, redline, diff, review-packet.
+// Full DHF workbench CLI: export, status, snapshot, redline, diff.
 // Replaces the M58 stub with Phase 13 implementation.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -23,6 +23,7 @@ import {
 import { readFileSync } from 'node:fs';
 import { loadDhfDocs, loadDhfSettings } from '../../engine/index.js';
 import { projectStandardsReport } from '../../engine/index.js';
+import type { KindRegistry } from '@memoarchitect/tools';
 import type { DhfExportFormat, DhfDocument, MemoModel, MEMOConfig, DhfConfig } from '../../engine/index.js';
 import type { ValidationResult, CompletenessReport } from '../../engine/index.js';
 import { loadAndResolveConfig } from '../../engine/index.js';
@@ -42,10 +43,12 @@ interface LoadedModel {
     dhfConfig: DhfConfig | undefined;
     queryCtx: ReturnType<typeof createQueryContext>;
     workspace: WorkspaceScope | undefined;
+    kindRegistry: KindRegistry | undefined;
     projectRoot: string;
 }
 
-async function loadModel(workspaceName?: string): Promise<LoadedModel> {
+/** What a document is written from: the model, its checks and its standards report. The export and the preview share it. */
+export async function loadModel(workspaceName?: string): Promise<LoadedModel> {
     const cwd = process.cwd();
     const configPath = findConfigFile(cwd);
     if (!configPath) {
@@ -88,7 +91,7 @@ async function loadModel(workspaceName?: string): Promise<LoadedModel> {
     let view: MemoModelDTO | undefined;
     queryCtx.modelView = () => view ??= documentModelView(model, ontologyRegistries);
 
-    return { model, config, validation, completeness, dhfConfig, queryCtx, workspace, projectRoot: dirname(configPath) };
+    return { model, config, validation, completeness, dhfConfig, queryCtx, workspace, kindRegistry: ontologyRegistries?.kindRegistry, projectRoot: dirname(configPath) };
 }
 
 // ─── Resolve target documents ────────────────────────────────────────────────
@@ -113,7 +116,15 @@ function resolveTargets(target?: string, group?: string, dhfConfig?: DhfConfig):
     return getAllDocumentIds().filter(id => isDocumentEnabled(id, dhfConfig));
 }
 
-// ─── memo-architect export dhf ─────────────────────────────────────────────────────────
+/** The ways to a document that is written from a template, for a command that has none to write. */
+const HOW_TO_GET_DOCUMENTS = `
+Start a document from a template: run memo dev and open Documents (/documents).
+Then export it:
+  memo export doc <id>    one document, by its id
+  memo export dhf         every document of the project
+`;
+
+// ─── memo export dhf ─────────────────────────────────────────────────────────
 
 /** What `exportDhfCommand` takes besides the command-line flags. */
 export interface ExportDhfHooks {
@@ -129,7 +140,7 @@ export interface ExportDhfHooks {
 /** Prints the HTML file at `htmlFile` to a PDF at `pdfFile`. Relative links in the HTML resolve beside it. */
 export type PdfRenderer = (htmlFile: string, pdfFile: string) => Promise<void>;
 
-const PDF_NEEDS_A_BROWSER = 'PDF needs a browser to print the document: run `memo-architect export`, which has one, or export -f html and print that.';
+const PDF_NEEDS_A_BROWSER = 'PDF needs a browser to print the document: run `memo export`, which has one, or export -f html and print that.';
 
 /**
  * Writes `<id>.pdf` in `dir` from the HTML of a document. The HTML is printed from beside the pictures, so their
@@ -147,6 +158,22 @@ async function printPdf(html: string | Buffer, dir: string, id: string, renderer
     return filename;
 }
 
+/** What `{{project.*}}` reads from the settings of the Documents page; a project block in memo.dhf.yaml comes first. */
+export function documentMeta(projectRoot: string): Record<string, unknown> {
+    const settings = loadDhfSettings(projectRoot);
+    return settings ? {
+        company: settings.company, product: settings.product, device_type: settings.deviceType, version: settings.version, phase: settings.phase,
+    } : {};
+}
+
+/** Compiled Markdown as the document every format but Markdown is rendered from. */
+export function documentIr(markdown: string, documentId: string, title: string, meta: Record<string, unknown>): DhfDocument {
+    const text = (value: unknown) => typeof value === 'string' ? value : undefined;
+    return markdownToDhfDocument(markdown, {
+        documentId, title, project: text(meta.product), organization: text(meta.company), version: text(meta.version),
+    });
+}
+
 export async function exportDhfCommand(options: {
     workspace?: string;
     /** One regulated device: its documents are built from the releases it covers (T14). */
@@ -158,7 +185,7 @@ export async function exportDhfCommand(options: {
     format?: string;
     group?: string;
     /**
-     * One document by its id alone (`memo-architect export doc DOC-ICD-001`), written straight into the output folder
+     * One document by its id alone (`memo export doc DOC-ICD-001`), written straight into the output folder
      * rather than a folder per group. Neither a template nor a missing id matches: none is an error.
      */
     document?: string;
@@ -213,7 +240,7 @@ export async function exportDhfCommand(options: {
         return;
     }
 
-    const { model, config, validation, completeness, dhfConfig, queryCtx, workspace, projectRoot } = await loadModel(options.workspace);
+    const { validation, completeness, queryCtx, projectRoot } = await loadModel(options.workspace);
 
     // ── V2: markdown-first pipeline (manifest docs + workbench documents) ────
     const dhfConfigV2 = loadDhfConfigV2(cwd);
@@ -241,16 +268,7 @@ export async function exportDhfCommand(options: {
         const outputDir = resolve(cwd, options.output || dhfConfigV2?.export?.output_dir || 'dhf-output');
         if (!existsSync(outputDir)) mkdirSync(outputDir, { recursive: true });
 
-        // Project metadata: web workbench settings fill {{project.*}} when
-        // memo.dhf.yaml has no project block
-        const webSettings = loadDhfSettings(cwd);
-        const extraMeta: Record<string, unknown> = webSettings ? {
-            company: webSettings.company,
-            product: webSettings.product,
-            device_type: webSettings.deviceType,
-            version: webSettings.version,
-            phase: webSettings.phase,
-        } : {};
+        const extraMeta = documentMeta(cwd);
 
         // Pictures are Markdown images. Markdown and HTML link the SVG; a Word file embeds the PNG of the same picture.
         const pictures = hooks.diagramRenderer && (!plugin || format === 'html' || pdf || format === 'docx')
@@ -263,13 +281,7 @@ export async function exportDhfCommand(options: {
             const markdown = pictures ? await pictures.embed(compiled, groupDir, format === 'docx' ? 'png' : 'svg') : compiled;
             let filename: string;
             if (plugin) {
-                const ir = markdownToDhfDocument(markdown, {
-                    documentId: id,
-                    title,
-                    project: typeof extraMeta.product === 'string' ? extraMeta.product : undefined,
-                    organization: typeof extraMeta.company === 'string' ? extraMeta.company : undefined,
-                    version: typeof extraMeta.version === 'string' ? extraMeta.version : undefined,
-                });
+                const ir = documentIr(markdown, id, title, extraMeta);
                 if (format === 'docx') attachImageData(ir, groupDir);
                 const rendered = await plugin.render(ir);
                 if (pdf) {
@@ -333,46 +345,15 @@ export async function exportDhfCommand(options: {
         return;
     }
 
-    // ── V1: Document IR pipeline (backward compat) ───────────────────────────
-    const format = (options.format || dhfConfig?.defaultFormat || 'html') as string;
-    const targets = resolveTargets(options.target, options.group, dhfConfig);
-
-    // A PDF is the HTML document printed, as on the markdown pipeline.
-    const pdf = format === 'pdf';
-    const plugin = getPlugin((pdf ? 'html' : format) as DhfExportFormat);
-    if (!plugin) {
-        console.error(chalk.red(`Unknown format: ${format}. Available: pdf, ${getAvailableFormats().join(', ')}`));
-        process.exit(1);
-    }
-    if (pdf && !hooks.pdfRenderer) {
-        console.error(chalk.red(PDF_NEEDS_A_BROWSER));
-        process.exit(1);
-    }
-
-    console.log(chalk.gray(`Format: ${format} | Documents: ${targets.length}`));
-
-    const outputDir = resolve(cwd, options.output || 'dhf-output');
-    if (!existsSync(outputDir)) mkdirSync(outputDir, { recursive: true });
-
-    let exported = 0;
-    for (const targetId of targets) {
-        const docType = getDocumentType(targetId)!;
-        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, workspace });
-        const result = await plugin.render(doc);
-
-        let filename = `${targetId}${result.extension}`;
-        if (pdf) filename = await printPdf(result.content, outputDir, targetId, hooks.pdfRenderer!);
-        else writeFileSync(resolve(outputDir, filename), result.content);
-        exported++;
-
-        const statusIcon = doc.status === 'complete' ? chalk.green('OK') : doc.status === 'partial' ? chalk.yellow('PARTIAL') : chalk.red('EMPTY');
-        console.log(chalk.cyan(`  ${docType.title} → ${filename} [${statusIcon}]`));
-    }
-
-    console.log(chalk.green(`\nExported ${exported} documents to ${outputDir}\n`));
+    const known = allWorkbenchDocs.map(d => d.id).sort();
+    console.error(chalk.red(options.target && known.length > 0
+        ? `No document matches ${options.target}. The documents are: ${known.join(', ')}`
+        : 'This project has no documents to export.'));
+    console.error(HOW_TO_GET_DOCUMENTS);
+    process.exit(1);
 }
 
-// ─── memo-architect dhf status ─────────────────────────────────────────────────────────
+// ─── memo dhf status ─────────────────────────────────────────────────────────
 
 export async function dhfStatusCommand(options: {
     workspace?: string;
@@ -381,7 +362,7 @@ export async function dhfStatusCommand(options: {
 }): Promise<void> {
     console.log(chalk.bold('\nMEMO DHF Status\n'));
 
-    const { model, config, validation, completeness, dhfConfig, workspace } = await loadModel(options.workspace);
+    const { model, config, validation, completeness, dhfConfig, workspace, kindRegistry } = await loadModel(options.workspace);
     const targets = resolveTargets(options.target, undefined, dhfConfig);
 
     const elements = Array.from(model.elements.values());
@@ -398,7 +379,7 @@ export async function dhfStatusCommand(options: {
 
     for (const targetId of targets) {
         const docType = getDocumentType(targetId)!;
-        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, workspace });
+        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, workspace, kindRegistry });
 
         const title = docType.title.padEnd(44);
         const statusStr = doc.status === 'complete'
@@ -424,7 +405,7 @@ export async function dhfStatusCommand(options: {
     console.log('');
 }
 
-// ─── memo-architect dhf snapshot ───────────────────────────────────────────────────────
+// ─── memo dhf snapshot ───────────────────────────────────────────────────────
 
 export async function dhfSnapshotCommand(options: {
     target?: string;
@@ -433,12 +414,12 @@ export async function dhfSnapshotCommand(options: {
     const cwd = process.cwd();
     console.log(chalk.bold('\nMEMO DHF Snapshot\n'));
 
-    const { model, config, validation, completeness, dhfConfig } = await loadModel();
+    const { model, config, validation, completeness, dhfConfig, kindRegistry } = await loadModel();
     const targets = resolveTargets(options.target, undefined, dhfConfig);
 
     for (const targetId of targets) {
         const docType = getDocumentType(targetId)!;
-        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType });
+        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, kindRegistry });
         const snapshot = createSnapshot(doc, options.label);
         const filepath = saveSnapshot(cwd, snapshot);
         console.log(chalk.cyan(`  ${docType.title} → ${snapshot.id}`));
@@ -447,7 +428,7 @@ export async function dhfSnapshotCommand(options: {
     console.log(chalk.green(`\nSnapshots saved to .memo/dhf-snapshots/\n`));
 }
 
-// ─── memo-architect dhf diff ───────────────────────────────────────────────────────────
+// ─── memo dhf diff ───────────────────────────────────────────────────────────
 
 export async function dhfDiffCommand(options: {
     target: string;
@@ -455,7 +436,7 @@ export async function dhfDiffCommand(options: {
     const cwd = process.cwd();
     console.log(chalk.bold('\nMEMO DHF Diff\n'));
 
-    const { model, config, validation, completeness, dhfConfig } = await loadModel();
+    const { model, config, validation, completeness, dhfConfig, kindRegistry } = await loadModel();
     const docType = getDocumentType(options.target);
     if (!docType) {
         console.error(chalk.red(`Unknown document type: ${options.target}`));
@@ -464,11 +445,11 @@ export async function dhfDiffCommand(options: {
 
     const baseline = loadLatestSnapshot(cwd, options.target);
     if (!baseline) {
-        console.error(chalk.yellow(`No previous snapshot found for ${options.target}. Run 'memo-architect dhf snapshot' first.`));
+        console.error(chalk.yellow(`No previous snapshot found for ${options.target}. Run 'memo dhf snapshot' first.`));
         process.exit(1);
     }
 
-    const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType });
+    const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, kindRegistry });
     const current = createSnapshot(doc);
     const diff = diffSnapshots(baseline, current);
 
@@ -494,7 +475,7 @@ export async function dhfDiffCommand(options: {
     console.log('');
 }
 
-// ─── memo-architect dhf redline ────────────────────────────────────────────────────────
+// ─── memo dhf redline ────────────────────────────────────────────────────────
 
 export async function dhfRedlineCommand(options: {
     target: string;
@@ -504,7 +485,7 @@ export async function dhfRedlineCommand(options: {
     const cwd = process.cwd();
     console.log(chalk.bold('\nMEMO DHF Redline\n'));
 
-    const { model, config, validation, completeness, dhfConfig } = await loadModel();
+    const { model, config, validation, completeness, dhfConfig, kindRegistry } = await loadModel();
     const docType = getDocumentType(options.target);
     if (!docType) {
         console.error(chalk.red(`Unknown document type: ${options.target}`));
@@ -513,11 +494,11 @@ export async function dhfRedlineCommand(options: {
 
     const baseline = loadLatestSnapshot(cwd, options.target);
     if (!baseline) {
-        console.error(chalk.yellow(`No previous snapshot found for ${options.target}. Run 'memo-architect dhf snapshot' first.`));
+        console.error(chalk.yellow(`No previous snapshot found for ${options.target}. Run 'memo dhf snapshot' first.`));
         process.exit(1);
     }
 
-    const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType });
+    const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType, kindRegistry });
     const current = createSnapshot(doc);
     const diff = diffSnapshots(baseline, current);
     const redlineDoc = generateRedlineDocument(diff);
@@ -536,47 +517,11 @@ export async function dhfRedlineCommand(options: {
     console.log(chalk.green(`Redline document written to ${outputPath}\n`));
 }
 
-// ─── memo-architect dhf review-packet ──────────────────────────────────────────────────
+// ─── memo dhf review-packet ──────────────────────────────────────────────────
 
-export async function dhfReviewPacketCommand(options: {
-    format?: string;
-    output?: string;
-}): Promise<void> {
-    const cwd = process.cwd();
-    console.log(chalk.bold('\nMEMO DHF Review Packet\n'));
-
-    const { model, config, validation, completeness, dhfConfig } = await loadModel();
-    const format = (options.format || 'html') as DhfExportFormat;
-    const targets = resolveTargets(undefined, undefined, dhfConfig);
-
-    const plugin = getPlugin(format);
-    if (!plugin) {
-        console.error(chalk.red(`Unknown format: ${format}`));
-        process.exit(1);
-    }
-
-    const outputDir = resolve(cwd, options.output || 'dhf-review-packet');
-    if (!existsSync(outputDir)) mkdirSync(outputDir, { recursive: true });
-
-    let exported = 0;
-    for (const targetId of targets) {
-        const docType = getDocumentType(targetId)!;
-        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType });
-        const result = await plugin.render(doc);
-
-        const filename = `${targetId}${result.extension}`;
-        writeFileSync(resolve(outputDir, filename), result.content);
-        exported++;
-    }
-
-    // Also generate snapshots for the review packet
-    for (const targetId of targets) {
-        const docType = getDocumentType(targetId)!;
-        const doc = compileDocument({ model, validation, completeness, config, dhfConfig, documentType: docType });
-        const snapshot = createSnapshot(doc, 'review-packet');
-        saveSnapshot(cwd, snapshot);
-    }
-
-    console.log(chalk.green(`Review packet: ${exported} documents exported to ${outputDir}`));
-    console.log(chalk.gray(`Snapshots saved to .memo/dhf-snapshots/\n`));
+/** Stops: the only documents it could write come from `compileDocument`, which leaves out part of the model. */
+export function dhfReviewPacketCommand(): void {
+    console.error(chalk.red('`dhf review-packet` writes no documents: they would leave out part of the model.'));
+    console.error(HOW_TO_GET_DOCUMENTS);
+    process.exit(1);
 }

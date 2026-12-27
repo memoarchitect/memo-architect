@@ -115,6 +115,8 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     const [hwDraft, setHwDraft] = useState<{ parsed: ParsedHardwareBom; flat: FlatHardwareBomItem[] } | null>(null);
     const [importError, setImportError] = useState<string | null>(null);
     const [importStatus, setImportStatus] = useState<string | null>(null);
+    /** The save was refused because an earlier import has the file; the message offers to replace it. */
+    const [replacing, setReplacing] = useState(false);
     const [saving, setSaving] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const hwFileInputRef = useRef<HTMLInputElement>(null);
@@ -145,6 +147,7 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     const onPickCycloneDx = async (file: File | undefined) => {
         if (!file) return;
         setImportError(null);
+        setReplacing(false);
         setImportStatus(null);
         try {
             const text = await file.text();
@@ -160,15 +163,17 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
         ? generateSbomSysml(draft.parsed, activeSystemChoice ? { id: activeSystemChoice.value, name: activeSystemChoice.label } : undefined)
         : null;
 
-    const saveCycloneDx = async () => {
+    const saveCycloneDx = async (replace = false) => {
         if (!draft || !generated || !writable || saving || !activeSystemChoice) return;
         setSaving(true);
         setImportError(null);
+        setReplacing(false);
         setImportStatus(null);
         try {
-            const res = await requestSbomImport(generated.fileName, generated.sysml);
+            const res = await requestSbomImport(generated.fileName, generated.sysml, replace);
             if (res.error) {
                 setImportError(res.error);
+                setReplacing(res.exists !== undefined);
             } else {
                 setImportStatus(`Saved ${draft.parsed.entries.length} SBOM entries for ${activeSystemChoice.label} to ${res.path ?? generated.fileName}. Rebuilding model…`);
                 setDraft(null);
@@ -183,6 +188,7 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
     const onPickHardwareBom = async (file: File | undefined) => {
         if (!file) return;
         setImportError(null);
+        setReplacing(false);
         setImportStatus(null);
         try {
             const text = await file.text();
@@ -198,15 +204,17 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
         ? generateHardwareBomSysml(hwDraft.parsed, activeSystemChoice ? { id: activeSystemChoice.value, name: activeSystemChoice.label } : undefined)
         : null;
 
-    const saveHardwareBom = async () => {
+    const saveHardwareBom = async (replace = false) => {
         if (!hwDraft || !generatedHw || !writable || saving) return;
         setSaving(true);
         setImportError(null);
+        setReplacing(false);
         setImportStatus(null);
         try {
-            const res = await requestBomImport(generatedHw.fileName, generatedHw.sysml);
+            const res = await requestBomImport(generatedHw.fileName, generatedHw.sysml, replace);
             if (res.error) {
                 setImportError(res.error);
+                setReplacing(res.exists !== undefined);
             } else {
                 const scopeNote = activeSystemChoice ? ` for ${activeSystemChoice.label}` : '';
                 setImportStatus(`Saved ${hwDraft.parsed.totalCount} BOM part${hwDraft.parsed.totalCount === 1 ? '' : 's'}${scopeNote} to ${res.path ?? generatedHw.fileName}. Rebuilding model…`);
@@ -290,7 +298,15 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                         </>
                     }
                 >
-                    {importError && <p role="alert" style={{ fontSize: FONT.sm, color: '#B42318', margin: '0 0 12px' }}>{importError}</p>}
+                    {importError && (
+                        <p role="alert" style={{ fontSize: FONT.sm, color: '#B42318', margin: '0 0 12px' }}>
+                            {importError}
+                            {replacing && <>{' '}<button type="button" disabled={saving} onClick={() => void saveCycloneDx(true)}
+                                style={{ border: 0, padding: 0, background: 'none', color: 'inherit', textDecoration: 'underline', cursor: 'pointer', fontSize: FONT.sm }}>
+                                Replace the earlier import
+                            </button></>}
+                        </p>
+                    )}
                     {importStatus && <p role="status" style={{ fontSize: FONT.sm, color: '#1B7F4B', margin: '0 0 12px' }}>{importStatus}</p>}
 
                     {draft && generated && (
@@ -474,7 +490,15 @@ export function BillOfMaterials({ family }: { family: 'software' | 'hardware' })
                     </>
                 }
             >
-                {importError && <p role="alert" style={{ fontSize: FONT.sm, color: '#B42318', margin: '0 0 12px' }}>{importError}</p>}
+                {importError && (
+                    <p role="alert" style={{ fontSize: FONT.sm, color: '#B42318', margin: '0 0 12px' }}>
+                        {importError}
+                        {replacing && <>{' '}<button type="button" disabled={saving} onClick={() => void saveHardwareBom(true)}
+                            style={{ border: 0, padding: 0, background: 'none', color: 'inherit', textDecoration: 'underline', cursor: 'pointer', fontSize: FONT.sm }}>
+                            Replace the earlier import
+                        </button></>}
+                    </p>
+                )}
                 {importStatus && <p role="status" style={{ fontSize: FONT.sm, color: '#1B7F4B', margin: '0 0 12px' }}>{importStatus}</p>}
 
                 {hwDraft && generatedHw && (

@@ -67,4 +67,4 @@ Architect asks you to restart it rather than reloading in place.
     The bundled `gastric-bypass-variants` example uses `clinical` and
     `anatomy`. For publish/subscribe messaging and ROS 2, see the opt-in
     [ROS 2](../middleware/ros.md) package demonstrated by
-    `memo-architect --example ros-mobile-robot`.
+    `memo --example ros-mobile-robot`.

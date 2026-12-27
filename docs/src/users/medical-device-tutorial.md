@@ -18,7 +18,7 @@ You will:
 ```bash
 git clone https://github.com/memoarchitect/memo-gpca-example.git
 cd memo-gpca-example
-memo-architect dev
+memo dev
 ```
 
 Work in this clone throughout the tutorial. Edits persist when Architect exits. Open **Books → GPCA Pump Architecture** and start with the context view.
@@ -79,6 +79,6 @@ workbench update. Rerun validation. Confirm that:
 
 ## 6. Apply the pattern to your project
 
-Create a new project with `memo-architect init my-device`, then build one vertical scenario slice.
+Create a new project with `memo init my-device`, then build one vertical scenario slice.
 Use [Start a New Project](new-project.md) and
 [Model Your Device](modeling-guide.md) as the checklist.

@@ -10,6 +10,7 @@ import type {
 
 
 export type { PinnedInfo };
+import type { HealthHistory } from '@memoarchitect/tools/browser';
 import type { ChatMessage } from '../llm/llm-provider.js';
 import type { ProposedChange } from '../llm/chat-engine.js';
 import type { QueuedProposal } from '../llm/proposal-queue.js';
@@ -97,6 +98,7 @@ export type ServerMessage =
     | DashboardsMessage
     | DashboardResultMessage
     | RelationshipCreateResultMessage
+    | RelationshipCreateBatchResultMessage
     | RelationshipDeleteResultMessage
     | RelationshipUpdateResultMessage
     | ElementDeleteResultMessage
@@ -122,6 +124,7 @@ export type ServerMessage =
     | DeviceDhfResultMessage
     | ReleaseDhfResultMessage
     | GuideResultMessage
+    | HealthResultMessage
     | ImpactResultMessage;
 
 export interface PinnedInfoMessage {
@@ -145,6 +148,12 @@ export interface ReleaseCreateResultMessage {
 export interface DocumentAddResultMessage {
     type: 'dhf:document:add:result';
     payload: import('../server/document-writer.js').DocumentAddResult & { requestId?: string };
+}
+
+/** The model's numbers at each commit of the main branch that recorded them (`health:history`, `health:record`). */
+export interface HealthResultMessage {
+    type: 'health:result';
+    payload: { requestId?: string; history?: HealthHistory; error?: string };
 }
 
 /** Where the model stands against its method (`guide:evaluate`): each step done, open or waiting on another team, and the next. */
@@ -539,6 +548,8 @@ export interface ElementUpdateMessage {
         doc?: string;
         attributes?: Record<string, string>;
         precondition: ModelMutationPrecondition;
+        /** What the page held when the edit began: only what differs from it is written. */
+        editedFrom?: { name?: string; kind?: string; direction?: string; conjugated?: boolean; doc?: string; attributes?: Record<string, string> };
         /** Answer with what the write would be (`WritePreview`) and write nothing. */
         preview?: boolean;
     };
@@ -753,6 +764,18 @@ export interface RelationshipCreateMessage {
     payload: RelationshipCreateRequest & { precondition: ModelMutationPrecondition };
 }
 
+/** Server response to relationship:create:batch: one answer for each requested relationship, in order. */
+export interface RelationshipCreateBatchResultMessage {
+    type: 'relationship:create:batch:result';
+    payload: {
+        requestId: string;
+        /** Every relationship was written. */
+        success: boolean;
+        error?: string;
+        results: { sourceId: string; targetId: string; success: boolean; error?: string; relationshipId?: string; sourceFile?: string }[];
+    };
+}
+
 /** Server response to relationship:create */
 export interface RelationshipCreateResultMessage {
     type: 'relationship:create:result';
@@ -837,8 +860,6 @@ export interface CsvImportMessage {
         relationshipsCsv?: string;
         /** Target package name for generated SysML file */
         packageName?: string;
-        /** Target .sysml file path (relative to project root) */
-        targetFile?: string;
     };
 }
 
@@ -1825,22 +1846,26 @@ export interface SourceImportPayload {
  */
 export interface SbomImportMessage {
     type: 'sbom:import';
-    payload: { requestId?: string; fileName: string; sysml: string };
+    /** `replace` writes over the file of an earlier import; without it, one that exists is refused. */
+    payload: { requestId?: string; fileName: string; sysml: string; replace?: boolean };
 }
 
 export interface SbomImportResultMessage {
     type: 'sbom:import:result';
-    payload: { requestId?: string; path?: string; error?: string };
+    /** `exists` names the file of an earlier import, when that is why nothing was written. */
+    payload: { requestId?: string; path?: string; exists?: string; error?: string };
 }
 
 export interface BomImportMessage {
     type: 'bom:import';
-    payload: { requestId?: string; fileName: string; sysml: string };
+    /** `replace` writes over the file of an earlier import; without it, one that exists is refused. */
+    payload: { requestId?: string; fileName: string; sysml: string; replace?: boolean };
 }
 
 export interface BomImportResultMessage {
     type: 'bom:import:result';
-    payload: { requestId?: string; path?: string; error?: string };
+    /** `exists` names the file of an earlier import, when that is why nothing was written. */
+    payload: { requestId?: string; path?: string; exists?: string; error?: string };
 }
 
 export interface SourceImportMessage {

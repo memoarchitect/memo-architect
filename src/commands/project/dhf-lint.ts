@@ -1,4 +1,4 @@
-// ─── memo-architect dhf lint ────────────────────────────────────────────────────────────
+// ─── memo dhf lint ────────────────────────────────────────────────────────────
 //
 // Validates the shipped DHF templates against the ontology they query.
 // Runs structurally in any checkout; resolves kinds, layers and columns when an
@@ -7,9 +7,10 @@
 
 import chalk from 'chalk';
 import { dirname } from 'node:path';
-import { lintTemplates, type LintFinding } from '../../engine/index.js';
+import { lintTemplates, templateVocabulary, type LintFinding, type TemplateVocabulary } from '../../engine/index.js';
+import { loadStandardsLibrary } from '@memoarchitect/tools';
 import { findConfigFile } from '../../engine/index.js';
-import { loadProjectOntology } from '../../engine/index.js';
+import { loadProjectModel } from '../../engine/index.js';
 import { loadProjectSettings } from '../../engine/index.js';
 
 export interface DhfLintOptions {
@@ -27,6 +28,7 @@ export async function dhfLintCommand(options: DhfLintOptions = {}): Promise<void
     let kindRegistry;
     let relationshipRegistry;
     let knownLayers: Set<string> | undefined;
+    let vocabulary: TemplateVocabulary | undefined;
     let noOntology = false;
 
     if (!options.structuralOnly) {
@@ -35,9 +37,9 @@ export async function dhfLintCommand(options: DhfLintOptions = {}): Promise<void
         const configPath = findConfigFile(cwd);
         const root = configPath ? dirname(configPath) : cwd;
         try {
-            const loaded = await loadProjectOntology({ projectRoot: root, config: loadProjectSettings(root) });
-            kindRegistry = loaded.registries.kindRegistry ?? undefined;
-            relationshipRegistry = loaded.registries.relationshipRegistry ?? undefined;
+            const loaded = await loadProjectModel({ projectRoot: root, config: loadProjectSettings(root) });
+            kindRegistry = loaded.registries?.kindRegistry ?? undefined;
+            relationshipRegistry = loaded.registries?.relationshipRegistry ?? undefined;
             // A directory that is not a project resolves an empty ontology, and an empty one would call every kind unknown.
             if (kindRegistry && kindRegistry.entries().length === 0) {
                 kindRegistry = undefined;
@@ -45,6 +47,7 @@ export async function dhfLintCommand(options: DhfLintOptions = {}): Promise<void
                 noOntology = true;
             }
             if (kindRegistry) {
+                vocabulary = templateVocabulary(loaded.api);
                 knownLayers = new Set(
                     kindRegistry.entries().map(e => e.layer).filter((l): l is string => Boolean(l) && l !== 'unknown'),
                 );
@@ -57,7 +60,7 @@ export async function dhfLintCommand(options: DhfLintOptions = {}): Promise<void
         }
     }
 
-    const report = lintTemplates({ kindRegistry, relationshipRegistry, knownLayers, filter: options.filter });
+    const report = lintTemplates({ standards: loadStandardsLibrary(cwd), kindRegistry, relationshipRegistry, knownLayers, vocabulary, filter: options.filter });
 
     if (options.json) {
         console.log(JSON.stringify(report, null, 2));

@@ -74,7 +74,7 @@ describe('the Attributes tab', () => {
         change(select('acceptability'), 'RiskAcceptabilityKind::acceptable');
         await act(async () => { vi.advanceTimersByTime(500); await Promise.resolve(); });
         expect(sendElementUpdate).toHaveBeenCalledWith(expect.objectContaining({ preview: true,
-            attributes: { severityEstimate: 'SeverityKind::critical', acceptability: 'RiskAcceptabilityKind::acceptable' } }));
+            attributes: { severityEstimate: 'SeverityKind::critical', acceptability: 'RiskAcceptabilityKind::acceptable' } }), expect.objectContaining({ attributes: expect.anything() }));
         expect(container.textContent).toContain('Your change');
         expect(container.querySelector('pre')!.textContent).toContain('+    attribute :>> acceptability = RiskAcceptabilityKind::acceptable;');
         const save = [...container.querySelectorAll('button')].find(button => button.textContent === 'Save')!;

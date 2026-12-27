@@ -98,7 +98,7 @@ export function Releases() {
         const status = element.attributes?.status ?? '';
         const literal = `${status.includes('::') ? status.slice(0, status.lastIndexOf('::') + 2) : 'ElementStatusKind::'}released`;
         try {
-            const result = await sendElementUpdate({ ...element, attributes: { ...element.attributes, status: literal } });
+            const result = await sendElementUpdate({ ...element, attributes: { ...element.attributes, status: literal } }, element);
             if (!result.success) setProblem(result.error ?? 'The release could not be written.');
             else { show({ stage: 'released', release: record.id }); setWritten(record.label); }
         } catch (error) { setProblem(error instanceof Error ? error.message : String(error)); } finally { setReleasing(false); }

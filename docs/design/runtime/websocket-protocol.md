@@ -10,6 +10,12 @@ The web app connects to the dev server's WebSocket endpoint:
 ws://localhost:3000
 ```
 
+The server answers only its own page. A request, over WebSocket or HTTP, must name this machine
+(`localhost`, `127.0.0.1` or `[::1]`, any port), and one that carries an `Origin` must come from that
+same address; anything else gets `403`. A client outside the browser sends no `Origin` and is let
+through. A port forwarded to `localhost` works; a proxy under another host name does not. The launcher, query page,
+viewer and document preview follow the same rule (`src/engine/server/request-origin.ts`).
+
 On initial connection, the server immediately sends three messages with the current model state.
 
 ## Server → Client Messages
@@ -100,14 +106,14 @@ Sent after completeness computation.
 
 ### `app:restart-required`
 
-Sent when reusable semantics change or a coherent project closure cannot be maintained. The runtime never hot-swaps frozen registries; the `memo-architect dev` supervisor relaunches the model child from disk.
+Sent when reusable semantics change or a coherent project closure cannot be maintained. The runtime never hot-swaps frozen registries; the `memo dev` supervisor relaunches the model child from disk.
 
 ```json
 {
     "type": "app:restart-required",
     "reason": "ontology-source-changed",
     "changedFile": "/path/to/ontology/architecture/safety/hazard.sysml",
-    "instruction": "Stop dev server (Ctrl+C) and run `memo-architect dev` again to apply ontology changes."
+    "instruction": "Stop dev server (Ctrl+C) and run `memo dev` again to apply ontology changes."
 }
 ```
 
@@ -120,7 +126,7 @@ Sent when reusable semantics change or a coherent project closure cannot be main
 | `dependency-closure-uncomputable` | Changed project source no longer yields a coherent dependency closure |
 | `transaction-independence-uncomputable` | Repeated external writes overlap a pending server transaction |
 
-**Client behaviour:** On receipt, the web app shows a blocking reconnect overlay (`RestartRequiredBanner`) and stops accepting `model:update`, `validation:update`, and `completeness:update` messages from the old runtime. The supervising `memo-architect dev` process relaunches the model-runtime child; the existing browser reconnects and receives a new full snapshot without a page refresh or React remount.
+**Client behaviour:** On receipt, the web app shows a blocking reconnect overlay (`RestartRequiredBanner`) and stops accepting `model:update`, `validation:update`, and `completeness:update` messages from the old runtime. The supervising `memo dev` process relaunches the model-runtime child; the existing browser reconnects and receives a new full snapshot without a page refresh or React remount.
 
 **Ontology hash field:** Every `model:update` and `ontology:packages` message carries an `ontologyHash` field (16-char hex sha256 of kind + relationship names). The web client stores the hash from the first `ontology:packages` received. If a later message carries a different hash (stale server race after restart), the client triggers `app:restart-required` locally.
 

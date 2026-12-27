@@ -8,7 +8,7 @@ import { compilerConfigured, examplesPresent, createFamilyRepo, type FamilyRepo 
 
 // Opening a version: the unreleased refs on offer, and a read-only server started for a pinned release
 // or ref, resolved first by the library so an ordering error is an answer and not a dead child. The
-// child here is a stand-in that speaks the same IPC protocol; the real one is `memo-architect dev`,
+// child here is a stand-in that speaks the same IPC protocol; the real one is `memo dev`,
 // checked in the app.
 
 const config = { toolchain: { compiler: process.env.MEMO_TOOLCHAIN_COMPILER } } as never;

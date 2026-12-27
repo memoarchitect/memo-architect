@@ -30,7 +30,7 @@ mentions another system does not attach the book to that system.
 
 ## A five-minute review
 
-Use the GPCA reference model (`memo-architect --example gpca`) and follow one
+Use the GPCA reference model (`memo --example gpca`) and follow one
 patient-bolus concern.
 
 1. Open **Model Explorer › Assurance**, filter to `Need`, and select

@@ -1,4 +1,4 @@
-// ─── memo-architect config set / get / unset ─────────────────────────────────
+// ─── memo config set / get / unset ─────────────────────────────────
 //
 // Settings are Architect's: the compiler a project uses, and the one a user
 // prefers for themselves. MEMO Tools has no settings commands (it compiles and

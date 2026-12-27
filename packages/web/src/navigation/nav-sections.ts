@@ -83,7 +83,6 @@ export const SECTION_OF_VIEW: Record<ActiveView['type'], NavSectionId> = {
     soup: 'views',
     'dhf-dashboard': 'views',
     'dhf-document': 'views',
-    'dhf-dashboard-legacy': 'views',
     import: 'settings',
     ontology: 'settings',
     'ontology-detail': 'settings',
@@ -195,7 +194,6 @@ export function sectionOfEntry(entry: NavEntry): NavSectionId {
 const PAGE_OF_ENTRY: Partial<Record<ActiveView['type'], string>> = {
     'ontology-detail': 'ontology',
     'dhf-document': 'dhf',
-    'dhf-dashboard-legacy': 'dhf',
 };
 
 /**

@@ -55,8 +55,8 @@ List the module in `memo.plugins.yaml`:
 ```
 
 ```bash
-memo-architect plugin list
-memo-architect plugin run component-count
+memo plugin list
+memo plugin run component-count
 ```
 
 `plugin run` runs `analysis`, `validation` and `generator` plugins. Add `--json` for JSON output.
@@ -64,7 +64,7 @@ memo-architect plugin run component-count
 ## 5. Start from a package
 
 ```bash
-memo-architect new plugin component-count --type analysis
+memo new plugin component-count --type analysis
 ```
 
 This writes a TypeScript package to `plugins/component-count`, with a manifest, a source file and

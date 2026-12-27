@@ -1,4 +1,4 @@
-// `memo-architect repl`: interactive web REPL for querying a compiled SysML v2 model.
+// `memo repl`: interactive web REPL for querying a compiled SysML v2 model.
 //
 // Supports three query forms in one loopback-only browser session:
 //   1. Slash commands   (/summary, /kinds, /layers, /rels, /find, /show, /trace, /violations, /untraced, /help)
@@ -26,6 +26,7 @@ import {
     type QueryContext,
     type TraceDirection,
 } from '../engine/index.js';
+import { refuseForeign } from '../engine/server/request-origin.js';
 import { renderReplHtml } from './repl-ui.js';
 
 export type ReplMode = 'command' | 'memo-query' | 'js' | 'error';
@@ -378,7 +379,7 @@ async function defaultLoadContext(cwd: string = process.cwd()): Promise<QueryCon
     const project = await loadProjectModel({ projectRoot, config });
     const { validation } = await validateProject(projectRoot, project);
     const completeness = computeCompleteness(project.model, validation);
-    return createQueryContext(project.model, validation, completeness, config);
+    return createQueryContext(project.model, validation, completeness, config, undefined, undefined, project.registries?.kindRegistry);
 }
 
 export interface ExportStaticReplResult {
@@ -455,6 +456,7 @@ export async function startReplServer(options: StartReplServerOptions = {}): Pro
     const html = renderReplHtml(token);
 
     const server = createServer(async (req, res) => {
+        if (refuseForeign(req, res)) return;
         const url = new URL(req.url ?? '/', 'http://127.0.0.1');
         const method = req.method ?? 'GET';
 

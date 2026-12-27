@@ -1,4 +1,4 @@
-// ─── memo-architect check-change ─────────────────────────────────────────────
+// ─── memo check-change ─────────────────────────────────────────────
 //
 // The change in a working tree or branch, judged for CI: what it reaches (the same change impact
 // Architect and AI tools read), the interface contracts it breaks, and the rule findings it adds

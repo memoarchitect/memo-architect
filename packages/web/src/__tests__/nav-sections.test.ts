@@ -16,11 +16,11 @@ function declaredViewTypes(): string[] {
  * Pages reached from inside another page rather than from the drawer: a
  * diagram from Viewpoints, an element from the explorer, a document from
  * Documents, a dashboard from the list, a table from a viewpoint, the AI
- * workspace's two tools, the legacy document grid, and the pre-model splash.
+ * workspace's two tools, and the pre-model splash.
  */
 const REACHED_FROM_A_PAGE = new Set([
     'diagram', 'element-detail', 'ontology-detail', 'dhf-document', 'custom-dashboard',
-    'tabular', 'ask', 'sysml-generator', 'ai-pending', 'dhf-dashboard-legacy', 'welcome', 'feature',
+    'tabular', 'ask', 'sysml-generator', 'ai-pending', 'welcome', 'feature',
     // Opened from Settings > Model.
     'rules', 'pathway',
     // Custom dashboards live in the Dashboard page: its switcher opens the list of all of them.

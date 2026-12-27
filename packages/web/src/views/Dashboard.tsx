@@ -5,7 +5,7 @@ import { openExplorer } from '../store/browser-mode';
 import './home-dashboard.css';
 import { isFeatureEnabled } from '../config/feature-flags';
 import { guideWorkspaceName } from '../lib/workspace-scope';
-import { requestGuide } from '../store/ws-client';
+import { requestGuide, requestHealthHistory } from '../store/ws-client';
 import { nextStep, stepsForRole } from '../lib/guide-view';
 import { useScopedModel, useScopedValidation } from '../store/scoped-model';
 import { LAYER_LABELS, normalizeLayerId } from '../constants';
@@ -265,16 +265,23 @@ function HeaderWidget() {
 
 /**
  * The model's four numbers, for the chosen system, counted by memo-tools' `healthNumbers`. With a history of them
- * (store `healthHistory`, empty until its source ships: KANBAN.md, "Home numbers over time") each card adds its
+ * (`memo.health.yaml` at each commit of the main branch, saved from the Statistics page) each card adds its
  * change since the last merge to the main line the history names and its line through the merges.
  */
-function StatRow() {
+export function StatRow({ canRecord = false }: { canRecord?: boolean }) {
     const model = useModelStore(s => s.model);
     const validation = useModelStore(s => s.validation);
     const completeness = useModelStore(s => s.completeness);
     const workspace = useModelStore(s => s.workspace);
     const history = useModelStore(s => s.healthHistory);
     const toggleGapBar = useModelStore(s => s.toggleGapBar);
+    const connected = useModelStore(s => s.connected);
+    const pinned = useModelStore(s => s.pinned);
+    const [recorded, setRecorded] = useState('');
+    useEffect(() => { if (connected) requestHealthHistory().catch(() => undefined); }, [connected]);
+    const record = () => requestHealthHistory(true).then(
+        () => setRecorded('Saved in memo.health.yaml. Commit the file to add a point to the lines.'),
+        (error: unknown) => setRecorded(error instanceof Error ? error.message : String(error)));
     const now = useMemo(() => (model ? healthNumbers(model, validation, completeness, workspace) : null), [model, validation, completeness, workspace]);
     if (!now) return null;
     const trend = healthTrend(now, history, workspace);
@@ -282,7 +289,7 @@ function StatRow() {
     const changeOf = (key: keyof HealthNumbers, extra: Partial<StatChange> = {}): StatChange | undefined =>
         trend.change && history ? { by: trend.change[key], branch: history.branch, since, ...extra } : undefined;
     const percentTone = statTone(now.completeness);
-    return (
+    return (<>
         <div className="hd-stats">
             <StatCard label="Elements" value={now.elements.toLocaleString()} color="#3B7DD8"
                 change={changeOf('elements')} series={trend.series.elements} branch={history?.branch} />
@@ -294,7 +301,11 @@ function StatRow() {
                 change={changeOf('problems', { fewerIsBetter: true })} series={trend.series.problems} branch={history?.branch}
                 subtitle={now.problems === 0 ? 'All rules passing' : 'Open the problems'} onClick={now.problems ? toggleGapBar : undefined} />
         </div>
-    );
+        {canRecord && connected && !pinned && <p className="hd-record">
+            <button type="button" onClick={record}>Record these numbers</button>
+            {recorded && <span role="status">{recorded}</span>}
+        </p>}
+    </>);
 }
 
 /** The numbers alone, for a page without the header. */

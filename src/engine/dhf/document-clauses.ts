@@ -24,7 +24,7 @@ export interface ProjectDocument {
 }
 
 /**
- * Resolve the clauses cited by documents that EXIST in the project.
+ * The clauses cited by documents that EXIST in the project.
  *
  * Existence is the point. The clause list a template carries says what a
  * document of that type would claim; only a document actually present in
@@ -59,14 +59,10 @@ export function collectDocumentClauses(
             }
         }
         for (const entry of clauses ?? []) {
+            // One the library does not have goes along too: the report names it.
             const resolution = resolveClause(library, entry, standard);
-            if (!resolution.ok) continue;
-            out.push({
-                documentId: doc.id,
-                documentTitle: doc.title,
-                designation: resolution.clause.designation,
-                clauseNumber: resolution.clause.clauseNumber,
-            });
+            const { designation, clauseNumber } = resolution.ok ? resolution.clause : resolution.ref;
+            out.push({ documentId: doc.id, documentTitle: doc.title, designation, clauseNumber });
         }
     }
     return out;

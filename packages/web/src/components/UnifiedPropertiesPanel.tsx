@@ -14,7 +14,8 @@ import { ElementRelationships } from './element-profile/ElementRelationships';
 import { confirmElementDelete } from './confirm-destructive';
 import { SelectionStyleSection } from './SelectionStyleSection';
 import { EditableValue, ReadOnlyValue } from './element-profile/ProfileValue';
-import { attributeEditability, isEditable } from './element-profile/editability';
+import { ElementSaveNote } from './ElementSaveNote';
+import { attributeEditability, fieldEditability, isEditable } from './element-profile/editability';
 import { QuantityHint } from './element-profile/QuantityHint';
 import type { Density } from './element-profile/density';
 import { relationshipsOfType } from '@engine/browser';
@@ -276,7 +277,6 @@ function ElementProperties() {
     const updateElementField = useModelStore(s => s.updateElementField);
     const updateElementAttribute = useModelStore(s => s.updateElementAttribute);
     const applyEdit = useModelStore(s => s.applyEdit);
-    const elementSave = useModelStore(s => s.elementSave);
     const deleteModelElement = useModelStore(s => s.deleteModelElement);
 
     const [attrEditMode, setAttrEditMode] = useState(false);
@@ -327,6 +327,8 @@ function ElementProperties() {
     const statusChoices = LIFECYCLE_STATUSES.some(s => s.literal === currentStatusLiteral)
         ? LIFECYCLE_STATUSES
         : [...LIFECYCLE_STATUSES, statusStyle];
+    // The rows that are the element's own fields rather than attributes it states.
+    const ownFields = new Set(['uuid', 'kind', 'layer']);
     const attrs = [
         ['id', element.id],
         ...( (element as any).uuid ? [['uuid', (element as any).uuid]] : []),
@@ -560,18 +562,11 @@ function ElementProperties() {
                     </Section>
                 )}
 
-                {elementSave?.elementId === selectedElementId && (
-                    <div role={elementSave.state === 'error' ? 'alert' : 'status'} style={{
-                        margin: '0 0 8px', padding: '6px 10px', borderRadius: 6, fontSize: 12,
-                        color: elementSave.state === 'error' ? '#B91C1C' : '#4B5563',
-                        background: elementSave.state === 'error' ? '#FEE2E2' : '#F3F4F6',
-                    }}>{elementSave.message}</div>
-                )}
                 {attrs.length > 0 && (
                     <Section title="Attributes" count={attrs.length} defaultOpen={false}>
                         <div className="space-y-1.5">
                             {attrs.map(([key, value]) => {
-                                const editability = attributeEditability(key);
+                                const editability = ownFields.has(key) ? fieldEditability(key) : attributeEditability(key);
                                 const choices = isEditable(editability) ? enumChoices(String(value ?? ''), model.enumerations) : null;
                                 // A value chosen from a list is entered as the element page enters it, from the kind's schema.
                                 const schema = kindSchema.get(key);
@@ -721,6 +716,8 @@ function ElementProperties() {
                     incoming={incoming}
                     density={PANEL_DENSITY}
                 />
+
+                <ElementSaveNote elementId={selectedElementId} />
             </div>
         </>
     );

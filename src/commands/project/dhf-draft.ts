@@ -1,6 +1,6 @@
-// ─── memo-architect dhf draft CLI Command (M74) ────────────────────────────────────────
+// ─── memo dhf draft CLI Command (M74) ────────────────────────────────────────
 //
-// `memo-architect dhf draft --target rmp` — Use LLM to fill gap sections in DHF documents.
+// `memo dhf draft --target rmp` — Use LLM to fill gap sections in DHF documents.
 // Generates boilerplate regulatory text, risk descriptions, verification rationale.
 // Human reviews before export.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -53,7 +53,7 @@ export async function dhfDraftCommand(options: DhfDraftCommandOptions): Promise<
     const cwd = process.cwd();
     const configPath = findConfigFile(cwd);
     if (!configPath) {
-        console.error(chalk.red('No memo config found. Run `memo-architect init` first.'));
+        console.error(chalk.red('No memo config found. Run `memo init` first.'));
         process.exit(1);
     }
 
@@ -63,12 +63,12 @@ export async function dhfDraftCommand(options: DhfDraftCommandOptions): Promise<
     const { model, registries: ontologyRegistries } = project;
     const { validation } = await validateProject(dirname(configPath), project);
     const completeness = computeCompleteness(model, validation);
-    const ctx = createQueryContext(model, validation, completeness, config);
+    const ctx = createQueryContext(model, validation, completeness, config, undefined, undefined, ontologyRegistries?.kindRegistry);
     const dhfConfig = loadDhfConfig(cwd);
 
     // 4. Compile existing document to identify gaps
     const existingDoc = compileDocument({
-        model, validation, completeness, config, dhfConfig, documentType: docType,
+        model, validation, completeness, config, dhfConfig, documentType: docType, kindRegistry: ontologyRegistries?.kindRegistry,
     });
 
     console.log(chalk.dim(`Current status: ${existingDoc.status} (${existingDoc.sections.filter(s => s.status === 'empty').length} empty sections)`));

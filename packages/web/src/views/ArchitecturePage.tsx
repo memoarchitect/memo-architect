@@ -167,19 +167,25 @@ export function ArchitecturePage(props: ArchitecturePageProps) {
         await awaitRevisionAfter(revision);
     };
     const store = useModelStore.getState;
-    const put = (sourceIds: readonly string[], targetId: string) => void run(async () => {
-        const target = model.elements[tree.anchor(targetId)]; let saved = 0;
-        for (const id of sourceIds) {
-            const source = model.elements[id]; const relation = rule.relationFor(source, target);
-            if (sourceIds.length > 1) setNotice({ text: `Saving ${saved + 1} of ${sourceIds.length}…` });
-            try {
-                if (!relation) throw new Error(`${target.name} cannot take ${source.name}.`);
-                await write(() => store().createRelationship({ type: relation.name, sourceId: source.id, targetId: target.id, direction: 'outgoing' }));
-            } catch (error) { throw new Error(`${saved ? `${saved} of ${sourceIds.length} saved. ` : ''}${source.name} was not: ${error instanceof Error ? error.message : String(error)}`); }
-            saved++;
-        }
-        return `${sourceIds.length === 1 ? model.elements[sourceIds[0]].name : many(sourceIds.length, words.source)} put in ${target.name}.`;
-    });
+    /** Put the elements in one target, in one save. Answers the ones that were refused. */
+    const put = async (sourceIds: readonly string[], targetId: string): Promise<readonly string[]> => {
+        let refused: readonly string[] = sourceIds;
+        await run(async () => {
+            const target = model.elements[tree.anchor(targetId)], revision = useModelStore.getState().model?.revision;
+            const requests = sourceIds.flatMap(id => {
+                const relation = rule.relationFor(model.elements[id], target);
+                return relation ? [{ type: relation.name, sourceId: id, targetId: target.id, direction: 'outgoing' as const }] : [];
+            });
+            const { created, failed } = await store().createRelationships(requests);
+            refused = sourceIds.filter(id => !requests.some(request => request.sourceId === id) || failed.some(item => item.sourceId === id));
+            if (created) await awaitRevisionAfter(revision);
+            const saved = created === 1 ? model.elements[sourceIds.find(id => !refused.includes(id))!].name : many(created, words.source);
+            const put = created ? `${saved} put in ${target.name}.` : '';
+            if (refused.length) throw new Error([put, ...refused.map(id => `${model.elements[id].name}: ${failed.find(item => item.sourceId === id)?.error ?? `${target.name} cannot take it.`}`)].filter(Boolean).join(' '));
+            return put;
+        });
+        return refused;
+    };
     const unlink = async (link: MemoRelationship, name: string, from: string) => {
         if (!await confirmDialog({ title: `Remove ${name} from ${from}?`, message: 'Only the link is removed. Both stay in the model.', confirmLabel: 'Remove', danger: true })) return;
         await run(() => write(() => store().deleteRelationship(link.id)), 'Link removed.');

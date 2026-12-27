@@ -55,9 +55,10 @@ describe('runningArchitectsForProject', () => {
             if (file === 'ps') {
                 return {
                     stdout: [
-                        '100 node /workspace/pump/node_modules/.bin/memo-architect dev --port 3111',
+                        '100 node /workspace/pump/node_modules/.bin/memo dev --port 3111',
                         '150 /bin/bash -c cd /workspace/pump && node node_modules/@memoarchitect/architect/lib/bin/memo-architect.js dev --port 3111',
-                        '200 node /workspace/other/node_modules/.bin/memo-architect dev --port 3112',
+                        '160 node /workspace/pump/node_modules/.bin/memo-architect dev --port 3113',
+                        '200 node /workspace/other/node_modules/.bin/memo dev --port 3112',
                     ].join('\n'),
                     stderr: '',
                 };
@@ -67,7 +68,8 @@ describe('runningArchitectsForProject', () => {
         };
 
         await expect(runningArchitectsForProject('/workspace/pump', run)).resolves.toEqual([
-            { pid: 100, command: 'node /workspace/pump/node_modules/.bin/memo-architect dev --port 3111' },
+            { pid: 100, command: 'node /workspace/pump/node_modules/.bin/memo dev --port 3111' },
+            { pid: 160, command: 'node /workspace/pump/node_modules/.bin/memo-architect dev --port 3113' },
         ]);
     });
 });

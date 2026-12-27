@@ -8,11 +8,12 @@
 // user has not touched.
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createLockFile } from '../lock-writer.js';
 
-const TMP = resolve(__dirname, '__tmp_lock__');
+const TMP = mkdtempSync(join(tmpdir(), 'memo-lock-'));
 
 afterEach(() => rmSync(TMP, { recursive: true, force: true }));
 

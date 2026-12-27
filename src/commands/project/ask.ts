@@ -1,10 +1,10 @@
-// ─── memo-architect ask CLI Command (M72) ──────────────────────────────────────────────
+// ─── memo ask CLI Command (M72) ──────────────────────────────────────────────
 //
-// `memo-architect ask "<question>"` — Query the model using LLM.
+// `memo ask "<question>"` — Query the model using LLM.
 // Examples:
-//   memo-architect ask "What hazards have no risk controls?"
-//   memo-architect ask "Show trace from REQ-001 to verification"
-//   memo-architect ask "Which layers are least complete?"
+//   memo ask "What hazards have no risk controls?"
+//   memo ask "Show trace from REQ-001 to verification"
+//   memo ask "Which layers are least complete?"
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { dirname } from 'node:path';
@@ -40,7 +40,7 @@ export async function askCommand(question: string, options: AskCommandOptions): 
     const cwd = process.cwd();
     const configPath = findConfigFile(cwd);
     if (!configPath) {
-        console.error(chalk.red('No memo config found. Run `memo-architect init` first.'));
+        console.error(chalk.red('No memo config found. Run `memo init` first.'));
         process.exit(1);
     }
 
@@ -50,7 +50,7 @@ export async function askCommand(question: string, options: AskCommandOptions): 
     const { model, registries: ontologyRegistries } = project;
     const { validation } = await validateProject(dirname(configPath), project);
     const completeness = computeCompleteness(model, validation);
-    const ctx = createQueryContext(model, validation, completeness, config);
+    const ctx = createQueryContext(model, validation, completeness, config, undefined, undefined, ontologyRegistries?.kindRegistry);
 
     // 3. Build context options from CLI flags
     const contextOptions: any = {};

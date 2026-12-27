@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <code>memo-architect 1.0.0</code> &middot; MIT &middot; System-as-Code MBSE &middot;
+  <code>memo-architect 1.1.0</code> &middot; MIT &middot; System-as-Code MBSE &middot;
   ISO 14971 &middot; IEC 62304 &middot; IEC 62366 &middot; FDA Cybersecurity &middot; ISO/IEC/IEEE 42010
 </p>
 
@@ -27,7 +27,7 @@
 
 ---
 
-> **1.0.0 Stable Release (SemVer).** Installs matching `@memoarchitect/ontology@1.0.0` and `@memoarchitect/tools@1.0.0` automatically — one install gives you the complete stack.
+> **1.1.0 Stable Release (SemVer).** Installs matching `@memoarchitect/ontology@1.1.0` and `@memoarchitect/tools@1.1.0` automatically — one install gives you the complete stack.
 
 ## MEMO on the web
 
@@ -70,18 +70,18 @@ interaction; it does not maintain a second engineering model.
 - **V&V Test Workflows & Transitive Coverage:** Categorize tests by `TestCategoryKind` (software, hardware, firmware, system, cybersecurity, usability, …) and `TestLevelKind` (unit, integration, system), link tests directly to functions (`ExercisesFunction`), and resolve transitive `Test → Function → Requirement` coverage.
 - **Federated data importers:** Import CSV spreadsheets, CycloneDX SBOM JSON, Hardware BOM JSON, SPECTRA, and XMI models with dry-run previews — no rip-and-replace.
 - **Audit-ready DHF Workbench:** Assemble ISO 13485 / ISO 14971 DHF packets per system and export live Word (`.docx`), PDF, HTML, and Markdown documents directly from the model.
-- **Interactive Books, Diagrams & DSM:** Render BDD, IBD, action-flow, sequence, state, behavior tree, DSM, and curated ISO/IEC/IEEE 42010 books (`memo-architect view` for shareable read-only export).
-- **CI Change Impact, Jupyter & MCP:** Run `memo-architect check-change --base main` in pull requests, launch JupyterLab against live model data, and connect AI coding tools over Model Context Protocol (`memo-architect mcp`).
+- **Interactive Books, Diagrams & DSM:** Render BDD, IBD, action-flow, sequence, state, behavior tree, DSM, and curated ISO/IEC/IEEE 42010 books (`memo view` for shareable read-only export).
+- **CI Change Impact, Jupyter & MCP:** Run `memo check-change --base main` in pull requests, launch JupyterLab against live model data, and connect AI coding tools over Model Context Protocol (`memo mcp`).
 - Run the same validation and export operations through the CLI or the workbench.
 
 ### Jupyter analysis
 
-Projects created with `memo-architect init` include seven notebooks under
+Projects created with `memo init` include seven notebooks under
 `analysis/Samples/`: overview and quality reports, architecture hotspots,
 change-impact exploration, charts, an SVG ownership graph, and an inventory
 table with CSV export. Open **Apps & Tools › Jupyter Notebooks** in Architect: it starts
 JupyterLab for the project itself (on a free port, protected by a token) and stops it when
-Architect exits. `memo-architect jupyter` starts only JupyterLab. JupyterLab must be
+Architect exits. `memo jupyter` starts only JupyterLab. JupyterLab must be
 installed (`pip install jupyterlab`); set `MEMO_JUPYTER_BIN` if `jupyter` is not on `PATH`.
 
 The model notebooks follow the project's compiler setting.
@@ -95,14 +95,14 @@ Start in **Nested System Explorer** to inspect one system. Open **Books** to cho
 From any MEMO project directory:
 
 ```bash
-memo-architect dashboard        # Local browser launcher for Dev, Read-only, Viewer, JupyterLab, and Git SHAs
-memo-architect dev              # Interactive workbench with live reload
-memo-architect dev --read-only  # Live workbench, read-only
-memo-architect dev --at v1.2.0  # Read-only workbench at a Git SHA, tag, or branch
-memo-architect view             # Dedicated book viewer (chapters, pages, diagrams)
-memo-architect open             # Terminal menu to choose dev, read-only, or viewer
-memo-architect jupyter          # JupyterLab for the project's analysis/ notebooks
-memo-architect build --output dist --standalone  # Static read-only Architect bundle
+memo dashboard        # Local browser launcher for Dev, Read-only, Viewer, JupyterLab, and Git SHAs
+memo dev              # Interactive workbench with live reload
+memo dev --read-only  # Live workbench, read-only
+memo dev --at v1.2.0  # Read-only workbench at a Git SHA, tag, or branch
+memo view             # Dedicated book viewer (chapters, pages, diagrams)
+memo open             # Terminal menu to choose dev, read-only, or viewer
+memo jupyter          # JupyterLab for the project's analysis/ notebooks
+memo build --output dist --standalone  # Static read-only Architect bundle
 ```
 
 ## Examples and reference models
@@ -111,8 +111,8 @@ Minimal diagram examples ship inside `@memoarchitect/ontology` (for example
 `standard-sysml-diagrams`). List what is bundled and open one with:
 
 ```bash
-memo-architect examples
-memo-architect --example standard-sysml-diagrams
+memo examples
+memo --example standard-sysml-diagrams
 ```
 
 Full end-to-end reference models live in their own repositories rather than
@@ -123,7 +123,7 @@ being embedded in `@memoarchitect/ontology`:
 | GPCA infusion pump | [`memoarchitect/memo-gpca-example`](https://github.com/memoarchitect/memo-gpca-example) |
 | Surgical robotics | [`memoarchitect/memo-surgical-robotics-example`](https://github.com/memoarchitect/memo-surgical-robotics-example) |
 
-Clone a reference model repository and run `memo-architect dashboard` (or
+Clone a reference model repository and run `memo dashboard` (or
 `dev` / `view`) inside it, or set `MEMO_EXAMPLES_ROOT` to the parent folder
 containing the clone.
 
@@ -162,7 +162,7 @@ diagram. Back and Forward work as expected.
 package.json                   @memoarchitect/architect — the sole package in this repo
 packages/web/                  internal React workbench source
 src/                           Architect CLI, launcher dashboard, and engine commands
-viewer/                        dedicated companion book viewer (`memo-architect view`); modules in viewer/src/,
+viewer/                        dedicated companion book viewer (`memo view`); modules in viewer/src/,
                                built into one offline page, dist-viewer/index.html, with
                                Architect's read-only canvas (packages/web/src/viewer-canvas) for views
 docs/                          Zensical documentation source (`docs/src/`) and architecture notes

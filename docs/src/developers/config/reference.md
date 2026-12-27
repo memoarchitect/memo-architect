@@ -29,7 +29,7 @@ A project is found by its native entrypoint, `model/methodology/project.sysml` â
 by a settings file. Run from the project root:
 
 ```bash
-memo-architect dev
+memo dev
 ```
 
 ## `memo.config.yaml` is gone

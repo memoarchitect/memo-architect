@@ -7,7 +7,7 @@
 ## Settings (`/settings`)
 
 1. **The model:** Switch **Version** (`Working`, a pinned `ReleaseRecord`, or an unreleased Git ref), set the active **Workspace** (System of Systems or a constituent system), and select your stakeholder **Role**.
-2. **Workbench & Compiler:** Choose between `sysml-toolkit` and `syside` (mirrors `memo-architect config set compiler ...`), tune explorer layout preferences, and customize layer colors.
+2. **Workbench & Compiler:** Choose between `sysml-toolkit` and `syside` (mirrors `memo config set compiler ...`), tune explorer layout preferences, and customize layer colors.
 3. **Output & assistance:** Configure DHF document numbering prefixes, export templates, AI assistant keys, and Jupyter/MCP endpoints.
 
 ---

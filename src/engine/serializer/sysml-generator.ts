@@ -21,7 +21,7 @@ export function generateUsage(element: CsvElement, options: GenerateOptions = {}
 
     // Doc comment
     if (element.doc) {
-        lines.push(`${indent}doc /* ${element.doc} */`);
+        lines.push(`${indent}doc /* ${element.doc.replace(/\*\//g, '* /')} */`);
     }
 
     // Display label, emitted only when it says something the id does not.

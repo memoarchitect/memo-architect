@@ -1,4 +1,4 @@
-// ─── memo-architect export spectra / import spectra ─────────────────────────
+// ─── memo export spectra / import spectra ─────────────────────────
 //
 // Both ways between a MEMO model and the draft tables of SPECTRA 1.0 beta 1. The mapping is data in the ontology and
 // the tables are made and read in `engine/analysis/spectra*.ts`, which the app uses too. An import writes one new

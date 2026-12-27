@@ -1,4 +1,4 @@
-// ─── memo-architect interfaces <a> <b> ──────────────────────────────────────
+// ─── memo interfaces <a> <b> ──────────────────────────────────────
 //
 // Every interface between two elements, whatever their kind and layer. The
 // work is in analysis/interfaces-between.ts; this resolves the two names the

@@ -1,5 +1,5 @@
-/* The Dashboard page's widgets (Dashboard.tsx). Same navy and mint as the top bar and sidebar
-   (components/app-sidebar.css); white rounded cards with no borders on a plain light ground. */
+/* The Dashboard page's widgets (Dashboard.tsx). Same navy and mint as the top bar;
+   white rounded cards with no borders on a plain light ground. */
 
 .hd {
     --hd-ink: #0b1e2d;
@@ -20,6 +20,9 @@
 .hd-hero .hd-stats { margin: 20px 0 0; }
 
 /* A row of numbers. */
+.hd-stats:has(+ .hd-record) { margin-bottom: 8px; }
+.hd-record { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin: 0 0 24px; font-size: 13px; color: inherit; opacity: .85; }
+.hd-record button { border: 0; padding: 0; background: transparent; font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .hd-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 24px; }
 .hd-stat {
     display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 16px; border: 1px solid #ebeef2; border-radius: 16px;

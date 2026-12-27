@@ -28,7 +28,7 @@ hazards a use error can cause.
 | `UseError` | An action or lack of action that leads to a different result than intended. |
 | `TaskDifficultyAssessment` | How hard a task is, and why. |
 | `UserInterface`, `UIElement`, `OperatorInterfaceElement` | The interface and its elements. |
-| `UIState`, `UIEvent`, `UIAction`, `InteractionFlow` | How the interface behaves. |
+| `UIAction`, `InteractionFlow`, and SysML `state` | How the interface behaves. |
 | `ScreenCapture` | A screenshot whose regions map to UI elements. |
 
 ## Relationships

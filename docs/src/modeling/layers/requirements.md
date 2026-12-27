@@ -82,7 +82,7 @@ satisfy reqCs25 by gpcaSoftware.infusionMgr;
   of requirements and their derivation.
 - **Apps & Tools › Traceability** builds requirement-to-design and
   requirement-to-verification matrices. See [Grid views](../views/grid.md).
-- `memo-architect new requirement` writes a requirement stub from an EARS pattern.
+- `memo new requirement` writes a requirement stub from an EARS pattern.
 
 ## Review checklist
 

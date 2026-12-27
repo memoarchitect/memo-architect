@@ -30,7 +30,7 @@ export const OBLIGATION_LABEL: Record<RuleObligation, string> = {
     bestPractice: 'Best practice',
 };
 
-/** The severity a rule takes when it states none: what `memo-architect new rule` and the tools default to. */
+/** The severity a rule takes when it states none: what `memo new rule` and the tools default to. */
 export function severityForObligation(obligation: RuleObligation | ''): 'error' | 'warning' | 'info' {
     return obligation === 'required' ? 'error' : obligation === 'bestPractice' ? 'info' : 'warning';
 }

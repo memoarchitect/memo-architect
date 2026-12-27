@@ -6,17 +6,14 @@
 // Terminology note: "DHF" is the term practitioners and eQMS tooling use. In 21 CFR
 // Part 820, which applies ISO 13485:2016 by reference, the record is the "design and development file" (ISO 13485 §7.3.10).
 //
-// `standards` used to be a hardcoded array on every entry here — the second of
-// five places a clause reference lived, and one that disagreed with the others
-// (this file said IEC 60812:2018 for the FMEA while the template's frontmatter
-// said ISO 14971:2019). It is now DERIVED: a document type names the template
-// that carries its content, and the clause references come from that template's
-// frontmatter, resolved against the ontology's standards library. Adding a
-// standard changes no TypeScript, and the two registries cannot disagree
-// because there is only one.
+// What a document cites, reads and links is DERIVED from the template that carries its
+// content: the clause references from its frontmatter, resolved against the ontology's
+// standards library, and the kinds and relations from its queries. Nothing of the
+// ontology is written here, so a template and this registry cannot disagree.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { listBuiltinTemplates } from './template-resolver.js';
+import { htmlCommentRanges, isCommentedOut, kindList, parseMemoQuery, selectsRelationships } from './query-rows.js';
+import { listBuiltinTemplates, loadTemplate } from './template-resolver.js';
 import { contentRootKey, parseClauseReference, formatClauseReference } from '@memoarchitect/tools';
 
 /** A section within a DHF document template */
@@ -37,21 +34,17 @@ export interface DhfDocumentType {
     title: string;
     /**
      * Id of the shipped template that carries this document's content, e.g.
-     * "iso-14971/rmp". It is where the clause claims are written down; a
-     * document type without one derives no standards, which is honest — it has
-     * no document to make a claim in.
+     * "iso-14971/rmp".
      */
-    template?: string;
+    template: string;
     /**
      * Regulatory clause references, e.g. "IEC 62304:2006+AMD1:2015 §5.2".
      * DERIVED from `template`'s frontmatter — never written here.
      */
     standards: string[];
-    /** Architecture layers this document draws from */
-    layers: string[];
-    /** Element kinds relevant to this document */
+    /** The kinds the template's queries read. DERIVED, never written here. */
     relevantKinds: string[];
-    /** Relationship types relevant to this document */
+    /** The relations the template's queries read or follow. DERIVED, never written here. */
     relevantRelationships: string[];
     /** Default sections */
     sections: DhfSection[];
@@ -59,8 +52,8 @@ export interface DhfDocumentType {
     group: 'risk' | 'design' | 'verification' | 'compliance' | 'all';
 }
 
-/** A document type as authored: everything except the derived clause list. */
-type DhfDocumentTypeDeclaration = Omit<DhfDocumentType, 'standards'>;
+/** A document type as authored: everything except what its template says. */
+type DhfDocumentTypeDeclaration = Omit<DhfDocumentType, 'standards' | 'relevantKinds' | 'relevantRelationships'>;
 
 /**
  * Clause references a template claims, in citation form.
@@ -70,8 +63,7 @@ type DhfDocumentTypeDeclaration = Omit<DhfDocumentType, 'standards'>;
  * standard and claims no clause still cites the standard — the claim is at
  * document level, which is coarser but not absent.
  */
-function standardsForTemplate(templateId: string | undefined): string[] {
-    if (!templateId) return [];
+function standardsForTemplate(templateId: string): string[] {
     const template = templateIndex().get(templateId);
     if (!template) return [];
 
@@ -80,6 +72,20 @@ function standardsForTemplate(templateId: string | undefined): string[] {
     if (clauses.length === 0) return designation ? [designation] : [];
 
     return clauses.map(entry => formatClauseReference(parseClauseReference(entry, designation)));
+}
+
+/** The kinds and relations a template's queries name. A graph query names its own in its pattern, and is not read here. */
+function readByTemplate(templateId: string): { relevantKinds: string[]; relevantRelationships: string[] } {
+    const kinds = new Set<string>(), relations = new Set<string>();
+    const body = loadTemplate(templateId)?.body ?? '';
+    const commented = htmlCommentRanges(body);
+    for (const block of body.matchAll(/^```memo-query\s*\n([\s\S]*?)^```/gm)) {
+        const spec = isCommentedOut(commented, block.index) ? null : parseMemoQuery(block[1]);
+        if (!spec) continue;
+        for (const name of kindList(spec)) (selectsRelationships(spec) ? relations : kinds).add(name);
+        for (const step of String(spec.traverse ?? '').matchAll(/\b(?:incoming|outgoing)\s+(\w+)/g)) relations.add(step[1]);
+    }
+    return { relevantKinds: [...kinds], relevantRelationships: [...relations] };
 }
 
 type TemplateIndex = Map<string, { frontmatter: { standard?: string; clauses?: string[] } }>;
@@ -101,9 +107,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'rmp',
         title: 'Risk Management Plan',
         template: 'iso-14971/rmp',
-        layers: ['risk'],
-        relevantKinds: ['Hazard', 'HazardousSituation', 'Harm', 'RiskControlMeasure', 'RiskAcceptabilityCriteria'],
-        relevantRelationships: ['mitigates', 'causedBy', 'leadsTo'],
         group: 'risk',
         sections: [
             { id: 'scope', title: 'Scope', required: true },
@@ -118,9 +121,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'har',
         title: 'Hazard Analysis Report',
         template: 'iso-14971/har',
-        layers: ['risk'],
-        relevantKinds: ['Hazard', 'HazardousSituation', 'Harm', 'RiskControlMeasure'],
-        relevantRelationships: ['mitigates', 'causedBy', 'leadsTo', 'identifiedIn'],
         group: 'risk',
         sections: [
             { id: 'hazard-identification', title: 'Hazard Identification', required: true },
@@ -134,9 +134,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'fmea',
         title: 'Failure Mode and Effects Analysis',
         template: 'iso-14971/fmea',
-        layers: ['risk', 'functional', 'physical'],
-        relevantKinds: ['Hazard', 'RiskControlMeasure', 'Function', 'Component', 'Subsystem'],
-        relevantRelationships: ['mitigates', 'allocatedTo', 'performs'],
         group: 'risk',
         sections: [
             { id: 'scope', title: 'FMEA Scope & Boundaries', required: true },
@@ -153,9 +150,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'rtm',
         title: 'Requirements Traceability Matrix',
         template: 'iec-62304/sw-traceability',
-        layers: ['requirements', 'functional', 'verification'],
-        relevantKinds: ['Requirement', 'Requirement', 'DesignInput', 'DesignOutput', 'TestCase', 'VerificationActivity'],
-        relevantRelationships: ['traceTo', 'satisfies', 'verifies', 'derivedFrom'],
         group: 'design',
         sections: [
             { id: 'requirements-list', title: 'Requirements Inventory', required: true },
@@ -171,9 +165,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'sad',
         title: 'System Architecture Description',
         template: 'system/sad',
-        layers: ['functional', 'logical', 'physical', 'software', 'interfaces'],
-        relevantKinds: ['Function', 'Component', 'Subsystem', 'Interface', 'Port', 'SoftwareElement', 'SOUPSoftwareModule', 'OTSSoftwareModule'],
-        relevantRelationships: ['composedOf', 'allocatedTo', 'connectedTo', 'dependsOn', 'implements'],
         group: 'design',
         sections: [
             { id: 'system-overview', title: 'System Overview', required: true },
@@ -188,9 +179,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'sds',
         title: 'Software Design Specification',
         template: 'iec-62304/detailed-design',
-        layers: ['software'],
-        relevantKinds: ['SoftwareElement', 'SoftwareUnit', 'SoftwareSystem', 'SOUPSoftwareModule', 'OTSSoftwareModule', 'Interface'],
-        relevantRelationships: ['composedOf', 'dependsOn', 'implements', 'connectedTo'],
         group: 'design',
         sections: [
             { id: 'software-items', title: 'Software Items', required: true },
@@ -203,9 +191,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'soup',
         title: 'SOUP List (Software of Unknown Provenance)',
         template: 'iec-62304/soup',
-        layers: ['software'],
-        relevantKinds: ['SOUPSoftwareModule', 'OTSSoftwareModule'],
-        relevantRelationships: ['dependsOn', 'usedBy'],
         group: 'design',
         sections: [
             { id: 'soup-inventory', title: 'SOUP Component Inventory', required: true },
@@ -219,9 +204,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'dip',
         title: 'Design Input Plan',
         template: '21cfr820/design-input',
-        layers: ['requirements', 'business'],
-        relevantKinds: ['DesignInput', 'Requirement', 'Need', 'ClinicalUseCase', 'OperationalUseCase'],
-        relevantRelationships: ['traceTo', 'derivedFrom', 'satisfies'],
         group: 'design',
         sections: [
             { id: 'stakeholder-needs', title: 'Stakeholder Needs', required: true },
@@ -233,9 +215,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'dop',
         title: 'Design Output Plan',
         template: '21cfr820/design-output',
-        layers: ['functional', 'physical', 'software'],
-        relevantKinds: ['DesignOutput', 'Component', 'SoftwareElement', 'Function'],
-        relevantRelationships: ['satisfies', 'implements', 'allocatedTo'],
         group: 'design',
         sections: [
             { id: 'design-outputs', title: 'Design Outputs', required: true },
@@ -248,9 +227,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'vvp',
         title: 'Verification & Validation Plan',
         template: '21cfr820/vv-plan',
-        layers: ['verification'],
-        relevantKinds: ['TestCase', 'VerificationActivity', 'ValidationActivity', 'TestProtocol'],
-        relevantRelationships: ['verifies', 'validates', 'traceTo'],
         group: 'verification',
         sections: [
             { id: 'verification-strategy', title: 'Verification Strategy', required: true },
@@ -263,9 +239,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'vvr',
         title: 'Verification & Validation Report',
         template: '21cfr820/vv-report',
-        layers: ['verification'],
-        relevantKinds: ['TestCase', 'VerificationActivity', 'ValidationActivity', 'TestResult'],
-        relevantRelationships: ['verifies', 'validates', 'traceTo'],
         group: 'verification',
         sections: [
             { id: 'results-summary', title: 'Results Summary', required: true },
@@ -280,9 +253,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'sdp',
         title: 'Software Development Plan',
         template: 'iec-62304/sdp',
-        layers: ['software', 'verification'],
-        relevantKinds: ['SoftwareElement', 'SoftwareUnit', 'SoftwareSystem', 'TestCase'],
-        relevantRelationships: ['composedOf', 'verifies', 'implements'],
         group: 'compliance',
         sections: [
             { id: 'scope', title: 'Scope & Software Safety Class', required: true },
@@ -294,11 +264,7 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
     {
         id: 'csr',
         title: 'Clinical Safety Report',
-        // No shipped template claims this document, so it derives no
-        // clause references. Adding one is what gives it standards back.
-        layers: ['risk', 'verification'],
-        relevantKinds: ['Hazard', 'RiskControlMeasure', 'ClinicalEvidence', 'ValidationActivity'],
-        relevantRelationships: ['mitigates', 'validates', 'supports'],
+        template: 'eu-mdr/cer',
         group: 'compliance',
         sections: [
             { id: 'safety-summary', title: 'Safety Summary', required: true },
@@ -309,11 +275,7 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
     {
         id: 'uer',
         title: 'Usability Engineering Report',
-        // No shipped template claims this document, so it derives no
-        // clause references. Adding one is what gives it standards back.
-        layers: ['ui', 'requirements'],
-        relevantKinds: ['ClinicalUseCase', 'OperationalUseCase', 'UserActivity', 'UserInterface', 'UsabilityRequirement'],
-        relevantRelationships: ['performs', 'connect', 'satisfies'],
+        template: 'iec-62366/use-spec',
         group: 'compliance',
         sections: [
             { id: 'use-specification', title: 'Use Specification', required: true },
@@ -325,11 +287,7 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
     {
         id: 'cybersecurity',
         title: 'Cybersecurity Documentation',
-        // No shipped template claims this document, so it derives no
-        // clause references. Adding one is what gives it standards back.
-        layers: ['software', 'interfaces'],
-        relevantKinds: ['ThreatModel', 'SecurityControl', 'Interface', 'SOUPSoftwareModule', 'OTSSoftwareModule'],
-        relevantRelationships: ['mitigates', 'connectedTo', 'dependsOn'],
+        template: 'fda-cybersecurity/security-arch',
         group: 'compliance',
         sections: [
             { id: 'threat-model', title: 'Threat Model', required: true },
@@ -340,11 +298,7 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
     {
         id: 'labeling',
         title: 'Labeling Specification',
-        // No shipped template claims this document, so it derives no
-        // clause references. Adding one is what gives it standards back.
-        layers: ['requirements', 'ui'],
-        relevantKinds: ['LabelingRequirement', 'Requirement'],
-        relevantRelationships: ['traceTo', 'satisfies'],
+        template: 'labeling/labeling-spec',
         group: 'compliance',
         sections: [
             { id: 'label-content', title: 'Label Content Requirements', required: true },
@@ -356,9 +310,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'dhf-index',
         title: 'Design History File Index',
         template: '21cfr820/dhf-index',
-        layers: [],
-        relevantKinds: [],
-        relevantRelationships: [],
         group: 'all',
         sections: [
             { id: 'document-list', title: 'Document Inventory', required: true },
@@ -371,9 +322,6 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
         id: 'change-log',
         title: 'Design Change Log',
         template: '21cfr820/change-record',
-        layers: [],
-        relevantKinds: [],
-        relevantRelationships: [],
         group: 'all',
         sections: [
             { id: 'changes', title: 'Change History', required: true },
@@ -384,13 +332,13 @@ const DHF_DOCUMENT_TYPE_DECLARATIONS: DhfDocumentTypeDeclaration[] = [
 ];
 
 /**
- * The registered document types, each with its clause references filled in
- * from its template. Derivation happens once, at load: the templates are
+ * The registered document types, each with what its template cites and reads. Derivation happens once, at load: the templates are
  * shipped content that cannot change under a running process.
  */
 export const DHF_DOCUMENT_TYPES: DhfDocumentType[] = DHF_DOCUMENT_TYPE_DECLARATIONS.map(d => ({
     ...d,
     standards: standardsForTemplate(d.template),
+    ...readByTemplate(d.template),
 }));
 
 /** Get a document type by ID */

@@ -1,7 +1,7 @@
 // ─── Writing a rule of one's own, through the command line ──────────────────
 //
 // A rule is
-// written into a copy of temperature-alarm with `memo-architect new rule`,
+// written into a copy of temperature-alarm with `memo new rule`,
 // listed by `memo validate --rules`, and flags the hazard. The checks, the
 // rendering and the clause lookup are MEMO Tools' and tested there.
 // ─────────────────────────────────────────────────────────────────────────────

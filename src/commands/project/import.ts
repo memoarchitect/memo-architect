@@ -1,20 +1,20 @@
-// ─── memo-architect import ─────────────────────────────────────────────────────────────
+// ─── memo import ─────────────────────────────────────────────────────────────
 //
 // Import elements and relationships from CSV files into the project.
 // Generates .sysml files from the CSV data, validated against the ontology.
 //
 // Commands:
-//   memo-architect import csv <file>           — Import elements CSV
-//   memo-architect import csv-rel <file>       — Import relationships CSV
-//   memo-architect import template elements    — Generate element CSV template
-//   memo-architect import template relations   — Generate relationship CSV template
+//   memo import csv <file>           — Import elements CSV
+//   memo import csv-rel <file>       — Import relationships CSV
+//   memo import template elements    — Generate element CSV template
+//   memo import template relations   — Generate relationship CSV template
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { resolve, basename, dirname } from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import chalk from 'chalk';
 import {
-    findConfigFile, parseElementsCsv, parseRelationshipsCsv, generateFile,
+    findConfigFile, parseElementsCsv, parseRelationshipsCsv, generateFile, bulkPackageName, renderBulkImport,
     generateElementTemplate, generateRelationshipTemplate, computeImportDiff, formatDiffSummary,
 } from '../../engine/index.js';
 import { loadAndResolveConfig } from '../../engine/index.js';
@@ -39,7 +39,7 @@ export async function importCsvCommand(
     // Load config
     const configPath = findConfigFile(cwd);
     if (!configPath) {
-        console.error(chalk.red('No memo config found. Run `memo-architect init` first.'));
+        console.error(chalk.red('No memo config found. Run `memo init` first.'));
         process.exit(1);
     }
     const config = loadAndResolveConfig(configPath);
@@ -78,8 +78,9 @@ export async function importCsvCommand(
         console.log(chalk.yellow(`\nContinuing with ${result.items.length} valid element(s)...`));
     }
 
-    const packageName = options.package || basename(csvFile, '.csv').replace(/[^a-zA-Z0-9_]/g, '_');
-    const sysml = generateFile(result.items, [], packageName);
+    const packageName = options.package || bulkPackageName(basename(csvFile, '.csv'));
+    const { text: sysml, dropped } = renderBulkImport(result.items, [], packageName, loadResult.registries.kindRegistry!);
+    for (const name of dropped) console.log(chalk.yellow(`  Warning: ${name} was left out: the ontology lists no such attribute for the kind`));
 
     if (options.dryRun) {
         console.log(chalk.dim('\n── Generated SysML (dry run) ──'));
@@ -104,7 +105,7 @@ export async function importRelCsvCommand(
 
     const configPath = findConfigFile(cwd);
     if (!configPath) {
-        console.error(chalk.red('No memo config found. Run `memo-architect init` first.'));
+        console.error(chalk.red('No memo config found. Run `memo init` first.'));
         process.exit(1);
     }
     const config = loadAndResolveConfig(configPath);
@@ -170,7 +171,7 @@ export async function importTemplateCommand(
 
     const configPath = findConfigFile(cwd);
     if (!configPath) {
-        console.error(chalk.red('No memo config found. Run `memo-architect init` first.'));
+        console.error(chalk.red('No memo config found. Run `memo init` first.'));
         process.exit(1);
     }
     const config = loadAndResolveConfig(configPath);
@@ -212,7 +213,7 @@ export async function importDiffCommand(
 
     const configPath = findConfigFile(cwd);
     if (!configPath) {
-        console.error(chalk.red('No memo config found. Run `memo-architect init` first.'));
+        console.error(chalk.red('No memo config found. Run `memo init` first.'));
         process.exit(1);
     }
     const config = loadAndResolveConfig(configPath);
@@ -308,7 +309,7 @@ export async function importSourceCommand(
     }
     const configPath = findConfigFile(cwd);
     if (!configPath) {
-        console.error(chalk.red('No memo config found. Run `memo-architect init` first.'));
+        console.error(chalk.red('No memo config found. Run `memo init` first.'));
         process.exit(1);
     }
     const config = loadAndResolveConfig(configPath);

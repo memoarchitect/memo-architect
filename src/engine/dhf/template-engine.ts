@@ -4,7 +4,7 @@
 // Templates are defined per document type with section generators.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { MemoModel, MemoElement, MemoRelationship, ValidationResult, CompletenessReport, MEMOConfig } from '@memoarchitect/tools';
+import type { KindRegistry, MemoModel, MemoElement, ValidationResult, CompletenessReport, MEMOConfig } from '@memoarchitect/tools';
 import type { DhfDocumentType } from './document-registry.js';
 import type { DhfDocument, DhfDocumentSection, DhfBlock, DhfFrontmatter } from './document-ir.js';
 import type { DhfConfig } from './dhf-config.js';
@@ -20,14 +20,16 @@ export interface TemplateInput {
     config: MEMOConfig;
     dhfConfig?: DhfConfig;
     documentType: DhfDocumentType;
+    /** The kinds the model was built with, so a kind also counts the kinds that specialize it. */
+    kindRegistry?: Pick<KindRegistry, 'toDefinitionDTOs'>;
     /** One workspace (`--workspace`); see createQueryContext. */
     workspace?: Pick<import('@memoarchitect/tools').WorkspaceScope, 'subjects' | 'foreign'>;
 }
 
 /** Compile a DHF document from model data */
 export function compileDocument(input: TemplateInput): DhfDocument {
-    const { model, validation, completeness, config, dhfConfig, documentType, workspace } = input;
-    const ctx = createQueryContext(model, validation, completeness, config, undefined, workspace);
+    const { model, validation, completeness, config, dhfConfig, documentType, workspace, kindRegistry } = input;
+    const ctx = createQueryContext(model, validation, completeness, config, undefined, workspace, kindRegistry);
 
     const sections = documentType.sections.map(sectionDef => {
         const generator = SECTION_GENERATORS[documentType.id]?.[sectionDef.id]
@@ -75,12 +77,21 @@ type SectionGenerator = (
     dhfConfig?: DhfConfig,
 ) => DhfDocumentSection;
 
+/** The elements a document reads: those of its kinds and of every kind that specializes one. */
+function relevantElements(docType: DhfDocumentType, ctx: QueryContext): MemoElement[] {
+    return elementsOf(docType.relevantKinds, ctx);
+}
+
+function elementsOf(kinds: string[], ctx: QueryContext): MemoElement[] {
+    return ctx.elementsByKinds([...new Set(kinds.flatMap(kind => ctx.kindsRead?.(kind) ?? [kind]))]);
+}
+
 function defaultSectionGenerator(
     sectionDef: { id: string; title: string; required: boolean },
     docType: DhfDocumentType,
     ctx: QueryContext,
 ): DhfDocumentSection {
-    const elements = ctx.elementsByKinds(docType.relevantKinds);
+    const elements = relevantElements(docType, ctx);
     const blocks: DhfBlock[] = [];
 
     if (elements.length > 0) {
@@ -122,8 +133,8 @@ function rmpScope(sectionDef: any, _docType: any, ctx: QueryContext, dhfConfig?:
 }
 
 function rmpRiskPolicy(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocumentSection {
-    const hazards = ctx.elementsByKind('Hazard');
-    const controls = ctx.elementsByKind('RiskControlMeasure');
+    const hazards = elementsOf(['Hazard'], ctx);
+    const controls = elementsOf(['RiskControlMeasure'], ctx);
     const blocks: DhfBlock[] = [
         heading(3, 'Risk Acceptability Policy', 'risk-policy'),
         metricGroup(
@@ -150,12 +161,12 @@ function rmpRiskPolicy(sectionDef: any, _docType: any, ctx: QueryContext): DhfDo
 }
 
 function rmpVerification(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocumentSection {
-    const controls = ctx.elementsByKind('RiskControlMeasure');
+    const controls = elementsOf(['RiskControlMeasure'], ctx);
     const blocks: DhfBlock[] = [heading(3, 'Verification of Risk Control Measures', 'verification-activities')];
 
     if (controls.length > 0) {
         const rows = controls.map(c => {
-            const verified = ctx.related(c.id, 'verifies', 'incoming');
+            const verified = ctx.related(c.id, 'verifiedBy', 'outgoing');
             return [
                 [xref(c.id, c.name, c.kind)],
                 [text(c.doc || '—')],
@@ -165,7 +176,7 @@ function rmpVerification(sectionDef: any, _docType: any, ctx: QueryContext): Dhf
         blocks.push(table(['Control', 'Description', 'Verification'], rows));
     }
 
-    const unverified = controls.filter(c => ctx.related(c.id, 'verifies', 'incoming').length === 0);
+    const unverified = controls.filter(c => ctx.related(c.id, 'verifiedBy', 'outgoing').length === 0);
     return {
         id: 'verification-activities', title: 'Verification of Risk Control Measures', blocks,
         elementCount: controls.length,
@@ -177,7 +188,7 @@ function rmpVerification(sectionDef: any, _docType: any, ctx: QueryContext): Dhf
 // ─── Hazard Analysis Report (har) ────────────────────────────────────────────
 
 function harHazardId(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocumentSection {
-    const hazards = ctx.elementsByKind('Hazard');
+    const hazards = elementsOf(['Hazard'], ctx);
     const blocks: DhfBlock[] = [heading(3, 'Hazard Identification', 'hazard-identification')];
 
     if (hazards.length > 0) {
@@ -206,7 +217,7 @@ function harHazardId(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocu
 }
 
 function harRiskControls(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocumentSection {
-    const controls = ctx.elementsByKind('RiskControlMeasure');
+    const controls = elementsOf(['RiskControlMeasure'], ctx);
     const blocks: DhfBlock[] = [heading(3, 'Risk Control Measures', 'risk-controls')];
 
     if (controls.length > 0) {
@@ -231,14 +242,12 @@ function harRiskControls(sectionDef: any, _docType: any, ctx: QueryContext): Dhf
 // ─── RTM ─────────────────────────────────────────────────────────────────────
 
 function rtmRequirements(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocumentSection {
-    const reqs = ctx.elementsByKinds(['Requirement', 'Requirement', 'DesignInput']);
+    const reqs = elementsOf(['Requirement'], ctx);
     const blocks: DhfBlock[] = [heading(3, 'Requirements Inventory', 'requirements-list')];
 
     if (reqs.length > 0) {
         blocks.push(metricGroup(
             metric('Total Requirements', reqs.length),
-            metric('System Requirements', ctx.elementsByKind('Requirement').length),
-            metric('Software Requirements', ctx.elementsByKind('Requirement').length),
         ));
         const rows = reqs.map(r => [
             [xref(r.id, r.name, r.kind)],
@@ -256,18 +265,11 @@ function rtmRequirements(sectionDef: any, _docType: any, ctx: QueryContext): Dhf
 }
 
 function rtmCoverage(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocumentSection {
-    const reqs = ctx.elementsByKinds(['Requirement', 'Requirement']);
+    const reqs = elementsOf(['Requirement'], ctx);
     const blocks: DhfBlock[] = [heading(3, 'Coverage Summary', 'coverage-summary')];
 
-    let traced = 0;
-    let verified = 0;
-    for (const r of reqs) {
-        const traces = ctx.related(r.id, 'traceTo', 'outgoing')
-            .concat(ctx.related(r.id, 'satisfies', 'incoming'));
-        if (traces.length > 0) traced++;
-        const verifications = ctx.related(r.id, 'verifies', 'incoming');
-        if (verifications.length > 0) verified++;
-    }
+    const traced = reqs.length - ctx.untracedRequirements().length;
+    const verified = reqs.filter(r => ctx.related(r.id, 'verifiedBy', 'outgoing').length > 0).length;
 
     const total = reqs.length || 1;
     blocks.push(metricGroup(
@@ -288,14 +290,10 @@ function rtmCoverage(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocu
 }
 
 function rtmGaps(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocumentSection {
-    const reqs = ctx.elementsByKinds(['Requirement', 'Requirement']);
+    const reqs = elementsOf(['Requirement'], ctx);
     const blocks: DhfBlock[] = [heading(3, 'Traceability Gaps', 'gaps')];
 
-    const untraced = reqs.filter(r => {
-        const traces = ctx.related(r.id, 'traceTo', 'outgoing')
-            .concat(ctx.related(r.id, 'satisfies', 'incoming'));
-        return traces.length === 0;
-    });
+    const untraced = ctx.untracedRequirements();
 
     if (untraced.length > 0) {
         const rows = untraced.map(r => [
@@ -349,7 +347,7 @@ function sadOverview(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocu
 // ─── SOUP ────────────────────────────────────────────────────────────────────
 
 function soupInventory(sectionDef: any, _docType: any, ctx: QueryContext): DhfDocumentSection {
-    const soups = ctx.elementsByKinds(['SOUPSoftwareModule', 'OTSSoftwareModule']);
+    const soups = elementsOf(['SOUPSoftwareModule', 'OTSSoftwareModule'], ctx);
     // A version is a release record of the module; the module itself states none.
     const versionsOf = (id: string) => ctx.related(id, 'releaseOf', 'incoming')
         .map(r => ctx.element(r.sourceId)?.attributes['revision']).filter(Boolean).sort().join(', ');
@@ -382,12 +380,12 @@ function dhfIndexDocList(sectionDef: any, _docType: any, ctx: QueryContext): Dhf
     const blocks: DhfBlock[] = [heading(3, 'Document Inventory', 'document-list')];
 
     const rows = docTypes.filter(d => d.id !== 'dhf-index').map(d => {
-        const relevantElements = ctx.elementsByKinds(d.relevantKinds);
+        const count = relevantElements(d, ctx).length;
         return [
             [text(d.title, { bold: true })],
             [text(d.id, { code: true })],
             [text(d.standards.join(', '))],
-            [relevantElements.length > 0 ? badge(`${relevantElements.length} elements`, 'info') : badge('No data', 'neutral')],
+            [count > 0 ? badge(`${count} elements`, 'info') : badge('No data', 'neutral')],
         ];
     });
     blocks.push(table(['Document', 'ID', 'Standards', 'Data Status'], rows));

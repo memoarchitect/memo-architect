@@ -1,4 +1,4 @@
-// ─── memo-architect evaluate ─────────────────────────────────────────────────
+// ─── memo evaluate ─────────────────────────────────────────────────
 //
 // Evaluate the project's calculations and trade studies: each `calc` usage with the inputs it binds, and
 // each `TradeStudy` scored over its alternatives. The calculations are the ontology's own (the roll-ups
