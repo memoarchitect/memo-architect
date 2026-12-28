@@ -2,7 +2,9 @@
 
 Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
-## Next
+## 1.1.1
+
+Uses MEMO Ontology and Tools 1.1.1 exactly.
 
 ### Added
 
@@ -11,6 +13,13 @@ Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking 
 ### Fixed
 
 - The document preview shows the groups of a grouped table. It showed one plain table, while the exported document had the groups.
+- **System pages** list the same parts in the tile, the count, the list and **Breakdown**. Parts written inside a part usage, parts composed elsewhere and parts that a part references were missing from some of them.
+- A system that a group names, and a capability that a system realizes, are listed once.
+- **The nested system explorer** shows one layer at a time: the logical parts, the hardware or the software. Hardware and software open on the system that realizes the logical part and no longer inside it. Every system is listed, a click in the tree opens that part in its place, and connectors between parts without ports are drawn.
+- **Diagram colors:** connectors take the color that the legend or a style of the view gives them.
+- **Flow diagrams:** steps at the same height no longer cover each other, a line that skips steps runs beside them, long performer names and lane titles fit, and an action that a step performs is not drawn as a loose step.
+- **Screen views** draw the screen they are about. They drew the first capture in the model.
+- A table cell shows the value that the model takes from another element.
 
 ## 1.1.0
 
