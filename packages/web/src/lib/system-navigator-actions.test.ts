@@ -58,6 +58,25 @@ describe('what a part opens into without the view drawing it', () => {
         expect(definitionSubtree(m, 'p::Motor')).toEqual(['p::Motor', 'p::Motor::rotor']);
     });
 
+    it('is the parts written inside a usage, beside those of its definition', () => {
+        const m = model();
+        m.elements['p::drive::motor::brake'] = el('p::drive::motor::brake', { construct: 'part', kind: 'LogicalComponent', owner: 'p::drive::motor' });
+        expect(childrenOf(m, 'p::drive::motor').map(c => c.name)).toEqual(['brake', 'rotor']);
+        expect(childrenOf(m, 'p::drive').map(c => [c.name, c.hasChildren])).toEqual([['motor', true]]);
+        expect(childrenOf(m, 'p::Motor').map(c => c.name)).toEqual(['rotor']);
+    });
+
+    it('reads a definition with no parts of its own in the one usage that writes them, and in none of several', () => {
+        const m = model();
+        delete m.elements['p::Motor::rotor'];
+        m.elements['p::drive::motor::brake'] = el('p::drive::motor::brake', { construct: 'part', kind: 'LogicalComponent', owner: 'p::drive::motor' });
+        expect(childrenOf(m, 'p::Motor').map(c => c.name)).toEqual(['brake']);
+        m.workspaceMembership!.definitionOf['p::spare'] = 'p::Motor';
+        m.elements['p::spare'] = el('p::spare', { construct: 'part', kind: 'LogicalComponent' });
+        m.elements['p::spare::fan'] = el('p::spare::fan', { construct: 'part', kind: 'LogicalComponent', owner: 'p::spare' });
+        expect(childrenOf(m, 'p::Motor')).toEqual([]);
+    });
+
     it('brings the steps of an action definition, which record a parent action and no owner', () => {
         const m = model();
         for (const id of ['p::Verify::compare', 'p::Verify::sign']) delete (m.elements[id] as { owner?: string }).owner;

@@ -6,7 +6,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { ReactNode } from 'react';
-import { loadSavedImage } from '../lib/explore-images';
+import type { MemoModelDTO } from '@engine/browser';
+import { loadSavedImage, resolveElementImageUrl } from '../lib/explore-images';
 import type { ExploreTier } from '../lib/hierarchy-explore';
 
 /** Modern, unmistakable isometric/engineering illustration for each tier. */
@@ -251,8 +252,11 @@ export function TierCardIcon({ tier }: { tier: ExploreTier }) {
 }
 
 
-export function posterImage(id: string, targetId: string) {
-    return loadSavedImage(id) ?? (targetId !== id ? loadSavedImage(targetId) : null);
+/** The picture chosen for an element, else the one the model gives it or the definition it is typed by. */
+export function posterImage(id: string, targetId: string, model: MemoModelDTO | null = null) {
+    const definition = model?.workspaceMembership?.definitionOf?.[targetId];
+    return loadSavedImage(id) ?? (targetId !== id ? loadSavedImage(targetId) : null)
+        ?? resolveElementImageUrl(model, id) ?? resolveElementImageUrl(model, targetId) ?? resolveElementImageUrl(model, definition);
 }
 
 /** Shared poster art for System Explorer and the book library. */

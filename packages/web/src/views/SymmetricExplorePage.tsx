@@ -991,7 +991,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         node.level === 'sos'
             ? 'Systems'
             : node.level === 'system'
-                ? 'Subsystems'
+                ? (directChildren?.heading === 'Systems' ? 'Systems' : 'Subsystems')
                 : node.tier === 'subsystem'
                     ? 'Components'
                     : node.bucket === 'functional'
@@ -5546,7 +5546,7 @@ function AppleTvCard({
     onEditImage: () => void;
 }) {
     void imageVersion;
-    const img = posterImage(item.id, item.targetId);
+    const img = posterImage(item.id, item.targetId, useModelStore(s => s.model));
     const snippet = item.doc || item.subtitle;
     const visibleTags = (item.categories ?? []).filter(cat => cat !== excludeTag);
 

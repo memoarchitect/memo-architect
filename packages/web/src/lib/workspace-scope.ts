@@ -43,7 +43,8 @@ export interface WorkspaceNode extends WorkspaceOption {
 /**
  * The workspaces as the model holds them: a system of systems holds its constituent systems, and a virtual system
  * (a group, which owns nothing) names its systems, to any depth. A system named by a group and part of a system of
- * systems is under both, the same node in each place. Who builds a system is a fact about it, not a place: a
+ * systems is under both, the same node in each place, unless that system of systems holds the group: then it is
+ * listed once, in the group. Who builds a system is a fact about it, not a place: a
  * catheter group names your own catheters and the compatible ones others make alike. Siblings are listed systems
  * of systems first, then systems, then virtual systems, each by name. The parents are memo-tools' (`parents` on
  * each workspace); nothing here works them out again.
@@ -56,8 +57,16 @@ export function workspaceTree(options: readonly WorkspaceOption[], originOf: (ro
     }));
     const order = (list: WorkspaceNode[]) => list.sort((a, b) => rank[a.scope] - rank[b.scope] || a.name.localeCompare(b.name));
     const roots: WorkspaceNode[] = [];
+    const above = (node: WorkspaceNode) => (node.parents ?? []).filter(parent => parent !== node.root && nodes.has(parent));
+    const holds = (parent: string, group: string, seen = new Set<string>()): boolean => {
+        if (seen.has(group)) return false;
+        seen.add(group);
+        return above(nodes.get(group)!).some(at => at === parent || (nodes.get(at)!.scope === 'virtual' && holds(parent, at, seen)));
+    };
     for (const node of nodes.values()) {
-        const parents = (node.parents ?? []).filter(parent => parent !== node.root && nodes.has(parent));
+        const all = above(node);
+        const groups = all.filter(parent => nodes.get(parent)!.scope === 'virtual');
+        const parents = all.filter(parent => !groups.some(group => group !== parent && holds(parent, group)));
         if (parents.length === 0) roots.push(node);
         for (const parent of parents) nodes.get(parent)!.children.push(node);
     }

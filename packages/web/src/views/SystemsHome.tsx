@@ -13,6 +13,8 @@ import type { MemoModelDTO } from '@engine/browser';
 import { useModelStore } from '../store/model-store';
 import { useWorkspaceTree } from '../store/system-choices';
 import type { WorkspaceNode } from '../lib/workspace-scope';
+import { exploreDirectChildren, type ExploreCardItem } from '../lib/hierarchy-explore';
+import { drillTarget } from '../lib/system-navigator';
 import { kindLabel } from '../lib/work-levels';
 import { useTileView } from '../lib/tile-view';
 import { TileList, ViewSwitch, type TileItem } from '../components/TileViews';
@@ -97,13 +99,26 @@ function Group({ title, count, children }: { title: string; count: number; child
     return <Shelf title={title} note={String(count)} open={open} onToggle={() => setOpen(!open)}>{children}</Shelf>;
 }
 
-/** One system of systems as the Breakdown draws it, fitted to the page: its systems, and the systems they hold. */
+/** One system of systems as the Breakdown draws it, fitted to the page: its systems, the systems they hold, and their subsystems. */
 function SystemTree({ model, node, kind, onOpen }: { model: MemoModelDTO; node: WorkspaceNode; kind: (id: string) => string; onOpen: (id: string) => void }) {
-    const branches: DecompositionNode[] = node.children.map(child => ({
-        id: child.root, label: child.name,
-        meta: [kind(child.root), child.origin === 'external' ? 'external' : ''].filter(Boolean),
-        children: child.children.map(grand => ({ id: grand.root, label: grand.name, meta: [kind(grand.root)].filter(Boolean) })),
-    }));
+    const part = (card: ExploreCardItem, above: readonly string[]): DecompositionNode => ({
+        id: card.targetId, label: card.name, meta: [kind(card.targetId)].filter(word => word && word !== card.name),
+        children: above.includes(card.targetId) ? [] : exploreDirectChildren(model, card.targetId).items.map(item => part(item, [...above, card.targetId])),
+    });
+    const system = (child: WorkspaceNode, above: readonly string[]): DecompositionNode => {
+        const path = [...above, child.root], held = new Set(child.children.map(({ root }) => root));
+        return {
+            id: child.root, label: child.name,
+            meta: [kind(child.root), child.origin === 'external' ? 'external' : ''].filter(Boolean),
+            children: [
+                ...child.children.filter(({ root }) => !path.includes(root)).map(item => system(item, path)),
+                // A system it holds is the part of it that is typed by that system, so it is listed already.
+                ...(child.scope === 'system' ? exploreDirectChildren(model, child.root).items : [])
+                    .filter(item => !held.has(drillTarget(model, item.targetId) ?? item.targetId)).map(item => part(item, path)),
+            ],
+        };
+    };
+    const branches = node.children.map(child => system(child, [node.root]));
     return <div className="systems-tree" data-testid="systems-tree">
         <DecompositionTree fit rootLabel={node.name} rootId={node.root} rootMeta={model.elements[node.root] ? kind(node.root) : undefined}
             parent={null} branches={branches} onSelect={onOpen} />

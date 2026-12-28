@@ -25,6 +25,13 @@ describe('workspaceTree', () => {
         expect(tree[2].children.map(node => node.root)).toEqual(['OtherPump', 'OwnPump']);
     });
 
+    it('lists a system once, in its group, when the system of systems holds that group too', () => {
+        const held = options.map(option => (option.root === 'Line' ? { ...option, parents: ['Family'] } : option));
+        const [family] = workspaceTree(held, root => origin[root]);
+        expect(family.children.map(node => node.root)).toEqual(['Controller', 'Line']);
+        expect(family.children[1].children.map(node => node.root)).toEqual(['OtherPump', 'OwnPump']);
+    });
+
     it('keeps who builds a system as a fact about it, not a place: both pumps are in the line', () => {
         const line = workspaceTree(options, root => origin[root])[2];
         expect(line.children.map(node => [node.name, node.origin])).toEqual([['Compatible pump', 'external'], ['Own pump', 'internal']]);
