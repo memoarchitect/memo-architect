@@ -20,7 +20,8 @@ const model = {
     elements: Object.fromEntries([
         part('cell', 'SystemOfSystems'), part('arm', 'System', 'cell'), part('gripper', 'System', 'cell'), part('fence', 'LogicalComponent', 'cell'),
         part('tools', 'VirtualSystem', 'cell'), part('drive', 'Subsystem', 'arm'), part('drivePcb', 'HardwareAssembly'), part('driveFirmware', 'SoftwareComponent'),
-        part('bootLoader', 'SoftwareComponent'),
+        part('bootLoader', 'SoftwareComponent'), part('controls', 'HardwareAssembly'),
+        { ...part('board', 'HardwareAssembly', 'controls'), attributes: { isReference: 'true', refersTo: 'drivePcb' } },
     ].map(el => [el.id, el])),
     relationships: [
         link('composes', 'cell', 'arm'), link('composes', 'cell', 'gripper'), link('composes', 'cell', 'fence'), link('composes', 'arm', 'drive'),
@@ -49,6 +50,8 @@ describe('the direct children on a page', () => {
     it('are what realizes a subsystem that has no parts of its own', () => expect(children('drive')).toEqual(['Hardware and software', ['driveFirmware', 'drivePcb']]));
 
     it('are the parts a composition gives, wherever they are declared', () => expect(children('driveFirmware')).toEqual(['Software', ['bootLoader']]));
+
+    it('are the parts it names that another part owns', () => expect(children('controls')).toEqual(['Hardware', ['drivePcb']]));
 
     it('are none for a part the model gives none', () => expect(children('fence')).toEqual(['Components', []]));
 

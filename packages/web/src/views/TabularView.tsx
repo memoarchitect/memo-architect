@@ -13,7 +13,7 @@ import { attributeLabel } from '../lib/ontology-labels';
  * source is written rather than what the element is (`elementPackage`, `isReference`,
  * `behaviorKind`).
  */
-const SHOWN_ELSEWHERE = new Set(['description', 'shortDescription', 'label', 'usageType', 'elementPackage', 'isReference', 'behaviorKind', 'actionType']);
+const SHOWN_ELSEWHERE = new Set(['description', 'shortDescription', 'label', 'usageType', 'elementPackage', 'isReference', 'refersTo', 'behaviorKind', 'actionType']);
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 

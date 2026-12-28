@@ -42,6 +42,11 @@ export function readBreakdown(model: MemoModelDTO, id: string, branch: Breakdown
         const part = model.elements[targetId];
         if (part?.construct === 'part' && member(part)) (held.get(sourceId) ?? held.set(sourceId, []).get(sourceId)!).push(part);
     }
+    // A part can also name a part another one owns (`ref part board = unit.board;`): it is listed in both.
+    for (const { owner, attributes } of Object.values(model.elements)) {
+        const part = owner && attributes?.refersTo ? model.elements[String(attributes.refersTo)] : undefined;
+        if (part?.construct === 'part' && member(part)) (held.get(owner!) ?? held.set(owner!, []).get(owner!)!).push(part);
+    }
     const byName = (parts: MemoElement[]) => [...new Map(parts.map(part => [part.id, part])).values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const own = new Set(declarationsOf(model, id));
     const realizing = branch === 'logical' ? [] : relationshipsOfType(model, 'realizedBy').filter(link => own.has(link.sourceId))
@@ -114,7 +119,7 @@ const familyOf = (model: MemoModelDTO, item: ExploreCardItem, logical: boolean):
 /** What a page lists as the direct children of its element, the same parts its Breakdown starts with, named by what they are. */
 export function pageChildren(model: MemoModelDTO, info: ExploreNodeInfo): ExploreChildrenSection {
     if (info.bucket === 'functional') return exploreDirectChildren(model, info.id);
-    const known = info.level === 'sos' || isGroup(model, info.id) ? [] : exploreDirectChildren(model, info.id).items;
+    const known = info.level === 'sos' || isGroup(model, info.id) ? [] : exploreDirectChildren(model, info.id).items.filter(item => !model.elements[item.id]?.attributes?.refersTo);
     const branches = pageBranches(model, info);
     const items = branches.reduce((cards, branch) => breakdownCards(model, readBreakdown(model, info.id, branch), cards), known);
     const families = [...new Set(items.map(item => familyOf(model, item, branches.includes('logical'))))].sort((a, b) => FAMILIES.indexOf(a) - FAMILIES.indexOf(b));
