@@ -141,9 +141,10 @@ function InterconnectionEdgeInner(props: EdgeProps) {
     const minY = Math.min(...drawPoints.map(p => p.y)) - 128;
     const maskWidth = Math.max(...drawPoints.map(p => p.x)) - minX + 128;
     const maskHeight = Math.max(...drawPoints.map(p => p.y)) - minY + 128;
-    // A change mark wins over the renderer's colour: it says something about the model, not the notation.
+    // A change mark wins over every other colour, and a colour from the legend or a style wins over the
+    // renderer's: both say something about the model, not the notation.
     const changed = props.data?.changed === true;
-    const stroke = changed ? CHANGE_COLOR : renderer.edgeStroke(props.style?.stroke as string | undefined);
+    const stroke = changed ? CHANGE_COLOR : (props.data?.authoredColor as string | undefined) ?? renderer.edgeStroke(props.style?.stroke as string | undefined);
     const baseWidth = changed ? 3 : Number(props.style?.strokeWidth ?? 2);
     const edgeStyle = highlighted
         ? { ...props.style, stroke, strokeWidth: baseWidth + 1.4 }

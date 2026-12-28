@@ -164,8 +164,8 @@ export function resolveLegendElement(
  * The legend a view names, resolved against the model.
  *
  * `ref legend : MemoLegend[0..1]` reaches the builder as the referenced name,
- * the same way `viewpointDefinition` does, so this looks the legend up by id
- * and then by name.
+ * the same way `viewpointDefinition` does, so this looks the legend up by id,
+ * then by the name its declaration has. A label replaces `name`, not `shortName`.
  */
 export function resolveLegend(
     viewElement: MemoElement | undefined,
@@ -175,6 +175,7 @@ export function resolveLegend(
     if (!reference) return undefined;
     const wanted = unqualified(reference);
     const legend = model.elements[wanted]
+        ?? Object.values(model.elements).find(element => element.shortName === wanted)
         ?? Object.values(model.elements).find(element => element.name === wanted);
     if (!legend) return undefined;
     return resolveLegendElement(legend, model);

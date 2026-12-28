@@ -1083,6 +1083,8 @@ describe('bypassBindingDelegates (IBD toggle for binding/delegate nodes)', () =>
             legendSwatchOfRelationship: () => ({ color: '#0F766E', lineStyle: 'dotted' as const }),
         });
         expect(withLegend.edges[0].style).toMatchObject({ stroke: '#0F766E', strokeDasharray: '2 4' });
+        // The edge draws this colour instead of the one its renderer has for every connector.
+        expect(withLegend.edges[0].data?.authoredColor).toBe('#0F766E');
     });
 
     it('enforces zero sibling part overlap (resolveSiblingOverlaps & multi-container IBD)', async () => {

@@ -41,6 +41,13 @@ describe('resolveLegend', () => {
         ]);
     });
 
+    it('finds a legend that has a label by the name of its declaration', () => {
+        const { legend, l0, l1, rels } = levelLegend();
+        const labelled = { ...legend, name: 'Function level', shortName: 'levelLegend' };
+        const resolved = resolveLegend(el('view', { legend: 'levelLegend' }), modelOf([labelled, l0, l1], rels));
+        expect(resolved?.swatches).toHaveLength(2);
+    });
+
     it('colours an element by the value of the attribute it is tied to', () => {
         const { legend, l0, l1, rels } = levelLegend();
         const view = el('view', { legend: 'levels' });

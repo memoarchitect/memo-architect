@@ -2363,9 +2363,8 @@ export async function computeInterconnectionLayout(
         const flowKind = classifyIbdFlow(rel.flowItem, rel.type);
         const swatch = options?.legendSwatchOfRelationship?.(rel);
         const lineStyle = swatch?.lineStyle ?? relMemoStyle.lineStyle ?? (toModelType(rel.type) === 'bind' ? 'dashed' : 'solid');
-        const flowColor = swatch?.color
-            || relMemoStyle.lineColor
-            || IBD_FLOW_COLORS[flowKind];
+        const authoredColor = swatch?.color || relMemoStyle.lineColor;
+        const flowColor = authoredColor || IBD_FLOW_COLORS[flowKind];
         // `ibdEdgeLabel` falls back to the flow's TYPE REFERENCE, printed
         // verbatim and never resolved — for a ROS topic flow that is
         // `rosTopicCommandChannels`, the SysML declaration, which is the name
@@ -2458,6 +2457,8 @@ export async function computeInterconnectionLayout(
             }),
             data: {
                 flowCategory: flowKind,
+                /** The colour the view's legend or a style in the model gives it; a renderer's own colour yields to it. */
+                ...(authoredColor ? { authoredColor } : {}),
                 payload: payloads.get(id),
                 /** The connectors this line stands for, so a click can list them. */
                 members: bundleMembers(rel),
