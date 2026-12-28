@@ -14,7 +14,7 @@ export interface ModelDrillDownCanvasProps extends Pick<DrillDownCanvasProps<Mem
     label?: string;
     /** The outermost level: a system of systems, a system, or any part. */
     rootId: string;
-    /** Only the logical parts, the hardware or the software, with what leads down to them. */
+    /** Only the logical parts, or the hardware or software that realizes them. */
     branch?: BreakdownBranch;
     /** The relationship types drawn as lines; every one that ends at a port, and every connector, when left out. */
     connectors?: readonly string[];
@@ -32,7 +32,9 @@ export function ModelDrillDownCanvas({ label = 'Structure', rootId, branch, conn
     // Types listed inline are compared by what they say, so the drawing is not laid out again on every render.
     const wanted = connectors?.join('\n');
     const graphOf = useCallback((element: MemoElement) => ibdGraph(model!, { focus: element.id, depth: 1, tree, connectors: wanted?.split('\n') }), [model, tree, wanted]);
-    const root = tree?.elements.get(rootId);
+    // One hardware or software system realizes a system: it is the outermost level, not a part of the system.
+    const tops = tree?.topsOf(rootId) ?? [];
+    const root = tree?.elements.get(tops.length === 1 ? tops[0] : rootId);
     if (!model || !root) return <p className="uc-empty" role="status">{empty}</p>;
     // Another root or family starts at its top.
     return <DrillDownCanvas key={`${rootId} ${branch ?? ''}`} {...canvas} label={label} root={root} idOf={idOf} labelOf={labelOf} childrenOf={childrenOf} graphOf={graphOf}

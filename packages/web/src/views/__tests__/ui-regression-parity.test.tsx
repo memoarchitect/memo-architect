@@ -513,36 +513,33 @@ describe('NestedSystemExplorerPage', () => {
         expect(listed).not.toMatch(/Pump electronics|Pump software/);
     });
 
-    it('drills from the system of systems to a system, its hardware and a board, and back by the trail', async () => {
+    it('starts at the hardware that realizes the system, and drills to a board and back by the trail', async () => {
         show(<NestedSystemExplorerPage />);
         await press('Hardware', named('Discipline'));
         expect(text(named('System'))).toContain('Clinic fleet');
-        expect(crumbs()).toEqual(['Clinic fleet']);
-        await open('Infusion pump');
-        expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump']);
-        await open('Pump electronics');
+        expect(crumbs()).toEqual(['Pump electronics']);
         await open('Motor board');
-        expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump', 'Pump electronics', 'Motor board']);
+        expect(crumbs()).toEqual(['Pump electronics', 'Motor board']);
         await press('↑ Level up');
-        expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump', 'Pump electronics']);
-        await press('Infusion pump', trail());
-        expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump']);
+        expect(crumbs()).toEqual(['Pump electronics']);
+        await open('Motor board');
+        await press('Pump electronics', trail());
+        expect(crumbs()).toEqual(['Pump electronics']);
     });
 
     it('goes to the place of a row in the tree, whatever was open before', async () => {
         show(<NestedSystemExplorerPage />);
-        await press('Hardware', named('Discipline'));
-        for (const name of ['Infusion pump', 'Pump electronics', 'Motor board']) await open(name);
+        await open('Infusion pump');
+        await open('Patient monitor');
+        expect(crumbs().at(-1)).not.toBe('Infusion pump');
         await open('Infusion pump');
         expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump']);
-        await open('Pump electronics');
-        expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump', 'Pump electronics']);
     });
 
     it('shows the properties of a part that holds nothing without drilling into it', async () => {
         show(<NestedSystemExplorerPage />);
         await press('Hardware', named('Discipline'));
-        for (const name of ['Infusion pump', 'Pump electronics', 'Motor board', 'Motor driver']) await open(name);
+        for (const name of ['Motor board', 'Motor driver']) await open(name);
         expect(crumbs().at(-1)).toBe('Motor board');
         const panel = named('Selected element properties');
         expect(text(panel)).toContain('Drives the motor.');
@@ -550,15 +547,14 @@ describe('NestedSystemExplorerPage', () => {
     });
 
     it.each([
-        ['Logical', ['Flow controller'], ['Pump electronics', 'Pump software']],
-        ['Hardware', ['Pump electronics'], ['Flow controller', 'Pump software']],
-        ['Software', ['Pump software'], ['Flow controller', 'Pump electronics']],
-    ])('narrows a system to its %s parts and starts again from the top', async (discipline, kept, gone) => {
+        ['Logical', 'Clinic fleet', ['Infusion pump', 'Patient monitor'], ['Pump electronics', 'Pump software']],
+        ['Hardware', 'Pump electronics', ['Pump electronics'], ['Clinic fleet', 'Infusion pump', 'Flow controller', 'Pump software']],
+        ['Software', 'Pump software', ['Pump software'], ['Clinic fleet', 'Infusion pump', 'Flow controller', 'Pump electronics']],
+    ])('starts %s at its own top, and puts no other layer in it', async (discipline, top, kept, gone) => {
         show(<NestedSystemExplorerPage />);
         await open('Infusion pump');
         await press(discipline, named('Discipline'));
-        expect(crumbs()).toEqual(['Clinic fleet']);
-        await open('Infusion pump');
+        expect(crumbs()).toEqual([top]);
         const listed = rows(tree()).join('|');
         for (const name of kept) expect(listed).toContain(name);
         for (const name of gone) expect(listed).not.toContain(name);

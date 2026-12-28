@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { kindAttributes, type MemoElement, type MemoModelDTO } from '@engine/browser';
+import { kindAttributes, relationshipsOfType, type MemoElement, type MemoModelDTO } from '@engine/browser';
 import { isStaticViewer } from '../config/feature-flags';
 import { useSystemScopedElements } from '../hooks/useSystemScopedElements';
 import { getRelationshipsForElement, useModelStore } from '../store/model-store';
@@ -69,12 +69,16 @@ export function NestedSystemExplorerPage() {
         return () => window.removeEventListener('keydown', onKey);
     }, [focusMode]);
 
-    const activeRootId = systemScope.systemId ?? '';
+    const systemId = systemScope.systemId ?? '';
 
     const tree = useMemo(
         () => (model ? structureTree(withStructuralSupertypes(model), discipline) : null),
         [model, discipline],
     );
+
+    /** The tops of the layer: the system in Logical, and what realizes it in Hardware and Software. */
+    const tops = useMemo(() => (tree && systemId ? tree.topsOf(systemId) : []), [tree, systemId]);
+    const activeRootId = tops.find(id => id === drillPath[0]) ?? tops[0] ?? '';
 
     const validDrillPath = useMemo(() => {
         if (!activeRootId || !model) return [];
@@ -87,6 +91,11 @@ export function NestedSystemExplorerPage() {
     const directChildren = useMemo(
         () => (tree && focusId ? tree.childrenOf(focusId) : []),
         [tree, focusId],
+    );
+
+    const realized = useMemo(
+        () => (model ? relationshipsOfType(model, 'realizedBy').filter(link => link.targetId === focusId).flatMap(link => model.elements[link.sourceId]?.name ?? []) : []),
+        [model, focusId],
     );
 
     const viewsByElement = useMemo(() => {
@@ -232,7 +241,7 @@ export function NestedSystemExplorerPage() {
                 wide
                 title="Nested System Explorer"
                 tone={2}
-                about="Infinitely drill down from top-level systems into their logical, hardware, or software parts, one layer at a time, with live internal connections and inline properties."
+                about="Infinitely drill down from top-level systems through their logical parts, or through the hardware or software that realizes them, with live internal connections and inline properties."
                 tools={
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', width: '100%' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -240,7 +249,7 @@ export function NestedSystemExplorerPage() {
                                 <SystemSelect
                                     label="System"
                                     choices={systemScope.choices}
-                                    value={activeRootId}
+                                    value={systemId}
                                     onChange={next => {
                                         systemScope.setSystem(next);
                                         setDrillPath([next]);
@@ -258,7 +267,8 @@ export function NestedSystemExplorerPage() {
                                 value={discipline}
                                 onChange={next => {
                                     setDiscipline(next);
-                                    setDrillPath(activeRootId ? [activeRootId] : []);
+                                    setDrillPath([]);
+                                    setSelectedElementId(null);
                                 }}
                             />
                         </div>
@@ -289,7 +299,7 @@ export function NestedSystemExplorerPage() {
                     </div>
                 }
             >
-                {!activeRootId ? (
+                {!systemId ? (
                     <PageEmpty title="No systems found in this model yet." text="Add a System or SystemOfSystems definition to explore nested architecture." />
                 ) : (
                     <div style={focusMode
@@ -313,7 +323,7 @@ export function NestedSystemExplorerPage() {
                                 <SearchField value={treeSearch} onChange={setTreeSearch} placeholder="Filter nested parts…" />
                             </div>
                             <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '6px 6px' }}>
-                                {renderTreeBranch(activeRootId)}
+                                {tops.map(id => renderTreeBranch(id))}
                             </div>
                         </aside>}
 
@@ -383,6 +393,7 @@ export function NestedSystemExplorerPage() {
                                 <span style={{ marginLeft: 'auto', fontSize: 11.5, color: COLOR.muted }}>
                                     {directChildren.length} part{directChildren.length === 1 ? '' : 's'}
                                 </span>
+                                {discipline !== 'logical' && realized.length > 0 && <span style={{ fontSize: 11.5, color: COLOR.muted }}>Realizes {realized.join(', ')}</span>}
                             </nav>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: COLOR.muted }}>
                                 {focusMode && validDrillPath.length > 1 && (
@@ -409,7 +420,7 @@ export function NestedSystemExplorerPage() {
                                 {directChildren.length === 0 ? (
                                     <div style={{ padding: 32, textAlign: 'center', color: COLOR.muted }}>
                                         <p style={{ margin: '0 0 8px', fontSize: FONT.md, fontWeight: 600, color: COLOR.primary }}>
-                                            {focusElement?.name ?? 'This element'} has no nested {discipline} sub-parts.
+                                            {focusElement ? `${focusElement.name} has no nested ${discipline} parts.` : `The model has no ${discipline} that realizes ${model.elements[systemId]?.name ?? 'this system'}.`}
                                         </p>
                                         <p style={{ margin: 0, fontSize: FONT.sm }}>
                                             {focusMode

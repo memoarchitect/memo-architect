@@ -265,9 +265,10 @@ describe('ModelDrillDownCanvas', () => {
         expect(ibdGraph(fleet, { focus: 'board', tree }).nodes.map(({ id }) => id)).toEqual(['board', 'chip', 'spare']);
     });
 
-    it('keeps one family with what leads down to it', () => {
+    it('keeps one family, and starts at the hardware or software that realizes a system', () => {
         const hardware = structureTree(fleet, 'hardware');
-        expect([held('fleet', hardware), held('mower', hardware), held('drive', hardware)]).toEqual([['mower'], ['drive'], ['drive-hw']]);
+        expect([held('fleet', hardware), held('mower', hardware), held('drive', hardware)]).toEqual([['drive-hw'], ['drive-hw'], ['drive-hw']]);
+        expect([hardware.topsOf('mower'), hardware.topsOf('board'), hardware.topsOf('sweeper'), tree.topsOf('mower')]).toEqual([['drive-hw'], ['board'], [], ['mower']]);
         expect(held('mower', structureTree(fleet, 'software'))).toEqual(['mower-sw']);
         expect(held('mower', structureTree(fleet, 'logical'))).toEqual(['blade', 'drive']);
         // A system is logical itself, so one without logical parts is still listed.
@@ -333,6 +334,9 @@ describe('ModelDrillDownCanvas', () => {
         expect(onPath).toHaveBeenCalledWith(['drive']);
         show(<ModelDrillDownCanvas rootId="gone" />);
         expect(page.text()).toBe('This element is not in the model.');
+        show(<ModelDrillDownCanvas rootId="mower" branch="hardware" />);
+        await page.until(() => page.text().includes('Motor board'));
+        expect(page.text()).not.toContain('Mower');
     });
 });
 

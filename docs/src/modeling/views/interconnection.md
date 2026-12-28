@@ -135,7 +135,7 @@ view kilnNested : MemoNestedSystemView {
 ```
 
 Add `attribute :>> nestedStructure = NestedStructureKind::hardware;` to show one structure:
-`logical`, `hardware` or `software`.
+`logical`, `hardware` or `software`. Hardware and software open on what realizes the part, not on the part.
 
 It opens from the view list, and in a book or a dashboard like any other view. Open a part to
 go down, and select **Up one level** to go back. The drawing is worked out from the model, so it

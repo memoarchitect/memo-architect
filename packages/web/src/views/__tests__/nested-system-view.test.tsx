@@ -35,7 +35,7 @@ it('keeps the structure the view names, in a page that embeds it', async () => {
     useModelStore.setState({ selectedDiagramId: 'all' });
     page.show(<MemoryRouter><DiagramEmbedContext.Provider value={{ diagramId: 'hardware', readOnly: true }}><DiagramCanvas /></DiagramEmbedContext.Provider></MemoryRouter>);
     await page.until(() => parts().length > 1);
-    expect(parts()).toEqual(['mower', 'drive']);
+    expect(parts()).toEqual(['drive-hw', 'board']);
 });
 
 it('says so when the view names no part', () => {

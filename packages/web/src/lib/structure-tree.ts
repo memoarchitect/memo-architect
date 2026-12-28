@@ -24,10 +24,9 @@ import { isGroup, namedByGroup } from './workspace-scope';
 const TOP_KINDS = ['HardwareSystem', 'SoftwareSystem'];
 const HOLDS = new Set(['composes', 'containspart', 'realizedby']);
 
-/** What `list` holds of the family, without the logical parts in it, once it holds any. */
+/** What `list` holds of the family, with what stands under its other parts instead of those parts. */
 function ownFamily(list: string[], family: ReadonlySet<string>, childrenOf: ReadonlyMap<string, string[]>): string[] {
     const own = list.filter(id => family.has(id));
-    if (own.length === 0 || own.length === list.length) return list;
     const inside = new Set(own);
     for (const id of inside) for (const child of childrenOf.get(id) ?? []) inside.add(child);
     const passed = new Set(list.filter(id => !family.has(id))), beside: string[] = [];
@@ -41,12 +40,13 @@ function ownFamily(list: string[], family: ReadonlySet<string>, childrenOf: Read
 export interface StructureTree extends IbdTree {
     childrenOf: (id: string) => MemoElement[];
     definitionOf: (id: string) => string | undefined;
+    /** Where reading `id` starts: itself, or the hardware or software that realizes it when the tree keeps that family. */
+    topsOf: (id: string) => string[];
 }
 
 /**
- * `branch` keeps one family. A part with hardware or software of its own holds that and no logical part beside it: what
- * realizes its logical parts and is nowhere in its own hardware or software stands next to it. Without any of its own, it
- * keeps the parts that lead down to the family.
+ * `branch` keeps one family. Hardware and software realize a logical part and are never inside it, so their trees hold
+ * no logical part: `topsOf` a system gives what realizes it, and what realizes a part of it and is nowhere in that.
  */
 export function structureTree(model: MemoModelDTO, branch?: BreakdownBranch): StructureTree {
     const read = readModel(model);
@@ -93,6 +93,7 @@ export function structureTree(model: MemoModelDTO, branch?: BreakdownBranch): St
         const grouped = new Set([...found].filter(child => isGroup(model, child)).flatMap(group => namedByGroup(model, group, [...found])));
         return [...found].filter(child => !own.has(child) && !grouped.has(child)).sort((a, b) => elements.get(a)!.name.localeCompare(elements.get(b)!.name, undefined, { numeric: true }));
     };
+    let topsOf = (id: string) => [id];
     let shown = new Map([...elements.keys()].map(id => [id, children(id)]));
 
     if (branch) {
@@ -103,8 +104,9 @@ export function structureTree(model: MemoModelDTO, branch?: BreakdownBranch): St
         const reached = new Set(family);
         for (const id of reached) for (const parent of above.get(id) ?? []) reached.add(parent);
         const kept = new Map([...shown].map(([id, list]) => [id, list.filter(child => reached.has(child))]));
+        if (branch !== 'logical') topsOf = id => family.has(id) ? [id] : childrenMap.get(id) ?? [];
         shown = branch === 'logical' ? kept : new Map([...kept].map(([id, list]) => [id, ownFamily(list, family, kept)]));
     }
     const childrenMap = shown;
-    return { elements, childrenMap, definitionOf, childrenOf: id => (childrenMap.get(id) ?? []).map(child => elements.get(child)!) };
+    return { elements, childrenMap, definitionOf, topsOf, childrenOf: id => (childrenMap.get(id) ?? []).map(child => elements.get(child)!) };
 }
