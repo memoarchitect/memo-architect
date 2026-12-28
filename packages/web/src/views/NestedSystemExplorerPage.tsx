@@ -104,16 +104,6 @@ export function NestedSystemExplorerPage() {
         return map;
     }, [model]);
 
-    const drillInto = useCallback((targetId: string) => {
-        setDrillPath(prev => {
-            const base = prev.length > 0 && prev[0] === activeRootId ? prev : [activeRootId];
-            const existingIdx = base.indexOf(targetId);
-            if (existingIdx >= 0) return base.slice(0, existingIdx + 1);
-            return [...base, targetId];
-        });
-        setSelectedElementId(targetId);
-    }, [activeRootId]);
-
     const openFullProfile = useCallback((el: MemoElement) => {
         const store = useModelStore.getState();
         store.selectElement(el.id);
@@ -159,12 +149,12 @@ export function NestedSystemExplorerPage() {
         return tree.childrenOf(id).some(kid => matchesSubtree(kid.id, seen));
     };
 
-    const renderTreeBranch = (elId: string, depth: number, visited = new Set<string>()): React.ReactNode => {
-        if (visited.has(elId) || !tree) return null;
+    /** `above` leads from the root to this row, so a click goes to the row's own place whatever was open before. */
+    const renderTreeBranch = (elId: string, above: string[] = []): React.ReactNode => {
+        if (above.includes(elId) || !tree) return null;
         const el = model.elements[elId];
         if (!el) return null;
-        const nextVisited = new Set(visited);
-        nextVisited.add(elId);
+        const trail = [...above, elId], depth = above.length;
         const kids = tree.childrenOf(elId);
         const matchesSelf = !searchTerm || `${el.shortId ?? ''} ${el.name} ${el.kind}`.toLowerCase().includes(searchTerm);
         const matchingKids = searchTerm ? kids.filter(k => matchesSubtree(k.id)) : kids;
@@ -185,11 +175,11 @@ export function NestedSystemExplorerPage() {
                     label={<ExplorerElementIdentity element={el} selected={isFocused} />}
                     onToggle={kids.length > 0 ? () => toggleTreeExpand(elId) : undefined}
                     onClick={() => {
-                        if (kids.length > 0) drillInto(elId);
-                        else setSelectedElementId(elId);
+                        if (kids.length > 0) setDrillPath(trail);
+                        setSelectedElementId(elId);
                     }}
                 />
-                {isExpanded && matchingKids.map(kid => renderTreeBranch(kid.id, depth + 1, nextVisited))}
+                {isExpanded && matchingKids.map(kid => renderTreeBranch(kid.id, trail))}
             </div>
         );
     };
@@ -327,7 +317,7 @@ export function NestedSystemExplorerPage() {
                                 <SearchField value={treeSearch} onChange={setTreeSearch} placeholder="Filter nested parts…" />
                             </div>
                             <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: '6px 6px' }}>
-                                {renderTreeBranch(activeRootId, 0)}
+                                {renderTreeBranch(activeRootId)}
                             </div>
                         </aside>}
 

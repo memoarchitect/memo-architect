@@ -16,7 +16,7 @@ export interface IbdOptions extends AdapterOptions {
     depth?: number;
     /** What holds what, when it is more than the parts written inside one another (`lib/structure-tree.ts`). */
     tree?: IbdTree;
-    /** The connector types to draw; every relation that ends at a port when left out. */
+    /** The connector types to draw; every relation that ends at a port, and every connector, when left out. */
     connectors?: readonly string[];
 }
 
@@ -96,8 +96,10 @@ export function ibdGraph(model: MemoModelDTO, { focus, depth = Infinity, tree: g
         return folded === undefined ? undefined : { node: folded };
     };
     const wanted = connectors && new Set(connectors.map(type => type.split('::').pop()!.toLowerCase()));
+    // A connector may join two parts that have no ports, as logical parts do; the ontology says which types are one.
+    const joins = new Set((model.registries?.relationships ?? []).filter(({ isConnector }) => isConnector).map(({ name }) => name));
     const connects = (rel: MemoRelationship) => !COMPOSITION_REL_TYPES.has(rel.type)
-        && (wanted ? wanted.has(rel.type.toLowerCase()) : everyPort.has(rel.sourceId) || everyPort.has(rel.targetId));
+        && (wanted ? wanted.has(rel.type.toLowerCase()) : everyPort.has(rel.sourceId) || everyPort.has(rel.targetId) || joins.has(rel.type));
     const bindings = new Set((model.registries?.relationships ?? []).filter(({ nativeKeyword }) => nativeKeyword === 'bind').map(({ name }) => name));
     const flows = new Set<IbdFlowKind>();
     let bound = false;

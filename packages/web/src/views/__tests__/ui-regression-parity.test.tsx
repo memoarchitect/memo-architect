@@ -521,6 +521,14 @@ describe('NestedSystemExplorerPage', () => {
         expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump']);
     });
 
+    it('goes to the place of a row in the tree, whatever was open before', async () => {
+        show(<NestedSystemExplorerPage />);
+        for (const name of ['Infusion pump', 'Pump electronics', 'Motor board', 'Pump software']) await open(name);
+        expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump', 'Pump software']);
+        await open('Patient monitor');
+        expect(crumbs()).toEqual(['Clinic fleet', 'Patient monitor']);
+    });
+
     it('shows the properties of a part that holds nothing without drilling into it', async () => {
         show(<NestedSystemExplorerPage />);
         for (const name of ['Infusion pump', 'Pump electronics', 'Motor board', 'Motor driver']) await open(name);

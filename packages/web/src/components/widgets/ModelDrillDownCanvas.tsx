@@ -16,7 +16,7 @@ export interface ModelDrillDownCanvasProps extends Pick<DrillDownCanvasProps<Mem
     rootId: string;
     /** Only the logical parts, the hardware or the software, with what leads down to them. */
     branch?: BreakdownBranch;
-    /** The relationship types drawn as lines; every one that ends at a port when left out. */
+    /** The relationship types drawn as lines; every one that ends at a port, and every connector, when left out. */
     connectors?: readonly string[];
     onSelect?: (element: MemoElement) => void;
     empty?: ReactNode;

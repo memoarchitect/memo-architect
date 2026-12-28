@@ -60,6 +60,14 @@ describe('ibdGraph', () => {
         outside.relationships.push({ ...outside.relationships.find(rel => rel.type === 'flow')!, id: 'in-to-spare', sourceId: at('cart::battery::powerOut'), targetId: at('spareWheels') });
         expect(ibdGraph(outside, { depth: 0 }).edges).toMatchObject([{ source: at('cart'), target: at('spareWheels'), sourcePort: undefined }]);
     });
+    it('draws a connector between two parts that have no ports there, when the ontology says the type is one', () => {
+        const joined = structuredClone(cart), flow = cart.relationships.find(rel => rel.type === 'flow')!;
+        joined.relationships.push({ ...flow, id: 'exchange', type: 'exchange', sourceId: at('cart::battery'), targetId: at('cart::drive') });
+        const drawn = () => ibdGraph(joined, { focus: at('cart') }).edges.filter(({ id }) => id === 'exchange');
+        expect(drawn()).toEqual([]);
+        joined.registries!.relationships.push({ name: 'exchange', isConnector: true } as never);
+        expect(drawn()).toMatchObject([{ source: at('cart::battery'), target: at('cart::drive') }]);
+    });
     it('draws only the connector types it is given', () => {
         expect(ibdGraph(cart, { connectors: ['bind'] }).edges).toHaveLength(1);
     });
