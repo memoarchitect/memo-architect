@@ -270,6 +270,18 @@ describe('ModelDrillDownCanvas', () => {
         expect([held('fleet', hardware), held('mower', hardware), held('drive', hardware)]).toEqual([['mower'], ['drive'], ['drive-hw']]);
         expect(held('mower', structureTree(fleet, 'software'))).toEqual(['mower-sw']);
         expect(held('mower', structureTree(fleet, 'logical'))).toEqual(['blade', 'drive']);
+        // A system is logical itself, so one without logical parts is still listed.
+        expect(held('fleet', structureTree(fleet, 'logical'))).toEqual(['mower', 'sweeper']);
+    });
+
+    it('lists a system that a group names in the group, and not beside it', () => {
+        const { workspaces, ...rest } = fleet.workspaceMembership!;
+        const group = { ...fleet.elements.sweeper, id: 'cleaners', name: 'Cleaners' } as MemoElement;
+        const model = { ...fleet, elements: { ...fleet.elements, cleaners: group }, workspaceMembership: { ...rest, workspaces: [
+            ...workspaces.map(at => at.root === 'sweeper' ? { ...at, parents: ['fleet', 'cleaners'] } : at), { root: 'cleaners', scope: 'virtual', name: 'Cleaners', parents: ['fleet'] },
+        ] } } as typeof fleet;
+        expect(held('fleet', structureTree(model, 'logical'))).toEqual(['cleaners', 'mower']);
+        expect(held('cleaners', structureTree(model, 'logical'))).toEqual(['sweeper']);
     });
 
     it('puts no logical part beside the hardware a system has of its own', () => {

@@ -18,6 +18,7 @@ import type { IbdTree } from '../diagram/adapters/ibd';
 import { readModel } from '../diagram/adapters/reading';
 import { BRANCH_KIND, type BreakdownBranch } from './breakdown';
 import { drillTarget } from './system-navigator';
+import { isGroup, namedByGroup } from './workspace-scope';
 
 /** The kinds that stand at the top of their family, and are a system's even where no link says so. */
 const TOP_KINDS = ['HardwareSystem', 'SoftwareSystem'];
@@ -88,7 +89,9 @@ export function structureTree(model: MemoModelDTO, branch?: BreakdownBranch): St
         const definitions = new Set([...found].map(definitionOf));
         // A system the system of systems holds without a part of its own there stands as its definition.
         for (const { root, parents = [] } of workspaces) if (parents.some(parent => own.has(parent)) && elements.has(root) && !definitions.has(root)) found.add(root);
-        return [...found].filter(child => !own.has(child)).sort((a, b) => elements.get(a)!.name.localeCompare(elements.get(b)!.name, undefined, { numeric: true }));
+        // A group stands for the systems it names: they are read in it, and not beside it.
+        const grouped = new Set([...found].filter(child => isGroup(model, child)).flatMap(group => namedByGroup(model, group, [...found])));
+        return [...found].filter(child => !own.has(child) && !grouped.has(child)).sort((a, b) => elements.get(a)!.name.localeCompare(elements.get(b)!.name, undefined, { numeric: true }));
     };
     let shown = new Map([...elements.keys()].map(id => [id, children(id)]));
 
@@ -96,7 +99,7 @@ export function structureTree(model: MemoModelDTO, branch?: BreakdownBranch): St
         // Up from each of the family's parts, so a loop in the model ends where it was first reached.
         const above = new Map<string, string[]>();
         for (const [parent, list] of shown) for (const child of list) (above.get(child) ?? above.set(child, []).get(child)!).push(parent);
-        const family = new Set([...elements.values()].filter(element => !roots.has(element.id) && !roots.has(definitionOf(element.id) ?? '') && read.is(element, BRANCH_KIND[branch])).map(({ id }) => id));
+        const family = new Set([...elements.values()].filter(element => read.is(element, BRANCH_KIND[branch])).map(({ id }) => id));
         const reached = new Set(family);
         for (const id of reached) for (const parent of above.get(id) ?? []) reached.add(parent);
         const kept = new Map([...shown].map(([id, list]) => [id, list.filter(child => reached.has(child))]));
