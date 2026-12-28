@@ -24,7 +24,7 @@ import { viewWriteup } from '../lib/viewpoint-book';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { documentInRelease, functionalStructure, relationshipsOfType, type DiagramDTO, type MemoElement, type MemoModelDTO, type ViewpointDTO } from '@engine/browser';
-import { breakdownCards, breakdownGrowth, readBreakdown, type BreakdownBranch } from '../lib/breakdown';
+import { breakdownCards, breakdownGrowth, ownBranch, pageBranches, pageChildren, readBreakdown, type BreakdownBranch } from '../lib/breakdown';
 import { onlySystemOf } from '../lib/function-growth';
 import { FunctionTree, PartTree } from './ElementTree';
 import { useModelStore, getRegistries, getRelationshipsForElement } from '../store/model-store';
@@ -61,7 +61,6 @@ import {
     classifyTier,
     exploreAssurance,
     exploreBreadcrumb,
-    exploreDirectChildren,
     exploreFunctionsTreeForNode,
     exploreHardwareOverview,
     exploreBehaviorOverview,
@@ -496,9 +495,9 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         setCategoryFilter(prev => (prev === cat ? null : cat));
     };
 
-    // At non-SoS levels: strict same-layer children
+    // The direct children, the same parts the Breakdown starts with
     const directChildren = useMemo(
-        () => (model && node && node.level !== 'sos' ? exploreDirectChildren(model, node.id) : null),
+        () => (model && node ? pageChildren(model, node) : null),
         [model, node],
     );
 
@@ -994,21 +993,12 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         </div>
     );
 
-    const structureTabLabel =
-        node.level === 'sos'
-            ? 'Systems'
-            : node.level === 'system'
-                ? (directChildren?.heading === 'Systems' ? 'Systems' : 'Subsystems')
-                : node.tier === 'subsystem'
-                    ? 'Components'
-                    : node.bucket === 'functional'
-                        ? 'Subfunctions'
-                        : 'Structure';
-
-    const structureCount =
-        node.level === 'sos'
-            ? (sosGroupedRaw?.totalCount ?? 0)
-            : (directChildren?.items.length ?? 0);
+    const structureTabLabel = directChildren?.heading ?? 'Components';
+    const structureCount = directChildren?.items.length ?? 0;
+    // Systems further down, and those outside at the boundary, are listed after the direct children.
+    const listedDirectly = new Set(directChildren?.items.map(item => item.targetId));
+    const listsMoreSystems = [...(sosGroupedRaw?.internalGroups ?? []), ...(sosGroupedRaw?.externalGroups ?? [])]
+        .some(group => group.systems.some(system => !listedDirectly.has(system.targetId)));
 
     const assuranceTabs: Record<AssuranceSubTab, { title: string; items: MemoElement[]; empty: string; action?: { label: string; onClick: () => void } }> | null = assurance ? {
         'user-needs': {
@@ -1930,16 +1920,13 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                 {(() => {
                                     const parentCrumb = breadcrumbs.length > 1 ? breadcrumbs[breadcrumbs.length - 2] : null;
                                     const parentRef = parentCrumb ? { id: parentCrumb.id, label: parentCrumb.name } : null;
-                                    const isSoS = node.tier === 'sos';
-                                    const structuralBranch = node.bucket === 'hardware' ? 'hardware' as const
-                                        : node.bucket === 'software-module' || node.bucket === 'software-runtime' ? 'software' as const
-                                        : node.bucket === 'logical' || isSoS || node.tier === 'system' || node.tier === 'subsystem' ? 'logical' as const
-                                        : null;
-                                    if (structuralBranch) {
+                                    if (ownBranch(node)) {
                                         return (
                                             <section className="se-article-section" aria-label={`${node.name} breakdown`} style={{ marginTop: 28 }}>
                                                 <h2 className="se-article-h2">Breakdown</h2>
-                                                <PartTree model={model} id={node.id} name={node.name} branch={structuralBranch} parent={parentRef} onSelect={id => openNode(id)} />
+                                                {pageBranches(model, node).map(branch => (
+                                                    <PartTree key={branch} model={model} id={node.id} name={node.name} branch={branch} parent={parentRef} onSelect={id => openNode(id)} />
+                                                ))}
                                             </section>
                                         );
                                     }
@@ -1996,9 +1983,23 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                 />
                             ) : node.level === 'sos' && sosGrouped ? (
                                 <div className="se-sos-hierarchy">
+                                    {directChildren && directChildren.items.length > 0 && (
+                                        <SymmetricCardGroup
+                                            heading={directChildren.heading}
+                                            items={directChildren.items}
+                                            imageVersion={imageVersion}
+                                            viewMode={structureView}
+                                            onChangeViewMode={setStructureView}
+                                            groupByPackage={structureGroupByPkg}
+                                            onChangeGroupByPackage={setStructureGroupByPkg}
+                                            onSelect={item => openNode(item.targetId)}
+                                            onEditImage={id => setPickerTargetId(id)}
+                                        />
+                                    )}
+                                    {listsMoreSystems && <>
                                     <div className="se-group-head">
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                                            <h2 className="se-group-title">Systems</h2>
+                                            <h2 className="se-group-title">All systems</h2>
                                             <span className="se-tab-count">{sosGrouped.totalCount}</span>
                                             {categoryFilter && (
                                                 <button
@@ -2156,6 +2157,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
                                             No systems match category &ldquo;{categoryFilter}&rdquo;.
                                         </div>
                                     )}
+                                    </>}
                                 </div>
                             ) : (
                                 <>

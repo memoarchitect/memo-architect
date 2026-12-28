@@ -74,6 +74,20 @@ export function workspaceTree(options: readonly WorkspaceOption[], originOf: (ro
     return order(roots);
 }
 
+/** Whether an element is a group: a virtual system, which owns nothing and names systems. */
+export const isGroup = (model: MemoModelDTO, id: string): boolean => {
+    const root = model.workspaceMembership?.definitionOf?.[id] ?? id;
+    return model.workspaceMembership?.workspaces.some(workspace => workspace.root === root && workspace.scope === 'virtual') ?? false;
+};
+
+/** Those of `parts` a group names. */
+export function namedByGroup(model: MemoModelDTO, group: string, parts: readonly string[]): string[] {
+    const definitionOf = model.workspaceMembership?.definitionOf ?? {};
+    const root = definitionOf[group] ?? group;
+    const parentsOf = new Map((model.workspaceMembership?.workspaces ?? []).map(workspace => [workspace.root, workspace.parents]));
+    return parts.filter(id => id !== group && parentsOf.get(definitionOf[id] ?? id)?.includes(root));
+}
+
 /** One line of a system picker: the workspace, how deep it sits, and a word on what it is when that matters. */
 export interface SystemChoice {
     /** Unique per line: a system under two parents is two lines with the same `value`. */

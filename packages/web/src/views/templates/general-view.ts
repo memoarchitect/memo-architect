@@ -29,6 +29,7 @@ import {
     COMPOSITION_REL_TYPES, type CompositionTree,
 } from './composition-tree';
 import { toModelTypeSet } from '@engine/browser';
+import { isGroup, namedByGroup } from '../../lib/workspace-scope';
 import { resolveLegend } from './legend';
 
 export type GeneralViewMode = 'graph' | 'tree' | 'containment' | 'table';
@@ -176,19 +177,15 @@ function inPackages(tree: CompositionTree): CompositionTree {
  * view draws a group beside the systems it names, each is drawn once, in the group, as the Systems tree lists it.
  */
 function inGroups(tree: CompositionTree, model: MemoModelDTO): CompositionTree {
-    const workspaces = new Map((model.workspaceMembership?.workspaces ?? []).map(workspace => [workspace.root, workspace]));
-    if (![...workspaces.values()].some(workspace => workspace.scope === 'virtual')) return tree;
-    const workspaceOf = (id: string) => workspaces.get(model.workspaceMembership!.definitionOf[id] ?? id);
-    const groups = [...tree.elements.keys()].filter(id => workspaceOf(id)?.scope === 'virtual');
+    const groups = [...tree.elements.keys()].filter(id => isGroup(model, id));
     if (groups.length === 0) return tree;
     const childrenMap = new Map(tree.childrenMap);
     const placed = new Set<string>();
     for (const group of groups) {
         const owner = tree.elements.get(group)!.owner;
         if (!owner || !tree.elements.has(owner)) continue;
-        const root = workspaceOf(group)!.root;
         const beside = childrenMap.get(owner) ?? [];
-        const named = beside.filter(id => id !== group && workspaceOf(id)?.parents?.includes(root));
+        const named = namedByGroup(model, group, beside);
         const at = beside.findIndex(id => named.includes(id));
         const others = beside.map((id, index) => index === at ? group : id).filter(id => !named.includes(id));
         childrenMap.set(owner, at < 0 ? [...others.filter(id => id !== group), group] : others);
