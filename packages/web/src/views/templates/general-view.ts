@@ -171,6 +171,33 @@ function inPackages(tree: CompositionTree): CompositionTree {
     return { roots, childrenMap, elements: new Map([...packages, ...tree.elements]) };
 }
 
+/**
+ * The tree with the systems of a group inside the group. A virtual system owns nothing, it names systems: when a
+ * view draws a group beside the systems it names, each is drawn once, in the group, as the Systems tree lists it.
+ */
+function inGroups(tree: CompositionTree, model: MemoModelDTO): CompositionTree {
+    const workspaces = new Map((model.workspaceMembership?.workspaces ?? []).map(workspace => [workspace.root, workspace]));
+    if (![...workspaces.values()].some(workspace => workspace.scope === 'virtual')) return tree;
+    const workspaceOf = (id: string) => workspaces.get(model.workspaceMembership!.definitionOf[id] ?? id);
+    const groups = [...tree.elements.keys()].filter(id => workspaceOf(id)?.scope === 'virtual');
+    if (groups.length === 0) return tree;
+    const childrenMap = new Map(tree.childrenMap);
+    const placed = new Set<string>();
+    for (const group of groups) {
+        const owner = tree.elements.get(group)!.owner;
+        if (!owner || !tree.elements.has(owner)) continue;
+        const root = workspaceOf(group)!.root;
+        const beside = childrenMap.get(owner) ?? [];
+        const named = beside.filter(id => id !== group && workspaceOf(id)?.parents?.includes(root));
+        const at = beside.findIndex(id => named.includes(id));
+        const others = beside.map((id, index) => index === at ? group : id).filter(id => !named.includes(id));
+        childrenMap.set(owner, at < 0 ? [...others.filter(id => id !== group), group] : others);
+        if (named.length > 0) childrenMap.set(group, [...(childrenMap.get(group) ?? []), ...named]);
+        placed.add(group);
+    }
+    return { roots: tree.roots.filter(id => !placed.has(id)), childrenMap, elements: tree.elements };
+}
+
 export function buildGeneralViewTree(
     model: MemoModelDTO,
     viewpointFilter?: (el: MemoElement) => boolean,
@@ -200,12 +227,13 @@ export function buildGeneralViewTree(
     const compositions = usageLevel
         ? model.relationships.filter(r => (types ?? COMPOSITION_REL_TYPES).has(r.type))
         : definitionLevelComposition(model.relationships, model.elements, definitions, types);
-    const full = buildCompositionTree(
+    const composed = buildCompositionTree(
         elements,
         compositions,
         types,
         buildOwnershipTest(model.registries?.kinds),
     );
+    const full = usageLevel ? inGroups(composed, model) : composed;
     warnIfMixedKindFamilies(full, model.registries?.kinds, viewElement?.name);
 
     if (byPackage) return inPackages(full);

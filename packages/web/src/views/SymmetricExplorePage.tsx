@@ -23,7 +23,7 @@ import { viewWriteup } from '../lib/viewpoint-book';
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { documentInRelease, functionalStructure, type DiagramDTO, type MemoElement, type MemoModelDTO, type ViewpointDTO } from '@engine/browser';
+import { documentInRelease, functionalStructure, relationshipsOfType, type DiagramDTO, type MemoElement, type MemoModelDTO, type ViewpointDTO } from '@engine/browser';
 import { breakdownCards, breakdownGrowth, readBreakdown, type BreakdownBranch } from '../lib/breakdown';
 import { onlySystemOf } from '../lib/function-growth';
 import { FunctionTree, PartTree } from './ElementTree';
@@ -565,6 +565,9 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         const defOf = model.workspaceMembership?.definitionOf ?? {};
         const byName = (a: MemoElement, b: MemoElement) => (a.attributes?.label || a.name).localeCompare(b.attributes?.label || b.name);
 
+        // The realizing system says where an item belongs; where it is written decides only while nothing realizes it.
+        const realized = new Set(['realizesCapability', 'realizesFeature'].flatMap(type => relationshipsOfType(model, type).map(rel => rel.targetId)));
+
         const matchSetFor = (targetId: string, defId?: string) => {
             const set = new Set<string>([targetId]);
             if (defId) set.add(defId);
@@ -587,7 +590,7 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
             const feats: MemoElement[] = [];
             for (const el of Object.values(model.elements)) {
                 let inScope = neighbors.has(el.id);
-                if (!inScope && includeLevel) {
+                if (!inScope && includeLevel && !realized.has(el.id)) {
                     const h = home?.[el.id];
                     if (h && matchIds.has(h)) inScope = true;
                     else if (allowUnhomed && !h) inScope = true;
@@ -609,8 +612,12 @@ export function SymmetricExplorePage({ nodeId }: { nodeId?: string }) {
         if (own.caps.length > 0) capGroups.push({ groupId: node.id, groupLabel: node.name, isOwn: true, items: own.caps });
         if (own.feats.length > 0) featGroups.push({ groupId: node.id, groupLabel: node.name, isOwn: true, items: own.feats });
 
+        // The systems of systems inside this one, which the groups below name only by their systems.
+        const nestedSos = (model.workspaceMembership?.workspaces ?? [])
+            .filter(workspace => workspace.scope === 'sos' && workspace.parents?.includes(node.definitionId ?? node.id))
+            .map(workspace => ({ targetId: workspace.root, name: workspace.name }));
         const childItems = node.level === 'sos' && sosGroupedRaw
-            ? sosGroupedRaw.internalGroups.flatMap(g => g.systems)
+            ? [...nestedSos, ...sosGroupedRaw.internalGroups.flatMap(g => g.systems)]
             : (directChildren?.items ?? []);
 
         const allCaps = [...own.caps];
