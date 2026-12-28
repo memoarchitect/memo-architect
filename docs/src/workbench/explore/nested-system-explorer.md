@@ -7,11 +7,11 @@
 ## How It Works
 
 - **System-scoped starting point:** Pick the **System of Systems** or any constituent **System** from the top-left tree dropdown. Architect derives the live composition hierarchy and internal port connections directly from your compiled SysML v2 model—no manual diagram wiring required.
-- **Layer filtering:** Filter the tree and diagram to **All layers**, **Logical**, **Hardware**, or **Software** without losing your current drill-down context.
+- **One layer at a time:** The tree and the diagram show the **Logical** parts, the **Hardware**, or the **Software**, and never mix them. The explorer opens on **Logical**. Another layer starts again from the top of the system you picked.
 - **Live inspector:** Selecting any box updates the right-hand panel with its **Description**, **Properties**, **Relations**, and **Connected Diagrams** (clicking **Profile** opens its full element page).
 - **Focus Mode:** Clicking **Focus mode** (top-right or above the canvas) hides the left tree and right inspector to maximize the diagram. In Focus Mode, **single-clicking any child box** drills directly into its internal diagram; use the breadcrumb trail to step back up or press `Esc` to exit.
 
 ## Common Workflows
 
-1. **Architecture design review:** Enter **Focus mode**, start at the System of Systems, and click down through constituent systems → subsystems → boards → software modules while walking reviewers through live port connections.
+1. **Architecture design review:** Enter **Focus mode**, start at the System of Systems, and click down through constituent systems → subsystems, then switch to **Hardware** or **Software** for the boards or the modules, while walking reviewers through live port connections.
 2. **Trace an internal interface:** Click any subsystem in the left tree to inspect its internal connectors, then open **Relations** in the right inspector to verify linked requirements or risks.

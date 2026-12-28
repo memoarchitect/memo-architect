@@ -504,14 +504,22 @@ describe('NestedSystemExplorerPage', () => {
     const nested = { ...model, relationships: [...model.relationships, link('composes', 'Fleet', 'Pump'), link('composes', 'Fleet', 'Monitor')] } as unknown as MemoModelDTO;
     beforeEach(() => useModelStore.setState({ model: nested }));
 
+    it('opens on the logical parts, and has no setting that mixes the layers', async () => {
+        show(<NestedSystemExplorerPage />);
+        expect([...named('Discipline').querySelectorAll('button')].map(text)).toEqual(['Logical', 'Hardware', 'Software']);
+        await open('Infusion pump');
+        const listed = rows(tree()).join('|');
+        expect(listed).toContain('Flow controller');
+        expect(listed).not.toMatch(/Pump electronics|Pump software/);
+    });
+
     it('drills from the system of systems to a system, its hardware and a board, and back by the trail', async () => {
         show(<NestedSystemExplorerPage />);
+        await press('Hardware', named('Discipline'));
         expect(text(named('System'))).toContain('Clinic fleet');
         expect(crumbs()).toEqual(['Clinic fleet']);
-        expect(text(trail())).toContain('2 parts');
         await open('Infusion pump');
         expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump']);
-        expect(rows(tree()).join('|')).toMatch(/Flow controller.*Pump electronics.*Pump software/);
         await open('Pump electronics');
         await open('Motor board');
         expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump', 'Pump electronics', 'Motor board']);
@@ -523,14 +531,17 @@ describe('NestedSystemExplorerPage', () => {
 
     it('goes to the place of a row in the tree, whatever was open before', async () => {
         show(<NestedSystemExplorerPage />);
-        for (const name of ['Infusion pump', 'Pump electronics', 'Motor board', 'Pump software']) await open(name);
-        expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump', 'Pump software']);
-        await open('Patient monitor');
-        expect(crumbs()).toEqual(['Clinic fleet', 'Patient monitor']);
+        await press('Hardware', named('Discipline'));
+        for (const name of ['Infusion pump', 'Pump electronics', 'Motor board']) await open(name);
+        await open('Infusion pump');
+        expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump']);
+        await open('Pump electronics');
+        expect(crumbs()).toEqual(['Clinic fleet', 'Infusion pump', 'Pump electronics']);
     });
 
     it('shows the properties of a part that holds nothing without drilling into it', async () => {
         show(<NestedSystemExplorerPage />);
+        await press('Hardware', named('Discipline'));
         for (const name of ['Infusion pump', 'Pump electronics', 'Motor board', 'Motor driver']) await open(name);
         expect(crumbs().at(-1)).toBe('Motor board');
         const panel = named('Selected element properties');

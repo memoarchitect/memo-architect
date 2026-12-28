@@ -23,12 +23,30 @@ import { drillTarget } from './system-navigator';
 const TOP_KINDS = ['HardwareSystem', 'SoftwareSystem'];
 const HOLDS = new Set(['composes', 'containspart', 'realizedby']);
 
+/** What `list` holds of the family, without the logical parts in it, once it holds any. */
+function ownFamily(list: string[], family: ReadonlySet<string>, childrenOf: ReadonlyMap<string, string[]>): string[] {
+    const own = list.filter(id => family.has(id));
+    if (own.length === 0 || own.length === list.length) return list;
+    const inside = new Set(own);
+    for (const id of inside) for (const child of childrenOf.get(id) ?? []) inside.add(child);
+    const passed = new Set(list.filter(id => !family.has(id))), beside: string[] = [];
+    for (const id of passed) for (const child of childrenOf.get(id) ?? []) {
+        if (!family.has(child)) passed.add(child);
+        else if (!inside.has(child)) { inside.add(child); beside.push(child); }
+    }
+    return [...own, ...beside];
+}
+
 export interface StructureTree extends IbdTree {
     childrenOf: (id: string) => MemoElement[];
     definitionOf: (id: string) => string | undefined;
 }
 
-/** `branch` keeps one family, with what leads down to it. */
+/**
+ * `branch` keeps one family. A part with hardware or software of its own holds that and no logical part beside it: what
+ * realizes its logical parts and is nowhere in its own hardware or software stands next to it. Without any of its own, it
+ * keeps the parts that lead down to the family.
+ */
 export function structureTree(model: MemoModelDTO, branch?: BreakdownBranch): StructureTree {
     const read = readModel(model);
     const kinds = Object.values(BRANCH_KIND);
@@ -72,17 +90,18 @@ export function structureTree(model: MemoModelDTO, branch?: BreakdownBranch): St
         for (const { root, parents = [] } of workspaces) if (parents.some(parent => own.has(parent)) && elements.has(root) && !definitions.has(root)) found.add(root);
         return [...found].filter(child => !own.has(child)).sort((a, b) => elements.get(a)!.name.localeCompare(elements.get(b)!.name, undefined, { numeric: true }));
     };
-    const whole = new Map([...elements.keys()].map(id => [id, children(id)]));
+    let shown = new Map([...elements.keys()].map(id => [id, children(id)]));
 
-    let kept: ReadonlySet<string> | undefined;
     if (branch) {
         // Up from each of the family's parts, so a loop in the model ends where it was first reached.
         const above = new Map<string, string[]>();
-        for (const [parent, list] of whole) for (const child of list) (above.get(child) ?? above.set(child, []).get(child)!).push(parent);
-        const reached = new Set([...elements.values()].filter(element => !roots.has(element.id) && !roots.has(definitionOf(element.id) ?? '') && read.is(element, BRANCH_KIND[branch])).map(({ id }) => id));
+        for (const [parent, list] of shown) for (const child of list) (above.get(child) ?? above.set(child, []).get(child)!).push(parent);
+        const family = new Set([...elements.values()].filter(element => !roots.has(element.id) && !roots.has(definitionOf(element.id) ?? '') && read.is(element, BRANCH_KIND[branch])).map(({ id }) => id));
+        const reached = new Set(family);
         for (const id of reached) for (const parent of above.get(id) ?? []) reached.add(parent);
-        kept = reached;
+        const kept = new Map([...shown].map(([id, list]) => [id, list.filter(child => reached.has(child))]));
+        shown = branch === 'logical' ? kept : new Map([...kept].map(([id, list]) => [id, ownFamily(list, family, kept)]));
     }
-    const childrenMap = new Map([...whole].map(([id, list]) => [id, kept ? list.filter(child => kept.has(child)) : list]));
+    const childrenMap = shown;
     return { elements, childrenMap, definitionOf, childrenOf: id => (childrenMap.get(id) ?? []).map(child => elements.get(child)!) };
 }

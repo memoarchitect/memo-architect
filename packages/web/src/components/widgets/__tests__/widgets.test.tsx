@@ -272,6 +272,17 @@ describe('ModelDrillDownCanvas', () => {
         expect(held('mower', structureTree(fleet, 'logical'))).toEqual(['blade', 'drive']);
     });
 
+    it('puts no logical part beside the hardware a system has of its own', () => {
+        const item = (id: string, extra: Partial<MemoElement>) => ({ ...fleet.elements['drive-hw'], id, name: id, ...extra }) as MemoElement;
+        const link = (type: string, sourceId: string, targetId: string) => ({ ...fleet.relationships[0], id: `${type} ${sourceId} ${targetId}`, type, sourceId, targetId });
+        const model = { ...fleet, elements: { ...fleet.elements, 'mower-hw': item('mower-hw', {}), 'blade-hw': item('blade-hw', { kind: 'HardwareComponent' }) },
+            relationships: [...fleet.relationships, link('realizedBy', 'mower', 'mower-hw'), link('composes', 'mower-hw', 'drive-hw'), link('realizedBy', 'blade', 'blade-hw')] };
+        const hardware = structureTree(model, 'hardware');
+        // The drive's electronics are in the mower's hardware; the blade's are not, so they stand beside it.
+        expect(held('mower', hardware)).toEqual(['mower-hw', 'blade-hw']);
+        expect(held('mower-hw', hardware)).toEqual(['drive-hw']);
+    });
+
     it('draws a definition with its ports, its parts and what runs between them', () => {
         const graph = ibdGraph(fleet, { focus: 'mower', depth: 1, tree });
         expect(graph.nodes.map(({ id, parentId, ports }) => [id, parentId, ports?.map(port => port.id)])).toEqual([

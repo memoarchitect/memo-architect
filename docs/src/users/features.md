@@ -80,7 +80,7 @@ order. The flow list starts collapsed. Expand it to select a different diagram.
 ### Nested System Explorer
 
 **Nested System Explorer** opens a system as an internal block diagram and goes down into its
-parts, one level at a time. Show all layers, or only the logical, hardware or software parts.
+parts, one level at a time. It shows the logical parts, the hardware or the software, never mixed.
 The inspector beside the diagram describes the part you select.
 
 To keep such a drawing in a viewpoint or a book, write it in the model as a
