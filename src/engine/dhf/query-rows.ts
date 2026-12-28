@@ -504,7 +504,7 @@ function executeElementQuery(spec: MemoQuerySpec, ctx: RowContext): MemoElement[
     }
 
     // 4. Sort
-    if (spec.sort) elements = sortRows(elements, spec.sort, el => getField(el, spec.sort!));
+    if (spec.sort) elements = sortRows(elements, spec.sort, el => rowField(el, spec.sort!, ctx));
 
     // 5. Limit
     if (spec.limit && spec.limit > 0) elements = elements.slice(0, spec.limit);
@@ -651,7 +651,81 @@ export function enumInWords(raw: string): string {
 
 /** Read `field` off a row, whichever kind of row it is. */
 export function rowField(row: QueryRow, field: string, ctx: RowContext): unknown {
-    return isRelationshipRow(row) ? getRelField(row, field, ctx) : getField(row, field);
+    if (isRelationshipRow(row)) return getRelField(row, field, ctx);
+    return field === COMPONENT ? componentOf(row, ctx)?.name : getField(row, field);
+}
+
+/** The field that names the part an element sits in: for a port, the component it is a port of. */
+const COMPONENT = 'component';
+
+/**
+ * The nearest part that holds an element, past the ports it may be nested in. A port declared beside the parts has no
+ * owner of its own: the part that takes it in is at the other end of a `composes` link.
+ */
+function componentOf(el: MemoElement, ctx: RowContext): MemoElement | undefined {
+    const seen = new Set<string>();
+    for (let at: MemoElement | undefined = el; at && !seen.has(at.id);) {
+        seen.add(at.id);
+        const owner: MemoElement | undefined = at.owner ? ctx.element(at.owner) : undefined;
+        const composer: MemoRelationship | undefined = ctx.related(at.id, 'composes', 'incoming')[0];
+        const holder: MemoElement | undefined = owner && owner.construct !== 'package' ? owner
+            : composer && ctx.element(composer.sourceId);
+        if (holder && holder.construct !== 'port') return holder;
+        at = holder;
+    }
+    return undefined;
+}
+
+/** A component's name, followed by as many of the parts above it as tell it from the others of that name. */
+function componentLabels(holders: readonly MemoElement[], ctx: RowContext): Map<string, string> {
+    const path = (holder: MemoElement) => {
+        const names: string[] = [];
+        const seen = new Set<string>();
+        for (let at: MemoElement | undefined = holder; at && !seen.has(at.id); at = componentOf(at, ctx)) {
+            seen.add(at.id);
+            names.push(at.name);
+        }
+        return names;
+    };
+    const labels = new Map<string, string>();
+    for (const name of new Set(holders.map(holder => holder.name))) {
+        const same = holders.filter(holder => holder.name === name);
+        const paths = same.map(path);
+        const longest = Math.max(...paths.map(names => names.length));
+        const cut = (names: string[], depth: number) => names.slice(1, depth).join(' in ');
+        let depth = 1;
+        while (depth < longest && new Set(paths.map(names => cut(names, depth))).size < same.length) depth++;
+        const told = new Set(paths.map(names => cut(names, depth))).size === same.length;
+        same.forEach((holder, i) => {
+            const above = told ? cut(paths[i], depth) : holder.id;
+            labels.set(holder.id, same.length > 1 && above ? `${holder.name} (${above})` : holder.name);
+        });
+    }
+    return labels;
+}
+
+/**
+ * The rows of a `display: grouped` block, by its `group_by:` field. Components are kept apart by id, listed by name,
+ * and two of one name are told apart by what holds them.
+ */
+export function groupRows(spec: MemoQuerySpec, rows: readonly QueryRow[], ctx: RowContext): { label: string; rows: QueryRow[] }[] {
+    const field = spec.group_by || (selectsRelationships(spec) ? 'type' : 'layer');
+    const groups = new Map<string, { label: string; rows: QueryRow[]; holder?: MemoElement }>();
+    for (const row of rows) {
+        const holder = field === COMPONENT && !isRelationshipRow(row) ? componentOf(row, ctx) : undefined;
+        const label = holder ? holder.name : String(rowField(row, field, ctx) ?? (field === COMPONENT ? 'In no component' : 'Other'));
+        const key = holder?.id ?? label;
+        const group = groups.get(key);
+        if (group) group.rows.push(row);
+        else groups.set(key, { label, rows: [row], ...(holder ? { holder } : {}) });
+    }
+    const list = [...groups.values()];
+    if (field === COMPONENT) {
+        const labels = componentLabels(list.flatMap(group => group.holder ?? []), ctx);
+        for (const group of list) if (group.holder) group.label = labels.get(group.holder.id)!;
+        list.sort((a, b) => Number(!a.holder) - Number(!b.holder) || a.label.localeCompare(b.label));
+    }
+    return list.map(({ label, rows: members }) => ({ label, rows: members }));
 }
 
 /**

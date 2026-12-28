@@ -119,6 +119,16 @@ describe('renderDhfDocumentHtml', () => {
         expect(render('MATCH (h:Hazard) RETURN x.name')).toContain('`x` is not a variable');
     });
 
+    it('shows the groups of a grouped table, as the export does', () => {
+        const ports = { elements: {
+            pump: { id: 'pump', name: 'Pump', kind: 'Part', construct: 'part', layer: 'logical', attributes: {} },
+            flow: { id: 'flow', name: 'flowOut', kind: 'LogicalPort', construct: 'port', owner: 'pump', layer: 'logical', attributes: {} },
+        } } as unknown as MemoModelDTO;
+        const html = renderDhfDocumentHtml('```memo-query\nkind: LogicalPort\ndisplay: grouped\ngroup_by: component\ncolumns: name\n```', ports, settings(), doc());
+        expect(html).toContain('Pump (1)');
+        expect(html).toContain('<td>flowOut</td>');
+    });
+
     it('renders memo-query count display', () => {
         const md = '```memo-query\nkind: Hazard\ndisplay: count\nlabel: Total hazards\n```';
         const html = renderDhfDocumentHtml(md, model, settings(), doc());

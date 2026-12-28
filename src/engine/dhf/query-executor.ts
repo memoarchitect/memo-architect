@@ -40,7 +40,7 @@ import { interfacesDocument } from '../analysis/interfaces-document.js';
 import { exchangesDocument } from '../analysis/spectra-document.js';
 import { diagramEmbedFromQuery, diagramNote, diagramTextMarkdown, resolveDiagramRef } from './diagram-embed.js';
 import {
-    MemoQueryError, executeQuery as selectRows, htmlCommentRanges, interfacesLayoutOf, isCommentedOut, parseColumn, parseMemoQuery, enumInWords,
+    MemoQueryError, executeQuery as selectRows, groupRows, htmlCommentRanges, interfacesLayoutOf, isCommentedOut, parseColumn, parseMemoQuery, enumInWords,
     resolveColumns, rowField, selectsDiagram, selectsExchanges, selectsInterfaces, selectsRelationships, validateExchangesSpec, validateInterfacesSpec,
     validateQuerySpec as validateRows, type MemoQuerySpec, type QueryRow, type RowContext,
 } from './query-rows.js';
@@ -90,7 +90,7 @@ export function renderQueryResult(
     switch (display) {
         case 'table': return renderTable(spec, rows, read);
         case 'list': return renderList(spec, rows, read);
-        case 'grouped': return renderGrouped(spec, rows, read);
+        case 'grouped': return renderGrouped(spec, rows, ctx, read);
         case 'matrix': return renderMatrix(spec, rows, read);
         case 'count': return spec.label
             ? `\n**${spec.label}:** ${rows.length}\n`
@@ -135,22 +135,10 @@ function renderList(spec: MemoQuerySpec, rows: QueryRow[], read: ReadField): str
     return '\n' + rows.map(line).join('\n') + '\n';
 }
 
-function renderGrouped(spec: MemoQuerySpec, rows: QueryRow[], read: ReadField): string {
-    const groupField = spec.group_by || (selectsRelationships(spec) ? 'type' : 'layer');
-    const groups = new Map<string, QueryRow[]>();
-
-    for (const row of rows) {
-        const key = String(read(row, groupField) ?? 'Other');
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key)!.push(row);
-    }
-
-    const parts: string[] = [];
-    for (const [key, group] of groups) {
-        parts.push(`\n**${enumInWords(key)}** (${group.length})\n`);
-        parts.push(renderTable(spec, group, read));
-    }
-    return parts.join('');
+function renderGrouped(spec: MemoQuerySpec, rows: QueryRow[], ctx: QueryContext, read: ReadField): string {
+    return groupRows(spec, rows, ctx)
+        .map(group => `\n**${enumInWords(group.label)}** (${group.rows.length})\n${renderTable(spec, group.rows, read)}`)
+        .join('');
 }
 
 function renderMatrix(spec: MemoQuerySpec, rows: QueryRow[], read: ReadField): string {

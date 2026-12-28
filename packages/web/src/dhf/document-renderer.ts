@@ -29,7 +29,7 @@
 
 import { columnCell, columnLabel } from './query-columns';
 import { documentRows } from './query-context';
-import { exchangesDocument, executeQuery, selectsExchanges, validateExchangesSpec, interfacesDocument, interfacesLayout, parseColumn, parseInterfacesDirective, parseMemoQuery, renderGraphQuery, selectsGraph, resolveColumns, rowField, type QueryRow, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
+import { enumInWords, exchangesDocument, executeQuery, groupRows, selectsExchanges, validateExchangesSpec, interfacesDocument, interfacesLayout, parseColumn, parseInterfacesDirective, parseMemoQuery, renderGraphQuery, selectsGraph, resolveColumns, rowField, type QueryRow, type InterfacesLayout, type InterfacesQuery, type MemoModelDTO } from '@engine/browser';
 import type { DhfSettings, DhfDoc } from '../store/model-store';
 import { effectiveVersion, effectiveProductName, resolveDocumentSystem } from './document-chrome';
 import { extractFrontmatterScalar } from './template-utils';
@@ -428,10 +428,19 @@ function resolveDirectives(
         }
         const cols = resolveColumns(spec).map(parseColumn);
         const header = cols.map(c => `<th>${escapeHtml(columnLabel(c))}</th>`).join('');
-        const body = rows.slice(0, PREVIEW_ROWS).map(row => {
+        const line = (row: QueryRow) => {
             const cells = cols.map(c => `<td>${escapeHtml(columnCell(rowField(row, c.field, ctx), c, model.registries?.unitTable))}</td>`).join('');
             return `<tr>${cells}</tr>`;
-        }).join('');
+        };
+        let left = PREVIEW_ROWS;
+        const body = displayStr === 'grouped'
+            ? groupRows(spec, rows, ctx).map(group => {
+                if (left <= 0) return '';
+                const shown = group.rows.slice(0, left);
+                left -= shown.length;
+                return `<tr><th colspan="${cols.length}">${escapeHtml(enumInWords(group.label))} (${group.rows.length})</th></tr>${shown.map(line).join('')}`;
+            }).join('')
+            : rows.slice(0, PREVIEW_ROWS).map(line).join('');
         const more = rows.length > PREVIEW_ROWS
             ? `<tr><td colspan="${cols.length}" style="color:#9CA3AF;font-size:11px">…and ${rows.length - PREVIEW_ROWS} more</td></tr>` : '';
         return `<div class="query-preview"><table><thead><tr>${header}</tr></thead><tbody>${body}${more}</tbody></table></div>`;
