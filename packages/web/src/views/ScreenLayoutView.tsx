@@ -122,8 +122,8 @@ export function ScreenLayoutView({
     }, [drawMode]);
 
     const scene = useMemo(
-        () => computeScreenLayout(model, { captureId: activeCaptureId }),
-        [model, activeCaptureId],
+        () => computeScreenLayout(model, { captureId: activeCaptureId, screenId: diagram.properties?.subjectElement }),
+        [model, activeCaptureId, diagram.properties?.subjectElement],
     );
 
     const visible = useMemo(() => {
