@@ -382,6 +382,16 @@ describe('floating actions', () => {
         const m = model([root, step1, step2], relationships);
         expect(findFloatingActions([root, step1, step2], m)).toEqual([]);
     });
+
+    it('does not report an action that a step performs, but still reports a loose step', () => {
+        const [step1, step2, loose, performed] = ['step1', 'step2', 'loose', 'performed'].map(id => el(id));
+        const link = (id: string, type: string, sourceId: string, targetId: string): MemoRelationship =>
+            ({ id, type, sourceId, targetId, sourceEnd: '', targetEnd: '', file: '' });
+        const m = model([step1, step2, loose, performed], [
+            link('s1', 'succession', 'step1', 'step2'), link('p1', 'performs', 'step1', 'performed'),
+        ]);
+        expect(findFloatingActions([step1, step2, loose, performed], m).map(action => action.id)).toEqual(['loose']);
+    });
 });
 
 describe('flatExpandedGroups', () => {

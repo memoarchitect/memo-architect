@@ -47,6 +47,8 @@ export { activityNodeType, isControlNode };
  * not also participate in the flow around it. Either way, "floating" is a
  * question for the leaf steps that are supposed to sit in a succession chain,
  * so any action that is itself a parent (has children) is exempt.
+ *
+ * So is an action that a step performs: the step carries its place in the order.
  */
 export function findFloatingActions(
     actions: MemoElement[],
@@ -64,8 +66,11 @@ export function findFloatingActions(
             .map(el => el.parentAction)
             .filter((id): id is string => Boolean(id)),
     );
-    return actions.filter(action =>
-        !isControlNode(action, registries) && !connected.has(action.id) && !hasChildren.has(action.id));
+    const performed = new Set(relationshipsOfType(model, 'performs')
+        .filter(relationship => actionIds.has(relationship.sourceId))
+        .map(relationship => relationship.targetId));
+    return actions.filter(action => !isControlNode(action, registries)
+        && !connected.has(action.id) && !hasChildren.has(action.id) && !performed.has(action.id));
 }
 
 // ─── Element collection ──────────────────────────────────────────────────────
