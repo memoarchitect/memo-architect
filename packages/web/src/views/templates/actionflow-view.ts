@@ -470,6 +470,9 @@ export function assignLanes(
 const PORT_ROW_HEIGHT = 18;
 const HEADER_HEIGHT = 36;
 const ALLOC_BADGE_HEIGHT = 20;
+/** Height of one more line of performers' names, and the width of one character of them. */
+const ALLOC_LINE_HEIGHT = 14;
+const ALLOC_CHAR_WIDTH = 5;
 /** One variant's line on a step it refines. */
 const VARIANT_ROW_HEIGHT = 20;
 
@@ -562,6 +565,7 @@ function uniformCardExtent(
     registries?: OntologyRegistriesDTO,
     variantRows: ReadonlyMap<string, number> = new Map(),
     buttonsOf: (id: string) => number = () => 0,
+    performersOf: (id: string) => string | undefined = () => undefined,
 ): number {
     const cards = actions.filter(el => {
         const type = activityNodeType(el, registries);
@@ -572,19 +576,21 @@ function uniformCardExtent(
     if (direction === 'horizontal') {
         return Math.min(CARD_MAX_WIDTH, Math.max(...cards.map(preferredCardWidth)));
     }
-    return Math.max(...cards.map(el => cardBodyHeight(portsByAction.get(el.id), el, variantRows.get(el.id)) + HEADER_HEIGHT
+    return Math.max(...cards.map(el => cardBodyHeight(portsByAction.get(el.id), performersOf(el.id), cardWidthDown(el, buttonsOf(el.id)), variantRows.get(el.id)) + HEADER_HEIGHT
         + (titleLines(el, cardWidthDown(el, buttonsOf(el.id)), buttonsOf(el.id)) - 1) * TITLE_LINE_HEIGHT));
 }
 
 /** Height below the title: port rows and the allocation badge. */
 function cardBodyHeight(
     ports: { inPorts: string[]; outPorts: string[] } | undefined,
-    el: MemoElement,
+    performers: string | undefined,
+    width: number,
     variantRows = 0,
 ): number {
     const portCount = Math.max(ports?.inPorts.length ?? 0, ports?.outPorts.length ?? 0, 0);
     const rows = portCount * PORT_ROW_HEIGHT;
-    return rows + (rows > 0 ? 8 : 0) + (el.allocatedTo ? ALLOC_BADGE_HEIGHT : 0)
+    const performerLines = Math.ceil(((performers?.length ?? 0) + 2) * ALLOC_CHAR_WIDTH / (width - 12));
+    return rows + (rows > 0 ? 8 : 0) + (performers ? ALLOC_BADGE_HEIGHT + (performerLines - 1) * ALLOC_LINE_HEIGHT : 0)
         + (variantRows > 0 ? variantRows * VARIANT_ROW_HEIGHT + 8 : 0);
 }
 
@@ -596,6 +602,7 @@ function nodeSize(
     uniformExtent?: number,
     variantRows = 0,
     buttons = 0,
+    performers?: string,
 ) {
     const type = activityNodeType(el, registries);
     // The diamond is 64×64; the name is drawn below it (6px gap + ~16px per
@@ -622,11 +629,11 @@ function nodeSize(
             ? { width: CONTROL_BAR_LONG, height: CONTROL_BAR_THICK }
             : { width: CONTROL_BAR_THICK, height: CONTROL_BAR_LONG };
     }
-    const body = cardBodyHeight(ports, el, variantRows);
     if (direction === 'vertical') {
+        const width = cardWidthDown(el, buttons);
         return {
-            width: cardWidthDown(el, buttons),
-            height: uniformExtent ?? HEADER_HEIGHT + body,
+            width,
+            height: uniformExtent ?? HEADER_HEIGHT + cardBodyHeight(ports, performers, width, variantRows),
         };
     }
     const width = uniformExtent ?? Math.min(CARD_MAX_WIDTH, preferredCardWidth(el));
@@ -636,7 +643,7 @@ function nodeSize(
         (el.name.length * TITLE_CHAR_WIDTH) / Math.max(1, width - TITLE_PADDING)));
     return {
         width,
-        height: HEADER_HEIGHT + (lines - 1) * TITLE_LINE_HEIGHT + body,
+        height: HEADER_HEIGHT + (lines - 1) * TITLE_LINE_HEIGHT + cardBodyHeight(ports, performers, width, variantRows),
     };
 }
 
@@ -795,7 +802,9 @@ export async function computeActionFlowViewLayout(
     // absolute positions, so the two cannot describe the same canvas. Nesting
     // wins — it is the mode the user asked for — and the lane colours survive
     // on the action cards.
-    const swimlanes = nesting !== 'nested' && (options?.swimlanes ?? true) && lanes.length >= 1;
+    const swimlanes = nesting !== 'nested' && (options?.swimlanes ?? true)
+        // One lane of steps that nobody performs says nothing about who does what.
+        && lanes.some(lane => lane.id !== UNALLOCATED_LANE);
 
     // ── Pseudo start/done nodes (builder convention: <parent>__start/__done) ──
     const rawSuccRels = relationshipsOfType(model, 'succession');
@@ -915,12 +924,14 @@ export async function computeActionFlowViewLayout(
     const buttonsOf = (id: string) => Number(Boolean(options?.childViewIds?.has(id) && options.onNavigateToView))
         + Number(Boolean(options?.onDrillInAction && (composites.has(id) || options.canDrillIn?.(id))))
         + Number(Boolean(options?.onToggleAction && composites.has(id)));
+    const performersOf = (id: string) => [...new Set((allocations.get(id) ?? [])
+        .map(target => displayNameAtLevel(target, model, options?.displayLevel)))].join(', ') || undefined;
     const cardExtent = compact && direction === 'horizontal' ? CARD_MIN_WIDTH
-        : uniformCardExtent(actions, portsByAction, direction, model.registries, variantRowCount, buttonsOf);
+        : uniformCardExtent(actions, portsByAction, direction, model.registries, variantRowCount, buttonsOf, performersOf);
     const leafBox = (id: string) => {
         const el = actionById.get(id);
         return el
-            ? nodeSize(el, portsByAction.get(id)!, direction, model.registries, cardExtent, variantRowCount.get(id), buttonsOf(id))
+            ? nodeSize(el, portsByAction.get(id)!, direction, model.registries, cardExtent, variantRowCount.get(id), buttonsOf(id), performersOf(id))
             : { width: PSEUDO_NODE_SIZE, height: PSEUDO_NODE_SIZE };
     };
     const allElkEdges: ElkEdge[] = [...visibleFlows, ...layoutSuccs].map((rel, i) => ({
@@ -1163,12 +1174,31 @@ export async function computeActionFlowViewLayout(
                 .filter(el => laneOf.get(el.id) === lane.id)
                 .sort((a, b) => positions.get(a.id)!.y - positions.get(b.id)!.y
                     || positions.get(a.id)!.x - positions.get(b.id)!.x);
-            const widestMember = Math.max(...members.map(el => positions.get(el.id)!.width));
-            const columnWidth = widestMember + LANE_PADDING * 2;
+            // Steps of one lane that happen at the same height stand side by side, so none covers another.
+            const rows: { bottom: number; slots: { width: number; bottom: number }[] }[] = [];
+            const slotOf = new Map<string, { row: number; slot: number }>();
+            for (const el of members) {
+                const p = positions.get(el.id)!;
+                if (!rows.length || p.y >= rows[rows.length - 1].bottom) rows.push({ bottom: 0, slots: [] });
+                const row = rows[rows.length - 1];
+                let slot = row.slots.findIndex(taken => taken.bottom <= p.y);
+                if (slot < 0) slot = row.slots.push({ width: 0, bottom: 0 }) - 1;
+                row.slots[slot] = { width: Math.max(row.slots[slot].width, p.width), bottom: p.y + p.height };
+                row.bottom = Math.max(row.bottom, p.y + p.height);
+                slotOf.set(el.id, { row: rows.length - 1, slot });
+            }
+            const widthOf = (slots: { width: number }[]) => slots.reduce((sum, slot) => sum + slot.width, 0) + LANE_GAP * (slots.length - 1);
+            const columnWidth = Math.max(...rows.map(row => widthOf(row.slots))) + LANE_PADDING * 2;
             verticalLaneBounds.set(lane.id, { left: columnLeft, width: columnWidth });
             for (const el of members) {
                 const p = positions.get(el.id)!;
-                positions.set(el.id, { ...p, x: columnLeft + (columnWidth - p.width) / 2 });
+                const { row, slot } = slotOf.get(el.id)!;
+                const { slots } = rows[row];
+                const slotLeft = slot > 0 ? widthOf(slots.slice(0, slot)) + LANE_GAP : 0;
+                positions.set(el.id, {
+                    ...p,
+                    x: columnLeft + (columnWidth - widthOf(slots)) / 2 + slotLeft + (slots[slot].width - p.width) / 2,
+                });
             }
             laneNodes.push({
                 id: `__lane_${lane.id}`,
@@ -1469,15 +1499,13 @@ export async function computeActionFlowViewLayout(
         }
         const ports = portsByAction.get(el.id)!;
         const laneId = laneOf.get(el.id)!;
-        const allocatedName = [...new Set(allocations.get(el.id)!
-            .map(id => displayNameAtLevel(id, model, options?.displayLevel)))].join(', ') || undefined;
         const isFrame = (frameChildren.get(el.id)?.length ?? 0) > 0;
         const data: ActionFlowNodeData = {
             element: el,
             label: el.name,
             nodeType: activityType ?? 'action',
             parameters: el.parameters,
-            allocatedTo: allocatedName,
+            allocatedTo: performersOf(el.id),
             layerColor: elementColors.elementColor(el, model),
             inPorts: ports.inPorts,
             outPorts: ports.outPorts,
@@ -1562,8 +1590,41 @@ export async function computeActionFlowViewLayout(
         return Object.values(model.elements)
             .find(e => e.isDefinition && (e.shortName ?? e.id.slice(e.id.lastIndexOf(':') + 1)) === item)?.name ?? item;
     };
+    const span = (id: string, along: boolean) => {
+        const p = positions.get(id);
+        return p ? (direction === 'vertical') === along ? [p.y, p.y + p.height] : [p.x, p.x + p.width] : [0, 0];
+    };
+    // A step back leaves and returns on one side, so its line runs neither through the steps between nor along the line
+    // that enters the step it leaves. The side is the target's near one when the target is in a later lane.
+    const [beforeSide, afterSide]: Side[] = direction === 'vertical' ? ['left', 'right'] : ['top', 'bottom'];
+    const backSides = ({ sourceId, targetId }: MemoRelationship): [Side, Side] => {
+        const side = span(targetId, false)[0] >= span(sourceId, false)[1] ? beforeSide : afterSide;
+        return [side, side];
+    };
+    /** Another step stands in line with this one, between the two ends. */
+    const stepBetween = (inLineWith: string, sourceId: string, targetId: string) => {
+        const [start, end] = [span(sourceId, true)[1], span(targetId, true)[0]];
+        const [low, high] = span(inLineWith, false);
+        const middle = (low + high) / 2;
+        return actions.some(({ id }) => {
+            if (id === sourceId || id === targetId || !positions.has(id) || frameChildren.get(id)?.length) return false;
+            const [from, to] = span(id, true);
+            const [left, right] = span(id, false);
+            return from >= start && to <= end && left < middle && middle < right;
+        });
+    };
+    /** A step forward runs on the side the two ends face where another step stands in its way. */
+    const forwardSides = ({ sourceId, targetId }: MemoRelationship): [Side, Side] => {
+        const targetBefore = span(targetId, false)[1] <= span(sourceId, false)[0];
+        const targetAfter = span(targetId, false)[0] >= span(sourceId, false)[1];
+        return [
+            stepBetween(sourceId, sourceId, targetId) ? (targetBefore ? beforeSide : afterSide) : outSide,
+            stepBetween(targetId, sourceId, targetId) ? (targetAfter ? beforeSide : afterSide) : inSide,
+        ];
+    };
     const drawConnectors = options?.showConnectors !== false;
     for (const rel of drawConnectors ? visibleFlows : []) {
+        const [from, to] = forwardSides(rel);
         const flowKind = classifyFlow(rel);
         const flowColor = FLOW_COLORS[flowKind];
         // Dashed for a flow declared as information of some kind; undeclared stays solid.
@@ -1596,26 +1657,15 @@ export async function computeActionFlowViewLayout(
             data: {
                 flowCategory: flowKind,
                 flowItem: rel.flowItem,
-                sourceOffset: edgeAnchor(rel.sourceId, outSide),
-                targetOffset: edgeAnchor(rel.targetId, inSide),
-                sourceSide: outSide,
-                targetSide: inSide,
+                sourceOffset: edgeAnchor(rel.sourceId, from),
+                targetOffset: edgeAnchor(rel.targetId, to),
+                sourceSide: from,
+                targetSide: to,
             },
         });
     }
-    // A step back leaves and returns on one side, so its line runs neither through the steps between nor along the line
-    // that enters the step it leaves. The side is the target's near one when the target is in a later lane.
-    const [beforeSide, afterSide]: Side[] = direction === 'vertical' ? ['left', 'right'] : ['top', 'bottom'];
-    const across = (id: string) => {
-        const p = positions.get(id);
-        return p ? direction === 'vertical' ? [p.x, p.x + p.width] : [p.y, p.y + p.height] : [0, 0];
-    };
-    const backSides = ({ sourceId, targetId }: MemoRelationship): [Side, Side] => {
-        const side = across(targetId)[0] >= across(sourceId)[1] ? beforeSide : afterSide;
-        return [side, side];
-    };
     for (const rel of drawConnectors ? visibleSuccs : []) {
-        const [from, to] = feedbackSuccessionIds.has(rel.id) ? backSides(rel) : [outSide, inSide];
+        const [from, to] = feedbackSuccessionIds.has(rel.id) ? backSides(rel) : forwardSides(rel);
         edges.push({
             id: rel.id,
             source: rel.sourceId,

@@ -58,8 +58,16 @@ export interface GridSection {
     rows: GridRow[];
 }
 
-function cellValue(el: MemoElement, key: string): string | undefined {
-    const raw = el.attributes[key];
+/** `item.attribute`: a value that the model takes from another element. */
+const VALUE_OF = /^([A-Za-z_]\w*)\.([A-Za-z_]\w*)$/;
+
+function cellValue(el: MemoElement, key: string, named?: GridRelations['named']): string | undefined {
+    const own = el.attributes[key];
+    if (own === undefined) return undefined;
+    const from = VALUE_OF.exec(own);
+    const source = from ? named?.(from[1]) : undefined;
+    // The other element may leave the value open, and then so does this one.
+    const raw = source ? source.attributes[from![2]] : own;
     if (raw === undefined) return undefined;
     const value = raw.includes('::') ? raw.split('::').pop()!.trim() : raw;
     return value || undefined;
@@ -88,6 +96,8 @@ export interface GridRelations {
     /** An element of the model, in the view or not: a cell names what a row is related to wherever that is. */
     element(id: string): MemoElement | undefined;
     declared?: readonly string[];
+    /** The one element the source declares with this name, for a value that is taken from it. */
+    named?(name: string): MemoElement | undefined;
 }
 
 /** row id → its related elements, with the type and direction. */
@@ -175,7 +185,7 @@ export function buildGridTable(elements: MemoElement[], relations?: GridRelation
         const depth = (id: string): number => { const at = parent(id); return at === undefined ? 0 : 1 + depth(at); };
         const gridRows: GridRow[] = rows.map(el => ({
             element: el, parentId: parent(el.id), depth: depth(el.id),
-            values: [...columns.map(c => cellValue(el, c)), ...related.map(c => namesOf(links, el.id, c))],
+            values: [...columns.map(c => cellValue(el, c, relations?.named)), ...related.map(c => namesOf(links, el.id, c))],
         }));
         const numeric = [...columns, ...related].map((_, ci) => {
             const present = gridRows.map(r => r.values[ci]).filter((v): v is string => v !== undefined);

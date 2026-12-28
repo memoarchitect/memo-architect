@@ -547,9 +547,30 @@ describe('computeActionFlowViewLayout: card sizing', () => {
 });
 
 describe('computeActionFlowViewLayout: vertical swimlane boundaries', () => {
+    it('stands two steps of one lane side by side when they share a height', async () => {
+        const { nodes } = await computeActionFlowViewLayout(
+            model([
+                el('activity'),
+                el('first', { parentAction: 'activity', allocatedTo: 'nurse' }),
+                el('left', { parentAction: 'activity', allocatedTo: 'nurse' }),
+                el('right', { parentAction: 'activity', allocatedTo: 'nurse' }),
+            ], [
+                { id: 'r1', type: 'succession', sourceId: 'first', targetId: 'left', sourceEnd: '', targetEnd: '', file: 'test.sysml' },
+                { id: 'r2', type: 'succession', sourceId: 'first', targetId: 'right', sourceEnd: '', targetEnd: '', file: 'test.sysml' },
+            ]),
+            { direction: 'vertical', swimlanes: true },
+        );
+        const [left, right] = ['left', 'right'].map(id => nodes.find(node => node.id === id)!)
+            .sort((a, b) => a.position.x - b.position.x);
+        const lane = nodes.find(node => node.id === '__lane_nurse')!;
+        expect(left.position.y).toBe(right.position.y);
+        expect(left.position.x + Number(left.style!.width)).toBeLessThanOrEqual(right.position.x);
+        expect(right.position.x + Number(right.style!.width)).toBeLessThanOrEqual(lane.position.x + Number(lane.style!.width));
+    });
+
     it('keeps the initial marker inside the lane containing its first action', async () => {
         const activity = el('activity');
-        const first = el('firstStep', { parentAction: 'activity' });
+        const first = el('firstStep', { parentAction: 'activity', allocatedTo: 'nurse' });
         const succession: MemoRelationship = {
             id: 'start-first', type: 'succession',
             sourceId: 'activity__start', targetId: 'firstStep',
@@ -660,15 +681,23 @@ describe('computeActionFlowViewLayout: feedback loops', () => {
         expect(await rowsOf(variant('one'), variant('two'))).toBe(2);
     });
 
+    it('draws no lane when nobody performs any of the steps', async () => {
+        const { nodes } = await computeActionFlowViewLayout(
+            model([el('activity'), el('login', { parentAction: 'activity' })]),
+            { direction: 'vertical', swimlanes: true },
+        );
+        expect(nodes.some(node => node.id.startsWith('__lane_'))).toBe(false);
+    });
+
     it('keeps a terminal branch inside its single resolved swimlane', async () => {
         const activity = el('activity');
-        const login = el('login', { parentAction: 'activity' });
+        const login = el('login', { parentAction: 'activity', allocatedTo: 'nurse' });
         // A decision node IS an action usage in the metamodel; `kind` carries
         // the metaclass that says which one it is.
         const choice = el('choice', {
             parentAction: 'activity', kind: 'DecisionNodeUsage',
         });
-        const proceed = el('proceed', { parentAction: 'activity' });
+        const proceed = el('proceed', { parentAction: 'activity', allocatedTo: 'nurse' });
         const rejected = el('rejected', {
             parentAction: 'activity', kind: 'ActivityFinalNodeUsage',
         });
