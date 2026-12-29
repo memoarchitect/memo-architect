@@ -42,16 +42,18 @@ meet.
 
 ## 3. Read the source
 
-Open the `model/catalog` folder of the checkout in your editor:
+Open the `model` folder of the checkout in your editor:
 
-- `gpca_context.sysml`
-- `gpca_operational.sysml`
-- `gpca_system.sysml`
-- `gpca_requirements.sysml`
-- `gpca_architecture.sysml`
-- `gpca_risk.sysml`
-- `gpca_verification.sysml`
-- `gpca_trace.sysml`
+- `sos/arch/operational/gpca_context.sysml` and `gpca_operational.sysml`
+
+and in `systems/gpca_pump/`:
+
+- `arch/functional/gpca_system.sysml`
+- `arch/logical/gpca_architecture.sysml`
+- `assurance/requirements/gpca_requirements.sysml`
+- `assurance/risk/gpca_risk.sysml`
+- `assurance/verification/gpca_verification.sysml`
+- `assurance/traceability/gpca_trace.sysml`
 
 Search for one selected element name in `gpca_trace.sysml` and read every
 connection around it.
@@ -69,7 +71,7 @@ question before changing the model.
 
 ## 5. Make and review a bounded change
 
-Edit the appropriate catalog element or trace, save, and inspect the live
+Edit the appropriate element or trace, save, and inspect the live
 workbench update. Rerun validation. Confirm that:
 
 - the intended finding changed;

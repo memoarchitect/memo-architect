@@ -4,14 +4,17 @@ When using **Sensmetry SysIDE** as your SysML v2 compiler or IDE extension along
 
 ## Project `syside.toml`
 
-`memo init` generates a `syside.toml` at your project root automatically:
+`memo init` generates a `syside.toml` at your project root automatically. For the MEMO packages it lists:
 
 ```toml
 include = [
     "node_modules/@memoarchitect/ontology/src",
-    "node_modules/@memoarchitect/ontology/extensions",
+    "node_modules/@memoarchitect/methodology-default/src",
 ]
 ```
+
+Add a line for each extension the project uses, such as
+`node_modules/@memoarchitect/extension-clinical/src`.
 
 SysIDE discovers `syside.toml` at the project root, indexes the installed ontology packages as external libraries, and validates your project's `model/` files against them.
 

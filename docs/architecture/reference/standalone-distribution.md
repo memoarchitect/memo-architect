@@ -1,30 +1,31 @@
 # Standalone Distribution
 
-The three repositories each publish one independently distributable npm
-package. Users install packages from a registry or tarballs; they do not clone
+Two repositories publish independently distributable npm packages. Users install packages from a registry or tarballs; they do not clone
 the source repositories.
 
 ## Packing
 
 ```bash
-./scripts/pack-standalone.sh     # builds everything, emits dist-standalone/
+node scripts/pack-standalone.mjs     # builds everything, emits dist-standalone/
 ```
 
 | Tarball | Package | Source repo |
 | --- | --- | --- |
-| `memo-ontology-*.tgz` | `@memoarchitect/ontology` — canonical ontology and methodology | memo |
-| `memo-tools-*.tgz` | `@memoarchitect/tools` — engine, headless operations, and `memo` CLI | memo-tools |
-| `memo-architect-*.tgz` | `@memoarchitect/architect` — visual workbench and viewer CLI | memo-architect |
+| `memoarchitect-ontology-*.tgz` | `@memoarchitect/ontology` — the ontology | memo |
+| `memoarchitect-methodology-default-*.tgz` | `@memoarchitect/methodology-default` — the default methodology | memo |
+| `memoarchitect-extension-*.tgz` | `@memoarchitect/extension-anatomy`, `-clinical` and `-risk-analysis` | memo |
+| `memoarchitect-tools-*.tgz` | `@memoarchitect/tools` — engine, headless operations, and `memo` CLI | memo |
+| `memoarchitect-architect-*.tgz` | `@memoarchitect/architect` — visual workbench and viewer CLI | memo-architect |
 
 `pnpm pack` rewrites workspace dependency ranges to concrete versions. The
-packing script also installs all three tarballs into a fresh temporary npm
+packing script also installs all the tarballs into a fresh temporary npm
 project, initializes and validates a model, creates a KPAR, builds an Architect
 viewer, and checks both command entry points.
 
 ## Installing and using
 
 ```bash
-npm install ./memo-ontology-*.tgz ./memo-tools-*.tgz ./memo-architect-*.tgz
+npm install ./memoarchitect-*.tgz
 
 mkdir my-device && cd my-device
 memo init .
@@ -33,7 +34,7 @@ memo dev   # http://127.0.0.1:3000
 ```
 
 The user's folder holds only their model and normal npm metadata. Tools finds
-its installed `@memoarchitect/ontology` dependency. Architect supplies its own client
+the installed `@memoarchitect/*` packages it depends on. Architect supplies its own client
 assets to the reusable Tools server operation. Tools never resolves or imports
 Architect and exposes no commands that require it.
 

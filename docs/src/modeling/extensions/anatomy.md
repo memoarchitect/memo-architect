@@ -1,39 +1,28 @@
 # Anatomy Extension
 
-In clinical and surgical models, a step's `targets` reference typed **anatomy parts**, not coded strings. The **Anatomy** extension (`memo_extension_anatomy`) provides the abstract `AnatomyEntity` base and `AnatomySelector` mechanism so your project can generate a tailored SysML v2 package from the **Foundational Model of Anatomy (FMA)**.
+In clinical and surgical models, a step's `targets` reference typed **anatomy parts**, not coded strings. The **Anatomy** extension has every class of the **Foundational Model of Anatomy (FMA)**, about 104,000, as a SysML v2 `part def`.
 
-```sysml
-public import memo_extension_anatomy::*;
-```
+## Use it
 
-## Declare Selectors & Generate
-
-An `AnatomySelector` names FMA seed classes and a traversal depth. The extension also ships presets such as `upperGastrointestinal` (esophagus, stomach, duodenum, jejunum):
-
-```sysml
-part upperGi :> upperGastrointestinal;   // a shipped preset
-part liver : AnatomySelector {
-    attribute :>> fmaSeeds = ("fma7197");
-    attribute :>> partDepth = 2;
-}
-```
-
-Generate the project's anatomy library from the union of its selectors:
+Install the package, and import its classes where the model names them:
 
 ```bash
-memo anatomy generate
+memo install @memoarchitect/extension-anatomy
 ```
 
-Each generated `part def` specializes `AnatomyEntity`, carries its FMA code, and preserves its place in the anatomical hierarchy. In Architect, the element type picker presents generated anatomy as a hierarchy (anatomy → organ → part).
+```sysml
+private import memo_extension_anatomy_fma::*;
 
-## Kinds
+part targetSite : Stomach;
+```
 
-| Kind | Use it for |
-|---|---|
-| `AnatomyEntity` | Abstract root of all generated anatomy parts. |
-| `AnatomySelector` | Declares which FMA seed classes to generate, and how deep. |
+Only the classes a model reaches are loaded, so the size of the package does not slow the project down. Each class specializes `AnatomyEntity`, carries its FMA code, and keeps its place in the anatomical hierarchy. In Architect, the element type picker shows the classes the model reaches as a hierarchy (anatomy, organ, part).
+
+## Projects from before 1.2
+
+Up to 1.1 a project generated its own anatomy into `memo_packages/`. `memo upgrade`, or `memo migrate-packages` on its own, moves it to the package and deletes the generated folder. `AnatomySelector` still resolves, but selects nothing.
 
 !!! note "Attribution"
-    The anatomy vocabulary is derived from the Foundational Model of Anatomy (FMA) 5.1.0 by the Structural Informatics Group, University of Washington, under CC BY 4.0. Generated packages carry the same attribution.
+    The anatomy vocabulary is derived from the Foundational Model of Anatomy (FMA) 5.1.0 by the Structural Informatics Group, University of Washington, under CC BY 4.0. The package carries the notice.
 
-See the [Clinical extension](clinical.md) for using generated anatomy parts as targets of clinical procedures and steps.
+See the [Clinical extension](clinical.md) for using anatomy parts as targets of clinical procedures and steps.

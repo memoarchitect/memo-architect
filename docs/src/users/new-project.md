@@ -19,26 +19,25 @@ first, open the [GPCA example](gpca-example.md).
 The generated project contains:
 
 ```text
-package.json             depends on @memoarchitect/ontology
+package.json             the MEMO packages the project uses: the ontology and the methodology
 memo.package.yaml        name, version, entrypoint and toolchain
 memo.lock.yaml           the exact ontology release the model is locked to
 syside.toml              lets SysIDE resolve the project and the ontology as one model
 model/
   methodology/
     project.sysml        the native entrypoint: imports and the method binding
-  catalog/
-    architecture/system.sysml
-    assurance/requirements.sysml
-    artifacts/catalog.sysml
+  sos/                   what spans the systems: clinical, arch, assurance, dhf, viewpoints
+  systems/product/       one folder per system: arch, assurance, dhf, viewpoints
 analysis/
   memo_model.py
   Samples/               seven sample notebooks and a README
-node_modules/@memoarchitect/ontology/
+node_modules/@memoarchitect/
 ```
 
 `model/methodology/project.sysml` is where the project selects its methodology
 and imports any [extensions](../modeling/extensions/index.md). Everything else
-you write goes under `model/catalog`.
+you write goes under `model/sos` or `model/systems/<system>`.
+[Project structure](../getting-started/project-structure.md) explains the folders.
 
 The `analysis/Samples` notebooks are model-independent: charts, an SVG
 ownership graph and an HTML/CSV inventory. Open them from
@@ -79,9 +78,8 @@ requirement detectFault : Requirement {
 
 ## 4. Organize for review
 
-Group catalog files by what a reviewer owns: `model/catalog/architecture`,
-`model/catalog/assurance`, `model/catalog/artifacts`, and a
-`viewpoints/` folder for the project's own views. The folder does not change an
+Group files by what a reviewer owns: `arch`, `assurance`, `dhf` and
+`viewpoints` in the folder of each system. The folder does not change an
 element's meaning; its kind does.
 
 ## 5. Review in Architect

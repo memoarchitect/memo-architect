@@ -2,11 +2,23 @@
 
 Versioned under [semantic versioning](https://semver.org/). From 1.0 a breaking change raises the major number, an addition raises the minor and a correction raises the patch. Before 1.0 a breaking change to the ontology raised the minor number. Every release is tagged in the repository. The notes for all three packages are also on [memoarchitect.com/releases.html](https://memoarchitect.com/releases.html).
 
-## 1.1.1
+## 1.2.0
 
-Uses MEMO Ontology and Tools 1.1.1 exactly.
+Uses MEMO Ontology and Tools 1.2.0 exactly. The methodology and each extension are now packages of their own.
+
+**Update a project** with `memo upgrade`. It installs the packages the project uses, adds the imports it needs, and replaces generated anatomy with the anatomy package. If the update from 1.1 stops at `memo lock`, run `memo migrate-packages`, `npm install` and `memo lock`.
+
+### Changed
+
+- **`import memo::*` brings in the ontology only.** A file that uses methodology names also imports `memo_methodology::*`.
+- **`memo install` and the Ontology page** add a package as a dependency of the project, in npm or in Sysand. They no longer copy or link it into a `memo_packages` folder. A package of the project's own in that folder keeps working. A package from a local path needs a `package.json`.
+- **Removing a package** on the Ontology page removes the dependency. A folder of the project is never deleted.
+- **`memo anatomy generate` is gone.** The anatomy package has every class.
+- A new project lists the ontology and the methodology in `package.json`.
 
 ### Added
+
+- `THIRD-PARTY-NOTICES.md` in the package names the work of others that MEMO Architect contains, with each license.
 
 - **`group_by: component`** in a `memo-query` block with `display: grouped` lists ports and interfaces under the component that has them. `component` also works as a column. Two components with the same name are told apart by the part that holds them.
 
